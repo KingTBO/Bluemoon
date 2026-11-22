@@ -16,10 +16,13 @@ const srv=http.createServer((q,r)=>{let f=path.join(root,decodeURIComponent(q.ur
  // Lose weight: "Your starting point" asks age and weight only (no height, no gender), then the summary; Me can remove it
  {const q=await toSafety('en');await q.click('[data-act=obsafe][data-v=none]');await nx(q);
   let t=await txt(q);assert.match(t,/Your starting point/);assert.match(t,/Each month we check in and show your trend\. Only you see it\./);assert(!/Height|estimate/i.test(t),'no height, no estimate');assert(!(await q.$('.ob-step.on #obHt')),'no height wheel');
+  // optional goal weight: Not set by default, choices from 1 below today's weight down to about a fifth below
+  assert.match(await q.textContent('.ob-step.on #obGoal .pk-v'),/Not set/);const gl=JSON.parse(await q.getAttribute('.ob-step.on #obGoal','data-opts'));assert.strictEqual(gl[0],'');assert.strictEqual(gl[1],69);assert.strictEqual(gl[gl.length-1],56,'no lower than about 80% of 70 kg');
+  await pick(q,'obGoal',6);assert.match(await q.textContent('.ob-step.on #obGoal .pk-v'),/64 kg/);
   await q.click('.ob-step.on [data-act=obbody]');await q.waitForTimeout(600);t=await txt(q);assert.match(t,/Open Lightly/);await q.click('[data-act=obdone]');await q.waitForTimeout(800);
-  const s=await S(q);assert.strictEqual(s.body.age,30);assert.strictEqual(s.body.kg,70);assert(!('cm' in s.body),'no height saved');assert(!('sex' in s.body),'no gender saved');assert.deepStrictEqual(s.why,['lose']);
+  const s=await S(q);assert.strictEqual(s.body.age,30);assert.strictEqual(s.body.kg,70);assert.strictEqual(s.body.goal,64,'goal saved');assert(!('cm' in s.body),'no height saved');assert(!('sex' in s.body),'no gender saved');assert.deepStrictEqual(s.why,['lose']);
   await q.reload();await q.waitForTimeout(700);assert.strictEqual((await S(q)).body.kg,70,'the weight survives a reload');
-  await q.click('#tabs [data-tab=me]');await q.waitForTimeout(400);assert.match(await q.textContent('#me'),/About you/);await q.click('#me [data-act=bodyinfo]');await q.waitForTimeout(500);assert(!/Height|Gender/.test(await q.textContent('#sheet')),'no height or gender rows');await q.click('#sheet [data-act=bodyrm]');await q.waitForTimeout(500);
+  await q.click('#tabs [data-tab=me]');await q.waitForTimeout(400);assert.match(await q.textContent('#me'),/About you/);await q.click('#me [data-act=bodyinfo]');await q.waitForTimeout(500);assert(!/Height|Gender/.test(await q.textContent('#sheet')),'no height or gender rows');assert.match(await q.textContent('#sheet'),/Goal weight64 kg/);await q.click('#sheet [data-act=bodyrm]');await q.waitForTimeout(500);
   assert(!(await S(q)).body,'removed');assert(!/About you/.test(await q.textContent('#me')));
   ok('Lose weight: age and weight only, saved for the check-in, removable from Me');await q.context().close();}
 
@@ -32,14 +35,13 @@ const srv=http.createServer((q,r)=>{let f=path.join(root,decodeURIComponent(q.ur
  {const q=await toSafety('en',null,['balance']);await q.click('[data-act=obsafe][data-v=none]');await nx(q);assert.match(await txt(q),/Open Lightly/,'straight to the last screen');await q.click('[data-act=obdone]');await q.waitForTimeout(800);
   assert(!(await S(q)).body,'no weight');assert.strictEqual((await S(q)).ramOn,false,'Ramadan mode only for people who chose Ramadan');
   await q.click('#tabs [data-tab=me]');await q.waitForTimeout(400);let me=await q.textContent('#me');assert.match(me,/Why you fast/);assert.match(me,/Your weight is only for you/);
-  assert.strictEqual(await q.getAttribute('#me [data-act=sw][data-k=ramon], #me [data-k=ramon]','aria-checked'),'false');assert.strictEqual(await q.getAttribute('#me [data-k=wcheck]','aria-checked'),'false');
+  assert(!(await q.$('#me [data-k=ramon]')),'Ramadan mode is not in Me for people who did not choose it (it shows a week before Ramadan)');assert.strictEqual(await q.getAttribute('#me [data-k=wcheck]','aria-checked'),'false');
   await q.click('#me [data-k=wcheck]');await q.waitForTimeout(500);assert.match(await q.textContent('#sheet'),/Your starting point/);
   await q.click('#sheet [data-act=bsunit][data-v=lb]');await q.waitForTimeout(400);assert.match(await q.textContent('#sheet'),/154 lb/,'units switch in the sheet');
   await q.click('#sheet [data-act=bssave]');await q.waitForTimeout(500);let bd=(await S(q)).body;assert(bd&&bd.unit==='lb'&&Math.round(bd.kg)===70,'saved: '+JSON.stringify(bd));
   assert.strictEqual(await q.getAttribute('#me [data-k=wcheck]','aria-checked'),'true');
   await q.click('#me [data-k=wcheck]');await q.waitForTimeout(400);assert.strictEqual((await S(q)).body.checkOff,true,'off again, the weight is kept');
-  await q.click('#me [data-k=ramon]');await q.waitForTimeout(400);assert.strictEqual((await S(q)).ramOn,true,'Ramadan mode can be turned on in Me');
-  ok('no Lose weight: no weight step; Me turns the check-in and Ramadan mode on');await q.context().close();}
+  ok('no Lose weight: no weight step; Me turns the check-in on');await q.context().close();}
 
  // units
  {const q=await toSafety('en');await q.click('[data-act=obsafe][data-v=none]');await nx(q);
@@ -95,6 +97,11 @@ const srv=http.createServer((q,r)=>{let f=path.join(root,decodeURIComponent(q.ur
   assert.match(await q.textContent('#rpW'),/Before 82 kg · now 80 kg/,await q.textContent('#rpW'));let s=await S(q);assert.strictEqual(s.body.checks.length,1);assert.strictEqual(s.body.checks[0].key,'2026-10');assert.strictEqual(s.body.checks[0].kg,80);
   await q.click('#rpW [data-act=rpwedit]');await q.waitForTimeout(400);assert.match(await q.textContent('#rpW'),/A quick check-in/);assert.strictEqual((await S(q)).body.checks.length,0);
   ok('monthly check-in in the recap: one weight, saved, changeable');await q.context().close();
+  // with a goal weight from setup: one quiet line under the check-in, nothing without one
+  q=await rep(seed({body:{age:30,kg:82,unit:'kg',at:1,goal:76}}));await q.locator('#rpW').scrollIntoViewIfNeeded();await q.waitForTimeout(600);await pick(q,'rpWt',50);await q.click('#rpW [data-act=rpwsave]');await q.waitForTimeout(500);
+  assert.match(await q.textContent('#rpW'),/4 kg to your goal\./);await q.context().close();
+  q=await rep(seed({body:{age:30,kg:82,unit:'kg',at:1,goal:80}}));await q.locator('#rpW').scrollIntoViewIfNeeded();await q.waitForTimeout(600);await pick(q,'rpWt',50);await q.click('#rpW [data-act=rpwsave]');await q.waitForTimeout(500);
+  assert.match(await q.textContent('#rpW'),/At your goal of 80 kg\./);ok('goal weight: one line in the check-in');await q.context().close();
   // "Don't ask me again": the card says so, nothing about weight is in the recap any more, and Me can turn it back on
   q=await rep(seed({body:{age:30,kg:82,cm:170,unit:'kg',at:1}}));await q.locator('#rpW').scrollIntoViewIfNeeded();await q.waitForTimeout(500);
   await q.click('#rpW [data-act=rpwoff]');await q.waitForTimeout(400);assert.match(await q.textContent('#rpW'),/No more check-ins/);assert.match(await q.textContent('#rpW'),/turn it back on in Me, About you/);assert.strictEqual((await S(q)).body.checkOff,true);await q.context().close();

@@ -75,7 +75,7 @@ const H=3600000,D=24*H;
  // a new user who ticks an answer in onboarding
  {const c=await b.newContext({viewport:{width:390,height:844},timezoneId:'Asia/Shanghai',geolocation:{latitude:31.23,longitude:121.47},permissions:['geolocation']});const q=await c.newPage();q.on('pageerror',e=>errs.push(e.message));await q.goto(url);await q.waitForTimeout(500);
   await require('./setup-walk.js').toPlan(q,{fasted:'before',wait:600});
-  await q.click('.ob-step.on [data-act=obplan][data-id="20"]');await q.click('.ob-step.on [data-act=obnext]');await q.waitForTimeout(600);
+  await q.click('.ob-step.on [data-act=obplan][data-id="20"]');await q.click('.ob-step.on [data-act=obnext]');await q.waitForTimeout(600);await require('./setup-walk.js').pastImport(q);
   await q.click('[data-act=obsafe][data-v=diab]');await q.waitForTimeout(300);assert.match(await q.textContent('.ob-step.on'),/Care mode keeps Lightly gentle/);await q.click('.ob-step.on [data-act=obnext]');await q.waitForTimeout(600);assert.match(await q.textContent('.ob-step.on'),/Care mode is on/);await q.click('[data-act=obdone]');await q.waitForTimeout(800);
   const s=await S(q);assert.deepStrictEqual(s.profile.care,['diab']);assert.strictEqual(s.profile.safety,true);assert.strictEqual(s.planId,'13','the plan drops to 13:11');
   ok('onboarding: ticking a health answer turns Care mode on and starts at 13:11');await c.close();}
