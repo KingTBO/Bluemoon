@@ -39,9 +39,19 @@ r=C.longStatus(24,prof,{fasts:[lg(5,24)],unwell:null,unlocked:{}},now);assert.st
 assert(r.note.until>now&&r.note.until-now<=2*D+H,'a week after that fast');
 assert.strictEqual(C.longStatus(24,prof,{fasts:[lg(8,24)],unwell:null,unlocked:{}},now).note,null,'a week later it is fine');
 assert.strictEqual(C.longStatus(24,prof,{fasts:[lg(5,36)],unwell:null,unlocked:{}},now).note,null,'a 36 h fast does not count against the weekly 24 h');
-assert.strictEqual(C.longStatus(36,prof,{fasts:[lg(5,36)],unwell:null,unlocked:{}},now).note,null,'one 36 h fast this month is fine');
-r=C.longStatus(36,prof,{fasts:[lg(5,36),lg(12,36)],unwell:null,unlocked:{}},now);assert.strictEqual(r.st,'ok');assert.strictEqual(r.note.k,'month');
-assert.strictEqual(C.longStatus(36,prof,{fasts:[lg(5,36),lg(40,36)],unwell:null,unlocked:{}},now).note,null);
+assert.strictEqual(C.longStatus(36,prof,{fasts:[lg(15,36)],unwell:null,unlocked:{}},now).note,null,'one 36 h fast this month is fine');
+r=C.longStatus(36,prof,{fasts:[lg(15,36),lg(22,36)],unwell:null,unlocked:{}},now);assert.strictEqual(r.st,'ok');assert.strictEqual(r.note.k,'month');
+assert.strictEqual(C.longStatus(36,prof,{fasts:[lg(15,36),lg(40,36)],unwell:null,unlocked:{}},now).note,null);
+// a finished 36 h fast rests for 14 days, for everyone (v0.123.0); 24 h has no such lock
+r=C.longStatus(36,prof,{fasts:[lg(5,36)],unwell:null,unlocked:{}},now);assert.strictEqual(r.st,'wait','36 h rests after one is finished');assert.strictEqual(r.rest36,true);
+assert.strictEqual(r.until,lg(5,36).end+14*D,'14 days after it ended');
+assert.strictEqual(C.longStatus(36,prof,{fasts:[lg(13.5,36)],unwell:null,unlocked:{}},now).st,'wait','still resting on day 13');
+assert.strictEqual(C.longStatus(36,prof,{fasts:[lg(14.2,36)],unwell:null,unlocked:{}},now).st,'ok','open again after 14 days');
+assert.strictEqual(C.longStatus(36,prof,{fasts:[lg(20,36),lg(3,36)],unwell:null,unlocked:{}},now).until,lg(3,36).end+14*D,'counts from the latest one');
+{const e=lg(2,36);e.start=e.end-30*H;assert.strictEqual(C.longStatus(36,prof,{fasts:[e],unwell:null,unlocked:{}},now).st,'ok','a 36 h fast ended early (30 h) does not lock it');}
+assert.strictEqual(C.longStatus(24,prof,{fasts:[lg(5,36)],unwell:null,unlocked:{}},now).st,'ok','24 h stays open after a 36 h fast');
+assert.strictEqual(C.longStatus(36,prof,{fasts:[lg(5,24)],unwell:null,unlocked:{}},now).st,'ok','a 24 h fast does not lock 36 h');
+assert.strictEqual(C.longStatus(36,{fastedBefore:true,safety:true},{fasts:[lg(5,36)],unwell:null,unlocked:{}},now).st,'hidden','Care mode still hides it');
 r=C.longStatus(24,prof,{fasts:[],unwell:now-D,unlocked:{}},now);assert.strictEqual(r.st,'ok','feeling unwell is a note, not a block');assert.strictEqual(r.note.k,'unwell');
 assert.strictEqual(C.longStatus(24,prof,{fasts:[],unwell:now-15*D,unlocked:{}},now).note,null);
 // first-timers: 24 h after 6 fasts of 16 h or more over 2 weeks (was 12 and 4); 36 h two weeks after a first 24 h (was 4)
@@ -57,6 +67,9 @@ assert.strictEqual(C.longStatus(36,ft,{fasts:six2,unwell:null,unlocked:{}},now).
 const f24=lg(15,24);
 assert.strictEqual(C.longStatus(36,ft,{fasts:six2.concat([lg(10,24)]),unwell:null,unlocked:{}},now).st,'locked','a 24 h fast 10 days ago: not yet two weeks');
 r=C.longStatus(36,ft,{fasts:six2.concat([f24]),unwell:null,unlocked:{24:now-20*D}},now);assert.strictEqual(r.st,'wait','unlocked, but first-timers still rest after their first long fast (61-day monthly rule)');
+{const old36=lg(70,36), longAgo={24:now-200*D,36:now-100*D};
+ assert.strictEqual(C.longStatus(36,ft,{fasts:six2.concat([lg(60,24),old36]),unwell:null,unlocked:longAgo},now).st,'ok','first-timer, long past the monthly rule: open');
+ r=C.longStatus(36,ft,{fasts:six2.concat([lg(60,24),old36,lg(9,36)]),unwell:null,unlocked:longAgo},now);assert.strictEqual(r.st,'wait');assert.strictEqual(r.rest36,true,'first-timers get the 14-day rest too, not the old 7 days');assert.strictEqual(r.until,lg(9,36).end+14*D);}
 // flex refill & block
 const fx={bank:1,mon:C.mondayOf(new Date(2026,9,5).getTime())};C.flexRefill(fx,new Date(2026,9,5).getTime(),now);
 assert.strictEqual(fx.bank,2);
