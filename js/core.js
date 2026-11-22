@@ -341,7 +341,7 @@ function weightFit(o){
    state   = {fasts, unwell:ms|null, unlocked:{24:ms,36:ms}}   returns {st, label, pct, until}
    st: hidden (safety flag) | locked | paused | wait | ok
    People who have fasted before (and gave no safety flag) get both long fasts from the start, with no waiting (v0.98.0): st is 'ok' with exp:true, and the app
-   asks "have you done this before?" before it lets them choose one. How often is advice, not a rule: note says why the app would ask for a longer rest
+   asks "have you done this before?" before it lets them choose one. How often is advice, not a rule (except that a finished 36 h fast rests for 14 days, see rest36): note says why the app would ask for a longer rest
    (kind 'unwell' within 14 days, 'gap' under 3 days after any long fast, 'week' for a second 24 h within 7 days, 'month' for a third 36 h in 30 days) and until when.
    First-timers keep the progress rules below (24 h: 6 fasts of 16 h or more over at least 2 weeks and no unwell check-in in 14 days; 36 h: one 24 h fast and 2 more weeks;
    was 12 fasts and 4 weeks before v0.98.0), and their waits between long fasts stay hard. */
@@ -355,8 +355,23 @@ function longNote(kind,done,fasts,state,now){
   else{ var c36=same.filter(function(f){return now-f.end<30*D;}); if(c36.length>=2) return {k:'month',until:Math.min.apply(null,c36.map(function(f){return f.end;}))+30*D}; }
   return null;
 }
+/* 36 h rests for 14 days after one is finished (Tengbo, 2026-11-22: "36 hours is quite extreme. Once users have done it, we shall lock it").
+   It counts a 36 h fast that reached its goal, for everyone (people who have fasted before and first-timers alike); 24 h keeps its advice and has no lock.
+   returns when 36 h opens again, or 0 */
+var REST36=14*D;
+function rest36(state,now){
+  var ends=(state.fasts||[]).filter(function(f){return f.end&&f.goalH===36&&isDone(f)&&now-f.end<REST36;}).map(function(f){return f.end;});
+  return ends.length?Math.max.apply(null,ends)+REST36:0;
+}
 function longStatus(kind,profile,state,now){
   now=now||Date.now();
+  var r=longStatus0(kind,profile,state,now);
+  if(kind!==36||r.st==='hidden'||r.st==='locked'||r.st==='paused') return r;
+  var until=rest36(state,now);
+  if(!until||(r.st==='wait'&&r.until>=until)) return r;
+  return {st:'wait',until:until,rest36:true,exp:r.exp,unlockedAt:r.unlockedAt};
+}
+function longStatus0(kind,profile,state,now){
   if(profile.safety) return {st:'hidden'};
   var fasts=state.fasts.filter(function(f){return f.end;}), done=fasts.filter(isDone);
   var first=fasts.length?Math.min.apply(null,fasts.map(function(f){return f.start;})):null;

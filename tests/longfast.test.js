@@ -51,9 +51,25 @@ const H=3600000,D=24*H;
   await q.click('.plan[data-id="24"]');await q.waitForTimeout(300);assert.match(await q.textContent('#sheet .lw-note'),/under 3 days ago/);await q.click('[data-act=lwgo]');await q.waitForTimeout(300);assert.strictEqual((await S(q)).planId,'24','the advice does not stop anyone');
   ok('a recent long fast: an amber note and a rest hint, not a block');await q.context().close();}
  {const q=await fresh(seed({fasts:[ago(5,24)]}));await open(q);await q.click('.plan[data-id="24"]');await q.waitForTimeout(300);assert.match(await q.textContent('#sheet .lw-note'),/Once a week is plenty/);await q.context().close();}
- {const q=await fresh(seed({fasts:[ago(5,36),ago(12,36)]}));await open(q);await q.click('.plan[data-id="36"]');await q.waitForTimeout(300);assert.match(await q.textContent('#sheet .lw-note'),/Two a month is plenty/);await q.context().close();}
+ {const q=await fresh(seed({fasts:[ago(15,36),ago(22,36)]}));await open(q);await q.click('.plan[data-id="36"]');await q.waitForTimeout(300);assert.match(await q.textContent('#sheet .lw-note'),/Two a month is plenty/);await q.context().close();}
  {const q=await fresh(seed({unwell:Date.now()-2*D}));await open(q);assert(!(await q.$('.plan[data-id="24"][disabled]')),'unwell no longer locks the row');await q.click('.plan[data-id="24"]');await q.waitForTimeout(300);assert.match(await q.textContent('#sheet .lw-note'),/felt unwell recently/);
   ok('a week since the last 24 h, two 36 h in a month, and a recent unwell check-in each add one amber line');await q.context().close();}
+
+ // a finished 36 h fast rests for 14 days: the row is closed with one calm line and the date, 24 h stays open, Start on Today says when
+ {const end=Date.now()-2*D, until=end+14*D;const q=await fresh(seed({fasts:[ago(2,36)],planId:'36'}));
+  const want=await q.evaluate(u=>new Intl.DateTimeFormat('en',{weekday:'short',month:'short',day:'numeric'}).format(new Date(u)),until);
+  assert((await q.evaluate(()=>document.body.innerText)).includes('36 hours opens again '+want+'.'),'Today says when 36 h opens again');
+  assert.strictEqual((await q.textContent('#actLbl')).trim(),'Choose a plan','the button offers another plan instead of Start');
+  await q.click('#act');await q.waitForTimeout(450);assert.strictEqual((await S(q)).cur,null,'nothing starts');assert.match(await q.textContent('#sheet'),/Your plan/,'it opens the plan sheet');
+  await q.click('[data-act=more]');await q.waitForTimeout(250);
+  assert(await q.$('.plan[data-id="36"][disabled]'),'36 h is closed');const t=await q.textContent('.plan[data-id="36"]');assert.match(t,/Rest first/);assert(t.includes('Opens again '+want),t);assert(!/Advanced|Twice a month/.test(t),'no advice line while it rests');
+  assert(!(await q.$('.plan[data-id="24"][disabled]')),'24 h stays open');
+  await q.click('.plan[data-id="16"]');await q.waitForTimeout(400);assert.strictEqual((await S(q)).planId,'16');await q.click('[data-act=close]').catch(()=>{});await q.waitForTimeout(400);assert.strictEqual((await q.textContent('#actLbl')).trim(),'Start fast','another plan brings Start back');
+  ok('a finished 36 h fast: 36 h rests 14 days with "Opens again '+want+'", Today offers Choose a plan, 24 h open');await q.context().close();}
+ {const q=await fresh(seed({fasts:[ago(2,36)],lang:'zh'}));await open(q);const t=await q.textContent('.plan[data-id="36"]');assert.match(t,/先休息/);assert.match(t,/\d+月\d+日.*再开放/);
+  ok('中文: '+t.replace(/\s+/g,' ').trim());await q.context().close();}
+ {const e=Date.now()-2*D;const q=await fresh(seed({fasts:[{id:'early',start:e-30*H,end:e,goalH:36,plan:'36'}]}));await open(q);assert(!(await q.$('.plan[data-id="36"][disabled]')),'a 36 h fast ended early does not lock it');
+  ok('a 36 h fast ended before its goal leaves 36 h open');await q.context().close();}
 
  // 中文
  {const q=await fresh(seed({lang:'zh'}));await open(q);await q.click('.plan[data-id="24"]');await q.waitForTimeout(300);const t=await q.textContent('#sheet');assert.match(t,/以前做过 24 小时断食吗/);assert.match(t,/做过再选。每周最多一次。/);assert.match(t,/是的，我以前做过/);
@@ -80,6 +96,7 @@ const H=3600000,D=24*H;
  {const c=await b.newContext({viewport:{width:1280,height:900}});const q=await c.newPage();q.on('pageerror',e=>errs.push(e.message));await q.goto(url+'concept/');await q.waitForTimeout(800);
   const html=await q.content();assert(/Open if you have fasted before, at most once a week/.test(html)&&/6 fasts of 16 h or more over at least 2 weeks/.test(html)&&/Yes, I have done this before/.test(html),'concept page copy');
   assert(!/12 fasts of 16 h|4 weeks and 12/.test(html),'no old rule left on the concept page');
+  assert(/it rests for 14 days after each one/.test(html)&&/每次完成后休息 14 天/.test(html),'concept page: 36 h rests for 14 days');
   ok('concept page mirrors the new rules');await c.close();}
 
  assert.deepStrictEqual(errs,[],'no page errors: '+errs.join(' | '));

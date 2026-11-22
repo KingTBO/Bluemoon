@@ -354,7 +354,9 @@ function updateToday(){
     /* at rest the readout shows the time that is loaded, like a timer that has been set: Start lights the same digits and they begin to count. Ramadan keeps its words. */
     if(ram){ put($('readK'),'k',L('Dawn to sunset','黎明到日落')); setBigText(S.fasts.length?L('Ready','准备好了'):L('First fast','首次断食')); put(altEl,'alt',''); }
     else{ put($('readK'),'k',S.fasts.length?L('Ready','准备好了'):L('First fast','首次断食')); setBigTime(p.fast*3600); put(altEl,'alt',L(p.fast+'-hour plan',p.fast+' 小时计划')); }
-    tip(ram?L('The fast ends at sunset, ','斋戒在日落时结束，')+clockH(sun.set)+L('.','。'):(S.prefs.usualStart?L('Your usual start is ','你习惯的开始时间是 ')+usualTxt()+L('. ','。'):'')+L('Start now and you finish at ','现在开始，')+clockMs(now+p.fast*H)+L('.',' 结束。'),1); put($('actLbl'),'a',L('Start fast','开始断食'));
+    var r36=!ram&&p.long&&p.fast===36?longSt(36):null;   /* a finished 36 h fast rests for 14 days: Today says so instead of a finish time Start can't keep */
+    if(r36&&r36.rest36){ tip(rest36Txt(r36.until),1); put($('actLbl'),'a',L('Choose a plan','选择计划')); } else{
+    tip(ram?L('The fast ends at sunset, ','斋戒在日落时结束，')+clockH(sun.set)+L('.','。'):(S.prefs.usualStart?L('Your usual start is ','你习惯的开始时间是 ')+usualTxt()+L('. ','。'):'')+L('Start now and you finish at ','现在开始，')+clockMs(now+p.fast*H)+L('.',' 结束。'),1); put($('actLbl'),'a',L('Start fast','开始断食')); }
   }else if(mode==='fast'){
     if(el<goal){ var elS=Math.floor(el*3600), leftS=Math.max(0,Math.ceil((goal-el)*3600)), showEl=!!S.prefs.showElapsed; put($('readK'),'k',showEl?L('Elapsed','已断食'):ramadan?L('Iftar in','离开斋还有'):L('Time left','剩余时间')); setBigTime(showEl?elS:leftS); var pln=ramadan?prayLine(now):''; put(altEl,'alt',showEl?L('Left ','剩余 ')+hms(leftS):pln||L('Elapsed ','已断食 ')+hms(elS)); var tp=tipFor(ramadan?{id:'ramadan'}:C.planById(cur.planId,cur.goalH)); tip(tp?tp[S.lang==='zh'?1:0]:'',0,tp?Math.floor(el):null); }
     else{ var over=el-goal; put($('readK'),'k',ramadan?L('Sunset has come','日落了'):over<1/60?L('Goal reached','目标达成'):overTxt(over)); setBigTime(Math.floor(el*3600)); put(altEl,'alt',L('Goal ','目标 ')+Math.round(goal)+L(' h',' 小时')); tip(ramadan?L('You can break the fast. May it be easy.','可以开斋了。愿一切顺利。'):L('Extra time isn’t scored, so end whenever you like.','超出的时间不计分，想什么时候结束都可以。'));
@@ -490,12 +492,14 @@ function startFlow(planId){
   var id=planId||S.planId, p=C.planById(id,S.customH);
   if(id==='ramadan'){ return startRamadan(); }
   if(!p.long&&!planOk(id)){ normalisePlan(); p=plan(); toast(L('That plan opens later. Starting '+C.planLabel(p)+' instead.','那个计划稍后开放，先用 '+C.planLabel(p)+'。')); }
-  if(p.long){ var st=longSt(p.fast); if(st.st!=='ok'){ toast(L('That fast isn’t available yet. Open your plan to see why.','这个断食现在还不能用，打开计划看看原因。')); return; } return longSafety(p); }
+  if(p.long){ var st=longSt(p.fast); if(st.rest36) return planSheet();   /* resting after a 36 h fast: the button says Choose a plan */
+    if(st.st!=='ok'){ toast(L('That fast isn’t available yet. Open your plan to see why.','这个断食现在还不能用，打开计划看看原因。')); return; } return longSafety(p); }
   beginFast(p,Date.now());
 }
 /* 24 h and 36 h for people who have fasted before: open from the start, but choosing one asks first, with an amber warning mark that shakes and a buzz.
    It is advice, not a lock: how often (once a week at most for 24 h, twice a month for 36 h) is only a note, and a rest the person's own history suggests is added in amber. */
 function longPick(p){ if(S.cur){ return longSafety(p); } S.planId=p.id; save(); cache={}; updateToday(); return planSheet(); }
+function rest36Txt(until){ return L('36 hours opens again '+dateLbl(until)+'.','36 小时断食将于 '+dateLbl(until)+' 再开放。'); }
 function longNoteTxt(n){
   if(!n) return '';
   if(n.k==='unwell') return L('You said you felt unwell recently. Wait until you feel well.','你最近说过身体不适，等恢复了再试。');
@@ -1745,7 +1749,7 @@ function planRow(p,selId){
     if(st.st==='hidden'){ dis=true; pill='<span class="pill">'+L('Not offered','不提供')+'</span>'; } /* Care mode: nothing to unlock, so no progress bar */
     else if(st.st==='locked'){ dis=true; pill='<span class="pill">'+L('Locked','未解锁')+'</span>'; sub=st.label; bar='<div class="bar"><i style="width:'+Math.round(st.pct*100)+'%"></i></div>'; if(S.lang==='zh') sub=zhProgress(st.label); }
     else if(st.st==='paused'){ dis=true; pill='<span class="pill">'+L('Paused','已暂停')+'</span>'; sub=L('You said you felt unwell. Available again ','你说过身体不适，可用时间：')+dateLbl(st.until); }
-    else if(st.st==='wait'){ dis=true; pill='<span class="pill">'+L('Rest first','先休息')+'</span>'; sub=L('Available again ','可用时间：')+dateLbl(st.until); }
+    else if(st.st==='wait'){ dis=true; pill='<span class="pill">'+L('Rest first','先休息')+'</span>'; sub=st.rest36?L('Opens again '+dateLbl(st.until),dateLbl(st.until)+'再开放'):L('Available again ','可用时间：')+dateLbl(st.until); } /* a finished 36 h fast rests for 14 days: one calm line with the date */
     else if(st.exp){ pill='<span class="pill">'+L('Advanced','进阶')+'</span>'; sub=p.fast===24?L('Only if you have done it before. Once a week at most.','做过再选，每周最多一次。'):L('Only if you have done it before. Twice a month at most.','做过再选，每月最多两次。'); if(st.note) sub=L('Maybe rest a few more days first.','也许再多休息几天。'); }
     else sub=L('Unlocked. Water and electrolytes recommended.','已解锁。建议补充水分和电解质。');
   }else{
