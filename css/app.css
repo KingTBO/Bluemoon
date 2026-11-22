@@ -1310,3 +1310,29 @@ html:lang(zh-Hans) .fr-h{letter-spacing:0}
 .frtip small{display:block;opacity:.7;font-weight:400;font-size:.8125rem;margin-top:2px}
 .tabs>button.hl::before{content:"";position:absolute;top:6px;right:calc(50% - 16px);width:8px;height:8px;border-radius:50%;background:var(--tint);box-shadow:0 0 0 3px color-mix(in srgb,var(--tint) 30%,transparent)}
 .row.obsky>span:not(.v):not(.mi){display:flex;flex-direction:column}.row.obsky small{font-size:.8125rem;color:var(--label-2);margin-top:2px}
+/* prototype: location step, the sun sets and the moon rises over your horizon */
+.ss{position:relative;height:236px;border-radius:22px;overflow:hidden;margin:14px 0 16px;background:#9CC8F5;isolation:isolate}
+.ss-l{position:absolute;inset:0}
+.ss-l.day{background:linear-gradient(#78B4F0,#CFE5FA 75%,#EAF3FB)}
+.ss-l.dusk{background:linear-gradient(#3C4A8C,#B9728F 52%,#F6A86E 78%,#FFD9A0);opacity:0}
+.ss-l.night{background:linear-gradient(#070B24,#1A2150 70%,#2A2F5E);opacity:0}
+.ss .ob-stars{position:absolute;inset:0;width:100%;height:100%;opacity:0}
+.ss-arm{position:absolute;left:50%;bottom:30px;width:0;height:0}
+.ss-arm b{position:absolute;left:-21px;top:-171px;width:42px;height:42px;border-radius:50%}
+.ss-arm.sun b{background:radial-gradient(circle at 40% 38%,#FFF6C8,#FFD23F 55%,#F7A70B);box-shadow:0 0 30px 8px rgba(255,200,60,.45)}
+.ss-arm.moon b{width:34px;height:34px;left:-17px;top:-163px;background:radial-gradient(circle at 36% 32%,#FFFDF4,#E9E0C6 58%,#BDB294);box-shadow:0 0 22px 4px rgba(255,248,220,.35)}
+.ss-g{position:absolute;left:0;right:0;bottom:0;width:100%;height:58px}
+.ss-g .g1{fill:#B9CFA0}.ss-g .g2{fill:#8FAE7C}
+.ss-tag{position:absolute;right:12px;bottom:66px;padding:6px 11px;border-radius:999px;background:rgba(255,255,255,.92);color:#1C1C1E;font:600 .8125rem/1.2 var(--font);box-shadow:0 2px 10px rgba(0,0,0,.15);opacity:0;transform:translateY(6px)}
+.ss.ok .ss-tag{background:#FFCC00}
+.ss .day{animation:ssDay 9s infinite}.ss .dusk{animation:ssDusk 9s infinite}.ss .night,.ss .ob-stars{animation:ssNight 9s infinite}
+.ss-arm.sun{animation:ssSun 9s infinite cubic-bezier(.45,.05,.55,.95)}.ss-arm.moon{animation:ssMoon 9s infinite cubic-bezier(.2,.7,.3,1)}
+.ss-tag{animation:ssTag 9s infinite}.ss-g .g1,.ss-g .g2{animation:ssGround 9s infinite}
+@keyframes ssSun{0%{transform:rotate(-30deg);opacity:0}4%{opacity:1}38%{transform:rotate(84deg)}44%{transform:rotate(86deg)}52%{transform:rotate(100deg);opacity:1}53%,100%{transform:rotate(100deg);opacity:0}}
+@keyframes ssMoon{0%,52%{transform:rotate(-114deg);opacity:1}82%{transform:rotate(-38deg);opacity:1}92%{transform:rotate(-34deg);opacity:1}99%,100%{transform:rotate(-34deg);opacity:0}}
+@keyframes ssDay{0%,24%{opacity:1}42%{opacity:0}92%{opacity:0}100%{opacity:1}}
+@keyframes ssDusk{0%,22%{opacity:0}38%,50%{opacity:1}64%,100%{opacity:0}}
+@keyframes ssNight{0%,50%{opacity:0}66%,90%{opacity:1}100%{opacity:0}}
+@keyframes ssGround{0%,30%{filter:none}50%{filter:brightness(.55) saturate(.7)}64%,90%{filter:brightness(.25) saturate(.4) hue-rotate(40deg)}100%{filter:none}}
+@keyframes ssTag{0%,36%{opacity:0;transform:translateY(6px)}41%,88%{opacity:1;transform:none}94%,100%{opacity:0;transform:translateY(-4px)}}
+@media (prefers-reduced-motion:reduce){.ss *,.ss .ob-stars{animation:none!important}.ss .day{opacity:0}.ss .dusk{opacity:1}.ss-arm.sun{transform:rotate(80deg)}.ss-arm.moon{opacity:0}.ss-tag{opacity:1;transform:none}}

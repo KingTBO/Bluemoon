@@ -2037,7 +2037,7 @@ function obCh(){ return Math.min(ob.customH||S.customH,obCMax()); }   /* the cus
 function obRisky(){ return !!(ob.safe.length&&ob.safe.indexOf('none')<0); }
 /* everyone: welcome, fasted before, plan (with the start time and the reminder), where you are, safety. People who have fasted before also get the import step. */
 /* safety comes last, just before the summary; a flag then lowers the plan to 13:11 */
-function obFlow(){ var f=['welcome','why','plan','safety'];
+function obFlow(){ var f=['welcome','why','sky','plan','safety'];
   if(obWhy('lose')&&!obRisky()&&!ob.skip) f.push('body');   /* no weight questions in Care mode */
   f.push('summary'); return f; }
 /* optional weight (before the summary): about you, kept for the monthly check-in */
@@ -2093,6 +2093,17 @@ function obHtml(i){
     var W=[['ramadan','moon','navy',L('Ramadan','斋月')],['lose','scale','green',L('Lose weight','减重')],['balance','heart','pink',L('Healthy life balance','健康的生活节奏')],['snack','fork','orange',L('Stop late-night snacking','戒掉夜宵')],['curious','spark','gold',L('Just curious','只是好奇')],['friends','people','blue',L('Fast with friends','和朋友一起断食')]];
     body='<h1>'+L('What brings you to fasting?','是什么让你想断食？')+'</h1><p class="lede">'+L('Pick all that apply.','可多选。')+'</p><div class="group cards why">'+W.map(function(w){ var on=obWhy(w[0]); return '<button class="plan'+(on?' sel':'')+'" role="checkbox" aria-checked="'+on+'" data-act="obwhy" data-v="'+w[0]+'">'+mi(w[1],w[2])+'<span class="pn"><b>'+w[3]+'</b></span>'+CHECK+'</button>'; }).join('')+'</div>'+obSayHtml(obWhySay())+'<div class="grow"></div>';
     cta='<button class="btn" data-act="obnext"'+(ob.why.length?'':' disabled')+'>'+L('Continue','继续')+'</button>';
+  }else if(key==='sky'){   /* prototype: why we ask for the location, with the sun setting and the moon rising over the person's own horizon */
+    var hereOk=S.place.key==='here'&&!C.hereStale(S.place); refreshSun(Date.now());
+    var tag=hereOk?L('Your sunset · '+clockH(sun.set),'你的日落 · '+clockH(sun.set)):L('Sunset in '+placeName()+' · '+clockH(sun.set),placeName()+'日落 · '+clockH(sun.set));
+    body='<h1>'+L('Your sky, your day','你的天空，你的一天')+'</h1>'+
+      '<div class="ss'+(hereOk?' ok':'')+'" aria-hidden="true"><i class="ss-l day"></i><i class="ss-l dusk"></i><i class="ss-l night"></i>'+obStars()+'<span class="ss-arm sun"><b></b></span><span class="ss-arm moon"><b></b></span><svg class="ss-g" viewBox="0 0 340 60" preserveAspectRatio="none"><path class="g1" d="M0 26C60 14 110 18 170 24S280 34 340 20V60H0Z"/><path class="g2" d="M0 38C70 30 140 40 210 34S300 26 340 34V60H0Z"/></svg><span class="ss-tag">'+tag+'</span></div>'+
+      '<div class="group">'+
+        '<div class="row">'+mi('sun','gold')+'<span>'+L('Day turns to night at your real sunset','白天在你真实的日落时变成夜晚')+'</span></div>'+
+        (obWhy('ramadan')?'<div class="row">'+mi('moon','navy')+'<span>'+L('Dawn, iftar and prayers to the minute','黎明、开斋和礼拜时间精确到分钟')+'</span></div>':'<div class="row">'+mi('clock','gold')+'<span>'+L('Fasts line up with your own day','断食对上你自己的一天')+'</span></div>')+
+        '<div class="row">'+mi('lock','grey')+'<span>'+L('Only your city. It stays on this phone.','只需要城市，位置留在这台手机上。')+'</span></div>'+
+      '</div>'+obSayHtml(hereOk?L('Matched. Your moon will rise with your own sky.','对上了。你的月亮会跟着你的天空升起。'):'')+'<div class="grow"></div>';
+    cta=hereOk||ob.geoBusy?'<button class="btn" data-act="obnext">'+L('Continue','继续')+'</button>':'<button class="btn" data-act="obgeo">'+L('Use my location','使用我的位置')+'</button><button class="btn quiet" data-act="obnext">'+L('Use '+placeName()+' for now','先用'+placeName())+'</button>';
   }else if(key==='fasted'){
     body='<h1>'+L('Have you fasted before?','你以前断食过吗？')+'</h1><div class="group cards">'+opt('first',L('This is my first time','这是第一次'),'',ob.fasted==='first')+opt('before',L('I’ve fasted before','我以前断食过'),'',ob.fasted==='before')+'</div>'+obSayHtml(obFastedSay())+'<div class="grow"></div>';
     cta='<button class="btn" data-act="obnext"'+(ob.fasted?'':' disabled')+'>'+L('Continue','继续')+'</button>';
@@ -2114,7 +2125,7 @@ function obHtml(i){
       (stOf(ob.plan).st==='soft'?'<p class="gf obnote" style="padding:0 4px;color:var(--label)">'+softNote()+'</p>':'')+
       (risky?'<p class="gf" style="padding:0 4px">'+L('Longer fasts stay off for you.','长时间断食对你保持关闭。')+'</p>':'')+
       '<div class="group">'+pkField('obStart',obWhy('snack')?L('Kitchen closes','厨房关门'):before?L('Usual start time','通常开始时间'):L('When will you start?','你打算几点开始？'),ob.start||'20:00','t')+
-      '<button class="row" data-act="place"><span>'+L('Sunrise and sunset','日出日落')+'</span><span class="v">'+esc(placeName())+'</span>'+CHEV+'</button>'+
+      
       (obWhy('ramadan')&&!risky?'<div class="row"><span>'+L('Ramadan mode','斋月模式')+'</span><span class="v">'+L('From 8 Feb','2月8日起')+'</span></div>':'')+'</div><div class="grow"></div>';
     cta='<button class="btn" data-act="obnext">'+L('Continue','继续')+'</button>';
   }else if(key==='import'){
