@@ -4,7 +4,7 @@
    usage: const walk=require('./setup-walk.js'); await walk.toPlan(q,{why:['lose'],fasted:'first'}); await walk.toSafety(q,...) */
 const nx=async(q,w)=>{await q.click('#ob .ob-step.on [data-act=obnext]');await q.waitForTimeout(w||650);};
 async function why(q,list){for(const v of list){await q.click('#ob .ob-step.on [data-act=obwhy][data-v='+v+']');await q.waitForTimeout(120);}}
-/* from the welcome to the plan step. o.why: the reasons picked (default Healthy life balance); o.geo: tap Use my location and wait this long; o.fasted: 'first' or 'before' */
+/* from the welcome to the plan step. o.why: the reasons picked (default Feel better day to day, data-v balance); o.geo: tap Use my location and wait this long; o.fasted: 'first' or 'before' */
 async function toPlan(q,o){o=o||{};const w=o.wait||650;
  await nx(q,w);await why(q,o.why||['balance']);await nx(q,w);
  if(o.geo){await q.click('#ob .ob-step.on [data-act=obgeo]');await q.waitForTimeout(o.geo);}

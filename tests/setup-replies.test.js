@@ -48,7 +48,7 @@ const AFTERNOON='2026-11-13T15:40:00+08:00', LATE='2026-11-13T21:40:00+08:00', M
   await p.click(on+'[data-act=obwhy][data-v=ramadan]'); await p.waitForTimeout(500); assert.strictEqual((await say()).text,'Ramadan mode will be ready, dawn to sunset.','the newest pick answers');
   assert.deepStrictEqual(await p.$$eval(on+'[data-act=obwhy][aria-checked=true]',x=>x.map(e=>e.dataset.v)),['ramadan','balance'],'several can be picked');
   await p.click(on+'[data-act=obwhy][data-v=ramadan]'); await p.waitForTimeout(500); assert.strictEqual((await say()).text,'A steady rhythm, one day at a time.','taking one back gives the other line again');
-  for(const [v,t] of [['lose','Later, two quick questions for a monthly check-in.'],['snack','Soon you pick when the kitchen closes.'],['curious','Good. We start gentle.'],['friends','Friends will be waiting after setup.']]){ await p.click(on+'[data-act=obwhy][data-v='+v+']'); await p.waitForTimeout(400); assert.strictEqual((await say()).text,t,v); await p.click(on+'[data-act=obwhy][data-v='+v+']'); await p.waitForTimeout(300); }
+  for(const [v,t] of [['lose','Later, two quick questions for a monthly check-in.'],['snack','Soon you pick when you stop eating.']]){ await p.click(on+'[data-act=obwhy][data-v='+v+']'); await p.waitForTimeout(400); assert.strictEqual((await say()).text,t,v); await p.click(on+'[data-act=obwhy][data-v='+v+']'); await p.waitForTimeout(300); }
   assert.strictEqual(await p.evaluate(()=>document.querySelectorAll('#ob .ob-step.on .ob-say').length),1,'one line, not two');
   await next(p);   /* on to the sky step; the plan step is next */
   /* 3. plan */
@@ -95,7 +95,7 @@ const AFTERNOON='2026-11-13T15:40:00+08:00', LATE='2026-11-13T21:40:00+08:00', M
 
  /* 6. 中文 on a 320 px phone */
  { const p=await setup({lang:'zh',w:320,h:568}); assert.strictEqual(await txt(p,'.ob-wline'),'拖一拖月亮。'); await next(p);
-  await p.click(on+'[data-act=obwhy][data-v=snack]'); await p.waitForTimeout(500); assert.strictEqual(await txt(p,'.ob-say'),'等下由你来定厨房几点关门。');
+  await p.click(on+'[data-act=obwhy][data-v=snack]'); await p.waitForTimeout(500); assert.strictEqual(await txt(p,'.ob-say'),'等下由你来定几点停止进食。');
   await p.click(on+'[data-act=obwhy][data-v=lose]'); await p.waitForTimeout(500); assert.strictEqual(await txt(p,'.ob-say'),'稍后两个小问题，用于每月回顾。');
   const fit=()=>p.evaluate(()=>{ const s=document.querySelector('#ob .ob-step.on'), e=s.querySelector('.ob-say'), r=e.getBoundingClientRect(), g=s.getBoundingClientRect(); return {in:r.left>=g.left&&r.right<=g.right+.5,sw:document.documentElement.scrollWidth,font:parseFloat(getComputedStyle(e).fontSize)}; });
   let f=await fit(); assert(f.in&&f.sw<=320&&f.font>=15,'the line fits a 320 px phone: '+JSON.stringify(f));

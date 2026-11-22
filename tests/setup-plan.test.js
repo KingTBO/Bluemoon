@@ -46,22 +46,29 @@ const srv=http.createServer((q,r)=>{let f=path.join(root,decodeURIComponent(q.ur
   await q.click('#act');await q.waitForTimeout(600);assert.strictEqual(await q.evaluate(()=>window.__asked),1,'the first Start asks about reminders');assert.strictEqual((await S(q)).prefs.notifyAsked,true);
   ok('first-timer: start time on the plan step; reminders asked at the first Start');await q.context().close();}
 
- // 3b. Stop late-night snacking: the start time is "Kitchen closes", in setup, on the last screen and in Me
- {const q=await fresh(false,'2026-11-23T11:00:00+08:00');await toPlan(q,'first',{why:['snack']});assert.match(await q.textContent('.ob-step.on #obStart'),/Kitchen closes/);
-  await finish(q);assert.match(await q.textContent('.ob-step.on .ob-first'),/the kitchen closes and your first (moon|sun) starts to fill/);await q.click('[data-act=obdone]');await q.waitForTimeout(800);
-  await q.click('#tabs [data-tab=me]');await q.waitForTimeout(500);assert.match(await q.textContent('#me'),/Kitchen closes/);
-  ok('Stop late-night snacking: Kitchen closes');await q.context().close();}
+ // 3b. Stop eating late at night: the start time is "Stop eating at" (plain words that translate directly), in setup, on the last screen, in Me and on Today
+ {const q=await fresh(false,'2026-11-23T11:00:00+08:00');await toPlan(q,'first',{why:['snack']});assert.match(await q.textContent('.ob-step.on #obStart'),/Stop eating at/);
+  await finish(q);assert.match(await q.textContent('.ob-step.on .ob-first'),/you stop eating and your first (moon|sun) starts to fill/);await q.click('[data-act=obdone]');await q.waitForTimeout(800);
+  assert(!/kitchen/i.test(await q.textContent('#today')),'no kitchen on Today');
+  await q.click('#tabs [data-tab=me]');await q.waitForTimeout(500);assert.match(await q.textContent('#me'),/Stop eating at/);
+  ok('Stop eating late at night: Stop eating at');await q.context().close();}
 
- // 3c. Fast with friends: a dot on the Friends tab and one short tip that goes at the first tap; opening Friends clears the dot
- {const q=await fresh();await toPlan(q,'first',{why:['friends']});await finish(q);await q.click('[data-act=obdone]');await q.waitForTimeout(3600);
-  const fr='#tabs [data-tab=friends]';if(await q.$eval(fr,e=>!e.hidden)){
-   assert(await q.$eval(fr,e=>e.classList.contains('hl')),'the Friends tab has a dot');assert.match(await q.textContent('#frtip'),/Fast with friends starts here/);
-   await q.mouse.click(40,300);await q.waitForTimeout(500);assert(!(await q.$('#frtip')),'the tip goes at the first tap');assert(await q.$eval(fr,e=>e.classList.contains('hl')),'the dot stays');
-   await q.reload();await q.waitForTimeout(900);assert(!(await q.$('#frtip')),'the tip is shown only once');
-   await q.click(fr);await q.waitForTimeout(600);assert(!(await q.$eval(fr,e=>e.classList.contains('hl'))),'opening Friends clears the dot');{const st=await S(q);assert(!st.frTip,'frTip cleared');}
-   await q.reload();await q.waitForTimeout(900);{const st=await S(q);assert.deepStrictEqual(st.why,['friends'],'the reasons survive a reload');assert.strictEqual(st.ramOn,false,'Ramadan mode stays off after a reload');}
-   ok('Fast with friends: a dot and one short tip after setup');}else ok('Fast with friends: Friends tab is hidden here, nothing shown');
-  await q.context().close();}
+ // 3c. four reasons, and no "Fast with friends": an invite link greets the person by name on the welcome, and Friends opens after setup
+ {const c=await b.newContext({viewport:{width:390,height:844},timezoneId:'Asia/Shanghai'});const q=await c.newPage();q.on('pageerror',e=>errs.push(e.message));
+  await c.route('**/js/config.js',rt=>rt.fulfill({contentType:'text/javascript',body:"window.LIGHTLY_CLOUD={url:'https://mock.test',key:'anon'};"}));
+  await c.route('https://mock.test/**',rt=>{const u=rt.request().url();if(/invite_preview/.test(u))return rt.fulfill({status:200,contentType:'application/json',headers:{'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'*'},body:JSON.stringify([{group_name:'Night owls',inviter_name:'Mia',member_count:3,avatars:[]}])});
+   if(rt.request().method()==='OPTIONS')return rt.fulfill({status:204,headers:{'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'*','Access-Control-Allow-Methods':'*'}});return rt.fulfill({status:404,headers:{'Access-Control-Allow-Origin':'*'},body:'{}'});});
+  await q.addInitScript(()=>{if(!sessionStorage.s){localStorage.setItem('lightly:v1',JSON.stringify({v:1,lang:'en',theme:'auto',onboarded:false,prefs:{sound:false,haptics:false,d3:false}}));sessionStorage.s=1}});
+  await q.goto(url+'?join=K7QM4XD9');await q.waitForTimeout(1200);
+  assert.strictEqual(await q.textContent('#ob .ob-step.on .ob-inv.on .t'),'Mia invited you to “Night owls”.','the welcome says who invited you');
+  if(process.env.SHOTS) await q.screenshot({path:process.env.SHOTS+'/invite-welcome.png'});
+  await next(q);assert.deepStrictEqual(await q.$$eval('.ob-step.on [data-act=obwhy]',x=>x.map(e=>e.dataset.v)),['ramadan','lose','snack','balance'],'four reasons, no friends or curious');
+  assert.match(await q.textContent('.ob-step.on .group.why'),/Stop eating late at night[\s\S]*Feel better day to day/);
+  await q.click('.ob-step.on [data-act=obwhy][data-v=balance]');await q.waitForTimeout(200);await next(q);await next(q);await finish(q);await q.click('[data-act=obdone]');await q.waitForTimeout(3600);
+  if(await q.$eval('#tabs [data-tab=friends]',e=>!e.hidden)){assert(await q.$eval('#tabs [data-tab=friends]',e=>e.classList.contains('sel')),'Friends opens after setup');ok('invite link: welcome names the friend and group, Friends opens after setup');}
+  else ok('invite link: welcome names the friend and group (Friends hidden here)');
+  {const st=await S(q);assert(!('frTip' in st)&&!('frTipSeen' in st),'no friends tip state');}
+  await c.close();}
 
  // 4. Reduce Motion: picking 20:4 as a first-timer still shows the note (no bounce)
  {const q=await fresh(true);await toPlan(q,'first');await q.click('.ob-step.on .plan[data-id="20"]');await q.waitForTimeout(400);assert.match(await q.textContent('.ob-step.on .obnote'),/New to fasting/);assert.strictEqual(await q.$$eval('.ob-step.on .plan.bump',e=>e.length),0,'no bounce under Reduce Motion');

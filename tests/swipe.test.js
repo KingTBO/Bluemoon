@@ -49,9 +49,9 @@ const srv=http.createServer((q,r)=>{let f=path.join(root,decodeURIComponent(q.ur
   await q.context().close();}
 
  // 7. Reduce Motion: nothing follows the finger, a clear swipe still goes back
- {const q=await fresh(true);await next(q);await q.click('[data-act=obwhy][data-v=curious]');await q.waitForTimeout(300);await next(q);assert.strictEqual(await key(q),'sky');
+ {const q=await fresh(true);await next(q);await q.click('[data-act=obwhy][data-v=snack]');await q.waitForTimeout(300);await next(q);assert.strictEqual(await key(q),'sky');
   await swipe(q,40,500,240,505,{steps:6,ms:30,settle:0,mid:async()=>{assert.strictEqual(await kids(q),1,'no second step is drawn under Reduce Motion');assert.strictEqual(await q.evaluate(()=>document.querySelector('.ob-step.on').style.transform),'','the step does not move');}});
-  await q.waitForTimeout(700);assert.strictEqual(await key(q),'why','still goes back');assert(await q.$('.ob-step.on .plan.sel[data-v=curious]'));
+  await q.waitForTimeout(700);assert.strictEqual(await key(q),'why','still goes back');assert(await q.$('.ob-step.on .plan.sel[data-v=snack]'));
   ok('Reduce Motion: no movement, a clear swipe still goes back');
   await q.context().close();}
 
