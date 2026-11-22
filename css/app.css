@@ -271,7 +271,7 @@ a.row{text-decoration:none;color:var(--label)}
 @media (prefers-reduced-transparency:reduce){.scrim,.scrim.on{-webkit-backdrop-filter:none;backdrop-filter:none;background:rgba(0,0,0,.4)}}
 .sheet{position:absolute;left:0;right:0;bottom:0;z-index:7;max-height:92%;overflow-y:auto;background:var(--bg);color:var(--label);border-radius:34px 34px 0 0;padding:8px 0 calc(24px + var(--sab));transform:translateY(105%);transition:transform .5s var(--spring);visibility:hidden;--ink:var(--label);--ink-2:var(--label-2)}
 .sheet.open{transform:none;visibility:visible}
-.sheet.kb{top:calc(max(var(--sat),14px) + 8px);max-height:none;padding-bottom:calc(24px + max(var(--sab),var(--kb,0px)))}   /* typing: tall, field near the top, the keyboard never covers it */
+.sheet:not(.float){bottom:var(--kb,0px);max-height:calc(92% - var(--kb,0px))}   /* the keyboard is up: the sheet keeps its size and sits just above it */
 .sheet .grab{width:36px;height:5px;border-radius:3px;background:var(--label-3);margin:0 auto 12px}
 .sheet h3{font:700 1.375rem/1.2 var(--font-d);padding:0 var(--m) 4px}
 .sheet .lede{font:400 0.9375rem/1.4 var(--font);color:var(--label-2);padding:0 var(--m) 14px}
