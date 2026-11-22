@@ -95,7 +95,7 @@ const seed=o=>Object.assign({v:1,lang:'en',theme:'light',onboarded:true,profile:
   for(const dev of ['iPhone 13','Pixel 7']){
    const p=await open(seed({onboarded:false}),{dev:devices[dev]});
    if(dev!=='iPhone 13') await p.evaluate(()=>{ Object.defineProperty(PopStateEvent.prototype,'hasUAVisualTransition',{configurable:true,get(){ return true; }}); });
-   await p.click('#ob .ob-step.on [data-act=obnext]'); await p.waitForTimeout(800); await p.click('#ob .ob-step.on [data-act=obopt][data-v=before]'); await p.waitForTimeout(300); await p.click('#ob .ob-step.on [data-act=obnext]'); await p.waitForTimeout(1200);
+   await p.click('#ob .ob-step.on [data-act=obnext]'); await p.waitForTimeout(800); await p.click('#ob .ob-step.on [data-act=obwhy][data-v=balance]'); await p.waitForTimeout(300); await p.click('#ob .ob-step.on [data-act=obnext]'); await p.waitForTimeout(1200);
    const r=await p.evaluate(()=>new Promise(res=>{ addEventListener('popstate',()=>{
        const now=[].map.call(document.querySelectorAll('#ob .ob-step'),e=>({i:e.dataset.i,on:e.classList.contains('on'),tr:getComputedStyle(e).transform}));
        setTimeout(()=>{ const box=document.getElementById('ob'), ml=document.getElementById('obLayer');
@@ -107,7 +107,7 @@ const seed=o=>Object.assign({v:1,lang:'en',theme:'light',onboarded:true,profile:
    assert.deepStrictEqual(r.anim,[],dev+': nothing animates in after the swipe');
    await p.waitForTimeout(400); assert(!(await p.evaluate(()=>document.documentElement.classList.contains('bk-snap'))),dev+': the mark goes again');
    // the step still answers back as usual after a swipe
-   await p.click('#ob .ob-step.on [data-act=obopt][data-v=first]'); await p.waitForTimeout(100);
+   await p.click('#ob .ob-step.on [data-act=obwhy][data-v=curious]'); await p.waitForTimeout(100);
    assert(await p.evaluate(()=>!document.querySelector('#ob .ob-step.on').classList.contains('snap')),dev+': the next answer animates again');
    await p.context().close(); }
   ok('setup on iPhone, and on Android with Chrome\'s own back animation: the step underneath is there in the same frame, with nothing sliding or fading in after');
