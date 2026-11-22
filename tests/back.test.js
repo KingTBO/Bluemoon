@@ -107,7 +107,7 @@ const seed=o=>Object.assign({v:1,lang:'en',theme:'light',onboarded:true,profile:
    assert.deepStrictEqual(r.anim,[],dev+': nothing animates in after the swipe');
    await p.waitForTimeout(400); assert(!(await p.evaluate(()=>document.documentElement.classList.contains('bk-snap'))),dev+': the mark goes again');
    // the step still answers back as usual after a swipe
-   await p.click('#ob .ob-step.on [data-act=obwhy][data-v=curious]'); await p.waitForTimeout(100);
+   await p.click('#ob .ob-step.on [data-act=obwhy][data-v=snack]'); await p.waitForTimeout(100);
    assert(await p.evaluate(()=>!document.querySelector('#ob .ob-step.on').classList.contains('snap')),dev+': the next answer animates again');
    await p.context().close(); }
   ok('setup on iPhone, and on Android with Chrome\'s own back animation: the step underneath is there in the same frame, with nothing sliding or fading in after');

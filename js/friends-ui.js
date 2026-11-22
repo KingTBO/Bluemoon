@@ -557,7 +557,7 @@ function init(h){
   }
 
   sync();
-  return {depth:depth,back:back,pending:pending,joinCode:function(){ return st.joinCode||''; },enabled:enabled,order:order,sync:sync,changed:changed,publish:publish,show:show,render:render,ICON:ICON_PEOPLE,state:function(){ return st; }};
+  return {depth:depth,back:back,pending:pending,joinCode:function(){ return st.joinCode||''; },invite:function(){ return st.joinCode?previewFor(st.joinCode):Promise.resolve(null); },enabled:enabled,order:order,sync:sync,changed:changed,publish:publish,show:show,render:render,ICON:ICON_PEOPLE,state:function(){ return st; }};
 }
 root.LightlyFriendsUI={init:init};
 })(typeof self!=='undefined'?self:this);
