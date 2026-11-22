@@ -46,7 +46,7 @@ NODE_PATH=$(npm root -g) node tests/signin-return.test.js     # coming back from
 NODE_PATH=$(npm root -g) node tests/body.test.js              # optional weight in onboarding: about you, units, skip, who keeps a weight (adults, no BMI cut-off), gender, the opt-out of the check-in, the monthly check-in (about 30 seconds)
 NODE_PATH=$(npm root -g) node tests/recappop.test.js           # the monthly recap pop-up: once a month on the 1st to 3rd, Later, See my recap, 中文, and the cases where it stays away
 NODE_PATH=$(npm root -g) node tests/trend.test.js             # compare with others: only day and percent are sent, opt-in, offline deletion, the recap chart (Supabase faked); database: scripts/test-trend-db.sh
-NODE_PATH=$(npm root -g) node tests/longfast.test.js         # 24 h and 36 h: open for people who have fasted before behind a warning and buzz, locked for first-timers, hidden in Care mode (about 1 minute)
+NODE_PATH=$(npm root -g) node tests/longfast.test.js         # 24 h and 36 h: open for people who have fasted before behind a warning and buzz, locked for first-timers, hidden in Care mode, 36 h rests 14 days after one is finished (about 1 minute)
 NODE_PATH=$(npm root -g) node tests/day-sky.test.js            # the daytime sky is plain: no birds and no clouds, the night keeps its shooting stars, app and concept (about 40 seconds)
 NODE_PATH=$(npm root -g) node tests/sky-contrast.test.js     # small text on Today is at least 4.5:1 under every sky, and a 320 px phone in 中文 keeps the plan button, sky pill and Days stats on one line (about 3 minutes)
 node tests/public-copy.test.js                                  # the public pages: no question count, no competitor or China notes on the product page, Vibration row, privacy names Cloudflare
