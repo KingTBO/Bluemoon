@@ -9,7 +9,7 @@ var reduce=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').mat
 function tzGuess(){ try{ return Intl.DateTimeFormat().resolvedOptions().timeZone; }catch(e){ return ''; } }
 function fresh(){ return {v:1,lang:/^zh/i.test(navigator.language||'')?'zh':'en',theme:'auto',onboarded:false,profile:{fastedBefore:null,safety:false,care:[],careOff:null,careUndo:null},
   planId:'16',customH:16,avatar:null,name:null,place:{key:C.guessCity(tzGuess())},placeV:1,cur:null,fasts:[],flex:{bank:1,mon:null,used:[]},off:[],unwell:null,unlocked:{},
-  prefs:{sound:true,haptics:true,d3:true,notify:false},ramadanPreview:false,ramOff:[],ramMade:{},ramNext:null,ramAdj:{shift:{},eid:{}},pray:{m:'mwl',asr:1,rem:[]},body:null,why:null,ramOn:null,startedAt:null,mod:0,del:[]}; }   /* why: the reasons from setup; ramOn: Ramadan mode chosen (null, as for people from before v0.124.0, counts as on); frTip: the Friends dot */
+  prefs:{sound:true,haptics:true,d3:true,notify:false},ramadanPreview:false,ramOff:[],ramMade:{},ramNext:null,ramAdj:{shift:{},eid:{}},pray:{m:'mwl',asr:1,rem:[]},body:null,why:null,ramOn:null,impTip:null,startedAt:null,mod:0,del:[]}; }   /* why: the reasons from setup; ramOn: Ramadan mode chosen (null, as for people from before v0.124.0, counts as on); frTip: the Friends dot */
 var S=fresh(), storageOk=true;
 function load(){
   try{ var raw=localStorage.getItem(KEY); if(raw){ var o=JSON.parse(raw), f=fresh(); for(var k in f) if(o[k]!==undefined) S[k]=o[k];
@@ -1380,11 +1380,13 @@ function gridInner(y,m){ var h='', t=today(), all=S.fasts;
 /* before the first fast, Days shows what a week will look like: a made-up week of discs, marked "Example" (a picture, skipped by screen readers) */
 function sampleWeek(){ var wd=S.lang==='zh'?['一','二','三','四','五','六','日']:['M','T','W','T','F','S','S'], k=['full','full','part','full','full','none','none'];
   return '<div class="fu-wk" aria-hidden="true"><span class="fu-ex">'+L('Example','示例')+'</span><div class="fu-g">'+wd.map(function(w,i){ return '<span><small>'+w+'</small><i class="'+k[i]+'"></i></span>'; }).join('')+'</div></div>'; }
+/* after the first fasts, one quiet line at the bottom of Days for people who used another app. Gone for good after an import, a close, or 14 days from when it first showed; never once Days has more than 5 fasts */
+function impTipOn(){ if(S.impTip==='off'||C.finished(S.fasts).length>5) return false; if(!S.impTip){ S.impTip=Date.now(); save(); } if(Date.now()-S.impTip>14*864e5){ S.impTip='off'; save(); return false; } return true; }
 function renderDays(){
   if(moonsOn()){ $('days').innerHTML=moonsHtml(); selDay=null; return; }
   var fs=streakFasts(), all=S.fasts, t=today(), first=all.length?new Date(Math.min.apply(null,all.map(function(f){return f.start;}))):new Date();
   var canPrev=calY*12+calM>first.getFullYear()*12+first.getMonth()-0, canNext=calY*12+calM<new Date().getFullYear()*12+new Date().getMonth();
-    var first1=!C.finished(all).length, h=first1?'<div class="group firstuse">'+sampleWeek()+'<p>'+L('Fasts you finish show up here as filled days.','完成的断食会在这里显示为实心的日子。')+'</p><button class="btn sec" data-act="gotoday">'+L('Start a fast','开始断食')+'</button>'+(S.profile&&S.profile.fastedBefore&&!all.length?'<button class="btn quiet" data-act="import">'+L('Bring your past fasts','导入以前的断食记录')+'</button>':'')+'</div>':recapHtml()+totalsHtml();
+    var first1=!C.finished(all).length, h=first1?'<div class="group firstuse">'+sampleWeek()+'<p>'+L('Fasts you finish show up here as filled days.','完成的断食会在这里显示为实心的日子。')+'</p><button class="btn sec" data-act="gotoday">'+L('Start a fast','开始断食')+'</button>'+(!all.length?'<button class="btn quiet" data-act="import">'+L('Bring your past fasts','导入以前的断食记录')+'</button>':'')+'</div>':recapHtml()+totalsHtml();
   var mname=new Intl.DateTimeFormat(loc(),{month:'long',year:'numeric'}).format(new Date(calY,calM,1));
   h+='<div class="group'+(first1?' dim':'')+'"><div class="cal"><div class="cal-h"><button data-act="calprev" aria-label="'+L('Previous month','上个月')+'"'+(canPrev?'':' disabled')+'><svg viewBox="0 0 10 18"><path d="M8.5 1.5 1.5 9l7 7.5"/></svg></button>'+(monthRange()[0]<monthRange()[1]?'<button class="cal-t" data-act="calpick" aria-haspopup="dialog"><span class="mn">'+mname+'</span><svg viewBox="0 0 12 8" aria-hidden="true"><path d="M1.5 1.5 6 6l4.5-4.5"/></svg></button>':'<b class="cal-t0"><span class="mn">'+mname+'</span></b>')+'<button data-act="calnext" aria-label="'+L('Next month','下个月')+'"'+(canNext?'':' disabled')+'><svg viewBox="0 0 10 18"><path d="M1.5 1.5 8.5 9l-7 7.5"/></svg></button></div>';
   h+='<div class="cal-v"><div class="cal-g">'+gridInner(calY,calM);
@@ -1402,6 +1404,7 @@ function renderDays(){
   }
   h+=(first1?'':'<div class="legend"><span><i style="background:var(--tint)"></i>'+L('Goal reached','达成目标')+'</span><span><i class="wedge"></i>'+L('Ended early','提前结束')+'</span>'+(care()?'':'<span><i style="border:1.5px dashed var(--label-2)"></i>'+L('Cheat day','弹性日')+'</span>')+'<span><i style="border:1.5px dotted var(--label-2)"></i>'+L('Time off','休息')+'</span>'+(ramInMonth(calY,calM)?'<span class="lg-ram">'+CRES+L('Ramadan','斋月')+'</span>':'')+'</div>')+'</div>';
   if(!first1) h+='<div class="gh avgh">'+L('Average fast','平均断食时长')+'</div><div id="avgBox">'+avgHtml(avgPlay)+'</div>';
+  if(!first1&&impTipOn()) h+='<div class="imph"><button class="imph-go" data-act="import">'+L('Used another app? <b>Bring your past fasts.</b>','用过别的应用？<b>导入以前的断食记录。</b>')+'</button><button class="imph-x" data-act="impx" aria-label="'+L('Close','关闭')+'"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17"/></svg></button></div>';
   $('days').innerHTML=h; avgPlay=false; ddIn=false;
   if(numPlay){ numPlay=false; odo($('days').querySelector('.tot .rn')); moonFill($('days').querySelector('.tot')); }
 }
@@ -1614,7 +1617,7 @@ function importDo(){
   /* check again against the latest state, so a double tap can never create duplicates */
   var q=LightlyImport.plan({source:p.source,items:p.add,open:0},S.fasts,S.cur,S.del,Date.now());
   if(!q.add.length){ impPlan=null; closeSheet(); return; } /* nothing left to add: no sheet, no chime */
-  q.add.forEach(function(f){ S.fasts.push(f); });
+  q.add.forEach(function(f){ S.fasts.push(f); }); S.impTip='off';
   var n=q.add.length, onb=!$('ob').hidden&&ob&&obFlow()[ob.step]==='import', ok=q.add.filter(function(f){ return C.isDone(f); }).length, skipped=(q.dup||0)+(q.overlap||0)+(q.open||0)+(q.bad||0)+(q.future||0),
     o={year:'numeric',month:'short',day:'numeric'}, rng=dateLbl(q.first,o)+' – '+dateLbl(q.last,o), hrs=q.add.reduce(function(a,f){ return a+(C.isDone(f)?(f.end-f.start)/H:0); },0);
   impPlan=null; save(); cache={}; renderMe(); updateToday(); checkUnlocks(); if(onb) setTimeout(function(){ A.obnext(); },260);
@@ -2528,6 +2531,7 @@ var A={
     var vv=window.visualViewport; toast('win '+innerWidth+'×'+innerHeight+' · screen '+screen.width+'×'+screen.height+' · vv '+(vv?Math.round(vv.width)+'×'+Math.round(vv.height):'-')+' · ph '+ph.offsetHeight+' · '+(navigator.standalone?'home screen':'browser')); },
   import:function(){ importSheet(); },
   impdo:function(){ importDo(); },
+  impx:function(){ S.impTip='off'; save(); fx('select'); var e=document.querySelector('#days .imph'); if(e){ e.classList.add('out'); setTimeout(renderDays,reduce?0:220); } },
   zipgo:function(){ var i=$('zipPw'), b=$('zipGo'); if(!impZip||!i||!i.value||(b&&b.disabled)) return; if(b) b.disabled=true; var z=impZip; LightlyImport.fromZip(z,i.value).then(function(res){ if(!sheetOpen||impZip!==z) return; if(res.error==='password') return zipSheet(true); if(res.error==='encrypted') return zipSheet(false); if(res.error) return importSheet(impMsg(res.error)); importPreview(LightlyImport.plan(res,S.fasts,S.cur,S.del,Date.now())); }); },
   exportsheet:exportSheet,
   export:function(){ saveFile(JSON.stringify(S,null,2),'application/json','lightly-fasts-'+today()+'.json'); },   /* from the erase and delete sheets: stays open */

@@ -41,7 +41,7 @@ const srv=http.createServer((q,r)=>{let f=path.join(root,decodeURIComponent(q.ur
   assert.match(await q.textContent('.ob-step.on .ob-win'),/Eat 20:00 to 07:00/,'the line follows the start time');
   await finish(q);
   assert.match(await q.textContent('.ob-step.on'),/07:00/,'the last screen names the chosen start time');await q.click('[data-act=obdone]');await q.waitForTimeout(800);
-  assert.strictEqual((await S(q)).prefs.usualStart,'07:00','a first-timer’s start time is saved too');assert(!(await q.$('#days .firstuse [data-act=import]')),'no import offer for a first-timer');
+  assert.strictEqual((await S(q)).prefs.usualStart,'07:00','a first-timer’s start time is saved too');await q.click('#tabs [data-tab=days]');await q.waitForTimeout(600);assert(await q.$('#days .firstuse [data-act=import]'),'first-timers are offered import too (v0.126.0)');await q.click('#tabs [data-tab=today]');await q.waitForTimeout(600);
   await q.evaluate(()=>{window.__asked=0;Object.defineProperty(Notification,'permission',{get:()=>'default',configurable:true});Notification.requestPermission=()=>{window.__asked++;return Promise.resolve('denied');};});
   await q.click('#act');await q.waitForTimeout(600);assert.strictEqual(await q.evaluate(()=>window.__asked),1,'the first Start asks about reminders');assert.strictEqual((await S(q)).prefs.notifyAsked,true);
   ok('first-timer: start time on the plan step; reminders asked at the first Start');await q.context().close();}

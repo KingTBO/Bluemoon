@@ -891,6 +891,12 @@ button.dd-e:active,.dd-row:active .dd-e{opacity:.6}
 
 /* Days: first use and empty days */
 .firstuse{padding:18px 16px 16px;text-align:center}
+.imph{display:flex;align-items:center;gap:4px;margin:18px var(--m) 8px;padding:4px 4px 4px 14px;border-radius:14px;background:var(--fill);transition:opacity .2s,transform .2s}
+.imph.out{opacity:0;transform:translateY(4px)}
+.imph-go{flex:1;min-height:44px;border:0;background:none;padding:6px 0;text-align:left;font:400 .9375rem/1.35 var(--font);color:var(--label-2);cursor:pointer}
+.imph-go b{font-weight:600;color:var(--label)}
+.imph-x{flex:none;width:44px;height:44px;border:0;background:none;display:grid;place-items:center;color:var(--label-2);cursor:pointer}
+.imph-x svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round}
 .firstuse p{font:400 0.9375rem/1.4 var(--font);color:var(--label-2);margin:0 auto 14px;max-width:28ch;text-wrap:balance}
 .fu-wk{position:relative;margin:0 0 16px;padding:14px 10px 12px;border-radius:14px;background:var(--fill)}
 .fu-ex{display:inline-block;margin-bottom:10px;padding:3px 9px;border-radius:999px;background:var(--card);color:var(--label-2);font:600 0.6875rem/1.2 var(--font);letter-spacing:.02em}
