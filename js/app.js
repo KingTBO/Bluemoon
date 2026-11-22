@@ -2093,17 +2093,22 @@ function obHtml(i){
     var W=[['ramadan','moon','navy',L('Ramadan','斋月')],['lose','scale','green',L('Lose weight','减重')],['balance','heart','pink',L('Healthy life balance','健康的生活节奏')],['snack','fork','orange',L('Stop late-night snacking','戒掉夜宵')],['curious','spark','gold',L('Just curious','只是好奇')],['friends','people','blue',L('Fast with friends','和朋友一起断食')]];
     body='<h1>'+L('What brings you to fasting?','是什么让你想断食？')+'</h1><p class="lede">'+L('Pick all that apply.','可多选。')+'</p><div class="group cards why">'+W.map(function(w){ var on=obWhy(w[0]); return '<button class="plan'+(on?' sel':'')+'" role="checkbox" aria-checked="'+on+'" data-act="obwhy" data-v="'+w[0]+'">'+mi(w[1],w[2])+'<span class="pn"><b>'+w[3]+'</b></span>'+CHECK+'</button>'; }).join('')+'</div>'+obSayHtml(obWhySay())+'<div class="grow"></div>';
     cta='<button class="btn" data-act="obnext"'+(ob.why.length?'':' disabled')+'>'+L('Continue','继续')+'</button>';
-  }else if(key==='sky'){   /* prototype: why we ask for the location, with the sun setting and the moon rising over the person's own horizon */
-    var hereOk=S.place.key==='here'&&!C.hereStale(S.place); refreshSun(Date.now());
-    var tag=hereOk?L('Your sunset · '+clockH(sun.set),'你的日落 · '+clockH(sun.set)):L('Sunset in '+placeName()+' · '+clockH(sun.set),placeName()+'日落 · '+clockH(sun.set));
-    body='<h1>'+L('Your sky, your day','你的天空，你的一天')+'</h1>'+
-      '<div class="ss'+(hereOk?' ok':'')+'" aria-hidden="true"><i class="ss-l day"></i><i class="ss-l dusk"></i><i class="ss-l night"></i>'+obStars()+'<span class="ss-arm sun"><b></b></span><span class="ss-arm moon"><b></b></span><svg class="ss-g" viewBox="0 0 340 60" preserveAspectRatio="none"><path class="g1" d="M0 26C60 14 110 18 170 24S280 34 340 20V60H0Z"/><path class="g2" d="M0 38C70 30 140 40 210 34S300 26 340 34V60H0Z"/></svg><span class="ss-tag">'+tag+'</span></div>'+
-      '<div class="group">'+
-        '<div class="row">'+mi('sun','gold')+'<span>'+L('Day turns to night at your real sunset','白天在你真实的日落时变成夜晚')+'</span></div>'+
-        (obWhy('ramadan')?'<div class="row">'+mi('moon','navy')+'<span>'+L('Dawn, iftar and prayers to the minute','黎明、开斋和礼拜时间精确到分钟')+'</span></div>':'<div class="row">'+mi('clock','gold')+'<span>'+L('Fasts line up with your own day','断食对上你自己的一天')+'</span></div>')+
-        '<div class="row">'+mi('lock','grey')+'<span>'+L('Only your city. It stays on this phone.','只需要城市，位置留在这台手机上。')+'</span></div>'+
-      '</div>'+obSayHtml(hereOk?L('Matched. Your moon will rise with your own sky.','对上了。你的月亮会跟着你的天空升起。'):'')+'<div class="grow"></div>';
-    cta=hereOk||ob.geoBusy?'<button class="btn" data-act="obnext">'+L('Continue','继续')+'</button>':'<button class="btn" data-act="obgeo">'+L('Use my location','使用我的位置')+'</button><button class="btn quiet" data-act="obnext">'+L('Use '+placeName()+' for now','先用'+placeName())+'</button>';
+  }else if(key==='sky'){   /* prototype, two directions (Tengbo 2026-11-22): A the Today disc turns from sun to moon at your sunset over the full-screen sky; B the Today arc, the sun walks to your sunset and becomes the moon */
+    var hereOk=S.place.key==='here'&&!C.hereStale(S.place), v=window.__skyV||'a'; refreshSun(Date.now());
+    var cap=hereOk?L('Your sunset','你的日落'):L('Sunset in '+placeName(),placeName()+'日落'), why2=obWhy('ramadan')?L('Ramadan times follow it to the minute.','斋月时间也跟着它，精确到分钟。'):L('Your fasts follow it too.','你的断食也跟着它。');
+    var head='<h1>'+L('Lightly follows your sky','轻伴跟着你的天空')+'</h1>';
+    var copy='<p class="lede sk-l">'+L('The sun turns into the moon at your own sunset.','太阳在你那里日落时变成月亮。')+L(' ','')+why2+'</p>';
+    if(v==='a'){
+      body='<i class="sa-bg d"></i><i class="sa-bg s"></i>'+obStars()+head+'<div class="grow" style="flex:.6"></div>'+
+        '<div class="sa-hero"><svg class="sa-disc" viewBox="-100 -100 200 200" aria-hidden="true"><defs><radialGradient id="saSun" cx=".4" cy=".36" r=".78"><stop offset="0" stop-color="#FFF6C2"/><stop offset=".5" stop-color="#FFD21F"/><stop offset="1" stop-color="#F5A800"/></radialGradient><radialGradient id="saMoon" cx=".38" cy=".34" r=".78"><stop offset="0" stop-color="#FFFFFF"/><stop offset=".55" stop-color="#EEE8D9"/><stop offset="1" stop-color="#CFC7B2"/></radialGradient><radialGradient id="saGlow"><stop offset=".55" stop-color="#FFC94A" stop-opacity=".55"/><stop offset="1" stop-color="#FFC94A" stop-opacity="0"/></radialGradient></defs><circle class="glow" r="100" fill="url(#saGlow)"/><circle class="sun" r="66" fill="url(#saSun)"/><circle class="moon" r="66" fill="url(#saMoon)"/></svg>'+
+        '<div class="sa-t"><span class="k">'+cap+'</span><b class="rn">'+clockH(sun.set)+'</b></div></div>'+copy+'<div class="grow"></div>';
+    }else{
+      var W=342, Hh=132, x0=14, x1=W-14, y0=Hh-30, cy=6, d='M'+x0+' '+y0+' Q'+(W/2)+' '+cy+' '+x1+' '+y0;
+      body='<i class="sa-bg d"></i><i class="sa-bg s"></i>'+obStars()+head+'<div class="grow" style="flex:.6"></div><div class="sb-hero" aria-hidden="true"><svg viewBox="0 0 '+W+' '+Hh+'" width="'+W+'" height="'+Hh+'"><line class="hz" x1="0" x2="'+W+'" y1="'+y0+'" y2="'+y0+'"/><path class="ln" d="'+d+'"/><path class="dn" d="'+d+'" pathLength="1"/><line class="tk" x1="'+x1+'" x2="'+x1+'" y1="'+(y0-14)+'" y2="'+(y0+10)+'"/></svg><i class="sb-m" style="offset-path:path(\''+d+'\')"><b class="sun"></b><b class="moon"></b></i></div>'+
+        '<div class="sb-ends"><div><span>'+(hereOk?L('Your sunrise','你的日出'):L('Sunrise','日出'))+'</span><b>'+clockH(sun.rise)+'</b></div><div class="r"><span>'+cap+'</span><b>'+clockH(sun.set)+'</b></div></div>'+copy+'<div class="grow"></div>';
+    }
+    body+=obSayHtml(hereOk?L('Matched to where you are.','已对上你所在的地方。'):'');
+    cta=(hereOk||ob.geoBusy?'<button class="btn" data-act="obnext">'+L('Continue','继续')+'</button>':'<button class="btn" data-act="obgeo">'+L('Use my location','使用我的位置')+'</button><button class="btn quiet" data-act="obnext">'+L('Use '+placeName()+' for now','先用'+placeName())+'</button>')+'<p class="sk-p">'+L('Only your city is used, and it stays on this phone.','只用到城市，而且只留在这台手机上。')+'</p>';
   }else if(key==='fasted'){
     body='<h1>'+L('Have you fasted before?','你以前断食过吗？')+'</h1><div class="group cards">'+opt('first',L('This is my first time','这是第一次'),'',ob.fasted==='first')+opt('before',L('I’ve fasted before','我以前断食过'),'',ob.fasted==='before')+'</div>'+obSayHtml(obFastedSay())+'<div class="grow"></div>';
     cta='<button class="btn" data-act="obnext"'+(ob.fasted?'':' disabled')+'>'+L('Continue','继续')+'</button>';
@@ -2152,7 +2157,7 @@ function obHtml(i){
     cta='<button class="btn" data-act="obdone">'+L('Open Lightly','打开 Lightly')+'</button>';
   }
   var nt=key==='welcome'||key==='summary', sky=nt?obStars()+(key==='summary'?'<i class="dawnbg"></i>':''):'';
-  return '<div class="ob-step'+(key==='welcome'?' night':'')+(key==='summary'?' fin':'')+'" data-i="'+i+'">'+sky+top+body+'<div class="ob-cta">'+cta+'</div></div>';
+  return '<div class="ob-step'+(key==='welcome'?' night':'')+(key==='summary'?' fin':'')+(key==='sky'?' skyst sk'+(window.__skyV||'a')+(S.place.key==='here'&&!C.hereStale(S.place)?' ok':''):'')+'" data-i="'+i+'">'+sky+top+body+'<div class="ob-cta">'+cta+'</div></div>';
 }
 function obRender(dir,pre){
   /* forward pushes from the right; back reverses the same path (spatial symmetry). `pre` is the step a swipe already pulled in from behind (see obSwipe) */
