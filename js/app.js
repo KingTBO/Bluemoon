@@ -1987,6 +1987,7 @@ function renderMe(){
   if(FUI) FUI.sync(); careTick(); var zh=S.lang==='zh', h='';
   h+=accountHtml();
   h+=ramMeHtml();
+  if(S.why&&S.why.length&&!care()){ h+='<div class="gh">'+L('Why you fast','你为什么断食')+'</div><div class="group">'+sw('ram',L('Ramadan mode','斋月模式'),S.why.indexOf('ramadan')>=0,0,mi('moon','navy'))+sw('wcheck',L('Monthly weight check-in','每月体重回顾'),S.why.indexOf('lose')>=0,0,mi('scale','green'))+'<button class="row">'+mi('fork','orange')+'<span>'+L('Kitchen closes','厨房关门')+'</span><span class="v">'+(S.why.indexOf('snack')>=0?'20:00':L('Off','关'))+'</span>'+CHEV+'</button></div><div class="gf">'+L('Change your mind any time. Weight is never shared.','随时可以改。体重从不分享。')+'</div>'; }
   var p=plan(), ls=S.cur?null:null;
   h+='<div class="gh">'+L('Fasting','断食')+'</div><div class="group">'+
    '<button class="row" data-act="place">'+mi('sun','gold')+'<span>'+L('Sunrise and sunset','日出日落')+'</span><span class="v">'+esc(placeName())+'</span>'+CHEV+'</button>'+
@@ -2015,7 +2016,7 @@ var MI={arc:'M3 17C7 6 17 6 21 17M3 17h.01M21 17h.01',sun:'M3 17h18M7 17a5 5 0 0
   globe:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM3 12h18M12 3c2.5 2.5 3.5 5.5 3.5 9s-1 6.5-3.5 9c-2.5-2.5-3.5-5.5-3.5-9S9.5 5.5 12 3Z',half:'M12 3a9 9 0 1 0 0 18V3Z',
   sound:'M4 10v4h4l5 4V6L8 10H4ZM16.5 9a4 4 0 0 1 0 6',vib:'M9 4h6v16H9zM5 8v8M19 8v8',moon:'M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z',bell:'M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15L6 16ZM10 21h4',
   heart:'M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.6-7 10-7 10Z',imp:'M12 4v11M7.5 10.5 12 15l4.5-4.5M5 20h14',exp:'M12 15V4M7.5 8.5 12 4l4.5 4.5M5 20h14',
-  shield:'M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6l7-3Z',trash:'M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13',lock:'M7 11V8a5 5 0 0 1 10 0v3M5 11h14v9H5z',doc:'M7 3h8l4 4v14H7zM15 3v4h4M10 12h6M10 16h6',out:'M10 4H5v16h5M15 8l4 4-4 4M19 12H9',people:'M9 11.5a3.4 3.4 0 1 0 0-6.8 3.4 3.4 0 0 0 0 6.8ZM2.8 19.5a6.2 6.2 0 0 1 12.4 0M15.6 4.8a3.2 3.2 0 0 1 0 6.2M17.5 13.7a6 6 0 0 1 3.7 5.3',userx:'M16 20v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M10 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7ZM17 8l4 4M21 8l-4 4'};
+  shield:'M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6l7-3Z',trash:'M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13',lock:'M7 11V8a5 5 0 0 1 10 0v3M5 11h14v9H5z',doc:'M7 3h8l4 4v14H7zM15 3v4h4M10 12h6M10 16h6',out:'M10 4H5v16h5M15 8l4 4-4 4M19 12H9',people:'M9 11.5a3.4 3.4 0 1 0 0-6.8 3.4 3.4 0 0 0 0 6.8ZM2.8 19.5a6.2 6.2 0 0 1 12.4 0M15.6 4.8a3.2 3.2 0 0 1 0 6.2M17.5 13.7a6 6 0 0 1 3.7 5.3',scale:'M6 4h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2ZM8.5 11a3.5 3.5 0 0 1 7 0M12 11l1.6-2.2',spark:'M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6',fork:'M7 3v6a2 2 0 0 0 4 0V3M9 9v12M16 21V3c-2 1-3 4-3 8h3',userx:'M16 20v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M10 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7ZM17 8l4 4M21 8l-4 4'};
 function mi(k,tone){ return '<span class="mi '+tone+'" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="'+MI[k]+'"/></svg></span>'; }
 function sw(k,label,on,dis,ico){ return '<div class="row">'+(ico||'')+'<span>'+label+'</span><button class="sw" role="switch" aria-checked="'+!!on+'" aria-label="'+esc(label)+'" data-act="sw" data-k="'+k+'"'+(dis?' disabled':'')+'></button></div>'; }
 /* Light / Dark / Auto: every colour changes in the same frame. Any per-element transition is switched off for that frame, so text never sits half-way between black and white; the sheet's blur is untouched. */
@@ -2027,7 +2028,8 @@ function applyTheme(){ var r=document.documentElement; if(S.theme==='auto') r.re
 function applyLang(){ document.documentElement.lang=S.lang==='zh'?'zh-Hans':'en'; tabLabels(); document.title=S.lang==='zh'?'轻伴':'Lightly'; }
 
 /* ---------- onboarding ---------- */
-var ob={step:0,fasted:null,safe:[],plan:null,start:'20:00'};
+var ob={step:0,fasted:'first',why:[],whyLast:null,safe:[],plan:null,start:'20:00'};
+function obWhy(k){ return ob.why.indexOf(k)>=0; }
 /* a small ladder of everyday plans: lit where you start, outlined where it opens later */
 function softNote(){ return L('New to fasting? Start at 13:11 or 16:8 and step up after a few fasts.','第一次断食？先从 13:11 或 16:8 开始，几次之后再往上加。'); }
 function obCMax(){ return C.customMax({fastedBefore:ob.fasted==='before',safety:obRisky()}); }   /* setup has no fasts yet: 23 h for people who have fasted before, 16 h for first-timers, 13 h in Care mode */
@@ -2035,8 +2037,8 @@ function obCh(){ return Math.min(ob.customH||S.customH,obCMax()); }   /* the cus
 function obRisky(){ return !!(ob.safe.length&&ob.safe.indexOf('none')<0); }
 /* everyone: welcome, fasted before, plan (with the start time and the reminder), where you are, safety. People who have fasted before also get the import step. */
 /* safety comes last, just before the summary; a flag then lowers the plan to 13:11 */
-function obFlow(){ var f=['welcome','fasted','plan']; if(ob.fasted==='before') f.push('import'); f.push('set','safety');
-  if(!obRisky()&&!ob.skip) f.push('body');   /* no weight questions in Care mode */
+function obFlow(){ var f=['welcome','why','plan','safety'];
+  if(obWhy('lose')&&!obRisky()&&!ob.skip) f.push('body');   /* no weight questions in Care mode */
   f.push('summary'); return f; }
 /* optional weight (before the summary): about you, kept for the monthly check-in */
 function obUnit0(){ return S.lang==='zh'?'jin':((navigator.language||'').indexOf('en-US')===0?'lb':'kg'); }
@@ -2068,6 +2070,7 @@ function obSwap(n){ if(reduce||!n) return; n.classList.remove('swap'); void n.of
 /* welcome: the line asks for the drag; once the moon has been dragged full it says what that means, and keeps saying it */
 function obWelLine(){ return ob.filled?L('A full moon is a finished fast.','月亮圆了，就是一次断食完成。'):reduce?L('Fasting that follows the sky.','跟着天空走的断食。'):L('Drag the moon.','拖一拖月亮。'); }
 function obFilled(){ if(ob.filled) return; ob.filled=true; var l=document.querySelector('#ob .ob-step.on .ob-wline'); if(l){ l.textContent=obWelLine(); obSwap(l); } }
+function obWhySay(){ return {ramadan:L('Ramadan mode will be ready, dawn to sunset.','斋月模式会准备好，从黎明到日落。'),lose:L('Next, two quick things for a monthly check-in.','接下来两个小问题，用于每月回顾。'),balance:L('A steady rhythm, one day at a time.','一天一天，稳稳的节奏。'),snack:L('Soon you pick when the kitchen closes.','等下由你来定厨房几点关门。'),curious:L('Good. We start gentle.','好，我们从温和的开始。'),friends:L('Friends will be waiting after setup.','设置完，朋友就在那里等你。')}[ob.whyLast]||''; }
 function obFastedSay(){ return ob.fasted==='first'?L('Welcome. We start easy, with 13 hours.','欢迎。我们从轻松的 13 小时开始。'):ob.fasted==='before'?L('Welcome back. Your past fasts can come too.','欢迎回来。以前的断食记录也可以带来。'):''; }
 /* plan: what the plan is like, and when you eat (from the end of the fast to the usual start) */
 function obPlanSay(pid,uh,eh){ var nick={'13':L('The gentle one.','最温和。'),'16':L('The classic.','经典之选。'),'18':L('A longer stretch.','更长的一段。'),'20':L('One main meal.','一天一顿。')}[pid]||L('Your own rhythm.','你自己的节奏。');
@@ -2076,6 +2079,7 @@ function obPlanSay(pid,uh,eh){ var nick={'13':L('The gentle one.','最温和。'
 function obFirst(uh){ refreshSun(Date.now()); var hp=C.placeHour(pi,Date.now()), moon=uh!=null?C.moonAmt(uh,sun)>=.5:C.moonAmt(hp,sun)>=.5;
   var cl=function(a,b){ return '<span class="cl">'+a+'</span><span class="cl">'+b+'</span>'; };   /* 中文 has no spaces: the two halves wrap as wholes, so a line never breaks inside 第一轮 */
   if(uh==null||uh<=hp) return moon?L('Your first moon is waiting. Start when you’re ready.',cl('你的第一轮月亮在等你，','准备好就开始。')):L('Your first sun is waiting. Start when you’re ready.',cl('你的第一个太阳在等你，','准备好就开始。'));
+  if(obWhy('snack')) return L((uh>=17?'Tonight at ':'Today at ')+clockH(uh)+', the kitchen closes and your first '+(moon?'moon':'sun')+' starts to fill.',cl((uh>=17?'今晚 ':'今天 ')+clockH(uh)+' 厨房关门，',moon?'第一轮月亮开始亮起来。':'第一个太阳开始亮起来。'));
   return L((uh>=17?'Tonight at ':'Today at ')+clockH(uh)+(moon?', your first moon starts to fill.':', your first sun starts to fill.'),cl((uh>=17?'今晚 ':'今天 ')+clockH(uh)+'，',moon?'第一轮月亮开始亮起来。':'第一个太阳开始亮起来。')); }
 function obHtml(i){
   var back=i>0?'<button class="ob-back" data-act="obback"><svg viewBox="0 0 10 18"><path d="M8.5 1.5 1.5 9l7 7.5"/></svg>'+L('Back','返回')+'</button>':'<span></span>';
@@ -2085,12 +2089,16 @@ function obHtml(i){
   if(key==='welcome'){
     body='<div class="grow" style="flex:.3"></div><div class="ob-bslot" data-p="0" role="img" aria-label="'+L('The moon. Drag it to change the phase.','月亮。拖动可以改变月相。')+'"></div><div class="grow"></div><h1 class="ob-wel">'+L('Lightly','轻伴')+'</h1><p class="lede ob-wline" style="text-align:center;margin-top:6px" aria-live="polite">'+obWelLine()+'</p><div class="grow" style="flex:.35"></div>';
     cta='<button class="btn" data-act="obnext">'+L('Get started','开始')+'</button>';
+  }else if(key==='why'){
+    var W=[['ramadan','moon','navy',L('Ramadan','斋月')],['lose','scale','green',L('Lose weight','减重')],['balance','heart','pink',L('Healthy life balance','健康的生活节奏')],['snack','fork','orange',L('Stop late-night snacking','戒掉夜宵')],['curious','spark','gold',L('Just curious','只是好奇')],['friends','people','blue',L('Fast with friends','和朋友一起断食')]];
+    body='<h1>'+L('What brings you to fasting?','是什么让你想断食？')+'</h1><p class="lede">'+L('Pick all that apply.','可多选。')+'</p><div class="group cards why">'+W.map(function(w){ var on=obWhy(w[0]); return '<button class="plan'+(on?' sel':'')+'" role="checkbox" aria-checked="'+on+'" data-act="obwhy" data-v="'+w[0]+'">'+mi(w[1],w[2])+'<span class="pn"><b>'+w[3]+'</b></span>'+CHECK+'</button>'; }).join('')+'</div>'+obSayHtml(obWhySay())+'<div class="grow"></div>';
+    cta='<button class="btn" data-act="obnext"'+(ob.why.length?'':' disabled')+'>'+L('Continue','继续')+'</button>';
   }else if(key==='fasted'){
     body='<h1>'+L('Have you fasted before?','你以前断食过吗？')+'</h1><div class="group cards">'+opt('first',L('This is my first time','这是第一次'),'',ob.fasted==='first')+opt('before',L('I’ve fasted before','我以前断食过'),'',ob.fasted==='before')+'</div>'+obSayHtml(obFastedSay())+'<div class="grow"></div>';
     cta='<button class="btn" data-act="obnext"'+(ob.fasted?'':' disabled')+'>'+L('Continue','继续')+'</button>';
   }else if(key==='safety'){
     function ck(v,label){ var on=ob.safe.indexOf(v)>=0; return '<button class="check" role="checkbox" aria-checked="'+on+'" data-act="obsafe" data-v="'+v+'"><span class="bx"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span>'+label+'</span></button>'; }
-    body='<h1>'+L('Is any of this true for you?','下面有符合你的情况吗？')+'</h1><div class="gh obgh">'+L('Gender','性别')+'</div>'+obSexHtml()+'<div class="gh obgh">'+L('Pick all that apply','可多选')+'</div><div class="group cards">'+(ob.sex==='m'?'':ck('preg',L('Pregnant or breastfeeding','怀孕或哺乳期')))+ck('diab',L('I take medication for diabetes','我在服用糖尿病药物'))+ck('ed',L('I have had an eating disorder','我有过进食障碍'))+ck('none',L('None of these','都不是'))+'</div>'+
+    body='<h1>'+L('Is any of this true for you?','下面有符合你的情况吗？')+'</h1><p class="lede">'+L('Pick all that apply.','可多选。')+'</p><div class="group cards">'+ck('preg',L('Pregnant or breastfeeding','怀孕或哺乳期'))+ck('diab',L('I take medication for diabetes','我在服用糖尿病药物'))+ck('ed',L('I have had an eating disorder','我有过进食障碍'))+ck('none',L('None of these','都不是'))+'</div>'+
       (ob.safe.length&&ob.safe.indexOf('none')<0?'<p class="gf obnote" style="padding:0 4px;color:var(--label)">'+L('Care mode keeps Lightly gentle: shorter fasts, no streaks, no long fasts. Please talk to your doctor first.','关怀模式让轻伴更温和：较短的断食，没有连续天数，没有长时间断食。请先咨询医生。')+'</p>':'')+'<div class="grow"></div>';
     cta='<button class="btn" data-act="obnext"'+(ob.safe.length?'':' disabled')+'>'+L('Continue','继续')+'</button>';
   }else if(key==='plan'){
@@ -2100,11 +2108,13 @@ function obHtml(i){
         var lk=s==='locked', soft=s==='soft';
         return '<button class="plan'+(ob.plan===id?' sel':'')+(lk?' lk':'')+'" data-act="obplan" data-id="'+id+'"'+(lk?' disabled':'')+(soft?' data-soft="1"':'')+' aria-label="'+esc(pName(p)+', '+C.planLabel(p)+(soft?', '+L('advanced','进阶'):''))+'"><span class="pn"><b>'+C.planLabel(p)+'</b>'+(lk?'<small>'+L('After 3 fasts','完成 3 次后')+'</small>':soft?'<small>'+L('Advanced','进阶')+'</small>':'')+'</span>'+CHECK+'</button>'; }).join('');
     tiles+='<button class="plan'+(ob.plan==='custom'?' sel':'')+'" data-act="obplan" data-id="custom"><span class="pn"><b>'+L('Custom','自定义')+'</b></span>'+CHECK+'</button>';
-    body='<h1>'+L('Pick your plan','选择你的计划')+'</h1>'+obBigHtml(ob.plan)+'<div class="group tiles">'+tiles+'</div>'+
+    var fseg='<div class="seg obfseg" role="group" aria-label="'+L('Have you fasted before?','你以前断食过吗？')+'">'+[['first',L('New to fasting','第一次断食')],['before',L('I’ve fasted before','以前断食过')]].map(function(g){ return '<button type="button" data-act="obopt" data-v="'+g[0]+'" aria-pressed="'+(ob.fasted===g[0])+'">'+g[1]+'</button>'; }).join('')+'</div>';
+    body='<h1>'+L('Pick your plan','选择你的计划')+'</h1>'+fseg+obBigHtml(ob.plan)+'<div class="group tiles">'+tiles+'</div>'+
       (ob.plan==='custom'?'<div class="group">'+goalField('obCustom',obCh(),C.CUSTOM_MIN,obCMax())+'</div>':'')+
       (stOf(ob.plan).st==='soft'?'<p class="gf obnote" style="padding:0 4px;color:var(--label)">'+softNote()+'</p>':'')+
       (risky?'<p class="gf" style="padding:0 4px">'+L('Longer fasts stay off for you.','长时间断食对你保持关闭。')+'</p>':'')+
-      '<div class="group">'+pkField('obStart',before?L('Usual start time','通常开始时间'):L('When will you start?','你打算几点开始？'),ob.start||'20:00','t')+'</div><div class="group">'+sw('notify',L('Remind me when I reach my goal','达成目标时提醒我'),S.prefs.notify&&('Notification' in window)&&Notification.permission==='granted',!('Notification' in window))+'</div><div class="grow"></div>';
+      '<div class="group">'+pkField('obStart',obWhy('snack')?L('Kitchen closes','厨房关门'):before?L('Usual start time','通常开始时间'):L('When will you start?','你打算几点开始？'),ob.start||'20:00','t')+
+      (obWhy('ramadan')&&!risky?'<div class="row">'+mi('moon','navy')+'<span>'+L('Ramadan mode','斋月模式')+'</span><span class="v">'+L('From 8 Feb','2月8日起')+'</span></div>':'')+'</div><div class="grow"></div>';
     cta='<button class="btn" data-act="obnext">'+L('Continue','继续')+'</button>';
   }else if(key==='import'){
     body='<div class="grow"></div>'+IMP_GLYPH+'<h1 style="text-align:center">'+L('Bring your fasts with you','带上你的断食记录')+'</h1><p class="lede" style="text-align:center">'+L('Optional. Zero’s data zip, or a CSV or JSON file.','可选。Zero 的数据 zip，或 CSV、JSON 文件。')+'</p><div class="grow"></div><input id="obImpFile" type="file" accept=".zip,.json,.csv,.txt,application/zip,application/x-zip-compressed,application/json,text/csv,text/plain" hidden>';
@@ -2118,9 +2128,9 @@ function obHtml(i){
      '<div class="grow"></div>';
     cta='<button class="btn" data-act="obnext">'+L('Continue','继续')+'</button>'+(hereOn||ob.geoBusy?'':'<button class="btn sec" data-act="obgeo">'+L('Use precise location','使用精确位置')+'</button>');   /* never without a Continue: a slow fix never holds the step */
   }else if(key==='body'){
-    body='<h1>'+L('A little about you','关于你')+'</h1><p class="lede">'+L('Add them and see your weight trend, with a check-in every month.','填写后，每月回顾会带你看体重变化的趋势。')+'</p><div class="group">'+pkField('obAge',L('Age','年龄'),ob.age,'sel',obAgeOpts())+pkField('obWt',L('Weight','体重'),Math.round(C.kgTo(ob.kg,ob.unit)),'sel',obWtOpts())+pkField('obHt',L('Height','身高'),obHtKey(),'sel',obHtOpts())+'</div>'+
+    body='<h1>'+L('Your starting point','你的起点')+'</h1><p class="lede">'+L('Each month we check in and show your trend. Only you see it.','每月回顾一次，带你看趋势。只有你能看到。')+'</p><div class="group">'+pkField('obAge',L('Age','年龄'),ob.age,'sel',obAgeOpts())+pkField('obWt',L('Weight now','现在的体重'),Math.round(C.kgTo(ob.kg,ob.unit)),'sel',obWtOpts())+'</div>'+
       '<div class="seg" role="group" aria-label="'+L('Units','单位')+'">'+['kg','lb','jin'].map(function(u){ return '<button type="button" data-act="obunit" data-v="'+u+'" aria-pressed="'+(ob.unit===u)+'">'+uLbl(u)+'</button>'; }).join('')+'</div>'+
-      '<p class="gf obnote" style="padding:0 4px">'+L('Private to you: it stays on this phone, and in your backup only if you sign in.','仅你可见：数据留在这部手机上，登录后才会存入你的备份。')+'</p><div class="grow"></div>';
+      '<div class="grow"></div>';
     cta='<button class="btn" data-act="obbody">'+L('Continue','继续')+'</button><button class="btn quiet" data-act="obbodyskip">'+L('Skip','跳过')+'</button>';
   }else if(key==='summary'){
     var rk=obRisky(), pid=rk&&ob.plan!=='custom'?'13':(ob.plan||(ob.fasted==='before'?'16':'13')), usual=ob.start||'', uh=usual?(+usual.split(':')[0]+ +usual.split(':')[1]/60):null;
@@ -2202,8 +2212,8 @@ function obSwipe(){
 obSwipe();
 function obRefresh(){ var box=$('ob'), c=box.querySelector('.ob-step.on')||box.lastChild; if(!c) return; var tmp=document.createElement('div'); tmp.innerHTML=obHtml(ob.step); var n=tmp.firstChild; if(c.getAttribute('data-i')!==n.getAttribute('data-i')){ n.classList.add('on'); n.style.transition='none'; box.replaceChild(n,c); return; } c.classList.add('nostagger'); n.className=c.className; var ap=document.activeElement, was=[].map.call(c.querySelectorAll('.ob-say'),function(e){ return e.textContent; }); morph(c,n);
   [].forEach.call(c.querySelectorAll('.ob-say'),function(e,j){ if(e.textContent&&e.textContent!==was[j]) obSwap(e); }); }
-function obStart(){ ph.classList.add('onb'); chrome(); ob={step:0,fasted:null,safe:[],plan:null,start:'20:00',age:30,kg:70,cm:170,unit:obUnit0(),sex:'n',skip:false,bodyDone:false}; $('ob').innerHTML=''; obLayerOff(); obRender(); }
-function obFinish(){
+function obStart(){ ph.classList.add('onb'); chrome(); ob={step:0,fasted:'first',why:[],whyLast:null,safe:[],plan:null,start:'20:00',age:30,kg:70,cm:170,unit:obUnit0(),sex:'n',skip:false,bodyDone:false}; $('ob').innerHTML=''; obLayerOff(); obRender(); }
+function obFinish(){ S.why=ob.why.slice();
   var risky=ob.safe.length&&ob.safe.indexOf('none')<0;
   var keys=ob.safe.filter(function(x){ return x!=='none'; }); S.profile={fastedBefore:ob.fasted==='before',safety:keys.length>0,care:keys,careOff:null}; if(risky){ S.customH=Math.min(S.customH,16); S.ramadanPreview=false; } S.planId=risky&&ob.plan!=='custom'?'13':(ob.plan||(ob.fasted==='before'?'16':'13'));   /* Care mode lowers the plan to 13:11, but a Custom plan stays (capped at 16 h): never push past the person's own choice */ if(ob.start) S.prefs.usualStart=ob.start; if(S.planId==='custom'&&ob.customH) S.customH=obCh(); if(!risky&&ob.bodyDone&&!ob.skip&&C.weightFit({age:ob.age,kg:ob.kg,cm:ob.cm})){ S.body={age:ob.age,kg:Math.round(ob.kg*10)/10,cm:Math.round(ob.cm),unit:ob.unit,at:Date.now()}; if(ob.sex==='m'||ob.sex==='f'||ob.sex==='x') S.body.sex=ob.sex; } else S.body=null;   /* gender is only kept when it was chosen: "prefer not to say" saves nothing */
   S.onboarded=true; S.startedAt=S.startedAt||Date.now(); S.flex.mon=S.flex.mon||C.mondayOf(S.startedAt);
@@ -2537,7 +2547,8 @@ var A={
   obsex:function(b){ ob.sex=b.dataset.v; if(ob.sex==='m') ob.safe=ob.safe.filter(function(x){ return x!=='preg'; }); fx('select'); obRefresh(); },
   obbody:function(){ ob.bodyDone=true; A.obnext(); },
   obbodyskip:function(){ ob.skip=true; ob.bodyDone=false; obRender(); },
-  obopt:function(b){ ob.fasted=b.dataset.v; obRefresh(); },
+  obopt:function(b){ ob.fasted=b.dataset.v; fx('select'); obRefresh(); },
+  obwhy:function(b){ var v=b.dataset.v, i=ob.why.indexOf(v); if(i>=0){ ob.why.splice(i,1); ob.whyLast=ob.why[ob.why.length-1]||null; } else { ob.why.push(v); ob.whyLast=v; } if(v==='curious'&&i<0){ ob.fasted='first'; } fx('select'); obRefresh(); },
   obsafe:function(b){ var v=b.dataset.v, i=ob.safe.indexOf(v); if(v==='none') ob.safe=i>=0?[]:['none']; else{ ob.safe=ob.safe.filter(function(x){return x!=='none';}); if(i>=0) ob.safe.splice(ob.safe.indexOf(v),1); else ob.safe.push(v); } obRefresh(); },
   obplan:function(b){ if(b.disabled) return; var id=b.dataset.id, was=ob.plan; ob.plan=id; ob.planAuto=false; obRefresh(); odo($('obBigN'));
     if(id==='custom'&&was!=='custom') setTimeout(function(){ if($('obCustom')) pkToggle('obCustom'); },80);
