@@ -97,7 +97,8 @@ const hhmm=ms=>{ const d=new Date(ms+8*H); return String(d.getUTCHours()).padSta
    await q.goto('http://localhost:'+port+'/'); await q.waitForTimeout(1500);
    const key=()=>q.evaluate(()=>{ const s=document.querySelector('#ob .ob-step.on'); return s?[...s.querySelectorAll('[data-act]')].map(x=>x.getAttribute('data-act')+(x.dataset.v?':'+x.dataset.v:'')).join(','):'none'; });
    let k=''; for(let i=0;i<12;i++){ k=await key(); if(/obdone/.test(k)) break;
-    if(/obopt:before/.test(k)){ await q.click('#ob .ob-step.on [data-act=obopt][data-v=before]'); await q.click('#ob .ob-step.on [data-act=obnext]'); }
+    if(/obwhy/.test(k)){ await q.click('#ob .ob-step.on [data-act=obwhy][data-v=balance]'); await q.click('#ob .ob-step.on [data-act=obnext]'); }
+    else if(/obopt:before/.test(k)){ await q.click('#ob .ob-step.on [data-act=obopt][data-v=before]'); await q.click('#ob .ob-step.on [data-act=obnext]'); }
     else if(/obsafe/.test(k)){ const e=await q.$('#ob .ob-step.on [data-act=obsafe][data-v=none]'); await e.scrollIntoViewIfNeeded(); await e.click(); await q.click('#ob .ob-step.on [data-act=obnext]'); }
     else if(/obcityshow/.test(k)){  await q.waitForTimeout(300); await q.click('#ob .ob-step.on [data-act=obnext]'); }
     else if(/obbodyskip/.test(k)){ await q.click('#ob .ob-step.on [data-act=obbodyskip]'); }

@@ -11,15 +11,15 @@ const srv=http.createServer((q,r)=>{let f=path.join(root,decodeURIComponent(q.ur
    if(!sessionStorage.s){localStorage.setItem('lightly:v1',JSON.stringify({v:1,lang:'en',theme:'auto',onboarded:false,prefs:{sound:false,haptics:false,d3:false}}));sessionStorage.s=1}},[delay,fail]);
   await q.goto(url);await q.waitForTimeout(700);
   const nx=async()=>{await q.click('.ob-step.on [data-act=obnext]');await q.waitForTimeout(900);};
-  await nx();await q.click('[data-act=obopt][data-v=first]');await nx();await nx();assert.strictEqual(await q.evaluate(()=>__lightly.setup.key),'set');q.btns=()=>q.evaluate(()=>[].map.call(document.querySelectorAll('.ob-step.on .ob-cta .btn'),b=>b.textContent.trim()+(b.disabled?' (off)':'')));return q;}
+  await nx();await q.click('.ob-step.on [data-act=obwhy][data-v=balance]');await nx();assert.strictEqual(await q.evaluate(()=>__lightly.setup.key),'sky','the location has its own step, right after Why you fast');q.btns=()=>q.evaluate(()=>[].map.call(document.querySelectorAll('.ob-step.on .ob-cta .btn'),b=>b.textContent.trim()+(b.disabled?' (off)':'')));return q;}
  const place=q=>q.evaluate(()=>__lightly.state.place);
 
  // 1. setup is already matched to the phone's time zone; precise location is optional and the reason is on the screen before anyone is asked
- {const q=await atLocation(1500,false,'Europe/Oslo');const t=await q.textContent('.ob-step.on .lede');assert.match(t,/Matched to Oslo by your phone.s time zone/);assert.match(t,/never leaves this phone/);
-  assert.deepStrictEqual(await q.btns(),['Continue','Use precise location'],'Continue first, no city list');assert(!(await q.$('#obCity')),'no city wheel');assert.strictEqual((await place(q)).key,'zone');
+ {const q=await atLocation(1500,false,'Europe/Oslo');const t=await q.textContent('.ob-step.on');assert.match(t,/Lightly follows your sky/);assert.match(t,/Sunset in Oslo/,'already matched to the phone\'s time zone');assert.match(t,/The sun turns into the moon at your own sunset/);assert.match(await q.textContent('.ob-step.on .sk-p'),/Only your city is used, and it stays on this phone/);
+  assert.deepStrictEqual(await q.btns(),['Use my location','Use Oslo for now'],'the ask, and a way on without it; no city list');assert(!(await q.$('#obCity')),'no city wheel');assert.strictEqual((await place(q)).key,'zone');
   // 2. it shows it is working at once, a second tap does nothing, and the answer lands
-  await q.click('.ob-step.on [data-act=obgeo]');await q.waitForTimeout(250);assert.match(await q.textContent('.ob-step.on [role=status]'),/Finding your location/,'busy at once');assert.deepStrictEqual(await q.btns(),['Continue'],'Continue is never missing while waiting');
-  await q.waitForTimeout(1800);assert.deepStrictEqual(await q.btns(),['Continue'],'done: Continue');const pl=await place(q);assert.strictEqual(pl.key,'here');assert.strictEqual(pl.zone,'Europe/Oslo','the zone it was taken in is kept');assert.strictEqual(await q.evaluate(()=>__geoCalls),1,'asked once');assert.match(await q.textContent('.ob-step.on .lede'),/your own sunrise and sunset/);
+  await q.click('.ob-step.on [data-act=obgeo]');await q.waitForTimeout(250);assert.match(await q.textContent('.ob-step.on .ob-say'),/Finding your location/,'busy at once');assert.deepStrictEqual(await q.btns(),['Continue'],'Continue is never missing while waiting');
+  await q.waitForTimeout(1800);assert.deepStrictEqual(await q.btns(),['Continue'],'done: Continue');const pl=await place(q);assert.strictEqual(pl.key,'here');assert.strictEqual(pl.zone,'Europe/Oslo','the zone it was taken in is kept');assert.strictEqual(await q.evaluate(()=>__geoCalls),1,'asked once');assert.match(await q.textContent('.ob-step.on .sb-ends'),/Your sunset/);assert.match(await q.textContent('.ob-step.on .ob-say'),/Matched to where you are/);assert(await q.$('.ob-step.on.skyst.ok'),'the arc rests at sunset');
   ok('setup: time zone already set, precise location optional, one request');await q.context().close();}
 
  // 3. Continue while the fix is coming keeps the time zone; the late fix does not change it
@@ -32,7 +32,7 @@ const srv=http.createServer((q,r)=>{let f=path.join(root,decodeURIComponent(q.ur
   ok('after 8 s it says so, a late fix is still used');await q.context().close();}
 
  // 5. Oslo, refused: it stays on Oslo's time zone, never London, says why, and can try again
- {const q=await atLocation(600,true,'Europe/Oslo');await q.click('.ob-step.on [data-act=obgeo]');await q.waitForTimeout(1200);assert.match(await q.textContent('#toast'),/wasn.t allowed, so Lightly is using Oslo/);assert.strictEqual((await place(q)).key,'zone');assert.deepStrictEqual(await q.btns(),['Continue','Use precise location']);assert.doesNotMatch(await q.textContent('.ob-step.on .lede'),/London/);
+ {const q=await atLocation(600,true,'Europe/Oslo');await q.click('.ob-step.on [data-act=obgeo]');await q.waitForTimeout(1200);assert.match(await q.textContent('#toast'),/wasn.t allowed, so Lightly is using Oslo/);assert.strictEqual((await place(q)).key,'zone');assert.deepStrictEqual(await q.btns(),['Use my location','Use Oslo for now']);assert.doesNotMatch(await q.textContent('.ob-step.on'),/London/);
   await q.evaluate(()=>{navigator.geolocation.getCurrentPosition=g=>setTimeout(()=>g({coords:{latitude:59.91,longitude:10.75}}),300);});await q.click('.ob-step.on [data-act=obgeo]');await q.waitForTimeout(1200);assert.strictEqual((await place(q)).key,'here');assert.deepStrictEqual(await q.btns(),['Continue']);
   ok('Oslo, refused: Oslo time zone, not London; a retry works');await q.context().close();}
 
