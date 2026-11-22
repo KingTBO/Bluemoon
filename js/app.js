@@ -2114,7 +2114,8 @@ function obHtml(i){
       (stOf(ob.plan).st==='soft'?'<p class="gf obnote" style="padding:0 4px;color:var(--label)">'+softNote()+'</p>':'')+
       (risky?'<p class="gf" style="padding:0 4px">'+L('Longer fasts stay off for you.','长时间断食对你保持关闭。')+'</p>':'')+
       '<div class="group">'+pkField('obStart',obWhy('snack')?L('Kitchen closes','厨房关门'):before?L('Usual start time','通常开始时间'):L('When will you start?','你打算几点开始？'),ob.start||'20:00','t')+
-      (obWhy('ramadan')&&!risky?'<div class="row">'+mi('moon','navy')+'<span>'+L('Ramadan mode','斋月模式')+'</span><span class="v">'+L('From 8 Feb','2月8日起')+'</span></div>':'')+'</div><div class="grow"></div>';
+      '<button class="row" data-act="place"><span>'+L('Sunrise and sunset','日出日落')+'</span><span class="v">'+esc(placeName())+'</span>'+CHEV+'</button>'+
+      (obWhy('ramadan')&&!risky?'<div class="row"><span>'+L('Ramadan mode','斋月模式')+'</span><span class="v">'+L('From 8 Feb','2月8日起')+'</span></div>':'')+'</div><div class="grow"></div>';
     cta='<button class="btn" data-act="obnext">'+L('Continue','继续')+'</button>';
   }else if(key==='import'){
     body='<div class="grow"></div>'+IMP_GLYPH+'<h1 style="text-align:center">'+L('Bring your fasts with you','带上你的断食记录')+'</h1><p class="lede" style="text-align:center">'+L('Optional. Zero’s data zip, or a CSV or JSON file.','可选。Zero 的数据 zip，或 CSV、JSON 文件。')+'</p><div class="grow"></div><input id="obImpFile" type="file" accept=".zip,.json,.csv,.txt,application/zip,application/x-zip-compressed,application/json,text/csv,text/plain" hidden>';

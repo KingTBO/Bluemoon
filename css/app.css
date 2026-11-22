@@ -1309,3 +1309,4 @@ html:lang(zh-Hans) .fr-h{letter-spacing:0}
 .frtip::after{content:"";position:absolute;bottom:-6px;right:var(--tipx,38px);width:14px;height:14px;background:inherit;transform:rotate(45deg);border-radius:2px}
 .frtip small{display:block;opacity:.7;font-weight:400;font-size:.8125rem;margin-top:2px}
 .tabs>button.hl::before{content:"";position:absolute;top:6px;right:calc(50% - 16px);width:8px;height:8px;border-radius:50%;background:var(--tint);box-shadow:0 0 0 3px color-mix(in srgb,var(--tint) 30%,transparent)}
+.row.obsky>span:not(.v):not(.mi){display:flex;flex-direction:column}.row.obsky small{font-size:.8125rem;color:var(--label-2);margin-top:2px}
