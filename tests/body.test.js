@@ -1,4 +1,4 @@
-/* The optional weight in onboarding (about you, kept for the monthly check-in). usage: NODE_PATH=$(npm root -g) node tests/body.test.js */
+/* The optional weight in setup ("Your starting point", only for Lose weight, kept for the monthly check-in) and its Me switch. usage: NODE_PATH=$(npm root -g) node tests/body.test.js */
 const {chromium}=require('playwright'),fs=require('fs'),path=require('path'),http=require('http'),assert=require('assert');
 const root=path.join(__dirname,'..');
 const mime={'.html':'text/html','.js':'text/javascript','.css':'text/css','.png':'image/png','.webmanifest':'application/manifest+json'};
@@ -7,50 +7,44 @@ const srv=http.createServer((q,r)=>{let f=path.join(root,decodeURIComponent(q.ur
  const b=await chromium.launch();const errs=[];const ok=n=>console.log('ok -',n);
  const S=q=>q.evaluate(()=>JSON.parse(localStorage.getItem('lightly:v1')));
  const nx=async q=>{await q.click('.ob-step.on [data-act=obnext]');await q.waitForTimeout(550);};
- const txt=q=>q.textContent('.ob-step.on');
- async function toSafety(lang,scheme){   /* also checks the phone shell never scrolls: a picker overflowing it once shifted every later step up */const c=await b.newContext({viewport:{width:390,height:844},timezoneId:'Asia/Shanghai',locale:lang==='zh'?'zh-CN':'en-GB',colorScheme:scheme||'light'});const q=await c.newPage();q.on('pageerror',e=>errs.push(e.message));await q.goto(url);await q.waitForTimeout(500);
+ const txt=q=>q.textContent('.ob-step.on');const walk=require('./setup-walk.js');
+ async function toSafety(lang,scheme,whys){   /* also checks the phone shell never scrolls: a picker overflowing it once shifted every later step up */const c=await b.newContext({viewport:{width:390,height:844},timezoneId:'Asia/Shanghai',locale:lang==='zh'?'zh-CN':'en-GB',colorScheme:scheme||'light'});const q=await c.newPage();q.on('pageerror',e=>errs.push(e.message));await q.goto(url);await q.waitForTimeout(500);
   if(lang==='zh'&&await q.$('[data-act=lang][data-v=zh]')){await q.click('[data-act=lang][data-v=zh]');await q.waitForTimeout(200);}   /* the welcome shows a link to the other language only */
-  await q.click('[data-act=obnext]');await q.waitForTimeout(550);await q.click('[data-act=obopt][data-v=first]');await q.waitForTimeout(300);await nx(q);await nx(q);await q.waitForTimeout(300);await nx(q);assert.strictEqual(await q.evaluate(()=>document.getElementById('ph').scrollTop),0,'the phone shell has not scrolled');return q;}
+  await walk.toSafety(q,{why:whys||['lose'],fasted:'first',wait:550});assert.strictEqual(await q.evaluate(()=>document.getElementById('ph').scrollTop),0,'the phone shell has not scrolled');return q;}
  async function pick(q,id,i){await q.click('[data-act=pktog][data-id='+id+']');await q.waitForTimeout(300);await q.click('#'+id+' .pk-i[data-i="'+i+'"]');await q.waitForTimeout(500);}
 
- // the full path: about you (with the privacy line and the monthly check-in promise), then the summary
+ // Lose weight: "Your starting point" asks age and weight only (no height, no gender), then the summary; Me can remove it
  {const q=await toSafety('en');await q.click('[data-act=obsafe][data-v=none]');await nx(q);
-  let t=await txt(q);assert.match(t,/A little about you/);assert.match(t,/see your weight trend, with a check-in every month/);assert.match(t,/Private to you: it stays on this phone, and in your backup only if you sign in/);assert(!/estimate/i.test(t),'no estimate any more');
-  await q.click('.ob-step.on [data-act=obbody]');await q.waitForTimeout(600);t=await txt(q);assert(!/How do you usually eat|Your first 30 days/.test(t),'the eating and estimate steps are gone');assert.match(t,/Open Lightly/);await q.click('[data-act=obdone]');await q.waitForTimeout(800);
-  const s=await S(q);assert.strictEqual(s.body.age,30);assert.strictEqual(s.body.kg,70);assert.strictEqual(s.body.cm,170);assert(!('dinner' in s.body),'no eating answers saved');assert(!('sex' in s.body),'Prefer not to say (the default) saves nothing');
+  let t=await txt(q);assert.match(t,/Your starting point/);assert.match(t,/Each month we check in and show your trend\. Only you see it\./);assert(!/Height|estimate/i.test(t),'no height, no estimate');assert(!(await q.$('.ob-step.on #obHt')),'no height wheel');
+  await q.click('.ob-step.on [data-act=obbody]');await q.waitForTimeout(600);t=await txt(q);assert.match(t,/Open Lightly/);await q.click('[data-act=obdone]');await q.waitForTimeout(800);
+  const s=await S(q);assert.strictEqual(s.body.age,30);assert.strictEqual(s.body.kg,70);assert(!('cm' in s.body),'no height saved');assert(!('sex' in s.body),'no gender saved');assert.deepStrictEqual(s.why,['lose']);
   await q.reload();await q.waitForTimeout(700);assert.strictEqual((await S(q)).body.kg,70,'the weight survives a reload');
-  await q.click('#tabs [data-tab=me]');await q.waitForTimeout(400);assert.match(await q.textContent('#me'),/About you/);await q.click('#me [data-act=bodyinfo]');await q.waitForTimeout(500);assert.match(await q.textContent("#sheet"),/Private unless you turn on Compare with others/);await q.click('#sheet [data-act=bodyrm]');await q.waitForTimeout(500);
+  await q.click('#tabs [data-tab=me]');await q.waitForTimeout(400);assert.match(await q.textContent('#me'),/About you/);await q.click('#me [data-act=bodyinfo]');await q.waitForTimeout(500);assert(!/Height|Gender/.test(await q.textContent('#sheet')),'no height or gender rows');await q.click('#sheet [data-act=bodyrm]');await q.waitForTimeout(500);
   assert(!(await S(q)).body,'removed');assert(!/About you/.test(await q.textContent('#me')));
-  ok('about you: saved for the check-in, removable from Me; no eating or estimate steps');await q.context().close();}
+  ok('Lose weight: age and weight only, saved for the check-in, removable from Me');await q.context().close();}
 
- // gender: asked on the health step, so a man is never offered the pregnancy answer. Prefer not to say is the default and saves nothing; Male, Female or Non-binary is kept and shown in Me
+ // the health step has no gender question any more, and Pregnant or breastfeeding is offered to everyone
  {const q=await toSafety('en');
-  assert.strictEqual(await q.getAttribute('.ob-step.on [data-act=obsex][data-v=n]','aria-pressed'),'true','Prefer not to say is pre-selected');
-  const row=await q.$$eval('.ob-step.on .seg button[data-act=obsex]',bs=>bs.map(b=>b.textContent.trim()));assert.deepStrictEqual(row,['Male','Female','Non-binary','Prefer not to say'],'the four choices');
-  assert(await q.$('.ob-step.on [data-act=obsafe][data-v=preg]'),'Pregnant or breastfeeding is offered by default');
-  assert(await q.$eval('.ob-step.on .seg button[data-v=n]',e=>e.getBoundingClientRect().height)<50,'Prefer not to say stays on one line');
-  await q.click('.ob-step.on [data-act=obsex][data-v=f]');await q.waitForTimeout(300);assert.strictEqual(await q.getAttribute('.ob-step.on [data-act=obsex][data-v=f]','aria-pressed'),'true');assert.strictEqual(await q.getAttribute('.ob-step.on [data-act=obsex][data-v=n]','aria-pressed'),'false');
-  assert(await q.$('.ob-step.on [data-act=obsafe][data-v=preg]'),'still offered for Female');
-  await q.click('.ob-step.on [data-act=obsex][data-v=x]');await q.waitForTimeout(300);assert.strictEqual(await q.getAttribute('.ob-step.on [data-act=obsex][data-v=x]','aria-pressed'),'true');assert.strictEqual(await q.getAttribute('.ob-step.on [data-act=obsex][data-v=f]','aria-pressed'),'false');
-  assert((await q.$$eval('.ob-step.on .seg button[data-act=obsex]',bs=>bs.every(b=>b.getBoundingClientRect().height<50))),'every choice stays on one line');
-  await q.click('.ob-step.on [data-act=obsafe][data-v=none]');await nx(q);
-  assert(!(await q.$('.ob-step.on [data-act=obsex]')),'no gender question on the weight step');
-  await q.click('.ob-step.on [data-act=obbody]');await q.waitForTimeout(600);await q.click('[data-act=obdone]');await q.waitForTimeout(800);
-  assert.strictEqual((await S(q)).body.sex,'x','Non-binary is saved');await q.click('#tabs [data-tab=me]');await q.waitForTimeout(400);await q.click('#me [data-act=bodyinfo]');await q.waitForTimeout(500);assert.match(await q.textContent('#sheet'),/GenderNon-binary/,'Me shows it');
-  ok('gender: asked on the health step, Prefer not to say saves nothing, Non-binary is kept and shown in Me');await q.context().close();}
- {const q=await toSafety('en');
-  await q.click('.ob-step.on [data-act=obsafe][data-v=preg]');await q.waitForTimeout(200);assert.strictEqual(await q.getAttribute('.ob-step.on [data-act=obsafe][data-v=preg]','aria-checked'),'true');
-  await q.click('.ob-step.on [data-act=obsex][data-v=m]');await q.waitForTimeout(300);
-  assert(!(await q.$('.ob-step.on [data-act=obsafe][data-v=preg]')),'Male: no pregnancy or breastfeeding answer');
-  assert(await q.$('.ob-step.on [data-act=obsafe][data-v=diab]')&&await q.$('.ob-step.on [data-act=obsafe][data-v=ed]'),'the other answers stay');
-  assert(await q.$eval('.ob-step.on [data-act=obnext]',e=>e.disabled),'a ticked pregnancy answer is dropped when Male is chosen, so Continue waits for a new answer');
-  await q.click('.ob-step.on [data-act=obsex][data-v=f]');await q.waitForTimeout(300);assert(await q.$('.ob-step.on [data-act=obsafe][data-v=preg]'),'it comes back for anyone else');assert.strictEqual(await q.getAttribute('.ob-step.on [data-act=obsafe][data-v=preg]','aria-checked'),'false','and starts unticked');
-  ok('gender: Male hides the pregnancy answer and drops one already ticked');await q.context().close();}
+  assert(!(await q.$('.ob-step.on [data-act=obsex]')),'no gender question');assert(await q.$('.ob-step.on [data-act=obsafe][data-v=preg]'),'Pregnant or breastfeeding is offered');assert.match(await txt(q),/Pick all that apply/);
+  ok('health step: no gender question');await q.context().close();}
+
+ // without Lose weight there is no weight step at all; Me's "Why you fast" turns the monthly check-in on and asks the same two questions then
+ {const q=await toSafety('en',null,['balance']);await q.click('[data-act=obsafe][data-v=none]');await nx(q);assert.match(await txt(q),/Open Lightly/,'straight to the last screen');await q.click('[data-act=obdone]');await q.waitForTimeout(800);
+  assert(!(await S(q)).body,'no weight');assert.strictEqual((await S(q)).ramOn,false,'Ramadan mode only for people who chose Ramadan');
+  await q.click('#tabs [data-tab=me]');await q.waitForTimeout(400);let me=await q.textContent('#me');assert.match(me,/Why you fast/);assert.match(me,/Your weight is only for you/);
+  assert.strictEqual(await q.getAttribute('#me [data-act=sw][data-k=ramon], #me [data-k=ramon]','aria-checked'),'false');assert.strictEqual(await q.getAttribute('#me [data-k=wcheck]','aria-checked'),'false');
+  await q.click('#me [data-k=wcheck]');await q.waitForTimeout(500);assert.match(await q.textContent('#sheet'),/Your starting point/);
+  await q.click('#sheet [data-act=bsunit][data-v=lb]');await q.waitForTimeout(400);assert.match(await q.textContent('#sheet'),/154 lb/,'units switch in the sheet');
+  await q.click('#sheet [data-act=bssave]');await q.waitForTimeout(500);let bd=(await S(q)).body;assert(bd&&bd.unit==='lb'&&Math.round(bd.kg)===70,'saved: '+JSON.stringify(bd));
+  assert.strictEqual(await q.getAttribute('#me [data-k=wcheck]','aria-checked'),'true');
+  await q.click('#me [data-k=wcheck]');await q.waitForTimeout(400);assert.strictEqual((await S(q)).body.checkOff,true,'off again, the weight is kept');
+  await q.click('#me [data-k=ramon]');await q.waitForTimeout(400);assert.strictEqual((await S(q)).ramOn,true,'Ramadan mode can be turned on in Me');
+  ok('no Lose weight: no weight step; Me turns the check-in and Ramadan mode on');await q.context().close();}
 
  // units
  {const q=await toSafety('en');await q.click('[data-act=obsafe][data-v=none]');await nx(q);
-  await q.click('[data-act=obunit][data-v=lb]');await q.waitForTimeout(300);let t=await txt(q);assert.match(t,/154 lb/);assert.match(t,/5′ 7″/);
-  await q.click('[data-act=obunit][data-v=jin]');await q.waitForTimeout(300);t=await txt(q);assert.match(t,/140 斤/);assert.match(t,/170 cm/);
+  await q.click('[data-act=obunit][data-v=lb]');await q.waitForTimeout(300);let t=await txt(q);assert.match(t,/154 lb/);
+  await q.click('[data-act=obunit][data-v=jin]');await q.waitForTimeout(300);t=await txt(q);assert.match(t,/140 斤/);
   ok('units kg, lb and 斤 convert');await q.context().close();}
 
  // skip: nothing saved, straight to the summary
@@ -78,16 +72,16 @@ const srv=http.createServer((q,r)=>{let f=path.join(root,decodeURIComponent(q.ur
   assert.notStrictEqual(await q.textContent('#obWt .pk-v'),before,'the wheel still turns after a lost touch');ok('a lost touch does not freeze the wheel');await q.context().close();}
 
  // adults keep a weight whatever it is (no BMI cut-off: BMI is too biased to decide anything); nothing is saved under 18
- {const q=await toSafety('zh');await q.click('[data-act=obsafe][data-v=none]');await nx(q);assert.match(await txt(q),/关于你/);assert.match(await txt(q),/每月回顾会带你看体重变化的趋势/);assert.match(await txt(q),/登录后才会存入你的备份/);
+ {const q=await toSafety('zh');await q.click('[data-act=obsafe][data-v=none]');await nx(q);assert.match(await txt(q),/你的起点/);assert.match(await txt(q),/每月回顾一次，带你看趋势。只有你能看到。/);
   await pick(q,'obWt',30);   // zh defaults to 斤: 90 斤 is 45 kg, which used to be dropped for its BMI
-  await q.click('.ob-step.on [data-act=obbody]');await q.waitForTimeout(600);assert.match(await txt(q),/第一轮月亮|第一个太阳/,'straight to the last screen');await q.click('[data-act=obdone]');await q.waitForTimeout(800);{const bd=(await S(q)).body;assert(bd&&bd.kg<=50,'a low weight (a BMI under 18.5) is saved like any other: no BMI cut-off, got '+JSON.stringify(bd));}
+  await q.click('.ob-step.on [data-act=obbody]');await q.waitForTimeout(600);assert.match(await txt(q),/第一轮月亮|第一个太阳/,'straight to the last screen');await q.click('[data-act=obdone]');await q.waitForTimeout(800);{const bd=(await S(q)).body;assert(bd&&bd.kg<=50,'a low weight is saved like any other: no BMI cut-off, got '+JSON.stringify(bd));}
   ok('no BMI cut-off: a low weight is saved too');await q.context().close();}
- {const q=await toSafety('en');await q.click('[data-act=obsafe][data-v=none]');await nx(q);await pick(q,'obWt',30);   // 60 kg at 170 cm = BMI 20.8
+ {const q=await toSafety('en');await q.click('[data-act=obsafe][data-v=none]');await nx(q);await pick(q,'obWt',30);   // 60 kg
   await q.click('.ob-step.on [data-act=obbody]');await q.waitForTimeout(600);assert.match(await txt(q),/Open Lightly/);await q.click('[data-act=obdone]');await q.waitForTimeout(800);assert.strictEqual((await S(q)).body.kg,60,'saved for the check-in');ok('an adult weight is saved');await q.context().close();}
  {const q=await toSafety('en');await q.click('[data-act=obsafe][data-v=none]');await nx(q);await pick(q,'obAge',4);   // age 17
   await q.click('.ob-step.on [data-act=obbody]');await q.waitForTimeout(600);assert.match(await txt(q),/Open Lightly/);await q.click('[data-act=obdone]');await q.waitForTimeout(800);assert(!(await S(q)).body,'under 18: nothing saved');ok('under 18: nothing saved');await q.context().close();}
 
- // Care mode never sees the weight questions
+ // Care mode never sees the weight questions, even with Lose weight picked
  {const q=await toSafety('en');await q.click('[data-act=obsafe][data-v=ed]');await nx(q);assert.match(await txt(q),/Open Lightly/);assert.match(await txt(q),/Care mode is on/);await q.click('[data-act=obdone]');await q.waitForTimeout(800);assert(!(await S(q)).body);ok('Care mode: no weight questions');await q.context().close();}
 
  // the monthly check-in sits in the recap report: optional, one weight, no judgement; never in Care mode, never without a weight from setup
@@ -114,17 +108,16 @@ const srv=http.createServer((q,r)=>{let f=path.join(root,decodeURIComponent(q.ur
   q=await rep(seed({body:{age:30,kg:82,cm:170,unit:'kg',at:1},profile:{fastedBefore:true,safety:true,care:['diab']}}));assert(!(await q.$('#rpW')),'no check-in in Care mode');await q.context().close();
   q=await rep(seed({}));assert(!(await q.$('#rpW')),'no check-in without a weight from setup');ok('no check-in in Care mode or without a weight');await q.context().close();}
 
- // the concept page has the same gender choice
+ // the concept page: no gender question, and "Your starting point" only for Lose weight (age and weight, no height)
  {const c=await b.newContext({viewport:{width:430,height:1000},timezoneId:'Asia/Shanghai'});const q=await c.newPage();q.on('pageerror',e=>errs.push(e.message));await q.goto(url+'concept/');await q.waitForTimeout(800);
   await q.evaluate(()=>document.getElementById('obph').scrollIntoView({block:'center'}));await q.waitForTimeout(500);
-  const last='#obStage .ob-step:last-child ';
-  for(let i=0;i<9&&!(await q.$(last+'[data-sex]'));i++){ if(await q.$(last+'[data-loc=city]')) await q.click(last+'[data-loc=city]'); else if(await q.$(last+'[data-next][disabled]')) await q.click(await q.$(last+'.ob-opt[role=checkbox]')?last+'.ob-opt:last-child':last+'.ob-opt');   /* safety: "none of these" (the last card), so the body step is not skipped */ await q.waitForTimeout(300);await q.click(last+'[data-next]');await q.waitForTimeout(900); }
-  assert(await q.$(last+'[data-sex]'),'the concept body step has the gender choice');assert.strictEqual(await q.getAttribute(last+'[data-sex=n]','aria-pressed'),'true');
-  await q.click(last+'[data-sex=m]');await q.waitForTimeout(300);assert.strictEqual(await q.getAttribute(last+'[data-sex=m]','aria-pressed'),'true');assert.strictEqual(await q.getAttribute(last+'[data-sex=n]','aria-pressed'),'false');
-  assert.deepStrictEqual(await q.$$eval(last+'[data-sex]',bs=>bs.map(b=>b.dataset.sex)),['m','f','x','n'],'the concept page has Non-binary too');
+  const last='#obStage .ob-step:last-child ',cn=async()=>{await q.click(last+'[data-next]');await q.waitForTimeout(900);};
+  await walk.conceptToPlan(q,{why:['lose']});await cn();assert.match(await q.textContent(last),/Does any of this apply to you/);assert(!(await q.$(last+'[data-sex]')),'no gender question');
+  await q.click(last+'.ob-opt[data-v=none]');await q.waitForTimeout(300);await cn();assert.match(await q.textContent(last),/Your starting point/);assert(!/Height/.test(await q.textContent(last)),'no height');assert(await q.$(last+'.pk[data-id=wt]'),'weight wheel');
+  await q.click('#obReset');await q.waitForTimeout(900);await walk.conceptToPlan(q,{why:['balance']});await cn();await q.click(last+'.ob-opt[data-v=none]');await q.waitForTimeout(300);await cn();assert(await q.$(last+'[data-done]'),'without Lose weight it goes straight to the last screen');
   await q.evaluate(()=>{const t=[...document.querySelectorAll('[role=tab]')].find(b=>/^Days$/.test(b.textContent.trim()));if(t)t.click();});await q.waitForTimeout(800);await q.evaluate(()=>{const e=document.getElementById('dyRcOpen');if(e)e.click();});await q.waitForTimeout(1500);
   const off=await q.evaluate(()=>{const b=document.querySelector('#dyW [data-rpw=off]');if(!b)return 'no button';b.click();return document.getElementById('dyW').textContent;});assert.match(off,/No more check-ins/,'the concept recap card can be switched off');
-  ok('concept page: gender choice and "Don\'t ask me again"');await c.close();}
+  ok('concept page: no gender, the starting point only for Lose weight, and "Don\'t ask me again"');await c.close();}
 
  assert.deepStrictEqual(errs,[],'no page errors: '+errs.join(' | '));
  await b.close();srv.close();console.log('body ok');

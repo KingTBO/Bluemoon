@@ -9,7 +9,7 @@ const srv=http.createServer((q,r)=>{let f=path.join(root,decodeURIComponent(q.ur
  async function fresh(time,o){o=o||{};const c=await b.newContext({viewport:{width:390,height:844},reducedMotion:o.reduced?'reduce':'no-preference',colorScheme:o.dark?'dark':'light',timezoneId:'Asia/Shanghai',geolocation:{latitude:31.23,longitude:121.47},permissions:['geolocation']});await c.clock.setFixedTime(new Date(time));const q=await c.newPage();q.on('pageerror',e=>errs.push(e.message));
   await q.addInitScript(()=>{if(!sessionStorage.s){localStorage.setItem('lightly:v1',JSON.stringify({v:1,lang:'en',theme:'auto',onboarded:false,prefs:{sound:false,haptics:false,d3:false}}));sessionStorage.s=1}});await q.goto(url);await q.waitForTimeout(800);return q;}
  const next=async q=>{await q.click('.ob-step.on [data-act=obnext]');await q.waitForTimeout(1000);};
- async function toFinale(q,o){o=o||{};await next(q);await q.click('[data-act=obopt][data-v=first]');await next(q);await next(q);await q.click('.ob-step.on [data-act=obgeo]');await q.waitForTimeout(1500);await next(q);await q.click('[data-act=obsafe][data-v=none]');await next(q);await q.click('.ob-step.on [data-act=obbodyskip]');await q.waitForTimeout(o.reduced?1200:6500);}
+ async function toFinale(q,o){o=o||{};await next(q);await q.click('.ob-step.on [data-act=obwhy][data-v=lose]');await next(q);await q.click('.ob-step.on [data-act=obgeo]');await q.waitForTimeout(1500);await next(q);await q.click('.ob-step.on [data-act=obopt][data-v=first]');await q.waitForTimeout(300);await next(q);await q.click('[data-act=obsafe][data-v=none]');await next(q);await q.click('.ob-step.on [data-act=obbodyskip]');await q.waitForTimeout(o.reduced?1200:6500);}
  const fin=q=>q.evaluate(()=>{const s=document.querySelector('.ob-step.on');return {p:__lightly.setup.moon,key:__lightly.setup.key,dawn:s.classList.contains('dawn'),fs:s.dataset.fs,bar:document.documentElement.style.backgroundColor};});
 
  // 1. the welcome moon rests completely dark, and the header moon starts from nothing
@@ -19,9 +19,9 @@ const srv=http.createServer((q,r)=>{let f=path.join(root,decodeURIComponent(q.ur
 
  // 2. the location step always has a Continue, even while it is still finding you
  {const q=await fresh(at('20:30'));await q.evaluate(()=>{navigator.geolocation.getCurrentPosition=()=>{};});
-  await next(q);await q.click('[data-act=obopt][data-v=first]');await next(q);await next(q);await q.click('.ob-step.on [data-act=obgeo]');await q.waitForTimeout(600);
+  await next(q);await q.click('.ob-step.on [data-act=obwhy][data-v=balance]');await next(q);await q.click('.ob-step.on [data-act=obgeo]');await q.waitForTimeout(600);
   assert.match(await q.textContent('.ob-step.on .ob-cta'),/Continue/,'Continue is there while finding the location');assert.match(await q.textContent('.ob-step.on'),/Finding your location/);
-  await next(q);assert.strictEqual(await q.evaluate(()=>__lightly.setup.key),'safety','Continue moves on with the nearest city');
+  await next(q);assert.strictEqual(await q.evaluate(()=>__lightly.setup.key),'plan','Continue moves on with the time zone');
   ok('the location step keeps its Continue while finding the location');await q.context().close();}
 
  // 3. the finale fills to full, then the real time decides: moon by night, sun by day, with the sky to match
@@ -32,7 +32,7 @@ const srv=http.createServer((q,r)=>{let f=path.join(root,decodeURIComponent(q.ur
   ok('finale at '+h+' Shanghai: '+(sun?'full, then the sun ('+fs+' sky)':'full moon, night sky'));await q.context().close();}
 
  // 3b. the progress never empties on the way to You're set: it carries on from the header and only goes up
- {const q=await fresh(at('20:30'));await next(q);await q.click('[data-act=obopt][data-v=first]');await next(q);await next(q);await q.click('.ob-step.on [data-act=obgeo]');await q.waitForTimeout(1500);await next(q);await q.click('[data-act=obsafe][data-v=none]');await next(q);
+ {const q=await fresh(at('20:30'));await next(q);await q.click('.ob-step.on [data-act=obwhy][data-v=lose]');await next(q);await q.click('.ob-step.on [data-act=obgeo]');await q.waitForTimeout(1500);await next(q);await q.click('.ob-step.on [data-act=obopt][data-v=first]');await q.waitForTimeout(300);await next(q);await q.click('[data-act=obsafe][data-v=none]');await next(q);
   const before=await q.evaluate(()=>__lightly.setup.moon);await q.click('.ob-step.on [data-act=obbodyskip]');
   const seen=await q.evaluate(()=>new Promise(r=>{const a=[],t0=performance.now();(function f(){a.push(__lightly.setup.moon);if(performance.now()-t0<3500)setTimeout(f,40);else r(a);})();}));
   assert(before>.5,'the header progress is well along before You\u2019re set, got '+before);assert(Math.min(...seen)>=before-.03,'it never drops below where the header left it: '+before+' then min '+Math.min(...seen));
@@ -40,13 +40,13 @@ const srv=http.createServer((q,r)=>{let f=path.join(root,decodeURIComponent(q.ur
   ok('You\u2019re set: the progress carries on from the header to full, never emptying');await q.context().close();}
 
  // 3c. the reveal is prompt: the sun starts to turn soon after the moon feels full, not after a long wait
- {const q=await fresh(at('12:00'));await next(q);await q.click('[data-act=obopt][data-v=first]');await next(q);await next(q);await q.click('.ob-step.on [data-act=obgeo]');await q.waitForTimeout(1500);await next(q);await q.click('[data-act=obsafe][data-v=none]');await next(q);
+ {const q=await fresh(at('12:00'));await next(q);await q.click('.ob-step.on [data-act=obwhy][data-v=lose]');await next(q);await q.click('.ob-step.on [data-act=obgeo]');await q.waitForTimeout(1500);await next(q);await q.click('.ob-step.on [data-act=obopt][data-v=first]');await q.waitForTimeout(300);await next(q);await q.click('[data-act=obsafe][data-v=none]');await next(q);
   await q.click('.ob-step.on [data-act=obbodyskip]');const t0=Date.now();await q.waitForSelector('.ob-step.fin.dawn',{timeout:5000});const ms=Date.now()-t0;
   assert(ms<2300,'the sun starts to turn within about 2 s of arriving, took '+ms+' ms');ok('the sun starts to turn promptly ('+ms+' ms after the last tap)');await q.context().close();}
 
  // 3d. no dark detour: You're set glides from the plain background straight to the sky for this hour, and follows the phone's light or dark setting
  {const lum=c=>{const m=c.match(/[\d.]+/g).map(Number);return (.2126*m[0]+.7152*m[1]+.0722*m[2])/255;};
-  const run=async(h,dark)=>{const q=await fresh(at(h),{dark});await next(q);await q.click('[data-act=obopt][data-v=first]');await next(q);await next(q);await q.click('.ob-step.on [data-act=obgeo]');await q.waitForTimeout(1500);await next(q);await q.click('[data-act=obsafe][data-v=none]');await next(q);
+  const run=async(h,dark)=>{const q=await fresh(at(h),{dark});await next(q);await q.click('.ob-step.on [data-act=obwhy][data-v=lose]');await next(q);await q.click('.ob-step.on [data-act=obgeo]');await q.waitForTimeout(1500);await next(q);await q.click('.ob-step.on [data-act=obopt][data-v=first]');await q.waitForTimeout(300);await next(q);await q.click('[data-act=obsafe][data-v=none]');await next(q);
    await q.click('.ob-step.on [data-act=obbodyskip]');
    const seen=await q.evaluate(()=>new Promise(r=>{const a=[],t0=performance.now();(function f(){const s=document.querySelector('.ob-step.fin');if(s)a.push(getComputedStyle(s).backgroundColor+'|'+s.classList.contains('sky')+'|'+getComputedStyle(s.querySelector('.dawnbg')).opacity);if(performance.now()-t0<5200)setTimeout(f,50);else r(a);})();}));
    await q.context().close();const early=seen.filter(x=>x.split('|')[1]==='false'&&+x.split('|')[2]>.02);assert.strictEqual(early.length,0,'the sky never shows before the moon turns, not even while the step slides in: '+early.slice(0,2));return seen.map(x=>lum(x.split('|')[0]));};

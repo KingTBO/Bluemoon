@@ -46,8 +46,8 @@ const H=3600000,D=24*H;
 
  // 5. setup, first-timer: a Custom tile, 10 to 16 hours, saved at the end
  const next=async q=>{await q.click('.ob-step.on [data-act=obnext]');await q.waitForTimeout(900);};
- const toEnd=async(q,safe)=>{await next(q);await q.waitForTimeout(800);await next(q);await q.click('[data-act=obsafe][data-v='+safe+']');await next(q);if(await q.$('.ob-step.on [data-act=obbodyskip]')){await q.click('.ob-step.on [data-act=obbodyskip]');await q.waitForTimeout(800);}};
- {const q=await open({v:1,lang:'en',theme:'light',onboarded:false,prefs:{sound:false,haptics:false,d3:false}});await next(q);await q.click('[data-act=obopt][data-v=first]');await next(q);
+ const walk=require('./setup-walk.js');const toEnd=async(q,safe)=>{await next(q);await q.click('[data-act=obsafe][data-v='+safe+']');await next(q);if(await q.$('.ob-step.on [data-act=obbodyskip]')){await q.click('.ob-step.on [data-act=obbodyskip]');await q.waitForTimeout(800);}};
+ {const q=await open({v:1,lang:'en',theme:'light',onboarded:false,prefs:{sound:false,haptics:false,d3:false}});await walk.toPlan(q,{fasted:'first',wait:900});
   assert(await q.$('.ob-step.on .plan[data-id=custom]'),'a Custom tile for a first-timer');await q.click('.ob-step.on .plan[data-id=custom]');await q.waitForTimeout(900);
   assert.deepStrictEqual(await range(q,'obCustom'),[10,16]);await pick(q,'obCustom',10);
   await q.waitForSelector('#obBigN:not([data-rolling])',{timeout:5000});assert.strictEqual((await q.textContent('#obBigN')).trim(),'10','the big number says 10');
@@ -57,11 +57,11 @@ const H=3600000,D=24*H;
   ok('setup: a first-timer picks Custom 10 hours and it is saved');await q.context().close();}
 
  // 6. setup: a health answer at the end keeps a Custom plan, capped at 13 h
- {const q=await open({v:1,lang:'en',theme:'light',onboarded:false,prefs:{sound:false,haptics:false,d3:false}});await next(q);await q.click('[data-act=obopt][data-v=first]');await next(q);
+ {const q=await open({v:1,lang:'en',theme:'light',onboarded:false,prefs:{sound:false,haptics:false,d3:false}});await walk.toPlan(q,{fasted:'first',wait:900});
   await q.click('.ob-step.on .plan[data-id=custom]');await q.waitForTimeout(900);await pick(q,'obCustom',15);
   await toEnd(q,'diab');assert.match(await q.textContent('.ob-step.on'),/Care mode is on\. You start at 13:11\./,'capped at 13 h');await q.click('[data-act=obdone]');await q.waitForTimeout(900);
   let s=await S(q);assert.strictEqual(s.planId,'custom','Custom stays');assert.strictEqual(s.customH,13);await q.context().close();
-  const q2=await open({v:1,lang:'en',theme:'light',onboarded:false,prefs:{sound:false,haptics:false,d3:false}});await next(q2);await q2.click('[data-act=obopt][data-v=first]');await next(q2);
+  const q2=await open({v:1,lang:'en',theme:'light',onboarded:false,prefs:{sound:false,haptics:false,d3:false}});await walk.toPlan(q2,{fasted:'first',wait:900});
   await q2.click('.ob-step.on .plan[data-id=custom]');await q2.waitForTimeout(900);await pick(q2,'obCustom',11);await toEnd(q2,'diab');assert.match(await q2.textContent('.ob-step.on'),/You start at 11:13\./);await q2.click('[data-act=obdone]');await q2.waitForTimeout(900);
   s=await S(q2);assert.strictEqual(s.planId,'custom');assert.strictEqual(s.customH,11,'a shorter custom plan is never pushed up to 13:11');
   ok('setup: Care mode keeps a Custom plan (capped at 13 h) and never lengthens a shorter one');await q2.context().close();}
@@ -76,7 +76,7 @@ const H=3600000,D=24*H;
  // 8. the concept page's setup: Custom for a first-timer, 10 to 16 hours; fasted before 10 to 23
  {const c=await b.newContext({viewport:{width:430,height:1000},timezoneId:'Asia/Shanghai'});const q=await c.newPage();q.on('pageerror',e=>errs.push(e.message));
   const go=async v=>{await q.goto(url+'concept/');await q.waitForTimeout(800);await q.evaluate(()=>document.getElementById('obph').scrollIntoView({block:'center'}));await q.waitForTimeout(400);
-   const cn=async()=>{await q.click('#obStage [data-next]');await q.waitForTimeout(900);};await cn();await q.click('#obStage .ob-opt[data-v='+v+']');await q.waitForTimeout(300);await cn();
+   const cn=async()=>{await q.click('#obStage [data-next]');await q.waitForTimeout(900);};await walk.conceptToPlan(q,{exp:v});
    if(!(await q.$('#obStage .ob-opt[data-v=custom]'))){await q.click('#obStage .ob-opt[data-v=none]');await q.waitForTimeout(300);await cn();}};
   await go('first');assert(await q.$('#obStage .ob-opt[data-v=custom]'),'Custom for a first-timer');await q.click('#obStage .ob-opt[data-v=custom]');await q.waitForTimeout(600);assert.deepStrictEqual(await crange(q),[10,16]);
   await go('some');await q.click('#obStage .ob-opt[data-v=custom]');await q.waitForTimeout(600);assert.deepStrictEqual(await crange(q),[10,23]);

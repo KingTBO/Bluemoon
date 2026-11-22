@@ -1,7 +1,7 @@
 /* Setup answers back, and Today without the everyday hints (v0.109.0).
    1. Welcome: the line asks for the drag ("Drag the moon."); once the moon has been dragged full it says "A full moon is a finished fast." and keeps saying it.
       With Reduce Motion the moon does not follow a drag, so the line is the old "Fasting that follows the sky."
-   2. "Have you fasted before?": nothing is said until there is an answer; each answer gets its own short line, and the step keeps its number of children.
+   2. "What brings you to fasting?": nothing is said until there is a pick; each pick gets its own short line, and the step keeps its number of children.
    3. Plan: one line per plan with the eating hours, which follows the start time.
    4. The last screen is one sentence (tonight, today, or waiting when the hour has passed), then the plan and the place in one quiet line. No table, no "You're set".
    5. Today during a fast: no everyday hint under the timer, the body line stands there from the start. The safety line of a long fast and the line after the goal still speak.
@@ -28,6 +28,7 @@ const AFTERNOON='2026-11-13T15:40:00+08:00', LATE='2026-11-13T21:40:00+08:00', M
    if(/obsafe/.test(k)){ const e=await p.$(on+'[data-act=obsafe][data-v='+(safe||'none')+']'); await e.scrollIntoViewIfNeeded(); await e.click(); await p.waitForTimeout(200); await p.click(on+'[data-act=obnext]'); }
    else if(/obcityshow/.test(k)){  await p.waitForTimeout(300); await p.click(on+'[data-act=obnext]'); }
    else if(/obbodyskip/.test(k)){ await p.click(on+'[data-act=obbodyskip]'); } else await p.click(on+'[data-act=obnext]'); await p.waitForTimeout(1100); } throw new Error('the last screen was not reached'); };
+ const toPlan=async p=>{ await next(p); await p.click(on+'[data-act=obwhy][data-v=balance]'); await p.waitForTimeout(200); await next(p); await next(p); };
  const startAt=async(p,hour)=>{ await p.click('#obStart .pk-row'); await p.waitForTimeout(500); await p.evaluate(h=>{ const c=document.querySelector('#obStart [data-c=h]'); c.scrollTo({top:(h+ +c.dataset.loop*3)*36}); },hour); await p.waitForTimeout(800); await p.click('#obStart .pk-row'); await p.waitForTimeout(400); };
 
  /* 1. welcome */
@@ -39,14 +40,17 @@ const AFTERNOON='2026-11-13T15:40:00+08:00', LATE='2026-11-13T21:40:00+08:00', M
   const q=await setup({reduce:true}); assert.strictEqual(await txt(q,'.ob-wline'),'Fasting that follows the sky.','Reduce Motion: no drag is asked for, since the moon would not follow it'); await q.context().close();
   ok('welcome: "Drag the moon." becomes "A full moon is a finished fast." once the moon is full, and stays; Reduce Motion keeps the old line'); }
 
- /* 2. fasted before */
+ /* 2. what brings you to fasting: nothing is said before a pick, each pick gets one short line, Continue waits for a pick */
  { const p=await setup(); await next(p);
   const say=()=>p.evaluate(()=>{ const e=document.querySelector('#ob .ob-step.on .ob-say'), st=e.parentNode; return {text:e.textContent,vis:getComputedStyle(e).visibility,kids:st.children.length,live:e.getAttribute('aria-live')}; });
-  let a=await say(); assert.deepStrictEqual([a.text,a.vis,a.live],['','hidden','polite'],'nothing is said before an answer');
-  await p.click(on+'[data-act=obopt][data-v=first]'); await p.waitForTimeout(500); let f=await say(); assert.deepStrictEqual([f.text,f.vis],['Welcome. We start easy, with 13 hours.','visible']); assert.strictEqual(f.kids,a.kids,'the step keeps its children, so nothing jumps');
-  await p.click(on+'[data-act=obopt][data-v=before]'); await p.waitForTimeout(500); let g=await say(); assert.strictEqual(g.text,'Welcome back. Your past fasts can come too.');
+  let a=await say(); assert.deepStrictEqual([a.text,a.vis,a.live],['','hidden','polite'],'nothing is said before a pick'); assert(await p.$eval(on+'[data-act=obnext]',e=>e.disabled),'Continue waits for a pick');
+  await p.click(on+'[data-act=obwhy][data-v=balance]'); await p.waitForTimeout(500); let f=await say(); assert.deepStrictEqual([f.text,f.vis],['A steady rhythm, one day at a time.','visible']); assert.strictEqual(f.kids,a.kids,'the step keeps its children, so nothing jumps');
+  await p.click(on+'[data-act=obwhy][data-v=ramadan]'); await p.waitForTimeout(500); assert.strictEqual((await say()).text,'Ramadan mode will be ready, dawn to sunset.','the newest pick answers');
+  assert.deepStrictEqual(await p.$$eval(on+'[data-act=obwhy][aria-checked=true]',x=>x.map(e=>e.dataset.v)),['ramadan','balance'],'several can be picked');
+  await p.click(on+'[data-act=obwhy][data-v=ramadan]'); await p.waitForTimeout(500); assert.strictEqual((await say()).text,'A steady rhythm, one day at a time.','taking one back gives the other line again');
+  for(const [v,t] of [['lose','Later, two quick questions for a monthly check-in.'],['snack','Soon you pick when the kitchen closes.'],['curious','Good. We start gentle.'],['friends','Friends will be waiting after setup.']]){ await p.click(on+'[data-act=obwhy][data-v='+v+']'); await p.waitForTimeout(400); assert.strictEqual((await say()).text,t,v); await p.click(on+'[data-act=obwhy][data-v='+v+']'); await p.waitForTimeout(300); }
   assert.strictEqual(await p.evaluate(()=>document.querySelectorAll('#ob .ob-step.on .ob-say').length),1,'one line, not two');
-  await p.click(on+'[data-act=obopt][data-v=first]'); await p.waitForTimeout(400);
+  await next(p);   /* on to the sky step; the plan step is next */
   /* 3. plan */
   await next(p); assert.strictEqual(await txt(p,'.ob-win'),'The gentle one. Eat 09:00 to 20:00.','a first-timer lands on 13:11');
   const want={'16':'The classic. Eat 12:00 to 20:00.','18':'A longer stretch. Eat 14:00 to 20:00.','20':'One main meal. Eat 16:00 to 20:00.','13':'The gentle one. Eat 09:00 to 20:00.'};
@@ -63,12 +67,12 @@ const AFTERNOON='2026-11-13T15:40:00+08:00', LATE='2026-11-13T21:40:00+08:00', M
   ok('each answer gets one short line: fasted before, every plan with its eating hours, and one sentence on the last screen'); }
 
  /* 4b. the hour has passed, a daytime start, Care mode */
- { let p=await setup({time:LATE}); await next(p); await p.click(on+'[data-act=obopt][data-v=first]'); await next(p); await toEnd(p);
+ { let p=await setup({time:LATE}); await toPlan(p); await toEnd(p);
   assert.strictEqual(await txt(p,'.ob-first'),'Your first moon is waiting. Start when you’re ready.','20:00 has passed tonight: nothing is promised for a time that is gone');
   assert.strictEqual(await txt(p,'.ob-firsts'),'13:11 · usual start 20:00 · Shanghai sunrise and sunset','the chosen time is still named'); await p.context().close();
-  p=await setup({time:MORNING}); await next(p); await p.click(on+'[data-act=obopt][data-v=first]'); await next(p); await startAt(p,14); await toEnd(p);
+  p=await setup({time:MORNING}); await toPlan(p); await startAt(p,14); await toEnd(p);
   assert.strictEqual(await txt(p,'.ob-first'),'Today at 14:00, your first sun starts to fill.','a daytime start is a sun, by the local sunrise and sunset'); await p.context().close();
-  p=await setup(); await next(p); await p.click(on+'[data-act=obopt][data-v=first]'); await next(p); await toEnd(p,'ed');
+  p=await setup(); await toPlan(p); await toEnd(p,'ed');
   assert.match(await p.textContent(on),/Care mode is on\. You start at 13:11\./,'Care mode still says so'); assert.match(await txt(p,'.ob-firsts'),/^13:11 · /); await p.context().close();
   ok('the last screen: waiting once the hour has passed (the time is still named), a sun for a daytime start, and the Care mode line'); }
 
@@ -91,10 +95,12 @@ const AFTERNOON='2026-11-13T15:40:00+08:00', LATE='2026-11-13T21:40:00+08:00', M
 
  /* 6. 中文 on a 320 px phone */
  { const p=await setup({lang:'zh',w:320,h:568}); assert.strictEqual(await txt(p,'.ob-wline'),'拖一拖月亮。'); await next(p);
-  await p.click(on+'[data-act=obopt][data-v=before]'); await p.waitForTimeout(500); assert.strictEqual(await txt(p,'.ob-say'),'欢迎回来。以前的断食记录也可以带来。');
-  await p.click(on+'[data-act=obopt][data-v=first]'); await p.waitForTimeout(500); assert.strictEqual(await txt(p,'.ob-say'),'欢迎。我们从轻松的 13 小时开始。');
+  await p.click(on+'[data-act=obwhy][data-v=snack]'); await p.waitForTimeout(500); assert.strictEqual(await txt(p,'.ob-say'),'等下由你来定厨房几点关门。');
+  await p.click(on+'[data-act=obwhy][data-v=lose]'); await p.waitForTimeout(500); assert.strictEqual(await txt(p,'.ob-say'),'稍后两个小问题，用于每月回顾。');
   const fit=()=>p.evaluate(()=>{ const s=document.querySelector('#ob .ob-step.on'), e=s.querySelector('.ob-say'), r=e.getBoundingClientRect(), g=s.getBoundingClientRect(); return {in:r.left>=g.left&&r.right<=g.right+.5,sw:document.documentElement.scrollWidth,font:parseFloat(getComputedStyle(e).fontSize)}; });
   let f=await fit(); assert(f.in&&f.sw<=320&&f.font>=15,'the line fits a 320 px phone: '+JSON.stringify(f));
+  await p.click(on+'[data-act=obwhy][data-v=lose]'); await p.waitForTimeout(300); await p.click(on+'[data-act=obwhy][data-v=snack]'); await p.waitForTimeout(300); await p.click(on+'[data-act=obwhy][data-v=balance]'); await p.waitForTimeout(300);
+  await next(p); { const k=await p.evaluate(()=>{ const s=document.querySelector('#ob .ob-step.on'), h=s.querySelector('.sb-hero').getBoundingClientRect(), g=s.getBoundingClientRect(), c=s.querySelector('.ob-cta .btn').getBoundingClientRect(); return {in:h.left>=g.left&&h.right<=g.right,sw:document.documentElement.scrollWidth,cta:c.bottom<=innerHeight+1,h1:s.querySelector('h1').textContent}; }); assert(k.in&&k.sw<=320&&k.cta,'the arc fits a 320 px phone and Use my location is on screen without scrolling: '+JSON.stringify(k)); assert.strictEqual(k.h1,'轻伴跟着你的天空'); }
   await next(p); assert.strictEqual(await txt(p,'.ob-win'),'最温和。进食 09:00 至 20:00。'); const tops=[];
   for(const id of ['16','18','20','13']){ await p.click(on+'[data-act=obplan][data-id="'+id+'"]'); await p.waitForTimeout(600); tops.push(await p.evaluate(()=>Math.round(document.querySelector('#ob .ob-step.on .group.tiles').getBoundingClientRect().top))); }
   assert(tops.every(t=>t===tops[0]),'the plan tiles stay put when the line changes: '+tops); f=await fit(); assert(f.in&&f.sw<=320,'the plan line fits: '+JSON.stringify(f));
@@ -112,9 +118,11 @@ const AFTERNOON='2026-11-13T15:40:00+08:00', LATE='2026-11-13T21:40:00+08:00', M
   await c.mouse.move(r.x-60,r.y); await c.mouse.down(); for(let i=0;i<=24;i++){ await c.mouse.move(r.x-60+i*r.w/26,r.y); await c.waitForTimeout(30); } await c.waitForTimeout(500); await c.mouse.up(); await c.waitForTimeout(400);
   assert.strictEqual(await ct('.ob-wline'),'A full moon is a finished fast.');
   await c.click('#obStage [data-next]'); await c.waitForTimeout(1000); assert.strictEqual(await ct('.ob-say'),'');
-  await c.click('#obStage .ob-opt[data-v=some]'); await c.waitForTimeout(500); assert.strictEqual(await ct('.ob-say'),'Welcome back. Your past fasts can come too.');
-  await c.click('#obStage .ob-opt[data-v=first]'); await c.waitForTimeout(500); assert.strictEqual(await ct('.ob-say'),'Welcome. We start easy, with 13 hours.');
-  await c.click('#obStage [data-next]'); await c.waitForTimeout(1200); assert.strictEqual(await ct('.ob-win'),'The gentle one. Eat 09:30 to 20:30.');
+  await c.click('#obStage .ob-step:last-child .ob-opt[data-v=ramadan]'); await c.waitForTimeout(500); assert.strictEqual(await ct('.ob-say'),'Ramadan mode will be ready, dawn to sunset.');
+  await c.click('#obStage .ob-step:last-child .ob-opt[data-v=balance]'); await c.waitForTimeout(500); assert.strictEqual(await ct('.ob-say'),'A steady rhythm, one day at a time.');
+  await c.click('#obStage .ob-step:last-child .ob-opt[data-v=ramadan]'); await c.waitForTimeout(300);
+  await c.click('#obStage .ob-step:last-child [data-next]'); await c.waitForTimeout(1200); assert.match(await ct('h4'),/Lightly follows your sky/); assert.match(await ct('.sk-p'),/Only your city is used/);
+  await c.click('#obStage .ob-step:last-child [data-next]'); await c.waitForTimeout(1200); assert.strictEqual(await ct('.ob-win'),'The gentle one. Eat 09:30 to 20:30.');
   await c.click('#obStage .ob-opt[data-v="16"]'); await c.waitForTimeout(900); assert.strictEqual(await ct('.ob-win'),'The classic. Eat 12:30 to 20:30.');
   for(let i=0;i<6;i++){ if(await c.$('#obStage [data-done]')) break; if(await c.$('#obStage .ob-step:last-child .ob-opt[data-v=none]')){ await c.click('#obStage .ob-step:last-child .ob-opt[data-v=none]'); await c.waitForTimeout(300); }
    const loc=await c.$('#obStage .ob-step:last-child [data-loc=city]'); if(loc){ await loc.click(); await c.waitForTimeout(400); } const sk=await c.$('#obStage .ob-step:last-child [data-skip]'); if(sk) await sk.click(); else await c.click('#obStage .ob-step:last-child [data-next]'); await c.waitForTimeout(1100); }

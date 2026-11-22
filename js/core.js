@@ -333,7 +333,7 @@ function toKg(v,u){ return v/(WUNIT[u]||1); }
    purpose (Tengbo, 2026-11-06: BMI is too biased to decide anything). Care mode never gets here (the app skips the step). */
 function weightFit(o){
   var kg=+o.kg, cm=+o.cm, age=+o.age;
-  return kg>=30&&kg<=250&&cm>=120&&cm<=220&&age>=18;
+  return kg>=30&&kg<=250&&(o.cm==null||(cm>=120&&cm<=220))&&age>=18;   /* height is no longer asked (v0.124.0); an old saved height must still make sense */
 }
 
 /* ---------- unlock rules for long fasts (24 h, 36 h) ----------

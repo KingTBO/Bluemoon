@@ -73,7 +73,7 @@ const seed=o=>Object.assign({v:1,lang:'en',theme:'light',onboarded:true,profile:
 
   // 7. setup: Back goes one step back; on the first step it leaves
   {const p=await open(seed({onboarded:false})); let s=await st(p); assert(s.ob&&s.step===0&&s.d===0,'setup starts at the root');
-   await p.click('#ob .ob-step.on [data-act=obnext]'); await p.waitForTimeout(800); await p.click('#ob .ob-step.on [data-act=obopt][data-v=before]'); await p.waitForTimeout(300); await p.click('#ob .ob-step.on [data-act=obnext]'); await p.waitForTimeout(800);
+   await p.click('#ob .ob-step.on [data-act=obnext]'); await p.waitForTimeout(800); await p.click('#ob .ob-step.on [data-act=obwhy][data-v=balance]'); await p.waitForTimeout(300); await p.click('#ob .ob-step.on [data-act=obnext]'); await p.waitForTimeout(800);
    s=await st(p); assert.strictEqual(s.step,2); assert.strictEqual(s.d,2,'each step of setup is one step back');
    await back(p); s=await st(p); assert.strictEqual(s.step,1,'Back goes to the step before'); await back(p); s=await st(p); assert.strictEqual(s.step,0); assert(s.ob,'still in setup');
    await back(p,1200); assert.match(p.url(),/before\.html$/,'Back on the first step leaves');

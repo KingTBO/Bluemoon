@@ -1298,3 +1298,62 @@ html:lang(zh-Hans) .fr-h{letter-spacing:0}
 .qb[data-st=face] .ring{stroke:#FFCC00;stroke-width:5}.qb[data-st=face] .glow{opacity:.1}.qb[data-st=face] .ptr{fill:#FFCC00}.qb[data-st=face] .kb rect:first-child{stroke:#FFCC00}
 .sheet .gf.qb-f{text-align:center;padding:6px 24px;min-height:2.8em}
 .qb-rough{padding:14px 16px}.qb-rough b{display:block;font:600 1rem var(--font);margin-bottom:4px}.qb-rough p{font:400 0.9375rem/1.4 var(--font);color:var(--label-2);margin:0 0 12px}.qb-rough .btn{width:100%}
+/* setup, "What brings you to fasting?", the Friends tip after setup, and the Me "Why you fast" group */
+.ob-step .group.cards.why{gap:7px;margin-top:14px}
+.ob-step .group.cards.why .plan{gap:12px;min-height:52px}
+.ob-step .group.cards.why .mi{width:30px;height:30px}
+.mi.green{background:rgba(52,199,89,.16);color:#1E8E3E}.mi.pink{background:rgba(255,45,85,.13);color:#D70F45}.mi.orange{background:rgba(255,149,0,.16);color:#B35C00}.mi.blue{background:rgba(0,122,255,.13);color:#0062CC}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .mi.green{background:rgba(48,209,88,.2);color:#30D158}:root:not([data-theme="light"]) .mi.pink{background:rgba(255,55,95,.2);color:#FF6482}:root:not([data-theme="light"]) .mi.orange{background:rgba(255,159,10,.2);color:#FFB340}:root:not([data-theme="light"]) .mi.blue{background:rgba(10,132,255,.22);color:#5AB0FF}}
+:root[data-theme="dark"] .mi.green{background:rgba(48,209,88,.2);color:#30D158}:root[data-theme="dark"] .mi.pink{background:rgba(255,55,95,.2);color:#FF6482}:root[data-theme="dark"] .mi.orange{background:rgba(255,159,10,.2);color:#FFB340}:root[data-theme="dark"] .mi.blue{background:rgba(10,132,255,.22);color:#5AB0FF}
+.ob-step .obfseg{margin:14px 0 14px}
+.frtip{position:absolute;z-index:4;right:var(--m);bottom:calc(88px + var(--sab));max-width:250px;padding:11px 14px;border-radius:16px;background:var(--label);color:var(--bg);font:500 .9375rem/1.3 var(--font);box-shadow:0 8px 24px rgba(0,0,0,.18)}
+.frtip::after{content:"";position:absolute;bottom:-6px;right:var(--tipx,38px);width:14px;height:14px;background:inherit;transform:rotate(45deg);border-radius:2px}
+.frtip small{display:block;opacity:.7;font-weight:400;font-size:.8125rem;margin-top:2px}
+.frtip{border:0;text-align:left;cursor:pointer;animation:frIn .35s cubic-bezier(.16,1,.3,1)}.frtip.out{opacity:0;transform:translateY(6px);transition:opacity .2s,transform .2s}@keyframes frIn{from{opacity:0;transform:translateY(6px)}}
+@media (prefers-reduced-motion:reduce){.frtip{animation:none}.frtip.out{transition:none}}
+.tabs>button.hl::before{content:"";position:absolute;top:6px;right:calc(50% - 16px);width:8px;height:8px;border-radius:50%;background:var(--tint);box-shadow:0 0 0 3px color-mix(in srgb,var(--tint) 30%,transparent)}
+.row.obsky>span:not(.v):not(.mi){display:flex;flex-direction:column}.row.obsky small{font-size:.8125rem;color:var(--label-2);margin-top:2px}
+/* setup, location step "Lightly follows your sky": the screen is the sky, and the sun walks the Today arc to your sunset and turns into the moon.
+   It plays once on arrival (about 2.6 s) and then rests; Reduce Motion, and a location already allowed, show the resting frame */
+.ob-step.skyst{isolation:isolate;background:var(--sk-day-c);color:var(--fi-label);--label:var(--fi-label);--label-2:var(--fi-label-2);--label-3:var(--fi-label-3);--link:var(--fi-link)}
+.ob-step.skyst .sk-l{margin-top:8px}
+.ob-step.skyst .sk-p{margin:10px 8px 0;text-align:center;font:400 .8125rem/1.35 var(--font);color:var(--label-2)}
+.ob-step.skyst .ob-say{margin-top:0}
+.ob-step.skyst .btn:not(.quiet){background:var(--fi-btn);color:var(--fi-btn-on)}
+.ob-step.skyst .sa-bg{position:absolute;inset:0;z-index:-2;pointer-events:none}
+.ob-step.skyst .sa-bg.d{background:var(--sk-day)}
+.ob-step.skyst .sa-bg.s{background:var(--sk-sunset);opacity:0}
+.ob-step.skyst .ob-stars{position:absolute;inset:0;width:100%;height:42%;z-index:-1;opacity:0;display:none}@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .ob-step.skyst .ob-stars{display:block}}:root[data-theme="dark"] .ob-step.skyst .ob-stars{display:block}
+.ob-step.skyst .sb-hero{position:relative;margin:0 auto}
+@media (max-height:639px){.ob-step.skyst .sb-ends{margin:10px 2px 4px}.ob-step.skyst .sb-ends b{font-size:1.75rem}.ob-step.skyst .sk-p{margin-top:6px}}
+.ob-step.skyst .sb-hero svg{display:block;overflow:visible;max-width:none}
+.ob-step.skyst .hz{stroke:var(--label-3);stroke-width:1}
+.ob-step.skyst .ln{fill:none;stroke:var(--label-3);stroke-width:3;stroke-linecap:round}
+.ob-step.skyst .dn{fill:none;stroke:var(--label);stroke-width:3;stroke-linecap:round;stroke-dasharray:1;stroke-dashoffset:1}
+.ob-step.skyst .tk{stroke:var(--label-2);stroke-width:1.5;stroke-linecap:round;opacity:0}
+.ob-step.skyst .sb-m{position:absolute;left:0;top:0;width:30px;height:30px;offset-rotate:0deg;offset-distance:0%}
+.ob-step.skyst .sb-m b{position:absolute;inset:0;border-radius:50%}
+.ob-step.skyst .sb-m .sun{background:radial-gradient(circle at 40% 36%,#FFF6C2,#FFD21F 50%,#F5A800);box-shadow:0 0 24px 8px rgba(255,190,40,.45)}
+.ob-step.skyst .sb-m .moon{background:radial-gradient(circle at 38% 34%,#fff,#EEE8D9 55%,#CFC7B2);box-shadow:0 0 18px 4px rgba(255,248,225,.45);opacity:0}
+.ob-step.skyst .sb-ends{display:flex;justify-content:space-between;margin:16px 2px 8px}
+.ob-step.skyst .sb-ends div{display:flex;flex-direction:column}.ob-step.skyst .sb-ends .r{align-items:flex-end}
+.ob-step.skyst .sb-ends span{font:500 .9375rem/1.3 var(--font);color:var(--label-2)}
+.ob-step.skyst .sb-ends b{font:600 2.125rem/1.1 var(--font);letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.ob-step.skyst .sb-ends .r{opacity:.35}
+.ob-step.skyst.on .sa-bg.s{animation:saSky 1.9s .35s cubic-bezier(.45,0,.25,1) forwards}
+.ob-step.skyst.on .ob-stars{animation:saIn 1s 2.1s ease forwards}
+.ob-step.skyst.on .sb-m{animation:sbWalk 2s .35s cubic-bezier(.45,0,.2,1) forwards}
+.ob-step.skyst.on .dn{animation:sbDraw 2s .35s cubic-bezier(.45,0,.2,1) forwards}
+.ob-step.skyst.on .sb-m .sun{animation:saOut .5s 2.15s ease forwards}
+.ob-step.skyst.on .sb-m .moon{animation:saIn .5s 2.15s ease forwards}
+.ob-step.skyst.on .tk{animation:saIn .4s 2.2s ease forwards}
+.ob-step.skyst.on .sb-ends .r{animation:sbEnd .6s 2.15s cubic-bezier(.16,1,.3,1) forwards}
+@keyframes saSky{to{opacity:1}}@keyframes saOut{to{opacity:0}}@keyframes saIn{to{opacity:1}}
+@keyframes sbWalk{to{offset-distance:100%}}@keyframes sbDraw{to{stroke-dashoffset:0}}@keyframes sbEnd{to{opacity:1}}
+@media (prefers-reduced-motion:reduce){
+ .ob-step.skyst *{animation:none!important}
+ .ob-step.skyst .sa-bg.s,.ob-step.skyst .ob-stars,.ob-step.skyst .sb-m .moon,.ob-step.skyst .tk,.ob-step.skyst .sb-ends .r{opacity:1}
+ .ob-step.skyst .sb-m{offset-distance:100%}.ob-step.skyst .dn{stroke-dashoffset:0}.ob-step.skyst .sb-m .sun{opacity:0}}
+.ob-step.skyst.ok *{animation:none!important}
+.ob-step.skyst.ok .sa-bg.s,.ob-step.skyst.ok .ob-stars,.ob-step.skyst.ok .sb-m .moon,.ob-step.skyst.ok .tk,.ob-step.skyst.ok .sb-ends .r{opacity:1}
+.ob-step.skyst.ok .sb-m{offset-distance:100%}.ob-step.skyst.ok .dn{stroke-dashoffset:0}.ob-step.skyst.ok .sb-m .sun{opacity:0}

@@ -11,17 +11,18 @@ const ok=n=>console.log('ok -',n);
   await p.addInitScript(()=>{window.__v=[];navigator.vibrate=function(x){window.__v.push(x);return true;};window.__osc=0;try{const A=window.AudioContext||window.webkitAudioContext,oc=A.prototype.createBufferSource;A.prototype.createBufferSource=function(){window.__osc++;return oc.call(this);};}catch(e){}});
   await p.goto(base+page);await p.waitForTimeout(600);
   const app=page==='';
-  if(app){ // onboarding: "I've fasted before" opens the start-time wheel
-   await p.click('[data-act=obnext]');await p.waitForTimeout(900);await p.click('[data-act=obopt][data-v=before]');await p.click('[data-act=obnext]');await p.waitForTimeout(900);
+  if(app){ // setup: the start-time wheel on the plan step
+   await require('./setup-walk.js').toPlan(p,{fasted:'before',wait:900});
    await p.click('#obStart .pk-row');
   } else { // concept page: same wheel in its onboarding demo
    await p.evaluate(()=>document.getElementById('obph').scrollIntoView({block:'center'}));await p.waitForTimeout(500);
    const nx=async()=>{await p.click('#obStage .ob-step.on [data-next], #obStage [data-next]');await p.waitForTimeout(1000);};
-   await nx(); await p.click('#obStage [data-v=some]'); await nx();
+   await require('./setup-walk.js').conceptToPlan(p,{exp:'some'});
    assert(await p.$('#obStage .pk-row'),'concept has a wheel row'); await p.click('#obStage .pk[data-id=start] .pk-row');
   }
   await p.waitForTimeout(700);
-  const sel=app?'#obStart':'#obStage .pk';
+  const sel=app?'#obStart':'#obStage .ob-step:last-child .pk[data-id=start]';
+  await p.$eval(sel+' .pk-w',e=>e.scrollIntoView({block:'center'}));await p.waitForTimeout(300);   /* the New to fasting switch moved the wheel lower on the concept phone */
   const info=()=>p.evaluate(s=>{const pk=document.querySelector(s);const c=k=>pk.querySelector('[data-c='+k+']');return {cols:[...pk.querySelectorAll('.pk-c')].map(x=>x.dataset.c),h:c('h').dataset.sel,m:c('m').dataset.sel,top:c('m').scrollTop,val:pk.dataset.val,txt:pk.querySelector('.pk-v').textContent,rows:c('h').children.length};},sel);
   let i=await info();
   assert.deepStrictEqual(i.cols,['h','m'],'only hour and minute columns: no AM/PM');
@@ -63,7 +64,7 @@ const ok=n=>console.log('ok -',n);
  }
  // Reduce Motion: follows the finger, jumps to a row instead of gliding
  {const ctx=await b.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'});const p=await ctx.newPage();await p.goto(base);await p.waitForTimeout(600);
-  await p.click('[data-act=obnext]');await p.waitForTimeout(900);await p.click('[data-act=obopt][data-v=before]');await p.click('[data-act=obnext]');await p.waitForTimeout(900);await p.click('#obStart .pk-row');await p.waitForTimeout(700);
+  await require('./setup-walk.js').toPlan(p,{fasted:'before',wait:900});await p.click('#obStart .pk-row');await p.waitForTimeout(700);
   const box=await (await p.$('#obStart [data-c=m]')).boundingBox(), x=box.x+box.width/2, y0=box.y+box.height/2;
   await p.mouse.move(x,y0+50);await p.mouse.down();await p.mouse.move(x,y0-50,{steps:5});await p.mouse.up();await p.waitForTimeout(100);
   const t=await p.evaluate(()=>document.querySelector('#obStart [data-c=m]').scrollTop);assert.strictEqual(t%36,0,'Reduce Motion: lands on a row at once');ok('Reduce Motion: no gliding');await ctx.close();}
@@ -71,7 +72,7 @@ const ok=n=>console.log('ok -',n);
  {const ctx=await b.newContext({viewport:{width:390,height:844}});const p=await ctx.newPage();
   await p.addInitScript(()=>{localStorage.setItem('lightly:v1',JSON.stringify({v:1,onboarded:false,prefs:{sound:false}}));window.__osc=0;const A=window.AudioContext||window.webkitAudioContext,oc=A.prototype.createBufferSource;A.prototype.createBufferSource=function(){window.__osc++;return oc.call(this);};});
   await p.goto(base);await p.waitForTimeout(600);
-  await p.click('[data-act=obnext]');await p.waitForTimeout(900);await p.click('[data-act=obopt][data-v=before]');await p.click('[data-act=obnext]');await p.waitForTimeout(900);await p.click('#obStart .pk-row');await p.waitForTimeout(700);
+  await require('./setup-walk.js').toPlan(p,{fasted:'before',wait:900});await p.click('#obStart .pk-row');await p.waitForTimeout(700);
   const box=await (await p.$('#obStart [data-c=m]')).boundingBox(), x=box.x+box.width/2, y0=box.y+box.height/2;
   await p.mouse.move(x,y0+50);await p.mouse.down();for(let k=1;k<=10;k++){await p.mouse.move(x,y0+50-k*8);await p.waitForTimeout(50);}await p.mouse.up();
   assert.strictEqual(await p.evaluate(()=>window.__osc),0,'Sound off: no tick sound');ok('Sound setting off silences the wheel tick');await ctx.close();}
@@ -80,7 +81,7 @@ const ok=n=>console.log('ok -',n);
   await p.addInitScript(()=>{try{Object.defineProperty(Navigator.prototype,'vibrate',{value:undefined,configurable:true});}catch(e){}window.__c=[];const o=HTMLLabelElement.prototype.click;HTMLLabelElement.prototype.click=function(){window.__c.push({sw:!!this.querySelector('input[switch]'),inMove:window.__inMove===true});return o.call(this);};
    addEventListener('pointermove',()=>{window.__inMove=true;setTimeout(()=>{window.__inMove=false;},0);},true);});
   await p.goto(base);await p.waitForTimeout(600);
-  await p.click('[data-act=obnext]');await p.waitForTimeout(900);await p.click('[data-act=obopt][data-v=before]');await p.click('[data-act=obnext]');await p.waitForTimeout(900);await p.click('#obStart .pk-row');await p.waitForTimeout(700);
+  await require('./setup-walk.js').toPlan(p,{fasted:'before',wait:900});await p.click('#obStart .pk-row');await p.waitForTimeout(700);
   const box=await (await p.$('#obStart [data-c=m]')).boundingBox(), x=box.x+box.width/2, y0=box.y+box.height/2;
   await p.mouse.move(x,y0+50);await p.mouse.down();for(let k=1;k<=10;k++){await p.mouse.move(x,y0+50-k*8);await p.waitForTimeout(25);}await p.mouse.up();
   const c=await p.evaluate(()=>window.__c);const live=await p.evaluate(()=>document.querySelectorAll('label input[switch]').length);

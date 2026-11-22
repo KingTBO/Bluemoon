@@ -409,6 +409,30 @@ html:lang(zh-Hans) .ob-step h4{letter-spacing:0}
 .obph.fin .ob-stars{opacity:0}.obph.fin.sky[data-fs=night] .ob-stars{opacity:1}
 .obph.fin.dawn{color:var(--fi-label);--label:var(--fi-label);--label-2:var(--fi-label-2);--label-3:var(--fi-label-3);--card:var(--fi-card);--sep:var(--fi-sep);--blue:var(--fi-link)}
 .obph.fin.dawn .ob-cta{background:var(--fi-btn);color:var(--fi-btn-on)}
+.ob-list.cards.why{gap:7px}.ob-list.cards.why .ob-opt{min-height:52px}
+.ob-opt .wi{flex:none;display:inline-grid;place-items:center;width:30px;height:30px;border-radius:9px;margin-right:12px;font:600 16px/1 var(--font);font-style:normal;vertical-align:middle}
+.ob-opt>span:first-child{display:flex;align-items:center}
+.ob-opt .wi svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.wi.w-ramadan{background:rgba(88,86,214,.14);color:#3F3DB8}.wi.w-lose{background:rgba(52,199,89,.16);color:#1E8E3E}.wi.w-balance{background:rgba(255,45,85,.13);color:#D70F45}.wi.w-snack{background:rgba(255,149,0,.16);color:#B35C00}.wi.w-curious{background:rgba(255,204,0,.2);color:#8A6A00}.wi.w-friends{background:rgba(0,122,255,.13);color:#0062CC}
+.ob-step .obfseg{margin:0 0 14px}
+/* setup, "Lightly follows your sky": the phone is the sky, the sun walks the Today arc to your sunset and becomes the moon. Once, then it rests */
+.obph.skst{background:var(--sk-day-c);color:var(--fi-label);--label:var(--fi-label);--label-2:var(--fi-label-2);--label-3:var(--fi-label-3);--blue:var(--fi-link)}
+.obph.skst::before,.obph.skst::after{content:"";position:absolute;inset:0;pointer-events:none}.obph.skst::before{background:var(--sk-day)}.obph.skst::after{background:var(--sk-sunset);opacity:0;animation:cSky 1.9s .35s cubic-bezier(.45,0,.25,1) forwards}
+.obph.skst .ob-cta:not(.quiet){background:var(--fi-btn);color:var(--fi-btn-on)}
+.sb-hero{position:relative;margin:0 auto}.sb-hero svg{display:block;overflow:visible;max-width:none}
+.sb-hero .hz{stroke:var(--label-3);stroke-width:1}.sb-hero .ln{fill:none;stroke:var(--label-3);stroke-width:3;stroke-linecap:round}
+.sb-hero .dn{fill:none;stroke:var(--label);stroke-width:3;stroke-linecap:round;stroke-dasharray:1;stroke-dashoffset:1;animation:cDraw 2s .35s cubic-bezier(.45,0,.2,1) forwards}
+.sb-hero .tk{stroke:var(--label-2);stroke-width:1.5;stroke-linecap:round;opacity:0;animation:cIn .4s 2.2s ease forwards}
+.sb-m{position:absolute;left:0;top:0;width:28px;height:28px;offset-rotate:0deg;offset-distance:0%;animation:cWalk 2s .35s cubic-bezier(.45,0,.2,1) forwards}
+.sb-m b{position:absolute;inset:0;border-radius:50%}
+.sb-m .sun{background:radial-gradient(circle at 40% 36%,#FFF6C2,#FFD21F 50%,#F5A800);box-shadow:0 0 24px 8px rgba(255,190,40,.45);animation:cOut .5s 2.15s ease forwards}
+.sb-m .moon{background:radial-gradient(circle at 38% 34%,#fff,#EEE8D9 55%,#CFC7B2);box-shadow:0 0 18px 4px rgba(255,248,225,.45);opacity:0;animation:cIn .5s 2.15s ease forwards}
+.sb-ends{display:flex;justify-content:space-between;margin:14px 2px 6px}.sb-ends div{display:flex;flex-direction:column}.sb-ends .r{align-items:flex-end;opacity:.35;animation:cIn .6s 2.15s cubic-bezier(.16,1,.3,1) forwards}
+.sb-ends span{font:500 14px/1.3 var(--font);color:var(--label-2)}.sb-ends b{font:600 30px/1.1 var(--font);letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.ob-step .sk-l{margin:8px 0 0}.ob-step .sk-p{margin:10px 8px 0;text-align:center;font:400 13px/1.35 var(--font);color:var(--label-2)}
+@keyframes cSky{to{opacity:1}}@keyframes cDraw{to{stroke-dashoffset:0}}@keyframes cWalk{to{offset-distance:100%}}@keyframes cIn{to{opacity:1}}@keyframes cOut{to{opacity:0}}
+.obph.skok::after,.obph.skok .sb-hero *,.obph.skok .sb-ends .r{animation:none!important}.obph.skok::after{opacity:1}.obph.skok .sb-m{animation:none;offset-distance:100%}.obph.skok .dn{stroke-dashoffset:0}.obph.skok .tk,.obph.skok .sb-m .moon,.obph.skok .sb-ends .r{opacity:1}.obph.skok .sb-m .sun{opacity:0}
+@media (prefers-reduced-motion:reduce){.obph.skst::after,.sb-hero *,.sb-m,.sb-ends .r{animation:none!important}.obph.skst::after{opacity:1}.sb-m{offset-distance:100%}.sb-hero .dn{stroke-dashoffset:0}.sb-hero .tk,.sb-m .moon,.sb-ends .r{opacity:1}.sb-m .sun{opacity:0}}
 .obph.fin.nsk{color:#fff;--label:#fff;--label-2:rgba(235,235,245,.72);--label-3:rgba(235,235,245,.4);--fill:rgba(255,255,255,.14);--card:rgba(255,255,255,.1);--sep:rgba(255,255,255,.16);--blue:#FFCC00}
 @media (prefers-reduced-motion:reduce){.obph.fin,.obph .dawnbg,.ob-stars{transition:none}}
 @media (prefers-reduced-motion:no-preference){.ob-stars .tw circle{animation:twinkle 3.2s ease-in-out infinite}.ob-stars .tw circle:nth-child(2n){animation-delay:-.9s}.ob-stars .tw circle:nth-child(3n){animation-delay:-1.8s;animation-duration:4s}}
@@ -1431,7 +1455,7 @@ html:lang(zh-Hans) .fr-hero h3{letter-spacing:0;max-width:none}
 
   <section class="sec" id="start" aria-labelledby="o-h">
     <div class="sec-head"><h2 class="h2" id="o-h" data-zh="第一次打开，就合适你">A first open that fits you</h2>
-      <p data-zh="几个简单的问题，大约一分钟。答案决定推荐哪个计划、哪些计划先锁着，以及要不要先提醒你咨询医生。试着回答一下，右边会实时显示轻伴为你做了什么。">A few quick questions, about a minute. The answers decide which plan we suggest, which plans stay locked for now, and whether we suggest talking to a doctor first. Try it, and the panel on the right shows what Lightly set up for you.</p></div>
+      <p data-zh="先问你为什么断食，再问几个简单的问题，不到一分钟。答案决定推荐哪个计划、哪些计划先锁着、要不要开启斋月模式和每月体重回顾，以及要不要先提醒你咨询医生。试着回答一下，右边会实时显示轻伴为你做了什么。">First why you fast, then a few quick questions, under a minute. The answers decide which plan we suggest, which plans stay locked for now, whether Ramadan mode and the monthly weight check-in are on, and whether we suggest talking to a doctor first. Try it, and the panel on the right shows what Lightly set up for you.</p></div>
     <div class="ob-wrap">
       <div class="obph" id="obph" aria-label="Onboarding demo">
         <svg class="ob-stars" viewBox="0 0 100 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><g class="tw" fill="#fff"><circle cx="10" cy="14" r=".5" opacity=".7"/><circle cx="26" cy="38" r=".35" opacity=".5"/><circle cx="84" cy="22" r=".55" opacity=".7"/><circle cx="92" cy="58" r=".35" opacity=".5"/><circle cx="14" cy="96" r=".4" opacity=".5"/><circle cx="70" cy="76" r=".4" opacity=".55"/><circle cx="88" cy="132" r=".5" opacity=".6"/><circle cx="8" cy="150" r=".35" opacity=".5"/><circle cx="40" cy="170" r=".4" opacity=".5"/><circle cx="62" cy="12" r=".35" opacity=".5"/><circle cx="48" cy="186" r=".5" opacity=".6"/><circle cx="76" cy="168" r=".35" opacity=".45"/></g></svg><i class="dawnbg"></i>
@@ -1454,7 +1478,7 @@ html:lang(zh-Hans) .fr-hero h3{letter-spacing:0;max-width:none}
     <div class="kind">
       <div><b data-zh="目标就是终点">Your goal is the finish line</b><p data-zh="超出计划不会有任何奖励。">Nothing is rewarded past your plan.</p></div>
       <div><b data-zh="每周一个弹性日">A cheat day every week</b><p data-zh="聚会、加班、朋友生日，用掉一个弹性日，连续天数不会断。最多存两个，每 7 天最多用两个。当天开始断食的按钮会关闭，收回弹性日后即可恢复。提前结束也照样算数。">Office catch-up or a friend’s birthday? A cheat day keeps your streak. Hold up to two, use at most two in any 7 days. Start fast stays closed that day until you take it back. Ending early still counts.</p></div>
-      <div><b data-zh="关怀模式">Care mode</b><p data-zh="如果你在入门时选了怀孕或哺乳期、糖尿病药物或进食障碍史，轻伴会保持温和：没有连续天数、弹性日和斋月模式，计划最长到 16:8，也不提供 24 小时和 36 小时断食。选择“男”时不会出现怀孕或哺乳期。随时可以在“我的 · 健康回答”里查看。加入新回答前会先出现简短的警告（一两句话）：按钮倒数 3 秒后才能用，还要按住 2 秒才会生效，手机会震动提醒。点错了的话，24 小时内可以撤销，计划会恢复原样。">If you pick pregnant or breastfeeding, diabetes medication or an eating-disorder history when you start, Lightly stays gentle: no streaks, cheat days or Ramadan mode, plans stop at 16:8, and 24 h and 36 h fasts are never offered. Pregnancy is not offered if you choose Male. Review it any time in Me, Health answers. Adding an answer shows a short warning first (a line or two, nothing more): the button counts down 3 seconds, then you hold it for 2 before it takes effect, and the phone buzzes to get your attention. If you tapped by mistake you can undo it for 24 hours and your plan goes back to how it was.</p></div>
+      <div><b data-zh="关怀模式">Care mode</b><p data-zh="如果你在入门时选了怀孕或哺乳期、糖尿病药物或进食障碍史，轻伴会保持温和：没有连续天数、弹性日和斋月模式，计划最长到 16:8，也不提供 24 小时和 36 小时断食。随时可以在“我的 · 健康回答”里查看。加入新回答前会先出现简短的警告（一两句话）：按钮倒数 3 秒后才能用，还要按住 2 秒才会生效，手机会震动提醒。点错了的话，24 小时内可以撤销，计划会恢复原样。">If you pick pregnant or breastfeeding, diabetes medication or an eating-disorder history when you start, Lightly stays gentle: no streaks, cheat days or Ramadan mode, plans stop at 16:8, and 24 h and 36 h fasts are never offered. Review it any time in Me, Health answers. Adding an answer shows a short warning first (a line or two, nothing more): the button counts down 3 seconds, then you hold it for 2 before it takes effect, and the phone buzzes to get your attention. If you tapped by mistake you can undo it for 24 hours and your plan goes back to how it was.</p></div>
       <div><b data-zh="身体不舒服就停">Feeling unwell ends it</b><p data-zh="打卡时选择“头晕”或“不舒服”，轻伴会建议你结束断食，不扣任何东西。">Answer "dizzy" or "unwell" in a check-in and Lightly suggests ending the fast, with no penalty.</p></div>
       <div><b data-zh="计时器永远免费">The timer stays free</b><p data-zh="计时、修改时间、历史记录和桌面小组件都免费，第一次断食前不会出现付费墙。">Timing, editing, history and the widget are free, and no paywall appears before your first fast.</p></div>
       <div><b data-zh="不记录饮食">No food logging</b><p data-zh="不数卡路里，没有 AI 教练。">No calorie counting and no AI coach.</p></div>
@@ -2298,15 +2322,15 @@ window.LightlySphere=(function(){
     recommend:{first:'13', some:'16'}
   };
   function key36(id){ return id==='24'?'24':'36'; } /* 36L uses the '36' rule */
-  var st={step:0, exp:null, customH:16, planAuto:true, safety:[], plan:null, city:'shanghai', start:'20:30', age:30, wt:70, ht:170, sex:'n', skip:false, bodyDone:false}, CITIES=api.cities;
+  var st={step:0, exp:null, why:[], whyLast:null, customH:16, planAuto:true, safety:[], plan:null, city:'shanghai', start:'20:30', age:30, wt:70, skip:false, bodyDone:false}, CITIES=api.cities;
   var ph=document.getElementById('obph'), stage=document.getElementById('obStage'), dots=document.getElementById('obDots'), back=document.getElementById('obBack');
-  /* people who have fasted before get one more step, to make it theirs */
-  /* safety comes last, just before the summary */
-  function flow(){ var f=st.exp==='some'?[0,1,3,6,7,2]:[0,1,3,7,2];
-    if(!risky()&&!st.skip) f.push(8);   /* optional weight for the monthly check-in; none in Care mode */
+  /* the shorter setup (v0.124.0, same as the app): Welcome, What brings you to fasting?, Lightly follows your sky, Pick your plan (with New to fasting / I've fasted before),
+     the health check, Your starting point (only for Lose weight, never in Care mode), You're set */
+  function whyOn(k){ return st.why.indexOf(k)>=0; }
+  function flow(){ var f=[0,9,7,3,2];
+    if(whyOn('lose')&&!risky()&&!st.skip) f.push(8);
     f.push(4); return f; }
   function wopts(){ var a=[],i; for(i=30;i<=250;i++) a.push([i,i+' kg']); return a; }
-  function hopts(){ var a=[],i; for(i=120;i<=220;i++) a.push([i,i+' cm']); return a; }
   function aopts(){ var a=[],i; for(i=13;i<=90;i++) a.push([i,api.lang()==='zh'?i+' 岁':String(i)]); return a; }
   /* the disc fills counter-clockwise from 12 o'clock, like the app */
   function wedge(p,r){ p=Math.min(Math.max(p,0),1); if(p<=.001) return ''; if(p>=.999) return 'M0 '+(-r)+' A'+r+' '+r+' 0 1 0 0 '+r+' A'+r+' '+r+' 0 1 0 0 '+(-r)+'Z'; var a=p*2*Math.PI;
@@ -2434,42 +2458,47 @@ window.LightlySphere=(function(){
   function swapIn(n){ if(reduce||!n) return; n.classList.remove('swap'); void n.offsetWidth; n.classList.add('swap'); }
   function welLine(){ return st.filled?L('A full moon is a finished fast.','月亮圆了，就是一次断食完成。'):reduce?L('Fasting that follows the sky.','跟着天空走的断食。'):L('Drag the moon.','拖一拖月亮。'); }
   function mFilled(){ if(st.filled) return; st.filled=true; var l=cur&&cur.querySelector('.ob-wline'); if(l){ l.textContent=welLine(); swapIn(l); } }
-  function fastedSay(){ return st.exp==='first'?L('Welcome. We start easy, with 13 hours.','欢迎。我们从轻松的 13 小时开始。'):st.exp==='some'?L('Welcome back. Your past fasts can come too.','欢迎回来。以前的断食记录也可以带来。'):''; }
+  function whySay(){ return {ramadan:L('Ramadan mode will be ready, dawn to sunset.','斋月模式会准备好，从黎明到日落。'),lose:L('Later, two quick questions for a monthly check-in.','稍后两个小问题，用于每月回顾。'),balance:L('A steady rhythm, one day at a time.','一天一天，稳稳的节奏。'),snack:L('Soon you pick when the kitchen closes.','等下由你来定厨房几点关门。'),curious:L('Good. We start gentle.','好，我们从温和的开始。'),friends:L('Friends will be waiting after setup.','设置完，朋友就在那里等你。')}[st.whyLast]||''; }
   function planSay(pid,uh,eh){ var nick={'13':L('The gentle one.','最温和。'),'16':L('The classic.','经典之选。'),'18':L('A longer stretch.','更长的一段。'),'20':L('One main meal.','一天一顿。')}[pid]||L('Your own rhythm.','你自己的节奏。');
     return nick+L(' Eat '+fmtClock(eh)+' to '+fmtClock(uh)+'.','进食 '+fmtClock(eh)+' 至 '+fmtClock(uh)+'。'); }
   function firstLine(){ var s=st.start||'20:30', uh=+s.split(':')[0]+ +s.split(':')[1]/60, sn=(api.sunOf&&api.sunOf(st.city))||{rise:6.2,set:17.8}, hp=api.hourOf?api.hourOf(st.city):new Date().getHours(), moon=!(uh>=sn.rise&&uh<sn.set);
     var cl=function(a,b){ return '<span class="cl">'+a+'</span><span class="cl">'+b+'</span>'; };
     if(uh<=hp) return moon?L('Your first moon is waiting. Start when you\u2019re ready.',cl('你的第一轮月亮在等你，','准备好就开始。')):L('Your first sun is waiting. Start when you\u2019re ready.',cl('你的第一个太阳在等你，','准备好就开始。'));
+    if(whyOn('snack')) return L((uh>=17?'Tonight at ':'Today at ')+fmtClock(uh)+', the kitchen closes and your first '+(moon?'moon':'sun')+' starts to fill.',cl((uh>=17?'今晚 ':'今天 ')+fmtClock(uh)+' 厨房关门，',moon?'第一轮月亮开始亮起来。':'第一个太阳开始亮起来。'));
     return L((uh>=17?'Tonight at ':'Today at ')+fmtClock(uh)+(moon?', your first moon starts to fill.':', your first sun starts to fill.'),cl((uh>=17?'今晚 ':'今天 ')+fmtClock(uh)+'，',moon?'第一轮月亮开始亮起来。':'第一个太阳开始亮起来。')); }
   function view(i){
     if(i===0) return '<div class="ob-bslot" data-p="0" role="img" aria-label="'+L('The moon. Drag it to change the phase.','月亮。拖动可以改变月相。')+'"></div><h4 style="text-align:center">'+L('Lightly','轻伴')+'</h4><p class="sub ob-wline" style="text-align:center" aria-live="polite">'+welLine()+'</p><button type="button" class="ob-cta" data-next>'+L('Get started','开始')+'</button>';
-    if(i===1) return '<h4>'+L('Have you fasted before?','你以前断食过吗？')+'</h4><div class="ob-list cards" data-q="exp">'+
-      opt('first',L('This is my first time','这是第一次'),'',st.exp==='first')+
-      opt('some',L('I\u2019ve fasted before','以前断食过'),'',st.exp==='some')+
-      '</div>'+sayHtml(fastedSay())+'<div class="grow"></div><button type="button" class="ob-cta" data-next'+(st.exp?'':' disabled')+'>'+L('Continue','继续')+'</button>';
-    if(i===2) return '<h4>'+L('Does any of this apply to you?','以下情况适用于你吗？')+'</h4><p class="sub">'+L('Only you see this.','只有你能看到。')+'</p><div class="seg wide" role="group" aria-label="'+L('Gender','性别')+'">'+[['m',L('Male','男')],['f',L('Female','女')],['x',L('Non-binary','非二元')],['n',L('Prefer not to say','不透露')]].map(function(g){ return '<button type="button" data-sex="'+g[0]+'" aria-pressed="'+((st.sex||'n')===g[0])+'" style="flex:1 1 auto;padding:8px 4px;white-space:nowrap">'+g[1]+'</button>'; }).join('')+'</div><p class="sub" style="margin-top:14px">'+L('Pick all that apply','可多选')+'</p><div class="ob-list cards" data-q="safety" data-multi="1">'+
-      (st.sex==='m'?'':opt('preg',L('Pregnant or breastfeeding','怀孕或哺乳期'),'',st.safety.indexOf('preg')>=0,'multi'))+
+    if(i===9){ var WP={ramadan:'M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z',lose:'M6 4h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2ZM8.5 11a3.5 3.5 0 0 1 7 0M12 11l1.6-2.2',balance:'M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.6-7 10-7 10Z',snack:'M7 3v6a2 2 0 0 0 4 0V3M9 9v12M16 21V3c-2 1-3 4-3 8h3',curious:'M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6',friends:'M9 11.5a3.4 3.4 0 1 0 0-6.8 3.4 3.4 0 0 0 0 6.8ZM2.8 19.5a6.2 6.2 0 0 1 12.4 0M15.6 4.8a3.2 3.2 0 0 1 0 6.2M17.5 13.7a6 6 0 0 1 3.7 5.3'},   /* the app's own icons */
+        W9=[['ramadan',L('Ramadan','斋月')],['lose',L('Lose weight','减重')],['balance',L('Healthy life balance','健康的生活节奏')],['snack',L('Stop late-night snacking','戒掉夜宵')],['curious',L('Just curious','只是好奇')],['friends',L('Fast with friends','和朋友一起断食')]];
+      return '<h4>'+L('What brings you to fasting?','是什么让你想断食？')+'</h4><p class="sub">'+L('Pick all that apply.','可多选。')+'</p><div class="ob-list cards why" data-q="why">'+W9.map(function(w){ return opt(w[0],'<i class="wi w-'+w[0]+'" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="'+WP[w[0]]+'"/></svg></i>'+w[1],'',whyOn(w[0]),'multi'); }).join('')+
+      '</div>'+sayHtml(whySay())+'<div class="grow"></div><button type="button" class="ob-cta" data-next'+(st.why.length?'':' disabled')+'>'+L('Continue','继续')+'</button>'; }
+    if(i===2) return '<h4>'+L('Does any of this apply to you?','以下情况适用于你吗？')+'</h4><p class="sub">'+L('Pick all that apply. Only you see this.','可多选。只有你能看到。')+'</p><div class="ob-list cards" data-q="safety" data-multi="1">'+
+      opt('preg',L('Pregnant or breastfeeding','怀孕或哺乳期'),'',st.safety.indexOf('preg')>=0,'multi')+
       opt('diab',L('Taking diabetes medication','正在服用糖尿病药物'),'',st.safety.indexOf('diab')>=0,'multi')+
       opt('ed',L('A history of eating disorders','有进食障碍史'),'',st.safety.indexOf('ed')>=0,'multi')+
       opt('none',L('None of these','都不适用'),'',st.safety.indexOf('none')>=0,'multi')+
       '</div>'+(risky()?'<div class="ob-doc">'+L('Care mode keeps Lightly gentle: shorter fasts, no streaks, no long fasts. Please talk to your doctor first.','关怀模式让轻伴更温和：较短的断食，没有连续天数，没有长时间断食。请先咨询医生。')+'</div>':'')+
       '<button type="button" class="ob-cta" data-next'+(st.safety.length?'':' disabled')+'>'+L('Continue','继续')+'</button>';
-    if(i===3){ var rec=risky()?'13':RULES.recommend[st.exp||'first'], before=st.exp==='some'; if(!st.plan||st.planAuto||!allowed(st.plan)&&st.plan!=='custom'){ st.plan=rec; st.planAuto=true; }
+    if(i===3){ if(!st.exp) st.exp='first'; var rec=risky()?'13':RULES.recommend[st.exp||'first'], before=st.exp==='some'; if(!st.plan||st.planAuto||!allowed(st.plan)&&st.plan!=='custom'){ st.plan=rec; st.planAuto=true; }
       var ids=before&&!risky()?['16','13','18','20']:risky()?['13','16']:['13','16','18','20'], hrs=hoursOpts();
-      return '<h4>'+L('Pick your plan','选一个计划')+'</h4>'+bigHtml(st.plan)+'<div class="ob-list tiles" data-q="plan">'+ids.map(function(id){ var ok=allowed(id), pl=api.plans.filter(function(x){return x.id===id;})[0]||{fast:+id,eat:24-id};
+      return '<h4>'+L('Pick your plan','选一个计划')+'</h4><div class="seg wide obfseg" role="group" aria-label="'+L('Have you fasted before?','你以前断食过吗？')+'">'+[['first',L('New to fasting','第一次断食')],['some',L('I\u2019ve fasted before','以前断食过')]].map(function(g){ return '<button type="button" data-exp="'+g[0]+'" aria-pressed="'+(st.exp===g[0])+'">'+g[1]+'</button>'; }).join('')+'</div>'+bigHtml(st.plan)+'<div class="ob-list tiles" data-q="plan">'+ids.map(function(id){ var ok=allowed(id), pl=api.plans.filter(function(x){return x.id===id;})[0]||{fast:+id,eat:24-id};
         return opt(id,pl.fast+':'+pl.eat,ok?(soft(id)?L('Advanced','进阶'):''):L('After 3 fasts','完成 3 次后'),st.plan===id,null,!ok); }).join('')+opt('custom',L('Custom','自定义'),'',st.plan==='custom')+'</div>'+
         (st.plan==='custom'?'<div class="ob-list" data-q="custom"><div class="ob-opt" style="cursor:default;display:block;padding-top:0;padding-bottom:0">'+pkField('chours',L('Fasting goal (hours)','断食目标（小时）'),cH(),'sel',hrs,L('hours','小时'))+'</div></div>':'')+
         (soft(st.plan)?'<p class="ob-note">'+softNote()+'</p>':'')+(risky()?'<p class="ob-note">'+L('Longer fasts stay off for you.','长时间断食对你保持关闭。')+'</p>':'')+
-        '<div class="ob-list" data-q="custom" style="margin-top:14px"><div class="ob-opt" style="cursor:default;display:block;padding-top:0;padding-bottom:0">'+pkField('start',before?L('Usual start time','通常开始时间'):L('When will you start?','你打算几点开始？'),st.start||'20:30','t')+'</div></div>'+
-        '<div class="ob-list" data-q="custom"><div class="ob-opt" style="cursor:default"><span>'+L('Remind me when I reach my goal','达成目标时提醒我')+'</span><span class="ck"></span></div></div><div class="grow"></div><button type="button" class="ob-cta" data-next>'+L('Continue','继续')+'</button>'; }
-    if(i===8) return '<h4>'+L('A little about you','关于你')+'</h4><p class="sub">'+L('Add them and see your weight trend, with a check-in every month.','填写后，每月回顾会带你看体重变化的趋势。')+'</p><div class="ob-list" data-q="custom">'+
-      ['age','wt','ht'].map(function(k){ return '<div class="ob-opt" style="cursor:default;display:block;padding-top:0;padding-bottom:0">'+pkField(k,{age:L('Age','年龄'),wt:L('Weight','体重'),ht:L('Height','身高')}[k],st[k],'sel',{age:aopts,wt:wopts,ht:hopts}[k]())+'</div>'; }).join('')+'</div><p class="ob-note">'+L('Private to you: it stays on this phone, and in your backup only if you sign in.','仅你可见：数据留在这部手机上，登录后才会存入你的备份。')+'</p><div class="grow"></div>'+
+        '<div class="ob-list" data-q="custom" style="margin-top:14px"><div class="ob-opt" style="cursor:default;display:block;padding-top:0;padding-bottom:0">'+pkField('start',whyOn('snack')?L('Kitchen closes','厨房关门'):before?L('Usual start time','通常开始时间'):L('When will you start?','你打算几点开始？'),st.start||'20:30','t')+'</div></div>'+
+        (whyOn('ramadan')&&!risky()?'<div class="ob-list" data-q="custom"><div class="ob-opt" style="cursor:default"><span>'+L('Ramadan mode','斋月模式')+'</span><small style="margin:0;color:var(--label-2)">'+L('On, from Ramadan','斋月开始时开启')+'</small></div></div>':'')+'<div class="grow"></div><button type="button" class="ob-cta" data-next>'+L('Continue','继续')+'</button>'; }
+    if(i===8) return '<h4>'+L('Your starting point','你的起点')+'</h4><p class="sub">'+L('Each month we check in and show your trend. Only you see it.','每月回顾一次，带你看趋势。只有你能看到。')+'</p><div class="ob-list" data-q="custom">'+
+      ['age','wt'].map(function(k){ return '<div class="ob-opt" style="cursor:default;display:block;padding-top:0;padding-bottom:0">'+pkField(k,{age:L('Age','年龄'),wt:L('Weight now','现在的体重')}[k],st[k],'sel',{age:aopts,wt:wopts}[k]())+'</div>'; }).join('')+'</div><div class="grow"></div>'+
       '<button type="button" class="ob-cta" data-next>'+L('Continue','继续')+'</button><button type="button" class="ob-cta quiet" data-skip>'+L('Skip','跳过')+'</button>';
-    if(i===6){ if(st.imp) return '<div class="ob-big" style="justify-content:center;margin-top:18px"><span class="rn">1986</span></div><p class="sub" style="text-align:center;margin:0 0 6px">'+L('hours already fasted','小时已断食')+'</p><h4 style="text-align:center">'+L('Welcome. Your fasts came with you.','欢迎。你的断食记录都带来了。')+'</h4><div class="ob-sum"><div><span>'+L('Fasts','次断食')+'</span><b>128</b></div><div><span>'+L('Reached the goal','达成目标')+'</span><b>117</b></div><div><span>'+L('Skipped, already there','已跳过（重复）')+'</span><b>0</b></div></div><p class="ob-note">'+L('Sample result: nothing was added twice. In the app this reads your real file on the phone.','示例结果：没有任何重复。在应用里，这会在手机上读取你的真实文件。')+'</p><button type="button" class="ob-cta" data-next>'+L('Continue','继续')+'</button>';
-      return '<div class="ob-hero imp-glyph" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M12 11.5v5M9.5 14l2.5 2.5 2.5-2.5"/></svg></div><h4 style="text-align:center">'+L('Bring your fasts with you','带上你的断食记录')+'</h4><p class="sub" style="text-align:center">'+L('Optional. Zero’s data zip, or a CSV or JSON file.','可选。Zero 的数据 zip，或 CSV、JSON 文件。')+'</p><button type="button" class="ob-cta" data-imp>'+L('Choose a file (sample)','选择文件（示例）')+'</button><button type="button" class="ob-skip" data-next>'+L('Skip for now','暂时跳过')+'</button>'; }
-    if(i===7){ var hereOn=st.loc==='here', cn=CITIES[st.city][api.lang()==='zh'?'zh':'en'];   /* v0.114.0: the phone's time zone already matches the sky; precise location is optional */
-      return '<h4>'+L('Match the sky to your day','让天空跟着你的一天')+'</h4><p class="sub" style="margin-bottom:12px">'+(hereOn?L('Matched to your own sunrise and sunset. Your location never leaves this phone.','已对上你当地的日出日落。你的位置不会离开这台手机。'):L('Matched to '+cn+' by your phone\u2019s time zone. Precise location never leaves this phone.','已按手机时区对上'+cn+'。精确位置不会离开这台手机。'))+'</p>'+skyHtml()+
-        '<button type="button" class="ob-cta" data-next>'+L('Continue','继续')+'</button>'+(hereOn?'':'<button type="button" class="ob-cta sec" data-loc="here">'+L('Use precise location','使用精确位置')+'</button>'); }
+    if(i===7){ var hereOn=st.loc==='here', cn=CITIES[st.city][api.lang()==='zh'?'zh':'en'], sn=(api.sunOf&&api.sunOf(st.city))||{rise:6.2,set:17.8};   /* v0.124.0: "Lightly follows your sky", the sun walks the Today arc to your sunset and turns into the moon (plays once, then rests) */
+      var W=Math.max(240,Math.min(326,(stage.clientWidth||358)-32)), Hh=118, y0=Hh-28, d='M14 '+y0+' Q'+(W/2)+' 6 '+(W-14)+' '+y0;
+      return '<h4>'+L('Lightly follows your sky','轻伴跟着你的天空')+'</h4><div class="grow" style="flex:.5"></div>'+
+        '<div class="sb-hero" aria-hidden="true" style="width:'+W+'px;height:'+Hh+'px"><svg viewBox="0 0 '+W+' '+Hh+'" width="'+W+'" height="'+Hh+'"><line class="hz" x1="0" x2="'+W+'" y1="'+y0+'" y2="'+y0+'"/><path class="ln" d="'+d+'"/><path class="dn" d="'+d+'" pathLength="1"/><line class="tk" x1="'+(W-14)+'" x2="'+(W-14)+'" y1="'+(y0-14)+'" y2="'+(y0+10)+'"/></svg><i class="sb-m" style="offset-path:path(\''+d+'\')"><b class="sun"></b><b class="moon"></b></i></div>'+
+        '<div class="sb-ends"><div><span>'+(hereOn?L('Your sunrise','你的日出'):L('Sunrise','日出'))+'</span><b>'+fmtClock(sn.rise)+'</b></div><div class="r"><span>'+(hereOn?L('Your sunset','你的日落'):L('Sunset in '+cn,cn+'日落'))+'</span><b>'+fmtClock(sn.set)+'</b></div></div>'+
+        '<p class="sub sk-l">'+L('The sun turns into the moon at your own sunset.','太阳在你那里日落时变成月亮。')+L(' ','')+(whyOn('ramadan')?L('Ramadan times follow it to the minute.','斋月时间也跟着它，精确到分钟。'):L('Your fasts follow it too.','你的断食也跟着它。'))+'</p><div class="grow"></div>'+
+        sayHtml(hereOn?L('Matched to where you are.','已对上你所在的地方。'):'')+
+        (hereOn?'<button type="button" class="ob-cta" data-next>'+L('Continue','继续')+'</button>':'<button type="button" class="ob-cta" data-loc="here">'+L('Use my location','使用我的位置')+'</button><button type="button" class="ob-cta quiet" data-next>'+L('Use '+cn+' for now','先用'+cn)+'</button>')+
+        '<p class="sk-p">'+L('Only your city is used, and it stays on this phone.','只用到城市，而且只留在这台手机上。')+'</p>'; }
     if(i===4){ var rk=risky(), pid=rk&&st.plan!=='custom'?'13':st.plan, usual=true, cus=pid==='custom';
       return '<div class="ob-bslot" data-p="'+((cus?{fast:cH()}:(api.plans.filter(function(x){return x.id===pid;})[0]||{fast:13})).fast/24).toFixed(4)+'"></div><h4 class="ob-first">'+firstLine()+'</h4><p class="sub ob-firsts">'+(cus?cH()+':'+(24-cH()):(function(p){ return p?p.fast+':'+p.eat:'13:11'; })(api.plans.filter(function(x){return x.id===pid;})[0]))+' \u00b7 '+(function(s){ var uh=+s.split(':')[0]+ +s.split(':')[1]/60; return uh<=(api.hourOf?api.hourOf(st.city):new Date().getHours())?L('usual start ','通常 ')+s+L(' \u00b7 ',' 开始 \u00b7 '):''; })(st.start||'20:30')+(st.loc==='here'?L('sunrise and sunset where you are','你所在地的日出日落'):L(CITIES[st.city].en+' sunrise and sunset',CITIES[st.city].zh+'的日出日落'))+'</p>'+(rk?'<p class="ob-note" style="text-align:center">'+(cus?L('Your plan stays at '+cH()+':'+(24-cH())+', with no long fasts.','你的计划保持在 '+cH()+':'+(24-cH())+'，不提供长时间断食。'):L('Your plan stays at 13:11, with no long fasts.','你的计划保持在 13:11，不提供长时间断食。'))+'</p>':'')+'<button type="button" class="ob-cta" data-done>'+L('Open Lightly','打开 Lightly')+'</button>'; }
   }
@@ -2477,7 +2506,7 @@ window.LightlySphere=(function(){
   function make(i){ var el=document.createElement('div'); el.className='ob-step'; el.innerHTML=view(flow()[i]); bind(el); return el; }
   function show(i,dir,pre,k0){ var el=pre||make(i); if(!pre) stage.appendChild(el); else{ el.style.transition=''; }
     var nf=flow().length, key=flow()[i]; dots.innerHTML=i>0&&i<nf-1?'<span class="ob-mslot"></span>':'';
-    ph.classList.toggle('night',key===0); ph.classList.toggle('fin',key===4); ph.classList.remove('dawn','sky','nsk'); ph.removeAttribute('data-fs');
+    ph.classList.toggle('night',key===0); ph.classList.toggle('fin',key===4); ph.classList.toggle('skst',key===7); ph.classList.toggle('skok',key===7&&st.loc==='here'); ph.classList.remove('dawn','sky','nsk'); ph.removeAttribute('data-fs');
     back.hidden=i===0;
     var old=cur; cur=el; st.step=i; mMove(el);
     if(old&&!reduce&&dir){ /* push / pop like a navigation stack: new screen slides in, old one moves a third and dims */
@@ -2505,10 +2534,10 @@ window.LightlySphere=(function(){
   function rerender(){ var was=[].map.call(cur.querySelectorAll('.ob-say'),function(e){ return e.textContent; }); rerender0(); [].forEach.call(cur.querySelectorAll('.ob-say'),function(e,j){ if(e.textContent&&e.textContent!==was[j]) swapIn(e); }); }
   function rerender0(){ cur.classList.add('nostagger'); var t=document.createElement('div'); t.innerHTML=view(flow()[st.step]); var hadHero=cur.querySelector('.ob-hero'), newHero=t.querySelector('.ob-hero'); if((hadHero||newHero)&&(!hadHero||!newHero||!newHero.isEqualNode(hadHero))){ cur.innerHTML=t.innerHTML; bind(cur); out(); rolls(cur); return; } if(cur.childNodes.length!==t.childNodes.length){ cur.innerHTML=t.innerHTML; } else{ var ok=[].slice.call(cur.childNodes), nk=[].slice.call(t.childNodes); for(var i=0;i<ok.length;i++) morph(ok[i],nk[i]); } bind(cur); out(); rolls(cur); }
   /* buttons are morphed in place between renders, so next / location / done are delegated rather than bound per node */
-  stage.addEventListener('click',function(e){ var t=e.target.closest&&e.target.closest('[data-next],[data-loc],[data-done],[data-skip],[data-sex]'); if(!t||!stage.contains(t)) return;
+  stage.addEventListener('click',function(e){ var t=e.target.closest&&e.target.closest('[data-next],[data-loc],[data-done],[data-skip],[data-exp]'); if(!t||!stage.contains(t)) return;
     if(t.hasAttribute('data-done')) api.setPlan(risky()?'13':st.plan);
-    else if(t.hasAttribute('data-sex')){ st.sex=t.dataset.sex; if(st.sex==='m') st.safety=st.safety.filter(function(x){ return x!=='preg'; }); rerender(); }
-    else if(t.hasAttribute('data-loc')){ st.loc=t.dataset.loc; rerender(); }
+    else if(t.hasAttribute('data-exp')){ st.exp=t.dataset.exp; try{ if(navigator.vibrate) navigator.vibrate(5); }catch(x){} rerender(); }
+    else if(t.hasAttribute('data-loc')){ st.loc=t.dataset.loc; rerender(); ph.classList.add('skok'); }
     else if(t.hasAttribute('data-skip')){ st.skip=true; show(st.step,1); }
     else if(!t.disabled){ if(flow()[st.step]===8) st.bodyDone=true; show(st.step+1,1); } });
   /* in-app wheel picker (same component and physics as the app): follows the finger, a flick glides with momentum, it lines up with a row only as it comes to rest; hours and minutes loop */
@@ -2579,15 +2608,15 @@ window.LightlySphere=(function(){
     pk.querySelectorAll('.pk-c').forEach(function(c){ pkWheel(c,tune); });
     row.addEventListener('click',function(){ tickWarm(); var open=!pk.classList.contains('open'); pk.classList.toggle('open',open); row.setAttribute('aria-expanded',String(open)); if(open) pk.querySelectorAll('.pk-c').forEach(function(c){ c._go(); }); }); }
   function bind(el){
-    el.querySelectorAll('.pk').forEach(function(pk){ if(pk.dataset.kind==='sel') pk._opts=pk.dataset.id==='chours'?hoursOpts():pk.dataset.id==='age'?aopts():pk.dataset.id==='wt'?wopts():pk.dataset.id==='ht'?hopts():Object.keys(CITIES).map(function(k){ return [k,CITIES[k][api.lang()==='zh'?'zh':'en']]; }); pkBind(pk,function(v){ if(pk.dataset.id==='city') st.city=v; else if(pk.dataset.id==='age') st.age=+v; else if(pk.dataset.id==='wt') st.wt=+v; else if(pk.dataset.id==='ht') st.ht=+v; else if(pk.dataset.id==='chours'){ st.customH=+v; st.plan='custom'; st.planAuto=false; bigUpdate(el); } else { st.start=v; bigUpdate(el); } }); });
+    el.querySelectorAll('.pk').forEach(function(pk){ if(pk.dataset.kind==='sel') pk._opts=pk.dataset.id==='chours'?hoursOpts():pk.dataset.id==='age'?aopts():pk.dataset.id==='wt'?wopts():Object.keys(CITIES).map(function(k){ return [k,CITIES[k][api.lang()==='zh'?'zh':'en']]; }); pkBind(pk,function(v){ if(pk.dataset.id==='city') st.city=v; else if(pk.dataset.id==='age') st.age=+v; else if(pk.dataset.id==='wt') st.wt=+v; else if(pk.dataset.id==='chours'){ st.customH=+v; st.plan='custom'; st.planAuto=false; bigUpdate(el); } else { st.start=v; bigUpdate(el); } }); });
     el.querySelectorAll('.ob-opt').forEach(function(b){ if(b._b) return; b._b=1; b.addEventListener('click',function(){ var q=b.closest('.ob-list').dataset.q, v=b.dataset.v;
       if(q==='custom') return;
       if(q==='exp') st.exp=v;
+      else if(q==='why'){ var wi=st.why.indexOf(v); if(wi>=0){ st.why.splice(wi,1); st.whyLast=st.why[st.why.length-1]||null; } else { st.why.push(v); st.whyLast=v; } if(v==='curious'&&wi<0) st.exp='first'; }
       else if(q==='safety'){ if(v==='none') st.safety=['none']; else { st.safety=st.safety.filter(function(x){return x!=='none';}); var ix=st.safety.indexOf(v); if(ix>=0) st.safety.splice(ix,1); else st.safety.push(v); } }
       else if(q==='plan'){ var was=st.plan; st.plan=v; st.planAuto=false; if(soft(v)&&was!==v){ setTimeout(function(){ var bt=cur.querySelector('.ob-opt[data-v="'+v+'"]'); if(bt&&!reduce){ bt.classList.remove('bump'); void bt.offsetWidth; bt.classList.add('bump'); setTimeout(function(){ bt.classList.remove('bump'); },700); } },0); try{ if(navigator.vibrate) navigator.vibrate([8,70,8]); }catch(e){} } }
       try{ if(navigator.vibrate) navigator.vibrate(5); }catch(e){}
       rerender(); }); });
-    var im=el.querySelector('[data-imp]'); if(im&&!im._b){ im._b=1; im.addEventListener('click',function(){ st.imp=true; rerender(); if(window.LightlyDoneChime) window.LightlyDoneChime(); }); }
   }
   back.addEventListener('click',function(){ if(st.step>0) show(st.step-1,-1); });
   /* swipe right to go back, only backwards (same as the app): the screen follows the finger, the one before slides in behind it. Wheels, fields and the welcome moon keep their own touches. */
@@ -2631,7 +2660,7 @@ window.LightlySphere=(function(){
     document.getElementById('obOut').innerHTML=rows.map(function(r){ return '<li><span>'+r[0]+'</span><b>'+r[1]+'</b></li>'; }).join('');
     document.getElementById('obRule').textContent=!started?'':risky()?L('Care mode is on: plans stop at 16:8, long fasts are never offered, and there are no streaks, cheat days or Ramadan mode.','关怀模式已开启：计划最长到 16:8，不提供长时间断食，也没有连续天数、弹性日和斋月模式。'):st.exp==='some'?L(RULES.freqSome[0],RULES.freqSome[1]):L('Long fasts unlock as you go: ','长时间断食随着进度解锁：')+lockInfo('24')[0]+' '+lockInfo('36L')[0]+' '+L(RULES.freqText[0],RULES.freqText[1]);
     api.lock(locked,L('Locked for you for now','暂时为你锁定')); api.lockedIds=locked; api.lockInfo=lockInfo; api.risky=risky; api.longExp=function(){ return st.exp==='some'&&!risky(); }; }
-  document.getElementById('obReset').addEventListener('click',function(){ st={step:0,exp:null,safety:[],plan:null,imp:false,city:'shanghai',start:'20:30',age:30,wt:70,ht:170,sex:'n',skip:false,bodyDone:false}; show(0,-1); });
+  document.getElementById('obReset').addEventListener('click',function(){ st={step:0,exp:null,why:[],whyLast:null,safety:[],plan:null,imp:false,city:'shanghai',start:'20:30',age:30,wt:70,skip:false,bodyDone:false}; show(0,-1); });
   ['l-en','l-zh'].forEach(function(id){ document.getElementById(id).addEventListener('click',function(){ setTimeout(rerender,0); }); });
   show(0,0);
 })();
