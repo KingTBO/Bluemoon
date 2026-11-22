@@ -2094,7 +2094,7 @@ function obHtml(i){
     body='<h1>'+L('What brings you to fasting?','是什么让你想断食？')+'</h1><p class="lede">'+L('Pick all that apply.','可多选。')+'</p><div class="group cards why">'+W.map(function(w){ var on=obWhy(w[0]); return '<button class="plan'+(on?' sel':'')+'" role="checkbox" aria-checked="'+on+'" data-act="obwhy" data-v="'+w[0]+'">'+mi(w[1],w[2])+'<span class="pn"><b>'+w[3]+'</b></span>'+CHECK+'</button>'; }).join('')+'</div>'+obSayHtml(obWhySay())+'<div class="grow"></div>';
     cta='<button class="btn" data-act="obnext"'+(ob.why.length?'':' disabled')+'>'+L('Continue','继续')+'</button>';
   }else if(key==='sky'){   /* prototype, two directions (Tengbo 2026-11-22): A the Today disc turns from sun to moon at your sunset over the full-screen sky; B the Today arc, the sun walks to your sunset and becomes the moon */
-    var hereOk=S.place.key==='here'&&!C.hereStale(S.place), v=window.__skyV||'a'; refreshSun(Date.now());
+    var hereOk=S.place.key==='here'&&!C.hereStale(S.place), v=window.__skyV||'b'; refreshSun(Date.now());
     var cap=hereOk?L('Your sunset','你的日落'):L('Sunset in '+placeName(),placeName()+'日落'), why2=obWhy('ramadan')?L('Ramadan times follow it to the minute.','斋月时间也跟着它，精确到分钟。'):L('Your fasts follow it too.','你的断食也跟着它。');
     var head='<h1>'+L('Lightly follows your sky','轻伴跟着你的天空')+'</h1>';
     var copy='<p class="lede sk-l">'+L('The sun turns into the moon at your own sunset.','太阳在你那里日落时变成月亮。')+L(' ','')+why2+'</p>';
@@ -2157,7 +2157,7 @@ function obHtml(i){
     cta='<button class="btn" data-act="obdone">'+L('Open Lightly','打开 Lightly')+'</button>';
   }
   var nt=key==='welcome'||key==='summary', sky=nt?obStars()+(key==='summary'?'<i class="dawnbg"></i>':''):'';
-  return '<div class="ob-step'+(key==='welcome'?' night':'')+(key==='summary'?' fin':'')+(key==='sky'?' skyst sk'+(window.__skyV||'a')+(S.place.key==='here'&&!C.hereStale(S.place)?' ok':''):'')+'" data-i="'+i+'">'+sky+top+body+'<div class="ob-cta">'+cta+'</div></div>';
+  return '<div class="ob-step'+(key==='welcome'?' night':'')+(key==='summary'?' fin':'')+(key==='sky'?' skyst sk'+(window.__skyV||'b')+(S.place.key==='here'&&!C.hereStale(S.place)?' ok':''):'')+'" data-i="'+i+'">'+sky+top+body+'<div class="ob-cta">'+cta+'</div></div>';
 }
 function obRender(dir,pre){
   /* forward pushes from the right; back reverses the same path (spatial symmetry). `pre` is the step a swipe already pulled in from behind (see obSwipe) */
