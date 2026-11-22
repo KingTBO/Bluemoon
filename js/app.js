@@ -1832,7 +1832,7 @@ function placeSheet(){
 /* Another city: type a few letters of a city or a country, in English or Chinese */
 var plRes=[];
 function placeFind(){
-  openSheet('<h3>'+L('Another city','其他城市')+'</h3><label class="srch"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><input id="plQ" type="search" placeholder="'+L('City or country','城市或国家')+'" aria-label="'+L('Search for a city','搜索城市')+'" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false"></label><div id="plR" aria-live="polite"></div><div class="btns"><button class="btn sec" data-act="place">'+L('Back','返回')+'</button></div>',placeSheet);
+  openSheet('<h3>'+(obOn()?L('Pick your city','选择你的城市'):L('Another city','其他城市'))+'</h3><label class="srch"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><input id="plQ" type="search" placeholder="'+L('City or country','城市或国家')+'" aria-label="'+L('Search for a city','搜索城市')+'" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false"></label><div id="plR" aria-live="polite"></div><div class="btns"><button class="btn sec" data-act="'+(obOn()?'close':'place')+'">'+L(obOn()?'Cancel':'Back',obOn()?'取消':'返回')+'</button></div>',obOn()?null:placeSheet);
   var q=$('plQ'); plPaint('');
   q.addEventListener('input',function(){ plPaint(q.value); });
   q.addEventListener('keydown',function(e){ if(e.key==='Enter'){ e.preventDefault(); if(plRes.length) A.placepick({dataset:{i:'0'}}); } });
@@ -1842,21 +1842,28 @@ function plPaint(v){ var r=$('plR'); if(!r) return; plRes=C.searchCities(v,S.lan
   r.innerHTML=!String(v).trim()?'<div class="gf">'+L('For example Oslo, Chengdu or Mecca.','例如 奥斯陆、成都 或 麦加。')+'</div>':
     !plRes.length?'<div class="gf">'+L('No city by that name. Try a bigger city nearby.','没有找到这个城市，试试附近的大城市。')+'</div>':
     '<div class="group">'+plRes.map(function(c,i){ return '<button class="plan" data-act="placepick" data-i="'+i+'"><span class="pn"><b>'+esc(c.name)+'</b>'+(c.sub?'<small>'+esc(c.sub)+'</small>':'')+'</span>'+CHECK+'</button>'; }).join('')+'</div>'; }
+function obOn(){ return !$('ob').hidden&&ph.classList.contains('onb'); }   /* setup is showing */
 function setPlace(pl){ if(pl.key!=='here') geoTok++; S.place=pl; sunDay=''; save(); cache={}; updateToday(); }
 /* A fix can take several seconds on a phone (the permission prompt, then the radio), so the person always sees that Lightly is working, and is never left waiting:
    after 8 s it says so and offers the city list, and if the fix still arrives later (and no city was picked meanwhile) it is used quietly. */
 var geoTok=0;
-function geo(then,late){
-  if(!navigator.geolocation){ toast(L('This browser can’t share a location. Pick a city instead.','这个浏览器无法获取位置，请选择城市。')); return then&&then(false); }
+/* the phone's location. First the quick network fix; if the phone has none (common on phones without Google's location service, as in mainland China),
+   ask once more for GPS, which takes longer. then(ok,why): why is 'denied', 'none' (no fix), 'slow' (still trying after 12 s; late() runs if it comes) or 'nogeo'.
+   quiet: setup says what happened on the screen itself, so no toasts */
+function geo(then,late,quiet){
+  var say=function(t){ if(!quiet) toast(t); };
+  if(!navigator.geolocation){ say(L('This browser can’t share a location. Pick a city instead.','这个浏览器无法获取位置，请选择城市。')); return then&&then(false,'nogeo'); }
   var tok=++geoTok, done=false;
-  var w=setTimeout(function(){ if(done||tok!==geoTok) return; done=true; toast(L('This is taking a while. Pick a city for now.','有点慢，先选一个城市吧。')); then&&then(false); },8000);
-  navigator.geolocation.getCurrentPosition(function(p){
+  var w=setTimeout(function(){ if(done||tok!==geoTok) return; done=true; say(L('This is taking a while. Pick a city for now.','有点慢，先选一个城市吧。')); then&&then(false,'slow'); },12000);
+  var ok=function(p){
     clearTimeout(w); if(tok!==geoTok) return;
-    setPlace({key:'here',lat:Math.round(p.coords.latitude*100)/100,lon:Math.round(p.coords.longitude*100)/100,zone:tzGuess()}); toast(L('Using your location.','已使用你的位置。'));
-    if(done){ late&&late(); } else{ done=true; then&&then(true); } },
-    function(e){ clearTimeout(w); if(tok!==geoTok||done) return; done=true;
-      toast(e&&e.code===1?L('Location wasn’t allowed, so Lightly is using '+placeName()+'.','没有获得位置权限，先使用'+placeName()+'。'):L('Couldn’t get your location, so Lightly is using '+placeName()+'.','没能获取你的位置，先使用'+placeName()+'。')); then&&then(false); },
-    {timeout:30000,maximumAge:3600000});
+    setPlace({key:'here',lat:Math.round(p.coords.latitude*100)/100,lon:Math.round(p.coords.longitude*100)/100,zone:tzGuess()}); say(L('Using your location.','已使用你的位置。'));
+    if(done){ late&&late(); } else{ done=true; then&&then(true); } };
+  var fail=function(e){ clearTimeout(w); if(tok!==geoTok||done) return; done=true;
+      say(e&&e.code===1?L('Location wasn’t allowed, so Lightly is using '+placeName()+'.','没有获得位置权限，先使用'+placeName()+'。'):L('Couldn’t get your location, so Lightly is using '+placeName()+'.','没能获取你的位置，先使用'+placeName()+'。')); then&&then(false,e&&e.code===1?'denied':'none'); };
+  navigator.geolocation.getCurrentPosition(ok,function(e){ if(tok!==geoTok) return; if(e&&e.code===1) return fail(e);
+      navigator.geolocation.getCurrentPosition(ok,fail,{enableHighAccuracy:true,timeout:25000,maximumAge:0}); },   /* no network fix: try GPS */
+    {timeout:8000,maximumAge:3600000});
 }
 
 /* ---------- account: email sign-in and backup (Supabase). Everything works signed out; an account only backs up. ---------- */
@@ -2116,14 +2123,15 @@ function obHtml(i){
     body='<h1>'+L('What brings you to fasting?','是什么让你想断食？')+'</h1><p class="lede">'+L('Pick all that apply.','可多选。')+'</p><div class="group cards why">'+W.map(function(w){ var on=obWhy(w[0]); return '<button class="plan'+(on?' sel':'')+'" role="checkbox" aria-checked="'+on+'" data-act="obwhy" data-v="'+w[0]+'">'+mi(w[1],w[2])+'<span class="pn"><b>'+w[3]+'</b></span>'+CHECK+'</button>'; }).join('')+'</div>'+obSayHtml(obWhySay())+'<div class="grow"></div>';
     cta='<button class="btn" data-act="obnext"'+(ob.why.length?'':' disabled')+'>'+L('Continue','继续')+'</button>';
   }else if(key==='sky'){   /* why we ask for the location (Tengbo 2026-11-22, direction B "the arc"): the Today arc, the sun walks from your sunrise to your sunset and turns into the moon. Plays once, then rests */
-    var hereOk=S.place.key==='here'&&!C.hereStale(S.place); refreshSun(Date.now());
+    var hereOk=S.place.key==='here'&&!C.hereStale(S.place), picked=S.place.key!=='here'&&S.place.key!=='zone', set=hereOk||picked; refreshSun(Date.now());   /* before you share a location or pick a city, no city is named: the time zone's main city may be far from you */
     var W=Math.max(248,Math.min(342,Math.round((document.documentElement.clientWidth||390)-40))), Hh=(document.documentElement.clientHeight||844)<640?100:132, x0=14, x1=W-14, y0=Hh-30, d='M'+x0+' '+y0+' Q'+(W/2)+' 6 '+x1+' '+y0;
     body='<i class="sa-bg d"></i><i class="sa-bg s"></i>'+obStars()+'<h1>'+L('Lightly follows your sky','轻伴跟着你的天空')+'</h1><div class="grow" style="flex:.6"></div>'+
       '<div class="sb-hero" aria-hidden="true" style="width:'+W+'px;height:'+Hh+'px"><svg viewBox="0 0 '+W+' '+Hh+'" width="'+W+'" height="'+Hh+'"><line class="hz" x1="0" x2="'+W+'" y1="'+y0+'" y2="'+y0+'"/><path class="ln" d="'+d+'"/><path class="dn" d="'+d+'" pathLength="1"/><line class="tk" x1="'+x1+'" x2="'+x1+'" y1="'+(y0-14)+'" y2="'+(y0+10)+'"/></svg><i class="sb-m" style="offset-path:path(\''+d+'\')"><b class="sun"></b><b class="moon"></b></i></div>'+
-      '<div class="sb-ends"><div><span>'+(hereOk?L('Your sunrise','你的日出'):L('Sunrise','日出'))+'</span><b>'+clockH(sun.rise)+'</b></div><div class="r"><span>'+(hereOk?L('Your sunset','你的日落'):esc(L('Sunset in '+placeName(),placeName()+'日落')))+'</span><b>'+clockH(sun.set)+'</b></div></div>'+
+      '<div class="sb-ends"><div><span>'+(hereOk?L('Your sunrise','你的日出'):L('Sunrise','日出'))+'</span><b>'+clockH(sun.rise)+'</b></div><div class="r"><span>'+(hereOk?L('Your sunset','你的日落'):picked?esc(L('Sunset in '+placeName(),placeName()+'日落')):L('Sunset','日落'))+'</span><b>'+clockH(sun.set)+'</b></div></div>'+
       '<p class="lede sk-l">'+L('The sun turns into the moon at your own sunset.','太阳在你那里日落时变成月亮。')+L(' ','')+(obWhy('ramadan')?L('Ramadan times follow it to the minute.','斋月时间也跟着它，精确到分钟。'):L('Your fasts follow it too.','你的断食也跟着它。'))+'</p><div class="grow"></div>'+
-      obSayHtml(hereOk?L('Matched to where you are.','已对上你所在的地方。'):ob.geoBusy?L('Finding your location…','正在定位…'):'');
-    cta=(hereOk||ob.geoBusy?'<button class="btn" data-act="obnext">'+L('Continue','继续')+'</button>':'<button class="btn" data-act="obgeo">'+L('Use my location','使用我的位置')+'</button><button class="btn quiet" data-act="obnext">'+esc(L('Use '+placeName()+' for now','先用'+placeName()))+'</button>')+'<p class="sk-p">'+L('Only your city is used, and it stays on this phone.','只用到城市，而且只留在这台手机上。')+'</p>';   /* never without a way on: a slow fix never holds the step */
+      obSayHtml(hereOk?L('Matched to where you are.','已对上你所在的地方。'):picked?esc(L('Matched to '+placeName()+'.','已对上'+placeName()+'。')):ob.geoBusy?L('Finding your location…','正在定位…'):ob.geoWhy==='denied'?L('Location is off for Lightly. Pick your city instead.','轻伴没有位置权限，请选择你的城市。'):ob.geoWhy?L('Couldn’t find you. Pick your city instead.','没能找到你的位置，请选择你的城市。'):'');
+    cta=(set?'<button class="btn" data-act="obnext">'+L('Continue','继续')+'</button>':ob.geoBusy?'<button class="btn" data-act="obnext">'+L('Continue','继续')+'</button>':ob.geoWhy?'<button class="btn" data-act="placefind">'+L('Pick your city','选择你的城市')+'</button>':'<button class="btn" data-act="obgeo">'+L('Use my location','使用我的位置')+'</button>')+
+      (set||ob.geoBusy?'':'<button class="btn quiet" data-act="obnext">'+L('Not now','暂时不用')+'</button>')   /* Not now keeps the phone's time zone without naming its city; Me can change it later */+'<p class="sk-p">'+L('Only your city is used, and it stays on this phone.','只用到城市，而且只留在这台手机上。')+'</p>';   /* never without a way on: a slow fix never holds the step */
   }else if(key==='safety'){
     function ck(v,label){ var on=ob.safe.indexOf(v)>=0; return '<button class="check" role="checkbox" aria-checked="'+on+'" data-act="obsafe" data-v="'+v+'"><span class="bx"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span>'+label+'</span></button>'; }
     body='<h1>'+L('Is any of this true for you?','下面有符合你的情况吗？')+'</h1><p class="lede">'+L('Pick all that apply.','可多选。')+'</p><div class="group cards">'+ck('preg',L('Pregnant or breastfeeding','怀孕或哺乳期'))+ck('diab',L('I take medication for diabetes','我在服用糖尿病药物'))+ck('ed',L('I have had an eating disorder','我有过进食障碍'))+ck('none',L('None of these','都不是'))+'</div>'+
@@ -2158,7 +2166,7 @@ function obHtml(i){
     cta='<button class="btn" data-act="obdone">'+L('Open Lightly','打开 Lightly')+'</button>';
   }
   var nt=key==='welcome'||key==='summary', sky=nt?obStars()+(key==='summary'?'<i class="dawnbg"></i>':''):'';
-  return '<div class="ob-step'+(key==='welcome'?' night':'')+(key==='summary'?' fin':'')+(key==='sky'?' skyst'+(S.place.key==='here'&&!C.hereStale(S.place)?' ok':''):'')+'" data-i="'+i+'">'+sky+top+body+'<div class="ob-cta">'+cta+'</div></div>';
+  return '<div class="ob-step'+(key==='welcome'?' night':'')+(key==='summary'?' fin':'')+(key==='sky'?' skyst'+((S.place.key==='here'&&!C.hereStale(S.place))||(S.place.key!=='here'&&S.place.key!=='zone')?' ok':''):'')+'" data-i="'+i+'">'+sky+top+body+'<div class="ob-cta">'+cta+'</div></div>';
 }
 function obRender(dir,pre){
   /* forward pushes from the right; back reverses the same path (spatial symmetry). `pre` is the step a swipe already pulled in from behind (see obSwipe) */
@@ -2463,7 +2471,7 @@ var A={
   geo:function(){ toast(L('Finding your location…','正在定位…')); geo(function(){ placeSheet(); },function(){ if(sheetOpen) placeSheet(); }); },
   placeauto:function(){ setPlace({key:'zone'}); placeSheet(); },
   placefind:function(){ placeFind(); },
-  placepick:function(b){ var c=plRes[+b.dataset.i]; if(!c) return; setPlace(c.place); fx('select'); placeSheet(); },
+  placepick:function(b){ var c=plRes[+b.dataset.i]; if(!c) return; setPlace(c.place); fx('select'); if(obOn()){ ob.geoWhy=''; closeSheet(); obRefresh(); obRoll(); } else placeSheet(); },
   plan:planSheet, place:placeSheet, cheat:cheatSheet, sky:skySheet, care:careSheet,
   nowsheet:function(){ nowSheet(); }, nowrow:function(b){ var i=+b.dataset.i; nowSheet(i===nowOpen?-2:i); },
   carerow:careRow,
@@ -2572,9 +2580,9 @@ var A={
   obplan:function(b){ if(b.disabled) return; var id=b.dataset.id, was=ob.plan; ob.plan=id; ob.planAuto=false; obRefresh(); odo($('obBigN'));
     if(id==='custom'&&was!=='custom') setTimeout(function(){ if($('obCustom')) pkToggle('obCustom'); },80);
     var tile=document.querySelector('.ob-step.on .plan[data-id="'+id+'"]'); if(tile&&tile.hasAttribute('data-soft')&&was!==id){ fx('nope'); if(!reduce){ tile.classList.remove('bump'); void tile.offsetWidth; tile.classList.add('bump'); setTimeout(function(){ tile.classList.remove('bump'); },700); } } },
-  obgeo:function(){ if(ob.geoBusy) return; ob.geoBusy=true; obRefresh();
-    geo(function(ok){ ob.geoBusy=false; obRefresh(); obRoll(); },
-      function(){ if(!$('ob').hidden&&obFlow()[ob.step]==='sky'){ ob.geoBusy=false; obRefresh(); obRoll(); } }); },
+  obgeo:function(){ if(ob.geoBusy) return; ob.geoBusy=true; ob.geoWhy=''; obRefresh();
+    geo(function(ok,why){ ob.geoBusy=false; ob.geoWhy=ok?'':(why||'none'); obRefresh(); obRoll(); },
+      function(){ if(obOn()&&obFlow()[ob.step]==='sky'){ ob.geoBusy=false; ob.geoWhy=''; obRefresh(); obRoll(); } },true); },
   obdone:obFinish
 };
 document.addEventListener('keydown',function(e){ if(e.key==='Enter'&&e.target&&e.target.id==='nmIn'){ e.preventDefault(); A.namesave(); } });
