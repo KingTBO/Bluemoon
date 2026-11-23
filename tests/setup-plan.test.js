@@ -13,7 +13,7 @@ const srv=http.createServer((q,r)=>{let f=path.join(root,decodeURIComponent(q.ur
  const big=async q=>{await q.waitForSelector('#obBigN:not([data-rolling])',{timeout:5000});return (await q.textContent('#obBigN')).trim();};
  const S=q=>q.evaluate(()=>JSON.parse(localStorage.getItem('lightly:v1')));
 
- const walk=require('./setup-walk.js'), toPlan=(q,fasted,o)=>walk.toPlan(q,Object.assign({fasted,wait:900},o||{})), finish=async q=>{await next(q);await q.click('[data-act=obsafe][data-v=none]');await next(q);};
+ const walk=require('./setup-walk.js'), toPlan=(q,fasted,o)=>walk.toPlan(q,Object.assign({fasted,wait:900},o||{})), finish=async q=>{await next(q);await walk.pastImport(q,900);await q.click('[data-act=obsafe][data-v=none]');await next(q);};
  // 1. the pre-selected plan follows the New to fasting / I've fasted before switch until a plan is picked
  {const q=await fresh();await toPlan(q,'first');assert.strictEqual(await sel(q),'13','first-timer: 13:11');assert.strictEqual(await q.getAttribute('.ob-step.on .obfseg [data-v=first]','aria-pressed'),'true');
   await q.click('.ob-step.on [data-act=obopt][data-v=before]');await q.waitForTimeout(400);assert.strictEqual(await sel(q),'16','switched to "fasted before": 16:8 is pre-selected');assert.match(await q.textContent('.ob-step.on'),/Usual start time/);
@@ -41,7 +41,7 @@ const srv=http.createServer((q,r)=>{let f=path.join(root,decodeURIComponent(q.ur
   assert.match(await q.textContent('.ob-step.on .ob-win'),/Eat 20:00 to 07:00/,'the line follows the start time');
   await finish(q);
   assert.match(await q.textContent('.ob-step.on'),/07:00/,'the last screen names the chosen start time');await q.click('[data-act=obdone]');await q.waitForTimeout(800);
-  assert.strictEqual((await S(q)).prefs.usualStart,'07:00','a first-timer’s start time is saved too');assert(!(await q.$('#days .firstuse [data-act=import]')),'no import offer for a first-timer');
+  assert.strictEqual((await S(q)).prefs.usualStart,'07:00','a first-timer’s start time is saved too');await q.click('#tabs [data-tab=days]');await q.waitForTimeout(600);assert(await q.$('#days .firstuse [data-act=import]'),'first-timers are offered import too (v0.126.0)');await q.click('#tabs [data-tab=today]');await q.waitForTimeout(600);
   await q.evaluate(()=>{window.__asked=0;Object.defineProperty(Notification,'permission',{get:()=>'default',configurable:true});Notification.requestPermission=()=>{window.__asked++;return Promise.resolve('denied');};});
   await q.click('#act');await q.waitForTimeout(600);assert.strictEqual(await q.evaluate(()=>window.__asked),1,'the first Start asks about reminders');assert.strictEqual((await S(q)).prefs.notifyAsked,true);
   ok('first-timer: start time on the plan step; reminders asked at the first Start');await q.context().close();}
@@ -88,7 +88,9 @@ const srv=http.createServer((q,r)=>{let f=path.join(root,decodeURIComponent(q.ur
   await q.click('#obStage .ob-opt[data-v="13"]');await q.waitForTimeout(400);assert(!(await q.$('#obStage .ob-note')),'no note on 13:11');
   await q.goto(url+'concept/');await q.waitForTimeout(800);await q.evaluate(()=>document.getElementById('obph').scrollIntoView({block:'center'}));await q.waitForTimeout(400);await walk.conceptToPlan(q,{exp:'some'});
   assert(await q.$('#obStage .ob-opt[data-v=custom]'),'custom for people who fasted before');assert.strictEqual(await q.$eval('#obStage .ob-opt.on,#obStage .ob-opt[aria-checked=true]',e=>e.dataset.v),'16','16:8 pre-selected');assert.match(await q.textContent('#obStage'),/Usual start time/);
-  await cn();assert.match(await q.textContent('#obStage'),/Does any of this apply to you/,'the health check comes next: no import step in setup');
+  await cn();assert.match(await q.textContent('#obStage'),/Used another fasting app\?/,'people who fasted before get the import step');assert.match(await q.textContent('#obStage .ci-big'),/^0/);
+  await q.click('#obStage .ob-step:last-child [data-impd]');await q.waitForTimeout(700);assert.match(await q.textContent('#obStage'),/Your fasts came with you/);assert.match(await q.textContent('#obStage .ci-big'),/1,468/);
+  await cn();assert.match(await q.textContent('#obStage'),/Does any of this apply to you/,'then the health check');
   ok('concept page: same plan step (the New to fasting switch, 16:8 open, 18:6 and 20:4 with a note, custom, start time)');await c.close();}
 
  // 7. during setup the strips behind the status bar and home indicator match the setup screen (they showed the Today sky around it), in light and dark

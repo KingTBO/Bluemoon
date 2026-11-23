@@ -208,7 +208,7 @@ const H=3600000,D=24*H;
  // import from another app: preview first, nothing added until confirmed, a second import adds nothing
  {const before=(await S()).fasts.length, t=Date.now()-40*D, row=(i)=>({FastID:'T'+i,StartDTM:new Date(t+i*D).toISOString(),EndDTM:new Date(t+i*D+16*H).toISOString(),GoalHours:16,IsEnded:true});
   const file={name:'biodata.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({fast_data:[1,2,3,4,5].map(row)}))};
-  await p.click('[data-act=import]');await p.setInputFiles('#impFile',file);await p.waitForSelector('[data-act=impdo]');
+  await p.click('#me [data-act=import]');await p.setInputFiles('#impFile',file);await p.waitForSelector('[data-act=impdo]');
   assert.strictEqual((await S()).fasts.length,before,'preview adds nothing');assert.match(await p.textContent('#sheet'),/Add 5 fasts|添加 5 次断食/);
   // the finished import plays the goal chime (3 tones) and the success haptic once; a failed or empty import stays silent
   await p.evaluate(()=>{window.__fx={osc:0,vib:[]};const A=window.AudioContext||window.webkitAudioContext;if(A&&!A.prototype.__w){const c=A.prototype.createOscillator;A.prototype.createOscillator=function(){window.__fx.osc++;return c.apply(this,arguments);};A.prototype.__w=1;}navigator.vibrate=function(x){window.__fx.vib.push(JSON.stringify(x));return true;};});
@@ -218,26 +218,26 @@ const H=3600000,D=24*H;
   {const fxr=await p.evaluate(()=>window.__fx);assert.strictEqual(fxr.osc,3,'import chime: three tones, once');assert.deepStrictEqual(fxr.vib.filter(v=>v==='[30,60,30]'),['[30,60,30]'],'import success haptic, once');}
   // the result is a bottom sheet (not a toast): count, reached goal, skipped, Done and See in Days
   {const t=await p.textContent('#sheet.open');assert.match(t,/Import complete|导入完成/);assert.match(t,/5/);assert(await p.$('#sheet.open [data-act=impdays]'),'See in Days');assert(!(await p.$('#toast.on')),'no toast for the import result');assert(await p.$('#sheet.open .imp-ck'),'the check');assert(!(await p.$('#sheet.open .btns.lock')),'buttons take taps once they have arrived');await p.click('#sheet [data-act=close]');await p.waitForTimeout(500);}
-  await p.click('[data-act=import]');await p.setInputFiles('#impFile',file);await p.waitForSelector('[data-act=impdo]');
+  await p.click('#me [data-act=import]');await p.setInputFiles('#impFile',file);await p.waitForSelector('[data-act=impdo]');
   assert(await p.$('[data-act=impdo][disabled]'),'second import has nothing to add');assert.strictEqual((await S()).fasts.length,before+5);
   await p.click('#sheet [data-act=close]');
-  await p.click('[data-act=import]');await p.setInputFiles('#impFile',{name:'x.json',mimeType:'application/json',buffer:Buffer.from('{"a":1}')});await p.waitForSelector('.note.err');
+  await p.click('#me [data-act=import]');await p.setInputFiles('#impFile',{name:'x.json',mimeType:'application/json',buffer:Buffer.from('{"a":1}')});await p.waitForSelector('.note.err');
   {const fxr=await p.evaluate(()=>window.__fx);assert.strictEqual(fxr.osc,3,'empty or failed import is silent');assert.strictEqual(fxr.vib.filter(v=>v==='[30,60,30]').length,1,'empty or failed import does not play the success haptic');}ok('import previews, skips duplicates, rejects unknown files, and chimes once on success only');
   // a zip is chosen directly: Lightly opens it, uses firestore.json, shows the preview, and a password-protected zip gets its own message
   {const before=(await S()).fasts.length, t=Date.now()-30*D, d=(i,id)=>({id,data:{id,start:new Date(t+i*D).toISOString(),end:new Date(t+i*D+16*H).toISOString(),endWithSeconds:new Date(t+i*D+16*H).toISOString(),isEnded:true,goal:{hours:16}}});
    const fs1=JSON.stringify({fasts:[1,2,3].map(i=>d(i,'Z'+i))}), zip=n=>({name:'zero.zip',mimeType:'application/zip',buffer:makeZip(n[0],n[1])});
    await p.click('#sheet [data-act=close]');await p.waitForTimeout(400);
-   await p.click('[data-act=import]');await p.setInputFiles('#impFile',zip([[['zero-export/biodata.json','{"fast_data":[]}'],['zero-export/firestore.json',fs1]]]));await p.waitForSelector('[data-act=impdo]');
+   await p.click('#me [data-act=import]');await p.setInputFiles('#impFile',zip([[['zero-export/biodata.json','{"fast_data":[]}'],['zero-export/firestore.json',fs1]]]));await p.waitForSelector('[data-act=impdo]');
    assert.match(await p.textContent('#sheet'),/From Zero/);assert.match(await p.textContent('#sheet'),/Add 3 fasts|添加 3 次断食/);assert.strictEqual((await S()).fasts.length,before,'a zip preview adds nothing');
    // Zero's real export has a password (in the email): the sheet asks for it, a wrong one says so, the right one opens the preview, and nothing is added until confirmed
    await p.click('#sheet [data-act=close]');await p.waitForTimeout(400);
    for(const n of ['zero-zipcrypto.zip','zero-aes256.zip']){
-    await p.click('[data-act=import]');await p.setInputFiles('#impFile',{name:n,mimeType:'application/zip',buffer:require('fs').readFileSync(path.join(__dirname,'fixtures',n))});await p.waitForSelector('#zipPw');
+    await p.click('#me [data-act=import]');await p.setInputFiles('#impFile',{name:n,mimeType:'application/zip',buffer:require('fs').readFileSync(path.join(__dirname,'fixtures',n))});await p.waitForSelector('#zipPw');
     assert.match(await p.textContent('#sheet'),/Enter the password|输入密码/);
     await p.fill('#zipPw','nope');await p.click('#zipGo');await p.waitForSelector('.note.err');assert.match(await p.textContent('.note.err'),/didn’t work|不对/);
     await p.fill('#zipPw','lightly-test');await p.press('#zipPw','Enter');await p.waitForSelector('[data-act=impdo]');assert.match(await p.textContent('#sheet'),/From Zero/);assert.strictEqual((await S()).fasts.length,before,'a zip preview adds nothing');
     await p.click('#sheet [data-act=close]');await p.waitForTimeout(400);}
-   await p.click('[data-act=import]');await p.setInputFiles('#impFile',{name:'zero.zip',mimeType:'application/zip',buffer:require('fs').readFileSync(path.join(__dirname,'fixtures','zero-aes128.zip'))});await p.waitForSelector('#zipPw');await p.click('#sheet [data-act=close]');await p.waitForTimeout(400);assert(!(await p.$('#sheet.open #zipPw')),'Cancel closes the password sheet');
+   await p.click('#me [data-act=import]');await p.setInputFiles('#impFile',{name:'zero.zip',mimeType:'application/zip',buffer:require('fs').readFileSync(path.join(__dirname,'fixtures','zero-aes128.zip'))});await p.waitForSelector('#zipPw');await p.click('#sheet [data-act=close]');await p.waitForTimeout(400);assert(!(await p.$('#sheet.open #zipPw')),'Cancel closes the password sheet');
    ok('a zip imports directly, and a password-protected zip asks for its password');}
   }
  await p.evaluate(()=>{document.getElementById('me').scrollTop=0;});await p.click('[data-act=erase]');await p.waitForSelector('#eraseGo[disabled]');assert.match(await p.textContent('#sheet'),/can’t be undone|can't be undone|无法撤销/);await p.waitForSelector('#eraseGo:not([disabled])',{timeout:6000});
