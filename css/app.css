@@ -1371,10 +1371,11 @@ html:lang(zh-Hans) .fr-h{letter-spacing:0}
 .oi-hrs .ob-big{margin:0}
 .oi-of{margin:0 0 24px;font:500 1rem var(--font);color:var(--label-2)}
 .oi-bars{display:grid;grid-template-columns:repeat(var(--n,12),minmax(0,1fr));gap:6px;width:100%;max-width:340px;height:120px;align-items:end}
-.oi-bars span{display:grid;grid-template-rows:1fr auto;justify-items:center;gap:6px;height:100%}
-.oi-bars i{width:100%;max-width:18px;height:100%;border-radius:6px;background:var(--fill);position:relative;overflow:hidden}
+.oi-bars i{justify-self:center;width:100%;max-width:18px;height:100%;border-radius:6px;background:var(--fill);position:relative;overflow:hidden}
 .oi-bars i::after{content:"";position:absolute;inset:0;border-radius:6px;background:var(--tint);transform-origin:50% 100%;transform:scaleY(var(--h,0));transition:transform .7s var(--spr) var(--d,0ms)}
-.oi-bars small{font:500 .6875rem var(--font);color:var(--label-2);min-height:1.2em;white-space:nowrap}
+.oi-ends{display:flex;justify-content:space-between;width:100%;max-width:340px;margin-top:8px;min-height:1.2em;font:500 .6875rem var(--font);color:var(--label-2)}   /* when the row starts and ends */
 .ob-step.impst .oi-p{margin:8px 8px 0;text-align:center;font:400 .8125rem/1.35 var(--font);color:var(--label-2)}
 .oi-how{border:0;background:none;padding:0;font:inherit;color:var(--link,var(--tint))}
 @media (prefers-reduced-motion:reduce){.oi-bars i::after{transition:none}}
+@media (prefers-reduced-motion:no-preference){.oi-bars.got i::after{animation:oirise .7s var(--spr) var(--d,0ms) both}}   /* the bars rise even when the row is rebuilt (fewer bars than 12) */
+@keyframes oirise{from{transform:scaleY(0)}}

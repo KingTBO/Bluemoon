@@ -2131,22 +2131,23 @@ function obInvLoad(){ if(!FUI||!FUI.joinCode()||!FUI.invite) return;
 
 /* ---------- setup: bring your past fasts (only after "I've fasted before"; Tengbo picked design B, 2026-11-23) ----------
    One big number, the hours fasted before Lightly, over a row of bars. Before a file the number is 0 and the bars are empty rails; once the file is read the
-   number rolls up and the bars rise left to right. Bars are months for up to a year of history, quarters for up to three years, years beyond that, so nothing is cut off.
-   Days keeps a way in for later (v0.126.0). */
-function obImpBars(){ var now=new Date(), done=S.fasts.filter(function(f){ return f.end; }), first=done.length?Math.min.apply(null,done.map(function(f){ return f.start; })):now.getTime();
-  var f0=new Date(first), span=(now.getFullYear()-f0.getFullYear())*12+now.getMonth()-f0.getMonth()+1, out=[], i, step=span<=12?1:span<=36?3:12, n=step===12?Math.min(12,now.getFullYear()-f0.getFullYear()+1):12;
-  for(i=n-1;i>=0;i--){ var a, b, lab;
-    if(step===1){ a=new Date(now.getFullYear(),now.getMonth()-i,1); b=new Date(now.getFullYear(),now.getMonth()-i+1,1); lab=new Intl.DateTimeFormat(loc(),{month:'narrow'}).format(a); }
-    else if(step===3){ var q0=Math.floor(now.getMonth()/3)*3; a=new Date(now.getFullYear(),q0-3*i,1); b=new Date(now.getFullYear(),q0-3*i+3,1); lab=a.getMonth()<3?"'"+String(a.getFullYear()).slice(2):''; }   /* quarters: the year under each year's first quarter */
-    else { a=new Date(now.getFullYear()-i,0,1); b=new Date(now.getFullYear()-i+1,0,1); lab="'"+String(a.getFullYear()).slice(2); }
-    var h=0; done.forEach(function(f){ if(f.end>=a.getTime()&&f.end<b.getTime()) h+=C.hours(f); }); out.push({h:h,l:lab}); }
+   number rolls up and the bars rise left to right. The bars always run from the first fast brought in to the last, cut into 12 equal stretches of time
+   (one bar per fast for 12 or fewer), so the row is filled however long or short the history is (Tengbo 2026-11-23: a fixed calendar left half of it empty).
+   The first and last bars are labelled with their month. Days keeps a way in for later (v0.126.0). */
+function obImpBars(){ var done=S.fasts.filter(function(f){ return f.end; }).sort(function(a,b){ return a.end-b.end; }), out=[], i, N=12;
+  if(!done.length){ for(i=0;i<N;i++) out.push({h:0,l:''}); return out; }
+  var ml=function(t){ var d=new Date(t); return L(new Intl.DateTimeFormat('en',{month:'short'}).format(d)+' ’'+String(d.getFullYear()).slice(2),String(d.getFullYear()).slice(2)+'年'+(d.getMonth()+1)+'月'); };   /* "Jul ’25", never "Jul 25", which reads as a day */
+  if(done.length<=N){ done.forEach(function(f,j){ out.push({h:C.hours(f),l:j===0||j===done.length-1?ml(f.end):''}); }); return out; }
+  var t0=done[0].start, t1=done[done.length-1].end, w=(t1-t0)/N;
+  for(i=0;i<N;i++) out.push({h:0,l:i===0?ml(t0):i===N-1?ml(t1):''});
+  done.forEach(function(f){ out[Math.min(N-1,Math.max(0,Math.floor((f.end-t0)/w)))].h+=C.hours(f); });
   return out; }
 function obImpHtml(){
   var got=!!ob.imp, h, bars=obImpBars(), mx=Math.max.apply(null,bars.map(function(x){ return x.h; }).concat([1]));
   h='<h1>'+(got?L('Your fasts came with you','你的断食都带来了'):L('Used another fasting app?','用过别的断食应用？'))+'</h1>'+
     '<p class="lede">'+(got?L(new Intl.NumberFormat(loc()).format(ob.imp.n)+(ob.imp.n===1?' fast':' fasts')+', back to '+dateLbl(ob.imp.from,{month:'long',year:'numeric'})+'.',ob.imp.n+' 次断食，最早到 '+dateLbl(ob.imp.from,{month:'long',year:'numeric'})+'。'):L('Bring your past fasts, so Lightly starts where you are.','把以前的断食带过来，轻伴从你现在的位置开始。'))+'</p>';
   h+='<div class="grow"></div><div class="oi-hrs"><div class="ob-big"><span class="rn" id="oiN">'+(got?numTxt(ob.imp.hrs):'0')+'</span><small>'+L('hours','小时')+'</small></div><p class="oi-of">'+L('fasted before Lightly','在轻伴之前已断食')+'</p>'+
-    '<div class="oi-bars'+(got?' got':'')+'" aria-hidden="true" style="--n:'+bars.length+'">'+bars.map(function(x,i){ return '<span><i style="--h:'+(got&&x.h?Math.max(.04,x.h/mx):0).toFixed(3)+';--d:'+(i*45)+'ms"></i><small>'+x.l+'</small></span>'; }).join('')+'</div></div><div class="grow"></div>';
+    '<div class="oi-bars'+(got?' got':'')+'" aria-hidden="true" style="--n:'+bars.length+'">'+bars.map(function(x,i){ return '<i style="--h:'+(got&&x.h?Math.max(.04,x.h/mx):0).toFixed(3)+';--d:'+(i*45)+'ms"></i>'; }).join('')+'</div><div class="oi-ends" aria-hidden="true"><span>'+bars[0].l+'</span><span>'+bars[bars.length-1].l+'</span></div></div><div class="grow"></div>';
   return h; }
 function obImpOn(){ return obOn()&&obFlow()[ob.step]==='import'; }
 function obImpCta(){

@@ -26,10 +26,16 @@ const srv=http.createServer((q,r)=>{let f=path.join(root,decodeURIComponent(q.ur
   assert(!(await q.$('#sheet.open')),'no preview or result sheet in setup');
   assert.match(await q.textContent(st+'h1'),/Your fasts came with you/);assert.match(await q.textContent(st+'.lede'),/^30 fasts, back to /);
   assert.strictEqual((await q.textContent(st+'#oiN')).trim(),'480','16 h x 30');
-  const hs=await q.$$eval(st+'.oi-bars i',l=>l.map(i=>+getComputedStyle(i).getPropertyValue('--h')));assert(hs.some(h=>h>0),'bars rose');
+  const hs=await q.$$eval(st+'.oi-bars i',l=>l.map(i=>+getComputedStyle(i).getPropertyValue('--h')));assert.strictEqual(hs.length,12);assert(hs.every(h=>h>0),'every bar has fasts: the row runs from the first fast to the last');
+  const lb=await q.$$eval(st+'.oi-ends span',l=>l.map(e=>e.textContent));assert.strictEqual(lb.length,2);assert.match(lb[0],/^[A-Z][a-z]{2} ’\d\d$/,'the start month: '+lb);assert.match(lb[1],/^[A-Z][a-z]{2} ’\d\d$/);
   assert(!(await q.$(st+'label[for=obImpFile]')),'Choose a file is gone');await walk.nx(q);assert.strictEqual(await key(q),'safety','Continue moves on');
   const S=await q.evaluate(()=>window.__lightly.state);assert.strictEqual(S.fasts.length,30);assert.strictEqual(S.impTip,'off','the Days line never shows after an import');
   ok('a file comes straight in and fills the step');await q.context().close();}
+ // 3b. a long history that started 16 months ago still fills the row; a short one shows one bar per fast
+ for(const [n,gap,bars] of [[60,8,12],[4,1,4]]){const q=await open();await walk.toPlan(q,{fasted:'before'});await walk.nx(q);let c='start,end\n';for(let i=1;i<=n;i++){const e=day0.getTime()-i*gap*D;c+=new Date(e-16*H).toISOString()+','+new Date(e).toISOString()+'\n';}
+  await q.setInputFiles('#obImpFile',{name:'f.csv',mimeType:'text/csv',buffer:Buffer.from(c)});await q.waitForTimeout(2000);
+  const hs=await q.$$eval('#ob .ob-step.on .oi-bars i',l=>l.map(i=>+getComputedStyle(i).getPropertyValue('--h')));assert.strictEqual(hs.length,bars);assert(hs.every(h=>h>0),n+' fasts: every bar filled '+hs);await q.context().close();}
+ ok('a long history fills all 12 bars; 4 fasts show 4 bars');
  // 4. a Zero zip with a password: the password sheet, then the fasts come straight in
  {const q=await open();await walk.toPlan(q,{fasted:'before'});await walk.nx(q);await q.setInputFiles('#obImpFile',{name:'zero.zip',mimeType:'application/zip',buffer:fs.readFileSync(path.join(__dirname,'fixtures','zero-zipcrypto.zip'))});await q.waitForSelector('#zipPw');
   await q.fill('#zipPw','lightly-test');await q.press('#zipPw','Enter');await q.waitForTimeout(2200);assert(!(await q.$('#sheet.open')),'the sheet goes');assert.match(await q.textContent('#ob .ob-step.on h1'),/Your fasts came with you/);assert((await q.evaluate(()=>window.__lightly.state.fasts.length))>0);ok('a Zero zip with a password comes straight in');await q.context().close();}
