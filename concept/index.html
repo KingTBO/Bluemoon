@@ -421,7 +421,7 @@ html:lang(zh-Hans) .ob-step h4{letter-spacing:0}
 .ob-opt .wi svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 .wi.w-ramadan{background:rgba(88,86,214,.14);color:#3F3DB8}.wi.w-lose{background:rgba(52,199,89,.16);color:#1E8E3E}.wi.w-balance{background:rgba(255,45,85,.13);color:#D70F45}.wi.w-snack{background:rgba(255,149,0,.16);color:#B35C00}
 .ob-step .obfseg{margin:0 0 14px}
-/* setup, "Lightly follows your sky": the phone is the sky, the sun walks the Today arc to your sunset and becomes the moon. Once, then it rests */
+/* setup, "Lightly moves with your real sky": the phone is the sky, the sun walks the Today arc to your sunset and becomes the moon. Once, then it rests */
 .obph.skst{background:var(--sk-day-c);color:var(--fi-label);--label:var(--fi-label);--label-2:var(--fi-label-2);--label-3:var(--fi-label-3);--blue:var(--fi-link)}
 .obph.skst::before,.obph.skst::after{content:"";position:absolute;inset:0;pointer-events:none}.obph.skst::before{background:var(--sk-day)}.obph.skst::after{background:var(--sk-sunset);opacity:0;animation:cSky 1.9s .35s cubic-bezier(.45,0,.25,1) forwards}
 .obph.skst .ob-cta:not(.quiet){background:var(--fi-btn);color:var(--fi-btn-on)}
@@ -1496,7 +1496,7 @@ html:lang(zh-Hans) .fr-hero h3{letter-spacing:0;max-width:none}
     <div class="sec-head"><h2 class="h2" id="nw-h" data-zh="最近新增">New in the app</h2>
       <p data-zh="这些都已经在网页版里能用。点下面的按钮，就能在上面的手机里试一试。">All of this already works in the web app. Use the buttons to try it in the phone above.</p></div>
     <div class="kind">
-      <div><b data-zh="带上你的历史记录">Bring your history with you</b><p data-zh="从 Zero 或其他应用导出数据，选择 zip 或文件，先预览再导入，重复的记录会自动跳过。文件只在手机上读取。以前断食过的人，入门时选完计划会问一次；之后在“我的”和“记录”里也能导入。">Export from Zero or another app, choose the zip or file, preview it, then import. Duplicates are skipped, and the file never leaves your phone. Setup asks once, right after the plan, if you fasted before; Me and Days keep a way in for later.</p><button type="button" class="try" id="tryImp" data-zh="试试导入">Try the import</button></div>
+      <div><b data-zh="带上你的历史记录">Bring your history with you</b><p data-zh="从 Zero 或其他应用导出数据，选择 zip 或文件，先预览再导入，重复的记录会自动跳过。文件只在手机上读取。以前断食过的人，入门的最后一步会问一次；之后在“我的”和“记录”里也能导入。">Export from Zero or another app, choose the zip or file, preview it, then import. Duplicates are skipped, and the file never leaves your phone. Setup asks once, as its last question, if you fasted before; Me and Days keep a way in for later.</p><button type="button" class="try" id="tryImp" data-zh="试试导入">Try the import</button></div>
       <div><b data-zh="完成时的小庆祝">A small celebration</b><p data-zh="达成目标后按住结束，圆盘绽放成日出。不论多长都一样。">Reach your goal and hold to end: the disc blooms into sunrise. The same for every length.</p><button type="button" class="try" id="tryFin" data-zh="看看动画">Watch it</button></div>
       <div><b data-zh="滚动时让位">The tab bar steps aside</b><p data-zh="向下滚动，底部标签栏收起，整页可读；向上滚动就回来。">Scroll down and the tab bar slides away for a full page. Scroll up and it returns.</p></div>
       <div><b data-zh="计划逐步解锁">Plans open as you go</b><p data-zh="新手从 13:11 开始，完成几次后开放 16:8，之后一步步往上。">New to fasting? Start with 13:11. A few fasts later 16:8 opens, then the rest one step at a time.</p></div>
@@ -2330,13 +2330,13 @@ window.LightlySphere=(function(){
   function key36(id){ return id==='24'?'24':'36'; } /* 36L uses the '36' rule */
   var st={step:0, exp:null, why:[], whyLast:null, customH:16, planAuto:true, safety:[], plan:null, city:'shanghai', start:'20:30', age:30, wt:70, skip:false, bodyDone:false}, CITIES=api.cities;
   var ph=document.getElementById('obph'), stage=document.getElementById('obStage'), dots=document.getElementById('obDots'), back=document.getElementById('obBack');
-  /* the shorter setup (v0.124.0, same as the app): Welcome, What brings you to fasting?, Lightly follows your sky, Pick your plan (with New to fasting / I've fasted before),
-     the health check, Your starting point (only for Lose weight, never in Care mode), You're set */
+  /* the shorter setup (v0.124.0, same as the app): Welcome, What brings you to fasting?, Lightly moves with your real sky, Pick your plan (with New to fasting / I've fasted before),
+     the health check, Your starting point (only for Lose weight, never in Care mode), Used another fasting app? (only for I've fasted before), You're set */
   function whyOn(k){ return st.why.indexOf(k)>=0; }
   function flow(){ var f=[0,9,7,3];
-    if(st.exp==='some') f.push(10);   /* v0.127.0: bring your past fasts, only for people who fasted before */
     f.push(2);
     if(whyOn('lose')&&!risky()&&!st.skip) f.push(8);
+    if(st.exp==='some') f.push(10);   /* v0.126.0: bring your past fasts, only for people who fasted before; the last question since v0.127.0 */
     f.push(4); return f; }
   function gopts(){ var a=[['',L('Not set','不设')]],i; for(i=st.wt-1;i>=Math.ceil(st.wt*.8);i--) a.push([i,i+' kg']); return a; }
   function wopts(){ var a=[],i; for(i=30;i<=250;i++) a.push([i,i+' kg']); return a; }
@@ -2503,12 +2503,12 @@ window.LightlySphere=(function(){
     if(i===8) return '<h4>'+L('Your starting point','你的起点')+'</h4><p class="sub">'+L('Each month we check in and show your trend. Only you see it.','每月回顾一次，带你看趋势。只有你能看到。')+'</p><div class="ob-list" data-q="custom">'+
       ['age','wt','goal'].map(function(k){ return '<div class="ob-opt" style="cursor:default;display:block;padding-top:0;padding-bottom:0">'+pkField(k,{age:L('Age','年龄'),wt:L('Weight now','现在的体重'),goal:L('Goal weight','目标体重')}[k],k==='goal'?(st.goal||''):st[k],'sel',{age:aopts,wt:wopts,goal:gopts}[k]())+'</div>'; }).join('')+'</div><div class="grow"></div>'+
       '<button type="button" class="ob-cta" data-next>'+L('Continue','继续')+'</button><button type="button" class="ob-cta quiet" data-skip>'+L('Skip','跳过')+'</button>';
-    if(i===7){ var hereOn=st.loc==='here', picked=st.loc==='pick', cn=CITIES[st.city][api.lang()==='zh'?'zh':'en'], sn=(api.sunOf&&api.sunOf(st.city))||{rise:6.2,set:17.8};   /* v0.124.0: "Lightly follows your sky", the sun walks the Today arc to your sunset and turns into the moon (plays once, then rests) */
+    if(i===7){ var hereOn=st.loc==='here', picked=st.loc==='pick', cn=CITIES[st.city][api.lang()==='zh'?'zh':'en'], sn=(api.sunOf&&api.sunOf(st.city))||{rise:6.2,set:17.8};   /* v0.124.0: "Lightly moves with your real sky", the sun walks the Today arc to your sunset and turns into the moon (plays once, then rests) */
       var W=Math.max(240,Math.min(326,(stage.clientWidth||358)-32)), Hh=118, y0=Hh-28, d='M14 '+y0+' Q'+(W/2)+' 6 '+(W-14)+' '+y0;
-      return '<h4>'+L('Lightly follows your sky','轻伴跟着你的天空')+'</h4><div class="grow" style="flex:.5"></div>'+
+      return '<h4>'+L('Lightly moves with your real sky','轻伴跟着你真实的天空走')+'</h4><p class="sub sk-l">'+(whyOn('ramadan')?L('Suhoor ends at your real dawn and iftar starts at your real sunset, to the minute. For that, we need your location.','封斋在你那里真实的黎明结束，开斋在真实的日落开始，精确到分钟。所以我们需要你的位置。'):L('Your timer is a sun by day and a moon after dark, rising and setting with your own sunrise and sunset. For that, we need your location.','计时器白天是太阳，天黑后是月亮，跟着你那里真实的日出日落升起和落下。所以我们需要你的位置。'))+'</p><div class="grow" style="flex:.5"></div>'+
         '<div class="sb-hero" aria-hidden="true" style="width:'+W+'px;height:'+Hh+'px"><svg viewBox="0 0 '+W+' '+Hh+'" width="'+W+'" height="'+Hh+'"><line class="hz" x1="0" x2="'+W+'" y1="'+y0+'" y2="'+y0+'"/><path class="ln" d="'+d+'"/><path class="dn" d="'+d+'" pathLength="1"/><line class="tk" x1="'+(W-14)+'" x2="'+(W-14)+'" y1="'+(y0-14)+'" y2="'+(y0+10)+'"/></svg><i class="sb-m" style="offset-path:path(\''+d+'\')"><b class="sun"></b><b class="moon"></b></i></div>'+
         '<div class="sb-ends"><div><span>'+(hereOn?L('Your sunrise','你的日出'):L('Sunrise','日出'))+'</span><b>'+fmtClock(sn.rise)+'</b></div><div class="r"><span>'+(hereOn?L('Your sunset','你的日落'):picked?L('Sunset in '+cn,cn+'日落'):L('Sunset','日落'))+'</span><b>'+fmtClock(sn.set)+'</b></div></div>'+
-        '<p class="sub sk-l">'+L('The sun turns into the moon at your own sunset.','太阳在你那里日落时变成月亮。')+L(' ','')+(whyOn('ramadan')?L('Ramadan times follow it to the minute.','斋月时间也跟着它，精确到分钟。'):L('Your fasts follow it too.','你的断食也跟着它。'))+'</p><div class="grow"></div>'+
+        '<div class="grow"></div>'+
         sayHtml(hereOn?L('Matched to where you are.','已对上你所在的地方。'):picked?L('Matched to '+cn+'.','已对上'+cn+'。'):'')+
         (hereOn||picked?'<button type="button" class="ob-cta" data-next>'+L('Continue','继续')+'</button>':'<button type="button" class="ob-cta" data-loc="here">'+L('Use my location','使用我的位置')+'</button><button type="button" class="ob-cta quiet" data-next>'+L('Not now','暂时不用')+'</button>')+
         '<p class="sk-p">'+L('Only your city is used, and it stays on this phone.','只用到城市，而且只留在这台手机上。')+'</p>'; }

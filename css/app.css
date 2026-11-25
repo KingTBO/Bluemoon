@@ -1321,7 +1321,7 @@ html:lang(zh-Hans) .fr-h{letter-spacing:0}
 :root[data-theme="dark"] .mi.green{background:rgba(48,209,88,.2);color:#30D158}:root[data-theme="dark"] .mi.pink{background:rgba(255,55,95,.2);color:#FF6482}:root[data-theme="dark"] .mi.orange{background:rgba(255,159,10,.2);color:#FFB340}:root[data-theme="dark"] .mi.blue{background:rgba(10,132,255,.22);color:#5AB0FF}
 .ob-step .obfseg{margin:14px 0 14px}
 .row.obsky>span:not(.v):not(.mi){display:flex;flex-direction:column}.row.obsky small{font-size:.8125rem;color:var(--label-2);margin-top:2px}
-/* setup, location step "Lightly follows your sky": the screen is the sky, and the sun walks the Today arc to your sunset and turns into the moon.
+/* setup, location step "Lightly moves with your real sky": the screen is the sky, and the sun walks the Today arc to your sunset and turns into the moon.
    It plays once on arrival (about 2.6 s) and then rests; Reduce Motion, and a location already allowed, show the resting frame */
 .ob-step.skyst{isolation:isolate;background:var(--sk-day-c);color:var(--fi-label);--label:var(--fi-label);--label-2:var(--fi-label-2);--label-3:var(--fi-label-3);--link:var(--fi-link)}
 .ob-step.skyst .sk-l{margin-top:8px}
