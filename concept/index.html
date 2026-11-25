@@ -1496,7 +1496,7 @@ html:lang(zh-Hans) .fr-hero h3{letter-spacing:0;max-width:none}
     <div class="sec-head"><h2 class="h2" id="nw-h" data-zh="最近新增">New in the app</h2>
       <p data-zh="这些都已经在网页版里能用。点下面的按钮，就能在上面的手机里试一试。">All of this already works in the web app. Use the buttons to try it in the phone above.</p></div>
     <div class="kind">
-      <div><b data-zh="带上你的历史记录">Bring your history with you</b><p data-zh="从 Zero 或其他应用导出数据，选择 zip 或文件，先预览再导入，重复的记录会自动跳过。文件只在手机上读取。以前断食过的人，入门时选完计划会问一次；之后在“我的”和“记录”里也能导入。">Export from Zero or another app, choose the zip or file, preview it, then import. Duplicates are skipped, and the file never leaves your phone. Setup asks once, right after the plan, if you fasted before; Me and Days keep a way in for later.</p><button type="button" class="try" id="tryImp" data-zh="试试导入">Try the import</button></div>
+      <div><b data-zh="带上你的历史记录">Bring your history with you</b><p data-zh="从 Zero 或其他应用导出数据，选择 zip 或文件，先预览再导入，重复的记录会自动跳过。文件只在手机上读取。以前断食过的人，入门的最后一步会问一次；之后在“我的”和“记录”里也能导入。">Export from Zero or another app, choose the zip or file, preview it, then import. Duplicates are skipped, and the file never leaves your phone. Setup asks once, as its last question, if you fasted before; Me and Days keep a way in for later.</p><button type="button" class="try" id="tryImp" data-zh="试试导入">Try the import</button></div>
       <div><b data-zh="完成时的小庆祝">A small celebration</b><p data-zh="达成目标后按住结束，圆盘绽放成日出。不论多长都一样。">Reach your goal and hold to end: the disc blooms into sunrise. The same for every length.</p><button type="button" class="try" id="tryFin" data-zh="看看动画">Watch it</button></div>
       <div><b data-zh="滚动时让位">The tab bar steps aside</b><p data-zh="向下滚动，底部标签栏收起，整页可读；向上滚动就回来。">Scroll down and the tab bar slides away for a full page. Scroll up and it returns.</p></div>
       <div><b data-zh="计划逐步解锁">Plans open as you go</b><p data-zh="新手从 13:11 开始，完成几次后开放 16:8，之后一步步往上。">New to fasting? Start with 13:11. A few fasts later 16:8 opens, then the rest one step at a time.</p></div>
@@ -2331,12 +2331,12 @@ window.LightlySphere=(function(){
   var st={step:0, exp:null, why:[], whyLast:null, customH:16, planAuto:true, safety:[], plan:null, city:'shanghai', start:'20:30', age:30, wt:70, skip:false, bodyDone:false}, CITIES=api.cities;
   var ph=document.getElementById('obph'), stage=document.getElementById('obStage'), dots=document.getElementById('obDots'), back=document.getElementById('obBack');
   /* the shorter setup (v0.124.0, same as the app): Welcome, What brings you to fasting?, Lightly moves with your real sky, Pick your plan (with New to fasting / I've fasted before),
-     the health check, Your starting point (only for Lose weight, never in Care mode), You're set */
+     the health check, Your starting point (only for Lose weight, never in Care mode), Used another fasting app? (only for I've fasted before), You're set */
   function whyOn(k){ return st.why.indexOf(k)>=0; }
   function flow(){ var f=[0,9,7,3];
-    if(st.exp==='some') f.push(10);   /* v0.127.0: bring your past fasts, only for people who fasted before */
     f.push(2);
     if(whyOn('lose')&&!risky()&&!st.skip) f.push(8);
+    if(st.exp==='some') f.push(10);   /* v0.126.0: bring your past fasts, only for people who fasted before; the last question since v0.127.0 */
     f.push(4); return f; }
   function gopts(){ var a=[['',L('Not set','不设')]],i; for(i=st.wt-1;i>=Math.ceil(st.wt*.8);i--) a.push([i,i+' kg']); return a; }
   function wopts(){ var a=[],i; for(i=30;i<=250;i++) a.push([i,i+' kg']); return a; }

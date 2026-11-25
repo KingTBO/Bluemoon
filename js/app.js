@@ -2076,9 +2076,9 @@ function obRisky(){ return !!(ob.safe.length&&ob.safe.indexOf('none')<0); }
 /* setup (v0.124.0, Tengbo 2026-11-22): welcome, why you fast, your sky (location), plan (with "New to fasting / I've fasted before"), safety, then your starting point only for "Lose weight", then the summary.
    Safety comes last before the summary; a flag then lowers the plan to 13:11. Importing past fasts lives in Me and on the first Days card; the goal reminder is asked at the first Start. */
 function obFlow(){ var f=['welcome','why','sky','plan'];
-  if(ob.fasted==='before') f.push('import');   /* only for people who fasted before: bring the past fasts from another app (Tengbo 2026-11-22). Days keeps a way in for later */
   f.push('safety');
   if(obWhy('lose')&&!obRisky()&&!ob.skip) f.push('body');   /* no weight questions in Care mode */
+  if(ob.fasted==='before') f.push('import');   /* only for people who fasted before: bring the past fasts from another app (Tengbo 2026-11-22). The last question, so tired people can skip it (Tengbo's team, 2026-11-25). Days keeps a way in for later */
   f.push('summary'); return f; }
 /* optional weight (before the summary): about you, kept for the monthly check-in */
 function obUnit0(){ return S.lang==='zh'?'jin':((navigator.language||'').indexOf('en-US')===0?'lb':'kg'); }
