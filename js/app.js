@@ -1444,7 +1444,7 @@ function pkField(id,label,val,kind,opts,unit){
       cols+=pkCol('d',L('Day','日期'),days,Math.round((pkDayStart(+val)-first)/D),2.6); }
     cols+=pkCol('h',L('Hour','小时'),hrs,hh,1,true)+pkCol('m',L('Minute','分钟'),mins,mm,1,true);
   }
-  return '<div class="pk" id="'+id+'" data-kind="'+kind+'" data-val="'+esc(String(val))+'"'+(kind==='dt'?' data-d0="'+Math.min(pkDayStart(+val),pkDayStart(Date.now()-365*D))+'"':'')+(kind==='sel'?' data-opts="'+esc(JSON.stringify(opts.map(function(o){return o[0];})))+'" data-labels="'+esc(JSON.stringify(opts.map(function(o){return o[1];})))+'"':'')+'>'+
+  return '<div class="pk" id="'+id+'" data-kind="'+kind+'" data-val="'+esc(String(val))+'"'+(kind==='dt'?' data-d0="'+Math.min(pkDayStart(+val),pkDayStart(Date.now()-365*D))+'" data-max="now"':'')+(kind==='sel'?' data-opts="'+esc(JSON.stringify(opts.map(function(o){return o[0];})))+'" data-labels="'+esc(JSON.stringify(opts.map(function(o){return o[1];})))+'"':'')+'>'+
     '<button type="button" class="row pk-row" data-act="pktog" data-id="'+id+'" aria-expanded="false" aria-controls="'+id+'-w"><span>'+label+'</span><span class="pk-v">'+esc(kind==='sel'?(opts.filter(function(o){return o[0]===val;})[0]||opts[0])[1]:pkText(kind,val))+'</span></button>'+
     '<div class="pk-w'+(unit?' pk-un':'')+'" id="'+id+'-w" role="group" aria-label="'+esc(label)+'"><i class="pk-band" aria-hidden="true"></i>'+cols+(unit?'<span class="pk-u" aria-hidden="true">'+unit+'</span>':'')+'</div></div>';
 }
@@ -1460,6 +1460,20 @@ function pkRead(pk){
   var hh=c('h'), mm=c('m');
   if(kind==='t') return pkPad(hh)+':'+pkPad(mm);
   var d=new Date(+pk.dataset.d0); d.setDate(d.getDate()+c('d')); d.setHours(hh,mm,0,0); return String(d.getTime()); }
+/* a date-and-time wheel never offers a moment after now (Tengbo 2026-11-26): every one of them sets when something already happened
+   (a fast's start, a past fast's start or end). Like an iPhone date picker with a latest date, the later hours and minutes of today are greyed,
+   and a wheel that comes to rest on one glides back to now. Nothing pops up and nothing is scheduled for later. */
+function pkNow(pk){ var now=Date.now(), t=new Date(now); return {day:Math.round((pkDayStart(now)-(+pk.dataset.d0))/D),h:t.getHours(),m:t.getMinutes()}; }
+function pkMark(col,lim){ if(!col||col._lim===lim) return; col._lim=lim; var n=+col.dataset.loop||col.children.length, i, el, off;
+  for(i=0;i<col.children.length;i++){ el=col.children[i]; off=i%n>lim; if(el.classList.contains('off')!==off){ el.classList.toggle('off',off); if(off) el.setAttribute('aria-disabled','true'); else el.removeAttribute('aria-disabled'); } } }
+function pkLimit(pk){ if(!pk||pk.dataset.max!=='now') return; var n=pkNow(pk), c=function(k){ return pk.querySelector('[data-c="'+k+'"]'); },
+    dc=c('d'), hc=c('h'), today=+dc.dataset.sel>=n.day;
+  pkMark(dc,n.day); pkMark(hc,today?n.h:23); pkMark(c('m'),today&&+hc.dataset.sel>=n.h?n.m:59); }
+/* once every column of the wheel has stopped: a moment after now goes back to now */
+function pkRest(col){ var pk=col.closest&&col.closest('.pk'); if(!pk||pk.dataset.max!=='now') return;
+  var cols=pk.querySelectorAll('.pk-c'), i; for(i=0;i<cols.length;i++) if(cols[i]._ra||cols[i]._pid!=null) return;
+  if(+pkRead(pk)<=Date.now()){ pkLimit(pk); return; }
+  var n=pkNow(pk); [['d',n.day],['h',n.h],['m',n.m]].forEach(function(x){ var k=pk.querySelector('[data-c="'+x[0]+'"]'); if(k&&+k.dataset.sel!==x[1]) pkRun(k,(pkBase(k)+x[1])*PKH,190); }); }
 /* --- the physics --- */
 function pkBase(col){ var n=+col.dataset.loop; return n?n*PK_MID:0; }
 function pkMaxY(col){ return (col.children.length-1)*PKH; }
@@ -1471,10 +1485,10 @@ function pkCenter(col){ var n=+col.dataset.loop; if(!n) return; var y=col.scroll
 function pkRun(col,tgt,tau){
   pkStop(col); tgt=pkClamp(Math.round(tgt/PKH)*PKH,0,pkMaxY(col));
   var y0=col.scrollTop, d=tgt-y0;
-  if(reduce||Math.abs(d)<.5){ pkPut(col,tgt); pkCenter(col); return; }
+  if(reduce||Math.abs(d)<.5){ pkPut(col,tgt); pkCenter(col); pkTune(col); pkRest(col); return; }
   var t0=performance.now(); col._tgt=tgt;
   function step(now){ var rem=d*Math.exp(-(now-t0)/tau);
-    if(Math.abs(rem)<1){ col._ra=0; col._tgt=null; pkPut(col,tgt); pkCenter(col); return; }
+    if(Math.abs(rem)<1){ col._ra=0; col._tgt=null; pkPut(col,tgt); pkCenter(col); pkTune(col); pkRest(col); return; }
     pkPut(col,tgt-rem); col._ra=requestAnimationFrame(step); }
   col._ra=requestAnimationFrame(step); }
 /* let go at speed v (px per ms): coast for as long as the speed lasts, and end exactly on a row (no second "settle" step) */
@@ -1482,7 +1496,7 @@ function pkFling(col,v){
   var y=col.scrollTop, tgt=reduce?y:y+v*PK_TAU; tgt=pkClamp(Math.round(tgt/PKH)*PKH,0,pkMaxY(col));
   var d=tgt-y, tau=(d*v>0)?pkClamp(d/v,110,PK_TAU*1.6):190;
   pkRun(col,tgt,tau); }
-function pkSet(col,i,smooth){ i=pkClamp(i,0,col.children.length-1); if(smooth&&!reduce) pkRun(col,i*PKH,150); else{ pkStop(col); pkPut(col,i*PKH); } }
+function pkSet(col,i,smooth){ i=pkClamp(i,0,col.children.length-1); if(smooth&&!reduce) pkRun(col,i*PKH,150); else{ pkStop(col); pkPut(col,i*PKH); if(smooth){ pkTune(col); pkRest(col); } } }
 /* the drum: rows within three of the centre fade, shrink and tilt away from it; the rest rest at the CSS values */
 function pkDrum(col){
   var c=col.scrollTop/PKH, n=col.children.length, lo=Math.max(0,Math.floor(c)-3), hi=Math.min(n-1,Math.ceil(c)+3), i, o, a, el, prev=col._lit||[];
@@ -1501,7 +1515,7 @@ function pkTune(col){
   col.dataset.sel=s; var t=performance.now(); if(t-pkTick>38){ pkTick=t; fx('select'); }
   var v=pkRead(pk); pk.dataset.val=v; var kind=pk.dataset.kind;
   pk.querySelector('.pk-v').textContent=kind==='sel'?JSON.parse(pk.dataset.labels)[col.dataset.sel]:pkText(kind,v);
-  pkChange(pk.id,v); }
+  pkLimit(pk); pkChange(pk.id,v); }
 function pkChange(id,v){
   if(id==='fsS'||id==='fsE'){ var t=$('fsT'); if(t) t.textContent=spanTxt(+pkVal('fsS'),+pkVal('fsE')); }
   else if(id==='cH'){ clearTimeout(pkTimer); pkTimer=setTimeout(function(){ customSet(+v); },300); }
@@ -1543,6 +1557,7 @@ function pkToggle(id){
   Array.prototype.forEach.call(pk.parentNode.querySelectorAll('.pk.open'),function(o){ if(o!==pk){ o.classList.remove('open'); o.querySelector('.pk-row').setAttribute('aria-expanded','false'); } });
   pk.classList.toggle('open',open); pk.querySelector('.pk-row').setAttribute('aria-expanded',String(open));
   if(!open) return; loadTick(actx());   /* a real tap: lets the wheel's tick sound start on iPhone */
+  pkLimit(pk);
   Array.prototype.forEach.call(pk.querySelectorAll('.pk-c'),function(c){
     pkSet(c,pkBase(c)+(+c.dataset.sel),false); pkDrum(c);
     if(c._on) return; c._on=true; pkBind(c); });
@@ -1559,8 +1574,8 @@ function fastSheet(f,addKey){
 function fastSave(id){
   var s=+pkVal('fsS'), e=+pkVal('fsE'), g=Math.round(+pkVal('fsG')), now=Date.now();
   if(!isFinite(s)||!isFinite(e)) return toast(L('Pick a start and an end.','请选择开始和结束时间。'));
+  s=Math.min(s,now); e=Math.min(e,now);   /* the wheels never offer a later time; a save tapped mid-glide keeps now */
   if(e<=s) return toast(L('The end has to be after the start.','结束时间必须晚于开始时间。'));
-  if(e>now+60000) return toast(L('The end can’t be in the future.','结束时间不能在未来。'));
   if((e-s)/H>72) return toast(L('Fasts longer than 72 hours aren’t supported.','不支持超过 72 小时的断食。'));
   if(!(g>=1&&g<=36)) return toast(L('Goal must be between 1 and 36 hours.','目标需在 1 到 36 小时之间。'));
   var clash=S.fasts.some(function(f){ return f.id!==id&&s<f.end&&e>f.start; })||(S.cur&&e>S.cur.start);
@@ -2661,7 +2676,7 @@ function startEdit(){
   var cur=S.cur, now=Date.now();
   openSheet('<h3>'+L('When did you start?','你是什么时候开始的？')+'</h3><p class="lede">'+L('Forgot to press start? Set the real time.','忘了按开始？在这里改成真实时间。')+'</p><div class="group">'+pkField('stS',L('Started','开始'),cur.start,'dt')+'</div><div class="btns"><button class="btn" data-act="stsave">'+L('Save','保存')+'</button><button class="btn sec" data-act="close">'+L('Cancel','取消')+'</button></div>');
 }
-A.stsave=function(){ var s=+pkVal('stS'), now=Date.now(); if(!isFinite(s)||s>now) return toast(L('The start can’t be in the future.','开始时间不能在未来。')); if(now-s>72*H) return toast(L('That’s more than 72 hours ago.','这超过了 72 小时。'));
+A.stsave=function(){ var s=+pkVal('stS'), now=Date.now(); if(!isFinite(s)) return; s=Math.min(s,now);   /* the wheel never offers a later time (v0.128.0) */ if(now-s>72*H) return toast(L('That’s more than 72 hours ago.','这超过了 72 小时。'));
   var clash=S.fasts.some(function(f){ return s<f.end&&now>f.start; }); if(clash) return toast(L('That overlaps another fast.','和另一次断食时间重叠了。'));
   S.cur.start=s; S.cur.reached=(now-s)/H>=S.cur.goalH; save(); closeSheet(); cache={}; shownP=-1; updateToday(); scheduleGoal(); };
 /* the endA label doubles as a button */

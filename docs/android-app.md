@@ -18,7 +18,7 @@ The creative team is finishing the UI, colours and branding, and the name may ch
 
 ## Order of work (my estimate, about 4 to 6 months in total)
 
-1. **Foundation** (v0.128.0): the Flutter project, brand and tokens in one place, the everyday rules ported with parity tests, vibration in silent mode, a plain Today to try on a phone, an automatic test build.
+1. **Foundation** (v0.129.0): the Flutter project, brand and tokens in one place, the everyday rules ported with parity tests, vibration in silent mode, a plain Today to try on a phone, an automatic test build.
 2. **Sky and calendar rules:** sun times, the sky by hour, moon phase, Ramadan dates and day, prayer times, Qibla.
 3. **Storage and import:** a proper on-phone database, moving fasts from the web app (backup file), import from Zero and others.
 4. **Notifications:** goal reached, reminders, suhoor and prayer reminders, all scheduled on the phone (no server), and the ongoing "fasting" notification.
