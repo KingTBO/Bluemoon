@@ -1,0 +1,110 @@
+// The Flutter rules must give the same answers as the web app's rules (js/core.js).
+// The situations and answers come from tool/goldens.js; run in the same time zone: TZ=Europe/Oslo flutter test
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:fasting_app/core/core.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+/// Deep equality where numbers only need to match to 1e-9 (JavaScript has one number type, Dart two).
+void same(dynamic got, dynamic want, String where) {
+  if (want is num && got is num) {
+    if (want.isNaN && got.isNaN) return;
+    expect((got - want).abs() <= 1e-9 * (1 + want.abs()), isTrue, reason: '$where: got $got, want $want');
+  } else if (want is Map) {
+    expect(got, isA<Map>(), reason: '$where: got $got, want $want');
+    final g = got as Map;
+    expect(g.keys.map((k) => '$k').toSet(), want.keys.map((k) => '$k').toSet(), reason: '$where: keys differ: got $got, want $want');
+    for (final k in want.keys) {
+      same(g[k] ?? g[int.tryParse('$k')], want[k], '$where.$k');
+    }
+  } else if (want is List) {
+    expect(got, isA<List>(), reason: '$where: got $got, want $want');
+    expect((got as List).length, want.length, reason: '$where: length, got $got, want $want');
+    for (var i = 0; i < want.length; i++) {
+      same(got[i], want[i], '$where[$i]');
+    }
+  } else {
+    expect(got, want, reason: where);
+  }
+}
+
+void main() {
+  final g = jsonDecode(File('test/goldens/core.json').readAsStringSync()) as Map<String, dynamic>;
+
+  test('runs in the time zone the answers were made in', () {
+    // Europe/Oslo: winter UTC+1, summer UTC+2
+    expect(DateTime(2026, 1, 15).timeZoneOffset.inHours, 1, reason: 'run with TZ=${g['tz']}');
+    expect(DateTime(2026, 7, 15).timeZoneOffset.inHours, 2, reason: 'run with TZ=${g['tz']}');
+  });
+
+  test('dates: day keys, Mondays, adding days (${(g['dates'] as List).length} moments, clock changes included)', () {
+    for (final d in g['dates'] as List) {
+      final ms = (d['ms'] as num).toInt();
+      expect(dayKey(ms), d['key'], reason: 'dayKey $ms');
+      expect(mondayOf(ms), d['monday'], reason: 'mondayOf $ms');
+      expect(addDays(d['key'] as String, d['n'] as int), d['plus'], reason: 'addDays ${d['key']} ${d['n']}');
+    }
+  });
+
+  test('plans: ids, custom hours, labels', () {
+    for (final p in g['plans'] as List) {
+      final plan = planById(p['id'] as String, p['custom'] as num?);
+      same({'id': plan.id, 'fast': plan.fast, 'eat': plan.eat, 'label': planLabel(plan)}, p['out'], 'plan ${p['id']} ${p['custom']}');
+    }
+  });
+
+  final cases = g['cases'] as List;
+  for (var i = 0; i < cases.length; i++) {
+    final c = cases[i] as Map<String, dynamic>;
+    test('situation $i', () {
+      final now = (c['now'] as num).toInt();
+      final fasts = [for (final f in c['fasts'] as List) Fast.fromJson(f as Map<String, dynamic>)];
+      final profile = Profile.fromJson(c['profile'] as Map<String, dynamic>);
+      final unlocked = {for (final e in (c['unlocked'] as Map).entries) int.parse(e.key as String): (e.value as num).toInt()};
+      final state = LongState(fasts: fasts, unwell: (c['unwell'] as num?)?.toInt(), unlocked: unlocked);
+      final flexUsed = [for (final k in c['flexUsed'] as List) k as String];
+      final offs = [for (final o in c['offs'] as List) TimeOff.fromJson(o as Map<String, dynamic>)];
+      final fi = c['flexIn'] as Map<String, dynamic>;
+      final o = c['out'] as Map<String, dynamic>;
+      final today = dayKey(now);
+      final dt = DateTime.fromMillisecondsSinceEpoch(now);
+      final y = dt.year, m = dt.month - 1, py = m > 0 ? y : y - 1, pm = m > 0 ? m - 1 : 11;
+      final ok = offKeys(offs);
+
+      same([for (final f in fasts.where((f) => f.ended)) isDone(f)], o['isDone'], 'isDone');
+      same(customMax(profile, fasts), o['customMax'], 'customMax');
+      for (final id in (o['planStatus'] as Map).keys) {
+        same(planStatus(id as String, profile, fasts).toJson(), o['planStatus'][id], 'planStatus $id');
+      }
+      same(longStatus(24, profile, state, now).toJson(), o['long24'], 'longStatus 24');
+      same(longStatus(36, profile, state, now).toJson(), o['long36'], 'longStatus 36');
+      same(streak(fasts, [...flexUsed, ...ok], now), o['streak'], 'streak');
+      same([for (var j = 0; j < 12; j++) dayStatus(addDays(today, -j), fasts, flexUsed, ok)], o['days'], 'dayStatus');
+      same(totals(fasts).toJson(), o['totals'], 'totals');
+      same(weekAvgs(fasts, y, m), o['weeks'], 'weekAvgs');
+      same(monthAvgs(fasts, y, m, 6), o['months'], 'monthAvgs');
+      same(monthRecap(fasts, py, pm, flexUsed, ok), o['recap'], 'monthRecap');
+      same(ok, o['offKeys'], 'offKeys');
+      same(offActive(offs, now)?.id, o['offActive'], 'offActive');
+      same(offs.isEmpty ? null : offDayNo(offs.first, now), o['offDayNo'], 'offDayNo');
+      final flex = flexRefill(
+        Flex(bank: (fi['bank'] as num?)?.toInt(), mon: fi['mon'] as String?, used: [for (final k in fi['used'] as List) k as String]),
+        (c['startMs'] as num?)?.toInt(),
+        now,
+      );
+      same({'bank': flex.bank, 'mon': flex.mon}, o['refill'], 'flexRefill');
+      Fast? cur;
+      for (final f in fasts) {
+        if (!f.ended) cur = f;
+      }
+      final blockFlex = Flex(bank: flex.bank, used: [for (final k in fi['used'] as List) k as String]);
+      same(
+        [for (var j = 0; j < 3; j++) flexBlock(addDays(today, -j), flex: blockFlex, fasts: fasts, off: offs, cur: cur, now: now)],
+        o['block'],
+        'flexBlock',
+      );
+      same(feelCount(fasts), o['feel'], 'feelCount');
+    });
+  }
+}

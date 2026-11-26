@@ -20,6 +20,7 @@ A real, installable web app (PWA) at the repo root, the code lives on GitHub (ht
 - `js/friends-ui.js` the Friends tab, its group screen, join flow and sheets (the fourth tab; hidden for anyone with the eating-disorder answer); `js/qr.js` a small QR encoder for the invite (tests: `node tests/qr.test.js`, decodes with jsqr when installed with `npm i --no-save jsqr`); the browser test is `tests/friends-ui.test.js`.
 - `js/import.js` imports fasts from other apps. Never put a user's export or password in the repo.
 - `js/avatars.js` the profile-picture list (placeholder sky pictures designers can swap, see the comment at its top) and the crop maths. Tested by `node tests/avatars.test.js` (add `--e2e` with Playwright for the browser flow).
+- `mobile/` the Android app (and later iPhone), a Flutter rewrite Tengbo chose on 2026-11-26; see `docs/android-app.md` and `mobile/README.md`. Its rules (`mobile/lib/core/`) are a port of `js/core.js` and must give the same answers: if you change `js/core.js`, run `TZ=Europe/Oslo node tool/goldens.js` in `mobile/`, port the change, and run `TZ=Europe/Oslo flutter test` (the Android app action fails otherwise). The name, package id, icon and colours live only in `mobile/design/`. Once the rewrite is complete, changes go to Flutter only and the web app is frozen.
 - `concept/` is the product landing page. `app/` is a redirect stub for an old URL; leave it.
 - `.agents/` and `.claude/skills/` hold Supabase helper skills; do not edit them.
 
@@ -126,7 +127,7 @@ These protect people who fast, and they are not up for trade-off:
 
 ## Do not
 
-- Add a build step, a framework or a dependency without asking.
+- Add a build step, a framework or a dependency to the web app without asking. (Flutter for `mobile/` was approved on 2026-11-26; new Flutter packages still need a reason in the pull request.)
 - Commit secrets, keys, personal data or exports.
 - Skip hooks or checks, rewrite history on `main`, or force-push.
 - Change the product name, "Lightly" in English and "轻伴" in Chinese.

@@ -1,0 +1,55 @@
+# The Flutter app (mobile/): checks its rules against the web app, then builds an Android test app you can install on a phone.
+# Runs on pull requests and pushes to main that touch mobile/ (or the web app's rules it is compared with).
+# The APK is attached to the run as "lightly-android-<version>": open the run in the Actions tab, scroll to Artifacts,
+# download it, unzip, and open the .apk on the phone. Nothing here uses a secret. Play releases are a separate, later workflow.
+name: Android app
+on:
+  pull_request:
+    paths: ['mobile/**', 'js/core.js', 'js/version.js', '.github/workflows/android.yml']
+  push:
+    branches: [main]
+    paths: ['mobile/**', 'js/core.js', 'js/version.js', '.github/workflows/android.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  test-and-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.47.9
+          channel: stable
+          cache: true
+      - name: Version
+        id: v
+        run: echo "version=$(sed -E "s/.*'([0-9.]+)'.*/\1/" ../js/version.js)" >> "$GITHUB_OUTPUT"
+      - run: flutter pub get
+      - name: The goldens still match the web app's rules (js/core.js)
+        run: |
+          TZ=Europe/Oslo node tool/goldens.js
+          git diff --exit-code -- test/goldens || { echo "::error::js/core.js changed: run 'TZ=Europe/Oslo node tool/goldens.js' in mobile/, port the change to lib/core, and commit both"; exit 1; }
+      - run: flutter analyze
+      - name: Tests (same answers as the web app, the first Today)
+        run: TZ=Europe/Oslo flutter test
+      - name: Build the test APK
+        run: flutter build apk --release
+      - name: Name the APK
+        run: cp build/app/outputs/flutter-apk/app-release.apk "../lightly-${{ steps.v.outputs.version }}-test.apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lightly-android-${{ steps.v.outputs.version }}
+          path: lightly-${{ steps.v.outputs.version }}-test.apk
+          retention-days: 30

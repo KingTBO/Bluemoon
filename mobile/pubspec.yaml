@@ -1,0 +1,23 @@
+name: fasting_app
+description: "The Lightly app for Android (and later iPhone), rewritten in Flutter. The name is not final: see design/brand.json."
+publish_to: 'none'
+# Same number as the web app (js/version.js): 0.MINOR.PATCH+build, build = MINOR*1000 + PATCH. test/version_test.dart checks it.
+version: 0.128.0+128000
+
+environment:
+  sdk: ^3.13.7
+
+dependencies:
+  flutter:
+    sdk: flutter
+  shared_preferences: 2.5.6
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+  flutter_launcher_icons: 0.14.4
+
+flutter:
+  # No Material look anywhere: the app is drawn with Apple's look (Cupertino widgets).
+  uses-material-design: false
