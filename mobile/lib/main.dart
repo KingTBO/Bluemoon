@@ -10,6 +10,15 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   // draw under the status bar and the navigation bar, so the sky reaches the edges (no navy strip at the bottom)
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+  SystemChrome.setSystemUIOverlayStyle(
+    const SystemUiOverlayStyle(
+      statusBarColor: Color(0x00000000),
+      systemNavigationBarColor: Color(0x00000000),
+      systemNavigationBarDividerColor: Color(0x00000000),
+      systemNavigationBarContrastEnforced: false,
+      systemStatusBarContrastEnforced: false,
+    ),
+  );
   final store = Store();
   await store.load();
   runApp(App(store: store));

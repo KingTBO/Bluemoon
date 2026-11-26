@@ -192,6 +192,9 @@ class _TodayState extends State<TodayScreen> with SingleTickerProviderStateMixin
         systemNavigationBarColor: Color(0x00000000),
         statusBarIconBrightness: Brightness.light,
         systemNavigationBarIconBrightness: Brightness.light,
+        // no grey veil behind the 3-button bar: the sky runs to the very bottom edge
+        systemNavigationBarContrastEnforced: false,
+        systemStatusBarContrastEnforced: false,
       ),
       child: Container(
         decoration: const BoxDecoration(
