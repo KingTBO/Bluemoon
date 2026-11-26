@@ -844,6 +844,8 @@ button.dd-e:active,.dd-row:active .dd-e{opacity:.6}
    The wheel is driven by JS (pkBind in app.js): no scroll-snap, so a flick carries on with its momentum and only lines up with a row as it comes to rest. */
 .pk-i{height:36px;display:flex;align-items:center;justify-content:center;font:400 1.1875rem var(--font);font-variant-numeric:tabular-nums;color:var(--label);opacity:.3;transform:perspective(260px) rotateX(0) scale(.86);white-space:nowrap;cursor:pointer;user-select:none;-webkit-user-select:none}
 .pk-i.sel{color:var(--label)}
+/* a time after now on a date-and-time wheel: greyed like an iPhone picker past its latest date, and the wheel glides back off it (pkLimit, pkRest) */
+.pk-i.off,.pk-i.sel.off{color:var(--label-3)}
 @media (prefers-reduced-motion:reduce){.pk-w,.pk.open .pk-w{transition:none}.pk-i{transform:none}}
 /* a wheel with a unit (the fasting goal): the numbers end just left of the middle and a fixed "hours" sits beside them on the band, like the iPhone timer */
 .pk-un .pk-i{justify-content:flex-end;padding-right:calc(50% + 16px);box-sizing:border-box}
