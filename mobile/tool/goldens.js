@@ -88,6 +88,28 @@ for (let i = 0; i < 260; i++) {
     }
   });
 }
-const out = { tz: process.env.TZ, from: 'js/core.js', dates, plans, cases };
+
+// the sun and the sky: places (listed cities, the phone's zone, a searched city, a shared location, the far north and south),
+// sunrise and sunset, moon or sun, the sky stage and the next turn at many moments
+const cityKeys = Object.keys(C.CITIES), zones = [...new Set(cityKeys.map(k => C.CITIES[k].zone))];
+const sun = [];
+for (let i = 0; i < 400; i++) {
+  const at = Date.UTC(2025, 0, 1) + Math.floor(rnd() * 4 * 365 * D);
+  const r = rnd();
+  const place = r < .3 ? { key: pick(cityKeys) } : r < .45 ? { key: 'zone' } : r < .6 ? { key: 'pick', en: 'X', zh: 'X', lat: +(rnd() * 140 - 70).toFixed(2), lon: +(rnd() * 360 - 180).toFixed(2), zone: pick(zones) }
+    : r < .75 ? { key: 'here', lat: +(rnd() * 120 - 60).toFixed(3), lon: +(rnd() * 60 - 10).toFixed(3), zone: pick(['Europe/Oslo', 'Europe/Oslo', 'Asia/Tokyo']) }
+    : r < .85 ? { key: 'pick', en: 'Far', zh: 'Far', lat: pick([69.65, 78.22, -77.85, 64.13, -54.8]), lon: pick([18.96, 15.63, 166.67, -21.9, -68.3]), zone: pick(['Europe/Oslo', 'Arctic/Longyearbyen', 'Antarctica/McMurdo', 'America/Argentina/Ushuaia']) }
+    : { key: pick(['nowhere', 'shanghai', 'auckland', 'buenosaires']) };
+  const pi = C.placeInfo(place, at), st = C.sunTimes(pi, at), fj = C.solar(pi, at, 108);
+  const hours = Array.from({ length: 8 }, () => at + Math.floor((rnd() * 48 - 24) * H)).map(t => {
+    const h = C.placeHour(pi, t), tn = C.nextTurn(h, st);
+    return { t, h, moon: C.moonAmt(h, st), sky: C.skyAt(h, st)[1], turn: [tn.k, tn.inH, tn.at] };
+  });
+  sun.push({ at, place, pi, sun: [st.rise, st.set, st.polar], fajr: [fj.rise, fj.set, fj.polar], hours });
+}
+const spots = ['Europe/Oslo', 'Asia/Calcutta', 'America/Argentina/Buenos_Aires', 'Africa/Asmera', 'Nowhere/City', '', 'UTC', 'Pacific/Auckland', 'Asia/Shanghai', 'America/Indianapolis'].map(z => ({ z, out: C.zoneSpot(z) }));
+const bodies = [];
+for (let i = 0; i < 80; i++) { const e = rnd() * 40 - 2, g = pick([13, 16, 18, 20, 23, 24, 36, 10.5]); bodies.push({ e, g, stage: C.bodyStage(e), shown: C.bodyShown(e, g), fill: C.discFill(e, g) }); }
+const out = { tz: process.env.TZ, from: 'js/core.js', dates, plans, cases, sun, spots, bodies };
 fs.writeFileSync(path.join(__dirname, '..', 'test', 'goldens', 'core.json'), JSON.stringify(out));
-console.log('wrote test/goldens/core.json:', dates.length, 'dates,', plans.length, 'plans,', cases.length, 'situations');
+console.log('wrote test/goldens/core.json:', dates.length, 'dates,', plans.length, 'plans,', cases.length, 'situations,', sun.length, 'skies');

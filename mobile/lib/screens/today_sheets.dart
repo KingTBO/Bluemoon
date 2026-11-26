@@ -1,0 +1,833 @@
+import 'dart:math' as math;
+
+import 'package:flutter/cupertino.dart';
+
+import '../core/core.dart';
+import '../native/haptics.dart';
+import '../state/store.dart';
+import '../ui/fmt.dart';
+import '../ui/icons.dart';
+import '../ui/l10n.dart';
+import '../ui/sheet.dart';
+import '../ui/theme.dart';
+import '../ui/toast.dart';
+import 'today.dart';
+
+int _now() => DateTime.now().millisecondsSinceEpoch;
+
+/// What is happening in the body (the web app's NOWTX): n = name, s = the words after "Your body now:", t = the explanation.
+const nowTx = <String, ({List<String> n, List<String> s, List<String> t})>{
+  'digest': (n: ['Digesting', '消化中'], s: ['digesting', '消化中'], t: ['Your body is still running on your last meal. Blood sugar and insulin go up, then start to come down.', '身体还在用上一餐的能量。血糖和胰岛素先升高，然后开始回落。']),
+  'settle': (n: ['Settling', '回落平稳'], s: ['settling', '回落平稳'], t: ['Digestion winds down. Blood sugar and insulin drift back to their resting levels.', '消化逐渐结束，血糖和胰岛素回到平时的水平。']),
+  'sugar': (n: ['Stored sugar', '动用储存的糖'], s: ['using stored sugar', '动用储存的糖'], t: ['With no food coming in, your liver releases the sugar it stored (glycogen) to keep your blood sugar steady.', '没有食物进来，肝脏放出储存的糖（糖原），让血糖保持平稳。']),
+  'switch': (n: ['Switching fuel', '切换燃料'], s: ['switching fuel', '切换燃料'], t: ['The liver’s store runs low, so your body turns more to fat and starts making ketones. When this happens differs: usually somewhere between 12 and 36 hours, depending on your last meal and how active you are.', '肝脏储存的糖变少，身体开始更多地用脂肪，并产生酮体。具体时间因人而异，通常在 12 到 36 小时之间，取决于上一餐和活动量。']),
+  'fat': (n: ['New fuel', '新燃料'], s: ['running on the new fuel', '用上新燃料'], t: ['Fat is now the main fuel and ketones keep rising. Hunger tends to come in waves and pass.', '脂肪成为主要燃料，酮体继续上升。饥饿感往往一阵一阵，会过去。']),
+  'long': (n: ['Long fast', '长时间断食'], s: ['a long fast', '长时间断食'], t: ['Ketones now supply more of your brain’s energy, and your body makes the sugar it still needs. Drink water, add a pinch of salt if you feel faint, and stop if you feel unwell.', '酮体为大脑提供更多能量，身体也会自己制造仍然需要的糖。多喝水，头晕时加一点点盐，不舒服就停下。']),
+};
+
+/// Swap the open sheet for another (the web app replaces the sheet's content).
+void _swap(BuildContext c, void Function() open) {
+  Navigator.of(c).pop();
+  open();
+}
+
+String _zhProgress(String l) => l
+    .replaceAllMapped(RegExp(r'(\d+) of (\d+) fasts of (\d+) h or more'), (m) => '${m[3]} 小时以上 ${m[1]}/${m[2]} 次')
+    .replaceAllMapped(RegExp(r'(\d+) of (\d+) of 18 h or more'), (m) => '18 小时以上 ${m[1]}/${m[2]} 次')
+    .replaceAllMapped(RegExp(r'week (\d+) of (\d+)'), (m) => '第 ${m[1]}/${m[2]} 周')
+    .replaceAllMapped(RegExp(r'(\d+) of (\d+) fast of 24 h'), (m) => '24 小时断食 ${m[1]}/${m[2]} 次')
+    .replaceAll('First finish a 24 h fast, ', '先完成一次 24 小时断食，')
+    .replaceAll('24 h done, ', '24 小时已完成，');
+
+// ---------- the plan sheet ----------
+bool _moreOpen = false;
+
+void planSheet(BuildContext context, Store s, TodayState today) {
+  showSheet(context, (c) => _PlanSheet(s: s, today: today));
+}
+
+class _PlanSheet extends StatefulWidget {
+  final Store s;
+  final TodayState today;
+  const _PlanSheet({required this.s, required this.today});
+  @override
+  State<_PlanSheet> createState() => _PlanSheetState();
+}
+
+class _PlanSheetState extends State<_PlanSheet> {
+  Store get s => widget.s;
+  String? _bump;
+
+  void _pick(String id) {
+    final now = _now(), p = planById(id, s.customH);
+    if (p.long) {
+      final st = s.longSt(p.fast, now);
+      if (st.st != 'ok') return;
+      if (st.exp == true) return _swap(context, () => longWarn(widget.today.context, s, widget.today, p, st));
+      return _longPick(p);
+    }
+    if (!s.planOk(id)) return;
+    final soft = s.pst(id).st == 'soft';
+    s.choosePlan(id, now);
+    setState(() => _bump = soft ? id : null);
+    Haptics.play(soft ? 'nope' : 'select');
+  }
+
+  void _longPick(Plan p) {
+    if (s.cur != null) return _swap(context, () => longSafety(widget.today.context, s, widget.today, p));
+    s.planId = p.id;
+    s.save();
+    setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final zh = Lang.of(context), cur = s.cur, sel = cur?.planId ?? s.planId, pal = Palette.of(context);
+    String l(String en, String z) => zh ? z : en;
+    final top = [for (final p in plans.where((p) => p.top)) _row(p, sel, zh)].whereType<Widget>().toList();
+    final more = [for (final p in plans.where((p) => !p.top)) _row(p, sel, zh)].whereType<Widget>().toList();
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      SheetHead(
+        l('Your plan', '你的计划'),
+        lede: cur != null ? l('Switching now keeps your start time. The disc refills to the new goal.', '现在切换会保留开始时间，圆盘按新目标重新计算。') : l('This is the plan your next fast uses. Times are if you start now.', '下一次断食会用这个计划。时间按现在开始计算。'),
+      ),
+      Group(children: top),
+      if (s.pst(sel).st == 'soft') Note(l('New to fasting? Start at 13:11 or 16:8 and step up after a few fasts.', '第一次断食？先从 13:11 或 16:8 开始，几次之后再往上加。'), size: 13),
+      Group(children: [
+        Pressable(
+          onTap: () => setState(() => _moreOpen = !_moreOpen),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 52),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Row(children: [
+                Expanded(child: Text(l('More plans', '更多计划'), style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: pal.label))),
+                AnimatedRotation(turns: _moreOpen ? .25 : 0, duration: const Duration(milliseconds: 300), child: LineIcon(LineIcon.chev, size: 14, box: 14, stroke: 2, color: pal.label3)),
+              ]),
+            ),
+          ),
+        ),
+        if (_moreOpen) ...more,
+        if (_moreOpen && s.profile.safety)
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Text(l('Long fasts aren’t offered based on your answers. If you’d like to fast longer, please talk to a doctor first.', '根据你的回答，不提供长时间断食。如果想断食更久，请先咨询医生。'), style: TextStyle(fontSize: 13, color: pal.label2)),
+          ),
+      ]),
+      Btn(l('Done', '完成'), sec: true, onTap: () => Navigator.of(context).pop()),
+    ]);
+  }
+
+  Widget? _row(Plan p, String sel, bool zh) {
+    String l(String en, String z) => zh ? z : en;
+    final pal = Palette.of(context), now = _now();
+    final pl = p.custom ? planById('custom', s.customH) : p, lab = planLabel(pl);
+    var sub = '', dis = false;
+    String? pill;
+    double? bar;
+    var dayBar = false;
+    if (p.long) {
+      final st = s.longSt(p.fast, now);
+      if (st.st == 'hidden') {
+        dis = true;
+        pill = l('Not offered', '不提供');
+      } else if (st.st == 'locked') {
+        dis = true;
+        pill = l('Locked', '未解锁');
+        sub = zh ? _zhProgress(st.label ?? '') : (st.label ?? '');
+        bar = st.pct ?? 0;
+      } else if (st.st == 'paused') {
+        dis = true;
+        pill = l('Paused', '已暂停');
+        sub = l('You said you felt unwell. Available again ', '你说过身体不适，可用时间：') + dateLbl(st.until!, zh);
+      } else if (st.st == 'wait') {
+        dis = true;
+        pill = l('Rest first', '先休息');
+        sub = st.rest36 == true ? l('Opens again ${dateLbl(st.until!, zh)}', '${dateLbl(st.until!, zh)}再开放') : l('Available again ', '可用时间：') + dateLbl(st.until!, zh);
+      } else if (st.exp == true) {
+        pill = l('Advanced', '进阶');
+        sub = p.fast == 24 ? l('Only if you have done it before. Once a week at most.', '做过再选，每周最多一次。') : l('Only if you have done it before. Twice a month at most.', '做过再选，每月最多两次。');
+        if (st.note != null) sub = l('Maybe rest a few more days first.', '也许再多休息几天。');
+      } else {
+        sub = l('Unlocked. Water and electrolytes recommended.', '已解锁。建议补充水分和电解质。');
+      }
+    } else {
+      final ps = s.pst(p.id);
+      if (ps.st == 'hidden') return null;
+      if (ps.st == 'locked') {
+        dis = true;
+        pill = l('Locked', '未解锁');
+        sub = zh ? _zhProgress(planStatusLabel(ps)) : planStatusLabel(ps);
+        bar = ps.pct ?? 0;
+      } else {
+        if (p.custom) {
+          sub = l('Choose $customMin to ${s.cMax()} hours', '$customMin 到 ${s.cMax()} 小时之间');
+        } else {
+          final end = (s.cur?.start ?? now) + p.fast * H;
+          sub = l('Fast ${p.fast} hours', '断食 ${p.fast} 小时') + (end <= now ? l(', reached', '，已达成') : l(', until ', '，到 ') + clockMs(end));
+        }
+        dayBar = true;
+        if (ps.st == 'soft') pill = l('Advanced', '进阶');
+      }
+    }
+    final selected = sel == p.id;
+    final row = Opacity(
+      opacity: dis ? .55 : 1,
+      child: Pressable(
+        onTap: dis ? () {} : () => _pick(p.id),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 64),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            child: Row(children: [
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(zh ? p.zh : p.name, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, height: 1.25, color: pal.label)),
+                  if (sub.isNotEmpty) Text(sub, style: TextStyle(fontSize: 13, height: 1.3, color: pal.label2)),
+                  if (bar != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(2),
+                        child: SizedBox(
+                          height: 4,
+                          child: Stack(children: [
+                            Positioned.fill(child: ColoredBox(color: pal.fill2)),
+                            FractionallySizedBox(widthFactor: bar.clamp(0, 1), child: ColoredBox(color: pal.tint)),
+                          ]),
+                        ),
+                      ),
+                    ),
+                  if (dayBar)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 7, bottom: 2),
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 232),
+                        child: SizedBox(
+                          height: 6,
+                          child: Row(children: [
+                            Expanded(flex: pl.fast, child: Container(decoration: BoxDecoration(color: pal.tint, borderRadius: BorderRadius.circular(3)))),
+                            const SizedBox(width: 3),
+                            Expanded(flex: math.max(pl.eat, 0), child: Container(decoration: BoxDecoration(color: pal.fill2, borderRadius: BorderRadius.circular(3)))),
+                          ]),
+                        ),
+                      ),
+                    ),
+                ]),
+              ),
+              if (pill != null)
+                Container(
+                  margin: const EdgeInsets.only(left: 12),
+                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                  decoration: BoxDecoration(color: pal.fill, borderRadius: BorderRadius.circular(999)),
+                  child: Text(pill, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: pal.label2)),
+                ),
+              ConstrainedBox(
+                constraints: const BoxConstraints(minWidth: 58),
+                child: Text(lab, textAlign: TextAlign.right, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600, color: pal.label, fontFeatures: const [FontFeature.tabularFigures()])),
+              ),
+              const SizedBox(width: 12),
+              Opacity(opacity: selected ? 1 : 0, child: LineIcon(LineIcon.check, size: 22, stroke: 2, color: pal.link)),
+            ]),
+          ),
+        ),
+      ),
+    );
+    final bumped = _bump == p.id
+        ? TweenAnimationBuilder<double>(
+            key: ValueKey('bump$p'),
+            tween: Tween(begin: 0, end: 1),
+            duration: const Duration(milliseconds: 600),
+            builder: (c, v, child) => Transform.translate(offset: Offset(math.sin(v * math.pi * 6) * 6 * (1 - v), 0), child: child),
+            child: row,
+          )
+        : row;
+    if (p.custom && sel == 'custom') {
+      return Column(children: [bumped, _CustomWheel(s: s)]);
+    }
+    return bumped;
+  }
+}
+
+/// The custom plan's wheel: 10 hours up to what this person can do now.
+class _CustomWheel extends StatelessWidget {
+  final Store s;
+  const _CustomWheel({required this.s});
+  @override
+  Widget build(BuildContext context) {
+    final max = s.cMax(), zh = Lang.of(context), pal = Palette.of(context);
+    final n = max - customMin + 1;
+    return SizedBox(
+      height: 150,
+      child: CupertinoPicker(
+        itemExtent: 34,
+        scrollController: FixedExtentScrollController(initialItem: (s.customH - customMin).clamp(0, n - 1)),
+        onSelectedItemChanged: (i) {
+          Haptics.play('select');
+          s.setCustom(customMin + i, _now());
+        },
+        children: [for (var h = customMin; h <= max; h++) Center(child: Text(zh ? '$h 小时' : '$h hours', style: TextStyle(fontSize: 20, color: pal.label)))],
+      ),
+    );
+  }
+}
+
+// ---------- 24 h and 36 h ----------
+String _longNoteTxt(LongNote? n, bool zh) {
+  if (n == null) return '';
+  String l(String en, String z) => zh ? z : en;
+  if (n.k == 'unwell') return l('You said you felt unwell recently. Wait until you feel well.', '你最近说过身体不适，等恢复了再试。');
+  if (n.k == 'gap') return l('Your last long fast ended under 3 days ago. Rest a little more.', '上一次长时间断食结束还不到 3 天，再休息一下。');
+  if (n.k == 'week') return l('You did a 24-hour fast this week. Once a week is plenty.', '你这周已做过 24 小时断食，每周一次就够了。');
+  return l('You did two 36-hour fasts in the last 30 days. Two a month is plenty.', '过去 30 天你已做过两次 36 小时断食，每月两次就够了。');
+}
+
+void longWarn(BuildContext context, Store s, TodayState today, Plan p, LongResult st) {
+  Haptics.play('warn');
+  showSheet(context, (c) {
+    final zh = Lang.of(c), pal = Palette.of(c), is24 = p.fast == 24, note = _longNoteTxt(st.note, zh);
+    String l(String en, String z) => zh ? z : en;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Center(
+        child: Container(
+          width: 56,
+          height: 56,
+          margin: const EdgeInsets.only(bottom: 12),
+          decoration: BoxDecoration(color: pal.orange, shape: BoxShape.circle),
+          child: const Center(child: Text('!', style: TextStyle(color: Color(0xFFFFFFFF), fontSize: 30, fontWeight: FontWeight.w700))),
+        ),
+      ),
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: Text(is24 ? l('Done a 24-hour fast before?', '以前做过 24 小时断食吗？') : l('Done a 36-hour fast before?', '以前做过 36 小时断食吗？'),
+            textAlign: TextAlign.center, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: pal.label)),
+      ),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
+        child: Text(l('Only if you have done it before. ', '做过再选。') + (is24 ? l('Once a week at most.', '每周最多一次。') : l('Twice a month at most.', '每月最多两次。')),
+            textAlign: TextAlign.center, style: TextStyle(fontSize: 15, color: pal.label2)),
+      ),
+      if (note.isNotEmpty) Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 16), child: Text(note, style: TextStyle(fontSize: 15, color: pal.orange))),
+      Btn(l('Yes, I have done this before', '是的，我以前做过'), onTap: () {
+        if (s.cur != null) return _swap(c, () => longSafety(today.context, s, today, p));
+        s.planId = p.id;
+        s.save();
+        _swap(c, () => planSheet(today.context, s, today));
+      }),
+      Btn(l('Not now', '以后再说'), sec: true, onTap: () => _swap(c, () => planSheet(today.context, s, today))),
+    ]);
+  });
+}
+
+void longSafety(BuildContext context, Store s, TodayState today, Plan p) {
+  showSheet(context, (c) => _LongSafety(s: s, today: today, p: p));
+}
+
+class _LongSafety extends StatefulWidget {
+  final Store s;
+  final TodayState today;
+  final Plan p;
+  const _LongSafety({required this.s, required this.today, required this.p});
+  @override
+  State<_LongSafety> createState() => _LongSafetyState();
+}
+
+class _LongSafetyState extends State<_LongSafety> {
+  final _ck = [false, false, false];
+  @override
+  Widget build(BuildContext context) {
+    final zh = Lang.of(context), pal = Palette.of(context), p = widget.p, s = widget.s;
+    String l(String en, String z) => zh ? z : en;
+    final items = [
+      l('I feel well today and have no fever or illness', '我今天感觉良好，没有发烧或生病'),
+      l('I will drink water, and add a pinch of salt or electrolytes if I feel faint', '我会多喝水，头晕时加一点点盐或电解质'),
+      l('I will stop if I feel dizzy, unwell, or unsafe', '如果头晕、不舒服或觉得不安全，我会停下'),
+    ];
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      SheetHead(l('Before a ${p.fast}-hour fast', '开始 ${p.fast} 小时断食之前'), lede: l('A short check. This takes ten seconds.', '简单确认一下，只要十秒。')),
+      Group(children: [
+        for (var i = 0; i < 3; i++)
+          Semantics(
+            checked: _ck[i],
+            child: Pressable(
+              haptic: 'light',
+              onTap: () => setState(() => _ck[i] = !_ck[i]),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                child: Row(children: [
+                  AnimatedContainer(
+                    duration: const Duration(milliseconds: 220),
+                    width: 24,
+                    height: 24,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: _ck[i] ? pal.tint : const Color(0x00000000),
+                      border: Border.all(color: _ck[i] ? pal.tint : pal.label3, width: 1.5),
+                    ),
+                    child: _ck[i] ? Center(child: LineIcon(LineIcon.check, size: 16, stroke: 2.6, color: pal.onTint)) : null,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(child: Text(items[i], style: TextStyle(fontSize: 15, color: pal.label))),
+                ]),
+              ),
+            ),
+          ),
+      ]),
+      Btn(l('Start ${p.fast}-hour fast', '开始 ${p.fast} 小时断食'), onTap: _ck.every((x) => x)
+          ? () {
+              Navigator.of(context).pop();
+              final cur = s.cur;
+              s.planId = p.id;
+              if (cur != null) {
+                cur.planId = p.id;
+                cur.goalH = p.fast.toDouble();
+                cur.reached = false;
+                s.save();
+              } else {
+                s.save();
+                widget.today.beginFast(p);
+              }
+            }
+          : null),
+      Btn(l('Not now', '以后再说'), sec: true, onTap: () => Navigator.of(context).pop()),
+    ]);
+  }
+}
+
+// ---------- moon and sun ----------
+void skySheet(BuildContext context, Store s) {
+  showSheet(context, (c) {
+    final zh = Lang.of(c), now = _now(), sk = SkyNow.of(s, now), pol = sk.sun.polar != null;
+    String l(String en, String z) => zh ? z : en;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      SheetHead(l('Moon and sun', '月亮和太阳'), lede: l('The pill counts to the next sunrise or sunset. It’s not your fast.', '胶囊里是距离下一次日出或日落的时间，不是你的断食时间。')),
+      Group(children: [
+        ValueRow(l('Sunrise', '日出'), value: pol ? '–' : clockH(sk.sun.rise)),
+        ValueRow(l('Sunset', '日落'), value: pol ? '–' : clockH(sk.sun.set)),
+      ]),
+    ]);
+  });
+}
+
+// ---------- what is happening now ----------
+void nowSheet(BuildContext context, Store s) {
+  final cur = s.cur;
+  if (cur == null || s.care) return;
+  showSheet(context, (c) => _NowSheet(s: s));
+}
+
+class _NowSheet extends StatefulWidget {
+  final Store s;
+  const _NowSheet({required this.s});
+  @override
+  State<_NowSheet> createState() => _NowSheetState();
+}
+
+class _NowSheetState extends State<_NowSheet> {
+  int? _open;
+  @override
+  Widget build(BuildContext context) {
+    final zh = Lang.of(context), pal = Palette.of(context), z = zh ? 1 : 0;
+    String l(String en, String zz) => zh ? zz : en;
+    final cur = widget.s.cur;
+    if (cur == null) return const SizedBox.shrink();
+    final elH = (_now() - cur.start) / H, now = bodyStage(elH), n = bodyShown(elH, cur.goalH), open = _open ?? now;
+    String hours(BodyStage b) => b.to == null ? l('${b.from} hours and beyond', '${b.from} 小时以上') : l('${b.from} to ${b.to} hours', '${b.from} 至 ${b.to} 小时');
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      SheetHead(l('What is happening now', '身体此刻在做什么'), lede: l('A rough guide to a fast, stage by stage. Bodies differ, so take the hours loosely.', '断食各阶段的大致情况。每个人不一样，时间仅供参考。')),
+      Group(children: [
+        for (var i = 0; i < n; i++)
+          Pressable(
+            onTap: () => setState(() => _open = open == i ? -1 : i),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Container(
+                  width: 16,
+                  height: 16,
+                  margin: const EdgeInsets.only(top: 3, right: 12),
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: i <= now ? pal.tint : null,
+                    border: Border.all(color: i <= now ? pal.tint : pal.label3, width: 1.5),
+                    boxShadow: i == now ? [BoxShadow(color: pal.tint.withValues(alpha: .28), spreadRadius: 4)] : null,
+                  ),
+                ),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(nowTx[body[i].id]!.n[z], style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: i <= now ? pal.label : pal.label2)),
+                    Text((i == now ? l('Now · ', '现在 · ') : '') + hours(body[i]), style: TextStyle(fontSize: 13, color: pal.label2)),
+                    if (open == i) Padding(padding: const EdgeInsets.only(top: 6, bottom: 4), child: Text(nowTx[body[i].id]!.t[z], style: TextStyle(fontSize: 15, height: 1.45, color: pal.label))),
+                  ]),
+                ),
+                AnimatedRotation(turns: open == i ? -.25 : .25, duration: const Duration(milliseconds: 250), child: LineIcon(LineIcon.chev, size: 12, box: 14, stroke: 2, color: pal.label3)),
+              ]),
+            ),
+          ),
+      ]),
+      Note(l('You may have read that cell clean-up (autophagy) starts at a set hour. That comes from animal studies. In people the timing has not been measured, so it is not on this list.', '你可能听说过细胞自噬会在某个小时开始。这来自动物研究，在人体中还没有测出具体时间，所以这里没有列出。'), size: 13),
+      Note(l('General information, not medical advice. Sources: Anton et al., Obesity, 2018; Cahill, Annu. Rev. Nutr., 2006; Bagherniya et al., Ageing Res. Rev., 2018.', '仅为一般知识，不是医疗建议。来源：Anton et al., Obesity, 2018；Cahill, Annu. Rev. Nutr., 2006；Bagherniya et al., Ageing Res. Rev., 2018。'), size: 13),
+    ]);
+  }
+}
+
+// ---------- cheat days and breaks ----------
+void cheatSheet(BuildContext context, Store s, TodayState today) {
+  final now = _now();
+  if (s.offNow(now) != null || s.care) return;
+  s.flexTick(now);
+  showSheet(context, (c) => _CheatSheet(s: s));
+}
+
+class _CheatSheet extends StatefulWidget {
+  final Store s;
+  const _CheatSheet({required this.s});
+  @override
+  State<_CheatSheet> createState() => _CheatSheetState();
+}
+
+class _CheatSheetState extends State<_CheatSheet> with SingleTickerProviderStateMixin {
+  late final AnimationController _hold = AnimationController(vsync: this, duration: const Duration(milliseconds: 1200))
+    ..addStatusListener((st) {
+      if (st == AnimationStatus.completed) _use();
+    });
+
+  @override
+  void dispose() {
+    _hold.dispose();
+    super.dispose();
+  }
+
+  String _block(int now) {
+    final s = widget.s, cur = s.cur;
+    return flexBlock(dayKey(now), flex: s.flex, fasts: s.fasts, off: s.off, cur: cur == null ? null : Fast(start: cur.start, goalH: cur.goalH), now: now);
+  }
+
+  void _use() {
+    final zh = Lang.of(context), now = _now(), s = widget.s;
+    Haptics.play('medium');
+    Navigator.of(context).pop();
+    if (_block(now).isNotEmpty) return Toast.show(context, zh ? '这天不能使用弹性日。' : 'A cheat day can’t be used for that day.');
+    s.useCheat(dayKey(now));
+    Toast.show(context, zh ? '已使用弹性日，连续记录保持。' : 'Cheat day used. Your streak holds.');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final zh = Lang.of(context), pal = Palette.of(context), s = widget.s, now = _now(), k = dayKey(now);
+    String l(String en, String z) => zh ? z : en;
+    final used = s.flex.used.contains(k), blk = _block(now), b = s.flex.bank ?? 0;
+    final why = switch (blk) {
+      'fasted' => l('You fasted today, so you don’t need one.', '今天你已经断食了，不需要使用。'),
+      'fasting' => l('You’re fasting now. End the fast first.', '你正在断食，先结束这次断食。'),
+      'bank' => l('None left. A new one arrives every Monday.', '已经用完。每周一会补一个。'),
+      'week' => l('Two in a week is the limit, so you still fast at least five days.', '一周最多两个，这样每周至少断食五天。'),
+      _ => '',
+    };
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      SheetHead(l('Cheat days', '弹性日'), lede: l('A calendar day off, midnight to midnight. Your streak keeps going.', '一个日历天，午夜到午夜，连续不会断。')),
+      Group(children: [
+        ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 60),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Row(children: [
+              for (var i = 0; i < 2; i++)
+                Container(
+                  width: 24,
+                  height: 24,
+                  margin: const EdgeInsets.only(right: 12),
+                  decoration: BoxDecoration(shape: BoxShape.circle, color: i < b ? pal.moon : null, border: Border.all(color: i < b ? pal.moonEdge : pal.label2, width: 1.5)),
+                ),
+              const Spacer(),
+              Text(l('$b left', '$b 个可用'), style: TextStyle(fontSize: 17, color: pal.label2)),
+            ]),
+          ),
+        ),
+      ]),
+      Note(why.isNotEmpty ? why : l('A new one arrives every Monday. You can keep two.', '每周一补充一个，最多存两个。')),
+      if (used)
+        Btn(l('Take today’s cheat day back', '收回今天的弹性日'), sec: true, onTap: () {
+          s.undoCheat(k);
+          Navigator.of(context).pop();
+        })
+      else
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+          child: Opacity(
+            opacity: blk.isNotEmpty ? .4 : 1,
+            child: GestureDetector(
+              onTapDown: blk.isNotEmpty ? null : (_) {
+                Haptics.play('light');
+                _hold.forward(from: 0);
+              },
+              onTapUp: (_) => _hold.isCompleted ? null : _hold.reverse(),
+              onTapCancel: () => _hold.isCompleted ? null : _hold.reverse(),
+              child: AnimatedBuilder(
+                animation: _hold,
+                builder: (c, _) => ClipRRect(
+                  borderRadius: BorderRadius.circular(999),
+                  child: Container(
+                    height: 52,
+                    color: pal.tint,
+                    child: Stack(children: [
+                      FractionallySizedBox(widthFactor: _hold.value, child: const ColoredBox(color: Color(0x29000000), child: SizedBox.expand())),
+                      Center(child: Text(_hold.value > 0 ? l('Keep holding…', '继续按住…') : l('Hold to use a cheat day', '按住使用弹性日'), style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: pal.onTint))),
+                    ]),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      Btn(l('Close', '关闭'), sec: true, onTap: () => Navigator.of(context).pop()),
+    ]);
+  }
+}
+
+void breakSheet(BuildContext context, Store s, TimeOff o) {
+  showSheet(context, (c) {
+    final zh = Lang.of(c);
+    String l(String en, String z) => zh ? z : en;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      SheetHead(o.kind == 'travel' ? l('Travelling', '旅行中') : l('Resting', '休养中'), lede: l('Your streak waits while you’re away. End the break when you’re ready to fast again.', '休息期间连续记录会等你。准备好再断食时结束休息。')),
+      Btn(l('End break', '结束休息'), onTap: () {
+        final now = _now();
+        s.off = [for (final x in s.off) x.id == o.id ? TimeOff(id: x.id, kind: x.kind, start: x.start, days: x.days, endedAt: now) : x];
+        s.save();
+        Navigator.of(c).pop();
+      }),
+      Btn(l('Close', '关闭'), sec: true, onTap: () => Navigator.of(c).pop()),
+    ]);
+  });
+}
+
+// ---------- times ----------
+/// A row with a label and a date-and-time value; tapping it opens the wheel underneath (the web app's pkField).
+class TimeField extends StatefulWidget {
+  final String label;
+  final int value;
+  final int min, max;
+  final ValueChanged<int> onChanged;
+  final bool startOpen;
+  const TimeField({super.key, required this.label, required this.value, required this.min, required this.max, required this.onChanged, this.startOpen = false});
+  @override
+  State<TimeField> createState() => _TimeFieldState();
+}
+
+class _TimeFieldState extends State<TimeField> {
+  late bool _open = widget.startOpen;
+  @override
+  Widget build(BuildContext context) {
+    final pal = Palette.of(context), zh = Lang.of(context);
+    final d = DateTime.fromMillisecondsSinceEpoch(widget.value), t = DateTime.now();
+    final today = DateTime(t.year, t.month, t.day), day = DateTime(d.year, d.month, d.day);
+    final diff = today.difference(day).inDays;
+    final dl = diff == 0 ? (zh ? '今天' : 'Today') : diff == 1 ? (zh ? '昨天' : 'Yesterday') : dateLbl(widget.value, zh);
+    return Column(children: [
+      Pressable(
+        onTap: () => setState(() => _open = !_open),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+            child: Row(children: [
+              Expanded(child: Text(widget.label, style: TextStyle(fontSize: 17, color: pal.label))),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                decoration: BoxDecoration(color: pal.fill, borderRadius: BorderRadius.circular(8)),
+                child: Text('$dl, ${clockMs(widget.value)}', style: TextStyle(fontSize: 17, color: _open ? pal.link : pal.label, fontFeatures: const [FontFeature.tabularFigures()])),
+              ),
+            ]),
+          ),
+        ),
+      ),
+      if (_open)
+        SizedBox(
+          height: 180,
+          child: CupertinoTheme(
+            data: CupertinoThemeData(brightness: pal.dark ? Brightness.dark : Brightness.light),
+            child: CupertinoDatePicker(
+              mode: CupertinoDatePickerMode.dateAndTime,
+              use24hFormat: true,
+              initialDateTime: DateTime.fromMillisecondsSinceEpoch(widget.value.clamp(widget.min, widget.max)),
+              minimumDate: DateTime.fromMillisecondsSinceEpoch(widget.min),
+              maximumDate: DateTime.fromMillisecondsSinceEpoch(widget.max),
+              onDateTimeChanged: (v) {
+                Haptics.play('select');
+                widget.onChanged(v.millisecondsSinceEpoch);
+              },
+            ),
+          ),
+        ),
+    ]);
+  }
+}
+
+/// "When did you start?" for the running fast. The wheel never offers a time after now (v0.128.0).
+void startEdit(BuildContext context, Store s, TodayState today) {
+  final cur = s.cur;
+  if (cur == null) return;
+  var v = cur.start;
+  showSheet(context, (c) {
+    final zh = Lang.of(c), now = _now();
+    String l(String en, String z) => zh ? z : en;
+    return StatefulBuilder(
+      builder: (c, set) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        SheetHead(l('When did you start?', '你是什么时候开始的？'), lede: l('Forgot to press start? Set the real time.', '忘了按开始？在这里改成真实时间。')),
+        Group(children: [TimeField(label: l('Started', '开始'), value: v, min: now - 72 * H, max: now, onChanged: (x) => set(() => v = x))]),
+        Btn(l('Save', '保存'), onTap: () {
+          final err = s.editStart(v, _now());
+          if (err == 'old') return Toast.show(c, l('That’s more than 72 hours ago.', '这超过了 72 小时。'));
+          if (err == 'clash') return Toast.show(c, l('That overlaps another fast.', '和另一次断食时间重叠了。'));
+          Navigator.of(c).pop();
+        }),
+        Btn(l('Cancel', '取消'), sec: true, onTap: () => Navigator.of(c).pop()),
+      ]),
+    );
+  });
+}
+
+/// Edit a saved fast's times (from the end summary, or the start time while eating). The full version comes with Days.
+void editFastSheet(BuildContext context, Store s, Fast f) {
+  var a = f.start, b = f.end ?? _now();
+  showSheet(context, (c) {
+    final zh = Lang.of(c), now = _now(), pal = Palette.of(c);
+    String l(String en, String z) => zh ? z : en;
+    return StatefulBuilder(
+      builder: (c, set) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        SheetHead(l('Edit fast', '编辑断食'), lede: l('Fix a start or end time, or add one you forgot to log.', '修改开始或结束时间，或补上忘记记录的一次。')),
+        Group(children: [
+          TimeField(label: l('Started', '开始'), value: a, min: now - 400 * D, max: now, onChanged: (x) => set(() => a = x)),
+          TimeField(label: l('Ended', '结束'), value: b, min: now - 400 * D, max: now, onChanged: (x) => set(() => b = x)),
+          ValueRow(l('Total', '总时长'), value: b > a ? durTxt((b - a) / H, zh) : '–'),
+        ]),
+        Btn(l('Save', '保存'), onTap: () {
+          final err = s.editFast(f.id ?? '', a, b, _now());
+          if (err == 'order') return Toast.show(c, l('The end has to be after the start.', '结束时间要晚于开始时间。'));
+          if (err == 'long') return Toast.show(c, l('That’s more than 72 hours.', '这超过了 72 小时。'));
+          if (err == 'clash') return Toast.show(c, l('That overlaps another fast.', '和另一次断食时间重叠了。'));
+          Navigator.of(c).pop();
+        }),
+        Group(margin: const EdgeInsets.fromLTRB(16, 6, 16, 16), children: [
+          Pressable(
+            onTap: () {
+              s.fasts = s.fasts.where((x) => x.id != f.id).toList();
+              s.save();
+              Navigator.of(c).pop();
+            },
+            child: Padding(padding: const EdgeInsets.all(14), child: Text(l('Delete this fast', '删除这次断食'), style: TextStyle(fontSize: 17, color: pal.red))),
+          ),
+        ]),
+      ]),
+    );
+  });
+}
+
+// ---------- the end of a fast ----------
+void endSheet(BuildContext context, Store s, Fast f, List<String> news) {
+  showSheet(context, (c) => _EndSheet(s: s, f: f, news: news));
+}
+
+class _EndSheet extends StatefulWidget {
+  final Store s;
+  final Fast f;
+  final List<String> news;
+  const _EndSheet({required this.s, required this.f, required this.news});
+  @override
+  State<_EndSheet> createState() => _EndSheetState();
+}
+
+class _EndSheetState extends State<_EndSheet> {
+  String? feel;
+  @override
+  Widget build(BuildContext context) {
+    final zh = Lang.of(context), pal = Palette.of(context), s = widget.s, f = widget.f;
+    String l(String en, String z) => zh ? z : en;
+    final hrs = hours(f), done = isDone(f), st = s.curStreak(_now()), cm = s.care, goal = durTxt(f.goalH, zh);
+    final reduce = MediaQuery.of(context).disableAnimations;
+    Widget hoursText(double v) {
+      final m = (v * 60).round(), a = m ~/ 60, b = m % 60;
+      final big = TextStyle(fontSize: 48, fontWeight: FontWeight.w600, height: 1.05, letterSpacing: -1, color: pal.label, fontFeatures: const [FontFeature.tabularFigures()]);
+      final small = big.copyWith(fontSize: 24, color: pal.label2, letterSpacing: 0);
+      return Text.rich(TextSpan(children: [
+        TextSpan(text: '$a', style: big),
+        TextSpan(text: ' ${l('h', '小时')}', style: small),
+        if (b > 0) TextSpan(text: ' ${b.toString().padLeft(2, '0')}', style: big),
+        if (b > 0) TextSpan(text: ' ${l('m', '分')}', style: small),
+      ]));
+    }
+
+    const feels = ['easy', 'ok', 'hard'];
+    final feelLbl = [l('Easy', '轻松'), l('Okay', '还行'), l('Hard', '有点难')];
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: Text(done ? l('Fast saved', '断食已保存') : l('Ended early', '提前结束'), style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: pal.label2))),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 2, 16, 14),
+        child: TweenAnimationBuilder<double>(
+          tween: Tween(begin: reduce ? hrs : 0, end: hrs),
+          duration: const Duration(milliseconds: 700),
+          curve: Curves.easeOutCubic,
+          builder: (c, v, _) => hoursText(v),
+        ),
+      ),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+        child: Text(done ? l('Your $goal goal, reached', '你的 ${goal.replaceAll(' 小时', '小时')}目标，达成了') : l('of your $goal goal', '目标是 ${goal.replaceAll(' 小时', '小时')}'),
+            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: pal.label2)),
+      ),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+        child: Row(children: [
+          Expanded(child: _fact(pal, cm ? '${totals(s.fasts).n}' : '$st', cm ? l('Fasts', '次断食') : l('Day streak', '天连续'))),
+          const SizedBox(width: 10),
+          Expanded(child: _fact(pal, clockMs(f.end!), l('Ended', '结束时间'))),
+        ]),
+      ),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Padding(padding: const EdgeInsets.only(left: 2, bottom: 6), child: Text(l('How did it feel?', '感觉怎么样？'), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: pal.label2))),
+          Seg(
+            labels: feelLbl,
+            selected: feel == null ? null : feels.indexOf(feel!),
+            onTap: (i) {
+              Haptics.play('select');
+              setState(() => feel = feel == feels[i] ? null : feels[i]);
+              s.setFeel(f.id!, feel);
+            },
+          ),
+        ]),
+      ),
+      Note(done
+          ? l('You reached your goal. Eat gently and drink some water.', '你达成了目标。慢慢吃，先喝点水。')
+          : cm
+              ? l('That still counts as a fast. Listening to your body is the point.', '这也算一次断食。倾听身体才是重点。')
+              : l('That still counts as a fast. Listening to your body is the point, and your streak is yours to keep going.', '这也算一次断食。倾听身体才是重点，你的连续记录还可以继续。')),
+      if (widget.news.isNotEmpty)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          child: Text.rich(TextSpan(children: [
+            TextSpan(text: l('${widget.news.join(' and ')} is now open. ', '${widget.news.join('、')} 现已开放。'), style: const TextStyle(fontWeight: FontWeight.w600)),
+            TextSpan(text: l('Choose it from the plan button on Today.', '在今天页面的计划按钮里选择。')),
+          ]), style: TextStyle(fontSize: 15, height: 1.4, color: pal.label)),
+        ),
+      Btn(l('Start eating window', '开始进食窗口'), onTap: () => Navigator.of(context).pop()),
+      Btn(l('Edit times', '修改时间'), sec: true, onTap: () {
+        final ctx = Navigator.of(context).context;
+        Navigator.of(context).pop();
+        final latest = s.fasts.firstWhere((x) => x.id == f.id, orElse: () => f);
+        editFastSheet(ctx, s, latest);
+      }),
+    ]);
+  }
+
+  Widget _fact(Palette pal, String b, String sp) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(color: pal.card, borderRadius: BorderRadius.circular(14)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(b, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w600, color: pal.label, fontFeatures: const [FontFeature.tabularFigures()])),
+          Text(sp, style: TextStyle(fontSize: 13, color: pal.label2)),
+        ]),
+      );
+}

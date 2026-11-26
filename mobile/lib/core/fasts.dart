@@ -29,6 +29,10 @@ class Fast {
   };
 
   bool get ended => end != null && end != 0;
+
+  /// The same fast with some fields changed (a feel answer, edited times).
+  Fast copyWith({int? start, int? end, String? feel}) =>
+      Fast(id: id, start: start ?? this.start, end: end ?? this.end, goalH: goalH, plan: plan, feel: feel ?? this.feel);
 }
 
 /// Hours a fast lasted (NaN while it runs, as in JavaScript).

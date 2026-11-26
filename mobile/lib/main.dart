@@ -2,7 +2,8 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 
 import 'brand/brand.g.dart';
-import 'screens/today.dart';
+import 'native/device.dart';
+import 'screens/home.dart';
 import 'state/store.dart';
 import 'ui/l10n.dart';
 
@@ -19,6 +20,7 @@ Future<void> main() async {
       systemStatusBarContrastEnforced: false,
     ),
   );
+  await Device.loadZone();
   final store = Store();
   await store.load();
   runApp(App(store: store));
@@ -41,7 +43,7 @@ class App extends StatelessWidget {
             title: zh ? Brand.nameZh : Brand.nameEn,
             debugShowCheckedModeBanner: false,
             theme: const CupertinoThemeData(primaryColor: DarkColors.tint),
-            home: TodayScreen(store: store),
+            home: Home(store: store),
           ),
         );
       },

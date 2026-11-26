@@ -16,18 +16,23 @@ The creative team is finishing the UI, colours and branding, and the name may ch
 
 `mobile/lib/core/` is a port of `js/core.js`. `mobile/tool/goldens.js` runs a few hundred made-up situations (fast histories, profiles, Care mode, breaks, cheat days, clock changes) through `js/core.js` and saves the answers; `mobile/test/core_parity_test.dart` runs the same situations through the Dart port and must get exactly the same answers. The GitHub action re-creates the answers on every run, so a change to `js/core.js` that is not ported fails the check.
 
-## Order of work (my estimate, about 4 to 6 months in total)
+The sky follows the same rules too: sunrise and sunset, the sky colour by hour, how much moon or sun shows, and "Your body now" are checked against the web app in 400 made-up places (cities, time zones only, places picked on the map, polar summer and winter). The 63 cities and the time zone lists are copied out of `js/core.js` by `mobile/tool/gen_places.js`, and the action checks the copy is up to date.
 
-1. **Foundation** (v0.129.0): the Flutter project, brand and tokens in one place, the everyday rules ported with parity tests, vibration in silent mode, a plain Today to try on a phone, an automatic test build.
-2. **Sky and calendar rules:** sun times, the sky by hour, moon phase, Ramadan dates and day, prayer times, Qibla.
-3. **Storage and import:** a proper on-phone database, moving fasts from the web app (backup file), import from Zero and others.
-4. **Notifications:** goal reached, reminders, suhoor and prayer reminders, all scheduled on the phone (no server), and the ongoing "fasting" notification.
-5. **Widgets:** Android small and medium (docs/widgets.md).
-6. **Account:** email and Google sign-in (through the phone's browser), backup and sync with the same Supabase project.
-7. **Screens:** setup, Today, Days, Me, Friends, Ramadan mode, built from the creative team's final design.
-8. **Closed test on Google Play**, then the store listing.
+The moon and sun are drawn by the same shader as the web app (`js/sphere.js`), ported to `mobile/shaders/orb.frag`. The moon's surface is baked once by the web app's own shader and saved as two pictures (`mobile/assets/moon_albedo.png` and `moon_height.png`, made by `mobile/tool/bake_moon.js`), so the craters are the same. If the phone can't run the shader, a flat moon or sun is drawn instead.
 
-Steps 2 to 6 do not depend on the final design, so they come first while the team works.
+## Order of work
+
+Tengbo decided on 2026-11-26: until the creative team's final design arrives, the native app is built to look and work exactly like the web app does now, one screen at a time, and each screen ships as a test app. When the final design arrives, the screens are updated to it.
+
+1. **Foundation** (v0.129.0): the Flutter project, brand and tokens in one place, the everyday rules ported with parity tests, vibration in silent mode, an automatic test build.
+2. **Today** (v0.129.0): the real sky by your sunrise and sunset, the moon and sun shader, the timer in every state (ready, fasting, goal reached, eating window, break, cheat day), hold to end, the plan sheet with the unlock rules and 24 h / 36 h safety, editing the start, the end-of-fast sheet, the sky and "Your body now" sheets, cheat days, the glass tab bar.
+3. **Setup** (the moon story and the questions).
+4. **Days**.
+5. **Me** (the Phone check page lives there for now).
+6. **Ramadan mode** (dates, prayer times, Qibla).
+7. **Friends**.
+8. **Phone parts:** a proper on-phone database and moving fasts from the web app, notifications scheduled on the phone, widgets, email and Google sign-in with the same Supabase project.
+9. **Closed test on Google Play**, then the store listing.
 
 ## Try a test build on your phone
 
@@ -38,4 +43,4 @@ Every pull request and every change on `main` that touches `mobile/` builds an A
 3. Send the `.apk` to the phone and open it. Android asks once to allow installs from that app (Files, Chrome or Drive).
 4. A newer test build installs over the old one and keeps your fasts, because all test builds share one test key. The test app is separate from the web app and from any Play version.
 
-**Phone check** (the slider icon on Today) is for testing: every vibration, with the phone on ring, vibrate, silent and Do Not Disturb. All should buzz unless the Vibration switch is off (the phone's own "touch feedback" setting must be on).
+**Phone check** (the Me tab, for now) is for testing: every vibration, with the phone on ring, vibrate, silent and Do Not Disturb. All should buzz unless the Vibration switch is off (the phone's own "touch feedback" setting must be on).

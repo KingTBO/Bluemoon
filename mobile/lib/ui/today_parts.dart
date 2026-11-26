@@ -1,0 +1,161 @@
+import 'dart:math' as math;
+import 'dart:ui' as ui;
+
+import 'package:flutter/widgets.dart';
+
+import 'sky.dart';
+
+/// The web app's stars: 70 dots from the same seeded sequence, in a 390 x 420 box at the top of the screen,
+/// fading out below 270 px and kept off the disc.
+class StarsPainter extends CustomPainter {
+  final double opacity;
+  final Offset disc; // centre of the disc, in this painter's coordinates
+  final double discR;
+  StarsPainter(this.opacity, this.disc, this.discR);
+
+  static final List<List<double>> _stars = () {
+    var s = 7;
+    double r() {
+      s = (s * 9301 + 49297) % 233280;
+      return s / 233280;
+    }
+
+    return [
+      for (var i = 0; i < 70; i++) [(r() * 390).roundToDouble(), (r() * 400).roundToDouble(), double.parse((0.6 + r() * 1.1).toStringAsFixed(1)), double.parse((0.3 + r() * 0.6).toStringAsFixed(2))],
+    ];
+  }();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (opacity <= .01) return;
+    final k = math.min(size.width / 390, 1.0), ox = (size.width - 390 * k) / 2;
+    for (final st in _stars) {
+      final x = ox + st[0] * k, y = st[1] * k;
+      final fadeY = y <= 270 ? 1.0 : (y >= 322 ? 0.0 : 1 - (y - 270) / 52);
+      final d = (Offset(x, y) - disc).distance;
+      final hole = d < discR ? 0.0 : (d < discR + 1 ? d - discR : 1.0);
+      final a = st[3] * opacity * fadeY * hole;
+      if (a <= 0) continue;
+      canvas.drawCircle(Offset(x, y), st[2] * k, Paint()..color = Color.fromRGBO(255, 255, 255, a));
+    }
+  }
+
+  @override
+  bool shouldRepaint(StarsPainter o) => o.opacity != opacity || o.disc != disc;
+}
+
+/// The timeline under the timer: a gentle arc from start to finish (viewBox 342 x 64, M8 52 Q171 4 334 52),
+/// one dot per hour, the part done in ink, a marker for now, and the sunrise or sunset that falls inside the fast.
+class TrackPainter extends CustomPainter {
+  final SkyTheme c;
+  final int n; // dots
+  final double t; // 0..1 done
+  final bool lineOn;
+  final double? evtT; // where the sunrise or sunset falls, 0..1
+  final String evtLabel;
+  final double fontScale;
+  TrackPainter({required this.c, required this.n, required this.t, required this.lineOn, this.evtT, this.evtLabel = '', this.fontScale = 1});
+
+  static Offset pt(double t) => Offset(8 + 326 * t, 52 - 96 * t * (1 - t));
+  static final List<double> _lut = () {
+    final l = <double>[0];
+    var acc = 0.0, prev = pt(0);
+    for (var j = 1; j <= 64; j++) {
+      final q = pt(j / 64);
+      acc += (q - prev).distance;
+      l.add(acc);
+      prev = q;
+    }
+    return l;
+  }();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final k = size.width / 342;
+    canvas.scale(k);
+    final line = Path()
+      ..moveTo(8, 52)
+      ..quadraticBezierTo(171, 4, 334, 52);
+    Paint stroke(Color col, double w) => Paint()
+      ..color = col
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = w
+      ..strokeCap = StrokeCap.round;
+    canvas.drawPath(line, stroke(c.unlit, 3));
+    if (lineOn && t > 0) {
+      final m = line.computeMetrics().first;
+      canvas.drawPath(m.extractPath(0, m.length * (_len(t) / _lut.last)), stroke(c.ink, 3));
+    }
+    final done = lineOn ? (t * n + 1e-6).floor() : 0;
+    for (var i = 1; i <= n; i++) {
+      final q = pt(i / n);
+      canvas.drawCircle(q, i == n ? 4.5 : (n > 24 ? 2 : 2.6), Paint()..color = i - 1 < done ? c.ink : c.rim);
+    }
+    final et = evtT;
+    if (et != null) {
+      final q = pt(et);
+      canvas.drawLine(Offset(q.dx, q.dy - 14), Offset(q.dx, q.dy - 6), stroke(c.ink2, 1.5));
+      final tp = TextPainter(
+        text: TextSpan(text: evtLabel, style: TextStyle(fontSize: 10.5 * fontScale, fontWeight: FontWeight.w600, color: c.ink2)),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      final x = q.dx.clamp(34.0, 308.0);
+      tp.paint(canvas, Offset(x - tp.width / 2, q.dy - 18 - tp.height * .8));
+    }
+    if (lineOn) {
+      final q = pt(t);
+      canvas.drawCircle(q, 9, Paint()..color = c.ink);
+      canvas.drawCircle(q, 9, stroke(c.sky, 3));
+    }
+  }
+
+  double _len(double t) {
+    final f = t * 64, i = math.min(f.floor(), 63);
+    return _lut[i] + (_lut[i + 1] - _lut[i]) * (f - i);
+  }
+
+  @override
+  bool shouldRepaint(TrackPainter o) => o.c != c || o.n != n || o.t != t || o.lineOn != lineOn || o.evtT != evtT || o.evtLabel != evtLabel;
+}
+
+/// Frosted glass: the pills, the streak card, the tab bar and the end button (backdrop blur, like the web app).
+class Glass extends StatelessWidget {
+  final Widget child;
+  final Color color;
+  final BorderRadius radius;
+  final double blur;
+  final List<BoxShadow>? shadow;
+  final Color? edge;
+  final double saturate; // the web's backdrop-filter saturate(): 1.8 on the tab bar and the end button, 1.4 on the streak card
+  const Glass({super.key, required this.child, required this.color, required this.radius, this.blur = 20, this.shadow, this.edge, this.saturate = 1});
+
+  static ui.ImageFilter _filter(double blur, double s) {
+    final b = ui.ImageFilter.blur(sigmaX: blur / 2, sigmaY: blur / 2);
+    if (s == 1) return b;
+    final m = <double>[
+      .213 + .787 * s, .715 - .715 * s, .072 - .072 * s, 0, 0,
+      .213 - .213 * s, .715 + .285 * s, .072 - .072 * s, 0, 0,
+      .213 - .213 * s, .715 - .715 * s, .072 + .928 * s, 0, 0,
+      0, 0, 0, 1, 0,
+    ];
+    return ui.ImageFilter.compose(outer: ui.ColorFilter.matrix(m), inner: b);
+  }
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+        decoration: BoxDecoration(borderRadius: radius, boxShadow: shadow),
+        child: ClipRRect(
+          borderRadius: radius,
+          child: BackdropFilter(
+            filter: _filter(blur, saturate),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: color,
+                borderRadius: radius,
+                border: edge == null ? null : Border.all(color: edge!, width: .5),
+              ),
+              child: child,
+            ),
+          ),
+        ),
+      );
+}

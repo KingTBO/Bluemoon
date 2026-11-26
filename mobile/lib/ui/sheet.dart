@@ -1,0 +1,271 @@
+import 'dart:ui' as ui;
+
+import 'package:flutter/cupertino.dart';
+
+import '../native/haptics.dart';
+import 'icons.dart';
+import 'theme.dart';
+
+/// A sheet from the bottom, like the web app's .sheet: system background, 34 pt corners, a grab handle,
+/// a title with a close button, and a soft blurred scrim behind it.
+Future<T?> showSheet<T>(BuildContext context, WidgetBuilder builder) => showCupertinoModalPopup<T>(
+      context: context,
+      barrierColor: const Color(0x3D000000),
+      filter: ui.ImageFilter.blur(sigmaX: 4, sigmaY: 4),
+      builder: (c) => _SheetFrame(child: Builder(builder: builder)),
+    );
+
+class _SheetFrame extends StatelessWidget {
+  final Widget child;
+  const _SheetFrame({required this.child});
+  @override
+  Widget build(BuildContext context) {
+    final p = Palette.of(context), mq = MediaQuery.of(context);
+    return Padding(
+      padding: EdgeInsets.only(bottom: mq.viewInsets.bottom),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: mq.size.height * .92),
+        child: Container(
+          width: double.infinity,
+          decoration: BoxDecoration(color: p.bg, borderRadius: const BorderRadius.vertical(top: Radius.circular(34))),
+          child: DefaultTextStyle(
+            style: TextStyle(fontSize: 17, height: 1.3, color: p.label, letterSpacing: -.2),
+            child: SingleChildScrollView(
+              padding: EdgeInsets.fromLTRB(0, 8, 0, 24 + mq.padding.bottom),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 36,
+                      height: 5,
+                      margin: const EdgeInsets.only(bottom: 12),
+                      decoration: BoxDecoration(color: p.label3, borderRadius: BorderRadius.circular(3)),
+                    ),
+                  ),
+                  child,
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Title (22 pt bold) with the round close button, then the grey lede line.
+class SheetHead extends StatelessWidget {
+  final String title;
+  final String? lede;
+  final bool close;
+  const SheetHead(this.title, {super.key, this.lede, this.close = true});
+  @override
+  Widget build(BuildContext context) {
+    final p = Palette.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: 4, top: 2),
+                  child: Text(title, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, height: 1.2, color: p.label, letterSpacing: -.3)),
+                ),
+              ),
+              if (close)
+                Semantics(
+                  button: true,
+                  label: Lang2.close(context),
+                  child: GestureDetector(
+                    onTap: () => Navigator.of(context).pop(),
+                    child: Container(
+                      width: 30,
+                      height: 30,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(color: p.fill, shape: BoxShape.circle),
+                      child: LineIcon(LineIcon.close, size: 18, stroke: 2.2, color: p.label2),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          if (lede != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 14),
+              child: Text(lede!, style: TextStyle(fontSize: 15, height: 1.4, color: p.label2)),
+            )
+          else
+            const SizedBox(height: 10),
+        ],
+      ),
+    );
+  }
+}
+
+class Lang2 {
+  static String close(BuildContext c) => Localizations.maybeLocaleOf(c)?.languageCode == 'zh' ? '关闭' : 'Close';
+}
+
+/// A white rounded group of rows (the web app's .group).
+class Group extends StatelessWidget {
+  final List<Widget> children;
+  final EdgeInsets margin;
+  const Group({super.key, required this.children, this.margin = const EdgeInsets.fromLTRB(16, 0, 16, 16)});
+  @override
+  Widget build(BuildContext context) {
+    final p = Palette.of(context);
+    final out = <Widget>[];
+    for (var i = 0; i < children.length; i++) {
+      if (i > 0) out.add(Padding(padding: const EdgeInsets.only(left: 16), child: Container(height: .5, color: p.separator)));
+      out.add(children[i]);
+    }
+    return Container(
+      margin: margin,
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(color: p.card, borderRadius: BorderRadius.circular(14)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: out),
+    );
+  }
+}
+
+/// A plain row: label on the left, value on the right.
+class ValueRow extends StatelessWidget {
+  final String label;
+  final String? value;
+  final Widget? trailing;
+  final VoidCallback? onTap;
+  const ValueRow(this.label, {super.key, this.value, this.trailing, this.onTap});
+  @override
+  Widget build(BuildContext context) {
+    final p = Palette.of(context);
+    final row = ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 48),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+        child: Row(children: [
+          Expanded(child: Text(label, style: TextStyle(fontSize: 17, color: p.label))),
+          if (value != null) Text(value!, style: TextStyle(fontSize: 17, color: p.label2, fontFeatures: const [FontFeature.tabularFigures()])),
+          ?trailing,
+        ]),
+      ),
+    );
+    return onTap == null ? row : Pressable(onTap: onTap!, child: row);
+  }
+}
+
+/// Shrinks a little while pressed, like the web app's :active scale.
+class Pressable extends StatefulWidget {
+  final Widget child;
+  final VoidCallback onTap;
+  final double scale;
+  final String? haptic;
+  const Pressable({super.key, required this.child, required this.onTap, this.scale = .985, this.haptic});
+  @override
+  State<Pressable> createState() => _PressableState();
+}
+
+class _PressableState extends State<Pressable> {
+  bool _down = false;
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTapDown: (_) => setState(() => _down = true),
+        onTapCancel: () => setState(() => _down = false),
+        onTapUp: (_) => setState(() => _down = false),
+        onTap: () {
+          if (widget.haptic != null) Haptics.play(widget.haptic!);
+          widget.onTap();
+        },
+        child: AnimatedScale(scale: _down ? widget.scale : 1, duration: const Duration(milliseconds: 100), child: widget.child),
+      );
+}
+
+/// The big buttons at the foot of a sheet: yellow for the main action, grey for the others.
+class Btn extends StatelessWidget {
+  final String label;
+  final VoidCallback? onTap;
+  final bool sec;
+  const Btn(this.label, {super.key, this.onTap, this.sec = false});
+  @override
+  Widget build(BuildContext context) {
+    final p = Palette.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+      child: Opacity(
+        opacity: onTap == null ? .4 : 1,
+        child: Pressable(
+          scale: .97,
+          onTap: onTap ?? () {},
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 52),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(color: sec ? p.fill : p.tint, borderRadius: BorderRadius.circular(999)),
+            child: Text(
+              label,
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 17, fontWeight: sec ? FontWeight.w500 : FontWeight.w600, color: sec ? p.label : p.onTint),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A grey note under a group (the web app's .note / .gf).
+class Note extends StatelessWidget {
+  final String text;
+  final double size;
+  const Note(this.text, {super.key, this.size = 15});
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        child: Text(text, style: TextStyle(fontSize: size, height: 1.4, color: Palette.of(context).label2)),
+      );
+}
+
+/// A segmented control (the web app's .seg).
+class Seg extends StatelessWidget {
+  final List<String> labels;
+  final int? selected;
+  final ValueChanged<int> onTap;
+  const Seg({super.key, required this.labels, required this.selected, required this.onTap});
+  @override
+  Widget build(BuildContext context) {
+    final p = Palette.of(context);
+    return Container(
+      padding: const EdgeInsets.all(2),
+      decoration: BoxDecoration(color: p.fill, borderRadius: BorderRadius.circular(9)),
+      child: Row(children: [
+        for (var i = 0; i < labels.length; i++)
+          Expanded(
+            child: Semantics(
+              button: true,
+              selected: selected == i,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => onTap(i),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 200),
+                  constraints: const BoxConstraints(minHeight: 44),
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: selected == i ? p.card : const Color(0x00000000),
+                    borderRadius: BorderRadius.circular(7),
+                    boxShadow: selected == i ? const [BoxShadow(color: Color(0x1F000000), blurRadius: 8, offset: Offset(0, 3))] : null,
+                  ),
+                  child: Text(labels[i], style: TextStyle(fontSize: 14, fontWeight: selected == i ? FontWeight.w600 : FontWeight.w500, color: p.label)),
+                ),
+              ),
+            ),
+          ),
+      ]),
+    );
+  }
+}

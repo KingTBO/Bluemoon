@@ -1,41 +1,70 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 
-import '../brand/brand.g.dart';
 import '../core/core.dart';
 import '../native/haptics.dart';
 import '../state/store.dart';
-import '../ui/disc.dart';
+import '../ui/fmt.dart';
+import '../ui/icons.dart';
 import '../ui/l10n.dart';
-import 'phone_check.dart';
+import '../ui/orb.dart';
+import '../ui/sky.dart';
+import '../ui/theme.dart';
+import '../ui/today_parts.dart';
+import '../ui/toast.dart';
+import 'today_sheets.dart';
 
-/// A first, plain Today: the timer works and is kept on the phone, so the build can be tried on a real phone.
-/// The real Today (sky, sun and moon, all states) is built from the creative team's final design.
+/// The sky right now for the person's place: the stage, sunrise and sunset, moon or sun (the web app's refreshSun and skyAt).
+class SkyNow {
+  final PlaceInfo pi;
+  final Sun sun;
+  final double hp, moon;
+  final Sky sky;
+  SkyNow(this.pi, this.sun, this.hp, this.moon, this.sky);
+  factory SkyNow.of(Store s, int now) {
+    final pi = placeInfo(s.place, now), sun = sunTimes(pi, now), hp = placeHour(pi, now);
+    return SkyNow(pi, sun, hp, moonAmt(hp, sun), skyAt(hp, sun));
+  }
+}
+
+/// Today, built to match the web app's Today screen (js/app.js updateToday) before the creative team's design arrives:
+/// the real sky, the moon and sun, the timer in every state, the arc, the start and finish times, the streak and the button.
 class TodayScreen extends StatefulWidget {
   final Store store;
   const TodayScreen({super.key, required this.store});
   @override
-  State<TodayScreen> createState() => _TodayState();
+  State<TodayScreen> createState() => TodayState();
 }
 
-class _TodayState extends State<TodayScreen> with SingleTickerProviderStateMixin {
+class TodayState extends State<TodayScreen> with SingleTickerProviderStateMixin {
   Timer? _tick;
   late final AnimationController _hold = AnimationController(vsync: this, duration: const Duration(milliseconds: 1200))
-    ..addStatusListener((s) {
-      if (s == AnimationStatus.completed) _end();
+    ..addStatusListener((st) {
+      if (st == AnimationStatus.completed) {
+        _holding = false;
+        _swallow = true; // the finger is still down: its lift must not start a new fast
+        Haptics.play('medium');
+        endFast();
+      }
     });
+  bool _holding = false, _swallow = false;
+  String _tipTxt = '';
+  int _tipUntil = 0, _tipHr = -1, _lastHour = -1, _boost = 0;
+  ({double p, int until})? _endHold;
+  bool _firstTick = true;
+
   Store get s => widget.store;
   int get now => DateTime.now().millisecondsSinceEpoch;
 
   @override
   void initState() {
     super.initState();
-    // repaint on each real second, so the digits change exactly when the clock does
+    // redraw on each real second, so the digits change exactly when the clock does
     void schedule() {
-      final ms = 1000 - DateTime.now().millisecond;
-      _tick = Timer(Duration(milliseconds: ms), () {
+      _tick = Timer(Duration(milliseconds: 1000 - DateTime.now().millisecond), () {
         if (!mounted) return;
         setState(() {});
         schedule();
@@ -52,28 +81,111 @@ class _TodayState extends State<TodayScreen> with SingleTickerProviderStateMixin
     super.dispose();
   }
 
-  void _start() {
+  bool get _zh => Lang.of(context);
+  String _l(String en, String zh) => _zh ? zh : en;
+
+  /// The line under the timer: it stays when [always]; otherwise it speaks for 6 seconds when it changes (or a new hour [hr] begins) and goes quiet.
+  ({String txt, bool quiet}) _tip(String txt, {bool always = false, int? hr}) {
+    final t = now;
+    if (txt != _tipTxt) {
+      _tipTxt = txt;
+      _tipUntil = t + 6000;
+    }
+    if (hr != null) {
+      if (_tipHr >= 0 && hr > _tipHr) _tipUntil = t + 6000;
+      _tipHr = hr;
+    } else {
+      _tipHr = -1;
+    }
+    return (txt: txt, quiet: txt.isEmpty || (!always && t > _tipUntil));
+  }
+
+  // ---------- start and end ----------
+  void startFlow() {
+    final t = now;
+    if (s.offNow(t) != null || s.cheatToday(t)) {
+      Haptics.play('nope');
+      Toast.show(
+        context,
+        s.offNow(t) != null ? _l('Ready to fast? Tap End break at the top first.', '准备好断食了吗？先点上方的“结束休息”。') : _l('Today is a cheat day. Tap Take back at the top first.', '今天是弹性日。先点上方的“收回”。'),
+      );
+      return;
+    }
+    var p = s.plan;
+    if (!p.long && !s.planOk(s.planId)) {
+      s.normalisePlan();
+      p = s.plan;
+      s.save();
+      Toast.show(context, _l('That plan opens later. Starting ${planLabel(p)} instead.', '那个计划稍后开放，先用 ${planLabel(p)}。'));
+    }
+    if (p.long) {
+      final st = s.longSt(p.fast, t);
+      if (st.rest36 == true) {
+        planSheet(context, s, this);
+        return;
+      }
+      if (st.st != 'ok') {
+        Toast.show(context, _l('That fast isn’t available yet. Open your plan to see why.', '这个断食现在还不能用，打开计划看看原因。'));
+        return;
+      }
+      longSafety(context, s, this, p);
+      return;
+    }
+    beginFast(p);
+  }
+
+  void beginFast(Plan p) {
+    final t = now;
+    if (s.offNow(t) != null || s.cheatToday(t)) return;
+    s.start(p, t);
     Haptics.play('medium');
-    s.start(now);
+    _lastHour = -1;
+    Toast.show(context, _l('Fast started. Hold the button when you want to end it.', '断食开始了。想结束时按住按钮。'));
+    setState(() {});
   }
 
-  void _end() {
-    _hold.reset();
-    final f = s.end(now);
-    if (f == null) return;
-    Haptics.play(isDone(f) ? 'success' : 'medium');
-    final h = hours(f);
-    showCupertinoDialog(
-      context: context,
-      builder: (c) => CupertinoAlertDialog(
-        title: Text(isDone(f) ? L(c, 'Goal reached', '目标达成') : L(c, 'Fast ended', '断食结束')),
-        content: Text(L(c, 'You fasted ${_hm(h)}.', '你断食了 ${_hmZh(h)}。')),
-        actions: [CupertinoDialogAction(isDefaultAction: true, onPressed: () => Navigator.pop(c), child: Text(L(c, 'Done', '完成')))],
-      ),
-    );
+  void endFast() {
+    final c = s.cur;
+    if (c == null) return;
+    final t = now, hrs = (t - c.start) / H;
+    final openBefore = ['16', '18', '20', '23'].where(s.planEarned).toList();
+    final f = s.end(t);
+    if (f == null) {
+      setState(() {});
+      Toast.show(context, _l('Under 10 minutes, so it wasn’t saved.', '不到 10 分钟，没有保存。'));
+      return;
+    }
+    final done = isDone(f);
+    final reduce = MediaQuery.of(context).disableAnimations;
+    final beat = done ? (reduce ? 300 : 850) : (reduce ? 0 : 700);
+    if (!done && beat > 0) _endHold = (p: math.min(hrs / c.goalH, 1.0), until: t + beat);
+    final news = ['16', '18', '20', '23'].where((i) => s.planEarned(i) && !openBefore.contains(i)).map((i) => planLabel(planById(i))).toList();
+    if (done) {
+      Haptics.play('success');
+      _boost++;
+    }
+    setState(() {});
+    Timer(Duration(milliseconds: beat), () {
+      if (mounted) endSheet(context, s, f, news);
+    });
   }
 
-  /// The same end, for screen readers and switch access: a hold cannot be done there, so it asks once instead.
+  void _holdBegin() {
+    if (s.cur == null || _holding) return;
+    _holding = true;
+    Haptics.play('light');
+    _hold.forward(from: 0);
+    setState(() {});
+  }
+
+  void _holdEnd() {
+    if (!_holding) return;
+    _holding = false;
+    _hold.animateBack(0, duration: const Duration(milliseconds: 350), curve: const Cubic(.16, 1, .3, 1));
+    setState(() {});
+  }
+
+  /// For screen readers and switch access: a hold can't be done there, so it asks once instead.
   void _endAsk() {
     showCupertinoDialog(
       context: context,
@@ -85,7 +197,7 @@ class _TodayState extends State<TodayScreen> with SingleTickerProviderStateMixin
             isDefaultAction: true,
             onPressed: () {
               Navigator.pop(c);
-              _end();
+              endFast();
             },
             child: Text(L(c, 'End fast', '结束断食')),
           ),
@@ -94,230 +206,352 @@ class _TodayState extends State<TodayScreen> with SingleTickerProviderStateMixin
     );
   }
 
-  static String _two(int n) => n.toString().padLeft(2, '0');
-  static String _hms(int ms) {
-    final t = (ms.abs() / 1000).floor();
-    return '${t ~/ 3600}:${_two(t % 3600 ~/ 60)}:${_two(t % 60)}';
-  }
+  // ---------- the screen ----------
+  @override
+  Widget build(BuildContext context) {
+    final c = SkyScope.of(context), zh = _zh, t = now;
+    s.flexTick(t);
+    final sk = SkyNow.of(s, t), sun = sk.sun, hp = sk.hp;
+    final cur = s.cur, le = s.lastFast, p = s.plan;
+    var mode = cur != null ? 'fast' : (le != null && le.ended && t - le.end! < Store.eatH(le) * H ? 'eat' : 'idle');
+    final offA = s.offNow(t), brk = offA != null && cur == null, chd = s.cheatToday(t);
+    if (brk || chd) mode = 'idle';
+    final goal = cur != null ? cur.goalH : (mode == 'eat' ? le!.goalH : p.fast.toDouble());
+    final eatLen = le != null ? Store.eatH(le) : 0.0, eatEl = mode == 'eat' ? (t - le!.end!) / H : 0.0;
+    final el = cur != null ? (t - cur.start) / H : 0.0;
+    double tgtP = mode == 'fast' ? discFill(el, goal) : (mode == 'eat' ? 1 - math.min(eatEl / eatLen, 1.0) : 0.0);
+    final eh = _endHold;
+    if (eh != null) {
+      if (t < eh.until) {
+        tgtP = eh.p;
+      } else {
+        _endHold = null;
+      }
+    }
+    final moonNow = sk.moon >= .5;
+    final skyName = zh ? sk.sky.zh : sk.sky.en;
+    final turnAt = moonNow ? sun.rise : sun.set, countDown = mode == 'fast' || mode == 'eat';
+    final left = math.max(1, ((((turnAt - hp) % 24 + 24) % 24) * 60).round());
+    final evEn = moonNow ? 'Sunrise' : 'Sunset', evZh = moonNow ? '日出' : '日落';
+    final skyTxt = countDown ? (zh ? '${hmTxt(left, zh)}后$evZh' : '$evEn in ${hmTxt(left, zh)}') : (zh ? '$evZh ' : '$evEn ') + clockH(turnAt);
+    final chip = '${cur != null ? planById(cur.planId, cur.goalH).fast : p.fast}${_l('h', '小时')}';
 
-  static String _hm(double h) => '${h.floor()} h ${((h - h.floor()) * 60).floor()} min';
-  static String _hmZh(double h) => '${h.floor()} 小时 ${((h - h.floor()) * 60).floor()} 分钟';
-
-  void _plans() {
-    Haptics.play('light');
-    showCupertinoModalPopup(
-      context: context,
-      builder: (c) {
-        final rows = <Widget>[];
-        for (final p in plans) {
-          final zh = Lang.of(c);
-          String? note;
-          var enabled = true;
-          if (p.long) {
-            final r = longStatus(p.fast, s.profile, LongState(fasts: s.fasts), now);
-            if (r.st == 'hidden') continue;
-            if (r.st != 'ok') {
-              enabled = false;
-              note = r.st == 'locked' ? (r.label ?? '') : L(c, 'Rest first', '先休息');
-            }
-          } else {
-            final r = planStatus(p.id, s.profile, s.fasts);
-            if (r.st == 'hidden') continue;
-            if (r.st == 'locked') {
-              enabled = false;
-              note = planStatusLabel(r);
-            } else if (r.st == 'soft') {
-              note = L(c, 'Start lower and step up', '先从短一点的开始');
-            }
-          }
-          final label = '${zh ? p.zh : p.name} · ${planLabel(p.custom ? planById('custom', s.customH) : p)}';
-          rows.add(
-            CupertinoActionSheetAction(
-              isDefaultAction: p.id == s.planId,
-              onPressed: () {
-                if (!enabled) {
-                  Haptics.play('nope');
-                  return;
-                }
-                Navigator.pop(c);
-                Haptics.play(p.long ? 'warn' : 'select');
-                s.choosePlan(p.id);
-              },
-              child: Column(
-                children: [
-                  Text(label, style: TextStyle(color: enabled ? null : CupertinoColors.inactiveGray)),
-                  if (note != null) Text(note, style: const TextStyle(fontSize: 13, color: CupertinoColors.systemGrey)),
-                ],
-              ),
-            ),
-          );
-        }
-        return CupertinoActionSheet(
-          title: Text(L(c, 'Choose a plan', '选择计划')),
-          actions: rows,
-          cancelButton: CupertinoActionSheetAction(onPressed: () => Navigator.pop(c), child: Text(L(c, 'Cancel', '取消'))),
+    // the readout
+    String k = '', alt = '';
+    String? bigText;
+    int bigSec = 0;
+    var set = false, greet = false;
+    ({String txt, bool quiet}) tip = (txt: '', quiet: true);
+    var act = _l('Start fast', '开始断食');
+    var showNow = false;
+    if (brk) {
+      final dn = math.min(offDayNo(offA, t), offA.days);
+      k = _l('Day $dn of ${offA.days}', '第 $dn 天，共 ${offA.days} 天');
+      bigText = offA.kind == 'travel' ? _l('Safe travels', '旅途平安') : _l('Get well soon', '早日康复');
+      greet = true;
+      tip = _tip(
+        offA.kind == 'travel'
+            ? (s.care ? _l('Enjoy your trip.', '旅途愉快。') : _l('Your streak will wait.', '连续记录会等你。'))
+            : (s.care ? _l('Rest up. There is nothing to catch up on.', '好好休息，没有什么需要补的。') : _l('Rest up. Your streak is safe.', '好好休息，连续记录不会断。')),
+        always: true,
+      );
+    } else if (chd) {
+      k = _l('Cheat day', '弹性日');
+      bigText = _l('Day off', '休息');
+      greet = true;
+      tip = _tip(_l('Your streak holds. Take back the cheat day above to start a fast.', '连续记录保持。想断食，请先收回上方的弹性日。'), always: true);
+    } else if (mode == 'idle') {
+      k = s.fasts.isNotEmpty ? _l('Ready', '准备好了') : _l('First fast', '首次断食');
+      bigSec = p.fast * 3600;
+      set = true;
+      alt = _l('${p.fast}-hour plan', '${p.fast} 小时计划');
+      final r36 = p.long && p.fast == 36 ? s.longSt(36, t) : null;
+      if (r36 != null && r36.rest36 == true) {
+        tip = _tip(_l('36 hours opens again ${dateLbl(r36.until!, zh)}.', '36 小时断食将于 ${dateLbl(r36.until!, zh)} 再开放。'), always: true);
+        act = _l('Choose a plan', '选择计划');
+      } else {
+        final us = s.usualStart;
+        tip = _tip(
+          (us != null ? _l('Your usual start is $us. ', '你习惯的开始时间是 $us。') : '') +
+              _l('Start now and you finish at ${clockMs(t + (p.fast * H).round())}.', '现在开始，${clockMs(t + (p.fast * H).round())} 结束。'),
+          always: true,
         );
-      },
+      }
+    } else if (mode == 'fast') {
+      if (el < goal) {
+        final elS = (el * 3600).floor(), leftS = math.max(0, ((goal - el) * 3600).ceil());
+        k = s.showElapsed ? _l('Elapsed', '已断食') : _l('Time left', '剩余时间');
+        bigSec = s.showElapsed ? elS : leftS;
+        alt = s.showElapsed ? _l('Left ', '剩余 ') + hms(leftS) : _l('Elapsed ', '已断食 ') + hms(elS);
+        final pl = planById(cur!.planId, cur.goalH);
+        tip = _tip(pl.long ? _l('A long fast: sip water, add a pinch of salt if you feel faint, and stop if you feel unwell.', '长时间断食：多喝水，头晕时可加一点点盐，不舒服就停下。') : '', hr: pl.long ? el.floor() : null);
+      } else {
+        final over = el - goal;
+        k = over < 1 / 60 ? _l('Goal reached', '目标达成') : overTxt(over, zh);
+        bigSec = (el * 3600).floor();
+        alt = _l('Goal ${goal.round()} h', '目标 ${goal.round()} 小时');
+        tip = _tip(_l('Extra time isn’t scored, so end whenever you like.', '超出的时间不计分，想什么时候结束都可以。'));
+        if (over >= 2 && !cur!.nudged) {
+          cur.nudged = true;
+          s.save(quiet: true);
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) Toast.show(context, _l('You’re well past your goal. Eat when you’re ready; extra time isn’t scored.', '已经超过目标很久了。准备好就可以吃东西，超出的时间不计分。'));
+          });
+        }
+      }
+      act = _holding ? _l('Keep holding…', '继续按住…') : _l('Hold to end fast', '按住结束断食');
+      showNow = !s.care && cur!.planId != 'ramadan';
+    } else {
+      k = _l('Eating window left', '进食窗口还剩');
+      bigSec = math.max(0, ((eatLen - eatEl) * 3600).ceil());
+      tip = _tip(_l('Your next fast can start whenever you’re ready.', '下一次断食可以在你准备好时开始。'));
+    }
+    final ending = mode == 'fast' && !brk && !chd;
+
+    // the timeline
+    final a0 = mode == 'eat' ? le!.end! : (mode == 'fast' ? cur!.start : t);
+    final a1 = mode == 'eat' ? le!.end! + (eatLen * H).round() : (mode == 'fast' ? cur!.start + (goal * H).round() : t + (p.fast * H).round());
+    final n = math.min((mode == 'eat' ? eatLen : goal).round(), 36).clamp(1, 36);
+    final tt = mode == 'fast' ? math.min(el / goal, 1.0) : (mode == 'eat' ? math.min(eatEl / eatLen, 1.0) : 0.0);
+    final edA = mode == 'fast' || mode == 'eat';
+    final lineOn = mode != 'idle';
+    final wl = mode == 'eat' ? eatLen : goal;
+    final tn = nextTurn(placeHour(sk.pi, a0), sun);
+    final evtOn = tn.inH < wl;
+    final capA = mode == 'eat' ? _l('Ended', '结束于') : _l('Start', '开始'), capB = mode == 'eat' ? _l('Next fast', '下次断食') : _l('Finish', '完成');
+    final gA = moonAmt(placeHour(sk.pi, a0), sun) >= .5, gB = moonAmt(placeHour(sk.pi, a1), sun) >= .5;
+
+    // streak
+    final sf = s.streakFasts, st = s.curStreak(t), cm = s.care;
+    final today = dayKey(t), ok = offKeys(s.off);
+    final dots = [for (var i = 6; i >= 0; i--) (status: dayStatus(addDays(today, -i), sf, s.flex.used, ok), today: i == 0)];
+
+    // the hour tick and the goal moment
+    if (mode == 'fast') {
+      final hr = el.floor();
+      if (_lastHour >= 0 && hr > _lastHour && el < goal) Haptics.play('hour');
+      _lastHour = hr;
+      if (el >= goal && !cur!.reached) {
+        cur.reached = true;
+        s.save(quiet: true);
+        if (!_firstTick || el - goal < .02) {
+          Haptics.play('success');
+          _boost++;
+        }
+      }
+    } else {
+      _lastHour = -1;
+    }
+    _firstTick = false;
+
+    final mq = MediaQuery.of(context);
+    final night = sk.sky.id == 'night' || sk.sky.id == 'first' || sk.sky.id == 'evening';
+    final w = mq.size.width;
+    final bigSize = math.min(80.0, w * .165) * (mq.size.height <= 700 ? 64 / 80 : 1);
+    final orbLabel = '${_l('Fast progress: ', '断食进度：')}${(tgtP * 100).round()}%';
+    final offBar = offA != null || chd;
+
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle(
+        statusBarColor: const Color(0x00000000),
+        systemNavigationBarColor: const Color(0x00000000),
+        systemNavigationBarContrastEnforced: false,
+        statusBarIconBrightness: c.dark ? Brightness.light : Brightness.dark,
+        statusBarBrightness: c.dark ? Brightness.dark : Brightness.light,
+        systemNavigationBarIconBrightness: c.dark ? Brightness.light : Brightness.dark,
+      ),
+      child: DefaultTextStyle(
+        style: TextStyle(color: c.ink, fontSize: 17, letterSpacing: -.37, height: 1.3),
+        child: LayoutBuilder(
+          builder: (context, box) {
+            final top = math.max(mq.padding.top, 14.0), bottom = 88 + mq.padding.bottom;
+            final trackW = w - 32, trackH = 64 * trackW / 342;
+            final fixed = top + 48 + (offBar ? 52 : 0) + 6 + 4 + 20 + bigSize + 6 + 48 + 12 + trackH + 48 + (sf.isNotEmpty ? 60 : 0) + 14 + 54 + bottom;
+            final ds = ((box.maxHeight - fixed) / 236).clamp(.4, 1.0);
+            final discSize = 236 * ds;
+            final discTop = top + 48 + (offBar ? 52 : 0) + 6;
+            return Stack(
+              children: [
+                // the sky: the top colour, fading into the bottom colour from 14% down
+                Positioned.fill(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [c.sky, c.sky, c.sky2], stops: const [0, .14, 1]),
+                    ),
+                  ),
+                ),
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  top: 0,
+                  height: 420,
+                  child: CustomPaint(painter: StarsPainter(c.stars, Offset(w / 2, discTop + (box.maxHeight - fixed - discSize).clamp(0, 1e9) * 2 / 9 + discSize / 2), 95 * ds)),
+                ),
+                Padding(
+                  padding: EdgeInsets.only(top: top, bottom: bottom),
+                  child: Column(
+                    children: [
+                      _nav(c, moonNow, skyName, skyTxt, chip, zh),
+                      if (offBar) _offBar(c, offA, chd, t),
+                      const Spacer(flex: 4),
+                      Padding(
+                        padding: const EdgeInsets.only(top: 6),
+                        child: Orb(size: discSize, p: tgtP, wane: mode == 'eat', moon: sk.moon, night: night, full: mode == 'fast' && el >= goal, boost: _boost, label: orbLabel),
+                      ),
+                      const Spacer(flex: 2),
+                      _read(c, k, alt, bigText, bigSec, set, greet, bigSize, tip, showNow && tip.quiet, el, cur),
+                      _track(
+                        c,
+                        n,
+                        tt,
+                        lineOn,
+                        evtOn ? tn.inH / wl : null,
+                        (tn.k == 'rise' ? _l('Sunrise ', '日出 ') : _l('Sunset ', '日落 ')) + clockH(tn.at),
+                        capA,
+                        capB,
+                        gA,
+                        gB,
+                        edA ? clockMs(a0) : _l('Now', '现在'),
+                        clockMs(a1),
+                        edA,
+                        mode,
+                        brk || chd,
+                      ),
+                      if (sf.isNotEmpty) _streak(c, st, cm, dots, offA != null),
+                      const Spacer(flex: 6),
+                      ConstrainedBox(constraints: const BoxConstraints(minHeight: 14)),
+                      _actButton(c, act, ending, brk || chd),
+                    ],
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
+      ),
     );
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final fasting = s.curStart != null;
-    final goalMs = (s.curGoalH * H).round();
-    final elapsed = fasting ? now - s.curStart! : 0;
-    final progress = fasting ? elapsed / goalMs : 0.0;
-    final reached = fasting && elapsed >= goalMs;
-    final big = !fasting
-        ? _hms(s.plan.fast * H)
-        : reached
-        ? _hms(elapsed)
-        : s.showLeft
-        ? _hms(goalMs - elapsed)
-        : _hms(elapsed);
-    final caption = !fasting
-        ? L(context, s.fasts.isEmpty ? 'First fast' : 'Ready', s.fasts.isEmpty ? '第一次断食' : '准备好了')
-        : reached
-        ? L(context, 'Goal reached', '目标达成')
-        : s.showLeft
-        ? L(context, 'Time left', '剩余时间')
-        : L(context, 'Fasting for', '已断食');
-    const ink = CupertinoColors.white;
-    final ink2 = const Color(0xCCEBEBF5);
-    final streakN = careOn(s.profile) ? null : streak(s.fasts, const [], now);
-
-    return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: const SystemUiOverlayStyle(
-        statusBarColor: Color(0x00000000),
-        systemNavigationBarColor: Color(0x00000000),
-        statusBarIconBrightness: Brightness.light,
-        systemNavigationBarIconBrightness: Brightness.light,
-        // no grey veil behind the 3-button bar: the sky runs to the very bottom edge
-        systemNavigationBarContrastEnforced: false,
-        systemStatusBarContrastEnforced: false,
-      ),
-      child: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [SkyColors.night, Color(0xFF1A2250)]),
-        ),
-        child: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: Space.screenMargin),
-            child: Column(
-              children: [
-                Row(
-                  children: [
-                    CupertinoButton(
-                      padding: EdgeInsets.zero,
-                      minimumSize: const Size(44, 44),
-                      onPressed: _plans,
-                      child: Text(
-                        '${Lang.of(context) ? s.plan.zh : s.plan.name} · ${planLabel(s.plan)}',
-                        style: const TextStyle(color: ink, fontSize: 17, fontWeight: FontWeight.w600),
-                      ),
-                    ),
-                    const Spacer(),
-                    Semantics(
-                      label: L(context, 'Phone check', '手机检查'),
-                      button: true,
-                      child: CupertinoButton(
-                        padding: EdgeInsets.zero,
-                        minimumSize: const Size(44, 44),
-                        onPressed: () => Navigator.of(context).push(CupertinoPageRoute(builder: (_) => PhoneCheck(store: s))),
-                        child: const Icon(CupertinoIcons.slider_horizontal_3, color: ink),
-                      ),
-                    ),
-                  ],
-                ),
-                const Spacer(flex: 2),
-                Disc(progress: progress, lit: LightColors.moon, unlit: const Color(0x1AFFFFFF), rim: const Color(0x47FFFFFF)),
-                const Spacer(),
-                Text(
-                  caption,
-                  style: TextStyle(color: ink2, fontSize: 15, fontWeight: FontWeight.w500),
-                ),
-                const SizedBox(height: 4),
-                GestureDetector(
-                  onTap: fasting && !reached
-                      ? () {
-                          Haptics.play('light');
-                          s.toggleShowLeft();
-                        }
-                      : null,
-                  child: Text(
-                    big,
-                    style: TextStyle(
-                      color: fasting ? ink : ink.withValues(alpha: .55),
-                      fontSize: 64,
-                      fontWeight: FontWeight.w300,
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                    ),
-                  ),
-                ),
-                if (streakN != null && streakN > 0)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 6),
-                    child: Text(L(context, '$streakN-day streak', '连续 $streakN 天'), style: TextStyle(color: ink2, fontSize: 15)),
-                  ),
-                const Spacer(flex: 3),
-                if (!fasting)
-                  SizedBox(
-                    width: double.infinity,
-                    child: CupertinoButton(
-                      color: DarkColors.tint,
-                      borderRadius: BorderRadius.circular(Radii.pill),
-                      onPressed: _start,
-                      child: Text(
-                        L(context, 'Start fast', '开始断食'),
-                        style: const TextStyle(color: DarkColors.onTint, fontSize: 17, fontWeight: FontWeight.w600),
-                      ),
-                    ),
-                  )
-                else
-                  Semantics(
-                    button: true,
-                    label: L(context, 'End fast', '结束断食'),
-                    onTap: _endAsk,
-                    excludeSemantics: true,
-                    child: GestureDetector(
-                      onTapDown: (_) {
-                        Haptics.play('light');
-                        _hold.forward();
-                      },
-                      onTapUp: (_) => _hold.reverse(),
-                      onTapCancel: () => _hold.reverse(),
-                      child: AnimatedBuilder(
-                        animation: _hold,
-                        builder: (c, _) => Container(
-                          height: 50,
-                          width: double.infinity,
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(Radii.pill),
-                            color: const Color(0x8C282C46),
-                            border: Border.all(color: const Color(0x47FFFFFF)),
-                          ),
-                          clipBehavior: Clip.antiAlias,
-                          child: Stack(
-                            alignment: Alignment.center,
-                            children: [
-                              Positioned.fill(
-                                child: FractionallySizedBox(
-                                  alignment: Alignment.centerLeft,
-                                  widthFactor: _hold.value,
-                                  child: Container(color: const Color(0x33FFFFFF)),
-                                ),
-                              ),
-                              Text(
-                                L(c, 'Hold to end', '按住结束'),
-                                style: const TextStyle(color: ink, fontSize: 17, fontWeight: FontWeight.w600),
-                              ),
-                            ],
+  Widget _nav(SkyTheme c, bool moonNow, String skyName, String skyTxt, String chip, bool zh) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Flexible(
+            child: Semantics(
+              button: true,
+              label: '$skyName, $skyTxt. ${_l('Opens an explanation.', '打开说明。')}',
+              excludeSemantics: true,
+              child: GestureDetector(
+                onTap: () => skySheet(context, s),
+                child: Glass(
+                  color: c.glass,
+                  radius: BorderRadius.circular(999),
+                  child: Container(
+                    constraints: const BoxConstraints(minHeight: 44),
+                    padding: const EdgeInsets.fromLTRB(11, 0, 12, 0),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        SkyGlyph(moon: moonNow, rim: c.rim, glow: true),
+                        const SizedBox(width: 8),
+                        Text(
+                          skyName,
+                          style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: c.ink, height: 1.2),
+                        ),
+                        const SizedBox(width: 8),
+                        Container(
+                          width: 3,
+                          height: 3,
+                          decoration: BoxDecoration(color: c.ink2, shape: BoxShape.circle),
+                        ),
+                        const SizedBox(width: 8),
+                        Flexible(
+                          child: Text(
+                            skyTxt,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: 13, color: c.ink2, height: 1.2, letterSpacing: -.1),
                           ),
                         ),
-                      ),
+                        const SizedBox(width: 6),
+                        LineIcon(LineIcon.info, size: 16, stroke: 1.8, color: c.ink2),
+                      ],
                     ),
                   ),
-                const SizedBox(height: 12),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Semantics(
+            button: true,
+            label: _l('Plan $chip', '计划 $chip'),
+            excludeSemantics: true,
+            child: GestureDetector(
+              onTap: () {
+                Haptics.play('light');
+                planSheet(context, s, this);
+              },
+              child: Glass(
+                color: c.glass,
+                radius: BorderRadius.circular(999),
+                child: Container(
+                  constraints: const BoxConstraints(minHeight: 44),
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        chip,
+                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: c.ink),
+                      ),
+                      const SizedBox(width: 4),
+                      LineIcon(LineIcon.chevDown, size: 10, box: 12, stroke: 2.4, color: c.ink),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _offBar(SkyTheme c, TimeOff? offA, bool chd, int t) {
+    final String main, action;
+    if (offA != null) {
+      final dn = math.min(offDayNo(offA, t), offA.days);
+      main = offA.kind == 'travel' ? _l('Travelling · day $dn of ${offA.days}', '旅行中 · 第 $dn 天，共 ${offA.days} 天') : _l('Resting · day $dn of ${offA.days}', '休养中 · 第 $dn 天，共 ${offA.days} 天');
+      action = _l('End break', '结束休息');
+    } else {
+      main = _l('Cheat day today', '今天是弹性日');
+      action = _l('Take back', '收回');
+    }
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      child: GestureDetector(
+        onTap: () => offA != null ? breakSheet(context, s, offA) : cheatSheet(context, s, this),
+        child: Glass(
+          color: c.glass,
+          radius: BorderRadius.circular(999),
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 44),
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    main,
+                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: c.ink),
+                  ),
+                ),
+                Text(
+                  action,
+                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: c.ink2),
+                ),
               ],
             ),
           ),
@@ -325,4 +559,357 @@ class _TodayState extends State<TodayScreen> with SingleTickerProviderStateMixin
       ),
     );
   }
+
+  Widget _read(SkyTheme c, String k, String alt, String? bigText, int bigSec, bool set, bool greet, double bigSize, ({String txt, bool quiet}) tip, bool nowBtn, double el, CurFast? cur) {
+    final kStyle = TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: c.ink2, height: 1.3, letterSpacing: .15);
+    final digits = TextStyle(
+      fontSize: bigSize,
+      fontWeight: FontWeight.w300,
+      height: 1,
+      letterSpacing: -.045 * bigSize,
+      color: set ? c.ink2 : c.ink,
+      fontFeatures: const [FontFeature.tabularFigures()],
+    );
+    Widget big;
+    if (bigText != null) {
+      final gs = math.min(40.0, MediaQuery.of(context).size.width * .105);
+      big = Padding(
+        padding: EdgeInsets.only(top: gs * .2),
+        child: Text(
+          bigText,
+          textAlign: TextAlign.center,
+          style: TextStyle(fontSize: gs, fontWeight: greet ? FontWeight.w600 : FontWeight.w300, height: 1.15, letterSpacing: -.01 * gs, color: c.ink),
+        ),
+      );
+    } else {
+      final str = hms(bigSec);
+      big = Semantics(
+        label: _spoken(bigSec),
+        excludeSemantics: true,
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
+              for (final ch in str.split(''))
+                ch == ':'
+                    ? SizedBox(
+                        width: .26 * bigSize,
+                        child: Transform.translate(
+                          offset: Offset(0, -.08 * bigSize),
+                          child: Opacity(
+                            opacity: .4,
+                            child: Text(':', textAlign: TextAlign.center, style: digits.copyWith(letterSpacing: 0)),
+                          ),
+                        ),
+                      )
+                    : Text(ch, style: digits),
+            ],
+          ),
+        ),
+      );
+      if (s.cur != null && el < (cur?.goalH ?? 0)) {
+        big = GestureDetector(
+          onTap: () {
+            s.toggleElapsed();
+            Haptics.play('light');
+            setState(() {});
+          },
+          child: big,
+        );
+      }
+    }
+    final bodyNow = cur != null ? body[bodyStage(el)].id : 'digest';
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(24, 4, 24, 0),
+      child: Column(
+        children: [
+          ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 20),
+            child: Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 6,
+              children: [
+                Text(k, style: kStyle),
+                if (alt.isNotEmpty)
+                  Text(
+                    '·  $alt',
+                    style: kStyle.copyWith(fontWeight: FontWeight.w400, fontFeatures: const [FontFeature.tabularFigures()]),
+                  ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.only(top: 2, bottom: 4),
+            child: AnimatedDefaultTextStyle(duration: const Duration(milliseconds: 500), style: digits, child: big),
+          ),
+          Stack(
+            clipBehavior: Clip.none,
+            alignment: Alignment.topCenter,
+            children: [
+              const SizedBox(width: double.infinity), // full width, so the body-now button is inside the box and can be tapped
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 42, maxWidth: 270),
+                  child: AnimatedOpacity(
+                    opacity: tip.quiet ? 0 : 1,
+                    duration: const Duration(milliseconds: 700),
+                    child: Text(
+                      tip.txt,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: 15, height: 1.4, color: c.ink2, letterSpacing: -.2),
+                    ),
+                  ),
+                ),
+              ),
+              if (nowBtn)
+                Positioned(
+                  top: -6,
+                  child: GestureDetector(
+                    onTap: () => nowSheet(context, s),
+                    child: Container(
+                      constraints: const BoxConstraints(minHeight: 44),
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      alignment: Alignment.center,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(_l('Your body now: ', '身体此刻：'), style: TextStyle(fontSize: 15, color: c.ink2)),
+                          Text(
+                            nowTx[bodyNow]!.s[_zh ? 1 : 0],
+                            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: c.ink),
+                          ),
+                          const SizedBox(width: 5),
+                          LineIcon(LineIcon.chev, size: 12, box: 14, stroke: 2, color: c.ink2),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  String _spoken(int sec) {
+    final h = sec ~/ 3600, m = sec % 3600 ~/ 60;
+    return _zh ? '$h 小时 $m 分' : '$h ${h == 1 ? 'hour' : 'hours'} $m ${m == 1 ? 'minute' : 'minutes'}';
+  }
+
+  Widget _track(SkyTheme c, int n, double tt, bool lineOn, double? evtT, String evtLabel, String capA, String capB, bool gA, bool gB, String tmA, String tmB, bool edA, String mode, bool hide) {
+    final cap = TextStyle(fontSize: _zh ? 12 : 11, fontWeight: FontWeight.w600, height: 1.2, letterSpacing: _zh ? .24 : .77, color: c.ink2);
+    final tm = TextStyle(fontSize: 18, fontWeight: FontWeight.w600, height: 1.2, letterSpacing: -.18, color: c.ink, fontFeatures: const [FontFeature.tabularFigures()]);
+    Widget end(String capT, bool g, String time, bool right, {bool edit = false}) => Padding(
+      padding: const EdgeInsets.fromLTRB(2, 4, 2, 0),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 44),
+        child: Column(
+          crossAxisAlignment: right ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+          children: [
+            Text(_zh ? capT : capT.toUpperCase(), style: cap),
+            const SizedBox(height: 3),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                SkyGlyph(moon: g, rim: c.rim, size: 14),
+                const SizedBox(width: 7),
+                Text(time, style: tm),
+                if (edit) ...[const SizedBox(width: 7), LineIcon(LineIcon.edit, size: 14, stroke: 1.8, color: c.ink2)],
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+    return Visibility(
+      visible: !hide,
+      maintainSize: true,
+      maintainAnimation: true,
+      maintainState: true,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+        child: Column(
+          children: [
+            LayoutBuilder(
+              builder: (context, b) => CustomPaint(
+                size: Size(b.maxWidth, 64 * b.maxWidth / 342),
+                painter: TrackPainter(c: c, n: n, t: tt, lineOn: lineOn, evtT: evtT, evtLabel: evtLabel, fontScale: 342 / b.maxWidth),
+              ),
+            ),
+            const SizedBox(height: 2),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                edA
+                    ? Semantics(
+                        button: true,
+                        child: GestureDetector(
+                          onTap: () {
+                            if (s.cur != null) {
+                              startEdit(context, s, this);
+                            } else if (mode == 'eat' && s.lastFast != null) {
+                              editFastSheet(context, s, s.lastFast!);
+                            }
+                          },
+                          child: end(capA, gA, tmA, false, edit: true),
+                        ),
+                      )
+                    : end(capA, gA, tmA, false),
+                end(capB, gB, tmB, true),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _streak(SkyTheme c, int st, bool cm, List<({String status, bool today})> dots, bool offOn) {
+    final txt = cm ? _l('This week', '这一周') : (st > 0 ? _l('$st ${st == 1 ? 'day' : 'days'} in a row', '$st 天连续') : _l('No streak running', '目前没有连续记录'));
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+      child: GestureDetector(
+        onTap: offOn || cm ? null : () => cheatSheet(context, s, this),
+        child: Glass(
+          color: c.glass,
+          radius: BorderRadius.circular(14),
+          saturate: 1.4,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 48),
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    txt,
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: c.ink, height: 1.25),
+                  ),
+                ),
+                for (var i = 0; i < dots.length; i++) ...[
+                  if (i > 0) const SizedBox(width: 6),
+                  _Dot(c: c, done: dots[i].status == 'done' || (cm && dots[i].status == 'early'), flex: !cm && (dots[i].status == 'flex' || dots[i].status == 'off'), today: dots[i].today),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _actButton(SkyTheme c, String label, bool ending, bool rest) {
+    final p = Palette.of(context);
+    final bg = ending ? c.glass : p.tint, fg = ending ? c.ink : p.onTint;
+    final fill = ending ? c.ink.withValues(alpha: .16) : const Color(0x29000000);
+    final btn = AnimatedBuilder(
+      animation: _hold,
+      builder: (context, _) => AnimatedScale(
+        scale: _holding ? .97 : 1,
+        duration: const Duration(milliseconds: 100),
+        child: Glass(
+          color: bg,
+          blur: ending ? 24 : 0,
+          saturate: ending ? 1.8 : 1,
+          radius: BorderRadius.circular(999),
+          edge: ending ? c.ink.withValues(alpha: .14) : null,
+          child: SizedBox(
+            height: 54,
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: FractionallySizedBox(
+                    alignment: Alignment.centerLeft,
+                    widthFactor: _hold.value,
+                    child: ColoredBox(color: fill),
+                  ),
+                ),
+                Center(
+                  child: Text(
+                    label,
+                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: fg, letterSpacing: -.4),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Semantics(
+        button: true,
+        label: label,
+        excludeSemantics: true,
+        onTap: ending ? _endAsk : startFlow,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTapDown: ending ? (_) => _holdBegin() : null,
+          onTapUp: ending ? (_) => _holdEnd() : null,
+          onTapCancel: ending ? _holdEnd : () => _swallow = false,
+          onTap: ending
+              ? null
+              : () {
+                  if (_swallow) {
+                    _swallow = false;
+                    return;
+                  }
+                  startFlow();
+                },
+          child: btn,
+        ),
+      ),
+    );
+  }
+}
+
+class _Dot extends StatelessWidget {
+  final SkyTheme c;
+  final bool done, flex, today;
+  const _Dot({required this.c, required this.done, required this.flex, required this.today});
+  @override
+  Widget build(BuildContext context) => CustomPaint(size: const Size.square(12), painter: _DotP(c, done, flex, today));
+}
+
+class _DotP extends CustomPainter {
+  final SkyTheme c;
+  final bool done, flex, today;
+  _DotP(this.c, this.done, this.flex, this.today);
+  @override
+  void paint(Canvas canvas, Size size) {
+    const ctr = Offset(6, 6);
+    if (today) {
+      canvas.drawCircle(
+        ctr,
+        7,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2
+          ..color = c.ink.withValues(alpha: .3),
+      );
+    }
+    final ring = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5
+      ..color = done ? c.ink : c.ink2;
+    if (done) canvas.drawCircle(ctr, 6, Paint()..color = c.ink);
+    if (flex && !done) {
+      const segs = 8;
+      for (var i = 0; i < segs; i++) {
+        canvas.drawArc(Rect.fromCircle(center: ctr, radius: 5.25), i * 2 * math.pi / segs, math.pi / segs, false, ring);
+      }
+    } else {
+      canvas.drawCircle(ctr, 5.25, ring);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DotP o) => o.c != c || o.done != done || o.flex != flex || o.today != today;
 }

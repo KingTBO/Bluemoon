@@ -17,6 +17,7 @@ class TimeOff {
     days: (j['days'] as num).toInt(),
     endedAt: j['endedAt'] == null ? null : (j['endedAt'] as num).toInt(),
   );
+  Map<String, dynamic> toJson() => {'id': id, 'kind': kind, 'start': start, 'days': days, if (endedAt != null) 'endedAt': endedAt};
 }
 
 const offMax = 14;

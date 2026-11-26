@@ -107,4 +107,36 @@ void main() {
       same(feelCount(fasts), o['feel'], 'feelCount');
     });
   }
+
+  test('sun and sky: places, sunrise and sunset, moon or sun, sky stage, next turn (${(g['sun'] as List).length} places)', () {
+    deviceZoneName = 'Europe/Oslo';
+    for (final c in g['sun'] as List) {
+      final at = (c['at'] as num).toInt();
+      final place = Place.fromJson(c['place'] as Map<String, dynamic>);
+      final w = '${c['place']} at $at';
+      final pi = placeInfo(place, at);
+      same({'lat': pi.lat, 'lon': pi.lon, 'off': pi.off}, c['pi'], 'placeInfo $w');
+      final st = sunTimes(pi, at), fj = solar(pi, at, 108);
+      same([st.rise, st.set, st.polar], c['sun'], 'sunTimes $w');
+      same([fj.rise, fj.set, fj.polar], c['fajr'], 'solar 108 $w');
+      for (final h in c['hours'] as List) {
+        final t = (h['t'] as num).toInt(), hd = placeHour(pi, t), tn = nextTurn(hd, st);
+        same({'t': t, 'h': hd, 'moon': moonAmt(hd, st), 'sky': skyAt(hd, st).id, 'turn': [tn.k, tn.inH, tn.at]}, h, 'hour $w $t');
+      }
+    }
+  });
+
+  test('time zone cities', () {
+    for (final s in g['spots'] as List) {
+      final z = zoneSpot(s['z'] as String);
+      same(z == null ? null : {'lat': z.lat, 'lon': z.lon, 'cc': z.cc}, s['out'], 'zoneSpot ${s['z']}');
+    }
+  });
+
+  test('body stages and the disc fill', () {
+    for (final b in g['bodies'] as List) {
+      final e = (b['e'] as num).toDouble(), gh = (b['g'] as num).toDouble();
+      same({'e': e, 'g': gh, 'stage': bodyStage(e), 'shown': bodyShown(e, gh), 'fill': discFill(e, gh)}, b, 'body $e $gh');
+    }
+  });
 }

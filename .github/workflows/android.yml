@@ -41,8 +41,12 @@ jobs:
         run: |
           TZ=Europe/Oslo node tool/goldens.js
           git diff --exit-code -- test/goldens || { echo "::error::js/core.js changed: run 'TZ=Europe/Oslo node tool/goldens.js' in mobile/, port the change to lib/core, and commit both"; exit 1; }
+      - name: The cities and time zones still match the web app's (js/core.js)
+        run: |
+          node tool/gen_places.js
+          git diff --exit-code -- lib/core/places.g.dart || { echo "::error::The city or time zone lists in js/core.js changed: run 'node tool/gen_places.js' in mobile/ and commit lib/core/places.g.dart"; exit 1; }
       - run: flutter analyze
-      - name: Tests (same answers as the web app, the first Today)
+      - name: Tests (same answers as the web app, Today)
         run: TZ=Europe/Oslo flutter test
       - name: Build the test APK
         run: flutter build apk --release

@@ -10,7 +10,8 @@ import '../ui/theme.dart';
 /// Also holds the two switches the real Me tab will have (Vibration, language) and "fasted before" for trying the plan rules.
 class PhoneCheck extends StatelessWidget {
   final Store store;
-  const PhoneCheck({super.key, required this.store});
+  final bool embedded; // shown as the Me tab for now, with room for the tab bar
+  const PhoneCheck({super.key, required this.store, this.embedded = false});
 
   @override
   Widget build(BuildContext context) {
@@ -30,9 +31,11 @@ class PhoneCheck extends StatelessWidget {
         ),
         child: CupertinoPageScaffold(
           backgroundColor: p.bg,
-          navigationBar: CupertinoNavigationBar(middle: Text(L(context, 'Phone check', '手机检查'))),
+          navigationBar: CupertinoNavigationBar(middle: Text(L(context, embedded ? 'Me (test page)' : 'Phone check', embedded ? '我的（测试页）' : '手机检查'))),
           child: SafeArea(
+            bottom: false,
             child: ListView(
+              padding: EdgeInsets.only(bottom: embedded ? 96 + MediaQuery.of(context).padding.bottom : 16),
               children: [
                 CupertinoListSection.insetGrouped(
                   header: Text(L(context, 'VIBRATION', '振动')),

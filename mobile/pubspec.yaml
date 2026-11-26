@@ -13,6 +13,8 @@ dependencies:
   shared_preferences: 2.5.6
   # the icon font for CupertinoIcons (the empty project template leaves it out, so icons showed as a box)
   cupertino_icons: 1.0.9
+  # the clock of a city in another time zone (its sunrise and sunset), like the web app's Intl time zones
+  timezone: 0.11.2
 
 dev_dependencies:
   flutter_test:
@@ -23,3 +25,9 @@ dev_dependencies:
 flutter:
   # No Material look anywhere: the app is drawn with Apple's look (Cupertino widgets).
   uses-material-design: false
+  # the moon and sun on Today (a port of the web app's shader) and the moon's surface, baked by tool/bake_moon.js
+  shaders:
+    - shaders/orb.frag
+  assets:
+    - assets/moon_albedo.png
+    - assets/moon_height.png
