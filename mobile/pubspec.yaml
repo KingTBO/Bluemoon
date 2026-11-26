@@ -11,6 +11,8 @@ dependencies:
   flutter:
     sdk: flutter
   shared_preferences: 2.5.6
+  # the icon font for CupertinoIcons (the empty project template leaves it out, so icons showed as a box)
+  cupertino_icons: 1.0.9
 
 dev_dependencies:
   flutter_test:

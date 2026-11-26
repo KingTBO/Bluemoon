@@ -3,6 +3,9 @@ import 'package:fasting_app/main.dart';
 import 'package:fasting_app/state/store.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'dart:io';
+
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -47,5 +50,11 @@ void main() {
     expect(find.text('开始断食'), findsOneWidget);
     expect(find.text('第一次断食'), findsOneWidget);
     expect(find.byType(CupertinoApp), findsOneWidget);
+  });
+
+  test('the icon font ships with the app (a missing font shows every icon as a box)', () {
+    final lock = File('pubspec.lock').readAsStringSync();
+    expect(lock.contains('cupertino_icons:'), isTrue, reason: 'add cupertino_icons to pubspec.yaml dependencies');
+    expect(RegExp(r'^  cupertino_icons:', multiLine: true).hasMatch(File('pubspec.yaml').readAsStringSync()), isTrue);
   });
 }
