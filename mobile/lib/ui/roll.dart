@@ -47,16 +47,28 @@ class RollState extends State<Roll> with SingleTickerProviderStateMixin {
           final k = digits.length - 1 - i, loops = math.max(1, 3 - k), total = (loops + 1) * 10;
           final ms = 850 + i * 130, v = const Cubic(.16, 1, .3, 1).transform((c.value * 1110 / ms).clamp(0.0, 1.0));
           final to = (loops * 10 + d) / total;
+          // The window is one line tall, so mid-roll two digits share it. A soft fade at its top and bottom edges
+          // keeps the half digits from reading as broken shapes; the resting digit sits inside the clear middle.
           cols.add(SizedBox(
             width: dw,
             height: h,
-            child: ClipRect(
-              child: OverflowBox(
-                alignment: Alignment.topCenter,
-                maxHeight: h * total,
-                child: Transform.translate(
-                  offset: Offset(0, -h * total * to * v),
-                  child: Column(children: [for (var j = 0; j < total; j++) SizedBox(height: h, child: Center(child: Text('${j % 10}', style: st)))]),
+            child: ShaderMask(
+              key: ValueKey('rollMask$i'),
+              blendMode: BlendMode.dstIn,
+              shaderCallback: (r) => const LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [Color(0x00000000), Color(0xFF000000), Color(0xFF000000), Color(0x00000000)],
+                stops: [0, .14, .86, 1],
+              ).createShader(r),
+              child: ClipRect(
+                child: OverflowBox(
+                  alignment: Alignment.topCenter,
+                  maxHeight: h * total,
+                  child: Transform.translate(
+                    offset: Offset(0, -h * total * to * v),
+                    child: Column(children: [for (var j = 0; j < total; j++) SizedBox(height: h, child: Center(child: Text('${j % 10}', style: st)))]),
+                  ),
                 ),
               ),
             ),

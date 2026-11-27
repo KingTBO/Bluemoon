@@ -1092,9 +1092,10 @@ class _SelWheel extends StatelessWidget {
     return CupertinoTheme(
       data: CupertinoThemeData(brightness: pal.dark ? Brightness.dark : Brightness.light),
       child: Stack(children: [
-        CupertinoPicker(
+        KeptPicker(
+          key: const ValueKey('selWheel'),
           itemExtent: 36,
-          scrollController: FixedExtentScrollController(initialItem: index.clamp(0, labels.length - 1)),
+          index: index,
           onSelectedItemChanged: (i) {
             Haptics.play('select');
             onChanged(i);
@@ -1129,10 +1130,11 @@ class _TimeWheel extends StatelessWidget {
     final st = TextStyle(fontSize: 19, color: ink.label, fontFeatures: const [FontFeature.tabularFigures()]);
     String two(int n) => n.toString().padLeft(2, '0');
     Widget col(int n, int sel, ValueChanged<int> on) => Expanded(
-          child: CupertinoPicker(
+          child: KeptPicker(
+            key: ValueKey('timeWheel$n'),
             itemExtent: 36,
             looping: true,
-            scrollController: FixedExtentScrollController(initialItem: sel),
+            index: sel,
             onSelectedItemChanged: (i) {
               Haptics.play('select');
               on(i % n);

@@ -16,6 +16,7 @@ import '../ui/orb.dart';
 import '../ui/roll.dart';
 import '../ui/sheet.dart';
 import '../ui/theme.dart';
+import '../ui/wheel.dart';
 import 'today.dart';
 
 part 'setup_steps.dart';
@@ -516,9 +517,18 @@ class SetupState extends State<SetupScreen> with TickerProviderStateMixin {
     final o = leaving ? null : other;
     final cur = leaving ? null : page(step, o != null), under = o == null ? null : page(o, false);
     String kOf(int i) => flow[math.min(i, flow.length - 1)];
-    Widget at(Widget pg, int i, double x, double op) => Positioned.fill(
+    // The page underneath never turns see-through: Today sits behind setup and would show through it. Like an
+    // iPhone push, it stays solid and a dark veil dims it as the new page slides over. `dim` runs 0 (clear) to 1.
+    final veil = Palette.of(context).dark ? .5 : .22;
+    Widget at(Widget pg, int i, double x, double dim) => Positioned.fill(
           key: ValueKey('at-${kOf(i)}'),
-          child: Transform.translate(offset: Offset(x, 0), child: Opacity(opacity: op, child: pg)),
+          child: Transform.translate(
+            offset: Offset(x, 0),
+            child: Stack(fit: StackFit.expand, children: [
+              pg,
+              if (dim > 0) IgnorePointer(key: const ValueKey('veil'), child: ColoredBox(color: Color.fromRGBO(0, 0, 0, (dim * veil).clamp(0.0, 1.0)))),
+            ]),
+          ),
         );
     return PopScope(
       canPop: step == 0,
@@ -532,26 +542,31 @@ class SetupState extends State<SetupScreen> with TickerProviderStateMixin {
           if (cur != null) {
             final t = nav.isAnimating || o != null ? nav.value : 1.0;
             if (o == null || under == null) {
-              pages.add(at(cur, step, 0, 1));
+              pages.add(at(cur, step, 0, 0));
             } else if (dir > 0) {
               final k = _spr.transform(t);
               if (reduce) {
-                pages.add(at(cur, step, 0, 1));
+                pages.add(at(cur, step, 0, 0));
               } else {
-                pages.add(at(under, o, -.3 * w * k, 1 - .28 * k));
-                pages.add(at(cur, step, (1 - k) * w, 1));
+                pages.add(at(under, o, -.3 * w * k, k));
+                pages.add(at(cur, step, (1 - k) * w, 0));
               }
             } else {
               final k = _rawNav ? t : _spr.transform(t);
               if (reduce) {
-                pages.add(t > .5 ? at(under, o, 0, 1) : at(cur, step, 0, 1));
+                pages.add(t > .5 ? at(under, o, 0, 0) : at(cur, step, 0, 0));
               } else {
-                pages.add(at(under, o, -.3 * w * (1 - k), .72 + .28 * k));
-                pages.add(at(cur, step, k * w, 1));
+                pages.add(at(under, o, -.3 * w * (1 - k), 1 - k));
+                pages.add(at(cur, step, k * w, 0));
               }
             }
           }
-          return Stack(children: [...pages, _moonLayer()]);
+          // A solid floor under the pages while setup is up, so nothing behind setup shows between or through them.
+          return Stack(children: [
+            if (pages.isNotEmpty) Positioned.fill(child: ColoredBox(key: const ValueKey('setupFloor'), color: Palette.of(context).bg)),
+            ...pages,
+            _moonLayer(),
+          ]);
         },
       ),
     );

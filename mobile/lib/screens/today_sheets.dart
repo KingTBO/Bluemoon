@@ -11,6 +11,7 @@ import '../ui/l10n.dart';
 import '../ui/sheet.dart';
 import '../ui/theme.dart';
 import '../ui/toast.dart';
+import '../ui/wheel.dart';
 import 'today.dart';
 
 int _now() => DateTime.now().millisecondsSinceEpoch;
@@ -256,12 +257,12 @@ class _CustomWheel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final max = s.cMax(), zh = Lang.of(context), pal = Palette.of(context);
-    final n = max - customMin + 1;
     return SizedBox(
       height: 150,
-      child: CupertinoPicker(
+      child: KeptPicker(
+        key: const ValueKey('customWheel'),
         itemExtent: 34,
-        scrollController: FixedExtentScrollController(initialItem: (s.customH - customMin).clamp(0, n - 1)),
+        index: s.customH - customMin,
         onSelectedItemChanged: (i) {
           Haptics.play('select');
           s.setCustom(customMin + i, _now());
@@ -746,9 +747,10 @@ class _FastSheetState extends State<_FastSheet> {
             SizedBox(
               height: 150,
               child: Stack(children: [
-                CupertinoPicker(
+                KeptPicker(
+                  key: const ValueKey('goalWheel'),
                   itemExtent: 34,
-                  scrollController: FixedExtentScrollController(initialItem: goal - 1),
+                  index: goal - 1,
                   onSelectedItemChanged: (i) {
                     Haptics.play('select');
                     setState(() => goal = i + 1);

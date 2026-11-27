@@ -279,36 +279,72 @@ class Seg extends StatelessWidget {
   final int? selected;
   final ValueChanged<int> onTap;
   const Seg({super.key, required this.labels, required this.selected, required this.onTap});
+
+  /// How the white thumb glides to the picked segment: quick off the mark, soft landing, no bounce, like the
+  /// iPhone's segmented control. Only the thumb moves and the labels never fade, so the control never flashes grey.
+  static const glide = Duration(milliseconds: 380);
+  static const curve = Cubic(.2, .8, .2, 1);
+
   @override
   Widget build(BuildContext context) {
-    final p = Palette.of(context);
+    final p = Palette.of(context), n = labels.length, sel = selected;
+    // Reduce Motion: the thumb moves at once, no glide.
+    final still = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
     return Container(
       padding: const EdgeInsets.all(2),
       decoration: BoxDecoration(color: p.fill, borderRadius: BorderRadius.circular(9)),
-      child: Row(children: [
-        for (var i = 0; i < labels.length; i++)
-          Expanded(
-            child: Semantics(
-              button: true,
-              selected: selected == i,
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () => onTap(i),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 200),
-                  constraints: const BoxConstraints(minHeight: 44),
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: selected == i ? p.card : const Color(0x00000000),
-                    borderRadius: BorderRadius.circular(7),
-                    boxShadow: selected == i ? const [BoxShadow(color: Color(0x1F000000), blurRadius: 8, offset: Offset(0, 3))] : null,
+      child: LayoutBuilder(builder: (context, box) {
+        final sw = box.maxWidth / n;
+        return Stack(children: [
+          // Keyed on whether anything is picked, so a first pick lands in place instead of sliding in from the left.
+          AnimatedPositioned(
+            key: ValueKey('segThumb-${sel == null}'),
+            duration: still ? Duration.zero : glide,
+            curve: curve,
+            left: (sel ?? 0) * sw,
+            width: sw,
+            top: 0,
+            bottom: 0,
+            child: sel == null
+                ? const SizedBox.shrink()
+                : RepaintBoundary(
+                    child: DecoratedBox(
+                      key: const ValueKey('segThumb'),
+                      // Dark mode lifts the thumb to #636366 like the web app and the iPhone; the card colour would
+                      // vanish into the dark track and hide which half is picked.
+                      decoration: BoxDecoration(
+                        color: p.dark ? const Color(0xFF636366) : p.card,
+                        borderRadius: BorderRadius.circular(7),
+                        boxShadow: p.dark
+                            ? const [BoxShadow(color: Color(0x4D000000), blurRadius: 8, offset: Offset(0, 3)), BoxShadow(color: Color(0x1F000000), blurRadius: 1, offset: Offset(0, 3))]
+                            : const [BoxShadow(color: Color(0x1F000000), blurRadius: 8, offset: Offset(0, 3)), BoxShadow(color: Color(0x0A000000), blurRadius: 1, offset: Offset(0, 3))],
+                      ),
+                    ),
                   ),
-                  child: Text(labels[i], style: TextStyle(fontSize: 14, fontWeight: selected == i ? FontWeight.w600 : FontWeight.w500, color: p.label)),
+          ),
+          Row(children: [
+            for (var i = 0; i < n; i++)
+              Expanded(
+                child: Semantics(
+                  button: true,
+                  selected: sel == i,
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => onTap(i),
+                    child: Container(
+                      constraints: const BoxConstraints(minHeight: 44),
+                      alignment: Alignment.center,
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      child: Text(labels[i],
+                          textAlign: TextAlign.center,
+                          style: TextStyle(fontSize: 14, fontWeight: sel == i ? FontWeight.w600 : FontWeight.w500, color: p.label)),
+                    ),
+                  ),
                 ),
               ),
-            ),
-          ),
-      ]),
+          ]),
+        ]);
+      }),
     );
   }
 }
