@@ -39,6 +39,17 @@ android {
             keyAlias = "testbuilds"
             keyPassword = "android"
         }
+        // Google Play builds (the .aab): the upload key comes from the GitHub secrets PLAY_UPLOAD_KEYSTORE and PLAY_UPLOAD_PASSWORD,
+        // which the "Android app" action writes to a file only for that one step. It is never in this repo.
+        val play = System.getenv("PLAY_UPLOAD_KEYSTORE_FILE")
+        if (play != null && file(play).exists()) {
+            create("play") {
+                storeFile = file(play)
+                storePassword = System.getenv("PLAY_UPLOAD_PASSWORD")
+                keyAlias = "upload"
+                keyPassword = System.getenv("PLAY_UPLOAD_PASSWORD")
+            }
+        }
     }
 
     buildTypes {
@@ -46,8 +57,9 @@ android {
             signingConfig = signingConfigs.getByName("testBuilds")
         }
         release {
-            // Until the Play upload key exists, release builds are test builds too.
-            signingConfig = signingConfigs.getByName("testBuilds")
+            // The Play build uses the upload key when it is given; every other release build (the test APK) stays a test build,
+            // so it keeps installing over the last one.
+            signingConfig = signingConfigs.findByName("play") ?: signingConfigs.getByName("testBuilds")
         }
     }
 }

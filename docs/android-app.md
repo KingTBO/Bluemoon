@@ -55,3 +55,25 @@ An iPhone only installs an app that is signed with an Apple account, so there ar
 - **Free Apple ID**: install the `.ipa` with Sideloadly or AltStore from a Mac or PC. It stops opening after 7 days until it is installed again.
 
 Vibration on iPhone uses the system haptics, which keep working with the ring/silent switch on silent; only the app's Vibration switch and the phone's System Haptics setting turn it off. The name under the icon is 轻伴 on phones set to Chinese, like Android.
+
+## Updates through Google Play (internal testing)
+
+So testers get every change as a normal Play update instead of installing APKs (Tengbo, 2026-11-27). The test app on Play is
+**Lightly Preview**, package `app.lightly.fasting.preview`; the real store app gets its final name and package id later, once the
+name check is settled (a package id can never change on Play).
+
+The `play` job in the "Android app" action builds a `.aab` signed with the **upload key**. Google signs what testers get with its
+own app signing key (Play App Signing), so the upload key only proves an upload is ours. Three repository secrets
+(Settings → Secrets and variables → Actions):
+
+- `PLAY_UPLOAD_KEYSTORE`: the upload key, base64. Never in this repo or in chat; keep a copy in a password manager.
+- `PLAY_UPLOAD_PASSWORD`: its password (alias `upload`).
+- `PLAY_SERVICE_ACCOUNT`: the JSON key of a Google Cloud service account that Play Console lets release to this app.
+
+Without the first two the job skips itself. With them it attaches `lightly-play-<version>` to the run. Google only accepts the
+**first** upload of a new app through the website, so that one goes in by hand (Testing → Internal testing → Create new release).
+After `PLAY_SERVICE_ACCOUNT` is added, every build goes straight to the internal testing track. The build number is the action's
+run number, so it only goes up. New action used: `r0adkll/upload-google-play`, the common way to upload to Play from GitHub.
+
+A new personal Play account must run a closed test with at least 12 testers for 14 days before the first production release;
+internal testing (up to 100 testers) has no such wait.

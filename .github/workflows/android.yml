@@ -1,7 +1,8 @@
 # The Flutter app (mobile/): checks its rules against the web app, then builds an Android test app you can install on a phone.
 # Runs on pull requests and pushes to main that touch mobile/ (or the web app's rules it is compared with).
 # The APK is attached to the run as "lightly-android-<version>": open the run in the Actions tab, scroll to Artifacts,
-# download it, unzip, and open the .apk on the phone. Nothing here uses a secret. Play releases are a separate, later workflow.
+# download it, unzip, and open the .apk on the phone. The test APK uses no secret.
+# The "play" job then makes the Google Play build (.aab) for internal testing; it needs the Play secrets (docs/android-app.md).
 name: Android app
 on:
   pull_request:
@@ -57,3 +58,71 @@ jobs:
           name: lightly-android-${{ steps.v.outputs.version }}
           path: lightly-${{ steps.v.outputs.version }}-test.apk
           retention-days: 30
+
+  # The Google Play build for internal testing, so testers get every change as a normal Play update instead of installing APKs.
+  # It skips itself until PLAY_UPLOAD_KEYSTORE and PLAY_UPLOAD_PASSWORD are added in the repository's secrets. With them it signs
+  # an .aab with the upload key and attaches it to the run (the very first one is uploaded by hand in Play Console). Once
+  # PLAY_SERVICE_ACCOUNT is added too, every build goes straight to the internal testing track. Never on pull requests from forks.
+  play:
+    needs: test-and-build
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    defaults:
+      run:
+        working-directory: mobile
+    env:
+      PLAY_UPLOAD_KEYSTORE: ${{ secrets.PLAY_UPLOAD_KEYSTORE }}
+      PLAY_UPLOAD_PASSWORD: ${{ secrets.PLAY_UPLOAD_PASSWORD }}
+      PLAY_SERVICE_ACCOUNT: ${{ secrets.PLAY_SERVICE_ACCOUNT }}
+    steps:
+      - name: Are the Play secrets there?
+        id: ok
+        run: |
+          if [ -n "$PLAY_UPLOAD_KEYSTORE" ] && [ -n "$PLAY_UPLOAD_PASSWORD" ]; then echo "go=true" >> "$GITHUB_OUTPUT"; else
+            echo "go=false" >> "$GITHUB_OUTPUT"; echo "::notice::Google Play build skipped: the Play upload key secrets are not set yet (docs/android-app.md)."; fi
+          if [ -n "$PLAY_SERVICE_ACCOUNT" ]; then echo "up=true" >> "$GITHUB_OUTPUT"; else echo "up=false" >> "$GITHUB_OUTPUT"; fi
+        working-directory: .
+      - uses: actions/checkout@v4
+        if: steps.ok.outputs.go == 'true'
+      - uses: actions/setup-java@v4
+        if: steps.ok.outputs.go == 'true'
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: subosito/flutter-action@v2
+        if: steps.ok.outputs.go == 'true'
+        with:
+          flutter-version: 3.47.9
+          channel: stable
+          cache: true
+      - name: Version
+        if: steps.ok.outputs.go == 'true'
+        id: v
+        run: echo "version=$(sed -E "s/.*'([0-9.]+)'.*/\1/" ../js/version.js)" >> "$GITHUB_OUTPUT"
+      - name: Build the Play app bundle, signed with the upload key
+        if: steps.ok.outputs.go == 'true'
+        # the build number only ever goes up (Play refuses one it has seen); the key file lives only for this step
+        run: |
+          export PLAY_UPLOAD_KEYSTORE_FILE="$RUNNER_TEMP/upload.jks"
+          echo "$PLAY_UPLOAD_KEYSTORE" | base64 --decode > "$PLAY_UPLOAD_KEYSTORE_FILE"
+          flutter pub get
+          flutter build appbundle --release --build-name "${{ steps.v.outputs.version }}" --build-number "${{ github.run_number }}" || { rm -f "$PLAY_UPLOAD_KEYSTORE_FILE"; exit 1; }
+          rm -f "$PLAY_UPLOAD_KEYSTORE_FILE"
+          cp build/app/outputs/bundle/release/app-release.aab "../lightly-${{ steps.v.outputs.version }}-play.aab"
+      - uses: actions/upload-artifact@v4
+        if: steps.ok.outputs.go == 'true'
+        with:
+          name: lightly-play-${{ steps.v.outputs.version }}
+          path: lightly-${{ steps.v.outputs.version }}-play.aab
+          retention-days: 30
+      - name: Send it to the internal testing track
+        if: steps.ok.outputs.go == 'true' && steps.ok.outputs.up == 'true'
+        uses: r0adkll/upload-google-play@v1
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT }}
+          packageName: app.lightly.fasting.preview
+          releaseFiles: lightly-${{ steps.v.outputs.version }}-play.aab
+          releaseName: ${{ steps.v.outputs.version }} (${{ github.run_number }})
+          track: internal
+          status: completed
