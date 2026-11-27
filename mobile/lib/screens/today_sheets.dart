@@ -244,31 +244,35 @@ class _PlanSheetState extends State<_PlanSheet> {
           )
         : row;
     if (p.custom && sel == 'custom') {
-      return Column(children: [bumped, _CustomWheel(s: s)]);
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [bumped, _CustomWheel(s: s)]);
     }
     return bumped;
   }
 }
 
-/// The custom plan's wheel: 10 hours up to what this person can do now.
+/// The custom plan's wheel: 10 hours up to what this person can do now, as the web app's goalField('cH'): a
+/// "Fasting goal (hours)" row under Custom whose wheel opens with "hours" fixed beside the numbers.
 class _CustomWheel extends StatelessWidget {
   final Store s;
   const _CustomWheel({required this.s});
   @override
   Widget build(BuildContext context) {
     final max = s.cMax(), zh = Lang.of(context), pal = Palette.of(context);
-    return SizedBox(
-      height: 150,
-      child: KeptPicker(
-        key: const ValueKey('customWheel'),
-        itemExtent: 34,
-        index: s.customH - customMin,
-        onSelectedItemChanged: (i) {
-          Haptics.play('select');
-          s.setCustom(customMin + i, _now());
-        },
-        children: [for (var h = customMin; h <= max; h++) Center(child: Text(zh ? '$h 小时' : '$h hours', style: TextStyle(fontSize: 20, color: pal.label)))],
-      ),
+    return PkField(
+      key: const ValueKey('cH'),
+      label: zh ? '断食目标（小时）' : 'Fasting goal (hours)',
+      value: '${s.customH}',
+      wheel: (c) => WheelBox(unit: zh ? '小时' : 'hours', columns: [
+        KeptPicker(
+          key: const ValueKey('customWheel'),
+          index: s.customH - customMin,
+          onSelectedItemChanged: (i) {
+            Haptics.play('select');
+            s.setCustom(customMin + i, _now());
+          },
+          children: [for (var h = customMin; h <= max; h++) WheelBox.unitRow(Text('$h', style: WheelBox.text(pal)))],
+        ),
+      ]),
     );
   }
 }
@@ -602,51 +606,19 @@ class TimeField extends StatefulWidget {
 }
 
 class _TimeFieldState extends State<TimeField> {
-  late bool _open = widget.startOpen;
   @override
   Widget build(BuildContext context) {
-    final pal = Palette.of(context), zh = Lang.of(context);
-    final d = DateTime.fromMillisecondsSinceEpoch(widget.value), t = DateTime.now();
+    final zh = Lang.of(context);
+    final d = DateTime.fromMillisecondsSinceEpoch(widget.value), t = DateTime.fromMillisecondsSinceEpoch(_now());
     final today = DateTime(t.year, t.month, t.day), day = DateTime(d.year, d.month, d.day);
     final diff = today.difference(day).inDays;
     final dl = diff == 0 ? (zh ? '今天' : 'Today') : diff == 1 ? (zh ? '昨天' : 'Yesterday') : dateLbl(widget.value, zh);
-    return Column(children: [
-      Pressable(
-        onTap: () => setState(() => _open = !_open),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 48),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-            child: Row(children: [
-              Expanded(child: Text(widget.label, style: TextStyle(fontSize: 17, color: pal.label))),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                decoration: BoxDecoration(color: pal.fill, borderRadius: BorderRadius.circular(8)),
-                child: Text('$dl, ${clockMs(widget.value)}', style: TextStyle(fontSize: 17, color: _open ? pal.link : pal.label, fontFeatures: const [FontFeature.tabularFigures()])),
-              ),
-            ]),
-          ),
-        ),
-      ),
-      if (_open)
-        SizedBox(
-          height: 180,
-          child: CupertinoTheme(
-            data: CupertinoThemeData(brightness: pal.dark ? Brightness.dark : Brightness.light),
-            child: CupertinoDatePicker(
-              mode: CupertinoDatePickerMode.dateAndTime,
-              use24hFormat: true,
-              initialDateTime: DateTime.fromMillisecondsSinceEpoch(widget.value.clamp(widget.min, widget.max)),
-              minimumDate: DateTime.fromMillisecondsSinceEpoch(widget.min),
-              maximumDate: DateTime.fromMillisecondsSinceEpoch(widget.max),
-              onDateTimeChanged: (v) {
-                Haptics.play('select');
-                widget.onChanged(v.millisecondsSinceEpoch);
-              },
-            ),
-          ),
-        ),
-    ]);
+    return PkField(
+      label: widget.label,
+      value: '$dl${zh ? ' ' : ', '}${clockMs(widget.value)}',
+      startOpen: widget.startOpen,
+      wheel: (c) => DateTimeWheel(value: widget.value, min: widget.min, max: widget.max, zh: zh, now: _now, onChanged: widget.onChanged),
+    );
   }
 }
 
@@ -695,7 +667,6 @@ class _FastSheet extends StatefulWidget {
 class _FastSheetState extends State<_FastSheet> {
   late int a, b, goal;
   String? feel;
-  bool _goalOpen = false;
 
   @override
   void initState() {
@@ -732,47 +703,22 @@ class _FastSheetState extends State<_FastSheet> {
         ValueRow(l('Total', '总时长'),
             key: const ValueKey('fsT'),
             trailing: Text(b > a ? durTxt((b - a) / H, zh) : '–', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: pal.label, fontFeatures: const [FontFeature.tabularFigures()]))),
-        Column(children: [
-          ValueRow(
-            l('Fasting goal (hours)', '断食目标（小时）'),
-            key: const ValueKey('fsG'),
-            onTap: () => setState(() => _goalOpen = !_goalOpen),
-            trailing: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-              decoration: BoxDecoration(color: pal.fill, borderRadius: BorderRadius.circular(8)),
-              child: Text('$goal', style: TextStyle(fontSize: 17, color: _goalOpen ? pal.link : pal.label, fontFeatures: const [FontFeature.tabularFigures()])),
+        PkField(
+          key: const ValueKey('fsG'),
+          label: l('Fasting goal (hours)', '断食目标（小时）'),
+          value: '$goal',
+          wheel: (c) => WheelBox(unit: l('hours', '小时'), columns: [
+            KeptPicker(
+              key: const ValueKey('goalWheel'),
+              index: goal - 1,
+              onSelectedItemChanged: (i) {
+                Haptics.play('select');
+                setState(() => goal = i + 1);
+              },
+              children: [for (var h = 1; h <= 36; h++) WheelBox.unitRow(Text('$h', style: WheelBox.text(pal)))],
             ),
-          ),
-          if (_goalOpen)
-            SizedBox(
-              height: 150,
-              child: Stack(children: [
-                KeptPicker(
-                  key: const ValueKey('goalWheel'),
-                  itemExtent: 34,
-                  index: goal - 1,
-                  onSelectedItemChanged: (i) {
-                    Haptics.play('select');
-                    setState(() => goal = i + 1);
-                  },
-                  children: [for (var h = 1; h <= 36; h++) Center(child: Text('$h', style: TextStyle(fontSize: 20, color: pal.label)))],
-                ),
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  top: 0,
-                  bottom: 0,
-                  child: IgnorePointer(
-                    child: Row(children: [
-                      const Expanded(child: SizedBox()),
-                      const SizedBox(width: 44),
-                      Expanded(child: Text(l('hours', '小时'), style: TextStyle(fontSize: 20, color: pal.label))),
-                    ]),
-                  ),
-                ),
-              ]),
-            ),
-        ]),
+          ]),
+        ),
       ]),
       if (!ram)
         Padding(

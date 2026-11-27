@@ -45,10 +45,14 @@ class App extends StatelessWidget {
             title: zh ? Brand.nameZh : Brand.nameEn,
             debugShowCheckedModeBanner: false,
             theme: const CupertinoThemeData(primaryColor: DarkColors.tint),
-            // Me, Appearance: Light or Dark sets the brightness every screen reads; Auto keeps the phone's
-            builder: (c, child) => store.theme == 'auto'
-                ? child!
-                : MediaQuery(data: MediaQuery.of(c).copyWith(platformBrightness: store.theme == 'dark' ? Brightness.dark : Brightness.light), child: child!),
+            // Me, Appearance: Light or Dark sets the brightness every screen reads; Auto keeps the phone's. The app is always
+            // wrapped in the same MediaQuery: returning the bare child for Auto changed the tree's shape, so a switch to or
+            // from Auto rebuilt every screen from scratch (the moon reloaded and showed blurry first, Tengbo 27 Nov 2026).
+            builder: (c, child) {
+              final mq = MediaQuery.of(c);
+              final b = store.theme == 'auto' ? mq.platformBrightness : (store.theme == 'dark' ? Brightness.dark : Brightness.light);
+              return MediaQuery(data: mq.copyWith(platformBrightness: b), child: child!);
+            },
             home: Home(store: store),
           ),
         );

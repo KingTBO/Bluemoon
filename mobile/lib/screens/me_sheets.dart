@@ -12,6 +12,7 @@ import '../ui/icons.dart';
 import '../ui/l10n.dart';
 import '../ui/sheet.dart';
 import '../ui/theme.dart';
+import '../ui/wheel.dart';
 import '../ui/toast.dart';
 import 'me.dart';
 
@@ -1159,7 +1160,7 @@ class _StartState extends State<_Start> {
     final zh = Lang.of(context), pal = Palette.of(context);
     String l(String en, String z) => zh ? z : en;
     final r = _range[unit]!, shown = kgTo(kg, unit).round().clamp(r.$1, r.$2);
-    Widget field(String id, String label, String value, List<String> opts, int sel, ValueChanged<int> on) => Column(
+    Widget field(String id, String label, String value, List<String> opts, int sel, ValueChanged<int> on) => RevealOnOpen(open: open == id, child: Column(
       children: [
         Pressable(
           key: ValueKey('bs-$id'),
@@ -1199,7 +1200,7 @@ class _StartState extends State<_Start> {
               : const SizedBox(width: double.infinity),
         ),
       ],
-    );
+    ));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -1243,47 +1244,25 @@ class _StartState extends State<_Start> {
 }
 
 // ---------- wheels ----------
-/// One wheel of choices. It keeps its own scroll position, so the screen redrawing behind it never makes it jump.
-class OneWheel extends StatefulWidget {
+/// One wheel of choices, drawn like the web app's ([KeptPicker] in a [WheelBox]).
+class OneWheel extends StatelessWidget {
   final List<String> items;
   final int sel;
   final ValueChanged<int> onChanged;
   const OneWheel({super.key, required this.items, required this.sel, required this.onChanged});
   @override
-  State<OneWheel> createState() => _OneWheelState();
-}
-
-class _OneWheelState extends State<OneWheel> {
-  late final FixedExtentScrollController _c = FixedExtentScrollController(initialItem: widget.sel);
-  @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final pal = Palette.of(context);
-    return CupertinoTheme(
-      data: CupertinoThemeData(brightness: pal.dark ? Brightness.dark : Brightness.light),
-      child: CupertinoPicker(
-        itemExtent: 36,
-        scrollController: _c,
+    final st = WheelBox.text(Palette.of(context));
+    return WheelBox(columns: [
+      KeptPicker(
+        index: sel,
         onSelectedItemChanged: (i) {
           Haptics.play('select');
-          widget.onChanged(i);
+          onChanged(i);
         },
-        children: [
-          for (final t in widget.items)
-            Center(
-              child: Text(
-                t,
-                style: TextStyle(fontSize: 19, color: pal.label, fontFeatures: const [FontFeature.tabularFigures()]),
-              ),
-            ),
-        ],
+        children: [for (final t in items) Text(t, style: st)],
       ),
-    );
+    ]);
   }
 }
 
@@ -1298,40 +1277,22 @@ class HourMinuteWheel extends StatefulWidget {
 
 class _HourMinuteWheelState extends State<HourMinuteWheel> {
   late int h = int.parse(widget.value.split(':')[0]), m = int.parse(widget.value.split(':')[1]);
-  late final _hc = FixedExtentScrollController(initialItem: h), _mc = FixedExtentScrollController(initialItem: m);
   static String _two(int n) => n.toString().padLeft(2, '0');
 
   @override
-  void dispose() {
-    _hc.dispose();
-    _mc.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final pal = Palette.of(context);
-    final st = TextStyle(fontSize: 19, color: pal.label, fontFeatures: const [FontFeature.tabularFigures()]);
-    Widget col(String k, FixedExtentScrollController c, int n, ValueChanged<int> on) => Expanded(
-      child: CupertinoPicker(
-        key: ValueKey(k),
-        itemExtent: 36,
-        looping: true,
-        scrollController: c,
-        onSelectedItemChanged: (i) {
-          Haptics.play('select');
-          on(i % n);
-          widget.onChanged('${_two(h)}:${_two(m)}');
-        },
-        children: [for (var i = 0; i < n; i++) Center(child: Text(_two(i), style: st))],
-      ),
-    );
-    return CupertinoTheme(
-      data: CupertinoThemeData(brightness: pal.dark ? Brightness.dark : Brightness.light),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 8),
-        child: Row(children: [col('wh', _hc, 24, (x) => h = x), col('wm', _mc, 60, (x) => m = x)]),
-      ),
-    );
+    final st = WheelBox.text(Palette.of(context));
+    Widget col(String k, int sel, int n, ValueChanged<int> on) => KeptPicker(
+          key: ValueKey(k),
+          looping: true,
+          index: sel,
+          onSelectedItemChanged: (i) {
+            Haptics.play('select');
+            on(i % n);
+            widget.onChanged('${_two(h)}:${_two(m)}');
+          },
+          children: [for (var i = 0; i < n; i++) Text(_two(i), style: st)],
+        );
+    return WheelBox(columns: [col('wh', h, 24, (x) => h = x), col('wm', m, 60, (x) => m = x)]);
   }
 }

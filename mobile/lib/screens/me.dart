@@ -14,6 +14,7 @@ import '../ui/orb.dart';
 import '../ui/sheet.dart';
 import '../ui/svg_path.dart';
 import '../ui/theme.dart';
+import '../ui/wheel.dart';
 import '../ui/toast.dart';
 import '../ui/version.dart';
 import 'me_sheets.dart';
@@ -308,7 +309,11 @@ class _MeScreenState extends State<MeScreen> {
         },
       );
     }
-    return Column(
+    final mq = MediaQuery.of(context);
+    return RevealOnOpen(
+      open: _usualOpen,
+      bottomInset: 12 + mq.padding.bottom + 64 + 12, // above the tab bar, like Days' tapped day
+      child: Column(
       key: const ValueKey('usual'),
       children: [
         Pressable(
@@ -353,6 +358,7 @@ class _MeScreenState extends State<MeScreen> {
               : const SizedBox(width: double.infinity),
         ),
       ],
+    ),
     );
   }
 

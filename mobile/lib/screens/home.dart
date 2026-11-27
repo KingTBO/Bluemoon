@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:flutter/services.dart';
 
 import '../native/haptics.dart';
@@ -30,6 +31,43 @@ class _HomeState extends State<Home> {
   Timer? _t;
   String _sky = 'night';
   bool _setupUp = false; // setup shows over the app until its sun has landed on Today
+
+  // Scrolling down gives the screen to the content; scrolling up (or reaching the top) brings the tab bar back. The web
+  // app's rule: 28 points down hides it, 12 up shows it, and within 24 of the top it always shows. Only a finger's
+  // scroll counts: a scroll the app makes itself (bringing a day into view) leaves the bar alone.
+  bool tabsOff = false;
+  double _acc = 0;
+  bool _finger = false;
+
+  bool _onScroll(ScrollNotification n) {
+    if (n.depth != 0 || n.metrics.axis != Axis.vertical) return false;
+    if (n is ScrollStartNotification) {
+      _finger = n.dragDetails != null;
+      _acc = 0;
+    } else if (n is UserScrollNotification) {
+      if (n.direction != ScrollDirection.idle) _finger = true;
+    } else if (n is ScrollUpdateNotification && _finger) {
+      final m = n.metrics, y = m.pixels, d = n.scrollDelta ?? 0;
+      if (y > m.maxScrollExtent + 1) return false; // the bounce past the end
+      if (y < 24) { // near the top, or bouncing past it
+        _acc = 0;
+        _setTabs(false);
+        return false;
+      }
+      if ((d > 0) != (_acc > 0)) _acc = 0;
+      _acc += d;
+      if (_acc > 28) {
+        _setTabs(true);
+      } else if (_acc < -12) {
+        _setTabs(false);
+      }
+    }
+    return false;
+  }
+
+  void _setTabs(bool off) {
+    if (off != tabsOff) setState(() => tabsOff = off);
+  }
 
   @override
   void initState() {
@@ -81,19 +119,35 @@ class _HomeState extends State<Home> {
             color: onToday ? sky.sky : pal.bg,
             child: Stack(children: [
               Positioned.fill(
-                child: IndexedStack(index: tab, children: [
+                child: NotificationListener<ScrollNotification>(
+                  onNotification: _onScroll,
+                  child: IndexedStack(index: tab, children: [
                   TodayScreen(store: widget.store),
                   DaysScreen(store: widget.store, visible: tab == 1, onGoToday: () => setState(() => tab = 0)),
                   _Later(title: l('Friends', '朋友'), text: l('Friends comes after Days, Me and Ramadan mode.', '“朋友”会在日子、我的和斋月模式之后加入。')),
                   MeScreen(store: widget.store),
-                ]),
+                  ]),
+                ),
               ),
               Positioned(
                 left: 16,
                 right: 16,
                 bottom: 12 + mq.padding.bottom,
                 height: 64,
-                child: Glass(
+                // Hidden, it slides below the screen's edge (with its shadow) and fades; Reduce Motion only fades it.
+                child: IgnorePointer(
+                  ignoring: tabsOff,
+                  child: AnimatedSlide(
+                    key: const ValueKey('tabSlide'),
+                    offset: Offset(0, tabsOff && !mq.disableAnimations ? (64 + 28 + 12 + mq.padding.bottom) / 64 : 0),
+                    duration: mq.disableAnimations ? Duration.zero : const Duration(milliseconds: 500),
+                    curve: const Cubic(.2, 1, .3, 1),
+                    child: AnimatedOpacity(
+                      key: const ValueKey('tabFade'),
+                      opacity: tabsOff ? 0 : 1,
+                      duration: Duration(milliseconds: tabsOff ? 250 : 300),
+                      curve: Curves.ease,
+                      child: Glass(
                   key: const ValueKey('tabBar'),
                   color: bar.glass,
                   blur: 24,
@@ -132,7 +186,11 @@ class _HomeState extends State<Home> {
                                   onTap: () {
                                     if (tab == i) return;
                                     Haptics.play('select');
-                                    setState(() => tab = i);
+                                    setState(() {
+                                      tab = i;
+                                      tabsOff = false;
+                                      _acc = 0;
+                                    });
                                   },
                                   child: SizedBox(
                                     height: 52,
@@ -149,6 +207,9 @@ class _HomeState extends State<Home> {
                       ),
                     ]);
                   }),
+                      ),
+                    ),
+                  ),
                 ),
               ),
               if (_setupUp) Positioned.fill(child: SetupScreen(key: const ValueKey('setup'), store: widget.store, onGone: () => setState(() => _setupUp = false))),

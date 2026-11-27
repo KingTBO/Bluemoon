@@ -486,7 +486,9 @@ extension _Steps on SetupState {
   /// A row with a value in a grey pill; tapping it opens its wheel underneath (the web app's pkField). One wheel open at a time.
   Widget _pk(String id, String label, String value, _Ink ink, Widget wheel) {
     final open = openPk == id;
-    return Column(key: ValueKey(id), crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    return RevealOnOpen(
+        open: open,
+        child: Column(key: ValueKey(id), crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Pressable(
         onTap: () => refresh(() => openPk = open ? null : id),
         child: ConstrainedBox(
@@ -511,7 +513,7 @@ extension _Steps on SetupState {
         alignment: Alignment.topCenter,
         child: open ? SizedBox(height: 180, child: wheel) : const SizedBox(width: double.infinity),
       ),
-    ]);
+    ]));
   }
 
   // ---------- your starting point ----------
@@ -1087,33 +1089,22 @@ class _SelWheel extends StatelessWidget {
   const _SelWheel({super.key, required this.labels, required this.index, required this.ink, required this.onChanged, this.unit});
   @override
   Widget build(BuildContext context) {
-    final st = TextStyle(fontSize: 19, color: ink.label, fontFeatures: const [FontFeature.tabularFigures()]);
-    final pal = Palette.of(context);
-    return CupertinoTheme(
-      data: CupertinoThemeData(brightness: pal.dark ? Brightness.dark : Brightness.light),
-      child: Stack(children: [
+    final st = WheelBox.text(Palette.of(context)).copyWith(color: ink.label);
+    return WheelBox(
+      band: ink.fill,
+      ink: ink.label,
+      unit: unit,
+      columns: [
         KeptPicker(
           key: const ValueKey('selWheel'),
-          itemExtent: 36,
           index: index,
           onSelectedItemChanged: (i) {
             Haptics.play('select');
             onChanged(i);
           },
-          children: [
-            for (final t in labels)
-              unit == null
-                  ? Center(child: Text(t, style: st))
-                  : Row(children: [Expanded(child: Text(t, textAlign: TextAlign.right, style: st)), const SizedBox(width: 16), const Expanded(child: SizedBox())]),
-          ],
+          children: [for (final t in labels) unit == null ? Text(t, style: st) : WheelBox.unitRow(Text(t, style: st))],
         ),
-        if (unit != null)
-          IgnorePointer(
-            child: Center(
-              child: Row(children: [const Expanded(child: SizedBox()), const SizedBox(width: 8), Expanded(child: Text(unit!, style: st))]),
-            ),
-          ),
-      ]),
+      ],
     );
   }
 }
@@ -1127,32 +1118,22 @@ class _TimeWheel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final a = value.split(':'), hh = int.parse(a[0]), mm = int.parse(a[1]);
-    final st = TextStyle(fontSize: 19, color: ink.label, fontFeatures: const [FontFeature.tabularFigures()]);
+    final st = WheelBox.text(Palette.of(context)).copyWith(color: ink.label);
     String two(int n) => n.toString().padLeft(2, '0');
-    Widget col(int n, int sel, ValueChanged<int> on) => Expanded(
-          child: KeptPicker(
-            key: ValueKey('timeWheel$n'),
-            itemExtent: 36,
-            looping: true,
-            index: sel,
-            onSelectedItemChanged: (i) {
-              Haptics.play('select');
-              on(i % n);
-            },
-            children: [for (var i = 0; i < n; i++) Center(child: Text(two(i), style: st))],
-          ),
+    Widget col(int n, int sel, ValueChanged<int> on) => KeptPicker(
+          key: ValueKey('timeWheel$n'),
+          looping: true,
+          index: sel,
+          onSelectedItemChanged: (i) {
+            Haptics.play('select');
+            on(i % n);
+          },
+          children: [for (var i = 0; i < n; i++) Text(two(i), style: st)],
         );
-    final pal = Palette.of(context);
-    return CupertinoTheme(
-      data: CupertinoThemeData(brightness: pal.dark ? Brightness.dark : Brightness.light),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 8),
-        child: Row(children: [
-          col(24, hh, (h) => onChanged('${two(h)}:${two(int.parse(value.split(':')[1]))}')),
-          col(60, mm, (m) => onChanged('${two(int.parse(value.split(':')[0]))}:${two(m)}')),
-        ]),
-      ),
-    );
+    return WheelBox(band: ink.fill, columns: [
+      col(24, hh, (h) => onChanged('${two(h)}:${two(int.parse(value.split(':')[1]))}')),
+      col(60, mm, (m) => onChanged('${two(int.parse(value.split(':')[0]))}:${two(m)}')),
+    ]);
   }
 }
 
