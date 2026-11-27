@@ -51,6 +51,9 @@ class TodayState extends State<TodayScreen> with SingleTickerProviderStateMixin 
         _swallow = true; // the finger is still down: its lift must not start a new fast
         Haptics.play('medium');
         endFast();
+        // like the web app (holdEnd sets --hold back to 0): the fill springs back out, so it never stays over the
+        // next button (Start fast) or comes back full when the next fast starts
+        _hold.animateBack(0, duration: const Duration(milliseconds: 350), curve: const Cubic(.16, 1, .3, 1));
       }
     });
   bool _holding = false, _swallow = false;

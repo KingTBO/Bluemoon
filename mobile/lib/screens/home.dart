@@ -69,6 +69,15 @@ class _HomeState extends State<Home> {
     if (off != tabsOff) setState(() => tabsOff = off);
   }
 
+  /// Any move to another tab, or to setup, brings the tab bar back: Today doesn't scroll, so a bar hidden on Me
+  /// (Erase everything sits at the bottom of Me) would otherwise stay hidden for good.
+  void _go(int i) {
+    tab = i;
+    tabsOff = false;
+    _acc = 0;
+    _finger = false;
+  }
+
   @override
   void initState() {
     super.initState();
@@ -94,7 +103,7 @@ class _HomeState extends State<Home> {
     _sky = SkyNow.of(widget.store, DateTime.now().millisecondsSinceEpoch).sky.id;
     if (!widget.store.onboarded && !_setupUp) {
       _setupUp = true;
-      tab = 0;
+      _go(0);
     }
     return TweenAnimationBuilder<SkyTheme>(
       tween: SkyTween(end: SkyTheme.of(_sky)),
@@ -123,7 +132,7 @@ class _HomeState extends State<Home> {
                   onNotification: _onScroll,
                   child: IndexedStack(index: tab, children: [
                   TodayScreen(store: widget.store),
-                  DaysScreen(store: widget.store, visible: tab == 1, onGoToday: () => setState(() => tab = 0)),
+                  DaysScreen(store: widget.store, visible: tab == 1, onGoToday: () => setState(() => _go(0))),
                   _Later(title: l('Friends', '朋友'), text: l('Friends comes after Days, Me and Ramadan mode.', '“朋友”会在日子、我的和斋月模式之后加入。')),
                   MeScreen(store: widget.store),
                   ]),
@@ -186,11 +195,7 @@ class _HomeState extends State<Home> {
                                   onTap: () {
                                     if (tab == i) return;
                                     Haptics.play('select');
-                                    setState(() {
-                                      tab = i;
-                                      tabsOff = false;
-                                      _acc = 0;
-                                    });
+                                    setState(() => _go(i));
                                   },
                                   child: SizedBox(
                                     height: 52,

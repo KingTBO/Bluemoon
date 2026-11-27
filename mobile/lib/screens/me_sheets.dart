@@ -940,6 +940,7 @@ class _LockedHoldState extends State<LockedHold> with SingleTickerProviderStateM
       if (st == AnimationStatus.completed) {
         Haptics.play('medium');
         widget.onDone();
+        if (mounted) _hold.animateBack(0, duration: const Duration(milliseconds: 350), curve: const Cubic(.16, 1, .3, 1));
       }
     });
 

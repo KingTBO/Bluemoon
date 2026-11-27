@@ -8,12 +8,30 @@ import 'theme.dart';
 
 /// A sheet from the bottom, like the web app's .sheet: system background, 34 pt corners, a grab handle,
 /// a title with a close button, and a soft blurred scrim behind it.
-Future<T?> showSheet<T>(BuildContext context, WidgetBuilder builder) => showCupertinoModalPopup<T>(
-      context: context,
-      barrierColor: const Color(0x3D000000),
-      filter: ui.ImageFilter.blur(sigmaX: 4, sigmaY: 4),
-      builder: (c) => _SheetFrame(child: Builder(builder: builder)),
+Future<T?> showSheet<T>(BuildContext context, WidgetBuilder builder) =>
+    Navigator.of(context, rootNavigator: true).push<T>(SheetRoute<T>(builder: (c) => _SheetFrame(child: Builder(builder: builder))));
+
+/// The sheet's route. Its scrim blurs and darkens with the sheet, both ways, like the web app's .scrim (blur 0 to 4 px
+/// as it fades in). Flutter's own popup keeps a full blur until the sheet has gone, so closing one (Appearance) showed
+/// a blurred screen that snapped sharp at the end.
+class SheetRoute<T> extends CupertinoModalPopupRoute<T> {
+  SheetRoute({required super.builder}) : super(barrierColor: const Color(0x3D000000));
+
+  @override
+  Widget buildModalBarrier() {
+    final barrier = super.buildModalBarrier();
+    return AnimatedBuilder(
+      key: const ValueKey('sheetScrim'),
+      animation: animation!,
+      child: barrier,
+      builder: (context, child) {
+        final t = animation!.value.clamp(0.0, 1.0);
+        if (t < .02) return child!;
+        return BackdropFilter(key: const ValueKey('sheetBlur'), filter: ui.ImageFilter.blur(sigmaX: 4 * t, sigmaY: 4 * t), child: child);
+      },
     );
+  }
+}
 
 /// A floating card in the middle of the screen (the web app's .sheet.float), for short choices like the month picker:
 /// it rises a little and grows from 94 % as it opens.
