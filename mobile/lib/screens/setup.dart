@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
@@ -17,6 +18,8 @@ import '../ui/roll.dart';
 import '../ui/sheet.dart';
 import '../ui/theme.dart';
 import '../ui/wheel.dart';
+import 'days.dart' show numTxt;
+import 'import_sheets.dart';
 import 'today.dart';
 
 part 'setup_steps.dart';
@@ -25,7 +28,7 @@ part 'setup_steps.dart';
 /// welcome, why you fast, your sky (location), plan, the health check, your starting point (only for "Lose weight"), You're set.
 /// ONE moon carries the whole setup: big on the welcome (drag it full), small in the header as the progress on the steps
 /// between, big again on You're set, where it fills, turns into the sun by day, and flies into Today's disc on Open Lightly.
-/// Importing past fasts comes with the import work (docs/android-app.md), so that step is not here yet.
+/// For people who have fasted before, the last question brings their past fasts from another app (Days and Me keep a way in).
 
 const _spr = Cubic(.2, 1, .3, 1); // the web app's --spr
 const _glide = Cubic(.32, .72, 0, 1); // the moon moving between its places
@@ -48,13 +51,16 @@ class SetupAnswers {
   int? customH;
   bool geoBusy = false;
   String geoWhy = '';
+  ImpDone? imp; // the fasts a file brought in on the import step
+
 
   bool has(String k) => why.contains(k);
   bool get risky => safe.isNotEmpty && !safe.contains('none');
   bool get before => fasted == 'before';
 
-  /// welcome, why, sky, plan, safety, then the starting point only for "Lose weight" (never in Care mode), then You're set
-  List<String> flow() => ['welcome', 'why', 'sky', 'plan', 'safety', if (has('lose') && !risky && !skip) 'body', 'summary'];
+  /// welcome, why, sky, plan, safety, then the starting point only for "Lose weight" (never in Care mode), then for people who
+  /// have fasted before their past fasts from another app (the last question, so tired people can skip it), then You're set
+  List<String> flow() => ['welcome', 'why', 'sky', 'plan', 'safety', if (has('lose') && !risky && !skip) 'body', if (before) 'import', 'summary'];
 
   /// setup has no fasts yet: 23 h for people who have fasted before, 16 h for first-timers, 13 h in Care mode
   int cMax() => customMax(Profile(fastedBefore: before, safety: risky), const []);
@@ -99,6 +105,7 @@ class SetupState extends State<SetupScreen> with TickerProviderStateMixin {
   int roll = 0; // the big number rolls when this changes
   Timer? _geoSlow;
   int _geoTok = 0;
+  TapGestureRecognizer? _whereTap; // the import step's "Where do I find my file?"
 
   // ---------- the one moon ----------
   final _moon = _Moon();
@@ -153,6 +160,7 @@ class SetupState extends State<SetupScreen> with TickerProviderStateMixin {
     mv.dispose();
     _moon.dispose();
     _geoSlow?.cancel();
+    _whereTap?.dispose();
     super.dispose();
   }
 

@@ -17,6 +17,7 @@ import '../ui/theme.dart';
 import '../ui/wheel.dart';
 import '../ui/version.dart';
 import 'account.dart';
+import 'import_sheets.dart';
 import 'me_sheets.dart';
 import 'phone_check.dart';
 import 'today_sheets.dart';
@@ -167,6 +168,8 @@ class _MeScreenState extends State<MeScreen> {
               _gh(pal, l('Your data', '你的数据')),
               _group(pal, key: const ValueKey('grpData'), [
                 if (s.body != null) _row(pal, 'bodyinfo', MeIcon.lock, 'grey', l('About you', '关于你'), value: l('Saved', '已保存'), onTap: () => bodySheet(context, s)),
+                _row(pal, 'import', impD, 'grey', l('Import from another app', '从其他应用导入'), onTap: () => importSheet(context, s)),
+                _row(pal, 'export', expD, 'grey', l('Export my fasts', '导出我的记录'), onTap: () => exportSheet(context, s)),
                 _row(pal, 'erase', MeIcon.trash, 'red', l('Erase everything', '清除所有数据'), red: true, chev: false, onTap: () => eraseSheet(context, s)),
                 if (s.cloud.signedIn) _row(pal, 'delacct', userxD, 'red', l('Delete account', '删除账号'), red: true, chev: false, onTap: () => deleteAccountSheet(context, s)),
               ]),

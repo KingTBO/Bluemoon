@@ -1,12 +1,24 @@
 // Setup, built like the web app's: the flow and its answers, Back and the swipe back, Care mode, and the alignment audit
 // (Tengbo, 2026-11-27: "always do the audit") on three phone sizes in English and 中文.
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:fasting_app/core/core.dart';
 import 'package:fasting_app/main.dart';
+import 'package:fasting_app/screens/import_sheets.dart';
 import 'package:fasting_app/screens/setup.dart';
 import 'package:fasting_app/state/store.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+/// Three fasts from another app, a week back.
+final csv3 = () {
+  String f(DateTime d) => '${d.year}-${'${d.month}'.padLeft(2, '0')}-${'${d.day}'.padLeft(2, '0')} ${'${d.hour}'.padLeft(2, '0')}:00';
+  final b = DateTime.now().subtract(const Duration(days: 9));
+  final d0 = DateTime(b.year, b.month, b.day, 20);
+  return 'start,end,goal_hours\n${[for (var i = 0; i < 3; i++) '${f(d0.add(Duration(days: i)))},${f(d0.add(Duration(days: i, hours: 16)))},16'].join('\n')}\n';
+}();
 
 const sizes = [Size(412, 915), Size(360, 780), Size(430, 932)];
 const tol = .5;
@@ -110,7 +122,11 @@ void main() {
     await tapCta(t, 'Continue');
     expect(setup(t).flow[setup(t).step], 'summary');
     await step(t, 4000);
-    expect(find.text('Tonight at 20:00, your first moon starts to fill.'), findsOneWidget);
+    // before 20:00 the first fast is tonight; after it, the moon is already waiting
+    expect(
+      find.text(DateTime.now().hour < 20 ? 'Tonight at 20:00, your first moon starts to fill.' : 'Your first moon is waiting. Start when you’re ready.'),
+      findsOneWidget,
+    );
     await tapCta(t, 'Open Lightly');
     await step(t, 1500);
     expect(s.onboarded, isTrue);
@@ -252,12 +268,27 @@ void main() {
         await t.tap(find.byKey(const ValueKey('plan-custom')));
         await step(t);
         audit(t, sz, '$lang custom');
+        // fasted before, so the last question is the import
+        await t.ensureVisible(find.text(l('I’ve fasted before', '以前断食过')));
+        await step(t, 400);
+        await t.tap(find.text(l('I’ve fasted before', '以前断食过')));
+        await step(t, 600);
+        expect(setup(t).ob.before, isTrue);
         await tapCta(t, l('Continue', '继续'));
         await t.tap(find.byKey(const ValueKey('safe-none')));
         await step(t, 600);
         audit(t, sz, lang);
         await tapCta(t, l('Continue', '继续'));
         audit(t, sz, lang);
+        await tapCta(t, l('Continue', '继续'));
+        expect(setup(t).flow[setup(t).step], 'import');
+        audit(t, sz, '$lang import');
+        Importer.pick = () async => (name: 'zero.csv', bytes: Uint8List.fromList(utf8.encode(csv3)));
+        await t.tap(find.byKey(const ValueKey('obImpChoose')));
+        await step(t, 2500);
+        expect(find.text(l('Your fasts came with you', '你的断食都带来了')), findsOneWidget);
+        expect(find.textContaining(l('3 fasts, back to', '3 次断食，最早到')), findsOneWidget);
+        audit(t, sz, '$lang imported');
         await tapCta(t, l('Continue', '继续'));
         await step(t, 4000);
         audit(t, sz, lang);

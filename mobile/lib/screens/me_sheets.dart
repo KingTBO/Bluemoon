@@ -14,6 +14,7 @@ import '../ui/sheet.dart';
 import '../ui/theme.dart';
 import '../ui/wheel.dart';
 import '../ui/toast.dart';
+import 'import_sheets.dart';
 import 'me.dart';
 
 // The sheets that open from Me, built like the web app's (js/app.js): choiceSheet, placeSheet and placeFind, timeOffSheet,
@@ -1053,6 +1054,16 @@ void eraseSheet(BuildContext context, Store s) => showSheet(context, (c) {
           }
           if (c.mounted) Navigator.of(c).pop();
           s.erase();
+        },
+      ),
+      Btn(
+        l('Export my fasts first', '先导出我的记录'),
+        key: const ValueKey('eraseExport'),
+        quiet: true,
+        onTap: () {
+          final nav = Navigator.of(c), root = nav.context;
+          nav.pop();
+          exportSheet(root, s);
         },
       ),
     ],

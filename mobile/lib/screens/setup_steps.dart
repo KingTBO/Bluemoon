@@ -237,10 +237,97 @@ extension _Steps on SetupState {
             _arrived();
           }),
         ];
+      case 'import':
+        grow = true;
+        body = _impBody(ink, zh, l, h1, lede);
+        final got = ob.imp != null;
+        cta = got
+            ? [_Btn(l('Continue', '继续'), key: const ValueKey('obImpNext'), ink: ink, onTap: next)]
+            : [
+                _Btn(l('Choose a file', '选择文件'), key: const ValueKey('obImpChoose'), ink: ink, onTap: () => pickAndRead(context, s, onSetup: _gotImport)),
+                _Btn(l('Not now', '暂时不用'), key: const ValueKey('obImpSkip'), ink: ink, quiet: true, onTap: next),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(8, 0, 8, 0),
+                  child: Text.rich(
+                    TextSpan(
+                      style: TextStyle(fontSize: 13, height: 1.35, color: ink.label2),
+                      children: [
+                        TextSpan(
+                          text: l('Where do I find my file?', '去哪里找文件？'),
+                          style: TextStyle(color: ink.link),
+                          recognizer: _whereTap ??= (TapGestureRecognizer()..onTap = () => whereSheet(context)),
+                        ),
+                        TextSpan(text: ' · ${l('Read on this phone, never uploaded.', '只在这台手机上读取，不会上传。')}'),
+                      ],
+                    ),
+                    key: const ValueKey('obImpWhere'),
+                    textAlign: TextAlign.center,
+                  ),
+                ),
+              ];
       case 'summary':
         return _summaryStep(i, k, pal, zh, mq, id);
     }
     return _frame(i, k, ink, bg, body, cta, grow, id, mq, zh);
+  }
+
+  /// A file came in on the import step: the step shows it (the number rolls up and the bars rise), then Continue.
+  void _gotImport(ImpDone d) {
+    refresh(() => ob.imp = d);
+    Future.delayed(const Duration(milliseconds: 120), () {
+      if (mounted && key == 'import') refresh(() => roll++);
+    });
+  }
+
+  /// "Used another fasting app?": the hours a file brings, and twelve bars of when (the web app's obImpHtml).
+  List<Widget> _impBody(_Ink ink, bool zh, String Function(String, String) l, Widget Function(String) h1, Widget Function(String) lede) {
+    final d = ob.imp, got = d != null;
+    final bars = impBars(s.fasts, zh);
+    final mx = bars.fold<double>(1, (a, b) => math.max(a, b.h));
+    final big = TextStyle(fontSize: 72, fontWeight: FontWeight.w700, height: 1.05, letterSpacing: -2.16, color: ink.label, fontFeatures: const [FontFeature.tabularFigures()]);
+    return [
+      h1(got ? l('Your fasts came with you', '你的断食都带来了') : l('Used another fasting app?', '用过别的断食应用？')),
+      lede(
+        got
+            ? (zh ? '${d.n} 次断食，最早到 ${monthYear(d.from, true)}。' : '${d.n >= 100 ? numTxt(d.n.toDouble()) : '${d.n}'} ${d.n == 1 ? 'fast' : 'fasts'}, back to ${monthYear(d.from, false)}.')
+            : l('Bring your past fasts, so Lightly starts where you are.', '把以前的断食带过来，轻伴从你现在的位置开始。'),
+      ),
+      const Spacer(),
+      Column(key: const ValueKey('obImpHrs'), children: [
+        // a long history (or big text) shrinks the number to fit, never cuts it off
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
+            Roll(key: const ValueKey('obImpN'), text: got ? numTxt(d.hrs) : '0', play: roll, style: big),
+            const SizedBox(width: 8),
+            Text(l('hours', '小时'), style: TextStyle(fontSize: 22, fontWeight: FontWeight.w600, color: ink.label2)),
+          ]),
+        ),
+        Padding(
+          padding: const EdgeInsets.only(bottom: 24),
+          child: Text(l('fasted before Lightly', '在轻伴之前已断食'), style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500, color: ink.label2)),
+        ),
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 340),
+          child: ExcludeSemantics(
+            child: Column(children: [
+              _ImpBars(key: ValueKey('obImpBars-$got'), h: [for (final b in bars) got && b.h > 0 ? math.max(.04, b.h / mx) : 0.0], fill: ink.fill, tint: Palette.of(context).tint),
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: SizedBox(
+                  height: 14,
+                  child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                    Text(bars.first.l, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: ink.label2)),
+                    Text(bars.last.l, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: ink.label2)),
+                  ]),
+                ),
+              ),
+            ]),
+          ),
+        ),
+      ]),
+      const Spacer(),
+    ];
   }
 
   double _bigSlot(double h) => h < 600 ? 160 : (h < 720 ? 188 : 236);
@@ -1390,5 +1477,95 @@ class _CitySheetState extends State<_CitySheet> {
         ]),
       Btn(l('Cancel', '取消'), sec: true, onTap: () => Navigator.of(context).pop()),
     ]);
+  }
+}
+
+/// The import step's bars (the web app's obImpBars): twelve parts of the history, each with the hours fasted in it (one bar
+/// per fast for 12 or fewer), so the row is full however long or short the history is. The first and last are labelled.
+List<({double h, String l})> impBars(List<Fast> fasts, bool zh) {
+  final done = [for (final f in fasts) if (f.end != null) f]..sort((a, b) => a.end!.compareTo(b.end!));
+  const n = 12;
+  if (done.isEmpty) return List.filled(n, (h: 0.0, l: ''));
+  const mo = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  String ml(int t) {
+    final d = DateTime.fromMillisecondsSinceEpoch(t), y = '${d.year}'.substring(2);
+    return zh ? '$y年${d.month}月' : '${mo[d.month - 1]} \u2019$y'; // "Jul '25", never "Jul 25", which reads as a day
+  }
+
+  double hrs(Fast f) => (f.end! - f.start) / H;
+  if (done.length <= n) return [for (var j = 0; j < done.length; j++) (h: hrs(done[j]), l: j == 0 || j == done.length - 1 ? ml(done[j].end!) : '')];
+  final t0 = done.first.start, t1 = done.last.end!, w = (t1 - t0) / n;
+  final h = List.filled(n, 0.0);
+  for (final f in done) {
+    h[((f.end! - t0) / w).floor().clamp(0, n - 1)] += hrs(f);
+  }
+  return [for (var i = 0; i < n; i++) (h: h[i], l: i == 0 ? ml(t0) : (i == n - 1 ? ml(t1) : ''))];
+}
+
+/// Grey tracks with the gold rising in them, one after another (45 ms apart, the web app's spring), when a file came in.
+class _ImpBars extends StatefulWidget {
+  final List<double> h;
+  final Color fill, tint;
+  const _ImpBars({super.key, required this.h, required this.fill, required this.tint});
+  @override
+  State<_ImpBars> createState() => _ImpBarsState();
+}
+
+class _ImpBarsState extends State<_ImpBars> with SingleTickerProviderStateMixin {
+  late final AnimationController c = AnimationController(vsync: this, duration: Duration(milliseconds: 700 + 45 * (widget.h.length - 1)));
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (c.status == AnimationStatus.dismissed) {
+      if (MediaQuery.maybeDisableAnimationsOf(context) ?? false) {
+        c.value = 1;
+      } else {
+        c.forward();
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final n = widget.h.length, total = c.duration!.inMilliseconds;
+    return SizedBox(
+      height: 120,
+      child: AnimatedBuilder(
+        animation: c,
+        builder: (context, _) => Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+          for (var i = 0; i < n; i++) ...[
+            if (i > 0) const SizedBox(width: 6),
+            Expanded(
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 18),
+                  child: Container(
+                    key: ValueKey('impBar$i'),
+                    height: 120,
+                    clipBehavior: Clip.antiAlias,
+                    decoration: BoxDecoration(color: widget.fill, borderRadius: BorderRadius.circular(6)),
+                    child: Align(
+                      alignment: Alignment.bottomCenter,
+                      child: FractionallySizedBox(
+                        heightFactor: (widget.h[i] * _spr.transform(((c.value * total - i * 45) / 700).clamp(0.0, 1.0))).clamp(0.0, 1.0),
+                        widthFactor: 1,
+                        child: DecoratedBox(decoration: BoxDecoration(color: widget.tint, borderRadius: BorderRadius.circular(6))),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ]),
+      ),
+    );
   }
 }

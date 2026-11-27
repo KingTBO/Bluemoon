@@ -85,6 +85,9 @@ class _HomeState extends State<Home> {
     _sky = SkyNow.of(widget.store, DateTime.now().millisecondsSinceEpoch).sky.id;
     _t = Timer.periodic(const Duration(seconds: 10), (_) => _check());
     widget.store.cloud.say.addListener(_said);
+    widget.store.goTab = (i) {
+      if (mounted) setState(() => _go(i));
+    };
   }
 
   /// A line from sign-in or backup ("Signed in.", "Couldn't back up..."), shown as a toast wherever the person is.
@@ -103,6 +106,7 @@ class _HomeState extends State<Home> {
   @override
   void dispose() {
     widget.store.cloud.say.removeListener(_said);
+    widget.store.goTab = null;
     _t?.cancel();
     super.dispose();
   }

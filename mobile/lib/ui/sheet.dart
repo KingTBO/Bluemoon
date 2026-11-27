@@ -209,11 +209,21 @@ class ValueRow extends StatelessWidget {
       constraints: const BoxConstraints(minHeight: 48),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-        child: Row(children: [
-          Expanded(child: Text(label, style: TextStyle(fontSize: 17, color: p.label))),
-          if (value != null) Text(value!, style: TextStyle(fontSize: 17, color: p.label2, fontFeatures: const [FontFeature.tabularFigures()])),
-          ?trailing,
-        ]),
+        // the value stays on one line like the web app's (nowrap; the label gives way), and only wraps past 75 % of the row,
+        // with very large text, instead of running off it
+        child: LayoutBuilder(
+          builder: (context, b) => Row(children: [
+            Expanded(child: Text(label, style: TextStyle(fontSize: 17, color: p.label))),
+            if (value != null) ...[
+              const SizedBox(width: 8),
+              ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: b.maxWidth * .75),
+                child: Text(value!, textAlign: TextAlign.right, style: TextStyle(fontSize: 17, color: p.label2, fontFeatures: const [FontFeature.tabularFigures()])),
+              ),
+            ],
+            ?trailing,
+          ]),
+        ),
       ),
     );
     return onTap == null ? row : Pressable(onTap: onTap!, child: row);
@@ -252,10 +262,25 @@ class Btn extends StatelessWidget {
   final String label;
   final VoidCallback? onTap;
   final bool sec;
-  const Btn(this.label, {super.key, this.onTap, this.sec = false});
+  final bool quiet; // the web app's .btn.quiet: no fill, grey, 44 pt (a side way out, like "Export my fasts first")
+  const Btn(this.label, {super.key, this.onTap, this.sec = false, this.quiet = false});
   @override
   Widget build(BuildContext context) {
     final p = Palette.of(context);
+    if (quiet) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+        child: Pressable(
+          scale: .97,
+          onTap: onTap ?? () {},
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 44),
+            alignment: Alignment.center,
+            child: Text(label, textAlign: TextAlign.center, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: p.label2)),
+          ),
+        ),
+      );
+    }
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
       child: Opacity(

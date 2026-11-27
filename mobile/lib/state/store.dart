@@ -68,6 +68,8 @@ class Store extends ChangeNotifier {
   String theme = 'auto'; // Me, Appearance: auto (follows the phone), light, dark
   bool d3 = true; // Me, 3D moon and sun: off draws the flat disc
   bool backupAsked = false; // the end of the first finished fast offered a backup once
+  Object? impTip; // the Days line "Used another app?": null (not shown yet), when it first showed (ms), or 'off'
+  void Function(int tab)? goTab; // set by Home: an import's "See in Days" moves to that tab
 
   Plan get plan => planById(planId, customH);
   int? get curStart => cur?.start;
@@ -127,6 +129,7 @@ class Store extends ChangeNotifier {
     del = [for (final d in (j['del'] as List? ?? const [])) '$d'];
     cloudUid = j['cloudUid'] as String?;
     name = j['name'] as String?;
+    impTip = j['impTip'] is num ? (j['impTip'] as num).toInt() : (j['impTip'] == 'off' ? 'off' : null);
   }
 
   /// Writes everything to the phone. [quiet] skips telling the screens (for small fixes made while a screen is drawn).
@@ -173,6 +176,7 @@ class Store extends ChangeNotifier {
         'del': del,
         'cloudUid': cloudUid,
         'name': name,
+        'impTip': impTip,
       },
     };
   }
@@ -313,6 +317,30 @@ class Store extends ChangeNotifier {
     }
     save();
     return null;
+  }
+
+  /// Fasts brought in from another app (lib/core/import.dart decided which). The Days line about importing goes for good.
+  void addImported(List<Fast> add, int now) {
+    fasts = [...fasts, ...add];
+    impTip = 'off';
+    save();
+    checkUnlocks(now);
+  }
+
+  /// Days' "Used another app? Bring your past fasts." line (the web app's impTipOn): until an import, a close, 14 days after it
+  /// first showed, or more than 5 finished fasts.
+  bool impTipOn(int now) {
+    if (impTip == 'off' || finished(fasts).length > 5) return false;
+    if (impTip == null) {
+      impTip = now;
+      save(quiet: true);
+    }
+    if (now - (impTip as int) > 14 * D) {
+      impTip = 'off';
+      save(quiet: true);
+      return false;
+    }
+    return true;
   }
 
   void deleteFast(String id) {
@@ -540,6 +568,7 @@ class Store extends ChangeNotifier {
     theme = 'auto';
     d3 = true;
     backupAsked = false;
+    impTip = null;
     notifyListeners();
   }
 }

@@ -11,6 +11,7 @@ import '../ui/l10n.dart';
 import '../ui/roll.dart';
 import '../ui/sheet.dart';
 import '../ui/theme.dart';
+import 'import_sheets.dart';
 import 'today_sheets.dart';
 
 // Days, built like the web app's renderDays (js/app.js): the total fasted with this month's moon, then the calendar
@@ -275,6 +276,7 @@ class DaysState extends State<DaysScreen> with TickerProviderStateMixin {
                 child: Text(l('Average fast', '平均断食时长'), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: pal.label2)),
               ),
               _avg(pal, zh, l),
+              if (s.impTipOn(_now())) _ImpTip(key: const ValueKey('impTip'), s: s),
             ],
           ]),
         ),
@@ -362,6 +364,18 @@ class DaysState extends State<DaysScreen> with TickerProviderStateMixin {
             child: Text(l('Start a fast', '开始断食'), style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: pal.label)),
           ),
         ),
+        // only while nothing is logged at all: bring the old fasts over instead
+        if (s.fasts.isEmpty)
+          Pressable(
+            key: const ValueKey('daysImport'),
+            scale: .97,
+            onTap: () => importSheet(context, s),
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 44),
+              alignment: Alignment.center,
+              child: Text(l('Bring your past fasts', '导入以前的断食记录'), style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: pal.label2)),
+            ),
+          ),
       ]),
     );
   }
@@ -1238,4 +1252,92 @@ class Balanced extends StatelessWidget {
         full.dispose();
         return Center(child: SizedBox(width: lines > 1 ? hi + 1 : null, child: Text(text, textAlign: TextAlign.center, style: style)));
       });
+}
+
+/// Under Average fast, for someone with a few fasts (the web app's .imph): "Used another app? Bring your past fasts." and
+/// an x that closes it for good. It goes by itself after an import, 14 days, or more than 5 finished fasts.
+class _ImpTip extends StatefulWidget {
+  final Store s;
+  const _ImpTip({super.key, required this.s});
+  @override
+  State<_ImpTip> createState() => _ImpTipState();
+}
+
+class _ImpTipState extends State<_ImpTip> {
+  bool out = false;
+
+  void _close() {
+    if (out) return;
+    Haptics.play('select');
+    final reduce = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    setState(() => out = true);
+    Future<void>.delayed(Duration(milliseconds: reduce ? 0 : 220), () => widget.s.set(() => widget.s.impTip = 'off'));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final zh = Lang.of(context), pal = Palette.of(context);
+    final base = TextStyle(fontSize: 15, height: 1.35, color: pal.label2);
+    return AnimatedOpacity(
+      duration: const Duration(milliseconds: 200),
+      opacity: out ? 0 : 1,
+      child: AnimatedSlide(
+        duration: const Duration(milliseconds: 200),
+        offset: out ? const Offset(0, .08) : Offset.zero,
+        child: Container(
+          margin: const EdgeInsets.fromLTRB(16, 18, 16, 8),
+          padding: const EdgeInsets.fromLTRB(14, 4, 4, 4),
+          decoration: BoxDecoration(color: pal.fill, borderRadius: BorderRadius.circular(14)),
+          child: Row(
+            children: [
+              Expanded(
+                child: Semantics(
+                  button: true,
+                  child: GestureDetector(
+                    key: const ValueKey('impTipGo'),
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => importSheet(context, widget.s),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 44),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 6),
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: Text.rich(
+                            TextSpan(
+                              style: base,
+                              children: [
+                                TextSpan(text: zh ? '用过别的应用？' : 'Used another app? '),
+                                TextSpan(
+                                  text: zh ? '导入以前的断食记录。' : 'Bring your past fasts.',
+                                  style: TextStyle(fontWeight: FontWeight.w600, color: pal.label),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              Semantics(
+                button: true,
+                label: zh ? '关闭' : 'Close',
+                child: GestureDetector(
+                  key: const ValueKey('impTipX'),
+                  behavior: HitTestBehavior.opaque,
+                  onTap: _close,
+                  child: SizedBox.square(
+                    dimension: 44,
+                    child: Center(child: LineIcon('M7 7l10 10M17 7 7 17', size: 16, stroke: 2.2, color: pal.label2)),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
