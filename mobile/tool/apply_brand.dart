@@ -1,7 +1,7 @@
 // Writes the brand (design/brand.json) and the design tokens (design/tokens.json) into the app:
 //  - lib/brand/brand.g.dart: the name and every colour, spacing and radius, for the Flutter code
 //  - Android: package id (app/build.gradle.kts), app name in English and 中文 (res/values*/strings.xml), launch colour
-//  - iPhone: the name under the icon (Info.plist)
+//  - iPhone: the name under the icon (Info.plist), the bundle id (project.pbxproj), the launch colour (LaunchScreen.storyboard)
 //  - flutter_launcher_icons.yaml: then run `dart run flutter_launcher_icons` to redraw the icons
 // Run from mobile/:  dart run tool/apply_brand.dart
 import 'dart:convert';
@@ -64,12 +64,28 @@ void main() {
     '$head    <color name="launch_background">${brand['launchBackground']}</color>\n    <color name="icon_background">${brand['iconBackground']}</color>\n</resources>\n',
   );
 
-  // 3. iPhone (for the later iOS release)
+  // 3. iPhone: the name under the icon, the bundle id (Apple allows no underscore, so _ becomes -) and the launch colour
   final plist = File('ios/Runner/Info.plist');
-  plist.writeAsStringSync(
-    plist.readAsStringSync().replaceFirstMapped(
-      RegExp(r'(<key>CFBundleDisplayName</key>\s*<string>)[^<]*(</string>)'),
-      (m) => '${m[1]}${_x(en)}${m[2]}',
+  var pl = plist.readAsStringSync();
+  for (final key in ['CFBundleDisplayName', 'CFBundleName']) {
+    pl = pl.replaceFirstMapped(RegExp('(<key>$key</key>\\s*<string>)[^<]*(</string>)'), (m) => '${m[1]}${_x(en)}${m[2]}');
+  }
+  plist.writeAsStringSync(pl);
+  final iosId = appId.replaceAll('_', '-');
+  final pbx = File('ios/Runner.xcodeproj/project.pbxproj');
+  pbx.writeAsStringSync(
+    pbx
+        .readAsStringSync()
+        .replaceAll(RegExp(r'PRODUCT_BUNDLE_IDENTIFIER = [^;]*\.RunnerTests;'), 'PRODUCT_BUNDLE_IDENTIFIER = $iosId.RunnerTests;')
+        .replaceAll(RegExp(r'PRODUCT_BUNDLE_IDENTIFIER = (?![^;]*\.RunnerTests;)[^;]*;'), 'PRODUCT_BUNDLE_IDENTIFIER = $iosId;'),
+  );
+  final launch = File('ios/Runner/Base.lproj/LaunchScreen.storyboard');
+  final lc = brand['launchBackground'] as String;
+  String ch(int i) => (int.parse(lc.substring(i, i + 2), radix: 16) / 255).toStringAsFixed(3);
+  launch.writeAsStringSync(
+    launch.readAsStringSync().replaceFirst(
+      RegExp(r'<color key="backgroundColor"[^>]*/>'),
+      '<color key="backgroundColor" red="${ch(1)}" green="${ch(3)}" blue="${ch(5)}" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>',
     ),
   );
 

@@ -1,0 +1,48 @@
+# The Flutter app (mobile/) for iPhone: builds it on a Mac on every change, so the iPhone version never falls behind Android.
+# The rules and tests run in "Android app" (same code); this only builds.
+# The unsigned app is attached to the run as "lightly-iphone-<version>-unsigned". An iPhone only installs it after it is signed:
+# with a free Apple ID through Sideloadly or AltStore (it then stops opening after 7 days), or later through TestFlight
+# with the Apple Developer Program (docs/android-app.md, "Try it on an iPhone"). Nothing here uses a secret.
+name: iPhone app
+on:
+  pull_request:
+    paths: ['mobile/**', 'js/version.js', '.github/workflows/ios.yml']
+  push:
+    branches: [main]
+    paths: ['mobile/**', 'js/version.js', '.github/workflows/ios.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.47.9
+          channel: stable
+          cache: true
+      - name: Version
+        id: v
+        run: echo "version=$(sed -E "s/.*'([0-9.]+)'.*/\1/" ../js/version.js)" >> "$GITHUB_OUTPUT"
+      - run: flutter pub get
+      - name: Build the iPhone app (unsigned)
+        run: flutter build ios --release --no-codesign
+      - name: Pack it as an .ipa
+        run: |
+          rm -rf Payload && mkdir Payload
+          cp -R build/ios/iphoneos/Runner.app Payload/
+          zip -qry "../lightly-${{ steps.v.outputs.version }}-iphone-unsigned.ipa" Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lightly-iphone-${{ steps.v.outputs.version }}-unsigned
+          path: lightly-${{ steps.v.outputs.version }}-iphone-unsigned.ipa
+          retention-days: 30

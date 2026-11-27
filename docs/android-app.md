@@ -44,3 +44,14 @@ Every pull request and every change on `main` that touches `mobile/` builds an A
 4. A newer test build installs over the old one and keeps your fasts, because all test builds share one test key. The test app is separate from the web app and from any Play version.
 
 **Phone check** (the Me tab, for now) is for testing: every vibration, with the phone on ring, vibrate, silent and Do Not Disturb. All should buzz unless the Vibration switch is off (the phone's own "touch feedback" setting must be on).
+
+## Try it on an iPhone
+
+The iPhone app is the same Flutter code. Every pull request and every change on `main` that touches `mobile/` also builds it on a Mac (workflow "iPhone app"), so the iPhone version never falls behind. The run attaches `lightly-iphone-<version>-unsigned`, an unsigned `.ipa`.
+
+An iPhone only installs an app that is signed with an Apple account, so there are two ways to put it on a phone:
+
+- **TestFlight** (needs the Apple Developer Program, $99 a year, which the App Store needs anyway): once the account is linked to GitHub, each change uploads a test build, and testers install it from the TestFlight app. Not set up yet.
+- **Free Apple ID**: install the `.ipa` with Sideloadly or AltStore from a Mac or PC. It stops opening after 7 days until it is installed again.
+
+Vibration on iPhone uses the system haptics, which keep working with the ring/silent switch on silent; only the app's Vibration switch and the phone's System Haptics setting turn it off. The name under the icon is English only for now (中文 needs a localised Info.plist, which comes with the iPhone release work).

@@ -13,7 +13,7 @@ class Device {
       final z = await _ch.invokeMethod<String>('zone');
       if (z != null && z.isNotEmpty) deviceZoneName = z;
     } on MissingPluginException {
-      // not on Android
+      // tests and the web build
     } on PlatformException {
       // keep the old value
     }

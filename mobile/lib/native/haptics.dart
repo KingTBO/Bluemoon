@@ -3,7 +3,7 @@ import 'package:flutter/services.dart';
 /// One fixed vocabulary, so the same thing always feels the same (the web app's FX in js/app.js):
 /// select = a wheel detent, light = a touch or toggle, hour = the hour turns, medium = a fast starts or a hold completes,
 /// success = the goal is reached, nope = a gentle "not now", warn = a sheet asks you to check a change.
-/// On Android it keeps working when the phone is on silent, like the keyboard (docs/haptics.md); only [enabled] turns it off.
+/// On Android and iPhone it keeps working when the phone is on silent, like the keyboard (docs/haptics.md); only [enabled] turns it off.
 class Haptics {
   static const _ch = MethodChannel('app.fasting/haptics');
   static const fx = <String, List<int>>{
@@ -24,7 +24,7 @@ class Haptics {
     try {
       await _ch.invokeMethod('play', {'kind': kind, 'pattern': fx[kind] ?? const <int>[]});
     } on MissingPluginException {
-      // not on Android (tests, or iPhone before its own haptics land)
+      // tests and the web build
     } on PlatformException {
       // a phone without a vibrator
     }

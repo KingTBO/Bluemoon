@@ -8,7 +8,7 @@ See [docs/android-app.md](../docs/android-app.md) for the plan, the order of wor
 
 - `lib/core/` the app's rules (plans, unlock ladder, 24 h and 36 h, Care mode, streaks, cheat days, breaks, totals), ported from `js/core.js`. Plain Dart, no Flutter.
 - `test/core_parity_test.dart` runs hundreds of made-up situations through `lib/core` and checks the answers against the web app's (`test/goldens/core.json`, written by `tool/goldens.js` from `js/core.js`). If `js/core.js` changes, CI fails until the goldens are rewritten and the change is ported.
-- `lib/native/haptics.dart` + `android/.../Haptics.kt` vibration that keeps working in silent mode, like the keyboard (docs/haptics.md).
+- `lib/native/haptics.dart` + `android/.../Haptics.kt` (Android) and `ios/Runner/AppDelegate.swift` (iPhone, system haptics) vibration that keeps working in silent mode, like the keyboard (docs/haptics.md). The same Swift class answers the phone's time zone for `lib/native/device.dart`.
 - `lib/core/sun.dart` sunrise and sunset, the sky by hour, the moon amount and "Your body now", also checked against the web app (`sun`, `spots` and `bodies` in the goldens). `lib/core/places.g.dart` the cities and time zone lists, written by `tool/gen_places.js` from `js/core.js` (CI checks it is current).
 - `shaders/orb.frag` the moon and sun, a port of the web app's shader in `js/sphere.js`. `assets/moon_*.png` the moon's surface, baked once by the web shader with `node tool/bake_moon.js` (needs Playwright). `lib/ui/orb.dart` draws it, with a flat fallback.
 - `lib/state/store.dart` what the app keeps on the phone, in the same shape as the web app's. `lib/screens/` the app frame (tab bar), Today and its sheets, built like the web app until the creative team's design arrives; Days and Friends are placeholders and Me holds the Phone check page for now.
@@ -27,6 +27,7 @@ flutter pub get
 TZ=Europe/Oslo flutter test        # the rules must run in the time zone the goldens were made in
 flutter analyze
 flutter run                        # on a phone or emulator (needs the Android SDK)
+flutter build ios --no-codesign     # the iPhone app (needs a Mac with Xcode; CI does it in "iPhone app")
 flutter build apk --release        # the test APK (signed with the public test key; Play uses a separate upload key)
 TZ=Europe/Oslo node tool/goldens.js  # after js/core.js changes: rewrite the goldens, then port the change to lib/core
 node tool/gen_places.js             # after the city or time zone lists in js/core.js change
