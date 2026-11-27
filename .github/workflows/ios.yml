@@ -93,6 +93,12 @@ jobs:
           mkdir -p "$RUNNER_TEMP/asc"
           printf '%s' "$ASC_PRIVATE_KEY" > "$RUNNER_TEMP/asc/AuthKey_$ASC_KEY_ID.p8"
           chmod 600 "$RUNNER_TEMP/asc/AuthKey_$ASC_KEY_ID.p8"
+      # every archive on a fresh runner makes a new development certificate, and Apple allows only a few: remove the ones
+      # earlier runs left (only those "Created via API"), so the archive always has a place (mobile/tool/asc_dev_certs.mjs)
+      - name: Free a certificate place
+        if: steps.ok.outputs.go == 'true'
+        continue-on-error: true
+        run: node tool/asc_dev_certs.mjs "$RUNNER_TEMP/asc/AuthKey_$ASC_KEY_ID.p8"
       - name: Build
         if: steps.ok.outputs.go == 'true'
         run: |
@@ -128,6 +134,10 @@ jobs:
             -authenticationKeyPath "$RUNNER_TEMP/asc/AuthKey_$ASC_KEY_ID.p8" \
             -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID"
           echo "::notice::Uploaded ${{ steps.v.outputs.version }} (${{ github.run_number }}) to TestFlight. Apple takes 5 to 30 minutes to process it."
+      - name: Remove this run's development certificate
+        if: always() && steps.ok.outputs.go == 'true'
+        continue-on-error: true
+        run: node tool/asc_dev_certs.mjs "$RUNNER_TEMP/asc/AuthKey_$ASC_KEY_ID.p8"
       - name: Remove the key
         if: always()
         working-directory: .
