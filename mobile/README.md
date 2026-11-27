@@ -16,6 +16,8 @@ See [docs/android-app.md](../docs/android-app.md) for the plan, the order of wor
 
 ## Alignment audit (every screen, before every test build)
 
+Tengbo's rule (2026-11-27): moves between screens must stay smooth, also after the final design restyle. Anything that moves with an animation is computed inside the animation's builder (or a `*Transition` widget), never captured in `build()`, and moving pages are `RepaintBoundary` layers; `test/setup_test.dart` checks setup's steps slide on every frame, so add the same check for each new screen move.
+
 Tengbo's rule (2026-11-27): each screen is audited before it ships. `test/alignment_test.dart` (Today) and `test/setup_test.dart` (every setup step) check the 16 pt side margins, centring and the tab bar on 360, 412 and 430 pt wide phones, in English and 中文; add each new screen's blocks to it (give them a `ValueKey`). Then look at the screens side by side with the web app at phone size, with the design skills (apple-design, impeccable-evaluate, impeccable-polish).
 
 ## Change the name, icon or colours
