@@ -54,4 +54,4 @@ An iPhone only installs an app that is signed with an Apple account, so there ar
 - **TestFlight** (needs the Apple Developer Program, $99 a year, which the App Store needs anyway): once the account is linked to GitHub, each change uploads a test build, and testers install it from the TestFlight app. Not set up yet.
 - **Free Apple ID**: install the `.ipa` with Sideloadly or AltStore from a Mac or PC. It stops opening after 7 days until it is installed again.
 
-Vibration on iPhone uses the system haptics, which keep working with the ring/silent switch on silent; only the app's Vibration switch and the phone's System Haptics setting turn it off. The name under the icon is English only for now (中文 needs a localised Info.plist, which comes with the iPhone release work).
+Vibration on iPhone uses the system haptics, which keep working with the ring/silent switch on silent; only the app's Vibration switch and the phone's System Haptics setting turn it off. The name under the icon is 轻伴 on phones set to Chinese, like Android.
