@@ -3,6 +3,8 @@
     <uses-permission android:name="android.permission.VIBRATE"/>
     <!-- Setup's "Use my location": a rough, city-level fix for the sunrise and sunset; it stays on the phone -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
+    <!-- Signing in and the backup (Supabase): only when the person signs in; everything else works offline -->
+    <uses-permission android:name="android.permission.INTERNET"/>
     <application
         android:label="@string/app_name"
         android:allowBackup="false"
@@ -29,6 +31,16 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
+            <!-- The way back from an email sign-in link or Google's page: app.lightly.fasting.preview://auth?code=...
+                 (lib/cloud/cloud.dart). The code is useless without the secret this phone kept, so no other app can use it. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="app.lightly.fasting.preview" android:host="auth"/>
+            </intent-filter>
+            <!-- the link goes to lib/cloud/cloud.dart (app_links), not to Flutter's page navigation -->
+            <meta-data android:name="flutter_deeplinking_enabled" android:value="false"/>
         </activity>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->

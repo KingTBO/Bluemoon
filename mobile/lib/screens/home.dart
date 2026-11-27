@@ -11,6 +11,7 @@ import '../ui/icons.dart';
 import '../ui/l10n.dart';
 import '../ui/sky.dart';
 import '../ui/theme.dart';
+import '../ui/toast.dart';
 import '../ui/today_parts.dart';
 import 'days.dart';
 import 'me.dart';
@@ -83,6 +84,15 @@ class _HomeState extends State<Home> {
     super.initState();
     _sky = SkyNow.of(widget.store, DateTime.now().millisecondsSinceEpoch).sky.id;
     _t = Timer.periodic(const Duration(seconds: 10), (_) => _check());
+    widget.store.cloud.say.addListener(_said);
+  }
+
+  /// A line from sign-in or backup ("Signed in.", "Couldn't back up..."), shown as a toast wherever the person is.
+  void _said() {
+    final v = widget.store.cloud.say.value;
+    if (v == null || !mounted) return;
+    widget.store.cloud.say.value = null;
+    Toast.show(context, Lang.of(context) ? v.$2 : v.$1);
   }
 
   void _check() {
@@ -92,6 +102,7 @@ class _HomeState extends State<Home> {
 
   @override
   void dispose() {
+    widget.store.cloud.say.removeListener(_said);
     _t?.cancel();
     super.dispose();
   }

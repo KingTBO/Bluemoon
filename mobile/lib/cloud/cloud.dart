@@ -1,0 +1,457 @@
+// Sign-in and backup, a port of js/cloud.js and the web app's syncNow (js/app.js), straight against Supabase's REST API with
+// no SDK. The same project and accounts as the web app, so a person signed in on both sees the same fasts.
+// Everything works signed out; an account only backs up and syncs.
+//
+// How each sign-in comes back to the phone:
+// - Email: Supabase emails a link. Tapping it opens Supabase in the browser, which sends the phone to
+//   app.lightly.fasting.preview://auth?code=... (the app's own link, see AndroidManifest.xml and Info.plist).
+// - Google: the same, through Google's page in an in-app browser.
+// - Apple (iPhone only): Apple's own sheet gives an identity token, which Supabase swaps for a session.
+// The code in the link is useless without the secret this phone kept (PKCE), so another app that catches the link gets nothing.
+import 'dart:async';
+import 'dart:convert';
+import 'dart:math' as math;
+
+import 'package:app_links/app_links.dart';
+import 'package:crypto/crypto.dart';
+import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sign_in_with_apple/sign_in_with_apple.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../state/store.dart';
+import 'merge.dart';
+
+/// Public by design, like js/config.js: Row Level Security (supabase/schema.sql) protects every row. Never the service_role key.
+class CloudCfg {
+  static const url = 'https://eqvdxzbnumuudkqfkyyb.supabase.co';
+  static const key = 'sb_publishable_yU0hHRP2SZy_bVtlrMGJVg_i_8wB-b2';
+
+  /// Where a sign-in comes back to. Supabase must list it under Authentication, URL Configuration, Redirect URLs.
+  static const redirect = 'app.lightly.fasting.preview://auth';
+}
+
+/// A signed-in session (the web app's lightly:auth).
+class Auth {
+  final String access, refresh, email, uid;
+  final int exp; // seconds since 1970
+  final String? photo, name;
+  const Auth({required this.access, required this.refresh, required this.exp, this.email = '', this.uid = '', this.photo, this.name});
+
+  factory Auth.fromJson(Map<String, dynamic> j) => Auth(
+    access: j['access'] as String,
+    refresh: j['refresh'] as String,
+    exp: (j['exp'] as num).toInt(),
+    email: j['email'] as String? ?? '',
+    uid: j['uid'] as String? ?? '',
+    photo: j['photo'] as String?,
+    name: j['name'] as String?,
+  );
+  Map<String, dynamic> toJson() => {'access': access, 'refresh': refresh, 'exp': exp, 'email': email, 'uid': uid, 'photo': photo, 'name': name};
+
+  /// From Supabase's session answer (the web app's toAuth).
+  factory Auth.fromSession(Map<String, dynamic> r) {
+    final u = (r['user'] as Map?)?.cast<String, dynamic>();
+    return Auth(
+      access: r['access_token'] as String,
+      refresh: r['refresh_token'] as String,
+      exp: DateTime.now().millisecondsSinceEpoch ~/ 1000 + ((r['expires_in'] as num?)?.toInt() ?? 3600),
+      email: u?['email'] as String? ?? '',
+      uid: u?['id'] as String? ?? '',
+      photo: photoOf(u),
+      name: nameOf(u),
+    );
+  }
+
+  /// A Google account's own photo; an email or Apple account has none.
+  static String? photoOf(Map<String, dynamic>? u) {
+    final m = (u?['user_metadata'] as Map?) ?? const {};
+    final p = (m['avatar_url'] ?? m['picture'] ?? '') as String;
+    return p.isEmpty ? null : p;
+  }
+
+  /// A Google account's first name (given_name, or the first word of the full name).
+  static String? nameOf(Map<String, dynamic>? u) {
+    final m = (u?['user_metadata'] as Map?) ?? const {};
+    final full = '${m['full_name'] ?? m['name'] ?? ''}'.trim();
+    final n = '${m['given_name'] ?? (full.isEmpty ? '' : full.split(RegExp(r'\s+')).first)}';
+    return n.isEmpty ? null : (n.length > 24 ? n.substring(0, 24) : n);
+  }
+}
+
+class CloudError implements Exception {
+  final String message;
+  final int? status; // null: no answer at all (offline)
+  const CloudError(this.message, [this.status]);
+  @override
+  String toString() => message;
+}
+
+/// A bilingual line for a toast.
+typedef Say = (String en, String zh);
+
+class Cloud extends ChangeNotifier {
+  final Store store;
+  Cloud(this.store);
+
+  /// Tests swap these for fakes.
+  static http.Client Function() client = http.Client.new;
+  static Future<bool> Function(Uri) openBrowser = (u) => launchUrl(u, mode: LaunchMode.inAppBrowserView);
+  static Future<AuthorizationCredentialAppleID> Function(String nonce) appleSheet =
+      (nonce) => SignInWithApple.getAppleIDCredential(scopes: [AppleIDAuthorizationScopes.email, AppleIDAuthorizationScopes.fullName], nonce: nonce);
+
+  static const _ak = 'lightly:auth', _pk = 'lightly:pkce';
+  SharedPreferences? _prefs;
+  Auth? auth;
+  bool busy = false;
+  String err = '';
+  int at = 0; // when the last backup worked
+  int _retry = 0;
+  Timer? _t;
+  StreamSubscription<Uri>? _links;
+
+  /// A toast the screens show (Home listens).
+  final say = ValueNotifier<Say?>(null);
+  void _say(String en, String zh) => say.value = (en, zh);
+
+  bool get signedIn => auth != null;
+
+  Future<void> load(SharedPreferences prefs) async {
+    _prefs = prefs;
+    try {
+      final raw = prefs.getString(_ak);
+      auth = raw == null ? null : Auth.fromJson(jsonDecode(raw) as Map<String, dynamic>);
+    } catch (_) {
+      auth = null;
+    }
+  }
+
+  void _setAuth(Auth? a) {
+    auth = a;
+    if (a == null) {
+      _prefs?.remove(_ak);
+    } else {
+      _prefs?.setString(_ak, jsonEncode(a.toJson()));
+    }
+    notifyListeners();
+  }
+
+  /// Called once when the app opens: listens for sign-in links and backs up if signed in.
+  void boot() {
+    _links ??= AppLinks().uriLinkStream.listen(handleLink, onError: (_) {});
+    if (signedIn) sync(silent: true);
+  }
+
+  /// Back from the background: catch up with changes made on another phone.
+  void resumed() {
+    if (signedIn && !busy && DateTime.now().millisecondsSinceEpoch - at > 60000) sync(silent: true);
+  }
+
+  // ---------- the REST calls (the web app's call()) ----------
+  Future<dynamic> call(String path, {String method = 'GET', String? token, Object? body, Map<String, String>? headers}) async {
+    final h = {'apikey': CloudCfg.key, 'Content-Type': 'application/json', if (token != null) 'Authorization': 'Bearer $token', ...?headers};
+    final c = client();
+    http.Response r;
+    try {
+      final req = http.Request(method, Uri.parse('${CloudCfg.url}$path'))..headers.addAll(h);
+      if (body != null) req.body = jsonEncode(body);
+      r = await http.Response.fromStream(await c.send(req).timeout(const Duration(seconds: 20)));
+    } catch (e) {
+      throw const CloudError('offline');
+    } finally {
+      c.close();
+    }
+    dynamic j;
+    try {
+      j = r.body.isEmpty ? null : jsonDecode(utf8.decode(r.bodyBytes));
+    } catch (_) {}
+    if (r.statusCode < 200 || r.statusCode > 299) {
+      final m = j is Map ? (j['msg'] ?? j['error_description'] ?? j['message'] ?? j['error']) : null;
+      throw CloudError('${m ?? 'HTTP ${r.statusCode}'}', r.statusCode);
+    }
+    return j;
+  }
+
+  // ---------- PKCE: a secret kept on this phone, and its hash sent with the sign-in ----------
+  static String _random(int bytes) {
+    final r = math.Random.secure();
+    return base64UrlEncode([for (var i = 0; i < bytes; i++) r.nextInt(256)]).replaceAll('=', '');
+  }
+
+  static String challenge(String verifier) => base64UrlEncode(sha256.convert(utf8.encode(verifier)).bytes).replaceAll('=', '');
+
+  String _newVerifier() {
+    final v = _random(48);
+    _prefs?.setString(_pk, v);
+    return v;
+  }
+
+  /// Is this sign-in switched on in Supabase? (the web app's providerOn; Google, Apple)
+  Future<bool> providerOn(String name) async {
+    try {
+      final st = await call('/auth/v1/settings');
+      return st is Map && st['external'] is Map && st['external'][name] == true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  // ---------- Email: a sign-in link ----------
+  Future<void> sendLink(String email) async {
+    final v = _newVerifier();
+    await call(
+      '/auth/v1/otp?redirect_to=${Uri.encodeComponent(CloudCfg.redirect)}',
+      method: 'POST',
+      body: {'email': email, 'create_user': true, 'code_challenge': challenge(v), 'code_challenge_method': 's256'},
+    );
+  }
+
+  // ---------- Google: Google's page in an in-app browser, then back through the link ----------
+  Uri oauthUrl(String provider, String verifier) => Uri.parse(
+    '${CloudCfg.url}/auth/v1/authorize?provider=$provider&redirect_to=${Uri.encodeComponent(CloudCfg.redirect)}'
+    '&code_challenge=${challenge(verifier)}&code_challenge_method=s256',
+  );
+
+  /// Opens the provider's page. Returns false when it couldn't (switched off in Supabase, or no browser).
+  Future<bool> oauth(String provider) async {
+    if (!await providerOn(provider)) return false;
+    return openBrowser(oauthUrl(provider, _newVerifier()));
+  }
+
+  // ---------- Apple: the system sheet, then Supabase swaps Apple's token for a session ----------
+  /// Returns null when the person closed Apple's sheet.
+  Future<Auth?> apple() async {
+    final raw = _random(24);
+    final AuthorizationCredentialAppleID cred;
+    try {
+      cred = await appleSheet(sha256.convert(utf8.encode(raw)).toString());
+    } on SignInWithAppleAuthorizationException catch (e) {
+      if (e.code == AuthorizationErrorCode.canceled) return null;
+      throw CloudError(e.message);
+    }
+    final tok = cred.identityToken;
+    if (tok == null) throw const CloudError('Apple sent no token');
+    final r = await call('/auth/v1/token?grant_type=id_token', method: 'POST', body: {'provider': 'apple', 'id_token': tok, 'nonce': raw});
+    final a = Auth.fromSession((r as Map).cast());
+    // Apple shares the name only the first time, and only here: keep it as the name on Me if there is none yet
+    final given = (cred.givenName ?? '').trim();
+    _setAuth(given.isEmpty || (a.name ?? '').isNotEmpty ? a : Auth.fromJson({...a.toJson(), 'name': given}));
+    await sync(silent: true);
+    return a;
+  }
+
+  // ---------- the way back: app.lightly.fasting.preview://auth?code=... ----------
+  /// Returns true when the link was a sign-in link (whether or not it worked).
+  Future<bool> handleLink(Uri u) async {
+    if ('${u.scheme}://${u.host}' != CloudCfg.redirect) return false;
+    if (defaultTargetPlatform == TargetPlatform.iOS) unawaited(closeInAppWebView().catchError((_) {}));
+    final p = {...u.queryParameters};
+    if (u.fragment.contains('=')) p.addAll(Uri.splitQueryString(u.fragment));
+    try {
+      if (p['error'] != null || p['error_code'] != null) {
+        final code = p['error_code'] ?? p['error'];
+        throw CloudError(code == 'otp_expired' ? 'expired' : (p['error_description'] ?? code ?? 'error'));
+      }
+      Map<String, dynamic> session;
+      if (p['code'] != null) {
+        final v = _prefs?.getString(_pk);
+        if (v == null) throw const CloudError('other phone');
+        session = ((await call('/auth/v1/token?grant_type=pkce', method: 'POST', body: {'auth_code': p['code'], 'code_verifier': v})) as Map).cast();
+        _prefs?.remove(_pk);
+      } else if (p['access_token'] != null) {
+        final user = await call('/auth/v1/user', token: p['access_token']);
+        session = {'access_token': p['access_token'], 'refresh_token': p['refresh_token'], 'expires_in': int.tryParse(p['expires_in'] ?? ''), 'user': user};
+      } else {
+        return true;
+      }
+      _setAuth(Auth.fromSession(session));
+      _say('Signed in.', '已登录。');
+      await sync(silent: true);
+    } on CloudError catch (e) {
+      _say(
+        e.message == 'expired'
+            ? 'That sign-in link has expired or was used already. Send a new one.'
+            : e.message == 'other phone'
+                ? 'Open the sign-in link on the phone that asked for it.'
+                : 'Couldn’t sign in: ${e.message}',
+        e.message == 'expired' ? '登录链接已过期或已使用，请重新发送。' : e.message == 'other phone' ? '请在发出请求的那台手机上打开登录链接。' : '没能登录：${e.message}',
+      );
+    }
+    return true;
+  }
+
+  // ---------- the session ----------
+  Future<String> token() async {
+    final a = auth;
+    if (a == null) throw const CloudError('signed out', 401);
+    if (a.exp - 60 > DateTime.now().millisecondsSinceEpoch ~/ 1000) return a.access;
+    try {
+      final r = ((await call('/auth/v1/token?grant_type=refresh_token', method: 'POST', body: {'refresh_token': a.refresh})) as Map).cast<String, dynamic>();
+      final n = Auth.fromSession(r);
+      _setAuth(
+        Auth(
+          access: n.access,
+          refresh: n.refresh,
+          exp: n.exp,
+          email: n.email.isEmpty ? a.email : n.email,
+          uid: n.uid.isEmpty ? a.uid : n.uid,
+          photo: r['user'] == null ? a.photo : n.photo,
+          name: r['user'] == null ? a.name : n.name,
+        ),
+      );
+      return n.access;
+    } on CloudError catch (e) {
+      if (e.status == 400 || e.status == 401) _setAuth(null);
+      rethrow;
+    }
+  }
+
+  /// Is this sign-in still good? 401, 403 or 404 means the account is gone (deleted on another phone); anything else
+  /// (offline, a server hiccup) says nothing, so the phone stays signed in.
+  Future<bool> alive() async {
+    if (auth == null) return false;
+    try {
+      await call('/auth/v1/user', token: await token());
+      return true;
+    } on CloudError catch (e) {
+      if (e.status == 401 || e.status == 403 || e.status == 404) {
+        _setAuth(null);
+        return false;
+      }
+      return auth != null;
+    }
+  }
+
+  void signOut() {
+    final a = auth;
+    _t?.cancel();
+    _setAuth(null);
+    at = 0;
+    err = '';
+    store.name = null;
+    store.save();
+    if (a != null) call('/auth/v1/logout', method: 'POST', token: a.access).catchError((_) => null);
+  }
+
+  /// The server checks the person's own token and deletes the account, the backup and the profile picture
+  /// (supabase/functions/delete-account). Only after it says ok is the session dropped here.
+  Future<void> deleteAccount() async {
+    final r = await call('/functions/v1/delete-account', method: 'POST', token: await token(), body: {});
+    if (r is! Map || r['ok'] != true) throw const CloudError('not deleted');
+    _t?.cancel();
+    _setAuth(null);
+    at = 0;
+    err = '';
+    store.cloudUid = null;
+    store.name = null;
+    store.save();
+  }
+
+  // ---------- backup ----------
+  Future<Map<String, dynamic>?> pull() async {
+    final rows = await call('/rest/v1/lightly_state?select=data,updated_at', token: await token());
+    return rows is List && rows.isNotEmpty ? (rows.first as Map).cast<String, dynamic>() : null;
+  }
+
+  Future<void> push(Map<String, dynamic> data) async {
+    final t = await token();
+    await call(
+      '/rest/v1/lightly_state?on_conflict=user_id',
+      method: 'POST',
+      token: t,
+      headers: {'Prefer': 'resolution=merge-duplicates,return=minimal'},
+      body: {'user_id': auth!.uid, 'data': scrub(data), 'updated_at': DateTime.now().toUtc().toIso8601String()},
+    );
+  }
+
+  Future<dynamic> rpc(String name, [Map<String, dynamic>? args]) async => call('/rest/v1/rpc/$name', method: 'POST', token: await token(), body: args ?? {});
+
+  /// Erase everything while signed in: the backup is part of "everything", so an empty, newest copy replaces it (the account stays).
+  Future<void> eraseBackup(Map<String, dynamic> blank) async {
+    _t?.cancel();
+    try {
+      await rpc('trend_leave');
+    } on CloudError catch (e) {
+      if (e.status != 404) rethrow;
+    }
+    await push(blank);
+  }
+
+  /// A change was saved: back it up a few seconds later (several quick changes go up together).
+  void soon() {
+    if (!signedIn) return;
+    _t?.cancel();
+    _t = Timer(const Duration(seconds: 4), () => sync(silent: true));
+  }
+
+  /// Pull the backup, merge it with this phone, put the result back (the web app's syncNow).
+  Future<void> sync({bool silent = false}) async {
+    final a = auth;
+    if (a == null || busy) return;
+    busy = true;
+    err = '';
+    notifyListeners();
+    try {
+      final row = await pull();
+      final remote = row?['data'];
+      if (remote is Map) {
+        final local = store.toJson();
+        if (store.cloudUid != a.uid) local['mod'] = 0; // first time on this phone: the account's settings win, fasts are combined
+        final m = merge(local, remote.cast<String, dynamic>())..['cloudUid'] = a.uid;
+        final p = m['place'];
+        if (p is Map && p['key'] == 'here' && p['lat'] == null) m['place'] = {'key': 'zone'}; // coordinates stay on the phone
+        store.applyJson(m);
+        if (store.onboarded) store.careApply();
+        store.save(quiet: true);
+        store.refresh();
+      } else {
+        store.cloudUid = a.uid;
+        store.save(quiet: true);
+      }
+      await push(store.toJson());
+      at = DateTime.now().millisecondsSinceEpoch;
+      _retry = 0;
+      if (!silent) _say('Backed up.', '已备份。');
+    } on CloudError catch (e) {
+      err = e.message;
+      _retry++;
+      if (_retry <= 3) {
+        _t?.cancel();
+        _t = Timer(Duration(minutes: _retry), () => sync(silent: true));
+      }
+      if (!silent) _say('Couldn’t back up: ${e.message}', '备份失败：${e.message}');
+      // the account may be gone (deleted on another phone), or the sign-in expired: sign out here and say why
+      if (auth == null) {
+        _gone(false);
+      } else if (!await alive()) {
+        _gone(true);
+      }
+    } finally {
+      busy = false;
+      notifyListeners();
+    }
+  }
+
+  void _gone(bool deleted) {
+    _t?.cancel();
+    err = '';
+    at = 0;
+    store.cloudUid = null;
+    store.name = null;
+    store.save(quiet: true);
+    store.refresh();
+    _say(
+      deleted ? 'This account no longer exists, so you’re signed out. Your fasts are still on this phone.' : 'Your sign-in expired, so you’re signed out. Your fasts are still on this phone.',
+      deleted ? '这个账号已不存在，已退出登录。断食记录仍在这台手机上。' : '登录已过期，已退出登录。断食记录仍在这台手机上。',
+    );
+  }
+
+  @override
+  void dispose() {
+    _t?.cancel();
+    _links?.cancel();
+    say.dispose();
+    super.dispose();
+  }
+}

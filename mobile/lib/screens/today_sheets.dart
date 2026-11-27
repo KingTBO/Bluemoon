@@ -12,6 +12,7 @@ import '../ui/sheet.dart';
 import '../ui/theme.dart';
 import '../ui/toast.dart';
 import '../ui/wheel.dart';
+import 'account.dart';
 import 'today.dart';
 
 int _now() => DateTime.now().millisecondsSinceEpoch;
@@ -777,6 +778,19 @@ class _EndSheet extends StatefulWidget {
 
 class _EndSheetState extends State<_EndSheet> {
   String? feel;
+  bool ask = false; // the first finished fast, signed out: offer a backup once (the web app's backupAsked)
+
+  @override
+  void initState() {
+    super.initState();
+    final s = widget.s;
+    ask = !s.backupAsked && !s.cloud.signedIn && s.fasts.where(isDone).length == 1;
+    if (ask) {
+      s.backupAsked = true;
+      s.save(quiet: true);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final zh = Lang.of(context), pal = Palette.of(context), s = widget.s, f = widget.f;
@@ -849,7 +863,14 @@ class _EndSheetState extends State<_EndSheet> {
             TextSpan(text: l('Choose it from the plan button on Today.', '在今天页面的计划按钮里选择。')),
           ]), style: TextStyle(fontSize: 15, height: 1.4, color: pal.label)),
         ),
+      if (ask) Note(l('Want to keep these fasts if you change phones? Back them up with your email. It’s optional, and everything works without it.', '想在换手机时保留这些记录吗？可以用邮箱备份。这是可选的，不备份也能正常使用。')),
       Btn(l('Start eating window', '开始进食窗口'), onTap: () => Navigator.of(context).pop()),
+      if (ask)
+        Btn(l('Back up my fasts', '备份我的记录'), key: const ValueKey('backupAsk'), sec: true, onTap: () {
+          final ctx = Navigator.of(context).context;
+          Navigator.of(context).pop();
+          emailSheet(ctx, s);
+        }),
       Btn(l('Edit times', '修改时间'), sec: true, onTap: () {
         final ctx = Navigator.of(context).context;
         Navigator.of(context).pop();

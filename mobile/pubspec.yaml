@@ -20,6 +20,15 @@ dependencies:
   geolocator: 14.1.2
   # Me, About: opens the Privacy Policy and Terms of Use (the public pages also entered in Google Play) in the phone's browser
   url_launcher: 6.3.3
+  # signing in and the backup (lib/cloud/cloud.dart), straight against Supabase like js/cloud.js, with no Supabase SDK:
+  # the REST calls (already in the app through other packages; now named)
+  http: 1.6.0
+  # the hash of the secret a sign-in link is checked against (PKCE), and of Apple's nonce
+  crypto: 3.0.8
+  # catches the way back from an email sign-in link or Google's page (app.lightly.fasting.preview://auth)
+  app_links: 7.2.2
+  # Sign in with Apple on the iPhone: Apple's own sheet (Apple asks for it in an app that offers Google)
+  sign_in_with_apple: 8.2.0
 
 dev_dependencies:
   flutter_test:

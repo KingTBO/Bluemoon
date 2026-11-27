@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../cloud/cloud.dart';
 import '../core/core.dart';
 import '../native/haptics.dart';
 
@@ -29,6 +30,18 @@ class CurFast {
 class Store extends ChangeNotifier {
   static const _key = 'lightly:v1';
   SharedPreferences? _prefs;
+  SharedPreferences? get prefs => _prefs;
+
+  /// Sign-in and backup (Supabase, the same accounts as the web app). Signed out, it does nothing.
+  late final Cloud cloud = Cloud(this);
+
+  /// The whole saved state as it was last read or merged, so the keys only the web app uses (Sound, Timeline, prayer times,
+  /// the profile picture...) go back into the backup unchanged when this phone writes it.
+  Map<String, dynamic> _raw = {};
+  int mod = 0; // when this copy last changed (the web app's S.mod): the newer copy's settings win a merge
+  List<String> del = []; // ids of deleted fasts, so a merge never brings them back
+  String? cloudUid; // the account this phone last backed up to
+  String? name; // the name on Me, when the person chose one
 
   String? lang; // 'en' or 'zh'; null follows the phone
   Profile profile = const Profile();
@@ -54,6 +67,7 @@ class Store extends ChangeNotifier {
   Map<String, dynamic>? careUndo; // a health answer added in the last 24 hours, with the plan from before {k, at, prev}
   String theme = 'auto'; // Me, Appearance: auto (follows the phone), light, dark
   bool d3 = true; // Me, 3D moon and sun: off draws the flat disc
+  bool backupAsked = false; // the end of the first finished fast offered a backup once
 
   Plan get plan => planById(planId, customH);
   int? get curStart => cur?.start;
@@ -63,56 +77,83 @@ class Store extends ChangeNotifier {
     final raw = _prefs!.getString(_key);
     if (raw != null) {
       try {
-        final j = jsonDecode(raw) as Map<String, dynamic>;
-        lang = j['lang'] as String?;
-        profile = Profile.fromJson((j['profile'] as Map<String, dynamic>?) ?? const {});
-        planId = (j['planId'] ?? j['plan']) as String? ?? '16';
-        customH = (j['customH'] as num?)?.toInt() ?? 16;
-        place = Place.fromJson(j['place'] as Map<String, dynamic>?);
-        final c = j['cur'] as Map<String, dynamic>?;
-        cur = c == null || c['start'] == null ? null : CurFast.fromJson({'planId': planId, ...c});
-        fasts = [for (final f in (j['fasts'] as List? ?? const [])) Fast.fromJson(f as Map<String, dynamic>)];
-        final fl = j['flex'] as Map<String, dynamic>?;
-        if (fl != null) {
-          flex = Flex(bank: (fl['bank'] as num?)?.toInt(), mon: fl['mon'] as String?, used: [for (final k in (fl['used'] as List? ?? const [])) k as String]);
-        }
-        off = [for (final o in (j['off'] as List? ?? const [])) TimeOff.fromJson(o as Map<String, dynamic>)];
-        unwell = (j['unwell'] as num?)?.toInt();
-        unlocked = {for (final e in ((j['unlocked'] as Map?) ?? const {}).entries) int.parse('${e.key}'): (e.value as num).toInt()};
-        startedAt = (j['startedAt'] as num?)?.toInt();
-        final p = (j['prefs'] as Map<String, dynamic>?) ?? const {};
-        haptics = p['haptics'] != false;
-        lang ??= p['lang'] as String?; // test builds before v0.129.0 kept it in prefs
-        showElapsed = p['showElapsed'] == true;
-        usualStart = p['usualStart'] as String?;
-        onboarded = j['onboarded'] == true;
-        why = [for (final w in (j['why'] as List? ?? const [])) w as String];
-        ramOn = j['ramOn'] == true;
-        careKeys = [for (final k in ((j['profile'] as Map?)?['care'] as List? ?? const [])) k as String];
-        if (profile.safety && careKeys.isEmpty) careKeys = ['earlier']; // the web app's careMigrate
-        careOff = ((j['profile'] as Map?)?['careOff'] as Map?)?.cast<String, dynamic>();
-        careUndo = ((j['profile'] as Map?)?['careUndo'] as Map?)?.cast<String, dynamic>();
-        theme = j['theme'] as String? ?? 'auto';
-        d3 = p['d3'] != false;
-        body = (j['body'] as Map?)?.cast<String, dynamic>();
+        applyJson(jsonDecode(raw) as Map<String, dynamic>);
       } catch (_) {
         // a damaged save: start fresh rather than crash
       }
     }
     startedAt ??= DateTime.now().millisecondsSinceEpoch;
     Haptics.enabled = haptics;
+    await cloud.load(_prefs!);
     notifyListeners();
+  }
+
+  /// Takes a whole state (from this phone's save or from a merged backup) in the web app's lightly:v1 shape.
+  void applyJson(Map<String, dynamic> given) {
+    final j = _raw = jsonDecode(jsonEncode(given)) as Map<String, dynamic>; // plain JSON maps all the way down
+    lang = j['lang'] as String?;
+    profile = Profile.fromJson((j['profile'] as Map<String, dynamic>?) ?? const {});
+    planId = (j['planId'] ?? j['plan']) as String? ?? '16';
+    customH = (j['customH'] as num?)?.toInt() ?? 16;
+    place = Place.fromJson(j['place'] as Map<String, dynamic>?);
+    final c = j['cur'] as Map<String, dynamic>?;
+    cur = c == null || c['start'] == null ? null : CurFast.fromJson({'planId': planId, ...c});
+    fasts = [for (final f in (j['fasts'] as List? ?? const [])) if (f is Map && f['start'] is num) Fast.fromJson(f.cast<String, dynamic>())];
+    final fl = j['flex'] as Map<String, dynamic>?;
+    if (fl != null) {
+      flex = Flex(bank: (fl['bank'] as num?)?.toInt(), mon: fl['mon'] as String?, used: [for (final k in (fl['used'] as List? ?? const [])) k as String]);
+    }
+    off = [for (final o in (j['off'] as List? ?? const [])) TimeOff.fromJson(o as Map<String, dynamic>)];
+    unwell = (j['unwell'] as num?)?.toInt();
+    unlocked = {for (final e in ((j['unlocked'] as Map?) ?? const {}).entries) int.parse('${e.key}'): (e.value as num).toInt()};
+    startedAt = (j['startedAt'] as num?)?.toInt();
+    final p = (j['prefs'] as Map<String, dynamic>?) ?? const {};
+    haptics = p['haptics'] != false;
+    lang ??= p['lang'] as String?; // test builds before v0.129.0 kept it in prefs
+    showElapsed = p['showElapsed'] == true;
+    usualStart = p['usualStart'] as String?;
+    onboarded = j['onboarded'] == true;
+    why = [for (final w in (j['why'] as List? ?? const [])) w as String];
+    ramOn = j['ramOn'] == true;
+    careKeys = [for (final k in ((j['profile'] as Map?)?['care'] as List? ?? const [])) k as String];
+    if (profile.safety && careKeys.isEmpty) careKeys = ['earlier']; // the web app's careMigrate
+    careOff = ((j['profile'] as Map?)?['careOff'] as Map?)?.cast<String, dynamic>();
+    careUndo = ((j['profile'] as Map?)?['careUndo'] as Map?)?.cast<String, dynamic>();
+    theme = j['theme'] as String? ?? 'auto';
+    d3 = p['d3'] != false;
+    backupAsked = p['backupAsked'] == true;
+    body = (j['body'] as Map?)?.cast<String, dynamic>();
+    mod = (j['mod'] as num?)?.toInt() ?? 0;
+    del = [for (final d in (j['del'] as List? ?? const [])) '$d'];
+    cloudUid = j['cloudUid'] as String?;
+    name = j['name'] as String?;
   }
 
   /// Writes everything to the phone. [quiet] skips telling the screens (for small fixes made while a screen is drawn).
   void save({bool quiet = false}) {
-    _prefs?.setString(
-      _key,
-      jsonEncode({
+    if (!quiet) mod = DateTime.now().millisecondsSinceEpoch;
+    _prefs?.setString(_key, jsonEncode(toJson()));
+    if (!quiet) {
+      notifyListeners();
+      cloud.soon();
+    }
+  }
+
+  /// Tells the screens about a change that is already saved (a merged backup).
+  void refresh() => notifyListeners();
+
+  /// Everything, in the web app's lightly:v1 shape: what this phone knows, over what it was given and doesn't use.
+  Map<String, dynamic> toJson() {
+    final r = jsonDecode(jsonEncode(_raw)) as Map<String, dynamic>;
+    Map<String, dynamic> sub(String k) => (r[k] is Map) ? (r[k] as Map).cast<String, dynamic>() : <String, dynamic>{};
+    final p = sub('prefs')..remove('usualStart')..remove('d3')..remove('backupAsked');
+    return {
+      ...r,
+      ...{
         'v': 1,
         'lang': lang,
         'onboarded': onboarded,
-        'profile': {'fastedBefore': profile.fastedBefore, 'safety': profile.safety, 'care': careKeys, 'careOff': careOff, 'careUndo': careUndo},
+        'profile': {...sub('profile'), 'fastedBefore': profile.fastedBefore, 'safety': profile.safety, 'care': careKeys, 'careOff': careOff, 'careUndo': careUndo},
         'theme': theme,
         'why': why,
         'ramOn': ramOn,
@@ -122,15 +163,18 @@ class Store extends ChangeNotifier {
         'place': place.toJson(),
         'cur': cur?.toJson(),
         'fasts': [for (final f in fasts) f.toJson()],
-        'flex': flex.toJson(),
+        'flex': {...sub('flex'), ...flex.toJson()},
         'off': [for (final o in off) o.toJson()],
         'unwell': unwell,
         'unlocked': {for (final e in unlocked.entries) '${e.key}': e.value},
         'startedAt': startedAt,
-        'prefs': {'haptics': haptics, 'showElapsed': showElapsed, if (usualStart != null) 'usualStart': usualStart, if (!d3) 'd3': false},
-      }),
-    );
-    if (!quiet) notifyListeners();
+        'prefs': {...p, 'haptics': haptics, 'showElapsed': showElapsed, if (usualStart != null) 'usualStart': usualStart, if (!d3) 'd3': false, if (backupAsked) 'backupAsked': true},
+        'mod': mod,
+        'del': del,
+        'cloudUid': cloudUid,
+        'name': name,
+      },
+    };
   }
 
   // ---------- what Today reads (the web app's helpers of the same names) ----------
@@ -262,7 +306,7 @@ class Store extends ChangeNotifier {
     if (id != null) {
       fasts = [
         for (final f in fasts)
-          f.id == id ? Fast(id: f.id, start: s, end: e, goalH: goal.toDouble(), plan: f.plan, feel: keepFeel ? f.feel : feel) : f,
+          f.id == id ? Fast(id: f.id, start: s, end: e, goalH: goal.toDouble(), plan: f.plan, feel: keepFeel ? f.feel : feel, more: f.more) : f,
       ];
     } else {
       fasts = [...fasts, Fast(id: 'f$now', start: s, end: e, goalH: goal.toDouble(), plan: goal >= 24 ? '$goal' : (goal == 16 ? '16' : 'custom'), feel: feel)];
@@ -273,11 +317,12 @@ class Store extends ChangeNotifier {
 
   void deleteFast(String id) {
     fasts = fasts.where((f) => f.id != id).toList();
+    if (id.isNotEmpty && !del.contains(id)) del = [...del, id];
     save();
   }
 
   void setFeel(String id, String? feel) {
-    fasts = [for (final f in fasts) f.id == id ? Fast(id: f.id, start: f.start, end: f.end, goalH: f.goalH, plan: f.plan, feel: feel) : f];
+    fasts = [for (final f in fasts) f.id == id ? f.withFeel(feel) : f];
     save();
   }
 
@@ -464,6 +509,11 @@ class Store extends ChangeNotifier {
   /// Erase everything: back to a fresh phone, and setup opens again.
   Future<void> erase() async {
     await _prefs?.remove(_key);
+    _raw = {};
+    mod = 0;
+    del = [];
+    cloudUid = null;
+    name = null;
     lang = null;
     profile = const Profile();
     planId = '16';
@@ -489,6 +539,7 @@ class Store extends ChangeNotifier {
     careUndo = null;
     theme = 'auto';
     d3 = true;
+    backupAsked = false;
     notifyListeners();
   }
 }

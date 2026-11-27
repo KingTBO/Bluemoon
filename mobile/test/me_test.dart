@@ -92,13 +92,7 @@ void main() {
     expect(find.textContaining('v0.129.0 · saved on this device'), findsOneWidget);
   });
 
-  testWidgets('signing in says it comes later; everything else works signed out', (t) async {
-    await openMe(t);
-    await t.tap(k('google'));
-    await step(t, 400);
-    expect(find.textContaining('Signing in comes with backup'), findsOneWidget);
-    await step(t, 4000);
-  });
+  // signing in: test/account_test.dart
 
   testWidgets('the switches: Vibration, 3D moon and sun, Ramadan mode', (t) async {
     final s = await openMe(t);

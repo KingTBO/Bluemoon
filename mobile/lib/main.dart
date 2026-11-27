@@ -25,6 +25,9 @@ Future<void> main() async {
   final store = Store();
   await store.load();
   runApp(App(store: store));
+  // sign-in links (email, Google) come back through the app's own link; signed in, back up now and when the app comes back
+  store.cloud.boot();
+  AppLifecycleListener(onResume: store.cloud.resumed);
 }
 
 class App extends StatelessWidget {

@@ -15,15 +15,16 @@ import '../ui/sheet.dart';
 import '../ui/svg_path.dart';
 import '../ui/theme.dart';
 import '../ui/wheel.dart';
-import '../ui/toast.dart';
 import '../ui/version.dart';
+import 'account.dart';
 import 'me_sheets.dart';
 import 'phone_check.dart';
 import 'today_sheets.dart';
 
 // Me, built like the web app's renderMe (js/app.js): the account card, then grouped rows with a coloured icon tile each
 // (gold for fasting and care, navy for the app, grey for data and about, red for erase).
-// Left for later, with the work they belong to: signing in and backup, the profile picture, This Ramadan, Days to make up,
+// The account card and its sheets are in account.dart.
+// Left for later, with the work they belong to: the profile picture, This Ramadan, Days to make up,
 // Timeline, Sound, Reminders, Import and Export.
 
 int _now() => DateTime.now().millisecondsSinceEpoch;
@@ -101,7 +102,7 @@ class _MeScreenState extends State<MeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return ListenableBuilder(listenable: s, builder: (context, _) => _build(context));
+    return ListenableBuilder(listenable: Listenable.merge([s, s.cloud]), builder: (context, _) => _build(context));
   }
 
   Widget _build(BuildContext context) {
@@ -167,12 +168,28 @@ class _MeScreenState extends State<MeScreen> {
               _group(pal, key: const ValueKey('grpData'), [
                 if (s.body != null) _row(pal, 'bodyinfo', MeIcon.lock, 'grey', l('About you', '关于你'), value: l('Saved', '已保存'), onTap: () => bodySheet(context, s)),
                 _row(pal, 'erase', MeIcon.trash, 'red', l('Erase everything', '清除所有数据'), red: true, chev: false, onTap: () => eraseSheet(context, s)),
+                if (s.cloud.signedIn) _row(pal, 'delacct', userxD, 'red', l('Delete account', '删除账号'), red: true, chev: false, onTap: () => deleteAccountSheet(context, s)),
               ]),
               _gh(pal, l('About', '关于')),
               _group(pal, key: const ValueKey('grpAbout'), [
                 _row(pal, 'privacy', MeIcon.lock, 'grey', l('Privacy Policy', '隐私政策'), onTap: () => openPage('privacy', zh)),
                 _row(pal, 'terms', MeIcon.doc, 'grey', l('Terms of Use', '使用条款'), onTap: () => openPage('terms', zh)),
               ]),
+              // signed in only: a plain button at the very end
+              if (s.cloud.signedIn)
+                _group(pal, key: const ValueKey('grpSignOut'), [
+                  Semantics(
+                    button: true,
+                    child: _Tap(
+                      key: const ValueKey('me-signout'),
+                      onTap: () => signOutSheet(context, s),
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(minHeight: 50),
+                        child: Center(child: Text(l('Sign out', '退出登录'), style: TextStyle(fontSize: 17, height: 1.3, color: pal.red))),
+                      ),
+                    ),
+                  ),
+                ]),
               // the version line; a tap opens the test page (vibrations, trying the plan rules, setup again)
               GestureDetector(
                 key: const ValueKey('meVersion'),
@@ -194,29 +211,97 @@ class _MeScreenState extends State<MeScreen> {
     );
   }
 
-  // ---------- the account card (signed out) ----------
+  // ---------- the account card (the web app's accountHtml) ----------
   Widget _account(Palette pal, bool zh, String Function(String, String) l) {
-    void soon() {
-      Haptics.play('light');
-      Toast.show(context, l('Signing in comes with backup in a later test build. Everything works without it.', '登录和备份会在之后的测试版加入。不登录也能使用所有功能。'));
+    final cl = s.cloud, a = cl.auth;
+    if (a != null) {
+      final nm = dispName(s);
+      final status = cl.busy
+          ? Text(l('Backing up…', '正在备份…'), style: TextStyle(fontSize: 15, height: 1.35, color: pal.label2))
+          : cl.err.isNotEmpty
+              ? Text(l('Couldn’t back up. Lightly will try again soon.', '备份失败，轻伴稍后会再试。'), style: TextStyle(fontSize: 15, height: 1.35, color: pal.label2))
+              : cl.at > 0
+                  ? Row(
+                      key: const ValueKey('meBacked'),
+                      children: [
+                        Container(width: 8, height: 8, decoration: BoxDecoration(color: pal.dark ? const Color(0xFF30D158) : const Color(0xFF34C759), shape: BoxShape.circle)),
+                        const SizedBox(width: 6),
+                        Flexible(
+                          child: Text(
+                            l('Backed up just now', '刚刚已备份'),
+                            style: TextStyle(fontSize: 13, height: 1.35, fontWeight: FontWeight.w600, color: pal.dark ? const Color(0xFF30D158) : const Color(0xFF1D7A33)),
+                          ),
+                        ),
+                      ],
+                    )
+                  : Text(l('Your fasts are backed up to your account.', '你的记录会备份到账号。'), style: TextStyle(fontSize: 15, height: 1.35, color: pal.label2));
+      return _group(pal, key: const ValueKey('meCard'), [
+        Padding(
+          padding: const EdgeInsets.all(16),
+          child: Row(
+            children: [
+              AccountAvatar(photo: a.photo),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Semantics(
+                  button: true,
+                  label: l('Edit your name', '修改名字'),
+                  child: GestureDetector(
+                    key: const ValueKey('meName'),
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => nameSheet(context, s),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 44),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(
+                            nm.isNotEmpty ? nm : l('Add your name', '添加你的名字'),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 24,
+                              height: 1.2,
+                              fontWeight: nm.isNotEmpty ? FontWeight.w700 : FontWeight.w500,
+                              letterSpacing: -.48,
+                              color: nm.isNotEmpty ? pal.label : pal.label2,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          status,
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ]);
     }
 
+    final google = SignInButton(
+      key: const ValueKey('google'),
+      label: l('Continue with Google', '用 Google 继续'),
+      bg: pal.dark ? const Color(0xFF131314) : const Color(0xFFFFFFFF),
+      fg: pal.dark ? const Color(0xFFE3E3E3) : const Color(0xFF1F1F1F),
+      border: pal.dark ? const Color(0xFF8E918F) : const Color(0xFF747775),
+      icon: const SizedBox(width: 20, height: 20, child: CustomPaint(painter: _GoogleG())),
+      onTap: () => googleSignIn(context, s),
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        // one block, like the web app's .me-card + .signin in one group: no row line between the card and its buttons
         _group(pal, key: const ValueKey('meCard'), bottom: 8, [
+          Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Padding(
             padding: const EdgeInsets.all(16),
             child: Row(
               children: [
-                Container(
-                  key: const ValueKey('meAvatar'),
-                  width: 72,
-                  height: 72,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(color: pal.fill, shape: BoxShape.circle),
-                  child: LineIcon(MeIcon.person, size: 40, stroke: 1.6, color: pal.label2),
-                ),
+                const AccountAvatar(),
                 const SizedBox(width: 14),
                 Expanded(
                   child: Column(
@@ -239,51 +324,35 @@ class _MeScreenState extends State<MeScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Pressable(
-                  key: const ValueKey('google'),
-                  scale: .97,
-                  onTap: soon,
-                  child: Container(
-                    height: 52,
-                    decoration: BoxDecoration(
-                      color: pal.dark ? const Color(0xFF131314) : const Color(0xFFFFFFFF),
-                      borderRadius: BorderRadius.circular(999),
-                      border: Border.all(color: pal.dark ? const Color(0xFF8E918F) : const Color(0xFF747775)),
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        const SizedBox(width: 20, height: 20, child: CustomPaint(painter: _GoogleG())),
-                        const SizedBox(width: 10),
-                        Flexible(
-                          child: Text(
-                            l('Continue with Google', '用 Google 继续'),
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: pal.dark ? const Color(0xFFE3E3E3) : const Color(0xFF1F1F1F)),
-                          ),
-                        ),
-                      ],
-                    ),
+                // Apple's own look: black on a light screen, white on a dark one
+                if (appleHere) ...[
+                  SignInButton(
+                    key: const ValueKey('apple'),
+                    label: l('Continue with Apple', '通过 Apple 继续'),
+                    bg: pal.dark ? const Color(0xFFFFFFFF) : const Color(0xFF000000),
+                    fg: pal.dark ? const Color(0xFF000000) : const Color(0xFFFFFFFF),
+                    icon: AppleLogo(color: pal.dark ? const Color(0xFF000000) : const Color(0xFFFFFFFF)),
+                    onTap: () => appleSignIn(context, s),
                   ),
-                ),
+                  const SizedBox(height: 10),
+                ],
+                google,
                 const SizedBox(height: 10),
-                Pressable(
+                SignInButton(
                   key: const ValueKey('email'),
-                  scale: .97,
-                  onTap: soon,
-                  child: Container(
-                    height: 52,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(color: pal.fill, borderRadius: BorderRadius.circular(999)),
-                    child: Text(
-                      l('Continue with email', '用邮箱继续'),
-                      style: TextStyle(fontSize: 17, fontWeight: FontWeight.w500, color: pal.label),
-                    ),
-                  ),
+                  label: l('Continue with email', '用邮箱继续'),
+                  bg: pal.fill,
+                  fg: pal.label,
+                  weight: FontWeight.w500,
+                  onTap: () {
+                    Haptics.play('light');
+                    emailSheet(context, s);
+                  },
                 ),
               ],
             ),
           ),
+          ]),
         ]),
         _gf(pal, l('Signing in is optional and only backs up your fasts, so you can change phones.', '登录是可选的，只用来备份记录，换手机时不会丢。')),
       ],

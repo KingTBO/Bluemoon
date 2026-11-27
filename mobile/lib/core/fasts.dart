@@ -8,18 +8,26 @@ class Fast {
   final double goalH;
   final String? plan;
   final String? feel;
-  const Fast({this.id, required this.start, this.end, required this.goalH, this.plan, this.feel});
+  /// Anything else the web app keeps on a fast (an import's source, say), kept as it is so a backup loses nothing.
+  final Map<String, dynamic>? more;
+  const Fast({this.id, required this.start, this.end, required this.goalH, this.plan, this.feel, this.more});
 
-  factory Fast.fromJson(Map<String, dynamic> j) => Fast(
-    id: j['id'] as String?,
-    start: (j['start'] as num).toInt(),
-    end: j['end'] == null ? null : (j['end'] as num).toInt(),
-    goalH: (j['goalH'] as num).toDouble(),
-    plan: j['plan'] as String?,
-    feel: j['feel'] as String?,
-  );
+  static const _known = {'id', 'start', 'end', 'goalH', 'plan', 'feel'};
+  factory Fast.fromJson(Map<String, dynamic> j) {
+    final more = {for (final e in j.entries) if (!_known.contains(e.key)) e.key: e.value};
+    return Fast(
+      id: j['id']?.toString(),
+      start: (j['start'] as num).toInt(),
+      end: j['end'] == null ? null : (j['end'] as num).toInt(),
+      goalH: (j['goalH'] as num?)?.toDouble() ?? 16,
+      plan: j['plan'] as String?,
+      feel: j['feel'] as String?,
+      more: more.isEmpty ? null : more,
+    );
+  }
 
   Map<String, dynamic> toJson() => {
+    ...?more,
     if (id != null) 'id': id,
     'start': start,
     if (end != null) 'end': end,
@@ -32,7 +40,10 @@ class Fast {
 
   /// The same fast with some fields changed (a feel answer, edited times).
   Fast copyWith({int? start, int? end, String? feel}) =>
-      Fast(id: id, start: start ?? this.start, end: end ?? this.end, goalH: goalH, plan: plan, feel: feel ?? this.feel);
+      Fast(id: id, start: start ?? this.start, end: end ?? this.end, goalH: goalH, plan: plan, feel: feel ?? this.feel, more: more);
+
+  /// The same fast with its feel answer set or cleared.
+  Fast withFeel(String? feel) => Fast(id: id, start: start, end: end, goalH: goalH, plan: plan, feel: feel, more: more);
 }
 
 /// Hours a fast lasted (NaN while it runs, as in JavaScript).

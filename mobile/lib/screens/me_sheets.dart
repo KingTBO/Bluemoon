@@ -666,7 +666,7 @@ class _CareState extends State<_Care> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             const WarnIcon(care: true),
-            _ctrHead(context, was ? l('Add this answer?', '加入这个回答？') : l('Turn on Care mode?', '开启关怀模式？'), what + l(' You can undo it for 24 hours.', '24 小时内可以撤销。')),
+            ctrHead(context, was ? l('Add this answer?', '加入这个回答？') : l('Turn on Care mode?', '开启关怀模式？'), what + l(' You can undo it for 24 hours.', '24 小时内可以撤销。')),
             Btn(l('Cancel', '取消'), sec: true, onTap: () => _to('list')),
             LockedHold(
               key: const ValueKey('careGo'),
@@ -900,7 +900,7 @@ class _Warn extends CustomPainter {
   bool shouldRepaint(_Warn o) => o.c != c;
 }
 
-Widget _ctrHead(BuildContext context, String title, String lede) {
+Widget ctrHead(BuildContext context, String title, String lede) {
   final pal = Palette.of(context);
   return Padding(
     padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
@@ -1028,15 +1028,30 @@ void eraseSheet(BuildContext context, Store s) => showSheet(context, (c) {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       const WarnIcon(),
-      _ctrHead(c, l('Are you sure?', '你确定吗？'), eraseLine(s.fasts.length, s.care ? 0 : s.curStreak(_now()), zh)),
+      ctrHead(c, l('Are you sure?', '你确定吗？'), eraseLine(s.fasts.length, s.care ? 0 : s.curStreak(_now()), zh)),
       Btn(l('Cancel', '取消'), sec: true, onTap: () => Navigator.of(c).pop()),
       LockedHold(
         key: const ValueKey('eraseGo'),
         label: l('Erase everything', '清除所有数据'),
         ready: l('Hold to erase everything', '按住清除所有数据'),
         color: const Color(0xFFC70012),
-        onDone: () {
-          Navigator.of(c).pop();
+        onDone: () async {
+          final root = Navigator.of(c).context, cl = s.cloud;
+          // signed in, the backup is part of "everything": without this the next sync brings it all back.
+          // An empty, newest copy replaces it; the account stays.
+          if (cl.signedIn) {
+            final blank = Store()
+              ..mod = _now()
+              ..cloudUid = cl.auth!.uid;
+            try {
+              await cl.eraseBackup(blank.toJson());
+            } catch (_) {
+              if (c.mounted) Navigator.of(c).pop();
+              if (root.mounted) Toast.show(root, l('Couldn’t erase your backup. Check your connection and try again.', '没能清除云端备份，请检查网络后重试。'));
+              return;
+            }
+          }
+          if (c.mounted) Navigator.of(c).pop();
           s.erase();
         },
       ),

@@ -29,6 +29,21 @@
 	<string>????</string>
 	<key>CFBundleVersion</key>
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
+	<!-- The way back from an email sign-in link or Google's page: app.lightly.fasting.preview://auth?code=... (lib/cloud/cloud.dart) -->
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>app.lightly.fasting.preview.auth</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>app.lightly.fasting.preview</string>
+			</array>
+		</dict>
+	</array>
+	<!-- the link goes to lib/cloud/cloud.dart (app_links), not to Flutter's page navigation -->
+	<key>FlutterDeepLinkingEnabled</key>
+	<false/>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>LSRequiresIPhoneOS</key>
