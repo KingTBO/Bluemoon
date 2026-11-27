@@ -63,17 +63,28 @@ So testers get every change as a normal Play update instead of installing APKs (
 name check is settled (a package id can never change on Play).
 
 The `play` job in the "Android app" action builds a `.aab` signed with the **upload key**. Google signs what testers get with its
-own app signing key (Play App Signing), so the upload key only proves an upload is ours. Three repository secrets
+own app signing key (Play App Signing), so the upload key only proves an upload is ours. Two repository secrets
 (Settings → Secrets and variables → Actions):
 
 - `PLAY_UPLOAD_KEYSTORE`: the upload key, base64. Never in this repo or in chat; keep a copy in a password manager.
 - `PLAY_UPLOAD_PASSWORD`: its password (alias `upload`).
-- `PLAY_SERVICE_ACCOUNT`: the JSON key of a Google Cloud service account that Play Console lets release to this app.
 
-Without the first two the job skips itself. With them it attaches `lightly-play-<version>` to the run. Google only accepts the
-**first** upload of a new app through the website, so that one goes in by hand (Testing → Internal testing → Create new release).
-After `PLAY_SERVICE_ACCOUNT` is added, every build goes straight to the internal testing track. The build number is the action's
-run number, so it only goes up. New action used: `r0adkll/upload-google-play`, the common way to upload to Play from GitHub.
+Without them the job skips itself. With them it attaches `lightly-play-<version>` to the run and sends it to the internal
+testing track. Google only accepts the **first** upload of a new app through the website, so that one went in by hand
+(Testing → Internal testing → Create new release). The build number is the action's run number, so it only goes up.
+
+**The upload uses no key** (Tengbo chose keyless on 2026-11-27; his Google Cloud organisation blocks service account keys, and
+rightly so). It uses Workload Identity Federation in the Google Cloud project `lightly-516017`:
+
+- the service account `lightly-play-upload@lightly-516017.iam.gserviceaccount.com`, invited in Play Console (Users and
+  permissions) with "Release to testing tracks" on Lightly Preview, and no other rights;
+- the workload identity pool `github` with an OIDC provider `github` that only accepts GitHub Actions tokens from
+  `KingTBO/Lightly-Fasting-App-Project`, which alone may act as that account (`roles/iam.workloadIdentityUser`).
+
+In the job, `google-github-actions/auth` swaps GitHub's token for a 15-minute Google access token for that account, and
+`mobile/tool/play_upload.sh` sends the bundle with the Android Publisher API (open an edit, upload, set the track, commit). The
+provider and account names in `android.yml` are not secrets. To undo it: delete the pool in Google Cloud (IAM → Workload Identity
+Federation) and remove the account in Play Console.
 
 A new personal Play account must run a closed test with at least 12 testers for 14 days before the first production release;
 internal testing (up to 100 testers) has no such wait.

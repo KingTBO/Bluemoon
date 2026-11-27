@@ -61,27 +61,32 @@ jobs:
 
   # The Google Play build for internal testing, so testers get every change as a normal Play update instead of installing APKs.
   # It skips itself until PLAY_UPLOAD_KEYSTORE and PLAY_UPLOAD_PASSWORD are added in the repository's secrets. With them it signs
-  # an .aab with the upload key and attaches it to the run (the very first one is uploaded by hand in Play Console). Once
-  # PLAY_SERVICE_ACCOUNT is added too, every build goes straight to the internal testing track. Never on pull requests from forks.
+  # an .aab with the upload key, attaches it to the run and sends it to the internal testing track. The upload signs in to
+  # Google with no key at all (Workload Identity Federation): GitHub proves it is this repository, and Google lets only this
+  # repository act as the upload account. Never on pull requests from forks.
   play:
     needs: test-and-build
     runs-on: ubuntu-latest
     timeout-minutes: 40
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    permissions:
+      contents: read
+      id-token: write # lets GitHub vouch for this repository to Google
     defaults:
       run:
         working-directory: mobile
     env:
       PLAY_UPLOAD_KEYSTORE: ${{ secrets.PLAY_UPLOAD_KEYSTORE }}
       PLAY_UPLOAD_PASSWORD: ${{ secrets.PLAY_UPLOAD_PASSWORD }}
-      PLAY_SERVICE_ACCOUNT: ${{ secrets.PLAY_SERVICE_ACCOUNT }}
+      # names, not secrets: the Google Cloud project's GitHub sign-in and the account Play Console lets release to Lightly Preview
+      PLAY_WIF_PROVIDER: projects/514880360823/locations/global/workloadIdentityPools/github/providers/github
+      PLAY_ACCOUNT: lightly-play-upload@lightly-516017.iam.gserviceaccount.com
     steps:
       - name: Are the Play secrets there?
         id: ok
         run: |
           if [ -n "$PLAY_UPLOAD_KEYSTORE" ] && [ -n "$PLAY_UPLOAD_PASSWORD" ]; then echo "go=true" >> "$GITHUB_OUTPUT"; else
             echo "go=false" >> "$GITHUB_OUTPUT"; echo "::notice::Google Play build skipped: the Play upload key secrets are not set yet (docs/android-app.md)."; fi
-          if [ -n "$PLAY_SERVICE_ACCOUNT" ]; then echo "up=true" >> "$GITHUB_OUTPUT"; else echo "up=false" >> "$GITHUB_OUTPUT"; fi
         working-directory: .
       - uses: actions/checkout@v4
         if: steps.ok.outputs.go == 'true'
@@ -116,13 +121,19 @@ jobs:
           name: lightly-play-${{ steps.v.outputs.version }}
           path: lightly-${{ steps.v.outputs.version }}-play.aab
           retention-days: 30
-      - name: Send it to the internal testing track
-        if: steps.ok.outputs.go == 'true' && steps.ok.outputs.up == 'true'
-        uses: r0adkll/upload-google-play@v1
+      - name: Sign in to Google as the upload account, without a key
+        if: steps.ok.outputs.go == 'true'
+        id: google
+        uses: google-github-actions/auth@v2
         with:
-          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT }}
-          packageName: app.lightly.fasting.preview
-          releaseFiles: lightly-${{ steps.v.outputs.version }}-play.aab
-          releaseName: ${{ steps.v.outputs.version }} (${{ github.run_number }})
-          track: internal
-          status: completed
+          workload_identity_provider: ${{ env.PLAY_WIF_PROVIDER }}
+          service_account: ${{ env.PLAY_ACCOUNT }}
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/androidpublisher
+          access_token_lifetime: 900s
+          create_credentials_file: false
+      - name: Send it to the internal testing track
+        if: steps.ok.outputs.go == 'true'
+        env:
+          PLAY_TOKEN: ${{ steps.google.outputs.access_token }}
+        run: tool/play_upload.sh app.lightly.fasting.preview "../lightly-${{ steps.v.outputs.version }}-play.aab" internal "${{ steps.v.outputs.version }} (${{ github.run_number }})"
