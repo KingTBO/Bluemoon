@@ -51,7 +51,7 @@ The iPhone app is the same Flutter code. Every pull request and every change on 
 
 An iPhone only installs an app that is signed with an Apple account, so there are two ways to put it on a phone:
 
-- **TestFlight** (needs the Apple Developer Program, $99 a year, which the App Store needs anyway): once the account is linked to GitHub, each change uploads a test build, and testers install it from the TestFlight app. Not set up yet.
+- **TestFlight** (Tengbo chose this on 2026-11-27; needs the Apple Developer Program, $99 a year): the "iPhone app" workflow's `testflight` job signs and uploads every change once four repository secrets exist: `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_PRIVATE_KEY` (an App Store Connect **Team** key with the **Admin** role, the .p8 text) and `APPLE_TEAM_ID`. The app record in App Store Connect uses bundle id `app.lightly.fasting.preview` and SKU `lightly-preview`. Until then the job skips itself.
 - **Free Apple ID**: install the `.ipa` with Sideloadly or AltStore from a Mac or PC. It stops opening after 7 days until it is installed again.
 
 Vibration on iPhone uses the system haptics, which keep working with the ring/silent switch on silent; only the app's Vibration switch and the phone's System Haptics setting turn it off. The name under the icon is 轻伴 on phones set to Chinese, like Android.
