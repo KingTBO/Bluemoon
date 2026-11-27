@@ -12,6 +12,7 @@ import '../ui/sky.dart';
 import '../ui/theme.dart';
 import '../ui/today_parts.dart';
 import 'phone_check.dart';
+import 'setup.dart';
 import 'today.dart';
 
 /// The app's frame: the four tabs and the floating glass tab bar (the web app's .tabs).
@@ -27,6 +28,7 @@ class _HomeState extends State<Home> {
   int tab = 0;
   Timer? _t;
   String _sky = 'night';
+  bool _setupUp = false; // setup shows over the app until its sun has landed on Today
 
   @override
   void initState() {
@@ -51,6 +53,10 @@ class _HomeState extends State<Home> {
     final zh = Lang.of(context), pal = Palette.of(context);
     String l(String en, String z) => zh ? z : en;
     _sky = SkyNow.of(widget.store, DateTime.now().millisecondsSinceEpoch).sky.id;
+    if (!widget.store.onboarded && !_setupUp) {
+      _setupUp = true;
+      tab = 0;
+    }
     return TweenAnimationBuilder<SkyTheme>(
       tween: SkyTween(end: SkyTheme.of(_sky)),
       duration: const Duration(milliseconds: 1200),
@@ -144,6 +150,7 @@ class _HomeState extends State<Home> {
                   }),
                 ),
               ),
+              if (_setupUp) Positioned.fill(child: SetupScreen(key: const ValueKey('setup'), store: widget.store, onGone: () => setState(() => _setupUp = false))),
             ]),
           ),
         );

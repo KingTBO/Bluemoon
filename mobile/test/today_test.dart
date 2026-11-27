@@ -1,5 +1,6 @@
 // Today, built like the web app: start a fast, the timer counts, the plan sheet follows the unlock rules, the end is a hold,
 // and the end summary asks how it felt.
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:fasting_app/core/core.dart';
@@ -17,7 +18,10 @@ Future<void> settle(WidgetTester t, [int ms = 1200]) async {
 }
 
 Future<Store> open(WidgetTester t, [String? saved]) async {
-  SharedPreferences.setMockInitialValues(saved == null ? {} : {'lightly:v1': saved});
+  // these tests start after setup (test/setup_test.dart covers setup itself)
+  final j = saved == null ? <String, dynamic>{'v': 1} : jsonDecode(saved) as Map<String, dynamic>;
+  j.putIfAbsent('onboarded', () => true);
+  SharedPreferences.setMockInitialValues({'lightly:v1': jsonEncode(j)});
   deviceZoneName = 'Europe/Oslo';
   final s = Store();
   await s.load();

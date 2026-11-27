@@ -14,6 +14,11 @@
 	<string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
+	<!-- Lightly only ever asks "while using the app"; this second line is there because Apple checks that the location library has one -->
+	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+	<string>Lightly matches your timer to your own sunrise and sunset. Only your city is used, and it stays on this phone.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Lightly matches your timer to your own sunrise and sunset. Only your city is used, and it stays on this phone.</string>
 	<key>CFBundleName</key>
 	<string>Lightly</string>
 	<key>CFBundlePackageType</key>

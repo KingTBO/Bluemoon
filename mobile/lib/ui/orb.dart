@@ -13,7 +13,6 @@ class OrbAssets {
   final ui.FragmentProgram program;
   final ui.Image albedo, height;
   OrbAssets(this.program, this.albedo, this.height);
-  late final ui.FragmentShader shader = program.fragmentShader(); // one shader, its numbers updated each frame
 
   static Future<OrbAssets?>? _f;
   static Future<OrbAssets?> load() => _f ??= _load();
@@ -45,6 +44,7 @@ class Orb extends StatefulWidget {
   final int boost; // changes when the goal is reached: a short bloom
   final double size;
   final String label;
+  final bool direct; // the caller animates p itself (setup's moon), so it is drawn as given
   const Orb({
     super.key,
     required this.p,
@@ -55,6 +55,7 @@ class Orb extends StatefulWidget {
     required this.boost,
     required this.label,
     this.size = 236,
+    this.direct = false,
   });
   @override
   State<Orb> createState() => _OrbState();
@@ -68,6 +69,8 @@ class _OrbState extends State<Orb> with SingleTickerProviderStateMixin {
   late final Ticker _ticker = createTicker(_onTick);
   final _frame = _Frame();
   OrbAssets? _assets;
+  // each moon has its own shader: two moons on screen at once (setup over Today) must not share their numbers
+  ui.FragmentShader? _shader;
   double shownP = -1, tiltX = 0, tiltY = 0, tgtX = 0, tgtY = 0, boost = 0, fullS = 0, night = 0, lx = 0, ly = 0, t = 0;
   Duration _last = Duration.zero;
   String _key = '';
@@ -80,7 +83,12 @@ class _OrbState extends State<Orb> with SingleTickerProviderStateMixin {
     fullS = widget.full ? 1 : 0;
     night = widget.night ? 1 : 0;
     OrbAssets.load().then((a) {
-      if (mounted) setState(() => _assets = a);
+      if (mounted) {
+        setState(() {
+          _assets = a;
+          _shader = a?.program.fragmentShader();
+        });
+      }
     });
     _ticker.start();
   }
@@ -98,6 +106,7 @@ class _OrbState extends State<Orb> with SingleTickerProviderStateMixin {
   void dispose() {
     _ticker.dispose();
     _frame.dispose();
+    _shader?.dispose();
     super.dispose();
   }
 
@@ -107,7 +116,7 @@ class _OrbState extends State<Orb> with SingleTickerProviderStateMixin {
     t = e.inMicroseconds / 1e6;
     final reduce = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
     final tgt = widget.p.clamp(0.0, 1.0);
-    shownP = shownP < 0 || reduce ? tgt : shownP + (tgt - shownP) * math.min(dt * 5, 1);
+    shownP = shownP < 0 || reduce || widget.direct ? tgt : shownP + (tgt - shownP) * math.min(dt * 5, 1);
     if ((shownP - tgt).abs() < .0004) shownP = tgt;
     tiltX += (tgtX - tiltX) * math.min(dt * 10, 1);
     tiltY += (tgtY - tiltY) * math.min(dt * 10, 1);
@@ -176,7 +185,7 @@ class _OrbPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final w = s.widget, sh = a.shader;
+    final w = s.widget, sh = s._shader!;
     final p = s.shownP.clamp(0.0, 1.0);
     final glow = (1 - w.moon) * p * (.35 + .65 * s.fullS) + s.boost * .3, halo = w.moon * math.max(s.fullS, s.boost);
     final reduce = s.lx == 0 && s.ly == 0;

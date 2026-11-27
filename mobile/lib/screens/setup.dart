@@ -1,0 +1,616 @@
+import 'dart:async';
+import 'dart:math' as math;
+
+import 'package:flutter/cupertino.dart';
+import 'package:flutter/scheduler.dart';
+import 'package:flutter/services.dart';
+
+import '../core/core.dart';
+import '../native/haptics.dart';
+import '../native/location.dart';
+import '../state/store.dart';
+import '../ui/fmt.dart';
+import '../ui/icons.dart';
+import '../ui/l10n.dart';
+import '../ui/orb.dart';
+import '../ui/sheet.dart';
+import '../ui/theme.dart';
+import 'today.dart';
+
+part 'setup_steps.dart';
+
+/// Setup, built like the web app's (js/app.js, "setup" and "the onboarding moon story"):
+/// welcome, why you fast, your sky (location), plan, the health check, your starting point (only for "Lose weight"), You're set.
+/// ONE moon carries the whole setup: big on the welcome (drag it full), small in the header as the progress on the steps
+/// between, big again on You're set, where it fills, turns into the sun by day, and flies into Today's disc on Open Lightly.
+/// Importing past fasts comes with the import work (docs/android-app.md), so that step is not here yet.
+
+const _spr = Cubic(.2, 1, .3, 1); // the web app's --spr
+const _glide = Cubic(.32, .72, 0, 1); // the moon moving between its places
+const _navy = Color(0xFF0E1430);
+
+/// The answers so far (the web app's `ob`). Nothing is kept until Open Lightly.
+class SetupAnswers {
+  String fasted = 'first';
+  List<String> why = [];
+  String? whyLast;
+  List<String> safe = [];
+  String? plan;
+  bool planAuto = false;
+  String start = '20:00';
+  int age = 30;
+  double kg = 70;
+  String unit = 'kg';
+  double? goal;
+  bool skip = false, bodyDone = false, filled = false;
+  int? customH;
+  bool geoBusy = false;
+  String geoWhy = '';
+
+  bool has(String k) => why.contains(k);
+  bool get risky => safe.isNotEmpty && !safe.contains('none');
+  bool get before => fasted == 'before';
+
+  /// welcome, why, sky, plan, safety, then the starting point only for "Lose weight" (never in Care mode), then You're set
+  List<String> flow() => ['welcome', 'why', 'sky', 'plan', 'safety', if (has('lose') && !risky && !skip) 'body', 'summary'];
+
+  /// setup has no fasts yet: 23 h for people who have fasted before, 16 h for first-timers, 13 h in Care mode
+  int cMax() => customMax(Profile(fastedBefore: before, safety: risky), const []);
+  int ch(int storeH) => math.min(customH ?? storeH, cMax());
+}
+
+class SetupScreen extends StatefulWidget {
+  final Store store;
+
+  /// after Open Lightly, once the sun has landed on Today
+  final VoidCallback onGone;
+  const SetupScreen({super.key, required this.store, required this.onGone});
+  @override
+  State<SetupScreen> createState() => SetupState();
+}
+
+class _Moon extends ChangeNotifier {
+  void ping() => notifyListeners();
+}
+
+class SetupState extends State<SetupScreen> with TickerProviderStateMixin {
+  final ob = SetupAnswers();
+  Store get s => widget.store;
+  int step = 0;
+
+  // ---------- moving between steps: forward pushes from the right, back reverses the same path ----------
+  int? other; // the step under the moving one during a move
+  int dir = 1;
+  late final AnimationController nav = AnimationController(vsync: this, duration: const Duration(milliseconds: 550));
+  bool swiping = false;
+  double _sx0 = 0, _sv = 0, _slx = 0;
+  Duration _slt = Duration.zero;
+  int arrival = 0; // a new arrival plays the step's entrance once
+  final _arrivalOf = <String, int>{'welcome': 0};
+  bool stagger = true;
+  final _pageKeys = <String, GlobalKey>{};
+  final _slotKeys = <String, GlobalKey>{};
+  GlobalKey pageKey(String k) => _pageKeys[k] ??= GlobalKey(debugLabel: 'page-$k');
+  GlobalKey slotKey(String k) => _slotKeys[k] ??= GlobalKey(debugLabel: 'slot-$k');
+  String? openPk; // the wheel that is open (one at a time)
+  int roll = 0; // the big number rolls when this changes
+  Timer? _geoSlow;
+  int _geoTok = 0;
+
+  // ---------- the one moon ----------
+  final _moon = _Moon();
+  late final Ticker _ticker = createTicker(_onTick);
+  late final AnimationController mv = AnimationController(vsync: this, duration: const Duration(milliseconds: 950));
+  Rect? _from, _to;
+  String kind = 'wel'; // wel, head, fin
+  double p = 0, moonV = 1;
+  int boost = 0;
+  bool _drag = false, _full = false;
+  double _pull = 0, _dx0 = 0;
+  ({double from, double to, double t0})? _tw;
+  ({double t0, double p0, bool sun, bool turned})? _fin;
+  double _t = 0, _last = 0;
+  // You're set: the sky arrives (dawn by day, the night sky after dark)
+  String finSky = '';
+  bool finSun = false, skyOn = false, nightInk = false;
+  bool leaving = false;
+  double fade = 1;
+
+  bool get reduce => MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+  List<String> get flow => ob.flow();
+  String get key => flow[step];
+
+  @override
+  void initState() {
+    super.initState();
+    final loc = WidgetsBinding.instance.platformDispatcher.locale;
+    ob.unit = (s.lang ?? loc.languageCode) == 'zh' ? 'jin' : (loc.languageCode == 'en' && loc.countryCode == 'US' ? 'lb' : 'kg');
+    nav.addStatusListener((st) {
+      // only the end of a move counts: forward(from: 0) passes through dismissed, and a swipe that springs back cleans up itself
+      if (st == AnimationStatus.completed) {
+        if (dir < 0 && st == AnimationStatus.completed) {
+          // the step behind is now the one showing
+          setState(() {
+            step = other ?? step;
+            other = null;
+          });
+          return;
+        }
+        if (mounted) setState(() => other = null);
+      }
+    });
+    _ticker.start();
+    _moveMoon(now: true);
+  }
+
+  @override
+  void dispose() {
+    _ticker.dispose();
+    nav.dispose();
+    mv.dispose();
+    _moon.dispose();
+    _geoSlow?.cancel();
+    super.dispose();
+  }
+
+  // ---------- steps ----------
+  void next() {
+    if (ob.geoBusy) {
+      _geoTok++; // moving on while the location is still coming: keep the time zone
+      ob.geoBusy = false;
+      _geoSlow?.cancel();
+    }
+    if (step >= flow.length - 1 || nav.isAnimating) return;
+    setState(() {
+      other = step;
+      step++;
+      dir = 1;
+      openPk = null;
+      _arrivalOf[flow[step]] = ++arrival;
+      stagger = true;
+    });
+    nav.forward(from: 0);
+    _arrived();
+  }
+
+  void back({bool swiped = false}) {
+    if (step < 1) return;
+    if (swiped) Haptics.play('light');
+    setState(() {
+      other = step - 1;
+      dir = -1;
+      openPk = null;
+      if (!swiped) {
+        _arrivalOf[flow[step - 1]] = ++arrival;
+        stagger = true;
+      } else {
+        stagger = false;
+      }
+    });
+    if (swiped) {
+      nav.animateTo(1, curve: _spr, duration: const Duration(milliseconds: 350));
+    } else {
+      nav.forward(from: 0);
+    }
+    // the moon goes to where the step behind keeps it
+    _arrived(target: step - 1);
+  }
+
+  void _arrived({int? target}) {
+    final k = flow[target ?? step];
+    _moveMoon(target: target);
+    if (k == 'plan') {
+      Future.delayed(const Duration(milliseconds: 380), () {
+        if (mounted && key == 'plan') setState(() => roll++);
+      });
+    }
+  }
+
+  /// Something changed on this step: draw it again in place (no entrance, no slide).
+  void refresh(VoidCallback f) {
+    setState(() {
+      f();
+      stagger = false;
+    });
+  }
+
+  // swipe right to go back, like an iPhone navigation stack (never forward: that is only ever the buttons)
+  void swipeStart(DragStartDetails d) {
+    if (step < 1 || nav.isAnimating || leaving) return;
+    swiping = true;
+    _sx0 = d.globalPosition.dx;
+    _slx = _sx0;
+    _sv = 0;
+    _slt = d.sourceTimeStamp ?? Duration.zero;
+    setState(() {
+      other = step - 1;
+      dir = -1;
+      stagger = false;
+    });
+    nav.value = 0;
+  }
+
+  void swipeMove(DragUpdateDetails d) {
+    if (!swiping) return;
+    final w = context.size?.width ?? 1, dx = math.max(0.0, d.globalPosition.dx - _sx0);
+    final ts = d.sourceTimeStamp ?? _slt, dt = (ts - _slt).inMicroseconds / 1000;
+    if (dt > 0) _sv = .6 * _sv + .4 * ((d.globalPosition.dx - _slx) / dt);
+    _slx = d.globalPosition.dx;
+    _slt = ts;
+    if (!reduce) nav.value = (dx / w).clamp(0.0, 1.0);
+  }
+
+  void swipeEnd(DragEndDetails d) {
+    if (!swiping) return;
+    swiping = false;
+    final w = context.size?.width ?? 1, dx = math.max(0.0, _slx - _sx0);
+    final go = dx > w * .33 || (_sv > .45 && dx > w * .08) || (reduce && dx > w * .2);
+    if (go) {
+      back(swiped: true);
+    } else {
+      // let go: spring back, the step behind tucks away
+      nav.animateBack(0, curve: _spr, duration: const Duration(milliseconds: 350)).then((_) {
+        if (mounted && !nav.isAnimating && nav.value == 0) setState(() => other = null);
+      });
+    }
+  }
+
+  // ---------- the moon: where it goes, and what it does there ----------
+  /// where the moon is drawn now (its 236 box, scaled), for the alignment test
+  Rect get moonRect => _now();
+
+  Rect _now() {
+    final f = _from, t = _to;
+    if (f == null || t == null) return t ?? Rect.zero;
+    return Rect.lerp(f, t, _glide.transform(mv.value))!;
+  }
+
+  void _moveMoon({bool now = false, int? target}) {
+    SchedulerBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || leaving) return;
+      final i = target ?? step, k = flow[i];
+      final nk = k == 'welcome' ? 'wel' : (k == 'summary' ? 'fin' : 'head');
+      final slot = _slotKeys[k]?.currentContext?.findRenderObject() as RenderBox?;
+      final page = _pageKeys[k]?.currentContext?.findRenderObject() as RenderBox?;
+      if (slot == null || page == null || !slot.attached || !page.attached) return;
+      final r = slot.localToGlobal(Offset.zero, ancestor: page) & slot.size;
+      final jump = _to == null || now || reduce;
+      _from = jump ? r : _now();
+      _to = r;
+      if (jump) {
+        mv.value = 1;
+      } else {
+        mv.forward(from: 0);
+      }
+      kind = nk;
+      _fin = null;
+      if (nk != 'fin') {
+        moonV = 1;
+        if (finSky.isNotEmpty) setState(() => finSky = '');
+      }
+      if (nk == 'head') _tweenTo(i / (flow.length - 1), now: now);
+      if (nk == 'fin') _startFin();
+      _moon.ping();
+    });
+  }
+
+  void _tweenTo(double to, {bool now = false}) {
+    if (reduce || now) {
+      p = to;
+      _tw = null;
+      return;
+    }
+    _tw = (from: p, to: to, t0: _t);
+  }
+
+  /// what the sky is doing where you are right now: the sun by day, the moon by night
+  ({bool sun, String sky}) _skyNow() {
+    final now = DateTime.now().millisecondsSinceEpoch, pi = placeInfo(s.place, now), hp = placeHour(pi, now), sun = sunTimes(pi, now);
+    final k = skyAt(hp, sun).id, day = moonAmt(hp, sun) < .5;
+    return (sun: day, sky: day ? (['dawn', 'morning', 'day', 'sunset'].contains(k) ? k : 'day') : 'night');
+  }
+
+  void _startFin() {
+    final nw = _skyNow();
+    setState(() {
+      finSky = nw.sky;
+      finSun = nw.sun;
+      skyOn = false;
+      nightInk = false;
+    });
+    if (reduce) {
+      p = 1;
+      moonV = nw.sun ? 0 : 1;
+      _tw = null;
+      _reveal(true);
+      return;
+    }
+    _tw = null;
+    _fin = (t0: _t, p0: p, sun: nw.sun, turned: false);
+  }
+
+  void _reveal(bool now) {
+    setState(() => skyOn = true);
+    if (finSun) return;
+    if (now) {
+      setState(() => nightInk = true);
+    } else {
+      Future.delayed(const Duration(milliseconds: 950), () {
+        if (mounted && skyOn) setState(() => nightInk = true); // the words turn white about as the page darkens
+      });
+    }
+  }
+
+  void _onTick(Duration e) {
+    final t = e.inMicroseconds / 1e6, dt = math.min(t - _last, .05);
+    _last = t;
+    _t = t;
+    var changed = false;
+    if (kind == 'wel') {
+      // rests dark, follows a drag, pulses when full
+      final target = _drag ? (_pull * 1.6).clamp(0.0, 1.0) : 0.0;
+      final np = p + (target - p) * (1 - math.exp(-dt * (_drag ? 18 : 5)));
+      if ((np - p).abs() > 1e-4) {
+        p = np;
+        changed = true;
+      }
+      final full = p > .93;
+      if (full && !_full) {
+        boost++;
+        Haptics.play('success');
+        if (!ob.filled) setState(() => ob.filled = true);
+      }
+      _full = full;
+    }
+    final tw = _tw;
+    if (tw != null) {
+      final k = math.min((t - tw.t0) / .8, 1.0), ez = 1 - math.pow(1 - k, 3);
+      p = tw.from + (tw.to - tw.from) * ez;
+      if (k >= 1) _tw = null;
+      changed = true;
+    }
+    final f = _fin;
+    if (f != null) {
+      changed = true;
+      final el = (t - f.t0) * 1000;
+      const go = 200.0, fill = 1200.0, turn = 900.0, rev = fill * .78;
+      if (el >= go) {
+        final e2 = el - go;
+        p = f.p0 + (1 - f.p0) * (1 - math.pow(1 - math.min(e2 / fill, 1), 3));
+        if (e2 > rev) {
+          if (!f.turned) {
+            _fin = (t0: f.t0, p0: f.p0, sun: f.sun, turned: true);
+            Haptics.play('success');
+            boost++;
+            _reveal(false);
+          }
+          if (!f.sun) {
+            if (e2 > rev + turn) {
+              p = 1;
+              _fin = null;
+            }
+          } else {
+            final v = math.min((e2 - rev) / turn, 1.0), ez = v * v * (3 - 2 * v);
+            moonV = 1 - ez;
+            if (v >= 1) {
+              moonV = 0;
+              _fin = null;
+            }
+          }
+        }
+      }
+    }
+    if (changed || mv.isAnimating) _moon.ping();
+  }
+
+  // ---------- the location ----------
+  void useLocation() {
+    if (ob.geoBusy) return;
+    final tok = ++_geoTok;
+    var done = false;
+    refresh(() {
+      ob.geoBusy = true;
+      ob.geoWhy = '';
+    });
+    // a fix can take several seconds (the permission prompt, then the radio): after 12 s say so and offer the cities;
+    // if the fix still comes later (and no city was picked meanwhile) it is used quietly
+    _geoSlow?.cancel();
+    _geoSlow = Timer(const Duration(seconds: 12), () {
+      if (done || tok != _geoTok || !mounted) return;
+      done = true;
+      refresh(() {
+        ob.geoBusy = false;
+        ob.geoWhy = 'slow';
+      });
+    });
+    Locate.once().then((fix) {
+      if (!mounted || tok != _geoTok) return;
+      _geoSlow?.cancel();
+      if (fix.ok) {
+        s.setPlace(Place('here', lat: fix.lat, lon: fix.lon, zone: deviceZone()));
+        if (done && key != 'sky') return;
+        done = true;
+        refresh(() {
+          ob.geoBusy = false;
+          ob.geoWhy = '';
+        });
+        return;
+      }
+      if (done) return;
+      done = true;
+      refresh(() {
+        ob.geoBusy = false;
+        ob.geoWhy = fix.why;
+      });
+    });
+  }
+
+  void pickCity() {
+    _geoTok++;
+    showSheet(context, (c) => _CitySheet(store: s)).then((_) {
+      if (mounted) refresh(() {});
+    });
+  }
+
+  // ---------- Open Lightly ----------
+  void finish() {
+    if (leaving) return;
+    final risky = ob.risky, ch = ob.ch(s.customH);
+    Map<String, dynamic>? body;
+    if (!risky && ob.has('lose') && ob.bodyDone && !ob.skip && weightFit(age: ob.age, kg: ob.kg)) {
+      final g = goalVal();
+      body = {'age': ob.age, 'kg': (ob.kg * 10).round() / 10, 'unit': ob.unit, 'at': DateTime.now().millisecondsSinceEpoch, if (g != null) 'goal': (ob.goal! * 10).round() / 10};
+    }
+    final from = _now();
+    s.finishSetup(why: ob.why, fastedBefore: ob.before, safe: ob.safe, plan: ob.plan, customH: ch, start: ob.start, body: body);
+    setState(() => leaving = true);
+    // the sun flies into the disc on Today, then this layer fades and Today's own disc takes over
+    SchedulerBinding.instance.addPostFrameCallback((_) {
+      final me = context.findRenderObject() as RenderBox?;
+      final disc = TodayScreen.orbSpot.currentContext?.findRenderObject() as RenderBox?;
+      if (me == null || disc == null || reduce || !disc.attached) return widget.onGone();
+      final r = disc.localToGlobal(Offset.zero, ancestor: me) & disc.size;
+      _from = from;
+      _to = r;
+      kind = 'fly';
+      mv.duration = const Duration(milliseconds: 850);
+      mv.forward(from: 0);
+      Future.delayed(const Duration(milliseconds: 600), () {
+        if (mounted) setState(() => fade = 0);
+      });
+      Future.delayed(const Duration(milliseconds: 1000), () {
+        if (mounted) widget.onGone();
+      });
+    });
+  }
+
+  /// the optional goal weight, in the unit shown: only below today's weight and at most about a fifth below it
+  int? goalVal() {
+    final g = ob.goal;
+    if (g == null) return null;
+    final v = kgTo(g, ob.unit).round(), cur = kgTo(ob.kg, ob.unit).round();
+    return v < cur && v >= (cur * .8).ceil() ? v : null;
+  }
+
+  // ---------- drawing ----------
+  @override
+  Widget build(BuildContext context) {
+    final w = MediaQuery.sizeOf(context).width;
+    final pages = <Widget>[];
+    if (!leaving) {
+      final t = nav.isAnimating || other != null ? nav.value : 1.0;
+      Widget at(int i, double x, double op, bool shadow) => Positioned.fill(
+            key: ValueKey('at-${flow[math.min(i, flow.length - 1)]}'),
+            child: Transform.translate(
+              offset: Offset(x, 0),
+              child: Opacity(
+                opacity: op,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(boxShadow: shadow && !reduce ? const [BoxShadow(color: Color(0x14000000), blurRadius: 28, offset: Offset(-10, 0))] : null),
+                  child: RepaintBoundary(key: pageKey(flow[math.min(i, flow.length - 1)]), child: stepView(math.min(i, flow.length - 1))),
+                ),
+              ),
+            ),
+          );
+      final o = other;
+      if (o == null) {
+        pages.add(at(step, 0, 1, false));
+      } else if (dir > 0) {
+        final k = _spr.transform(t);
+        if (reduce) {
+          pages.add(at(step, 0, 1, false));
+        } else {
+          pages.add(at(o, -.3 * w * k, 1 - .28 * k, false));
+          pages.add(at(step, (1 - k) * w, 1, true));
+        }
+      } else {
+        final k = swiping ? t : _spr.transform(t);
+        if (reduce) {
+          pages.add(at(t > .5 ? o : step, 0, 1, false));
+        } else {
+          pages.add(at(o, -.3 * w * (1 - k), .72 + .28 * k, false));
+          pages.add(at(step, k * w, 1, true));
+        }
+      }
+    }
+    return PopScope(
+      canPop: step == 0,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) back();
+      },
+      child: AnimatedBuilder(
+        animation: nav,
+        builder: (context, _) => Stack(children: [
+          ...pages,
+          _moonLayer(),
+        ]),
+      ),
+    );
+  }
+
+  Widget _moonLayer() => AnimatedBuilder(
+        animation: Listenable.merge([mv, _moon]),
+        builder: (context, _) {
+          final r = _now();
+          if (_to == null) return const SizedBox.shrink();
+          final sc = r.width / 236, touch = kind == 'wel' && !leaving;
+          final bgOn = kind == 'head' || (kind == 'fin' && !skyOn);
+          final orb = Orb(
+            size: 236,
+            direct: true,
+            p: p,
+            wane: false,
+            moon: moonV,
+            night: true,
+            full: false,
+            boost: boost,
+            label: L(context, 'The moon. Drag it to change the phase.', '月亮。拖动可以改变月相。'),
+          );
+          return Positioned(
+            left: r.left,
+            top: r.top,
+            width: 236,
+            height: 236,
+            child: IgnorePointer(
+              ignoring: !touch,
+              child: AnimatedOpacity(
+                opacity: fade,
+                duration: const Duration(milliseconds: 350),
+                child: Transform.scale(
+                  scale: sc,
+                  alignment: Alignment.topLeft,
+                  child: Listener(
+                    onPointerDown: (e) {
+                      if (!touch) return;
+                      _drag = true;
+                      _dx0 = e.position.dx;
+                    },
+                    onPointerMove: (e) {
+                      if (_drag && !reduce) _pull = (e.position.dx - _dx0) / (236 * sc);
+                    },
+                    onPointerUp: (_) => _drag = false,
+                    onPointerCancel: (_) => _drag = false,
+                    child: Stack(children: [
+                      // the moon keeps its own small night in the header and on You're set until the sky arrives
+                      Positioned.fill(
+                        child: AnimatedPadding(
+                          duration: const Duration(milliseconds: 950),
+                          curve: _glide,
+                          padding: EdgeInsets.all(kind == 'fin' ? 236 * .13 : 0),
+                          child: AnimatedOpacity(
+                            opacity: bgOn ? 1 : 0,
+                            duration: const Duration(milliseconds: 500),
+                            child: const DecoratedBox(decoration: BoxDecoration(color: _navy, shape: BoxShape.circle)),
+                          ),
+                        ),
+                      ),
+                      orb,
+                    ]),
+                  ),
+                ),
+              ),
+            ),
+          );
+        },
+      );
+}

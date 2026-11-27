@@ -33,6 +33,8 @@ class SkyNow {
 /// Today, built to match the web app's Today screen (js/app.js updateToday) before the creative team's design arrives:
 /// the real sky, the moon and sun, the timer in every state, the arc, the start and finish times, the streak and the button.
 class TodayScreen extends StatefulWidget {
+  /// where Today's moon or sun sits, so setup's sun can fly into it on Open Lightly
+  static final orbSpot = GlobalKey(debugLabel: 'orbSpot');
   final Store store;
   const TodayScreen({super.key, required this.store});
   @override
@@ -396,7 +398,7 @@ class TodayState extends State<TodayScreen> with SingleTickerProviderStateMixin 
                       const Spacer(flex: 4),
                       Padding(
                         padding: const EdgeInsets.only(top: 6),
-                        child: Orb(key: const ValueKey('orb'), size: discSize, p: tgtP, wane: mode == 'eat', moon: sk.moon, night: night, full: mode == 'fast' && el >= goal, boost: _boost, label: orbLabel),
+                        child: KeyedSubtree(key: TodayScreen.orbSpot, child: Orb(key: const ValueKey('orb'), size: discSize, p: tgtP, wane: mode == 'eat', moon: sk.moon, night: night, full: mode == 'fast' && el >= goal, boost: _boost, label: orbLabel)),
                       ),
                       const Spacer(flex: 2),
                       _read(c, k, alt, bigText, bigSec, set, greet, bigSize, tip, showNow && tip.quiet, el, cur),

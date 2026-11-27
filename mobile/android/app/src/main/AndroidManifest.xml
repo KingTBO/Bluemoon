@@ -1,6 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- Vibration for taps, the wheels and a reached goal; it keeps working in silent mode (docs/haptics.md) -->
     <uses-permission android:name="android.permission.VIBRATE"/>
+    <!-- Setup's "Use my location": a rough, city-level fix for the sunrise and sunset; it stays on the phone -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
     <application
         android:label="@string/app_name"
         android:allowBackup="false"

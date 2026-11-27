@@ -133,6 +133,20 @@ void main() {
     }
   });
 
+  test('city search and time zone names (${(g['search'] as List).length} searches)', () {
+    for (final c in g['search'] as List) {
+      final got = [
+        for (final h in searchCities(c['q'] as String, c['lang'] == 'zh')) {'id': h.id, 'name': h.name, 'sub': h.sub, 'place': h.place.toJson()},
+      ];
+      same(got, c['out'], 'searchCities "${c['q']}" ${c['lang']}');
+    }
+    deviceZoneName = 'Europe/Oslo';
+    for (final z in g['zones'] as List) {
+      expect(zoneName(z['z'] as String, false), z['en'], reason: 'zoneName ${z['z']} en');
+      expect(zoneName(z['z'] as String, true), z['zh'], reason: 'zoneName ${z['z']} zh');
+    }
+  });
+
   test('body stages and the disc fill', () {
     for (final b in g['bodies'] as List) {
       final e = (b['e'] as num).toDouble(), gh = (b['g'] as num).toDouble();

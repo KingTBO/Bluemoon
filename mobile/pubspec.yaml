@@ -15,6 +15,9 @@ dependencies:
   cupertino_icons: 1.0.9
   # the clock of a city in another time zone (its sunrise and sunset), like the web app's Intl time zones
   timezone: 0.11.2
+  # setup's "Use my location": one rough fix for the sunrise and sunset (city level, rounded like the web app), never kept
+  # anywhere but the phone. Android uses its own location service, so it also works on phones without Google's (mainland China)
+  geolocator: 14.1.2
 
 dev_dependencies:
   flutter_test:

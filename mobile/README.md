@@ -11,12 +11,12 @@ See [docs/android-app.md](../docs/android-app.md) for the plan, the order of wor
 - `lib/native/haptics.dart` + `android/.../Haptics.kt` (Android) and `ios/Runner/AppDelegate.swift` (iPhone, system haptics) vibration that keeps working in silent mode, like the keyboard (docs/haptics.md). The same Swift class answers the phone's time zone for `lib/native/device.dart`.
 - `lib/core/sun.dart` sunrise and sunset, the sky by hour, the moon amount and "Your body now", also checked against the web app (`sun`, `spots` and `bodies` in the goldens). `lib/core/places.g.dart` the cities and time zone lists, written by `tool/gen_places.js` from `js/core.js` (CI checks it is current).
 - `shaders/orb.frag` the moon and sun, a port of the web app's shader in `js/sphere.js`. `assets/moon_*.png` the moon's surface, baked once by the web shader with `node tool/bake_moon.js` (needs Playwright). `lib/ui/orb.dart` draws it, with a flat fallback.
-- `lib/state/store.dart` what the app keeps on the phone, in the same shape as the web app's. `lib/screens/` the app frame (tab bar), Today and its sheets, built like the web app until the creative team's design arrives; Days and Friends are placeholders and Me holds the Phone check page for now.
+- `lib/state/store.dart` what the app keeps on the phone, in the same shape as the web app's. `lib/screens/` the app frame (tab bar), Setup (`setup.dart` and `setup_steps.dart`), Today and its sheets, built like the web app until the creative team's design arrives; Days and Friends are placeholders and Me holds the Phone check page for now.
 - `design/brand.json` app name (English, 中文), package id, icon, launch colour. `design/tokens.json` colours, spacing, radii (same format as the Figma handoff tokens).
 
 ## Alignment audit (every screen, before every test build)
 
-Tengbo's rule (2026-11-27): each screen is audited before it ships. `test/alignment_test.dart` checks the 16 pt side margins, centring and the tab bar on 360, 412 and 430 pt wide phones, in English and 中文; add each new screen's blocks to it (give them a `ValueKey`). Then look at the screens side by side with the web app at phone size, with the design skills (apple-design, impeccable-evaluate, impeccable-polish).
+Tengbo's rule (2026-11-27): each screen is audited before it ships. `test/alignment_test.dart` (Today) and `test/setup_test.dart` (every setup step) check the 16 pt side margins, centring and the tab bar on 360, 412 and 430 pt wide phones, in English and 中文; add each new screen's blocks to it (give them a `ValueKey`). Then look at the screens side by side with the web app at phone size, with the design skills (apple-design, impeccable-evaluate, impeccable-polish).
 
 ## Change the name, icon or colours
 

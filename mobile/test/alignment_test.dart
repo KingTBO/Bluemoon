@@ -27,6 +27,7 @@ String seeded(String lang) {
 
   return jsonEncode({
     'v': 1,
+    'onboarded': true,
     'lang': lang,
     'profile': {'fastedBefore': true, 'safety': false},
     'planId': '16',

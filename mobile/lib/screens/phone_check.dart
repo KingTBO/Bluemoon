@@ -94,6 +94,13 @@ class PhoneCheck extends StatelessWidget {
                             : null,
                       ),
                     ),
+                    // setup again, to try it on the phone: the answers are asked again, the fasts stay
+                    CupertinoListTile(
+                      key: const ValueKey('redoSetup'),
+                      title: Text(L(context, 'Run setup again', '重新设置')),
+                      trailing: const CupertinoListTileChevron(),
+                      onTap: store.redoSetup,
+                    ),
                   ],
                 ),
               ],

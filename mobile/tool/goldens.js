@@ -110,6 +110,12 @@ for (let i = 0; i < 400; i++) {
 const spots = ['Europe/Oslo', 'Asia/Calcutta', 'America/Argentina/Buenos_Aires', 'Africa/Asmera', 'Nowhere/City', '', 'UTC', 'Pacific/Auckland', 'Asia/Shanghai', 'America/Indianapolis'].map(z => ({ z, out: C.zoneSpot(z) }));
 const bodies = [];
 for (let i = 0; i < 80; i++) { const e = rnd() * 40 - 2, g = pick([13, 16, 18, 20, 23, 24, 36, 10.5]); bodies.push({ e, g, stage: C.bodyStage(e), shown: C.bodyShown(e, g), fill: C.discFill(e, g) }); }
-const out = { tz: process.env.TZ, from: 'js/core.js', dates, plans, cases, sun, spots, bodies };
+// the city search ("Pick your city", "Another city") and the time zone's name, in both languages
+const search = [];
+for (const q of ['os', 'Oslo', 'norway', '挪威', '成都', 'sao', 'São', 'bogota', 'new', 'san fr', 'mecca', 'xi', 'london', 'zz', '', ' be ', 'Zürich', 'mun', 'ber', 'hong', '香', 'kat', 'Ho Chi'])
+  for (const lang of ['en', 'zh']) search.push({ q, lang, out: C.searchCities(q, lang) });
+const zoneNames = ['Europe/Oslo', 'Asia/Shanghai', 'America/Argentina/Buenos_Aires', 'Asia/Kathmandu', 'America/Lima', 'Asia/Calcutta', 'Pacific/Chatham', 'Etc/UTC', 'Nowhere/Here']
+  .map(z => ({ z, en: C.zoneName(z, 'en'), zh: C.zoneName(z, 'zh') }));
+const out = { tz: process.env.TZ, from: 'js/core.js', dates, plans, cases, sun, spots, bodies, search, zones: zoneNames };
 fs.writeFileSync(path.join(__dirname, '..', 'test', 'goldens', 'core.json'), JSON.stringify(out));
 console.log('wrote test/goldens/core.json:', dates.length, 'dates,', plans.length, 'plans,', cases.length, 'situations,', sun.length, 'skies');

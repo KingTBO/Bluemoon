@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -44,6 +45,11 @@ class Store extends ChangeNotifier {
   bool haptics = true;
   bool showElapsed = false; // the big number shows time left; a tap swaps to time elapsed
   String? usualStart; // 'HH:MM' from setup
+  bool onboarded = false; // setup is done (the web app's S.onboarded); until then the app opens on setup
+  List<String> why = []; // setup's "What brings you to fasting?": ramadan, lose, snack, balance
+  bool ramOn = false; // Ramadan mode, only for people who chose it in setup (Me can turn it on later)
+  List<String> careKeys = []; // the health answers behind Care mode: preg, diab, ed
+  Map<String, dynamic>? body; // optional age and weight for the monthly check-in: {age, kg, unit, at, goal?}
 
   Plan get plan => planById(planId, customH);
   int? get curStart => cur?.start;
@@ -75,6 +81,11 @@ class Store extends ChangeNotifier {
         lang ??= p['lang'] as String?; // test builds before v0.129.0 kept it in prefs
         showElapsed = p['showElapsed'] == true;
         usualStart = p['usualStart'] as String?;
+        onboarded = j['onboarded'] == true;
+        why = [for (final w in (j['why'] as List? ?? const [])) w as String];
+        ramOn = j['ramOn'] == true;
+        careKeys = [for (final k in ((j['profile'] as Map?)?['care'] as List? ?? const [])) k as String];
+        body = (j['body'] as Map?)?.cast<String, dynamic>();
       } catch (_) {
         // a damaged save: start fresh rather than crash
       }
@@ -91,7 +102,11 @@ class Store extends ChangeNotifier {
       jsonEncode({
         'v': 1,
         'lang': lang,
-        'profile': {'fastedBefore': profile.fastedBefore, 'safety': profile.safety},
+        'onboarded': onboarded,
+        'profile': {'fastedBefore': profile.fastedBefore, 'safety': profile.safety, 'care': careKeys},
+        'why': why,
+        'ramOn': ramOn,
+        'body': body,
         'planId': planId,
         'customH': customH,
         'place': place.toJson(),
@@ -254,6 +269,45 @@ class Store extends ChangeNotifier {
 
   void setLang(String? l) {
     lang = l;
+    save();
+  }
+
+  void setPlace(Place p) {
+    place = p;
+    save();
+  }
+
+  /// Setup's Open Lightly (the web app's obFinish): keeps the answers and opens Today.
+  void finishSetup({
+    required List<String> why,
+    required bool fastedBefore,
+    required List<String> safe,
+    required String? plan,
+    required int customH,
+    required String? start,
+    Map<String, dynamic>? body,
+  }) {
+    final keys = safe.where((x) => x != 'none').toList(), risky = keys.isNotEmpty;
+    this.why = [...why];
+    ramOn = why.contains('ramadan');
+    careKeys = keys;
+    profile = Profile(fastedBefore: fastedBefore, safety: risky);
+    if (risky) this.customH = math.min(this.customH, 16);
+    // Care mode lowers the plan to 13:11, but a Custom plan stays (capped at 16 h): never push past the person's own choice
+    planId = risky && plan != 'custom' ? '13' : (plan ?? (fastedBefore ? '16' : '13'));
+    if (start != null) usualStart = start;
+    if (planId == 'custom') this.customH = risky ? math.min(customH, 16) : customH;
+    this.body = risky ? null : body;
+    onboarded = true;
+    final now = DateTime.now().millisecondsSinceEpoch;
+    startedAt ??= now;
+    flex = Flex(bank: flex.bank, mon: flex.mon ?? mondayOf(startedAt!), used: flex.used);
+    save();
+  }
+
+  /// For testers: open setup again (the answers are asked again; fasts stay).
+  void redoSetup() {
+    onboarded = false;
     save();
   }
 
