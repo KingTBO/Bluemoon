@@ -87,6 +87,7 @@ class _HomeState extends State<Home> {
                 bottom: 12 + mq.padding.bottom,
                 height: 64,
                 child: Glass(
+                  key: const ValueKey('tabBar'),
                   color: bar.glass,
                   blur: 24,
                   saturate: 1.8,
@@ -103,10 +104,14 @@ class _HomeState extends State<Home> {
                         top: 6,
                         width: w,
                         height: 52,
-                        child: AnimatedContainer(duration: const Duration(milliseconds: 300), decoration: BoxDecoration(color: bar.fill, borderRadius: BorderRadius.circular(999))),
+                        child: AnimatedContainer(key: const ValueKey('tabPill'), duration: const Duration(milliseconds: 300), decoration: BoxDecoration(color: bar.fill, borderRadius: BorderRadius.circular(999))),
                       ),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 6),
+                      // the tabs sit exactly on the pill's track: 6 in from every edge and 52 tall, so icon and label are centred in the pill
+                      Positioned(
+                        left: 6,
+                        right: 6,
+                        top: 6,
+                        height: 52,
                         child: Row(children: [
                           for (var i = 0; i < tabs.length; i++)
                             Expanded(
@@ -124,7 +129,7 @@ class _HomeState extends State<Home> {
                                   },
                                   child: SizedBox(
                                     height: 52,
-                                    child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                                    child: Column(key: ValueKey('tab$i'), mainAxisAlignment: MainAxisAlignment.center, children: [
                                       LineIcon(tabs[i].icon, size: 24, stroke: tab == i ? 2.1 : 1.7, color: tab == i ? bar.sel : bar.ink2),
                                       const SizedBox(height: 1),
                                       Text(tabs[i].label, style: TextStyle(fontSize: zh ? 12 : 11, fontWeight: FontWeight.w500, height: 1.1, letterSpacing: .1, color: tab == i ? bar.sel : bar.ink2)),

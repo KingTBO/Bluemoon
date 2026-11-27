@@ -129,8 +129,10 @@ class Glass extends StatelessWidget {
   final double saturate; // the web's backdrop-filter saturate(): 1.8 on the tab bar and the end button, 1.4 on the streak card
   const Glass({super.key, required this.child, required this.color, required this.radius, this.blur = 20, this.shadow, this.edge, this.saturate = 1});
 
-  static ui.ImageFilter _filter(double blur, double s) {
-    final b = ui.ImageFilter.blur(sigmaX: blur / 2, sigmaY: blur / 2);
+  /// A bounded blur: it only reads what is under the glass, like CSS backdrop-filter, so a bright neighbour
+  /// (the yellow Start button above the tab bar) can't bleed in as a coloured band along the edge.
+  static ImageFilterConfig _filter(double blur, double s) {
+    final b = ImageFilterConfig.blur(sigmaX: blur / 2, sigmaY: blur / 2, bounded: true);
     if (s == 1) return b;
     final m = <double>[
       .213 + .787 * s, .715 - .715 * s, .072 - .072 * s, 0, 0,
@@ -138,15 +140,16 @@ class Glass extends StatelessWidget {
       .213 - .213 * s, .715 - .715 * s, .072 + .928 * s, 0, 0,
       0, 0, 0, 1, 0,
     ];
-    return ui.ImageFilter.compose(outer: ui.ColorFilter.matrix(m), inner: b);
+    return ImageFilterConfig.compose(outer: ImageFilterConfig(ui.ColorFilter.matrix(m)), inner: b);
   }
+
   @override
   Widget build(BuildContext context) => DecoratedBox(
         decoration: BoxDecoration(borderRadius: radius, boxShadow: shadow),
         child: ClipRRect(
           borderRadius: radius,
           child: BackdropFilter(
-            filter: _filter(blur, saturate),
+            filterConfig: _filter(blur, saturate),
             child: DecoratedBox(
               decoration: BoxDecoration(
                 color: color,

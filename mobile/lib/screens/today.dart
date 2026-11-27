@@ -396,7 +396,7 @@ class TodayState extends State<TodayScreen> with SingleTickerProviderStateMixin 
                       const Spacer(flex: 4),
                       Padding(
                         padding: const EdgeInsets.only(top: 6),
-                        child: Orb(size: discSize, p: tgtP, wane: mode == 'eat', moon: sk.moon, night: night, full: mode == 'fast' && el >= goal, boost: _boost, label: orbLabel),
+                        child: Orb(key: const ValueKey('orb'), size: discSize, p: tgtP, wane: mode == 'eat', moon: sk.moon, night: night, full: mode == 'fast' && el >= goal, boost: _boost, label: orbLabel),
                       ),
                       const Spacer(flex: 2),
                       _read(c, k, alt, bigText, bigSec, set, greet, bigSize, tip, showNow && tip.quiet, el, cur),
@@ -446,6 +446,7 @@ class TodayState extends State<TodayScreen> with SingleTickerProviderStateMixin 
               child: GestureDetector(
                 onTap: () => skySheet(context, s),
                 child: Glass(
+                  key: const ValueKey('navSky'),
                   color: c.glass,
                   radius: BorderRadius.circular(999),
                   child: Container(
@@ -456,9 +457,15 @@ class TodayState extends State<TodayScreen> with SingleTickerProviderStateMixin 
                       children: [
                         SkyGlyph(moon: moonNow, rim: c.rim, glow: true),
                         const SizedBox(width: 8),
-                        Text(
-                          skyName,
-                          style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: c.ink, height: 1.2),
+                        // the stage name never takes the room the times need (a second Flexible would split the space in half)
+                        ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 120),
+                          child: Text(
+                            skyName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: c.ink, height: 1.2),
+                          ),
                         ),
                         const SizedBox(width: 8),
                         Container(
@@ -495,6 +502,7 @@ class TodayState extends State<TodayScreen> with SingleTickerProviderStateMixin 
                 planSheet(context, s, this);
               },
               child: Glass(
+                key: const ValueKey('navPlan'),
                 color: c.glass,
                 radius: BorderRadius.circular(999),
                 child: Container(
@@ -587,6 +595,7 @@ class TodayState extends State<TodayScreen> with SingleTickerProviderStateMixin 
         label: _spoken(bigSec),
         excludeSemantics: true,
         child: FittedBox(
+          key: const ValueKey('digits'),
           fit: BoxFit.scaleDown,
           child: Row(
             mainAxisSize: MainAxisSize.min,
@@ -607,6 +616,8 @@ class TodayState extends State<TodayScreen> with SingleTickerProviderStateMixin 
                         ),
                       )
                     : Text(ch, style: digits),
+              // the negative tracking also follows the last digit; give it back so the digits are centred on their ink
+              SizedBox(width: -digits.letterSpacing!),
             ],
           ),
         ),
@@ -633,7 +644,7 @@ class TodayState extends State<TodayScreen> with SingleTickerProviderStateMixin 
               alignment: WrapAlignment.center,
               spacing: 6,
               children: [
-                Text(k, style: kStyle),
+                Text(k, key: const ValueKey('readK'), style: kStyle),
                 if (alt.isNotEmpty)
                   Text(
                     '·  $alt',
@@ -660,6 +671,7 @@ class TodayState extends State<TodayScreen> with SingleTickerProviderStateMixin 
                     duration: const Duration(milliseconds: 700),
                     child: Text(
                       tip.txt,
+                      key: const ValueKey('tip'),
                       textAlign: TextAlign.center,
                       style: TextStyle(fontSize: 15, height: 1.4, color: c.ink2, letterSpacing: -.2),
                     ),
@@ -705,21 +717,27 @@ class TodayState extends State<TodayScreen> with SingleTickerProviderStateMixin 
   Widget _track(SkyTheme c, int n, double tt, bool lineOn, double? evtT, String evtLabel, String capA, String capB, bool gA, bool gB, String tmA, String tmB, bool edA, String mode, bool hide) {
     final cap = TextStyle(fontSize: _zh ? 12 : 11, fontWeight: FontWeight.w600, height: 1.2, letterSpacing: _zh ? .24 : .77, color: c.ink2);
     final tm = TextStyle(fontSize: 18, fontWeight: FontWeight.w600, height: 1.2, letterSpacing: -.18, color: c.ink, fontFeatures: const [FontFeature.tabularFigures()]);
+    // Both ends sit exactly on the 16 pt margin, like the button and the cards. Letter spacing also lands after the
+    // last letter, so the right-hand texts are nudged by that much to end on the margin too.
     Widget end(String capT, bool g, String time, bool right, {bool edit = false}) => Padding(
-      padding: const EdgeInsets.fromLTRB(2, 4, 2, 0),
+      key: ValueKey(right ? 'trackEnd' : 'trackStart'),
+      padding: const EdgeInsets.only(top: 4),
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 44),
         child: Column(
           crossAxisAlignment: right ? CrossAxisAlignment.end : CrossAxisAlignment.start,
           children: [
-            Text(_zh ? capT : capT.toUpperCase(), style: cap),
+            Transform.translate(
+              offset: Offset(right ? cap.letterSpacing! : 0, 0),
+              child: Text(_zh ? capT : capT.toUpperCase(), style: cap),
+            ),
             const SizedBox(height: 3),
             Row(
               mainAxisSize: MainAxisSize.min,
               children: [
                 SkyGlyph(moon: g, rim: c.rim, size: 14),
                 const SizedBox(width: 7),
-                Text(time, style: tm),
+                Transform.translate(offset: Offset(right && !edit ? tm.letterSpacing! : 0, 0), child: Text(time, style: tm)),
                 if (edit) ...[const SizedBox(width: 7), LineIcon(LineIcon.edit, size: 14, stroke: 1.8, color: c.ink2)],
               ],
             ),
@@ -778,6 +796,7 @@ class TodayState extends State<TodayScreen> with SingleTickerProviderStateMixin 
       child: GestureDetector(
         onTap: offOn || cm ? null : () => cheatSheet(context, s, this),
         child: Glass(
+          key: const ValueKey('streak'),
           color: c.glass,
           radius: BorderRadius.circular(14),
           saturate: 1.4,
@@ -814,6 +833,7 @@ class TodayState extends State<TodayScreen> with SingleTickerProviderStateMixin 
         scale: _holding ? .97 : 1,
         duration: const Duration(milliseconds: 100),
         child: Glass(
+          key: const ValueKey('act'),
           color: bg,
           blur: ending ? 24 : 0,
           saturate: ending ? 1.8 : 1,

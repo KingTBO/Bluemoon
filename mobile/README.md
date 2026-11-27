@@ -14,6 +14,10 @@ See [docs/android-app.md](../docs/android-app.md) for the plan, the order of wor
 - `lib/state/store.dart` what the app keeps on the phone, in the same shape as the web app's. `lib/screens/` the app frame (tab bar), Today and its sheets, built like the web app until the creative team's design arrives; Days and Friends are placeholders and Me holds the Phone check page for now.
 - `design/brand.json` app name (English, 中文), package id, icon, launch colour. `design/tokens.json` colours, spacing, radii (same format as the Figma handoff tokens).
 
+## Alignment audit (every screen, before every test build)
+
+Tengbo's rule (2026-11-27): each screen is audited before it ships. `test/alignment_test.dart` checks the 16 pt side margins, centring and the tab bar on 360, 412 and 430 pt wide phones, in English and 中文; add each new screen's blocks to it (give them a `ValueKey`). Then look at the screens side by side with the web app at phone size, with the design skills (apple-design, impeccable-evaluate, impeccable-polish).
+
 ## Change the name, icon or colours
 
 1. Edit `design/brand.json` and/or `design/tokens.json`, or replace `design/icon.png` (1024 px square is best; keep the subject in the middle two thirds, Android trims the edge).
