@@ -28,11 +28,12 @@ List<Color> _skyGrad(String k, bool dark) => switch ((k, dark)) {
       _ => const [_navy, _navy],
     };
 
-Widget _grad(List<Color> c) => DecoratedBox(
+// its own layer, so fading one sky over another only blends two cached pictures
+Widget _grad(List<Color> c) => RepaintBoundary(child: DecoratedBox(
       decoration: BoxDecoration(
         gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: c, stops: c.length == 3 ? const [0, .55, 1] : null),
       ),
-    );
+    ));
 
 const _mo = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -602,7 +603,7 @@ extension _Steps on SetupState {
             ),
           ),
           const Spacer(flex: 6),
-          Center(child: SizedBox(key: const ValueKey('skyHero'), width: W, height: hh, child: CustomPaint(painter: _ArcPainter(t: t, ink: ink)))),
+          Center(child: SizedBox(key: const ValueKey('skyHero'), width: W, height: hh, child: RepaintBoundary(child: CustomPaint(painter: _ArcPainter(t: t, ink: ink))))),
           Padding(
             padding: short ? const EdgeInsets.fromLTRB(2, 10, 2, 4) : const EdgeInsets.fromLTRB(2, 16, 2, 8),
             child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
@@ -785,7 +786,8 @@ class _InState extends State<_In> with SingleTickerProviderStateMixin {
           final v = _spr.transform(c.value);
           return Opacity(opacity: c.value.clamp(0.0, 1.0), child: Transform.translate(offset: Offset(0, 14 * (1 - v)), child: child));
         },
-        child: widget.child,
+        // drawn once and then only moved and faded while it comes in
+        child: RepaintBoundary(child: widget.child),
       );
 }
 

@@ -145,6 +145,35 @@ void main() {
     expect(setup(t).flow[setup(t).step], 'sky');
   });
 
+  testWidgets('a move between steps glides on every frame, both ways', (t) async {
+    await fresh(t);
+    Future<List<double>> track(Finder f) async {
+      final xs = <double>[];
+      for (var i = 0; i < 12; i++) {
+        await t.pump(const Duration(milliseconds: 50));
+        xs.add(t.getTopLeft(f).dx);
+      }
+      return xs;
+    }
+
+    await t.tap(cta('Get started').last);
+    final inX = await track(find.byKey(const ValueKey('why-lose')));
+    expect(inX.toSet().length, greaterThanOrEqualTo(6), reason: 'the step slides in, not jumps: $inX');
+    for (var i = 1; i < inX.length; i++) {
+      expect(inX[i], lessThanOrEqualTo(inX[i - 1] + tol), reason: 'only ever moves left: $inX');
+    }
+    near(inX.last, 16, 'why lands on the margin');
+    await step(t);
+    await t.tap(find.byKey(const ValueKey('why-lose')));
+    await step(t, 600);
+    await tapCta(t, 'Continue');
+    await t.tap(find.byKey(const ValueKey('obBack')));
+    final backX = await track(find.byKey(const ValueKey('why-lose')));
+    expect(backX.toSet().length, greaterThanOrEqualTo(6), reason: 'back slides too: $backX');
+    near(backX.last, 16, 'why back on the margin');
+    await step(t);
+  });
+
   testWidgets('a health answer turns on Care mode: 13:11, no weight questions', (t) async {
     final s = await fresh(t);
     await tapCta(t, 'Get started');

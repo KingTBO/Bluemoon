@@ -83,6 +83,7 @@ class SetupState extends State<SetupScreen> with TickerProviderStateMixin {
   int dir = 1;
   late final AnimationController nav = AnimationController(vsync: this, duration: const Duration(milliseconds: 550));
   bool swiping = false;
+  bool _rawNav = false; // a swipe drives the move itself (and lets go with its own spring), so no curve on top
   double _sx0 = 0, _sv = 0, _slx = 0;
   Duration _slt = Duration.zero;
   int arrival = 0; // a new arrival plays the step's entrance once
@@ -187,6 +188,7 @@ class SetupState extends State<SetupScreen> with TickerProviderStateMixin {
         stagger = false;
       }
     });
+    _rawNav = swiped;
     if (swiped) {
       nav.animateTo(1, curve: _spr, duration: const Duration(milliseconds: 350));
     } else {
@@ -218,6 +220,7 @@ class SetupState extends State<SetupScreen> with TickerProviderStateMixin {
   void swipeStart(DragStartDetails d) {
     if (step < 1 || nav.isAnimating || leaving) return;
     swiping = true;
+    _rawNav = true;
     _sx0 = d.globalPosition.dx;
     _slx = _sx0;
     _sv = 0;
@@ -496,43 +499,26 @@ class SetupState extends State<SetupScreen> with TickerProviderStateMixin {
   @override
   Widget build(BuildContext context) {
     final w = MediaQuery.sizeOf(context).width;
-    final pages = <Widget>[];
-    if (!leaving) {
-      final t = nav.isAnimating || other != null ? nav.value : 1.0;
-      Widget at(int i, double x, double op, bool shadow) => Positioned.fill(
-            key: ValueKey('at-${flow[math.min(i, flow.length - 1)]}'),
-            child: Transform.translate(
-              offset: Offset(x, 0),
-              child: Opacity(
-                opacity: op,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(boxShadow: shadow && !reduce ? const [BoxShadow(color: Color(0x14000000), blurRadius: 28, offset: Offset(-10, 0))] : null),
-                  child: RepaintBoundary(key: pageKey(flow[math.min(i, flow.length - 1)]), child: stepView(math.min(i, flow.length - 1))),
-                ),
-              ),
-            ),
-          );
-      final o = other;
-      if (o == null) {
-        pages.add(at(step, 0, 1, false));
-      } else if (dir > 0) {
-        final k = _spr.transform(t);
-        if (reduce) {
-          pages.add(at(step, 0, 1, false));
-        } else {
-          pages.add(at(o, -.3 * w * k, 1 - .28 * k, false));
-          pages.add(at(step, (1 - k) * w, 1, true));
-        }
-      } else {
-        final k = swiping ? t : _spr.transform(t);
-        if (reduce) {
-          pages.add(at(t > .5 ? o : step, 0, 1, false));
-        } else {
-          pages.add(at(o, -.3 * w * (1 - k), .72 + .28 * k, false));
-          pages.add(at(step, k * w, 1, true));
-        }
-      }
+    // The steps are built once per change; only where they sit moves with each frame (the builder below), so a move
+    // between steps glides at the screen's frame rate. Each page, its shadow included, is its own layer that is only
+    // slid and faded, never repainted, while it moves.
+    Widget page(int i, bool shadow) {
+      final k = flow[math.min(i, flow.length - 1)];
+      return RepaintBoundary(
+        child: DecoratedBox(
+          decoration: BoxDecoration(boxShadow: shadow && !reduce ? const [BoxShadow(color: Color(0x14000000), blurRadius: 28, offset: Offset(-10, 0))] : null),
+          child: RepaintBoundary(key: pageKey(k), child: stepView(math.min(i, flow.length - 1))),
+        ),
+      );
     }
+
+    final o = leaving ? null : other;
+    final cur = leaving ? null : page(step, o != null), under = o == null ? null : page(o, false);
+    String kOf(int i) => flow[math.min(i, flow.length - 1)];
+    Widget at(Widget pg, int i, double x, double op) => Positioned.fill(
+          key: ValueKey('at-${kOf(i)}'),
+          child: Transform.translate(offset: Offset(x, 0), child: Opacity(opacity: op, child: pg)),
+        );
     return PopScope(
       canPop: step == 0,
       onPopInvokedWithResult: (didPop, _) {
@@ -540,10 +526,32 @@ class SetupState extends State<SetupScreen> with TickerProviderStateMixin {
       },
       child: AnimatedBuilder(
         animation: nav,
-        builder: (context, _) => Stack(children: [
-          ...pages,
-          _moonLayer(),
-        ]),
+        builder: (context, _) {
+          final pages = <Widget>[];
+          if (cur != null) {
+            final t = nav.isAnimating || o != null ? nav.value : 1.0;
+            if (o == null || under == null) {
+              pages.add(at(cur, step, 0, 1));
+            } else if (dir > 0) {
+              final k = _spr.transform(t);
+              if (reduce) {
+                pages.add(at(cur, step, 0, 1));
+              } else {
+                pages.add(at(under, o, -.3 * w * k, 1 - .28 * k));
+                pages.add(at(cur, step, (1 - k) * w, 1));
+              }
+            } else {
+              final k = _rawNav ? t : _spr.transform(t);
+              if (reduce) {
+                pages.add(t > .5 ? at(under, o, 0, 1) : at(cur, step, 0, 1));
+              } else {
+                pages.add(at(under, o, -.3 * w * (1 - k), .72 + .28 * k));
+                pages.add(at(cur, step, k * w, 1));
+              }
+            }
+          }
+          return Stack(children: [...pages, _moonLayer()]);
+        },
       ),
     );
   }
