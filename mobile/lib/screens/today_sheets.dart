@@ -472,16 +472,18 @@ class _NowSheetState extends State<_NowSheet> {
 }
 
 // ---------- cheat days and breaks ----------
-void cheatSheet(BuildContext context, Store s, TodayState today) {
+/// [day] is the day to use it for (Days: today, or yesterday before noon); Today uses today.
+void cheatSheet(BuildContext context, Store s, [TodayState? today, String? day]) {
   final now = _now();
   if (s.offNow(now) != null || s.care) return;
   s.flexTick(now);
-  showSheet(context, (c) => _CheatSheet(s: s));
+  showSheet(context, (c) => _CheatSheet(s: s, day: day));
 }
 
 class _CheatSheet extends StatefulWidget {
   final Store s;
-  const _CheatSheet({required this.s});
+  final String? day;
+  const _CheatSheet({required this.s, this.day});
   @override
   State<_CheatSheet> createState() => _CheatSheetState();
 }
@@ -500,7 +502,7 @@ class _CheatSheetState extends State<_CheatSheet> with SingleTickerProviderState
 
   String _block(int now) {
     final s = widget.s, cur = s.cur;
-    return flexBlock(dayKey(now), flex: s.flex, fasts: s.fasts, off: s.off, cur: cur == null ? null : Fast(start: cur.start, goalH: cur.goalH), now: now);
+    return flexBlock(widget.day ?? dayKey(now), flex: s.flex, fasts: s.fasts, off: s.off, cur: cur == null ? null : Fast(start: cur.start, goalH: cur.goalH), now: now);
   }
 
   void _use() {
@@ -508,13 +510,13 @@ class _CheatSheetState extends State<_CheatSheet> with SingleTickerProviderState
     Haptics.play('medium');
     Navigator.of(context).pop();
     if (_block(now).isNotEmpty) return Toast.show(context, zh ? '这天不能使用弹性日。' : 'A cheat day can’t be used for that day.');
-    s.useCheat(dayKey(now));
+    s.useCheat(widget.day ?? dayKey(now));
     Toast.show(context, zh ? '已使用弹性日，连续记录保持。' : 'Cheat day used. Your streak holds.');
   }
 
   @override
   Widget build(BuildContext context) {
-    final zh = Lang.of(context), pal = Palette.of(context), s = widget.s, now = _now(), k = dayKey(now);
+    final zh = Lang.of(context), pal = Palette.of(context), s = widget.s, now = _now(), k = widget.day ?? dayKey(now);
     String l(String en, String z) => zh ? z : en;
     final used = s.flex.used.contains(k), blk = _block(now), b = s.flex.bank ?? 0;
     final why = switch (blk) {
@@ -547,7 +549,7 @@ class _CheatSheetState extends State<_CheatSheet> with SingleTickerProviderState
       ]),
       Note(why.isNotEmpty ? why : l('A new one arrives every Monday. You can keep two.', '每周一补充一个，最多存两个。')),
       if (used)
-        Btn(l('Take today’s cheat day back', '收回今天的弹性日'), sec: true, onTap: () {
+        Btn(k == dayKey(now) ? l('Take today’s cheat day back', '收回今天的弹性日') : l('Take this cheat day back', '收回这天的弹性日'), sec: true, onTap: () {
           s.undoCheat(k);
           Navigator.of(context).pop();
         })
@@ -688,40 +690,144 @@ void startEdit(BuildContext context, Store s, TodayState today) {
   });
 }
 
-/// Edit a saved fast's times (from the end summary, or the start time while eating). The full version comes with Days.
-void editFastSheet(BuildContext context, Store s, Fast f) {
-  var a = f.start, b = f.end ?? _now();
-  showSheet(context, (c) {
-    final zh = Lang.of(c), now = _now(), pal = Palette.of(c);
+/// Edit fast or Add a fast (the web app's fastSheet): start, end, the total, the goal, How did it feel, and Delete.
+/// [addKey] is the day to add a fast to; [onSaved] gets the day the saved fast ended on (Days opens it).
+void editFastSheet(BuildContext context, Store s, Fast f) => fastSheet(context, s, f);
+
+void fastSheet(BuildContext context, Store s, Fast? f, {String? addKey, ValueChanged<String>? onSaved}) {
+  showSheet(context, (c) => _FastSheet(s: s, f: f, addKey: addKey, onSaved: onSaved));
+}
+
+class _FastSheet extends StatefulWidget {
+  final Store s;
+  final Fast? f;
+  final String? addKey;
+  final ValueChanged<String>? onSaved;
+  const _FastSheet({required this.s, this.f, this.addKey, this.onSaved});
+  @override
+  State<_FastSheet> createState() => _FastSheetState();
+}
+
+class _FastSheetState extends State<_FastSheet> {
+  late int a, b, goal;
+  String? feel;
+  bool _goalOpen = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final f = widget.f, now = _now();
+    if (f == null) {
+      // a new fast on the chosen day: it ends at noon that day (or now, today), and lasts the plan's hours
+      final k = widget.addKey ?? dayKey(now);
+      var end = k == dayKey(now) ? now : keyToMs(k) + 12 * H;
+      if (end > now) end = now;
+      a = end - widget.s.plan.fast * H;
+      b = end;
+      goal = widget.s.plan.fast;
+    } else {
+      a = f.start;
+      b = f.end ?? now;
+      goal = f.goalH.round();
+      feel = feelOf(f);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final zh = Lang.of(context), now = _now(), pal = Palette.of(context), f = widget.f, s = widget.s;
     String l(String en, String z) => zh ? z : en;
-    return StatefulBuilder(
-      builder: (c, set) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        SheetHead(l('Edit fast', '编辑断食'), lede: l('Fix a start or end time, or add one you forgot to log.', '修改开始或结束时间，或补上忘记记录的一次。')),
-        Group(children: [
-          TimeField(label: l('Started', '开始'), value: a, min: now - 400 * D, max: now, onChanged: (x) => set(() => a = x)),
-          TimeField(label: l('Ended', '结束'), value: b, min: now - 400 * D, max: now, onChanged: (x) => set(() => b = x)),
-          ValueRow(l('Total', '总时长'), value: b > a ? durTxt((b - a) / H, zh) : '–'),
+    final isNew = f == null, ram = f?.plan == 'ramadan';
+    const fk = ['easy', 'ok', 'hard'];
+    final fl = [l('Easy', '轻松'), l('Okay', '还行'), l('Hard', '有点难')];
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      SheetHead(isNew ? l('Add a fast', '补记断食') : l('Edit fast', '编辑断食'), lede: l('Fix a start or end time, or add one you forgot to log.', '修改开始或结束时间，或补上忘记记录的一次。')),
+      Group(children: [
+        TimeField(key: const ValueKey('fsS'), label: l('Started', '开始'), value: a, min: now - 400 * D, max: now, onChanged: (x) => setState(() => a = x)),
+        TimeField(key: const ValueKey('fsE'), label: l('Ended', '结束'), value: b, min: now - 400 * D, max: now, onChanged: (x) => setState(() => b = x)),
+        ValueRow(l('Total', '总时长'),
+            key: const ValueKey('fsT'),
+            trailing: Text(b > a ? durTxt((b - a) / H, zh) : '–', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: pal.label, fontFeatures: const [FontFeature.tabularFigures()]))),
+        Column(children: [
+          ValueRow(
+            l('Fasting goal (hours)', '断食目标（小时）'),
+            key: const ValueKey('fsG'),
+            onTap: () => setState(() => _goalOpen = !_goalOpen),
+            trailing: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              decoration: BoxDecoration(color: pal.fill, borderRadius: BorderRadius.circular(8)),
+              child: Text('$goal', style: TextStyle(fontSize: 17, color: _goalOpen ? pal.link : pal.label, fontFeatures: const [FontFeature.tabularFigures()])),
+            ),
+          ),
+          if (_goalOpen)
+            SizedBox(
+              height: 150,
+              child: Stack(children: [
+                CupertinoPicker(
+                  itemExtent: 34,
+                  scrollController: FixedExtentScrollController(initialItem: goal - 1),
+                  onSelectedItemChanged: (i) {
+                    Haptics.play('select');
+                    setState(() => goal = i + 1);
+                  },
+                  children: [for (var h = 1; h <= 36; h++) Center(child: Text('$h', style: TextStyle(fontSize: 20, color: pal.label)))],
+                ),
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  top: 0,
+                  bottom: 0,
+                  child: IgnorePointer(
+                    child: Row(children: [
+                      const Expanded(child: SizedBox()),
+                      const SizedBox(width: 44),
+                      Expanded(child: Text(l('hours', '小时'), style: TextStyle(fontSize: 20, color: pal.label))),
+                    ]),
+                  ),
+                ),
+              ]),
+            ),
         ]),
-        Btn(l('Save', '保存'), onTap: () {
-          final err = s.editFast(f.id ?? '', a, b, _now());
-          if (err == 'order') return Toast.show(c, l('The end has to be after the start.', '结束时间要晚于开始时间。'));
-          if (err == 'long') return Toast.show(c, l('That’s more than 72 hours.', '这超过了 72 小时。'));
-          if (err == 'clash') return Toast.show(c, l('That overlaps another fast.', '和另一次断食时间重叠了。'));
-          Navigator.of(c).pop();
-        }),
-        Group(margin: const EdgeInsets.fromLTRB(16, 6, 16, 16), children: [
+      ]),
+      if (!ram)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Padding(padding: const EdgeInsets.only(left: 2, bottom: 6), child: Text(l('How did it feel?', '感觉怎么样？'), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: pal.label2))),
+            Seg(
+              key: const ValueKey('fsFeel'),
+              labels: fl,
+              selected: feel == null ? null : fk.indexOf(feel!),
+              onTap: (i) {
+                Haptics.play('select');
+                setState(() => feel = feel == fk[i] ? null : fk[i]);
+              },
+            ),
+          ]),
+        ),
+      if (!isNew)
+        Group(children: [
           Pressable(
+            key: const ValueKey('fsDel'),
             onTap: () {
-              s.fasts = s.fasts.where((x) => x.id != f.id).toList();
-              s.save();
-              Navigator.of(c).pop();
+              s.deleteFast(f.id ?? '');
+              Navigator.of(context).pop();
             },
             child: Padding(padding: const EdgeInsets.all(14), child: Text(l('Delete this fast', '删除这次断食'), style: TextStyle(fontSize: 17, color: pal.red))),
           ),
         ]),
-      ]),
-    );
-  });
+      Btn(l('Save', '保存'), key: const ValueKey('fsSave'), onTap: () {
+        final err = s.saveFast(f?.id, a, b, goal, feel, _now(), keepFeel: ram);
+        if (err == 'order') return Toast.show(context, l('The end has to be after the start.', '结束时间必须晚于开始时间。'));
+        if (err == 'long') return Toast.show(context, l('Fasts longer than 72 hours aren’t supported.', '不支持超过 72 小时的断食。'));
+        if (err == 'goal') return Toast.show(context, l('Goal must be between 1 and 36 hours.', '目标需在 1 到 36 小时之间。'));
+        if (err == 'clash') return Toast.show(context, l('That overlaps another fast.', '和另一次断食时间重叠了。'));
+        Navigator.of(context).pop();
+        widget.onSaved?.call(dayKey(math.min(b, _now())));
+        Toast.show(context, l('Saved.', '已保存。'));
+      }),
+    ]);
+  }
 }
 
 // ---------- the end of a fast ----------

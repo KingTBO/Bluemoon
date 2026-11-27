@@ -239,6 +239,33 @@ class Store extends ChangeNotifier {
     return null;
   }
 
+  /// Save a fast from Days' Edit fast or Add a fast (the web app's fastSave). [id] null adds a new one.
+  /// Returns an error key ('order', 'long', 'goal', 'clash') or null when saved.
+  String? saveFast(String? id, int s, int e, int goal, String? feel, int now, {bool keepFeel = false}) {
+    s = math.min(s, now);
+    e = math.min(e, now); // the wheels never offer a later time; a save tapped mid-glide keeps now
+    if (e <= s) return 'order';
+    if (e - s > 72 * H) return 'long';
+    if (goal < 1 || goal > 36) return 'goal';
+    if (fasts.any((f) => f.id != id && f.ended && s < f.end! && e > f.start)) return 'clash';
+    if (cur != null && e > cur!.start) return 'clash';
+    if (id != null) {
+      fasts = [
+        for (final f in fasts)
+          f.id == id ? Fast(id: f.id, start: s, end: e, goalH: goal.toDouble(), plan: f.plan, feel: keepFeel ? f.feel : feel) : f,
+      ];
+    } else {
+      fasts = [...fasts, Fast(id: 'f$now', start: s, end: e, goalH: goal.toDouble(), plan: goal >= 24 ? '$goal' : (goal == 16 ? '16' : 'custom'), feel: feel)];
+    }
+    save();
+    return null;
+  }
+
+  void deleteFast(String id) {
+    fasts = fasts.where((f) => f.id != id).toList();
+    save();
+  }
+
   void setFeel(String id, String? feel) {
     fasts = [for (final f in fasts) f.id == id ? Fast(id: f.id, start: f.start, end: f.end, goalH: f.goalH, plan: f.plan, feel: feel) : f];
     save();

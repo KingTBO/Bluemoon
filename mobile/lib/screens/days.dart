@@ -1,0 +1,1241 @@
+import 'dart:math' as math;
+
+import 'package:flutter/cupertino.dart';
+
+import '../core/core.dart';
+import '../native/haptics.dart';
+import '../state/store.dart';
+import '../ui/fmt.dart';
+import '../ui/icons.dart';
+import '../ui/l10n.dart';
+import '../ui/roll.dart';
+import '../ui/sheet.dart';
+import '../ui/theme.dart';
+import 'today_sheets.dart';
+
+// Days, built like the web app's renderDays (js/app.js): the total fasted with this month's moon, then the calendar
+// (a month at a time, swiped or stepped, with the tapped day's fasts inside the card), the legend, and Average fast.
+// Left for later, with the work they belong to: last month's recap (the 1st to the 7th), the import hint, and the Moons of Ramadan mode.
+
+int _now() => DateTime.now().millisecondsSinceEpoch;
+const _spr = Cubic(.2, 1, .3, 1); // the web app's --spr
+const _page = Cubic(.22, 1, .36, 1); // the month pager's curve
+const _discU = Color(0xFFDDDDE2), _discUDark = Color(0xFF85858B); // --disc-u: the unlit part of a day's disc
+const _barEdge = Color(0xFFC99F00); // --bar-edge (light only)
+const _night = Color(0xFF0E1430);
+
+const _moEn = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const _moShortEn = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const _moZh = ['一月', '二月', '三月', '四月', '五月', '六月', '七月', '八月', '九月', '十月', '十一月', '十二月'];
+const _wdLongEn = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+const _wdLongZh = ['星期一', '星期二', '星期三', '星期四', '星期五', '星期六', '星期日'];
+
+/// "November 2026" / "2026年11月"
+String monthName(int y, int m, bool zh) => zh ? '$y年${m + 1}月' : '${_moEn[m]} $y';
+
+/// "Friday, November 27" / "11月27日星期五"
+String dayLong(String k, bool zh) {
+  final d = keyToDate(k);
+  return zh ? '${d.month}月${d.day}日${_wdLongZh[d.weekday - 1]}' : '${_wdLongEn[d.weekday - 1]}, ${_moEn[d.month - 1]} ${d.day}';
+}
+
+/// "Nov 17" / "11月17日"
+String _mdShort(String k, bool zh) {
+  final d = keyToDate(k);
+  return zh ? '${d.month}月${d.day}日' : '${_moShortEn[d.month - 1]} ${d.day}';
+}
+
+/// Hours as the web app's numTxt: one decimal under 100 (16.5), none from 100 (1,234), with a thousands comma.
+String numTxt(double h) {
+  final r = h >= 100;
+  if (r || h == 0) {
+    final s = h.round().toString();
+    final b = StringBuffer();
+    for (var i = 0; i < s.length; i++) {
+      if (i > 0 && (s.length - i) % 3 == 0) b.write(',');
+      b.write(s[i]);
+    }
+    return b.toString();
+  }
+  final t = h.toStringAsFixed(1);
+  return t.endsWith('.0') && h == h.roundToDouble() ? t : t;
+}
+
+/// How far a day's longest fast got toward its goal: an early day's disc is filled that far (the web app's dayPart).
+double dayPart(List<Fast>? list) {
+  var p = 0.0;
+  for (final f in list ?? const <Fast>[]) {
+    p = math.max(p, hours(f) / (f.goalH == 0 ? 16 : f.goalH));
+  }
+  return p.clamp(.08, .92);
+}
+
+class DaysScreen extends StatefulWidget {
+  final Store store;
+  final bool visible;
+  final VoidCallback onGoToday;
+  const DaysScreen({super.key, required this.store, required this.visible, required this.onGoToday});
+  @override
+  State<DaysScreen> createState() => DaysState();
+}
+
+class DaysState extends State<DaysScreen> with TickerProviderStateMixin {
+  Store get s => widget.store;
+  late int calY, calM; // the month shown (m is 0-based, as in the web app)
+  String? selDay;
+  int _ddIn = 0; // the day's detail eases in when a day is tapped
+  String avgMode = 'weeks';
+  int? avgSel;
+  int play = 0; // the total rolls and the moon fills each time Days opens
+  final _scroll = ScrollController();
+  final _ddKey = GlobalKey();
+
+  // the month pager: the new grid slides in beside the old one, and the card eases to the new height
+  late final AnimationController pager = AnimationController(vsync: this, duration: const Duration(milliseconds: 520));
+  int? _oldIdx;
+  int _dir = 1;
+  double _from = 0; // where the old grid was when it let go (a swipe hands over its distance)
+  double _dx = 0; // the finger's pull on the grid
+  bool _drag = false;
+  double _vx = 0;
+  late final AnimationController _back = AnimationController(vsync: this, duration: const Duration(milliseconds: 520));
+  double _backFrom = 0;
+  late final AnimationController barsC = AnimationController(vsync: this, duration: const Duration(milliseconds: 600), value: 1);
+
+  @override
+  void initState() {
+    super.initState();
+    final d = DateTime.now();
+    calY = d.year;
+    calM = d.month - 1;
+    s.addListener(_changed);
+    pager.addStatusListener((st) {
+      if (st == AnimationStatus.completed && mounted) setState(() => _oldIdx = null);
+    });
+    if (widget.visible) _opened();
+  }
+
+  @override
+  void didUpdateWidget(DaysScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.visible && !oldWidget.visible) _opened();
+  }
+
+  void _opened() {
+    final d = DateTime.now();
+    setState(() {
+      play++;
+      avgSel = null;
+      selDay = null;
+      calY = d.year;
+      calM = d.month - 1;
+      _oldIdx = null;
+    });
+    if (!_reduce) barsC.forward(from: 0);
+  }
+
+  bool get _reduce => MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+
+  void _changed() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    s.removeListener(_changed);
+    pager.dispose();
+    _back.dispose();
+    barsC.dispose();
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  // ---------- months ----------
+  /// The first month with a fast, and this month, as y*12+m.
+  (int, int) monthRange() {
+    final n = DateTime.now();
+    var first = n.millisecondsSinceEpoch;
+    for (final f in s.fasts) {
+      first = math.min(first, f.start);
+    }
+    final d = DateTime.fromMillisecondsSinceEpoch(first);
+    return (d.year * 12 + d.month - 1, n.year * 12 + n.month - 1);
+  }
+
+  void calGo(int y, int m, int dir, [double x0 = 0]) {
+    final idx = calY * 12 + calM;
+    if (idx == y * 12 + m) return;
+    setState(() {
+      if (selDay != null && !selDay!.startsWith('$y-${(m + 1).toString().padLeft(2, '0')}')) selDay = null; // leaving its month closes the open day
+      _oldIdx = dir == 0 || _reduce ? null : idx;
+      _dir = dir;
+      _from = x0;
+      calY = y;
+      calM = m;
+      avgSel = null;
+    });
+    if (_oldIdx != null) pager.forward(from: 0);
+  }
+
+  void step(int d) {
+    final i = calY * 12 + calM + d, r = monthRange();
+    if (i < r.$1 || i > r.$2) return;
+    Haptics.play('select');
+    calGo(i ~/ 12, i % 12, d);
+  }
+
+  void _dragStart(DragStartDetails d) {
+    if (pager.isAnimating) pager.value = 1;
+    _back.stop();
+    _drag = true;
+    _dx = 0;
+    _vx = 0;
+  }
+
+  void _dragMove(DragUpdateDetails d) {
+    final r = monthRange(), cur = calY * 12 + calM, mx = _dx + d.delta.dx / (_blocked(r, cur, _dx + d.delta.dx) ? 4 : 1);
+    setState(() => _dx = mx);
+  }
+
+  bool _blocked((int, int) r, int cur, double mx) => (mx > 0 && cur <= r.$1) || (mx < 0 && cur >= r.$2);
+
+  void _dragEnd(DragEndDetails d) {
+    _drag = false;
+    _vx = d.velocity.pixelsPerSecond.dx / 1000;
+    final r = monthRange(), cur = calY * 12 + calM, dir = _dx > 0 ? -1 : 1, tgt = cur + dir;
+    final go = (_dx.abs() > 60 || _vx.abs() > .45) && tgt >= r.$1 && tgt <= r.$2;
+    if (go) {
+      Haptics.play('select');
+      final x = _dx;
+      _dx = 0;
+      calGo(tgt ~/ 12, tgt % 12, dir, x);
+    } else {
+      _backFrom = _dx;
+      _dx = 0;
+      if (_reduce) {
+        setState(() {});
+      } else {
+        _back.forward(from: 0);
+      }
+    }
+  }
+
+  // ---------- the day ----------
+  void tapDay(String k) {
+    Haptics.play('select');
+    setState(() {
+      selDay = selDay == k ? null : k;
+      _ddIn++;
+    });
+    if (selDay != null) WidgetsBinding.instance.addPostFrameCallback((_) => _ddShow());
+  }
+
+  /// bring the tapped day's detail above the tab bar, and only as far as needed
+  void _ddShow() {
+    final box = _ddKey.currentContext?.findRenderObject() as RenderBox?;
+    if (box == null || !box.attached || !_scroll.hasClients) return;
+    final mq = MediaQuery.of(context), bottom = box.localToGlobal(Offset(0, box.size.height)).dy;
+    final limit = mq.size.height - (12 + mq.padding.bottom + 64) - 12, over = bottom - limit;
+    if (over > 0) {
+      final to = math.min(_scroll.offset + over, _scroll.position.maxScrollExtent);
+      _reduce ? _scroll.jumpTo(to) : _scroll.animateTo(to, duration: const Duration(milliseconds: 450), curve: _page);
+    }
+  }
+
+  void _saved(String endKey) {
+    final d = keyToDate(endKey);
+    setState(() {
+      selDay = endKey;
+      calY = d.year;
+      calM = d.month - 1;
+      _oldIdx = null;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final zh = Lang.of(context), pal = Palette.of(context), mq = MediaQuery.of(context);
+    String l(String en, String z) => zh ? z : en;
+    final first1 = finished(s.fasts).isEmpty;
+    return ColoredBox(
+      color: pal.bg,
+      child: SingleChildScrollView(
+        key: const ValueKey('daysScroll'),
+        controller: _scroll,
+        physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
+        padding: EdgeInsets.fromLTRB(0, math.max(mq.padding.top + 10, 24), 0, 104 + mq.padding.bottom),
+        child: DefaultTextStyle(
+          style: TextStyle(fontSize: 17, color: pal.label, letterSpacing: -.2),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            if (first1) _firstUse(pal, zh, l) else _totals(pal, zh, l),
+            _calendar(pal, zh, l, first1),
+            if (!first1) ...[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(32, 8, 32, 6),
+                child: Text(l('Average fast', '平均断食时长'), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: pal.label2)),
+              ),
+              _avg(pal, zh, l),
+            ],
+          ]),
+        ),
+      ),
+    );
+  }
+
+  Widget _group(Palette pal, Widget child, {Key? key, EdgeInsets padding = EdgeInsets.zero}) => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        child: Container(
+          key: key,
+          padding: padding,
+          clipBehavior: Clip.antiAlias,
+          decoration: BoxDecoration(color: pal.card, borderRadius: BorderRadius.circular(14)),
+          child: child,
+        ),
+      );
+
+  // ---------- before the first fast: a made-up week, marked Example ----------
+  Widget _firstUse(Palette pal, bool zh, String Function(String, String) l) {
+    final wd = zh ? ['一', '二', '三', '四', '五', '六', '日'] : ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+    const k = ['full', 'full', 'part', 'full', 'full', 'none', 'none'];
+    final du = pal.dark ? _discUDark : _discU;
+    return _group(
+      pal,
+      key: const ValueKey('firstUse'),
+      padding: const EdgeInsets.fromLTRB(16, 18, 16, 16),
+      Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        ExcludeSemantics(
+          child: Container(
+            margin: const EdgeInsets.only(bottom: 16),
+            padding: const EdgeInsets.fromLTRB(10, 14, 10, 12),
+            decoration: BoxDecoration(color: pal.fill, borderRadius: BorderRadius.circular(14)),
+            child: Column(children: [
+              Container(
+                margin: const EdgeInsets.only(bottom: 10),
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                decoration: BoxDecoration(color: pal.card, borderRadius: BorderRadius.circular(999)),
+                child: Text(l('Example', '示例'), style: TextStyle(fontSize: 11, height: 1.2, fontWeight: FontWeight.w600, letterSpacing: .22, color: pal.label2)),
+              ),
+              Opacity(
+                opacity: .75,
+                child: Row(children: [
+                  for (var i = 0; i < 7; i++)
+                    Expanded(
+                      child: Column(children: [
+                        Text(wd[i], style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: pal.label2)),
+                        const SizedBox(height: 6),
+                        SizedBox.square(
+                          dimension: MediaQuery.sizeOf(context).width <= 350 ? 26 : 30,
+                          child: CustomPaint(
+                            painter: DayDisc(
+                              k[i] == 'full' ? 1 : (k[i] == 'part' ? .6 : 0),
+                              tint: pal.tint,
+                              unlit: k[i] == 'none' ? const Color(0x00000000) : du,
+                              ring: k[i] == 'none' ? pal.label3 : null,
+                            ),
+                          ),
+                        ),
+                      ]),
+                    ),
+                ]),
+              ),
+            ]),
+          ),
+        ),
+        Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 232), // 28ch, like the web app
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: 14),
+              child: Balanced(l('Fasts you finish show up here as filled days.', '完成的断食会在这里显示为实心的日子。'),
+                  style: TextStyle(fontSize: 15, height: 1.4, color: pal.label2)),
+            ),
+          ),
+        ),
+        Pressable(
+          key: const ValueKey('goToday'),
+          scale: .97,
+          onTap: widget.onGoToday,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 52),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(color: pal.fill, borderRadius: BorderRadius.circular(999)),
+            child: Text(l('Start a fast', '开始断食'), style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: pal.label)),
+          ),
+        ),
+      ]),
+    );
+  }
+
+  // ---------- Total fasted, this month's moon, and the three numbers ----------
+  Widget _totals(Palette pal, bool zh, String Function(String, String) l) {
+    final now = _now(), t = totals(s.fasts), d = DateTime.now(), since = DateTime.fromMillisecondsSinceEpoch(t.since);
+    final r = monthRecap(s.fasts, d.year, d.month - 1, s.flex.used, offKeys(s.off));
+    final days = (r['days'] as List).cast<String>(), n = days.where((x) => x == 'done' || x == 'early').length;
+    final care = s.care;
+    final careDays = care ? (monthRecap(s.fasts, d.year, d.month - 1)['days'] as List).where((x) => x == 'done' || x == 'early').length : 0;
+    final big = TextStyle(fontSize: 48, height: 1.05, fontWeight: FontWeight.w700, letterSpacing: -.96, color: pal.label, fontFeatures: const [FontFeature.tabularFigures()]);
+    Widget stat(String key, String v, String? unit, String label) => Expanded(
+          child: Padding(
+            key: ValueKey(key),
+            padding: const EdgeInsets.fromLTRB(4, 12, 4, 14),
+            child: Column(children: [
+              Text.rich(
+                TextSpan(text: v, children: [if (unit != null) TextSpan(text: unit, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600))]),
+                maxLines: 1,
+                style: TextStyle(fontSize: 20, height: 1.15, fontWeight: FontWeight.w700, color: pal.label, fontFeatures: const [FontFeature.tabularFigures()]),
+              ),
+              Text(label, textAlign: TextAlign.center, strutStyle: const StrutStyle(fontSize: 17, height: 1.47), style: TextStyle(fontSize: 12, color: pal.label2)), // the web app's line box
+            ]),
+          ),
+        );
+    return _group(
+      pal,
+      key: const ValueKey('daysTotals'),
+      Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 20, 16, 0),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 16),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(l('Total fasted', '累计断食'), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: pal.label2)),
+                  const SizedBox(height: 2),
+                  Semantics(
+                    label: '${numTxt(t.hours)} ${l('hours', '小时')}',
+                    excludeSemantics: true,
+                    child: Wrap(crossAxisAlignment: WrapCrossAlignment.end, children: [
+                      FittedBox(fit: BoxFit.scaleDown, child: Roll(key: const ValueKey('totN'), text: numTxt(t.hours), play: play, style: big)),
+                      Padding(
+                        padding: const EdgeInsets.only(left: 8, bottom: 5),
+                        child: Text(l('hours', '小时'), style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600, color: pal.label2)),
+                      ),
+                    ]),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(zh ? '自 ${monthName(since.year, since.month - 1, true)} 起' : 'Since ${monthName(since.year, since.month - 1, false)}', style: TextStyle(fontSize: 14, color: pal.label2)),
+                ]),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Padding(
+              padding: const EdgeInsets.only(bottom: 16),
+              child: Semantics(
+                label: l('$n of ${days.length} days fasted this month', '本月已断食 $n / ${days.length} 天'),
+                excludeSemantics: true,
+                child: Column(key: const ValueKey('monthMoon'), children: [
+                  _MonthMoon(p: n / days.length, play: play),
+                  const SizedBox(height: 6),
+                  Text(l('$n of ${days.length} days', '$n / ${days.length} 天'), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: pal.label2)),
+                ]),
+              ),
+            ),
+          ]),
+        ),
+        Container(height: .5, color: pal.separator),
+        IntrinsicHeight(
+          child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            stat('stStreak', '${care ? careDays : s.curStreak(now)}', null, care ? l('Days this month', '本月天数') : l('Day streak', '天连续')),
+            Container(width: .5, color: pal.separator),
+            stat('stFasts', '${t.n}', null, zh ? '次断食' : (t.n == 1 ? 'Fast' : 'Fasts')),
+            Container(width: .5, color: pal.separator),
+            stat('stAvg', numTxt(t.avg), l(' h', ' 小时'), l('Average', '平均')),
+          ]),
+        ),
+      ]),
+    );
+  }
+
+  // ---------- the calendar card ----------
+  Widget _calendar(Palette pal, bool zh, String Function(String, String) l, bool first1) {
+    final r = monthRange(), cur = calY * 12 + calM, canPrev = cur > r.$1, canNext = cur < r.$2, many = r.$1 < r.$2;
+    Widget arrow(bool prev, bool on) => Semantics(
+          button: true,
+          enabled: on,
+          label: prev ? l('Previous month', '上个月') : l('Next month', '下个月'),
+          excludeSemantics: true,
+          child: GestureDetector(
+            key: ValueKey(prev ? 'calPrev' : 'calNext'),
+            behavior: HitTestBehavior.opaque,
+            onTap: on ? () => step(prev ? -1 : 1) : null,
+            child: SizedBox.square(
+              dimension: 44,
+              child: Center(
+                child: Opacity(
+                  opacity: on ? 1 : .25,
+                  child: LineIcon(prev ? 'M12.5 1.5 5.5 9l7 7.5' : 'M5.5 1.5 12.5 9l-7 7.5', size: 18, box: 18, stroke: 2, color: pal.link),
+                ),
+              ),
+            ),
+          ),
+        );
+    final title = Text(monthName(calY, calM, zh), key: const ValueKey('calTitle'), style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: pal.label));
+    final head = Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Row(children: [
+        arrow(true, canPrev),
+        Expanded(
+          child: Center(
+            child: many
+                ? Semantics(
+                    button: true,
+                    child: GestureDetector(
+                      key: const ValueKey('calPick'),
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => _pickMonth(zh),
+                      child: Container(
+                        height: 44,
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        child: Row(mainAxisSize: MainAxisSize.min, children: [
+                          Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: title)),
+                          const SizedBox(width: 6),
+                          LineIcon('M1.5 3.75 6 8.25l4.5-4.5', size: 12, box: 12, stroke: 2, color: pal.link),
+                        ]),
+                      ),
+                    ),
+                  )
+                : title,
+          ),
+        ),
+        arrow(false, canNext),
+      ]),
+    );
+    final narrow = MediaQuery.sizeOf(context).width <= 350;
+    return _group(
+      pal,
+      key: const ValueKey('calCard'),
+      Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Opacity(
+          opacity: first1 ? .5 : 1,
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(narrow ? 8 : 16, 14, narrow ? 8 : 16, 12),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [head, _pager(pal, zh, narrow)]),
+          ),
+        ),
+        if (selDay != null) _dayDetail(pal, zh, l),
+        if (!first1) _legend(pal, l),
+      ]),
+    );
+  }
+
+  /// Both grids are drawn once; only where they sit and how strongly they show changes while they move.
+  Widget _pager(Palette pal, bool zh, bool narrow) {
+    final cur = calY * 12 + calM, old = _oldIdx;
+    final now = RepaintBoundary(key: ValueKey('grid-$cur'), child: _grid(cur ~/ 12, cur % 12, pal, zh, narrow));
+    final was = old == null ? null : RepaintBoundary(key: ValueKey('grid-$old'), child: _grid(old ~/ 12, old % 12, pal, zh, narrow));
+    return GestureDetector(
+      key: const ValueKey('calGrid'),
+      onHorizontalDragStart: _dragStart,
+      onHorizontalDragUpdate: _dragMove,
+      onHorizontalDragEnd: _dragEnd,
+      child: ClipRect(
+        child: AnimatedSize(
+          duration: _reduce ? Duration.zero : const Duration(milliseconds: 520),
+          curve: _page,
+          alignment: Alignment.topCenter,
+          child: LayoutBuilder(builder: (context, box) {
+            final w = box.maxWidth;
+            return AnimatedBuilder(
+              animation: Listenable.merge([pager, _back]),
+              builder: (context, _) {
+                if (was == null) {
+                  // following the finger, or springing back after a short pull
+                  final x = _drag ? _dx : (_back.isAnimating ? _backFrom * (1 - _page.transform(_back.value)) : 0.0);
+                  return Transform.translate(offset: Offset(x, 0), child: Opacity(opacity: 1 - math.min(x.abs() / 260, .5), child: now));
+                }
+                final k = _page.transform(pager.value);
+                final oX = _from + (-_dir * w * .5 - _from) * k, oO = math.max(.5, 1 - _from.abs() / 260) * (1 - k);
+                final nX = (_dir * w * .5 + _from) * (1 - k);
+                return Stack(children: [
+                  Transform.translate(offset: Offset(nX, 0), child: Opacity(opacity: k, child: now)),
+                  Positioned(left: 0, right: 0, top: 0, child: IgnorePointer(child: Transform.translate(offset: Offset(oX, 0), child: Opacity(opacity: oO.clamp(0.0, 1.0), child: was)))),
+                ]);
+              },
+            );
+          }),
+        ),
+      ),
+    );
+  }
+
+  Widget _grid(int y, int m, Palette pal, bool zh, bool narrow) {
+    final wd = zh ? ['一', '二', '三', '四', '五', '六', '日'] : ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+    final t = dayKey(_now()), lead = (DateTime(y, m + 1, 1).weekday + 6) % 7, dim = DateTime(y, m + 2, 0).day;
+    final offK = offKeys(s.off), fm = fastDays(s.fasts), du = pal.dark ? _discUDark : _discU, ds = narrow ? 34.0 : 36.0;
+    final cells = <Widget>[
+      for (final w in wd)
+        Center(child: Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: Text(w, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: pal.label2)))),
+      for (var i = 0; i < lead; i++) const SizedBox(height: 44),
+    ];
+    for (var d = 1; d <= dim; d++) {
+      final k = '$y-${(m + 1).toString().padLeft(2, '0')}-${d.toString().padLeft(2, '0')}';
+      final st = dayStatus(k, s.fasts, s.flex.used, offK), fut = k.compareTo(t) > 0, sel = k == selDay, today = k == t;
+      final full = st == 'done', early = st == 'early';
+      final lbl = '${dayLong(k, zh)}${switch (st) {
+        'done' => zh ? '，已完成' : ', fast done',
+        'flex' => zh ? '，弹性日' : ', cheat day',
+        'off' => zh ? '，休息' : ', time off',
+        'early' => zh ? '，提前结束' : ', ended early',
+        _ => '',
+      }}';
+      cells.add(Semantics(
+        button: true,
+        selected: sel,
+        label: lbl,
+        excludeSemantics: true,
+        child: GestureDetector(
+          key: ValueKey('day-$k'),
+          behavior: HitTestBehavior.opaque,
+          onTap: () => tapDay(k),
+          child: SizedBox(
+            height: 44,
+            child: Center(
+              child: SizedBox.square(
+                dimension: ds,
+                child: CustomPaint(
+                  painter: DayDisc(
+                    full ? 1 : (early ? dayPart(fm[k]) : 0),
+                    tint: pal.tint,
+                    unlit: early ? du : (sel ? pal.fill2 : const Color(0x00000000)),
+                    dash: st == 'flex' ? pal.label2 : null,
+                    dots: st == 'off' ? pal.label2 : null,
+                    halo: sel ? pal.label : (today ? pal.label : null),
+                    haloW: sel ? 2 : 1.5,
+                    gap: pal.card,
+                  ),
+                  child: Center(
+                    child: Text('$d',
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: full || early ? FontWeight.w600 : FontWeight.w500,
+                          color: full || early ? pal.onTint : (fut ? pal.label2 : pal.label),
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        )),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ));
+    }
+    final rows = <Widget>[];
+    for (var i = 0; i < cells.length; i += 7) {
+      rows.add(Padding(
+        padding: EdgeInsets.only(top: i == 0 ? 0 : 2),
+        child: Row(children: [for (var j = i; j < i + 7; j++) Expanded(child: j < cells.length ? cells[j] : const SizedBox())]),
+      ));
+    }
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: rows);
+  }
+
+  // ---------- the tapped day, inside the card under the grid ----------
+  Widget _dayDetail(Palette pal, bool zh, String Function(String, String) l) {
+    final k = selDay!, t = dayKey(_now()), now = _now();
+    final list = [...(fastDays(s.fasts)[k] ?? const <Fast>[])]..sort((a, b) => a.end!.compareTo(b.end!));
+    final fl = s.flex.used.contains(k), none = list.isEmpty && !fl;
+    final du = pal.dark ? _discUDark : _discU;
+    final cur = s.cur;
+    final canCheat = !s.care && flexBlock(k, flex: s.flex, fasts: s.fasts, off: s.off, cur: cur == null ? null : Fast(start: cur.start, goalH: cur.goalH), now: now).isEmpty;
+    Widget pill(String key, String txt, VoidCallback? onTap, {double h = 44, double pad = 16}) {
+      final box = Container(
+        constraints: BoxConstraints(minHeight: h),
+        padding: EdgeInsets.symmetric(horizontal: pad),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(color: pal.card, borderRadius: BorderRadius.circular(999), boxShadow: [BoxShadow(color: pal.separator, spreadRadius: .5)]),
+        child: Text(txt, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: pal.label)),
+      );
+      return onTap == null ? box : Pressable(key: ValueKey(key), scale: .96, onTap: onTap, child: box);
+    }
+
+    Widget row(String key, Widget disc, String title, String sub, VoidCallback? onTap) {
+      final r = ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 52),
+        child: Row(children: [
+          SizedBox.square(dimension: 32, child: disc),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+              Text(title, style: TextStyle(fontSize: 17, height: 1.25, fontWeight: FontWeight.w600, color: pal.label, fontFeatures: const [FontFeature.tabularFigures()])),
+              Text(sub, style: TextStyle(fontSize: 13, height: 1.3, color: pal.label2)),
+            ]),
+          ),
+          if (onTap != null) ...[const SizedBox(width: 12), pill('', l('Edit', '编辑'), null, h: 36, pad: 14)],
+        ]),
+      );
+      return Padding(key: ValueKey(key), padding: const EdgeInsets.only(top: 6), child: onTap == null ? r : Pressable(onTap: onTap, child: r));
+    }
+
+    final feelTx = {'easy': ['easy', '轻松'], 'ok': ['okay', '还行'], 'hard': ['hard', '有点难']};
+    final kids = <Widget>[
+      Wrap(alignment: WrapAlignment.spaceBetween, spacing: 12, runSpacing: 2, children: [
+        Text(dayLong(k, zh), style: TextStyle(fontSize: 13, height: 1.35, fontWeight: FontWeight.w500, color: pal.label2)),
+        if (none)
+          Text(k.compareTo(t) > 0 ? l('Nothing here yet', '这天还没有记录') : l('Nothing logged', '没有记录'), style: TextStyle(fontSize: 13, height: 1.35, color: pal.label2)),
+      ]),
+      if (none && k.compareTo(t) <= 0)
+        Padding(
+          padding: const EdgeInsets.only(top: 10),
+          child: Wrap(spacing: 8, runSpacing: 8, children: [
+            pill('addDay', l('Add a fast', '补记断食'), () => fastSheet(context, s, null, addKey: k, onSaved: _saved)),
+            if (canCheat) pill('cheatDay', l('Use a cheat day', '使用弹性日'), () => cheatSheet(context, s, null, k)),
+          ]),
+        ),
+      for (final f in list)
+        () {
+          final h = hours(f), dn = isDone(f), over = h - f.goalH, fe = feelOf(f);
+          final parts = <String>[
+            '${clockMs(f.start)} → ${clockMs(f.end!)}',
+            dn ? l('goal reached', '达成目标') : l('ended early', '提前结束'),
+            if (dn && over >= 1 / 60) zh ? '多 ${durTxt(over, true)}' : '+${durTxt(over, false)}',
+            if (fe != null) zh ? '感觉${feelTx[fe]![1]}' : 'felt ${feelTx[fe]![0]}',
+          ];
+          return row('dd-${f.id}', CustomPaint(painter: DayDisc(dn ? 1 : dayPart([f]), tint: pal.tint, unlit: du)), durTxt(h, zh), parts.join(' · '),
+              () => fastSheet(context, s, f, onSaved: _saved));
+        }(),
+      if (fl)
+        row('dd-flex', CustomPaint(painter: DayDisc(0, tint: pal.tint, unlit: const Color(0x00000000), dash: pal.label2)), l('Cheat day', '弹性日'),
+            l('Your streak holds, and doesn’t grow.', '连续记录保持不变，但不增加。'), null),
+    ];
+    return TweenAnimationBuilder<double>(
+      key: ValueKey('dd-$k-$_ddIn'),
+      tween: Tween(begin: _reduce ? 1 : 0, end: 1),
+      duration: const Duration(milliseconds: 320),
+      curve: _page,
+      builder: (context, v, child) => Opacity(opacity: v, child: Transform.translate(offset: Offset(0, -6 * (1 - v)), child: child)),
+      child: Container(
+        key: _ddKey,
+        margin: const EdgeInsets.fromLTRB(12, 2, 12, 12),
+        padding: const EdgeInsets.fromLTRB(14, 10, 12, 12),
+        decoration: BoxDecoration(color: pal.fill, borderRadius: BorderRadius.circular(14)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: kids),
+      ),
+    );
+  }
+
+  Widget _legend(Palette pal, String Function(String, String) l) {
+    final du = pal.dark ? _discUDark : _discU;
+    Widget item(String txt, CustomPainter p) => Row(mainAxisSize: MainAxisSize.min, children: [
+          SizedBox.square(dimension: 10, child: CustomPaint(painter: p)),
+          const SizedBox(width: 5),
+          Text(txt, style: TextStyle(fontSize: 12, color: pal.label2)),
+        ]);
+    return Padding(
+      key: const ValueKey('legend'),
+      padding: const EdgeInsets.fromLTRB(16, 6, 16, 14),
+      child: Wrap(spacing: 14, runSpacing: 6, children: [
+        item(l('Goal reached', '达成目标'), DayDisc(1, tint: pal.tint, unlit: du)),
+        item(l('Ended early', '提前结束'), DayDisc(.6, tint: pal.tint, unlit: du)),
+        if (!s.care) item(l('Cheat day', '弹性日'), DayDisc(0, tint: pal.tint, unlit: const Color(0x00000000), dash: pal.label2)),
+        item(l('Time off', '休息'), DayDisc(0, tint: pal.tint, unlit: const Color(0x00000000), dots: pal.label2)),
+      ]),
+    );
+  }
+
+  // ---------- the month and year picker ----------
+  void _pickMonth(bool zh) {
+    Haptics.play('select');
+    var pickY = calY;
+    showFloat(context, (c) {
+      return StatefulBuilder(builder: (c, set) {
+        final pal = Palette.of(c), r = monthRange(), y0 = r.$1 ~/ 12, y1 = r.$2 ~/ 12;
+        String l(String en, String z) => zh ? z : en;
+        final have = <int>{for (final f in s.fasts) () {
+          final d = DateTime.fromMillisecondsSinceEpoch(f.start);
+          return d.year * 12 + d.month - 1;
+        }()};
+        void go(int y, int m) {
+          final i = y * 12 + m, cur = calY * 12 + calM;
+          Navigator.of(c).pop();
+          calGo(y, m, i < cur ? -1 : (i > cur ? 1 : 0));
+        }
+
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          SheetHead(l('Go to a month', '跳到某个月'), lede: y1 > y0 ? null : '$pickY', close: false),
+          if (y1 > y0)
+            SizedBox(
+              height: 58,
+              child: ListView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
+                children: [
+                  for (var y = y1; y >= y0; y--)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: Pressable(
+                        key: ValueKey('pickY-$y'),
+                        scale: .96,
+                        onTap: () => set(() => pickY = y),
+                        child: Container(
+                          constraints: const BoxConstraints(minHeight: 44),
+                          padding: const EdgeInsets.symmetric(horizontal: 18),
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(color: y == pickY ? pal.tint : pal.fill, borderRadius: BorderRadius.circular(999)),
+                          child: Text('$y', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: y == pickY ? pal.onTint : pal.label)),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 2, 16, 14),
+            child: LayoutBuilder(builder: (c, box) {
+              final w = (box.maxWidth - 16) / 3;
+              return Wrap(spacing: 8, runSpacing: 8, children: [
+                for (var m = 0; m < 12; m++)
+                  () {
+                    final idx = pickY * 12 + m, ok = idx >= r.$1 && idx <= r.$2, on = pickY == calY && m == calM;
+                    return Opacity(
+                      opacity: ok ? 1 : .3,
+                      child: GestureDetector(
+                        key: ValueKey('pickM-$m'),
+                        onTap: ok ? () => go(pickY, m) : null,
+                        child: Container(
+                          width: w,
+                          constraints: const BoxConstraints(minHeight: 48),
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(color: on ? pal.tint : pal.fill, borderRadius: BorderRadius.circular(14)),
+                          child: Stack(alignment: Alignment.center, clipBehavior: Clip.none, children: [
+                            Text(zh ? _moZh[m] : _moShortEn[m], style: TextStyle(fontSize: 16, fontWeight: on ? FontWeight.w600 : FontWeight.w500, color: on ? pal.onTint : pal.label)),
+                            if (have.contains(idx))
+                              Positioned(
+                                bottom: -12,
+                                child: Container(width: 5, height: 5, decoration: BoxDecoration(shape: BoxShape.circle, color: (on ? pal.onTint : pal.label).withValues(alpha: .55))),
+                              ),
+                          ]),
+                        ),
+                      ),
+                    );
+                  }(),
+              ]);
+            }),
+          ),
+          Btn(l('This month', '本月'), key: const ValueKey('pickThis'), sec: true, onTap: () {
+            final n = DateTime.now();
+            go(n.year, n.month - 1);
+          }),
+          Btn(l('Done', '完成'), key: const ValueKey('pickDone'), onTap: () => Navigator.of(c).pop()),
+        ]);
+      });
+    });
+  }
+
+  // ---------- Average fast: weeks of this month, or the last six months ----------
+  ({String mode, List<({int n, double h, String lab, String full, bool cur})> bars}) avgData(bool zh) {
+    final now = DateTime.now(), nowI = now.year * 12 + now.month - 1, viewI = calY * 12 + calM;
+    if (avgMode == 'months') {
+      final endI = viewI < nowI - 5 ? viewI : nowI;
+      final d = monthAvgs(s.fasts, endI ~/ 12, endI % 12, 6);
+      return (
+        mode: 'months',
+        bars: [
+          for (final x in d)
+            (
+              n: x['n'] as int,
+              h: (x['h'] as num).toDouble(),
+              lab: zh ? '${(x['m'] as int) + 1}月' : _moShortEn[x['m'] as int],
+              full: monthName(x['y'] as int, x['m'] as int, zh),
+              cur: (x['y'] as int) * 12 + (x['m'] as int) == viewI,
+            ),
+        ],
+      );
+    }
+    final w = weekAvgs(s.fasts, calY, calM);
+    return (
+      mode: 'weeks',
+      bars: [
+        for (final x in w)
+          () {
+            final a = keyToDate(x['s'] as String), e = keyToDate(x['e'] as String);
+            return (
+              n: x['n'] as int,
+              h: (x['h'] as num).toDouble(),
+              lab: zh ? '${a.month}/${a.day}' : '${_moShortEn[a.month - 1]} ${a.day}',
+              full: x['s'] == x['e'] ? _mdShort(x['s'] as String, zh) : '${_mdShort(x['s'] as String, zh)}–${zh ? '${e.day}日' : '${e.day}'}',
+              cur: false,
+            );
+          }(),
+      ],
+    );
+  }
+
+  Widget _avg(Palette pal, bool zh, String Function(String, String) l) {
+    final d = avgData(zh), bars = d.bars, n = bars.length;
+    var sel = avgSel ?? -1;
+    if (sel < 0 || sel >= n) {
+      sel = -1;
+      for (var i = n - 1; i >= 0; i--) {
+        if (d.mode == 'months' ? bars[i].cur : bars[i].n > 0) {
+          sel = i;
+          break;
+        }
+      }
+      if (sel < 0) {
+        for (var i = n - 1; i >= 0; i--) {
+          if (bars[i].n > 0) {
+            sel = i;
+            break;
+          }
+        }
+      }
+    }
+    final goal = s.planId == 'ramadan' ? 0 : s.plan.fast;
+    var tot = 0.0, cnt = 0;
+    for (final b in bars) {
+      tot += b.h * b.n;
+      cnt += b.n;
+    }
+    final sb = sel >= 0 ? bars[sel] : null;
+    return _group(
+      pal,
+      key: const ValueKey('avgCard'),
+      padding: const EdgeInsets.only(top: 12),
+      Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: Seg(
+            key: const ValueKey('avgSeg'),
+            labels: [l('Weeks', '按周'), l('Months', '按月')],
+            selected: avgMode == 'weeks' ? 0 : 1,
+            onTap: (i) {
+              final m = i == 0 ? 'weeks' : 'months';
+              if (m == avgMode) return;
+              Haptics.play('select');
+              setState(() {
+                avgMode = m;
+                avgSel = null;
+              });
+              if (!_reduce) barsC.forward(from: 0);
+            },
+          ),
+        ),
+        ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 72),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text.rich(
+                TextSpan(text: sb != null && sb.n > 0 ? numTxt(sb.h) : '–', children: [
+                  TextSpan(text: ' ${l('h per fast', '小时 / 次')}', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: pal.label2)),
+                ]),
+                key: const ValueKey('avgNum'),
+                style: TextStyle(fontSize: 28, height: 1.1, fontWeight: FontWeight.w700, color: pal.label, fontFeatures: const [FontFeature.tabularFigures()]),
+              ),
+              Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: Text(
+                  sb != null && sb.n > 0
+                      ? '${sb.full} · ${sb.n} ${zh ? '次断食' : (sb.n == 1 ? 'fast' : 'fasts')}'
+                      : (d.mode == 'weeks' ? l('No fasts this month', '这个月还没有断食') : l('No fasts yet', '还没有断食')),
+                  style: TextStyle(fontSize: 13, height: 1.35, color: pal.label2),
+                ),
+              ),
+            ]),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          child: AspectRatio(
+            aspectRatio: 320 / 196,
+            child: LayoutBuilder(builder: (context, box) {
+              final sx = box.maxWidth / 320;
+              return GestureDetector(
+                key: const ValueKey('avgPlot'),
+                behavior: HitTestBehavior.opaque,
+                onTapUp: (e) {
+                  final x = e.localPosition.dx / sx, col = (320 - 30 - 8) / n, i = ((x - 30) / col).floor();
+                  if (i < 0 || i >= n) return;
+                  Haptics.play('select');
+                  setState(() => avgSel = i);
+                },
+                child: RepaintBoundary(
+                  child: AnimatedBuilder(
+                    animation: barsC,
+                    builder: (context, _) => CustomPaint(
+                      size: Size.infinite,
+                      painter: _AvgPainter(
+                        bars: [for (final b in bars) (n: b.n, h: b.h, lab: b.lab)],
+                        sel: sel,
+                        goal: goal,
+                        grow: _spr.transform(barsC.value),
+                        pal: pal,
+                        zh: zh,
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            }),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 2, 16, 16),
+          child: Wrap(alignment: WrapAlignment.spaceBetween, spacing: 8, children: [
+            Text(cnt > 0 ? '${d.mode == 'weeks' ? l('Month average ', '本月平均 ') : l('Average ', '平均 ')}${numTxt(tot / cnt)} ${l('h', '小时')}' : '',
+                style: TextStyle(fontSize: 12, color: pal.label2)),
+            if (goal > 0)
+              Row(mainAxisSize: MainAxisSize.min, children: [
+                SizedBox(width: 18, height: 2, child: CustomPaint(painter: _Dash(pal.link))),
+                const SizedBox(width: 6),
+                Text(l('Plan $goal h', '计划 $goal 小时'), style: TextStyle(fontSize: 12, color: pal.label2)),
+              ]),
+          ]),
+        ),
+      ]),
+    );
+  }
+}
+
+/// A day's disc: the tint filled counter-clockwise from 12 o'clock as far as [p] (full at 1), over the unlit colour;
+/// a dashed ring for a cheat day, a dotted one for time off, and the ring around today or the chosen day.
+class DayDisc extends CustomPainter {
+  final double p;
+  final Color tint, unlit;
+  final Color? ring, dash, dots, halo, gap;
+  final double haloW;
+  DayDisc(this.p, {required this.tint, required this.unlit, this.ring, this.dash, this.dots, this.halo, this.gap, this.haloW = 1.5});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final c = size.center(Offset.zero), r = size.shortestSide / 2;
+    if (halo != null) {
+      // the web app's box-shadow rings: 2 px of the card, then the ring
+      canvas.drawCircle(c, r + 2 + haloW / 2, Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = haloW
+        ..color = halo!);
+    }
+    if (unlit.a > 0) canvas.drawCircle(c, r, Paint()..color = unlit);
+    if (p >= 1) {
+      canvas.drawCircle(c, r, Paint()..color = tint);
+    } else if (p > 0) {
+      canvas.drawArc(Rect.fromCircle(center: c, radius: r), -math.pi / 2, -2 * math.pi * p, true, Paint()..color = tint);
+    }
+    if (ring != null) {
+      canvas.drawCircle(c, r - .75, Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.5
+        ..color = ring!);
+    }
+    final pat = dash ?? dots;
+    if (pat != null) {
+      final rr = r - .75, circ = 2 * math.pi * rr, seg = dash != null ? 4.5 : 1.5, gapL = dash != null ? 3.0 : 2.0;
+      final n = math.max(4, (circ / (seg + gapL)).round()), step = 2 * math.pi / n, sweep = step * seg / (seg + gapL);
+      final paint = Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.5
+        ..strokeCap = dots != null ? StrokeCap.round : StrokeCap.butt
+        ..color = pat;
+      for (var i = 0; i < n; i++) {
+        canvas.drawArc(Rect.fromCircle(center: c, radius: rr), -math.pi / 2 + i * step, dots != null ? .001 : sweep, false, paint);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(DayDisc o) => o.p != p || o.tint != tint || o.unlit != unlit || o.ring != ring || o.dash != dash || o.dots != dots || o.halo != halo || o.haloW != haloW;
+}
+
+/// The moon beside the total: a small night with the moon filling counter-clockwise, one slice for every day this month with a fast.
+class _MonthMoon extends StatefulWidget {
+  final double p;
+  final int play;
+  const _MonthMoon({required this.p, required this.play});
+  @override
+  State<_MonthMoon> createState() => _MonthMoonState();
+}
+
+class _MonthMoonState extends State<_MonthMoon> with SingleTickerProviderStateMixin {
+  late final AnimationController c = AnimationController(vsync: this, duration: const Duration(milliseconds: 1100), value: 1);
+  @override
+  void didUpdateWidget(_MonthMoon old) {
+    super.didUpdateWidget(old);
+    if (old.play != widget.play && !(MediaQuery.maybeDisableAnimationsOf(context) ?? false) && widget.p > 0) c.forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => RepaintBoundary(
+        child: SizedBox.square(
+          dimension: 84,
+          child: AnimatedBuilder(
+            animation: c,
+            builder: (context, _) => CustomPaint(painter: _MoonP(widget.p * (1 - math.pow(1 - c.value, 3)))),
+          ),
+        ),
+      );
+}
+
+class _MoonP extends CustomPainter {
+  final double p;
+  _MoonP(this.p);
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.drawCircle(size.center(Offset.zero), size.width / 2, Paint()..color = _night);
+    canvas.drawCircle(size.center(Offset.zero), size.width / 2 - .25, Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = .5
+      ..color = const Color(0x29FFFFFF));
+    canvas.save();
+    final inner = (size.width - 10) / 36;
+    canvas.translate(size.width / 2, size.height / 2);
+    canvas.scale(inner);
+    canvas.drawCircle(Offset.zero, 16, Paint()..color = const Color(0x1FFFFFFF));
+    if (p > 0) {
+      final rect = Rect.fromCircle(center: Offset.zero, radius: 16);
+      final lit = Paint()
+        ..shader = const RadialGradient(
+          center: Alignment(-.32, -.4),
+          radius: .8,
+          colors: [Color(0xFFFFFFFF), Color(0xFFEEE8D9), Color(0xFFCFC7B2)],
+          stops: [0, .55, 1],
+        ).createShader(rect);
+      if (p >= 1) {
+        canvas.drawCircle(Offset.zero, 16, lit);
+      } else {
+        canvas.drawArc(rect, -math.pi / 2, -2 * math.pi * p, true, lit);
+      }
+    }
+    final crater = Paint()..color = const Color(0x47786E5A);
+    canvas.drawCircle(const Offset(-5.6, -4.8), 2.6, crater);
+    canvas.drawCircle(const Offset(4.4, 4.6), 3.4, crater);
+    canvas.drawCircle(const Offset(3.6, -7.6), 1.6, crater);
+    canvas.drawCircle(Offset.zero, 16, Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = .5
+      ..color = const Color(0x38FFFFFF));
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_MoonP o) => o.p != p;
+}
+
+class _Dash extends CustomPainter {
+  final Color c;
+  _Dash(this.c);
+  @override
+  void paint(Canvas canvas, Size size) {
+    final p = Paint()
+      ..color = c
+      ..strokeWidth = 1.5;
+    for (var x = 0.0; x < size.width; x += 7) {
+      canvas.drawLine(Offset(x, size.height / 2), Offset(math.min(x + 4, size.width), size.height / 2), p);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_Dash o) => o.c != c;
+}
+
+/// The bars of Average fast, drawn on the web app's 320 × 196 grid: three grid lines, the plan's dashed line,
+/// a rounded bar per week or month with its hours above, and the chosen one outlined.
+class _AvgPainter extends CustomPainter {
+  final List<({int n, double h, String lab})> bars;
+  final int sel, goal;
+  final double grow;
+  final Palette pal;
+  final bool zh;
+  _AvgPainter({required this.bars, required this.sel, required this.goal, required this.grow, required this.pal, required this.zh});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.scale(size.width / 320, size.height / 196);
+    const W = 320.0, hh = 196.0, l = 30.0, r = 8.0, top = 24.0, bot = 26.0, pH = hh - top - bot, pW = W - l - r;
+    final n = bars.length;
+    var mx = goal.toDouble();
+    for (final b in bars) {
+      if (b.n > 0) mx = math.max(mx, b.h);
+    }
+    final ymax = math.max(20, (mx * 1.12 / 4).ceil() * 4).toDouble();
+    double y(double v) => top + pH - pH * v / ymax;
+    void text(String t, double x, double yy, {TextAlign align = TextAlign.center, bool on = false}) {
+      final tp = TextPainter(
+        text: TextSpan(text: t, style: TextStyle(fontSize: 11, fontWeight: on ? FontWeight.w700 : FontWeight.w500, color: on ? pal.label : pal.label2, fontFeatures: const [FontFeature.tabularFigures()])),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      final dx = align == TextAlign.right ? x - tp.width : x - tp.width / 2;
+      tp.paint(canvas, Offset(dx, yy - tp.height * .78));
+    }
+
+    final gl = Paint()
+      ..color = pal.separator
+      ..strokeWidth = .5;
+    for (final tk in [0.0, ymax / 2, ymax]) {
+      canvas.drawLine(Offset(l, y(tk)), Offset(W - r, y(tk)), gl);
+      text(tk == tk.roundToDouble() ? '${tk.round()}' : '$tk', l - 6, y(tk) + 4, align: TextAlign.right);
+    }
+    if (goal > 0) {
+      final gp = Paint()
+        ..color = pal.link
+        ..strokeWidth = 1.2;
+      for (var x = l; x < W - r; x += 7) {
+        canvas.drawLine(Offset(x, y(goal.toDouble())), Offset(math.min(x + 4, W - r), y(goal.toDouble())), gp);
+      }
+    }
+    final col = pW / n, bw = math.min(44.0, col - 14);
+    for (var i = 0; i < n; i++) {
+      final b = bars[i], cx = l + col * (i + .5), x = cx - bw / 2, on = i == sel;
+      if (b.n > 0) {
+        final hh = math.max(3.0, pH * b.h / ymax) * math.max(.02, grow), yy = top + pH - hh, rr = math.min(5.0, bw / 2);
+        final path = Path()
+          ..moveTo(x, top + pH)
+          ..lineTo(x, yy + rr)
+          ..quadraticBezierTo(x, yy, x + rr, yy)
+          ..lineTo(x + bw - rr, yy)
+          ..quadraticBezierTo(x + bw, yy, x + bw, yy + rr)
+          ..lineTo(x + bw, top + pH)
+          ..close();
+        canvas.drawPath(path, Paint()..color = pal.tint);
+        final edge = on ? pal.label : (pal.dark ? null : _barEdge);
+        if (edge != null) {
+          canvas.drawPath(path, Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = on ? 2 : 1
+            ..color = edge);
+        }
+        text(numTxt(b.h), cx, yy - 6, on: on);
+      } else {
+        canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(x, top + pH - 3, bw, 3), const Radius.circular(1.5)), Paint()..color = pal.fill2);
+      }
+      text(b.lab, cx, hh - 8, on: on);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_AvgPainter o) => true;
+}
+
+/// Centred text whose lines are balanced (CSS text-wrap: balance): the narrowest width that keeps the same number
+/// of lines, so a two-line sentence breaks near its middle instead of leaving one word alone.
+class Balanced extends StatelessWidget {
+  final String text;
+  final TextStyle style;
+  const Balanced(this.text, {super.key, required this.style});
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
+        final ts = DefaultTextStyle.of(context).style.merge(style), scaler = MediaQuery.textScalerOf(context);
+        TextPainter at(double w) => TextPainter(text: TextSpan(text: text, style: ts), textDirection: Directionality.of(context), textScaler: scaler)..layout(maxWidth: w);
+        final full = at(box.maxWidth), lines = full.computeLineMetrics().length;
+        var lo = 0.0, hi = box.maxWidth;
+        if (lines > 1) {
+          for (var i = 0; i < 12; i++) {
+            final mid = (lo + hi) / 2, p = at(mid);
+            if (p.computeLineMetrics().length > lines) {
+              lo = mid;
+            } else {
+              hi = mid;
+            }
+            p.dispose();
+          }
+        }
+        full.dispose();
+        return Center(child: SizedBox(width: lines > 1 ? hi + 1 : null, child: Text(text, textAlign: TextAlign.center, style: style)));
+      });
+}

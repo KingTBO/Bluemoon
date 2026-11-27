@@ -13,6 +13,7 @@ import '../ui/fmt.dart';
 import '../ui/icons.dart';
 import '../ui/l10n.dart';
 import '../ui/orb.dart';
+import '../ui/roll.dart';
 import '../ui/sheet.dart';
 import '../ui/theme.dart';
 import 'today.dart';

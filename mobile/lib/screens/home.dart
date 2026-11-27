@@ -11,6 +11,7 @@ import '../ui/l10n.dart';
 import '../ui/sky.dart';
 import '../ui/theme.dart';
 import '../ui/today_parts.dart';
+import 'days.dart';
 import 'phone_check.dart';
 import 'setup.dart';
 import 'today.dart';
@@ -82,7 +83,7 @@ class _HomeState extends State<Home> {
               Positioned.fill(
                 child: IndexedStack(index: tab, children: [
                   TodayScreen(store: widget.store),
-                  _Later(title: l('Days', '日子'), text: l('Days comes in the next test build, built like the web app.', '“日子”会在下一个测试版里加入，和网页版一样。')),
+                  DaysScreen(store: widget.store, visible: tab == 1, onGoToday: () => setState(() => tab = 0)),
                   _Later(title: l('Friends', '朋友'), text: l('Friends comes after Days, Me and Ramadan mode.', '“朋友”会在日子、我的和斋月模式之后加入。')),
                   _MeForNow(store: widget.store),
                 ]),

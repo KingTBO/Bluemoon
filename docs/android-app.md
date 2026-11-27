@@ -27,7 +27,7 @@ Tengbo decided on 2026-11-26: until the creative team's final design arrives, th
 1. **Foundation** (v0.129.0): the Flutter project, brand and tokens in one place, the everyday rules ported with parity tests, vibration in silent mode, an automatic test build.
 2. **Today** (v0.129.0): the real sky by your sunrise and sunset, the moon and sun shader, the timer in every state (ready, fasting, goal reached, eating window, break, cheat day), hold to end, the plan sheet with the unlock rules and 24 h / 36 h safety, editing the start, the end-of-fast sheet, the sky and "Your body now" sheets, cheat days, the glass tab bar.
 3. **Setup** (v0.129.0): the moon story and the questions (why you fast, the sky and Use my location or Pick your city, the plan, the health check and Care mode, your starting point, You're set), Back and swipe back. Still to come with the database work: the import screen and the friend-invite welcome.
-4. **Days**.
+4. **Days** (v0.129.0): totals and the month moon, the calendar sliding between months (arrows, swipe, Go to a month), the tapped day with Edit, Add a fast and Use a cheat day, the legend, Average fast, the example before the first fast. Still to come with the database work: the monthly recap, Bring your past fasts, and Moons in Ramadan mode.
 5. **Me** (the Phone check page lives there for now).
 6. **Ramadan mode** (dates, prayer times, Qibla).
 7. **Friends**.

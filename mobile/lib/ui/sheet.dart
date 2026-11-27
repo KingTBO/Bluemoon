@@ -15,6 +15,49 @@ Future<T?> showSheet<T>(BuildContext context, WidgetBuilder builder) => showCupe
       builder: (c) => _SheetFrame(child: Builder(builder: builder)),
     );
 
+/// A floating card in the middle of the screen (the web app's .sheet.float), for short choices like the month picker:
+/// it rises a little and grows from 94 % as it opens.
+Future<T?> showFloat<T>(BuildContext context, WidgetBuilder builder) => showGeneralDialog<T>(
+      context: context,
+      barrierDismissible: true,
+      barrierLabel: Lang2.close(context),
+      barrierColor: const Color(0x3D000000),
+      transitionDuration: const Duration(milliseconds: 450),
+      pageBuilder: (c, a, b) {
+        final p = Palette.of(c), mq = MediaQuery.of(c);
+        return SafeArea(
+          child: Center(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxHeight: mq.size.height * .82),
+              child: Container(
+                margin: const EdgeInsets.symmetric(horizontal: 16),
+                decoration: BoxDecoration(
+                  color: p.card,
+                  borderRadius: BorderRadius.circular(28),
+                  boxShadow: const [BoxShadow(color: Color(0x47000000), blurRadius: 64, offset: Offset(0, 24))],
+                ),
+                child: DefaultTextStyle(
+                  style: TextStyle(fontSize: 17, height: 1.3, color: p.label, letterSpacing: -.2),
+                  child: SingleChildScrollView(padding: const EdgeInsets.fromLTRB(0, 22, 0, 16), child: Builder(builder: builder)),
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+      transitionBuilder: (c, a, b, child) {
+        final reduce = MediaQuery.of(c).disableAnimations;
+        final k = const Cubic(.2, 1, .3, 1).transform(a.value);
+        return BackdropFilter(
+          filter: ui.ImageFilter.blur(sigmaX: 4 * a.value, sigmaY: 4 * a.value),
+          child: FadeTransition(
+            opacity: CurvedAnimation(parent: a, curve: const Interval(0, .55)),
+            child: reduce ? child : Transform.translate(offset: Offset(0, 18 * (1 - k)), child: Transform.scale(scale: .94 + .06 * k, child: child)),
+          ),
+        );
+      },
+    );
+
 class _SheetFrame extends StatelessWidget {
   final Widget child;
   const _SheetFrame({required this.child});
