@@ -31,7 +31,7 @@ class PhoneCheck extends StatelessWidget {
         ),
         child: CupertinoPageScaffold(
           backgroundColor: p.bg,
-          navigationBar: CupertinoNavigationBar(middle: Text(L(context, embedded ? 'Me (test page)' : 'Phone check', embedded ? '我的（测试页）' : '手机检查'))),
+          navigationBar: CupertinoNavigationBar(middle: Text(L(context, embedded ? 'Me (test page)' : 'Test page', embedded ? '我的（测试页）' : '测试页'))),
           child: SafeArea(
             bottom: false,
             child: ListView(
@@ -99,7 +99,10 @@ class PhoneCheck extends StatelessWidget {
                       key: const ValueKey('redoSetup'),
                       title: Text(L(context, 'Run setup again', '重新设置')),
                       trailing: const CupertinoListTileChevron(),
-                      onTap: store.redoSetup,
+                      onTap: () {
+                        if (!embedded) Navigator.of(context).maybePop(); // opened from Me's version line: setup shows over the app
+                        store.redoSetup();
+                      },
                     ),
                   ],
                 ),

@@ -6,6 +6,7 @@ import 'native/device.dart';
 import 'screens/home.dart';
 import 'state/store.dart';
 import 'ui/l10n.dart';
+import 'ui/orb.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -37,12 +38,17 @@ class App extends StatelessWidget {
       builder: (context, _) {
         final phoneZh = WidgetsBinding.instance.platformDispatcher.locale.languageCode == 'zh';
         final zh = store.lang == null ? phoneZh : store.lang == 'zh';
+        Orb.flat = !store.d3;
         return Lang(
           zh: zh,
           child: CupertinoApp(
             title: zh ? Brand.nameZh : Brand.nameEn,
             debugShowCheckedModeBanner: false,
             theme: const CupertinoThemeData(primaryColor: DarkColors.tint),
+            // Me, Appearance: Light or Dark sets the brightness every screen reads; Auto keeps the phone's
+            builder: (c, child) => store.theme == 'auto'
+                ? child!
+                : MediaQuery(data: MediaQuery.of(c).copyWith(platformBrightness: store.theme == 'dark' ? Brightness.dark : Brightness.light), child: child!),
             home: Home(store: store),
           ),
         );

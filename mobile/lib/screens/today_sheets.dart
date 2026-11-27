@@ -587,23 +587,6 @@ class _CheatSheetState extends State<_CheatSheet> with SingleTickerProviderState
   }
 }
 
-void breakSheet(BuildContext context, Store s, TimeOff o) {
-  showSheet(context, (c) {
-    final zh = Lang.of(c);
-    String l(String en, String z) => zh ? z : en;
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      SheetHead(o.kind == 'travel' ? l('Travelling', '旅行中') : l('Resting', '休养中'), lede: l('Your streak waits while you’re away. End the break when you’re ready to fast again.', '休息期间连续记录会等你。准备好再断食时结束休息。')),
-      Btn(l('End break', '结束休息'), onTap: () {
-        final now = _now();
-        s.off = [for (final x in s.off) x.id == o.id ? TimeOff(id: x.id, kind: x.kind, start: x.start, days: x.days, endedAt: now) : x];
-        s.save();
-        Navigator.of(c).pop();
-      }),
-      Btn(l('Close', '关闭'), sec: true, onTap: () => Navigator.of(c).pop()),
-    ]);
-  });
-}
-
 // ---------- times ----------
 /// A row with a label and a date-and-time value; tapping it opens the wheel underneath (the web app's pkField).
 class TimeField extends StatefulWidget {

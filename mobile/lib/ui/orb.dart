@@ -45,6 +45,8 @@ class Orb extends StatefulWidget {
   final double size;
   final String label;
   final bool direct; // the caller animates p itself (setup's moon), so it is drawn as given
+  /// Me, 3D moon and sun off: the flat disc everywhere.
+  static bool flat = false;
   const Orb({
     super.key,
     required this.p,
@@ -137,7 +139,7 @@ class _OrbState extends State<Orb> with SingleTickerProviderStateMixin {
       lx.toStringAsFixed(3),
       ly.toStringAsFixed(3),
       reduce ? 0 : (widget.moon < .99 ? (t * 10).floor() : 0),
-      _assets != null,
+      _assets != null && !Orb.flat,
     ].join();
     if (k == _key) return;
     _key = k;
@@ -170,7 +172,7 @@ class _OrbState extends State<Orb> with SingleTickerProviderStateMixin {
         child: RepaintBoundary(
           child: CustomPaint(
             size: Size.square(widget.size),
-            painter: _assets == null ? _FlatPainter(this, c, _frame) : _OrbPainter(this, _assets!, _frame),
+            painter: _assets == null || Orb.flat ? _FlatPainter(this, c, _frame) : _OrbPainter(this, _assets!, _frame),
           ),
         ),
       ),

@@ -18,6 +18,8 @@ dependencies:
   # setup's "Use my location": one rough fix for the sunrise and sunset (city level, rounded like the web app), never kept
   # anywhere but the phone. Android uses its own location service, so it also works on phones without Google's (mainland China)
   geolocator: 14.1.2
+  # Me, About: opens the Privacy Policy and Terms of Use (the public pages also entered in Google Play) in the phone's browser
+  url_launcher: 6.3.3
 
 dev_dependencies:
   flutter_test:

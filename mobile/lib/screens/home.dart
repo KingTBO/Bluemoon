@@ -12,7 +12,7 @@ import '../ui/sky.dart';
 import '../ui/theme.dart';
 import '../ui/today_parts.dart';
 import 'days.dart';
-import 'phone_check.dart';
+import 'me.dart';
 import 'setup.dart';
 import 'today.dart';
 
@@ -85,7 +85,7 @@ class _HomeState extends State<Home> {
                   TodayScreen(store: widget.store),
                   DaysScreen(store: widget.store, visible: tab == 1, onGoToday: () => setState(() => tab = 0)),
                   _Later(title: l('Friends', '朋友'), text: l('Friends comes after Days, Me and Ramadan mode.', '“朋友”会在日子、我的和斋月模式之后加入。')),
-                  _MeForNow(store: widget.store),
+                  MeScreen(store: widget.store),
                 ]),
               ),
               Positioned(
@@ -200,12 +200,4 @@ class _Later extends StatelessWidget {
       ),
     );
   }
-}
-
-/// Me until it is rebuilt: the phone check (vibration, rules for trying) lives here.
-class _MeForNow extends StatelessWidget {
-  final Store store;
-  const _MeForNow({required this.store});
-  @override
-  Widget build(BuildContext context) => PhoneCheck(store: store, embedded: true);
 }

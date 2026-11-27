@@ -1,0 +1,325 @@
+// Me, built like the web app: the account card, Why you fast, Fasting, App, Care, Your data and About, with the sheets
+// that open from them (Appearance, Time off, Health answers, Your starting point, Erase everything). Also the alignment
+// audit (Tengbo, 2026-11-27: "always do the audit") on three phone sizes in English and 中文, and the smooth-motion rule:
+// a sheet's page change fades and resizes over many frames, never in one jump.
+import 'dart:convert';
+
+import 'package:fasting_app/core/core.dart';
+import 'package:fasting_app/main.dart';
+import 'package:fasting_app/state/store.dart';
+import 'package:fasting_app/ui/orb.dart';
+import 'package:flutter/cupertino.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+const sizes = [Size(412, 915), Size(360, 780), Size(430, 932)];
+const tol = .5;
+
+Future<void> step(WidgetTester t, [int ms = 1200]) async {
+  for (var i = 0; i < ms ~/ 100; i++) {
+    await t.pump(const Duration(milliseconds: 100));
+  }
+}
+
+final now0 = DateTime.now().millisecondsSinceEpoch;
+
+String seeded({String lang = 'en', Map<String, dynamic> extra = const {}}) => jsonEncode({
+      'v': 1,
+      'onboarded': true,
+      'lang': lang,
+      'profile': {'fastedBefore': true, 'safety': false},
+      'planId': '18',
+      'customH': 16,
+      'place': {'key': 'here', 'lat': 59.9, 'lon': 10.8, 'zone': 'Europe/Oslo'},
+      'cur': null,
+      'fasts': [
+        for (var i = 1; i <= 3; i++) {'id': 'f$i', 'start': now0 - i * D - 17 * H, 'end': now0 - i * D - H, 'goalH': 16, 'plan': '16'},
+      ],
+      'startedAt': now0 - 40 * D,
+      'flex': {'bank': 2, 'used': <String>[]},
+      'ramOn': true,
+      ...extra,
+    });
+
+Future<Store> openMe(WidgetTester t, {String lang = 'en', Size size = const Size(412, 915), Map<String, dynamic> extra = const {}}) async {
+  SharedPreferences.setMockInitialValues({'lightly:v1': seeded(lang: lang, extra: extra)});
+  deviceZoneName = 'Europe/Oslo';
+  final s = Store();
+  await s.load();
+  await t.binding.setSurfaceSize(size);
+  await t.pumpWidget(App(store: s));
+  await step(t, 600);
+  await t.tap(find.byKey(const ValueKey('tab3')));
+  await step(t, 800);
+  return s;
+}
+
+Finder k(String key) => find.byKey(ValueKey(key));
+Rect r(WidgetTester t, String key) => t.getRect(k(key));
+void near(double a, double b, String what) => expect((a - b).abs(), lessThanOrEqualTo(tol), reason: '$what: $a vs $b');
+
+Future<void> tapK(WidgetTester t, String key, [int ms = 800]) async {
+  await t.ensureVisible(k(key));
+  await t.pump();
+  await t.tap(k(key));
+  await step(t, ms);
+}
+
+/// Presses and holds [key] for [ms] (the hold buttons).
+Future<void> hold(WidgetTester t, String key, int ms) async {
+  final g = await t.startGesture(t.getCenter(k(key)));
+  await step(t, ms);
+  await g.up();
+  await step(t, 400);
+}
+
+void main() {
+  setUp(() => Orb.flat = false);
+
+  testWidgets('the groups of the web app, in its order, with the rows that work in this build', (t) async {
+    await openMe(t);
+    final order = ['meCard', 'grpWhy', 'grpFasting', 'grpApp', 'grpCare', 'grpData', 'grpAbout', 'meVersion'];
+    for (var i = 1; i < order.length; i++) {
+      await t.ensureVisible(k(order[i]));
+      await t.pump();
+      expect(r(t, order[i]).top, greaterThan(r(t, order[i - 1]).top), reason: '${order[i]} after ${order[i - 1]}');
+    }
+    for (final w in ['Not signed in', 'Continue with Google', 'Continue with email', 'Ramadan mode', 'Monthly weight check-in', 'Sunrise and sunset', 'Usual start time', 'Cheat days', 'Language', 'Appearance', 'Vibration', '3D moon and sun', 'Time off', 'Health answers', 'Erase everything', 'Privacy Policy', 'Terms of Use']) {
+      expect(find.text(w), findsOneWidget, reason: w);
+    }
+    expect(find.text('2 left'), findsOneWidget);
+    expect(find.text('Your location'), findsOneWidget);
+    expect(find.textContaining('v0.129.0 · saved on this device'), findsOneWidget);
+  });
+
+  testWidgets('signing in says it comes later; everything else works signed out', (t) async {
+    await openMe(t);
+    await t.tap(k('google'));
+    await step(t, 400);
+    expect(find.textContaining('Signing in comes with backup'), findsOneWidget);
+    await step(t, 4000);
+  });
+
+  testWidgets('the switches: Vibration, 3D moon and sun, Ramadan mode', (t) async {
+    final s = await openMe(t);
+    await tapK(t, 'sw-haptics', 400);
+    expect(s.haptics, isFalse);
+    await tapK(t, 'sw-d3', 400);
+    expect(s.d3, isFalse);
+    expect(Orb.flat, isTrue, reason: 'Today draws the flat disc');
+    await tapK(t, 'sw-ramon', 400);
+    expect(s.ramOn, isFalse);
+    // turned off, the row goes (it comes back a week before Ramadan with the Ramadan work)
+    expect(k('sw-ramon'), findsNothing);
+  });
+
+  testWidgets('Appearance: Dark turns the whole app dark and the sheet stays open; Language switches at once', (t) async {
+    final s = await openMe(t);
+    final light = t.widget<Container>(k('grpApp')).decoration as BoxDecoration;
+    await tapK(t, 'me-theme');
+    await t.tap(k('pick-dark'));
+    await step(t, 600);
+    expect(s.theme, 'dark');
+    expect(k('pick-dark'), findsOneWidget, reason: 'stays open to see the change');
+    final dark = t.widget<Container>(k('grpApp')).decoration as BoxDecoration;
+    expect(dark.color, isNot(light.color));
+    await t.tap(find.text('Done'));
+    await step(t, 800);
+    await tapK(t, 'me-lang');
+    await t.tap(k('pick-zh'));
+    await step(t, 1000);
+    expect(s.lang, 'zh');
+    expect(find.text('外观'), findsOneWidget);
+    expect(k('pick-zh'), findsNothing, reason: 'the language sheet closes itself');
+  });
+
+  testWidgets('Usual start time: Not set, then 20:00 with the wheel open under the row', (t) async {
+    final s = await openMe(t);
+    expect(s.usualStart, isNull);
+    await tapK(t, 'me-usual');
+    expect(s.usualStart, '20:00');
+    expect(k('usualWheel'), findsOneWidget);
+    expect(r(t, 'usualWheel').top, greaterThanOrEqualTo(r(t, 'usualV').bottom), reason: 'the wheel opens under the row');
+    near(r(t, 'usualWheel').left, 16, 'wheel spans the group');
+    await t.ensureVisible(k('usualWheel'));
+    await step(t, 1500);
+    await t.drag(find.descendant(of: k('usualWheel'), matching: k('wh')), const Offset(0, -60));
+    await step(t, 1500);
+    expect(s.usualStart, isNot('20:00'), reason: 'a turn of the hour wheel saves at once');
+    expect(s.usualStart, endsWith(':00'));
+  });
+
+  testWidgets('Monthly weight check-in without a weight asks for your starting point first', (t) async {
+    final s = await openMe(t);
+    await tapK(t, 'sw-wcheck');
+    expect(find.text('Your starting point'), findsOneWidget);
+    await t.tap(find.text('Save'));
+    await step(t, 800);
+    expect(s.body, isNotNull);
+    expect(s.body!['age'], 30);
+    expect(t.widget<CupertinoSwitch>(k('sw-wcheck')).value, isTrue);
+    await tapK(t, 'me-bodyinfo');
+    expect(find.textContaining('Saved for your monthly check-ins'), findsOneWidget);
+    await t.tap(k('bodyCheck'));
+    await step(t, 400);
+    expect(s.body!['checkOff'], isTrue);
+  });
+
+  testWidgets('Time off: travel for 4 days from the stepper; the page change fades over many frames', (t) async {
+    final s = await openMe(t);
+    await tapK(t, 'me-timeoff');
+    expect(k('offTravel'), findsOneWidget);
+    await t.tap(k('offTravel'));
+    // the travel page comes in over several frames (an AnimatedSwitcher fade with the sheet resizing), never in one jump
+    final seen = <double>[];
+    for (var i = 0; i < 8; i++) {
+      await t.pump(const Duration(milliseconds: 30));
+      final f = find.ancestor(of: k('offN'), matching: find.byType(FadeTransition));
+      if (f.evaluate().isNotEmpty) seen.add(t.widget<FadeTransition>(f.first).opacity.value);
+    }
+    expect(seen.where((o) => o > 0 && o < 1).length, greaterThanOrEqualTo(3), reason: 'fades in: $seen');
+    for (var i = 1; i < seen.length; i++) {
+      expect(seen[i], greaterThanOrEqualTo(seen[i - 1]));
+    }
+    await step(t, 600);
+    expect(t.widget<Text>(k('offN')).data, '3');
+    await t.tap(k('offPlus'));
+    await step(t, 300);
+    expect(t.widget<Text>(k('offN')).data, '4');
+    await t.tap(find.text('Start travel break'));
+    await step(t, 800);
+    final o = s.offNow(DateTime.now().millisecondsSinceEpoch)!;
+    expect((o.kind, o.days), ('travel', 4));
+    expect(find.text('Travelling'), findsOneWidget, reason: 'the row says so');
+    expect(k('me-cheat'), findsNothing, reason: 'no cheat days during a break');
+    await step(t, 4000);
+    await tapK(t, 'me-timeoff');
+    expect(find.text('Day 1 of 4'), findsOneWidget);
+    await t.tap(find.text('I’m back, end the break'));
+    await step(t, 800);
+    expect(s.offNow(DateTime.now().millisecondsSinceEpoch), isNull);
+    await step(t, 4000);
+  });
+
+  testWidgets('Health answers: confirm, wait 3 seconds, hold 2; Care mode lowers the plan; Undo puts it back', (t) async {
+    final s = await openMe(t);
+    await tapK(t, 'me-care');
+    await t.tap(k('care-diab'));
+    await step(t, 600);
+    expect(find.text('Turn on Care mode?'), findsOneWidget);
+    // locked at first: a hold does nothing
+    await hold(t, 'careGo', 2200);
+    expect(s.careKeys, isEmpty);
+    await step(t, 3000);
+    await hold(t, 'careGo', 2200);
+    expect(s.careKeys, ['diab']);
+    expect(s.care, isTrue);
+    expect(s.planId, '16', reason: '18:6 is past 16:8, so it comes down to the longest earned');
+    expect(find.text('Undo'), findsOneWidget);
+    await t.tap(find.text('Undo'));
+    await step(t, 600);
+    expect(s.careKeys, isEmpty);
+    expect(s.planId, '18');
+    // an answer you have: diabetes eases only after a health professional's OK and 14 days
+    s.careAdd('diab', DateTime.now().millisecondsSinceEpoch);
+    s.careUndo = null;
+    await step(t, 400);
+    await t.tap(k('care-diab'));
+    await step(t, 600);
+    expect(find.text('Start the 14-day wait'), findsOneWidget);
+    await t.tap(k('carePro'));
+    await step(t, 300);
+    await t.tap(find.text('Start the 14-day wait'));
+    await step(t, 600);
+    expect(s.careOff!['keys'], ['diab']);
+    expect(find.textContaining('Easing starts'), findsOneWidget);
+    // 14 days later the answer goes, and Care mode with it
+    s.careTick(DateTime.now().millisecondsSinceEpoch + 15 * D);
+    expect(s.care, isFalse);
+    expect(s.profile.fastedBefore, isFalse, reason: 'long fasts start again from zero');
+  });
+
+  testWidgets('Erase everything: locked 3 seconds, hold 2, then setup opens on a fresh phone', (t) async {
+    final s = await openMe(t);
+    await tapK(t, 'me-erase');
+    expect(find.text('Are you sure?'), findsOneWidget);
+    expect(find.textContaining('You’ll lose all 3 fasts'), findsOneWidget);
+    expect(find.text('Erase everything · 3'), findsOneWidget);
+    await step(t, 3200);
+    expect(find.text('Hold to erase everything'), findsOneWidget);
+    await hold(t, 'eraseGo', 1000);
+    expect(s.fasts, hasLength(3), reason: 'let go early: nothing happens');
+    await hold(t, 'eraseGo', 2200);
+    expect(s.fasts, isEmpty);
+    expect(s.onboarded, isFalse);
+    await step(t, 1500);
+    expect(find.byKey(const ValueKey('setup')), findsOneWidget);
+  });
+
+  // ---------- the alignment audit ----------
+  for (final lang in ['en', 'zh']) {
+    for (final sz in sizes) {
+      testWidgets('Me is aligned: $lang ${sz.width.toInt()}x${sz.height.toInt()}', (t) async {
+        await openMe(t, lang: lang, size: sz, extra: {
+          'prefs': {'usualStart': '20:00'},
+          'body': {'age': 40, 'kg': 80, 'unit': 'kg', 'at': now0},
+        });
+        final w = sz.width;
+        // every group: 16 in from both edges
+        for (final g in ['meCard', 'grpWhy', 'grpFasting', 'grpApp', 'grpCare', 'grpData', 'grpAbout']) {
+          await t.ensureVisible(k(g));
+          await t.pump();
+          near(r(t, g).left, 16, '$g left');
+          near(r(t, g).right, w - 16, '$g right');
+        }
+        // the two sign-in buttons: 16 in from the card, 52 tall, the same width
+        for (final b in ['google', 'email']) {
+          near(r(t, b).left, 32, '$b left');
+          near(r(t, b).right, w - 32, '$b right');
+          near(r(t, b).height, 52, '$b height');
+        }
+        near(r(t, 'meAvatar').left, 32, 'avatar left');
+        // rows: icon tiles in one column (32 from the screen edge), centred in a 48 pt row; chevrons and values end on one line
+        final rows = ['place', 'cheat', 'lang', 'theme', 'timeoff', 'care', 'bodyinfo', 'erase', 'privacy', 'terms'];
+        final sws = ['ramon', 'wcheck', 'haptics', 'd3'];
+        for (final id in [...rows, ...sws, 'usual']) {
+          await t.ensureVisible(k('mi-$id'));
+          await t.pump();
+          final mi = r(t, 'mi-$id');
+          near(mi.left, 32, 'icon $id left');
+          near(mi.width, 30, 'icon $id size');
+        }
+        for (final id in rows) {
+          await t.ensureVisible(k('me-$id'));
+          await t.pump();
+          final row = r(t, 'me-$id'), mi = r(t, 'mi-$id');
+          // 48 pt rows; the test font is very wide, so an English label may wrap here (a second line grows the row, as in the web app)
+          if (lang == 'zh') {
+            near(row.height, 48, 'row $id height');
+          } else {
+            expect(row.height, greaterThanOrEqualTo(48 - tol), reason: 'row $id height');
+          }
+          near(mi.center.dy, row.center.dy, 'icon $id centred');
+          if (k('chev-$id').evaluate().isNotEmpty) {
+            near(r(t, 'chev-$id').right, w - 32, 'chevron $id right');
+            near(r(t, 'chev-$id').center.dy, row.center.dy, 'chevron $id centred');
+          }
+          if (k('v-$id').evaluate().isNotEmpty) near(r(t, 'v-$id').right, w - 32 - 8 - 12, 'value $id right');
+        }
+        for (final id in sws) {
+          await t.ensureVisible(k('sw-$id'));
+          await t.pump();
+          final sw = r(t, 'sw-$id'), mi = r(t, 'mi-$id');
+          near(sw.right, w - 32, 'switch $id right');
+          near(sw.center.dy, mi.center.dy, 'switch $id centred on its row');
+        }
+        // the time pill ends where the chevrons end
+        await t.ensureVisible(k('usualV'));
+        await t.pump();
+        final pill = find.ancestor(of: k('usualV'), matching: find.byType(AnimatedContainer)).first;
+        near(t.getRect(pill).right, w - 32, 'time pill right');
+        expect(t.takeException(), isNull, reason: 'no overflow');
+      });
+    }
+  }
+}

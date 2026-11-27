@@ -49,7 +49,11 @@ class Store extends ChangeNotifier {
   List<String> why = []; // setup's "What brings you to fasting?": ramadan, lose, snack, balance
   bool ramOn = false; // Ramadan mode, only for people who chose it in setup (Me can turn it on later)
   List<String> careKeys = []; // the health answers behind Care mode: preg, diab, ed
-  Map<String, dynamic>? body; // optional age and weight for the monthly check-in: {age, kg, unit, at, goal?}
+  Map<String, dynamic>? body; // optional age and weight for the monthly check-in: {age, kg, unit, at, goal?, checkOff?}
+  Map<String, dynamic>? careOff; // Me, Health answers: a 14-day wait before Care mode eases {keys, start}
+  Map<String, dynamic>? careUndo; // a health answer added in the last 24 hours, with the plan from before {k, at, prev}
+  String theme = 'auto'; // Me, Appearance: auto (follows the phone), light, dark
+  bool d3 = true; // Me, 3D moon and sun: off draws the flat disc
 
   Plan get plan => planById(planId, customH);
   int? get curStart => cur?.start;
@@ -85,6 +89,11 @@ class Store extends ChangeNotifier {
         why = [for (final w in (j['why'] as List? ?? const [])) w as String];
         ramOn = j['ramOn'] == true;
         careKeys = [for (final k in ((j['profile'] as Map?)?['care'] as List? ?? const [])) k as String];
+        if (profile.safety && careKeys.isEmpty) careKeys = ['earlier']; // the web app's careMigrate
+        careOff = ((j['profile'] as Map?)?['careOff'] as Map?)?.cast<String, dynamic>();
+        careUndo = ((j['profile'] as Map?)?['careUndo'] as Map?)?.cast<String, dynamic>();
+        theme = j['theme'] as String? ?? 'auto';
+        d3 = p['d3'] != false;
         body = (j['body'] as Map?)?.cast<String, dynamic>();
       } catch (_) {
         // a damaged save: start fresh rather than crash
@@ -103,7 +112,8 @@ class Store extends ChangeNotifier {
         'v': 1,
         'lang': lang,
         'onboarded': onboarded,
-        'profile': {'fastedBefore': profile.fastedBefore, 'safety': profile.safety, 'care': careKeys},
+        'profile': {'fastedBefore': profile.fastedBefore, 'safety': profile.safety, 'care': careKeys, 'careOff': careOff, 'careUndo': careUndo},
+        'theme': theme,
         'why': why,
         'ramOn': ramOn,
         'body': body,
@@ -117,7 +127,7 @@ class Store extends ChangeNotifier {
         'unwell': unwell,
         'unlocked': {for (final e in unlocked.entries) '${e.key}': e.value},
         'startedAt': startedAt,
-        'prefs': {'haptics': haptics, 'showElapsed': showElapsed, if (usualStart != null) 'usualStart': usualStart},
+        'prefs': {'haptics': haptics, 'showElapsed': showElapsed, if (usualStart != null) 'usualStart': usualStart, if (!d3) 'd3': false},
       }),
     );
     if (!quiet) notifyListeners();
@@ -342,5 +352,143 @@ class Store extends ChangeNotifier {
     profile = Profile(fastedBefore: on, safety: profile.safety);
     normalisePlan();
     save();
+  }
+
+  // ---------- Me ----------
+  void set(void Function() f) {
+    f();
+    save();
+  }
+
+  /// Me, Monthly weight check-in (needs a saved weight; turning it on without one asks for it first).
+  void setWeightCheck(bool on) {
+    final b = body;
+    if (b == null) return;
+    if (on) {
+      b.remove('checkOff');
+    } else {
+      b['checkOff'] = true;
+    }
+    save();
+  }
+
+  /// Time off: travel (1 to 14 days) or unwell (two weeks, and long fasts pause).
+  void startOff(String kind, int days, int now) {
+    if (offNow(now) != null) return;
+    off = [...off, TimeOff(id: 'o$now', kind: kind, start: now, days: days.clamp(1, offMax))];
+    if (kind == 'unwell') {
+      unwell = now;
+      if (planId == '24' || planId == '36') planId = profile.safety || !profile.fastedBefore ? '13' : '16';
+    }
+    save();
+  }
+
+  void endOff(int now) {
+    final o = offNow(now);
+    if (o == null) return;
+    off = [for (final x in off) x.id == o.id ? TimeOff(id: x.id, kind: x.kind, start: x.start, days: x.days, endedAt: now) : x];
+    save();
+  }
+
+  // Care mode (the web app's careApply, careAdd, careDrop, careUndoGo, careTick)
+  void careApply() {
+    if (!profile.safety) return;
+    if (customH > 16) customH = 16;
+    if (planId == '24' || planId == '36' || planId == 'ramadan') planId = '13';
+    normalisePlan();
+  }
+
+  /// The 14-day wait is over: the answers it was for go.
+  void careTick(int now) {
+    final w = careOff;
+    if (w == null || w['keys'] == null || now < (w['start'] as num) + careWait) return;
+    careOff = null;
+    careDrop([for (final k in w['keys'] as List) k as String], now);
+  }
+
+  Map<String, dynamic>? careUndoOpen(int now) {
+    final u = careUndo;
+    return u != null && careKeys.contains(u['k']) && now < (u['at'] as num) + careUndoMs ? u : null;
+  }
+
+  void careAdd(String k, int now) {
+    if (careKeys.contains(k)) return;
+    careUndo = {'k': k, 'at': now, 'prev': {'planId': planId, 'customH': customH}};
+    careKeys = [...careKeys, k];
+    profile = Profile(fastedBefore: profile.fastedBefore, safety: true);
+    careApply();
+    save();
+  }
+
+  void careDrop(List<String> keys, int now) {
+    careKeys = careKeys.where((k) => !keys.contains(k)).toList();
+    careOff = null;
+    if (careUndo != null && keys.contains(careUndo!['k'])) careUndo = null;
+    if (careKeys.isNotEmpty) {
+      careApply();
+    } else {
+      // Care mode ends: long fasts start again from zero (the first-timer ladder)
+      profile = const Profile(fastedBefore: false, safety: false);
+      unlocked = {};
+      flex = Flex(bank: flex.bank, mon: mondayOf(now), used: flex.used);
+    }
+    save();
+  }
+
+  void careUndoGo(int now) {
+    final u = careUndoOpen(now);
+    if (u == null) return;
+    final k = u['k'] as String;
+    careKeys = careKeys.where((x) => x != k).toList();
+    careUndo = null;
+    final w = careOff;
+    if (w != null) {
+      final ks = [for (final x in (w['keys'] as List? ?? const [])) if (x != k) x as String];
+      careOff = ks.isEmpty ? null : {...w, 'keys': ks};
+    }
+    profile = Profile(fastedBefore: profile.fastedBefore, safety: careKeys.isNotEmpty);
+    final prev = (u['prev'] as Map?) ?? const {};
+    if (prev['planId'] is String) planId = prev['planId'] as String;
+    if (prev['customH'] is num) customH = (prev['customH'] as num).toInt();
+    if (profile.safety) careApply();
+    normalisePlan();
+    save();
+  }
+
+  void careWaitStart(String k, int now) {
+    final keys = [for (final x in (careOff?['keys'] as List? ?? const [])) if (x != k) x as String, k];
+    careOff = {'keys': keys, 'start': now};
+    save();
+  }
+
+  /// Erase everything: back to a fresh phone, and setup opens again.
+  Future<void> erase() async {
+    await _prefs?.remove(_key);
+    lang = null;
+    profile = const Profile();
+    planId = '16';
+    customH = 16;
+    place = Place.zoneOnly;
+    cur = null;
+    fasts = [];
+    flex = Flex(bank: 1);
+    off = [];
+    unwell = null;
+    unlocked = {};
+    startedAt = DateTime.now().millisecondsSinceEpoch;
+    haptics = true;
+    Haptics.enabled = true;
+    showElapsed = false;
+    usualStart = null;
+    onboarded = false;
+    why = [];
+    ramOn = false;
+    careKeys = [];
+    body = null;
+    careOff = null;
+    careUndo = null;
+    theme = 'auto';
+    d3 = true;
+    notifyListeners();
   }
 }

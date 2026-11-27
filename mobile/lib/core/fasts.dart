@@ -69,7 +69,7 @@ class Profile {
 /// custom at 16 h, never offers 24 h or 36 h, and has no streaks, cheat days or Ramadan mode.
 const careKeys = ['preg', 'diab', 'ed'];
 const careWait = 14 * D;
-const careUndo = D;
+const careUndoMs = D; // the web app's CARE_UNDO
 bool careOn(Profile? p) => p != null && p.safety;
 
 /// How long Custom can go. Everyone starts from 10 hours (customMin).

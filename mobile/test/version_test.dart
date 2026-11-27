@@ -13,5 +13,7 @@ void main() {
       int.parse(web[1]!) * 1000000 + int.parse(web[2]!) * 1000 + int.parse(web[3]!),
       reason: 'build number = MAJOR*1000000 + MINOR*1000 + PATCH',
     );
+    final shown = RegExp(r"appVersion = '([\d.]+)'").firstMatch(File('lib/ui/version.dart').readAsStringSync())!;
+    expect(shown[1], '${web[1]}.${web[2]}.${web[3]}', reason: 'bump lib/ui/version.dart (shown on Me)');
   });
 }

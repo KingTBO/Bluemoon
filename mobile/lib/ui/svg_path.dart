@@ -69,3 +69,8 @@ Path svgPath(String d) {
   }
   return p;
 }
+
+final _svgCache = <String, Path>{};
+
+/// [svgPath], read once and kept.
+Path svgPathOf(String d) => _svgCache[d] ??= svgPath(d);

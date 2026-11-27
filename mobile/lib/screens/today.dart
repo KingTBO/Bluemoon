@@ -15,6 +15,7 @@ import '../ui/sky.dart';
 import '../ui/theme.dart';
 import '../ui/today_parts.dart';
 import '../ui/toast.dart';
+import 'me_sheets.dart';
 import 'today_sheets.dart';
 
 /// The sky right now for the person's place: the stage, sunrise and sunset, moon or sun (the web app's refreshSun and skyAt).
@@ -543,7 +544,7 @@ class TodayState extends State<TodayScreen> with SingleTickerProviderStateMixin 
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
       child: GestureDetector(
-        onTap: () => offA != null ? breakSheet(context, s, offA) : cheatSheet(context, s, this),
+        onTap: () => offA != null ? timeOffSheet(context, s) : cheatSheet(context, s, this),
         child: Glass(
           color: c.glass,
           radius: BorderRadius.circular(999),
