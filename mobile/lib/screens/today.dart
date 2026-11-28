@@ -329,6 +329,9 @@ class TodayState extends State<TodayScreen> with SingleTickerProviderStateMixin 
 
     // streak
     final sf = s.streakFasts, st = s.curStreak(t), cm = s.care;
+    // the streak card (and the cheat days it opens) is there from day one, also before a first fast; in Care mode, where it
+    // only counts the week and opens nothing, it waits for a first fast
+    final streakOn = sf.isNotEmpty || !cm;
     final today = dayKey(t), ok = offKeys(s.off);
     final dots = [for (var i = 6; i >= 0; i--) (status: dayStatus(addDays(today, -i), sf, s.flex.used, ok), today: i == 0)];
 
@@ -372,7 +375,7 @@ class TodayState extends State<TodayScreen> with SingleTickerProviderStateMixin 
           builder: (context, box) {
             final top = math.max(mq.padding.top, 14.0), bottom = 88 + mq.padding.bottom;
             final trackW = w - 32, trackH = 64 * trackW / 342;
-            final fixed = top + 48 + (offBar ? 52 : 0) + 6 + 4 + 20 + bigSize + 6 + 48 + 12 + trackH + 48 + (sf.isNotEmpty ? 60 : 0) + 14 + 54 + bottom;
+            final fixed = top + 48 + (offBar ? 52 : 0) + 6 + 4 + 20 + bigSize + 6 + 48 + 12 + trackH + 48 + (streakOn ? 60 : 0) + 14 + 54 + bottom;
             final ds = ((box.maxHeight - fixed) / 236).clamp(.4, 1.0);
             final discSize = 236 * ds;
             final discTop = top + 48 + (offBar ? 52 : 0) + 6;
@@ -423,7 +426,7 @@ class TodayState extends State<TodayScreen> with SingleTickerProviderStateMixin 
                         mode,
                         brk || chd,
                       ),
-                      if (sf.isNotEmpty) _streak(c, st, cm, dots, offA != null),
+                      if (streakOn) _streak(c, st, cm, dots, offA != null, sf.isEmpty),
                       const Spacer(flex: 6),
                       ConstrainedBox(constraints: const BoxConstraints(minHeight: 14)),
                       _actButton(c, act, ending, brk || chd),
@@ -795,8 +798,14 @@ class TodayState extends State<TodayScreen> with SingleTickerProviderStateMixin 
     );
   }
 
-  Widget _streak(SkyTheme c, int st, bool cm, List<({String status, bool today})> dots, bool offOn) {
-    final txt = cm ? _l('This week', '这一周') : (st > 0 ? _l('$st ${st == 1 ? 'day' : 'days'} in a row', '$st 天连续') : _l('No streak running', '目前没有连续记录'));
+  Widget _streak(SkyTheme c, int st, bool cm, List<({String status, bool today})> dots, bool offOn, bool none) {
+    final txt = cm
+        ? _l('This week', '这一周')
+        : st > 0
+            ? _l('$st ${st == 1 ? 'day' : 'days'} in a row', '$st 天连续')
+            : none
+                ? _l('No streak yet', '还没有连续记录')
+                : _l('No streak running', '目前没有连续记录');
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
       child: GestureDetector(

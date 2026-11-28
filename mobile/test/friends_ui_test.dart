@@ -273,8 +273,18 @@ void main() {
     expect(s.friends.view?.id, 'g2');
     expect(k('frBack'), findsOneWidget);
     expect(k('frTip'), findsNothing, reason: 'the tip is for one group only');
-    await tapK(t, 'frBack', 1500);
+    // leaving: the group stays drawn from the very first frame, then shrinks onto its card (no frame of the bare list)
+    final groupPage = find.byWidgetPredicate((w) => w.runtimeType.toString() == '_GroupPage');
+    await t.ensureVisible(k('frBack'));
+    await t.pump();
+    await t.tap(k('frBack'));
+    for (var i = 0; i < 4; i++) {
+      await t.pump(const Duration(milliseconds: 16));
+      expect(groupPage, findsOneWidget, reason: 'frame $i after Back');
+    }
+    await step(t, 1500);
     expect(s.friends.view, isNull);
+    expect(groupPage, findsNothing);
     expect(k('frCard-g2'), findsOneWidget);
     await settle(t);
   });

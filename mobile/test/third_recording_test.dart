@@ -39,12 +39,12 @@ void main() {
     expect(find.byKey(const ValueKey('sheetScrim')), findsNothing, reason: 'the sheet is gone');
   });
 
-  testWidgets('a tab bar hidden on Me comes back on Today after Erase everything and setup', (t) async {
+  testWidgets('a tab bar shrunk on Me is full again on Today after Erase everything and setup', (t) async {
     final s = await openMe(t);
     await t.drag(k('meScroll'), const Offset(0, -400));
     await step(t, 700);
-    double fade() => t.widget<AnimatedOpacity>(k('tabFade')).opacity;
-    expect(fade(), 0, reason: 'scrolling down Me hid it');
+    double barH() => t.getRect(k('tabBar')).height;
+    expect(barH(), 48, reason: 'scrolling down Me shrank it');
     await tapK(t, 'me-erase');
     await step(t, 3200);
     await hold(t, 'eraseGo', 2200);
@@ -55,11 +55,35 @@ void main() {
     await step(t, 2500);
     expect(find.byType(SetupScreen), findsNothing);
     expect(s.onboarded, isTrue);
-    expect(fade(), 1, reason: 'Today does not scroll, so the bar has to be there');
+    expect(barH(), 64, reason: 'Today does not scroll, so the bar has to be full');
     expect(t.getRect(k('tabBar')).bottom, lessThanOrEqualTo(915 - 12 + .5), reason: 'on the screen, not below it');
     await t.tap(k('tab3'));
     await step(t, 600);
     expect(k('meScroll'), findsOneWidget, reason: 'and it takes taps');
+  });
+
+  testWidgets('a first-timer before any fast has the streak card on Today, and it opens cheat days', (t) async {
+    final s = await openMe(t, extra: {'profile': {'fastedBefore': false, 'safety': false}, 'fasts': <Object>[], 'startedAt': now0, 'flex': {'used': <String>[]}});
+    await t.tap(k('tab0'));
+    await step(t, 800);
+    expect(k('streak'), findsOneWidget);
+    expect(find.text('No streak yet'), findsOneWidget);
+    await t.tap(k('streak'));
+    await step(t, 800);
+    final g = await t.startGesture(t.getCenter(find.text('Hold to use a cheat day')));
+    await step(t, 1500);
+    await g.up();
+    await step(t, 3500);
+    final today = DateTime.now();
+    final key = '${today.year}-${today.month.toString().padLeft(2, '0')}-${today.day.toString().padLeft(2, '0')}';
+    expect(s.flex.used, contains(key), reason: 'the cheat day was used');
+  });
+
+  testWidgets('in Care mode the card still waits for a first fast (it opens nothing there)', (t) async {
+    await openMe(t, extra: {'profile': {'fastedBefore': false, 'safety': true}, 'fasts': <Object>[], 'startedAt': now0});
+    await t.tap(k('tab0'));
+    await step(t, 800);
+    expect(k('streak'), findsNothing);
   });
 
   testWidgets('after a hold ends the fast, the fill springs back out of the button, like the web app', (t) async {

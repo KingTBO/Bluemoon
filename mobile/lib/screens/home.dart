@@ -33,10 +33,11 @@ class _HomeState extends State<Home> {
   String _sky = 'night';
   bool _setupUp = false; // setup shows over the app until its sun has landed on Today
 
-  // Scrolling down gives the screen to the content; scrolling up (or reaching the top) brings the tab bar back. The web
-  // app's rule: 28 points down hides it, 12 up shows it, and within 24 of the top it always shows. Only a finger's
-  // scroll counts: a scroll the app makes itself (bringing a day into view) leaves the bar alone.
-  bool tabsOff = false;
+  // Scrolling down gives the screen to the content: the tab bar shrinks to a small pill of icons (it no longer leaves the
+  // screen, so every tab stays one tap away). Scrolling up, reaching the top, or a tap on the small bar's own tab brings
+  // the full bar back. The web app's distances: 28 points down shrinks it, 12 up restores it, within 24 of the top it is
+  // always full. Only a finger's scroll counts: a scroll the app makes itself (bringing a day into view) leaves it alone.
+  bool tabsMini = false;
   double _acc = 0;
   bool _finger = false;
 
@@ -66,15 +67,15 @@ class _HomeState extends State<Home> {
     return false;
   }
 
-  void _setTabs(bool off) {
-    if (off != tabsOff) setState(() => tabsOff = off);
+  void _setTabs(bool mini) {
+    if (mini != tabsMini) setState(() => tabsMini = mini);
   }
 
-  /// Any move to another tab, or to setup, brings the tab bar back: Today doesn't scroll, so a bar hidden on Me
-  /// (Erase everything sits at the bottom of Me) would otherwise stay hidden for good.
+  /// Any move to another tab, or to setup, brings the full tab bar back: Today doesn't scroll, so a bar shrunk on Me
+  /// (Erase everything sits at the bottom of Me) would otherwise stay small for good.
   void _go(int i) {
     tab = i;
-    tabsOff = false;
+    tabsMini = false;
     _acc = 0;
     _finger = false;
   }
@@ -161,82 +162,103 @@ class _HomeState extends State<Home> {
                   ]),
                 ),
               ),
+              // Scrolled down, the bar shrinks to a small pill of icons at the foot of the screen (as Safari and Instagram do),
+              // so the page keeps nearly all of the screen and every tab stays one tap away. One value, m (0 full, 1 small),
+              // drives every part of it frame by frame: width, height, the inset, the labels folding away. Reduce Motion: no glide.
               Positioned(
-                left: 16,
-                right: 16,
+                left: 0,
+                right: 0,
                 bottom: 12 + mq.padding.bottom,
                 height: 64,
-                // Hidden, it slides below the screen's edge (with its shadow) and fades; Reduce Motion only fades it.
-                child: IgnorePointer(
-                  ignoring: tabsOff,
-                  child: AnimatedSlide(
-                    key: const ValueKey('tabSlide'),
-                    offset: Offset(0, tabsOff && !mq.disableAnimations ? (64 + 28 + 12 + mq.padding.bottom) / 64 : 0),
-                    duration: mq.disableAnimations ? Duration.zero : const Duration(milliseconds: 500),
+                child: RepaintBoundary(
+                  child: TweenAnimationBuilder<double>(
+                    key: const ValueKey('tabMini'),
+                    tween: Tween(end: tabsMini ? 1 : 0),
+                    duration: mq.disableAnimations ? Duration.zero : const Duration(milliseconds: 520),
                     curve: const Cubic(.2, 1, .3, 1),
-                    child: AnimatedOpacity(
-                      key: const ValueKey('tabFade'),
-                      opacity: tabsOff ? 0 : 1,
-                      duration: Duration(milliseconds: tabsOff ? 250 : 300),
-                      curve: Curves.ease,
-                      child: Glass(
-                  key: const ValueKey('tabBar'),
-                  color: bar.glass,
-                  blur: 24,
-                  saturate: 1.8,
-                  radius: BorderRadius.circular(999),
-                  edge: bar.ink.withValues(alpha: .14),
-                  shadow: const [BoxShadow(color: Color(0x1F000000), blurRadius: 24, offset: Offset(0, 8))],
-                  child: LayoutBuilder(builder: (context, b) {
-                    final w = (b.maxWidth - 12) / tabs.length;
-                    return Stack(children: [
-                      AnimatedPositioned(
-                        duration: mq.disableAnimations ? Duration.zero : const Duration(milliseconds: 550),
-                        curve: const _Spring(),
-                        left: 6 + w * pos,
-                        top: 6,
-                        width: w,
-                        height: 52,
-                        child: AnimatedContainer(key: const ValueKey('tabPill'), duration: const Duration(milliseconds: 300), decoration: BoxDecoration(color: bar.fill, borderRadius: BorderRadius.circular(999))),
-                      ),
-                      // the tabs sit exactly on the pill's track: 6 in from every edge and 52 tall, so icon and label are centred in the pill
-                      Positioned(
-                        left: 6,
-                        right: 6,
-                        top: 6,
-                        height: 52,
-                        child: Row(children: [
-                          for (final tb in tabs)
-                            Expanded(
-                              child: Semantics(
-                                button: true,
-                                selected: tab == tb.i,
-                                label: tb.label,
-                                excludeSemantics: true,
-                                child: GestureDetector(
-                                  behavior: HitTestBehavior.opaque,
-                                  onTap: () {
-                                    if (tab == tb.i) return;
-                                    Haptics.play('select');
-                                    setState(() => _go(tb.i));
-                                  },
-                                  child: SizedBox(
-                                    height: 52,
-                                    child: Column(key: ValueKey('tab${tb.i}'), mainAxisAlignment: MainAxisAlignment.center, children: [
-                                      LineIcon(tb.icon, size: 24, stroke: tab == tb.i ? 2.1 : 1.7, color: tab == tb.i ? bar.sel : bar.ink2),
-                                      const SizedBox(height: 1),
-                                      Text(tb.label, style: TextStyle(fontSize: zh ? 12 : 11, fontWeight: FontWeight.w500, height: 1.1, letterSpacing: .1, color: tab == tb.i ? bar.sel : bar.ink2)),
-                                    ]),
+                    builder: (context, m, _) => LayoutBuilder(builder: (context, room) {
+                      double lerp(double a, double b) => a + (b - a) * m;
+                      final fullW = room.maxWidth - 32, smallW = 8.0 + 56 * tabs.length;
+                      final h = lerp(64, 48), pad = lerp(6, 4), slotH = h - 2 * pad;
+                      final labelK = (1 - m).clamp(0.0, 1.0), labelO = (1 - m / .45).clamp(0.0, 1.0);
+                      return Align(
+                        alignment: Alignment.bottomCenter,
+                        child: SizedBox(
+                          width: lerp(fullW, math.min(fullW, smallW)),
+                          height: h,
+                          child: Glass(
+                            key: const ValueKey('tabBar'),
+                            color: bar.glass,
+                            blur: 24,
+                            saturate: 1.8,
+                            radius: BorderRadius.circular(999),
+                            edge: bar.ink.withValues(alpha: .14),
+                            shadow: const [BoxShadow(color: Color(0x1F000000), blurRadius: 24, offset: Offset(0, 8))],
+                            child: LayoutBuilder(builder: (context, b) {
+                              final w = (b.maxWidth - 2 * pad) / tabs.length;
+                              return Stack(children: [
+                                // the pill glides between tabs on the web app's spring; its frame follows the bar's size every frame
+                                TweenAnimationBuilder<double>(
+                                  tween: Tween(end: pos.toDouble()),
+                                  duration: mq.disableAnimations ? Duration.zero : const Duration(milliseconds: 550),
+                                  curve: const _Spring(),
+                                  builder: (context, at, _) => Positioned(
+                                    left: pad + w * at,
+                                    top: pad,
+                                    width: w,
+                                    height: slotH,
+                                    child: AnimatedContainer(key: const ValueKey('tabPill'), duration: const Duration(milliseconds: 300), decoration: BoxDecoration(color: bar.fill, borderRadius: BorderRadius.circular(999))),
                                   ),
                                 ),
-                              ),
-                            ),
-                        ]),
-                      ),
-                    ]);
-                  }),
-                      ),
-                    ),
+                                // the tabs sit exactly on the pill's track, so icon and label are centred in the pill; each takes taps
+                                // over the bar's whole height
+                                Positioned.fill(
+                                  child: Row(children: [
+                                    SizedBox(width: pad),
+                                    for (final tb in tabs)
+                                      Expanded(
+                                        child: Semantics(
+                                          button: true,
+                                          selected: tab == tb.i,
+                                          label: tb.label,
+                                          excludeSemantics: true,
+                                          child: GestureDetector(
+                                            behavior: HitTestBehavior.opaque,
+                                            onTap: () {
+                                              if (tab == tb.i) {
+                                                if (tabsMini) setState(() => tabsMini = false); // the small bar's own tab opens it up again
+                                                return;
+                                              }
+                                              Haptics.play('select');
+                                              setState(() => _go(tb.i));
+                                            },
+                                            child: Column(key: ValueKey('tab${tb.i}'), mainAxisAlignment: MainAxisAlignment.center, children: [
+                                              LineIcon(tb.icon, size: 24, stroke: tab == tb.i ? 2.1 : 1.7, color: tab == tb.i ? bar.sel : bar.ink2),
+                                              SizedBox(height: labelK),
+                                              // the label folds up under its icon (and fades first), so the icon settles in the middle
+                                              ClipRect(
+                                                child: Align(
+                                                  alignment: Alignment.topCenter,
+                                                  heightFactor: labelK,
+                                                  child: Opacity(
+                                                    opacity: labelO,
+                                                    child: Text(tb.label, key: ValueKey('tabLabel${tb.i}'), maxLines: 1, style: TextStyle(fontSize: zh ? 12 : 11, fontWeight: FontWeight.w500, height: 1.1, letterSpacing: .1, color: tab == tb.i ? bar.sel : bar.ink2)),
+                                                  ),
+                                                ),
+                                              ),
+                                            ]),
+                                          ),
+                                        ),
+                                      ),
+                                    SizedBox(width: pad),
+                                  ]),
+                                ),
+                              ]);
+                            }),
+                          ),
+                        ),
+                      );
+                    }),
                   ),
                 ),
               ),

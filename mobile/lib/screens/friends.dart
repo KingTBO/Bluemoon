@@ -63,6 +63,9 @@ class _FriendsScreenState extends State<FriendsScreen> with TickerProviderStateM
   late final _grow = AnimationController(vsync: this, duration: const Duration(milliseconds: 540));
   final _cardKeys = <String, GlobalKey>{};
   final _bodyKey = GlobalKey();
+  // the scroller keeps its state while the grow and shrink wrap it and let it go again (so nothing inside starts over)
+  final _scrollKey = GlobalKey();
+  final _rects = <String, Rect>{}; // each card's last frame, so a closing group knows where it is headed from the first frame
   Rect? _from; // the card's frame, in the tab's own coordinates
   String? _growId;
   bool _closing = false;
@@ -152,9 +155,10 @@ class _FriendsScreenState extends State<FriendsScreen> with TickerProviderStateM
     if (!f.enter(id)) return;
     _t0 = DateTime.now().millisecondsSinceEpoch;
     if (box != null && me != null && !MediaQuery.of(context).disableAnimations) {
-      _from = box.localToGlobal(Offset.zero, ancestor: me) & box.size;
+      _from = _rects[id] = box.localToGlobal(Offset.zero, ancestor: me) & box.size;
       _growId = id;
       _closing = false;
+      _closed = null;
       _grow.duration = const Duration(milliseconds: 540);
       _grow.forward(from: 0).whenComplete(() {
         if (mounted) setState(() => _from = null);
@@ -173,19 +177,24 @@ class _FriendsScreenState extends State<FriendsScreen> with TickerProviderStateM
     f.view = null;
     final reduce = MediaQuery.of(context).disableAnimations;
     if (_scroll.hasClients) _scroll.jumpTo(0);
-    setState(() {});
     if (!reduce) {
-      // the page shrinks back onto its card once the list is laid out again
+      // the group stays drawn full size over the cards from this very frame (the spring sits at its end, where the card's
+      // frame plays no part), so the plain list never shows for a frame before the page starts to shrink
+      final at = _grow.isAnimating ? _grow.value : 1.0;
+      _grow.stop();
+      _grow.value = at;
+      _from = _rects[v.id] ?? (Offset.zero & (context.size ?? const Size(1, 1)));
+      _growId = v.id;
+      _closing = true;
+      _closed = v;
+      // then the page shrinks back onto its card once the list is laid out again
       WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || _closed != v) return;
         final k = _cardKeys[v.id], box = k?.currentContext?.findRenderObject() as RenderBox?, me = context.findRenderObject() as RenderBox?;
-        if (box == null || me == null || !mounted) return;
-        _from = box.localToGlobal(Offset.zero, ancestor: me) & box.size;
-        _growId = v.id;
-        _closing = true;
-        _closed = v;
+        if (box != null && me != null && box.hasSize) _from = box.localToGlobal(Offset.zero, ancestor: me) & box.size;
         _grow.duration = const Duration(milliseconds: 440);
-        _grow.reverse(from: 1).whenComplete(() {
-          if (mounted) {
+        _grow.reverse(from: at).whenComplete(() {
+          if (mounted && _closed == v) {
             setState(() {
               _from = null;
               _closed = null;
@@ -195,6 +204,7 @@ class _FriendsScreenState extends State<FriendsScreen> with TickerProviderStateM
         setState(() {});
       });
     }
+    setState(() {});
     f.refresh();
   }
 
@@ -235,7 +245,7 @@ class _FriendsScreenState extends State<FriendsScreen> with TickerProviderStateM
     }
     // the empty states' last button sits 107 points above the screen's foot, as on the web (its own 10-point margin included)
     final emptyish = !f.signedIn || (!page && f.groups.isEmpty);
-    Widget body = scroller(content, key: const ValueKey('frScroll'), ctl: _scroll, cut: emptyish ? 7 : 0);
+    Widget body = scroller(content, key: _scrollKey, ctl: _scroll, cut: emptyish ? 7 : 0);
     // the card grows into the group (or the group shrinks back onto it): the page's frame moves from the card's on one spring
     if (_from != null && (page || _closed != null)) {
       final under = _closing ? null : _cardsBehind(context, scroller);

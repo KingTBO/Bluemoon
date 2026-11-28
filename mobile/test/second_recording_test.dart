@@ -1,5 +1,6 @@
 // Tengbo's second screen recording (27 Nov 2026): Appearance switching showed a blurry screen first, the tab bar stayed
 // up while scrolling, and an opened wheel in setup sat half below the fold until he scrolled. Each checked here.
+import 'package:fasting_app/screens/home.dart';
 import 'package:fasting_app/screens/setup.dart';
 import 'package:fasting_app/screens/today.dart';
 import 'package:fasting_app/ui/theme.dart';
@@ -7,7 +8,7 @@ import 'package:fasting_app/ui/wheel.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'me_test.dart' show openMe, k, r;
+import 'me_test.dart' show openMe, k, near, r;
 import 'setup_test.dart' show fresh, setup, step, tapCta;
 
 void main() {
@@ -23,30 +24,46 @@ void main() {
     }
   });
 
-  testWidgets('scrolling Me down hides the tab bar; up, the top and a tab tap bring it back', (t) async {
+  testWidgets('scrolling Me down shrinks the tab bar to a small pill; up, the top and a tab tap bring it back', (t) async {
     await openMe(t);
-    double fade() => t.widget<AnimatedOpacity>(k('tabFade')).opacity;
-    expect(fade(), 1);
+    final screen = t.getSize(find.byType(Home));
+    bool small() => r(t, 'tabBar').height < 50;
+    expect(small(), isFalse);
+    expect(r(t, 'tabBar').height, 64);
     await t.drag(k('meScroll'), const Offset(0, -220));
     await step(t, 700);
-    expect(fade(), 0, reason: 'down 220 hides it');
-    expect(r(t, 'tabBar').top, greaterThan(t.view.physicalSize.height / t.view.devicePixelRatio), reason: 'it slid below the screen');
+    expect(small(), isTrue, reason: 'down 220 shrinks it');
+    final bar = r(t, 'tabBar');
+    expect(bar.height, 48);
+    expect(bar.width, 8 + 56 * 4, reason: 'four icons, 56 each, in a 4-point inset');
+    near(bar.center.dx, screen.width / 2, 'the small bar is centred');
+    near(bar.bottom, screen.height - 12, 'it keeps its place at the foot of the screen');
+    expect(t.widget<Opacity>(find.ancestor(of: k('tabLabel3'), matching: find.byType(Opacity)).first).opacity, 0, reason: 'icons only');
     await t.drag(k('meScroll'), const Offset(0, 60));
     await step(t, 700);
-    expect(fade(), 1, reason: 'a little up brings it back');
+    expect(small(), isFalse, reason: 'a little up brings the full bar back');
     await t.drag(k('meScroll'), const Offset(0, -220));
     await step(t, 700);
-    expect(fade(), 0);
+    expect(small(), isTrue);
     await t.drag(k('meScroll'), const Offset(0, 1200));
     await step(t, 900);
-    expect(fade(), 1, reason: 'at the top it always shows');
-    // going to another tab brings it back
+    expect(small(), isFalse, reason: 'at the top it is always full');
+    // the small bar's own tab opens it up again, in place
     await t.drag(k('meScroll'), const Offset(0, -260));
     await step(t, 700);
-    expect(fade(), 0);
-    await t.tap(k('tab1'), warnIfMissed: false); // hidden, the bar takes no taps
-    await step(t, 300);
-    expect(fade(), 0);
+    expect(small(), isTrue);
+    await t.tap(k('tab3'));
+    await step(t, 700);
+    expect(small(), isFalse);
+    expect(k('meScroll'), findsOneWidget, reason: 'still on Me');
+    // and the small bar still takes taps: another tab opens straight away, with the full bar
+    await t.drag(k('meScroll'), const Offset(0, -260));
+    await step(t, 700);
+    expect(small(), isTrue);
+    await t.tap(k('tab1'));
+    await step(t, 700);
+    expect(small(), isFalse);
+    expect(k('meScroll'), findsNothing, reason: 'Days is showing');
   });
 
   testWidgets('an opened wheel in Me is brought fully into view above the tab bar', (t) async {
@@ -59,7 +76,7 @@ void main() {
     await step(t, 1200);
     final wheel = r(t, 'usualWheel');
     expect(wheel.bottom, lessThanOrEqualTo(r(t, 'tabBar').top + .5), reason: 'the whole wheel shows above the tab bar');
-    expect(t.widget<AnimatedOpacity>(k('tabFade')).opacity, 1, reason: 'the app’s own scroll leaves the tab bar up');
+    expect(r(t, 'tabBar').height, 64, reason: 'the app’s own scroll leaves the tab bar full');
   });
 
   testWidgets('setup: Stop eating at opens fully in view, above Continue', (t) async {
