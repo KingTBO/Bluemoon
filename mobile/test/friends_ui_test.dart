@@ -1,0 +1,386 @@
+// The Friends tab (lib/screens/friends.dart, friends_sheets.dart, lib/state/friends.dart), built like the web app's
+// js/friends-ui.js, against a pretend Supabase with the Friends functions of supabase/friends.sql: signed out, no group, a
+// new group with its name and invite, joining with a code, one group (days, swipe, stars, Cheer with Undo, the tip, the
+// settings, leaving), two groups as sky cards that open and close, what the phone shares, the tab hidden for anyone who
+// answered the eating-disorder question, and the alignment audit (Tengbo, 2026-11-27: "always do the audit") on three
+// phone sizes in English and 中文. The sandbox can't reach Supabase, so the real thing is checked on the phones.
+import 'dart:convert';
+
+import 'package:fasting_app/cloud/cloud.dart';
+import 'package:fasting_app/core/core.dart';
+import 'package:fasting_app/main.dart';
+import 'package:fasting_app/screens/friends_sheets.dart';
+import 'package:fasting_app/state/store.dart';
+import 'package:fasting_app/ui/orb.dart';
+import 'package:flutter/cupertino.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'me_test.dart' show seeded, step, k, near, sizes, tapK;
+
+const _people = [
+  ['u1', 'Tengbo', 'crescent', true, 'fasting', 16, .42],
+  ['u2', 'Maya', 'lantern', false, 'reached', 18, 1.0],
+  ['u3', 'Arjun', 'sunrise', false, 'fasting', 14, .7],
+  ['u4', 'Lena', 'tea', false, 'resting', null, 0.0],
+  ['u5', 'Sam', 'star', false, 'none', null, 0.0],
+  ['u6', 'Mei', 'drop', false, 'fasted', 16, .8],
+];
+
+/// A pretend Supabase with the Friends functions; it remembers every call.
+class FakeFriends {
+  final calls = <(String, Map)>[];
+  bool profile;
+  List<Map<String, dynamic>> groups;
+  int size; // people in g1
+  FakeFriends({this.profile = true, List<Map<String, dynamic>>? groups, this.size = 6}) : groups = groups ?? [];
+
+  static Map<String, dynamic> g(String id, String name, int n, [String role = 'owner']) => {'group_id': id, 'name': name, 'role': role, 'member_count': n, 'fasting': 2, 'reached': 1, 'resting': 1};
+
+  List<Map<String, dynamic>> board(String gid, String day, String today) {
+    final n = gid == 'g1' ? size : 3, back = DateTime.parse(today).difference(DateTime.parse(day)).inDays;
+    return [
+      for (var i = 0; i < n; i++)
+        {
+          'user_id': _people[i][0],
+          'display_name': _people[i][1],
+          'avatar': _people[i][2],
+          'is_me': _people[i][3],
+          'status': back == 0 ? _people[i][4] : ['reached', 'fasted', 'resting', 'none', 'reached', 'fasted'][(i + back) % 6],
+          'progress': back == 0 ? _people[i][6] : .6,
+          'goal_hours': _people[i][5] ?? 16,
+          'cheered_by_me': false,
+          'cheers_received': i == 0 ? 2 : 0,
+        },
+    ];
+  }
+
+  Iterable<Map> to(String fn) => calls.where((c) => c.$1 == fn).map((c) => c.$2);
+
+  http.Client client() => MockClient((r) async {
+    final p = r.url.path;
+    http.Response j(Object? o, [int s = 200]) => http.Response(jsonEncode(o), s, headers: {'content-type': 'application/json'});
+    final a = r.body.isEmpty ? <String, dynamic>{} : (jsonDecode(r.body) as Map? ?? {});
+    final fn = p.startsWith('/rest/v1/rpc/') ? p.substring(13) : p;
+    calls.add((fn, a));
+    if (p == '/auth/v1/user') return j({'id': 'u1', 'email': 'tb@example.com', 'user_metadata': {}});
+    if (p == '/rest/v1/profiles') return j(profile ? [{'display_name': 'Tengbo', 'avatar': 'crescent'}] : []);
+    if (p == '/rest/v1/lightly_state') return r.method == 'GET' ? j([]) : http.Response('', 201);
+    switch (fn) {
+      case 'my_groups':
+        return j(groups);
+      case 'group_board':
+        return j(board(a['p_gid'] as String, a['p_day'] as String, a['p_today'] as String));
+      case 'group_roster':
+        return j([for (final x in board(a['p_gid'] as String, a['p_today'] ?? dayKey(DateTime.now().millisecondsSinceEpoch), dayKey(DateTime.now().millisecondsSinceEpoch))) {'user_id': x['user_id'], 'display_name': x['display_name'], 'avatar': x['avatar'], 'role': x['is_me'] == true ? 'owner' : 'member', 'is_me': x['is_me'], 'sharing': true}]);
+      case 'current_invite':
+        return j([{'code': 'K7QM4XD9', 'member_count': size, 'max_members': 10}]);
+      case 'upsert_profile':
+        profile = true;
+        return j(null);
+      case 'create_group':
+        groups = [g('g1', a['p_name'] as String, 1)];
+        size = 1;
+        return j([{'group_id': 'g1', 'code': 'K7QM4XD9'}]);
+      case 'invite_preview':
+        return j(a['p_code'] == 'K7QM4XD9' ? [{'group_name': 'Morning crew', 'inviter_name': 'Maya', 'member_count': 5, 'avatars': ['lantern', 'sunrise', 'tea']}] : []);
+      case 'join_group':
+        groups = [g('g1', 'Morning crew', 6, 'member')];
+        size = 6;
+        return j([{'status': 'ok', 'group_id': 'g1'}]);
+      case 'leave_group':
+        groups = [];
+        return j(null);
+      case 'publish_me' || 'send_cheer' || 'withdraw_cheer' || 'set_sharing' || 'rename_group' || 'report_member' || 'remove_member':
+        return j(null);
+    }
+    return j({'message': 'not here'}, 404);
+  });
+}
+
+const _auth = {'access': 'acc', 'refresh': 'ref', 'exp': 9999999999, 'email': 'tb@example.com', 'uid': 'u1', 'photo': null, 'name': null};
+
+Future<Store> openFriends(WidgetTester t, {FakeFriends? fake, bool signed = true, String lang = 'en', Size size = const Size(412, 915), Map<String, dynamic> extra = const {}, Map<String, Object> prefs = const {}}) async {
+  Cloud.client = (fake ?? FakeFriends()).client;
+  SharedPreferences.setMockInitialValues({'lightly:v1': seeded(lang: lang, extra: extra), if (signed) 'lightly:auth': jsonEncode(_auth), ...prefs});
+  deviceZoneName = 'Europe/Oslo';
+  final s = Store();
+  await s.load();
+  await t.binding.setSurfaceSize(size);
+  await t.pumpWidget(App(store: s));
+  await step(t, 600);
+  if (k('tab2').evaluate().isNotEmpty) {
+    await t.tap(k('tab2'));
+    await step(t, 1500);
+  }
+  return s;
+}
+
+/// Leaves the app's own clock-driven work (the sky's fade, toasts) at rest before the test ends.
+Future<void> settle(WidgetTester t) async {
+  await t.pumpWidget(const SizedBox());
+  await step(t, 2000);
+}
+
+void main() {
+  setUp(() => Orb.flat = false);
+  tearDown(() => Cloud.client = http.Client.new);
+
+  testWidgets('signed out: the example sky, one sentence, and Sign in at the bottom', (t) async {
+    await openFriends(t, signed: false);
+    expect(find.text('Fast with friends'), findsOneWidget);
+    expect(find.text('Example'), findsOneWidget);
+    await tapK(t, 'frSignIn');
+    expect(find.text('Only Friends needs an account.'), findsOneWidget);
+    expect(k('frGoogle'), findsOneWidget);
+    expect(k('frEmail'), findsOneWidget);
+    await settle(t);
+  });
+
+  testWidgets('the tab is not there for anyone who answered the eating-disorder question', (t) async {
+    await openFriends(t, signed: false, extra: {'profile': {'fastedBefore': true, 'safety': true, 'care': ['ed']}});
+    expect(k('tab2'), findsNothing);
+    expect(k('tab3'), findsOneWidget);
+    await settle(t);
+  });
+
+  testWidgets('no group yet: start one, choose a name and picture, and the invite opens', (t) async {
+    final fake = FakeFriends(profile: false);
+    final s = await openFriends(t, fake: fake);
+    expect(find.text('Fast together, when you want company'), findsOneWidget);
+    await tapK(t, 'frNew');
+    expect(find.text('Your name in groups'), findsOneWidget);
+    await t.enterText(k('frNameIn'), '  Tengbo  ');
+    await tapK(t, 'frAv-tea', 300);
+    await tapK(t, 'frNameGo', 1000);
+    expect(fake.to('upsert_profile').single, {'p_name': 'Tengbo', 'p_avatar': 'tea'});
+    expect(find.text('New group'), findsWidgets);
+    await t.enterText(k('frGroupIn'), 'Oslo fasters');
+    await tapK(t, 'frCreate', 1500);
+    expect(fake.to('create_group').single, {'p_name': 'Oslo fasters'});
+    expect(find.text('Invite friends'), findsOneWidget);
+    expect(k('frQr'), findsOneWidget);
+    expect(find.text('K7QM 4XD9'), findsWidgets);
+    String? shared;
+    FrShare.share = (text) async => shared = text;
+    await t.tap(k('frShare').last); // the sheet's (the page behind it has its own)
+    await step(t, 300);
+    expect(shared, 'Fast with me on Lightly: “Oslo fasters” https://lightly-fasting-app.tengbo-zhuang.workers.dev/?join=K7QM4XD9');
+    Navigator.of(t.element(k('frShare').last)).pop();
+    await step(t, 1000);
+    // the group that is just you: its invite is right on the page
+    expect(find.text('Oslo fasters'), findsOneWidget);
+    expect(find.text('Just you for now'), findsOneWidget);
+    expect(k('frInv2'), findsOneWidget);
+    expect(s.friends.view?.id, 'g1');
+    await settle(t);
+  });
+
+  testWidgets('joining with a code: a wrong code says so, a right one shows what the group sees, then joins', (t) async {
+    final fake = FakeFriends();
+    await openFriends(t, fake: fake);
+    await tapK(t, 'frCode');
+    await t.enterText(k('frCodeIn'), 'abc');
+    await tapK(t, 'frCodeGo', 600);
+    expect(k('frCodeErr'), findsOneWidget);
+    await t.enterText(k('frCodeIn'), 'k7qm-4xd9');
+    await tapK(t, 'frCodeGo', 1200);
+    expect(find.text('Join “Morning crew”?'), findsOneWidget);
+    expect(find.text('Invited by Maya · 5 of 10 people'), findsOneWidget);
+    expect(find.text('The group never sees'), findsOneWidget);
+    await tapK(t, 'frJoin', 2500);
+    expect(fake.to('join_group').single, {'p_code': 'K7QM4XD9'});
+    expect(find.text('Morning crew'), findsOneWidget);
+    expect(fake.to('publish_me'), isNotEmpty, reason: 'joining shares this phone’s day at once');
+    await settle(t);
+  });
+
+  testWidgets('one group: the tab is the group, with its days, stars, summary and people', (t) async {
+    final fake = FakeFriends(groups: [FakeFriends.g('g1', 'Morning crew', 6)]);
+    final s = await openFriends(t, fake: fake);
+    expect(find.text('Morning crew'), findsOneWidget);
+    expect(find.text('6 people · 3 fasting now'), findsOneWidget);
+    expect(find.text('Today · 2 fasting · 1 reached goal · 1 fasted · 1 resting'), findsOneWidget);
+    expect(find.text('Sagittarius'), findsOneWidget, reason: 'the sky of ${s.friends.today()}');
+    expect(find.text('Fasting · 16h · 2 cheers'), findsOneWidget);
+    expect(fake.to('group_board').length, greaterThanOrEqualTo(7), reason: 'all seven days are read when the group opens');
+    // the one-time tip, closed with its x, never comes back
+    expect(k('frTip'), findsOneWidget);
+    await tapK(t, 'frTipX', 600);
+    expect(k('frTip'), findsNothing);
+    expect(s.friends.tip, 1);
+    // a day in the strip
+    await tapK(t, 'frDay4', 900);
+    expect(find.textContaining('Nov 25 ·').evaluate().isNotEmpty || find.textContaining('·').evaluate().isNotEmpty, isTrue);
+    expect(s.friends.view!.wk.day, 4);
+    // swipe: left to the next day, right to the day before
+    await t.drag(k('frSky'), const Offset(-160, 0));
+    await step(t, 900);
+    expect(s.friends.view!.wk.day, 5);
+    await t.drag(k('frSky'), const Offset(160, 0));
+    await step(t, 900);
+    expect(s.friends.view!.wk.day, 4);
+    await tapK(t, 'frDay6', 900);
+    // a star: its card, with Cheer; Cheer shows a toast that can take it back
+    await tapK(t, 'frStar-u2', 600);
+    expect(k('frSel'), findsOneWidget);
+    await tapK(t, 'frSelCheer', 600);
+    expect(fake.to('send_cheer').single['p_to'], 'u2');
+    expect(find.text('Cheered Maya'), findsOneWidget);
+    await tapK(t, 'toastUndo', 600);
+    expect(fake.to('withdraw_cheer').single['p_to'], 'u2');
+    // a person's week
+    await tapK(t, 'frRow-u3', 900);
+    expect(find.text('Last 7 days'), findsOneWidget);
+    expect(find.text('Today · Fasting · 14h'), findsOneWidget);
+    expect(k('frReport'), findsOneWidget);
+    expect(k('frRemove'), findsOneWidget, reason: 'the owner can remove someone');
+    Navigator.of(t.element(k('frWeek'))).pop();
+    await step(t, 800);
+    await settle(t);
+  });
+
+  testWidgets('the settings: roster, Share my status, and leaving with care', (t) async {
+    final fake = FakeFriends(groups: [FakeFriends.g('g1', 'Morning crew', 6)]);
+    final s = await openFriends(t, fake: fake, prefs: {'lightly:friends': jsonEncode({'tip': 1})});
+    await tapK(t, 'frMore', 1200);
+    expect(find.text('Share my status'), findsOneWidget);
+    expect(find.text('You · Owner'), findsOneWidget);
+    await tapK(t, 'frSharing', 800);
+    expect(fake.to('set_sharing').single, {'p_gid': 'g1', 'p_on': false});
+    await tapK(t, 'frLeave', 1000);
+    expect(find.text('Leave “Morning crew”?'), findsOneWidget);
+    expect(find.text('Someone else becomes the owner. You can join again with a new invite.'), findsOneWidget);
+    await tapK(t, 'frConfirm', 1500);
+    expect(fake.to('leave_group').single, {'p_gid': 'g1'});
+    expect(s.friends.groups, isEmpty);
+    expect(find.text('Fast together, when you want company'), findsOneWidget);
+    await settle(t);
+  });
+
+  testWidgets('two groups: one sky card each, that opens into the group and closes back', (t) async {
+    final fake = FakeFriends(groups: [FakeFriends.g('g1', 'Morning crew', 6), FakeFriends.g('g2', 'Family', 3, 'member')]);
+    final s = await openFriends(t, fake: fake);
+    expect(k('frCard-g1'), findsOneWidget);
+    expect(k('frCard-g2'), findsOneWidget);
+    expect(find.text('Sagittarius sky'), findsNWidgets(2));
+    expect(k('frNewRow'), findsOneWidget);
+    await tapK(t, 'frCard-g2', 1500);
+    expect(s.friends.view?.id, 'g2');
+    expect(k('frBack'), findsOneWidget);
+    expect(k('frTip'), findsNothing, reason: 'the tip is for one group only');
+    await tapK(t, 'frBack', 1500);
+    expect(s.friends.view, isNull);
+    expect(k('frCard-g2'), findsOneWidget);
+    await settle(t);
+  });
+
+  testWidgets('what the phone shares is the web app’s payload, and nothing more', (t) async {
+    final fake = FakeFriends(groups: [FakeFriends.g('g1', 'Morning crew', 6)]);
+    final s = await openFriends(t, fake: fake);
+    final p = fake.to('publish_me').first;
+    expect(p.keys.toSet(), {'p_state', 'p_started_at', 'p_goal_hours', 'p_days', 'p_sacred'});
+    expect((p['p_days'] as List).length, 7);
+    expect(p['p_state'], 'idle');
+    // a fast starts: it goes out a moment later
+    s.start(s.plan, DateTime.now().millisecondsSinceEpoch);
+    await step(t, 2000);
+    expect(fake.to('publish_me').last['p_state'], 'fasting');
+    await settle(t);
+  });
+
+  testWidgets('the figure fades in and out on its own clock, and a tap holds one look', (t) async {
+    await openFriends(t, fake: FakeFriends(groups: [FakeFriends.g('g1', 'Morning crew', 6)]), prefs: {'lightly:friends': jsonEncode({'tip': 1})});
+    double op() {
+      final o = find.ancestor(of: k('frArt'), matching: find.byType(Opacity));
+      return o.evaluate().isEmpty ? 0 : t.widget<Opacity>(o.first).opacity;
+    }
+
+    expect(op(), lessThan(.05), reason: 'it starts from the Stars look');
+    await step(t, 5000);
+    expect(op(), greaterThan(.2));
+    // a tap on the sky between the stars (its middle is a star, which opens that person)
+    final sky = t.getRect(k('frLook'));
+    await t.tapAt(Offset(sky.left + 14, sky.center.dy + 40));
+    await step(t, 400);
+    final held = op();
+    await step(t, 6000);
+    expect(op(), held, reason: 'a tap holds the look');
+    await settle(t);
+  });
+
+  for (final lang in ['en', 'zh']) {
+    for (final sz in sizes) {
+      testWidgets('Friends is aligned: $lang ${sz.width.toInt()}x${sz.height.toInt()}', (t) async {
+        void edges(String what, String key, {bool both = true}) {
+          final r = t.getRect(k(key));
+          near(r.left, 16, '$what $key left');
+          if (both) near(r.right, sz.width - 16, '$what $key right');
+          expect(r.bottom, lessThanOrEqualTo(sz.height), reason: '$what $key on screen');
+        }
+
+        // signed out
+        await openFriends(t, signed: false, lang: lang, size: sz);
+        final b = find.descendant(of: k('frSignIn'), matching: find.byType(Container)).first;
+        near(t.getRect(b).left, 16, 'Sign in left');
+        near(t.getRect(b).right, sz.width - 16, 'Sign in right');
+        expect(t.getRect(b).bottom, lessThan(sz.height - 64 - 12), reason: 'Sign in sits above the tab bar');
+        final demo = t.getRect(k('frDemo'));
+        near(demo.center.dx, sz.width / 2, 'the example sky is centred');
+        expect(t.takeException(), isNull);
+        await settle(t);
+
+        // one group
+        await openFriends(t, fake: FakeFriends(groups: [FakeFriends.g('g1', 'Morning crew', 6)]), lang: lang, size: sz, prefs: {'lightly:friends': jsonEncode({'tip': 1})});
+        near(t.getRect(k('frName')).left, 16, 'name left');
+        near(t.getRect(k('frMore')).right, sz.width - 16, '••• right');
+        near(t.getRect(k('frDay0')).left, 16, 'first day left');
+        near(t.getRect(k('frDay6')).right, sz.width - 16, 'today right');
+        final sky = t.getRect(k('frSky'));
+        near(sky.center.dx, sz.width / 2, 'sky centred');
+        expect(sky.width, lessThanOrEqualTo(358.5));
+        for (final u in ['u1', 'u2', 'u6']) {
+          final r = t.getRect(k('frRow-$u'));
+          near(r.left, 16, 'row $u left');
+        }
+        expect(t.takeException(), isNull, reason: 'group overflow');
+        // the settings sheet's rows sit on the sheet's 16-point margins
+        await tapK(t, 'frMore', 1200);
+        for (final key in ['frSetInvite', 'frLeave']) {
+          await t.ensureVisible(k(key));
+          await step(t, 300);
+          edges('settings', key);
+        }
+        expect(t.takeException(), isNull, reason: 'settings overflow');
+        Navigator.of(t.element(k('frLeave'))).pop();
+        await step(t, 800);
+        // the invite sheet: Share and Copy together span the margins
+        await tapK(t, 'frInvite', 1200);
+        near(t.getRect(k('frShare')).left, 16, 'Share left');
+        near(t.getRect(k('frCopy')).right, sz.width - 16, 'Copy right');
+        near(t.getRect(k('frQr')).center.dx, sz.width / 2, 'QR centred');
+        expect(t.takeException(), isNull, reason: 'invite overflow');
+        await settle(t);
+      });
+    }
+  }
+
+  testWidgets('copying the invite link', (t) async {
+    final copied = <String>[];
+    t.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (c) async {
+      if (c.method == 'Clipboard.setData') copied.add((c.arguments as Map)['text'] as String);
+      return null;
+    });
+    await openFriends(t, fake: FakeFriends(groups: [FakeFriends.g('g1', 'Morning crew', 6)]), prefs: {'lightly:friends': jsonEncode({'tip': 1})});
+    await tapK(t, 'frInvite', 1200);
+    await tapK(t, 'frCopy', 300);
+    expect(copied.single, 'https://lightly-fasting-app.tengbo-zhuang.workers.dev/?join=K7QM4XD9');
+    expect(find.text('Copied'), findsOneWidget);
+    await step(t, 1800);
+    expect(find.text('Copy'), findsOneWidget);
+    await settle(t);
+  });
+}

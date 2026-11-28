@@ -263,7 +263,8 @@ class Btn extends StatelessWidget {
   final VoidCallback? onTap;
   final bool sec;
   final bool quiet; // the web app's .btn.quiet: no fill, grey, 44 pt (a side way out, like "Export my fasts first")
-  const Btn(this.label, {super.key, this.onTap, this.sec = false, this.quiet = false});
+  final bool danger; // the web app's .btn.red.solid: white on red, for a step like Leave group
+  const Btn(this.label, {super.key, this.onTap, this.sec = false, this.quiet = false, this.danger = false});
   @override
   Widget build(BuildContext context) {
     final p = Palette.of(context);
@@ -291,11 +292,11 @@ class Btn extends StatelessWidget {
           child: Container(
             constraints: const BoxConstraints(minHeight: 52),
             alignment: Alignment.center,
-            decoration: BoxDecoration(color: sec ? p.fill : p.tint, borderRadius: BorderRadius.circular(999)),
+            decoration: BoxDecoration(color: danger ? const Color(0xFFC70012) : sec ? p.fill : p.tint, borderRadius: BorderRadius.circular(999)),
             child: Text(
               label,
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 17, fontWeight: sec ? FontWeight.w500 : FontWeight.w600, color: sec ? p.label : p.onTint),
+              style: TextStyle(fontSize: 17, fontWeight: sec ? FontWeight.w500 : FontWeight.w600, color: danger ? const Color(0xFFFFFFFF) : sec ? p.label : p.onTint),
             ),
           ),
         ),

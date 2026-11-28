@@ -1,0 +1,383 @@
+// Friends: the groups, boards and what this phone shares, a port of the web app's js/friends-ui.js (its st, view, refresh,
+// loadBoard, publish and actions). The rules are in lib/core/friends.dart, the database in supabase/friends.sql.
+// Friends keeps its own small copy on the phone (lightly:friends), apart from the app's state: it stays out of the backup and
+// the export file. Only Friends needs an account; nothing about it ever appears on Today, Days or Me.
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../cloud/cloud.dart';
+import '../core/core.dart';
+import '../core/friends.dart';
+import '../core/zodiac.dart';
+import 'store.dart';
+
+typedef FrRow = Map<String, dynamic>;
+
+/// A group's week: the seven days, oldest first, and each day's board (null until read).
+class FrWeek {
+  List<String> days;
+  String today;
+  List<List<FrRow>?> b;
+  int day = 6;
+  String err = '';
+  FrWeek(this.today, [List<List<FrRow>?>? b]) : days = weekDays(today), b = b ?? List.filled(7, null);
+  Map<String, dynamic> toJson() => {'today': today, 'days': days, 'b': b};
+  static FrWeek? fromJson(Object? j) {
+    if (j is! Map || j['today'] is! String) return null;
+    final raw = (j['b'] as List?) ?? const [];
+    return FrWeek(j['today'] as String, [for (var i = 0; i < 7; i++) i < raw.length && raw[i] is List ? [for (final r in raw[i] as List) (r as Map).cast<String, dynamic>()] : null]);
+  }
+}
+
+/// The open group.
+class FrView {
+  final String id;
+  String name, role;
+  int n;
+  FrWeek wk;
+  bool busy = false, invBusy = false;
+  String? sel, sign;
+  String look = 'auto'; // the sky: auto (the 14-second fade), art, lines
+  final List<String> order = []; // the people in the order they joined, kept steady from day to day
+  FrRow? inv;
+  FrView({required this.id, required this.name, required this.role, required this.n, required this.wk});
+}
+
+class Friends extends ChangeNotifier {
+  final Store s;
+  Friends(this.s);
+
+  static const _k = 'lightly:friends';
+  static int Function() clock = () => DateTime.now().millisecondsSinceEpoch;
+
+  List<FrRow> groups = [];
+  FrRow? profile; // {display_name, avatar}: the name for groups, never taken from the email address
+  int at = 0; // when the groups were last read
+  String err = '';
+  String joinCode = '';
+  String uid = '';
+  Map<String, FrWeek> wk = {}; // today's board of each group, so the cards draw at once
+  int tip = 0; // the one-time "More groups" tip was shown
+  bool tipOn = false;
+
+  FrView? view;
+  bool loading = false;
+  ({Map<String, dynamic>? last, int at, bool busy}) _pub = (last: null, at: 0, busy: false);
+  Timer? _changed;
+  FrRow? previewRow;
+  String previewCode = '';
+
+  Cloud get cl => s.cloud;
+  bool get signedIn => cl.signedIn;
+
+  /// The tab exists for everyone, except anyone who answered the eating-disorder question.
+  bool get enabled => frAvailable(s.careKeys);
+  String today() => dayKey(clock());
+  bool get single => signedIn && groups.length == 1;
+
+  void load(SharedPreferences p) {
+    try {
+      final j = jsonDecode(p.getString(_k) ?? 'null');
+      if (j is Map) {
+        groups = [for (final g in (j['groups'] as List? ?? const [])) (g as Map).cast<String, dynamic>()];
+        profile = (j['profile'] as Map?)?.cast<String, dynamic>();
+        at = (j['at'] as num?)?.toInt() ?? 0;
+        err = j['err'] as String? ?? '';
+        joinCode = j['joinCode'] as String? ?? '';
+        uid = j['uid'] as String? ?? '';
+        tip = (j['tip'] as num?)?.toInt() ?? 0;
+        wk = {for (final e in ((j['wk'] as Map?) ?? const {}).entries) e.key as String: ?FrWeek.fromJson(e.value)};
+      }
+    } catch (_) {}
+  }
+
+  void save() {
+    s.prefs?.setString(_k, jsonEncode({'groups': groups, 'profile': profile, 'at': at, 'err': err, 'joinCode': joinCode, 'uid': uid, 'wk': wk, 'tip': tip}));
+  }
+
+  void _say() => notifyListeners();
+
+  /// Signed out: everything about the last account goes.
+  void signedOut() {
+    groups = [];
+    profile = null;
+    at = 0;
+    err = '';
+    uid = '';
+    wk = {};
+    view = null;
+    save();
+    _say();
+  }
+
+  // ---------- reading ----------
+  /// The groups (and whether this person already has a name for groups). The last good answer stays on screen if it fails.
+  Future<void> refresh() async {
+    if (!signedIn || loading) return _say();
+    loading = true;
+    final u = cl.auth?.uid ?? '';
+    if (uid != u) {
+      uid = u;
+      groups = [];
+      profile = null;
+      at = 0;
+      wk = {};
+      view = null;
+    }
+    try {
+      final r = await Future.wait([cl.rpc('my_groups', {'p_today': today()}), cl.call('/rest/v1/profiles?select=display_name,avatar', token: await cl.token())]);
+      groups = [for (final g in (r[0] as List? ?? const [])) (g as Map).cast<String, dynamic>()];
+      final p = r[1] as List?;
+      profile = p != null && p.isNotEmpty ? (p.first as Map).cast<String, dynamic>() : null;
+      at = clock();
+      err = '';
+      save();
+      if (view != null && !groups.any((g) => g['group_id'] == view!.id)) view = null; // removed, or left on another phone
+      if (view == null) await loadToday();
+    } catch (e) {
+      err = e is CloudError && e.status == 401 ? 'failed' : frErrorKey(e);
+    }
+    loading = false;
+    _say();
+    publish();
+  }
+
+  /// Today's board of every group, for the cards (a failed read keeps what was there).
+  Future<void> loadToday() async {
+    if (groups.length < 2) return;
+    final t = today(), keep = <String, FrWeek>{};
+    await Future.wait(groups.map((g) async {
+      final id = g['group_id'] as String, old = wk[id];
+      final w = old != null && old.today == t ? FrWeek(t, [...old.b]) : FrWeek(t);
+      try {
+        w.b[6] = _rows(await cl.rpc('group_board', {'p_gid': id, 'p_today': t, 'p_day': t}));
+        keep[id] = w;
+      } catch (_) {
+        if (old != null) keep[id] = old;
+      }
+    }));
+    wk = keep;
+    save();
+  }
+
+  static List<FrRow> _rows(Object? r) => [for (final x in (r as List? ?? const [])) (x as Map).cast<String, dynamic>()];
+
+  /// Set up a group's screen: the week the cards already hold shows at once, then all seven days are read again.
+  bool enter(String id) {
+    final g = groups.where((x) => x['group_id'] == id).firstOrNull;
+    if (g == null) return false;
+    final t = today(), c = wk[id];
+    view = FrView(id: id, name: g['name'] as String? ?? '', role: g['role'] as String? ?? 'member', n: (g['member_count'] as num?)?.toInt() ?? 1, wk: FrWeek(t, c != null && c.today == t ? [...c.b] : null));
+    return true;
+  }
+
+  /// The group's week goes back into its card's copy when the group is left for the list.
+  void keepWeek() {
+    final v = view;
+    if (v != null && v.wk.today == today() && v.wk.b[6] != null) {
+      wk[v.id] = FrWeek(v.wk.today, [...v.wk.b]);
+      save();
+    }
+  }
+
+  /// The group's boards: all seven days when it opens, then today (and a day not read yet).
+  Future<void> loadBoard(bool all) async {
+    final v = view;
+    if (v == null || !signedIn || v.busy) return;
+    final w = v.wk, t = today();
+    if (w.today != t) {
+      w.today = t;
+      w.days = weekDays(t);
+      w.b = List.filled(7, null);
+      all = true;
+    }
+    final idx = [for (var i = 0; i < 7; i++) if (all || i == 6 || (i == w.day && w.b[i] == null)) i];
+    final before = jsonEncode([w.b, w.err]);
+    v.busy = true;
+    try {
+      final rs = await Future.wait(idx.map((i) async => (i, _rows(await cl.rpc('group_board', {'p_gid': v.id, 'p_today': t, 'p_day': w.days[i]})))));
+      for (final (i, r) in rs) {
+        w.b[i] = r;
+      }
+      w.err = '';
+    } catch (e) {
+      w.err = frErrorKey(e);
+    }
+    v.busy = false;
+    if (view != v) return;
+    if (w.err == 'not_member') {
+      view = null;
+      loading = false;
+      lost = true;
+      refresh();
+      return;
+    }
+    if (before != jsonEncode([w.b, w.err])) _say();
+    ensureInvite();
+  }
+
+  /// Set when the open group turned out to be gone ("You're not in this group any more."); the screen says so once.
+  bool lost = false;
+
+  /// A group that is just you shows its invite on the page: read it once.
+  Future<void> ensureInvite() async {
+    final v = view, b = v?.wk.b[v.wk.day];
+    if (v == null || v.inv != null || v.invBusy || b == null || b.length != 1) return;
+    v.invBusy = true;
+    try {
+      final r = await cl.rpc('current_invite', {'p_gid': v.id}) as List?;
+      v.invBusy = false;
+      if (r == null || r.isEmpty) return;
+      v.inv = (r.first as Map).cast<String, dynamic>();
+      if (view == v) _say();
+    } catch (_) {
+      v.invBusy = false;
+    }
+  }
+
+  FrRow? rowOf(String uid, int i) => view?.wk.b[i]?.where((r) => r['user_id'] == uid).firstOrNull;
+
+  /// The people in the order they joined: you first, then by when they came (the order the server sends).
+  List<FrRow> ordered(List<FrRow> rows, [FrView? on]) {
+    final v = on ?? view!;
+    for (final r in rows) {
+      if (!v.order.contains(r['user_id'])) v.order.add(r['user_id'] as String);
+    }
+    final by = {for (final r in rows) r['user_id']: r};
+    return [for (final u in v.order) if (by[u] != null) by[u]!];
+  }
+
+  bool cheerable(FrRow x) => view?.wk.day == 6 && x['is_me'] != true && (x['status'] == 'fasting' || x['status'] == 'reached');
+
+  // ---------- sharing my own day ----------
+  // What goes out is exactly frPayload (a state, a plan in hours and seven small day rows), when it changes, and as a heartbeat.
+  bool get wantsPublish => enabled && signedIn && profile != null && groups.isNotEmpty;
+
+  Map<String, dynamic> payload() => frPayload(
+    fasts: s.fasts,
+    curStart: s.cur?.start,
+    curGoal: s.cur?.goalH,
+    curPlan: s.cur?.planId,
+    flexUsed: s.flex.used,
+    off: s.off,
+    now: clock(),
+  );
+
+  Future<void> publish({bool force = false}) async {
+    if (!wantsPublish || _pub.busy) return;
+    final p = payload();
+    if (!force && frSame(p, _pub.last) && clock() - _pub.at < 600000) return;
+    _pub = (last: _pub.last, at: _pub.at, busy: true);
+    try {
+      await cl.rpc('publish_me', p);
+      _pub = (last: p, at: clock(), busy: false);
+    } catch (e) {
+      if (frErrorKey(e) == 'no_profile') profile = null;
+      _pub = (last: _pub.last, at: _pub.at, busy: false);
+    }
+  }
+
+  /// The app's state changed (a fast started or ended, a cheat day...): share it a moment later.
+  void changed() {
+    if (!wantsPublish) return;
+    _changed?.cancel();
+    _changed = Timer(const Duration(milliseconds: 1500), publish);
+  }
+
+  /// Every minute while the app is open, and when it comes back: share, and read again when Friends is on screen.
+  void tick({required bool shown, required bool sheet}) {
+    if (!enabled || !signedIn) return;
+    if (view != null && view!.sign != null && signAt(today()).k != view!.sign) _say();
+    publish();
+    if (shown && !sheet) view != null ? loadBoard(false) : refresh();
+  }
+
+  // ---------- actions ----------
+  Future<void> saveProfile(String name, String av) async {
+    await cl.rpc('upsert_profile', {'p_name': name, 'p_avatar': av});
+    profile = {'display_name': name, 'avatar': av};
+    save();
+  }
+
+  Future<String> createGroup(String name) async {
+    final r = await cl.rpc('create_group', {'p_name': name}) as List;
+    return (r.first as Map)['group_id'] as String;
+  }
+
+  Future<FrRow?> invite(String gid) async {
+    final r = await cl.rpc('current_invite', {'p_gid': gid}) as List?;
+    return r == null || r.isEmpty ? null : (r.first as Map).cast<String, dynamic>();
+  }
+
+  Future<List<FrRow>> roster(String gid) async => _rows(await cl.rpc('group_roster', {'p_gid': gid}));
+
+  /// Look first (it works without an account), so a friend sees which group before joining.
+  Future<FrRow?> preview(String code) async {
+    if (previewCode == code && previewRow != null) return previewRow;
+    final r = await cl.call('/rest/v1/rpc/invite_preview', method: 'POST', body: {'p_code': code}) as List?;
+    previewCode = code;
+    previewRow = r == null || r.isEmpty ? null : (r.first as Map).cast<String, dynamic>();
+    return previewRow;
+  }
+
+  /// join_group's status: ok, already, no_profile, invalid, full, cap, too_many; and the group it joined.
+  Future<(String, String?)> join(String code) async {
+    final r = await cl.rpc('join_group', {'p_code': code}) as List?;
+    final x = r == null || r.isEmpty ? const {'status': 'invalid'} : (r.first as Map);
+    return (x['status'] as String? ?? 'invalid', x['group_id'] as String?);
+  }
+
+  Future<void> leave(String gid) async {
+    await cl.rpc('leave_group', {'p_gid': gid});
+    view = null;
+    groups.removeWhere((g) => g['group_id'] == gid);
+    wk.remove(gid);
+    save();
+    _say();
+  }
+
+  Future<void> rename(String gid, String name) async {
+    await cl.rpc('rename_group', {'p_gid': gid, 'p_name': name});
+    if (view?.id == gid) view!.name = name;
+    for (final g in groups) {
+      if (g['group_id'] == gid) g['name'] = name;
+    }
+    save();
+    _say();
+  }
+
+  Future<void> setSharing(String gid, bool on) => cl.rpc('set_sharing', {'p_gid': gid, 'p_on': on});
+  Future<void> remove(String gid, String uid) => cl.rpc('remove_member', {'p_gid': gid, 'p_uid': uid});
+  Future<void> report(String gid, String uid) => cl.rpc('report_member', {'p_gid': gid, 'p_uid': uid});
+
+  /// A silent Cheer, one per friend per day; the toast can take it back.
+  Future<void> cheer(FrRow x) async {
+    final v = view!;
+    x['cheered_by_me'] = true;
+    _say();
+    try {
+      await cl.rpc('send_cheer', {'p_gid': v.id, 'p_to': x['user_id'], 'p_day': v.wk.days[6]});
+    } catch (e) {
+      x['cheered_by_me'] = false;
+      _say();
+      rethrow;
+    }
+  }
+
+  void unCheer(FrView v, FrRow x) {
+    x['cheered_by_me'] = false;
+    _say();
+    cl.rpc('withdraw_cheer', {'p_gid': v.id, 'p_to': x['user_id'], 'p_day': v.wk.days[6]}).catchError((_) => null);
+  }
+
+  void poke() => _say();
+
+  @override
+  void dispose() {
+    _changed?.cancel();
+    super.dispose();
+  }
+}

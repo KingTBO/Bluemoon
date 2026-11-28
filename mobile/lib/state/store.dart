@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../cloud/cloud.dart';
 import '../core/core.dart';
 import '../native/haptics.dart';
+import 'friends.dart';
 
 /// The running fast (the web app's S.cur).
 class CurFast {
@@ -34,6 +35,9 @@ class Store extends ChangeNotifier {
 
   /// Sign-in and backup (Supabase, the same accounts as the web app). Signed out, it does nothing.
   late final Cloud cloud = Cloud(this);
+
+  /// Friends: groups and what this phone shares with them (signed in only), kept apart from this state.
+  late final Friends friends = Friends(this);
 
   /// The whole saved state as it was last read or merged, so the keys only the web app uses (Sound, Timeline, prayer times,
   /// the profile picture...) go back into the backup unchanged when this phone writes it.
@@ -87,6 +91,7 @@ class Store extends ChangeNotifier {
     startedAt ??= DateTime.now().millisecondsSinceEpoch;
     Haptics.enabled = haptics;
     await cloud.load(_prefs!);
+    friends.load(_prefs!);
     notifyListeners();
   }
 
@@ -139,6 +144,7 @@ class Store extends ChangeNotifier {
     if (!quiet) {
       notifyListeners();
       cloud.soon();
+      friends.changed();
     }
   }
 

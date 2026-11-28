@@ -3,7 +3,6 @@ import 'dart:math' as math;
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/rendering.dart' show ScrollDirection;
-import 'package:flutter/services.dart';
 
 import '../native/haptics.dart';
 import '../state/store.dart';
@@ -14,6 +13,7 @@ import '../ui/theme.dart';
 import '../ui/toast.dart';
 import '../ui/today_parts.dart';
 import 'days.dart';
+import 'friends.dart';
 import 'me.dart';
 import 'setup.dart';
 import 'today.dart';
@@ -130,12 +130,16 @@ class _HomeState extends State<Home> {
             ? (ink2: sky.ink2, sel: sky.tabSel, fill: sky.tabFill, glass: sky.glass, ink: sky.ink)
             : (ink2: pal.label2, sel: pal.label, fill: pal.fill2, glass: pal.card.withValues(alpha: .72), ink: pal.label);
         final moonIcon = _sky == 'night' || _sky == 'first' || _sky == 'evening';
+        // the Friends tab is not there at all for anyone who answered the eating-disorder question (the web app's F.available)
+        final fr = widget.store.friends.enabled;
+        if (!fr && tab == 2) _go(0);
         final tabs = [
-          (icon: moonIcon ? LineIcon.moon : LineIcon.sun, label: l('Today', '今天')),
-          (icon: LineIcon.days, label: l('Days', '日子')),
-          (icon: LineIcon.friends, label: l('Friends', '朋友')),
-          (icon: LineIcon.me, label: l('Me', '我的')),
+          (i: 0, icon: moonIcon ? LineIcon.moon : LineIcon.sun, label: l('Today', '今天')),
+          (i: 1, icon: LineIcon.days, label: l('Days', '日子')),
+          if (fr) (i: 2, icon: LineIcon.friends, label: l('Friends', '朋友')),
+          (i: 3, icon: LineIcon.me, label: l('Me', '我的')),
         ];
+        final pos = math.max(0, tabs.indexWhere((x) => x.i == tab));
         final mq = MediaQuery.of(context);
         return SkyScope(
           c: sky,
@@ -148,7 +152,7 @@ class _HomeState extends State<Home> {
                   child: IndexedStack(index: tab, children: [
                   TodayScreen(store: widget.store),
                   DaysScreen(store: widget.store, visible: tab == 1, onGoToday: () => setState(() => _go(0))),
-                  _Later(title: l('Friends', '朋友'), text: l('Friends comes after Days, Me and Ramadan mode.', '“朋友”会在日子、我的和斋月模式之后加入。')),
+                  FriendsScreen(store: widget.store, visible: tab == 2),
                   MeScreen(store: widget.store),
                   ]),
                 ),
@@ -185,7 +189,7 @@ class _HomeState extends State<Home> {
                       AnimatedPositioned(
                         duration: mq.disableAnimations ? Duration.zero : const Duration(milliseconds: 550),
                         curve: const _Spring(),
-                        left: 6 + w * tab,
+                        left: 6 + w * pos,
                         top: 6,
                         width: w,
                         height: 52,
@@ -198,26 +202,26 @@ class _HomeState extends State<Home> {
                         top: 6,
                         height: 52,
                         child: Row(children: [
-                          for (var i = 0; i < tabs.length; i++)
+                          for (final tb in tabs)
                             Expanded(
                               child: Semantics(
                                 button: true,
-                                selected: tab == i,
-                                label: tabs[i].label,
+                                selected: tab == tb.i,
+                                label: tb.label,
                                 excludeSemantics: true,
                                 child: GestureDetector(
                                   behavior: HitTestBehavior.opaque,
                                   onTap: () {
-                                    if (tab == i) return;
+                                    if (tab == tb.i) return;
                                     Haptics.play('select');
-                                    setState(() => _go(i));
+                                    setState(() => _go(tb.i));
                                   },
                                   child: SizedBox(
                                     height: 52,
-                                    child: Column(key: ValueKey('tab$i'), mainAxisAlignment: MainAxisAlignment.center, children: [
-                                      LineIcon(tabs[i].icon, size: 24, stroke: tab == i ? 2.1 : 1.7, color: tab == i ? bar.sel : bar.ink2),
+                                    child: Column(key: ValueKey('tab${tb.i}'), mainAxisAlignment: MainAxisAlignment.center, children: [
+                                      LineIcon(tb.icon, size: 24, stroke: tab == tb.i ? 2.1 : 1.7, color: tab == tb.i ? bar.sel : bar.ink2),
                                       const SizedBox(height: 1),
-                                      Text(tabs[i].label, style: TextStyle(fontSize: zh ? 12 : 11, fontWeight: FontWeight.w500, height: 1.1, letterSpacing: .1, color: tab == i ? bar.sel : bar.ink2)),
+                                      Text(tb.label, style: TextStyle(fontSize: zh ? 12 : 11, fontWeight: FontWeight.w500, height: 1.1, letterSpacing: .1, color: tab == tb.i ? bar.sel : bar.ink2)),
                                     ]),
                                   ),
                                 ),
@@ -256,29 +260,5 @@ class _Spring extends Curve {
       }
     }
     return 1;
-  }
-}
-
-/// A tab that is not built yet.
-class _Later extends StatelessWidget {
-  final String title, text;
-  const _Later({required this.title, required this.text});
-  @override
-  Widget build(BuildContext context) {
-    final pal = Palette.of(context), mq = MediaQuery.of(context);
-    return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: pal.dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
-      child: ColoredBox(
-        color: pal.bg,
-        child: Padding(
-          padding: EdgeInsets.fromLTRB(16, math.max(mq.padding.top, 14) + 4, 16, 0),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(title, style: TextStyle(fontSize: 34, fontWeight: FontWeight.w700, letterSpacing: -.7, color: pal.label)),
-            const SizedBox(height: 12),
-            Text(text, style: TextStyle(fontSize: 17, height: 1.4, color: pal.label2)),
-          ]),
-        ),
-      ),
-    );
   }
 }

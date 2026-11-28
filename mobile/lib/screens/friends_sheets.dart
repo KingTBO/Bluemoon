@@ -1,0 +1,976 @@
+// Friends' sheets, built like the web app's (js/friends-ui.js): Sign in, your name in groups with its sky picture, a new
+// group, the invite (QR code, code, Share link, Copy), an invite code typed in, what joining shares, one person's week,
+// the group's settings (roster, Share my status, Rename, Leave) and the careful confirmations.
+import 'package:flutter/cupertino.dart';
+import 'package:flutter/services.dart';
+import 'package:share_plus/share_plus.dart';
+
+import '../core/friends.dart';
+import '../core/qr.dart';
+import '../native/haptics.dart';
+import '../state/friends.dart';
+import '../state/store.dart';
+import '../ui/avatars.dart';
+import '../ui/l10n.dart';
+import '../ui/sheet.dart';
+import '../ui/theme.dart';
+import '../ui/toast.dart';
+import 'account.dart';
+import 'friends.dart';
+import 'me.dart' show GoogleG, Chev;
+import 'me_sheets.dart' show ctrHead;
+
+const _plusD = 'M12 5v14M5 12h14', _penD = 'M4 20h4L19 9l-4-4L4 16zM13 7l4 4', _flagD = 'M5 21V4M5 4h11l-2 4 2 4H5';
+const _exitD = 'M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M10 8l-4 4 4 4M6 12h10';
+const _linkD = 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3A4 4 0 0 0 11 18.7l1-1';
+
+/// Tests swap these for fakes.
+class FrShare {
+  static Future<void> Function(String text) share = (t) async {
+    await SharePlus.instance.share(ShareParams(text: t, title: 'Lightly 轻伴'));
+  };
+}
+
+NavigatorState _nav(BuildContext c) => Navigator.of(c, rootNavigator: true);
+
+/// Closes this sheet and opens the next in its place.
+void _swap(BuildContext c, void Function(BuildContext root) open) {
+  final nav = _nav(c);
+  nav.pop();
+  open(nav.context);
+}
+
+/// Closes this sheet and says why in a toast.
+void _gone(NavigatorState nav, String msg) {
+  nav.pop();
+  Toast.show(nav.context, msg);
+}
+
+String _errText(BuildContext c, Object e) => frErrorText(frErrorKey(e), Lang.of(c));
+
+void _fail(BuildContext c, Object e) {
+  if (c.mounted) Toast.show(c, frErrorText(frErrorKey(e), Lang.of(c)));
+}
+
+String _l(BuildContext c, String en, String zh) => Lang.of(c) ? zh : en;
+
+/// A text field in a group row, like the web app's .field (label on the left, the box on the right).
+class _Field extends StatelessWidget {
+  final String label;
+  final TextEditingController ctl;
+  final int max;
+  final String? hint;
+  final bool code, words;
+  final String k;
+  final VoidCallback onDone;
+  const _Field({required this.label, required this.ctl, required this.max, this.hint, this.code = false, this.words = false, required this.k, required this.onDone});
+  @override
+  Widget build(BuildContext context) {
+    final pal = Palette.of(context);
+    return Group(children: [
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+        child: Row(children: [
+          Expanded(child: Text(label, style: TextStyle(fontSize: 17, color: pal.label))),
+          const SizedBox(width: 12),
+          Expanded(
+            flex: 2,
+            child: CupertinoTextField(
+              key: ValueKey(k),
+              controller: ctl,
+              autofocus: ctl.text.isEmpty,
+              maxLength: max,
+              autocorrect: false,
+              enableSuggestions: false,
+              textCapitalization: code ? TextCapitalization.characters : words ? TextCapitalization.words : TextCapitalization.sentences,
+              textInputAction: TextInputAction.done,
+              onSubmitted: (_) => onDone(),
+              textAlign: TextAlign.right,
+              placeholder: hint,
+              placeholderStyle: TextStyle(fontSize: 17, color: pal.label3, letterSpacing: code ? 1.4 : null),
+              style: TextStyle(fontSize: 17, color: pal.label, letterSpacing: code ? 1.4 : null),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              decoration: BoxDecoration(color: pal.fill, borderRadius: BorderRadius.circular(8)),
+            ),
+          ),
+        ]),
+      ),
+    ]);
+  }
+}
+
+/// A row in a sheet's group: a coloured tile, the label, and a chevron when it opens something.
+class _Row extends StatelessWidget {
+  final String k, d, tone, label;
+  final bool chev, red;
+  final VoidCallback onTap;
+  const _Row(this.k, this.d, this.tone, this.label, {this.chev = true, this.red = false, required this.onTap});
+  @override
+  Widget build(BuildContext context) {
+    final pal = Palette.of(context);
+    return Pressable(
+      key: ValueKey(k),
+      onTap: () {
+        Haptics.play('light');
+        onTap();
+      },
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 48), // the web app's .row
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: Row(children: [
+          FrMi(d, tone),
+          const SizedBox(width: 12),
+          Expanded(child: Text(label, style: TextStyle(fontSize: 17, color: red ? pal.red : pal.label))),
+          if (chev) const Chev(),
+        ]),
+      ),
+    );
+  }
+}
+
+// ---------- Sign in ----------
+void frSignInSheet(BuildContext context, Store s) => showSheet(context, (c) {
+  final pal = Palette.of(c);
+  return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    SheetHead(_l(c, 'Sign in', '登录'), lede: _l(c, 'Only Friends needs an account.', '只有朋友功能需要账号。')),
+    Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (appleHere) ...[
+          SignInButton(
+            key: const ValueKey('frApple'),
+            label: _l(c, 'Continue with Apple', '通过 Apple 继续'),
+            bg: pal.dark ? const Color(0xFFFFFFFF) : const Color(0xFF000000),
+            fg: pal.dark ? const Color(0xFF000000) : const Color(0xFFFFFFFF),
+            icon: AppleLogo(color: pal.dark ? const Color(0xFF000000) : const Color(0xFFFFFFFF)),
+            onTap: () {
+              _nav(c).pop();
+              appleSignIn(context, s);
+            },
+          ),
+          const SizedBox(height: 10),
+        ],
+        SignInButton(
+          key: const ValueKey('frGoogle'),
+          label: _l(c, 'Continue with Google', '用 Google 继续'),
+          bg: pal.dark ? const Color(0xFF131314) : const Color(0xFFFFFFFF),
+          fg: pal.dark ? const Color(0xFFE3E3E3) : const Color(0xFF1F1F1F),
+          border: pal.dark ? const Color(0xFF8E918F) : const Color(0xFF747775),
+          icon: const SizedBox(width: 20, height: 20, child: CustomPaint(painter: GoogleG())),
+          onTap: () {
+            _nav(c).pop();
+            googleSignIn(context, s);
+          },
+        ),
+        const SizedBox(height: 10),
+        SignInButton(
+          key: const ValueKey('frEmail'),
+          label: _l(c, 'Continue with email', '用邮箱继续'),
+          bg: pal.fill,
+          fg: pal.label,
+          weight: FontWeight.w500,
+          onTap: () => _swap(c, (r) => emailSheet(r, s)),
+        ),
+      ]),
+    ),
+  ]);
+});
+
+// ---------- your name in groups ----------
+/// The name friends see (never taken from the email address) and the sky picture. [next] runs once it is saved.
+void frNameSheet(BuildContext context, Store s, {void Function(BuildContext root)? next}) => showSheet(context, (c) => _Name(s: s, next: next));
+
+class _Name extends StatefulWidget {
+  final Store s;
+  final void Function(BuildContext root)? next;
+  const _Name({required this.s, this.next});
+  @override
+  State<_Name> createState() => _NameState();
+}
+
+class _NameState extends State<_Name> {
+  Friends get f => widget.s.friends;
+  late final _in = TextEditingController(text: (f.profile?['display_name'] as String?) ?? widget.s.name ?? '');
+  late String av = () {
+    final a = (f.profile?['avatar'] as String?) ?? defaultIcon(widget.s.cloud.auth?.uid ?? '');
+    return frAvatars.contains(a) ? a : frAvatars.first;
+  }();
+  bool busy = false;
+
+  @override
+  void dispose() {
+    _in.dispose();
+    super.dispose();
+  }
+
+  Future<void> _go() async {
+    final n = cleanName(_in.text);
+    if (!validName(n)) return Toast.show(context, _l(context, 'Add a name first.', '先起个名字。'));
+    if (busy) return;
+    setState(() => busy = true);
+    try {
+      await f.saveProfile(n, av);
+      if (!mounted) return;
+      final next = widget.next;
+      if (next != null) {
+        _swap(context, next);
+      } else {
+        _nav(context).pop();
+      }
+    } catch (e) {
+      if (mounted) setState(() => busy = false);
+      if (mounted) _fail(context, e);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final pal = Palette.of(context), zh = Lang.of(context);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      SheetHead(_l(context, 'Your name in groups', '你在小组里的名字')),
+      const SizedBox(height: 10),
+      _Field(label: _l(context, 'Name', '名字'), ctl: _in, max: frNameMax, words: true, k: 'frNameIn', onDone: _go),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+        child: Semantics(
+          label: _l(context, 'Sky picture', '天空头像'),
+          container: true,
+          child: Wrap(runSpacing: 12, children: [
+            for (final id in frAvatars)
+              FractionallySizedBox(
+                widthFactor: .25,
+                child: Center(
+                  child: Semantics(
+                    button: true,
+                    selected: id == av,
+                    label: zh ? findAvatar(id)!.zh : findAvatar(id)!.en,
+                    excludeSemantics: true,
+                    child: Pressable(
+                      key: ValueKey('frAv-$id'),
+                      scale: .92,
+                      haptic: 'select',
+                      onTap: () => setState(() => av = id),
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 200),
+                        padding: const EdgeInsets.all(5.5),
+                        decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: id == av ? (pal.dark ? const Color(0xFF0A84FF) : const Color(0xFF0062D9)) : const Color(0x00000000), width: 2.5)),
+                        child: SkyAvatar(id, size: 64 - 11),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ]),
+        ),
+      ),
+      Opacity(opacity: busy ? .55 : 1, child: Btn(_l(context, 'Continue', '继续'), key: const ValueKey('frNameGo'), onTap: _go)),
+    ]);
+  }
+}
+
+// ---------- a new group ----------
+void frNewGroup(BuildContext context, Store s, {required void Function(String gid) open}) {
+  final f = s.friends;
+  if (f.groups.length >= frMaxGroups) return Toast.show(context, frErrorText('group_cap', Lang.of(context)));
+  Haptics.play('light');
+  if (f.profile == null) return frNameSheet(context, s, next: (r) => showSheet(r, (c) => _New(s: s, open: open)));
+  showSheet(context, (c) => _New(s: s, open: open));
+}
+
+class _New extends StatefulWidget {
+  final Store s;
+  final void Function(String gid) open;
+  const _New({required this.s, required this.open});
+  @override
+  State<_New> createState() => _NewState();
+}
+
+class _NewState extends State<_New> {
+  final _in = TextEditingController();
+  bool busy = false;
+
+  @override
+  void dispose() {
+    _in.dispose();
+    super.dispose();
+  }
+
+  Future<void> _go() async {
+    final n = cleanName(_in.text, frGroupNameMax), f = widget.s.friends;
+    if (!validName(n, frGroupNameMax)) return Toast.show(context, _l(context, 'Add a group name first.', '先给小组起个名字。'));
+    if (busy) return;
+    setState(() => busy = true);
+    try {
+      final gid = await f.createGroup(n);
+      Haptics.play('success');
+      f.loading = false;
+      await f.refresh();
+      widget.open(gid);
+      if (mounted) _swap(context, (r) => frInviteSheet(r, widget.s, gid, n));
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => busy = false);
+      if (frErrorKey(e) == 'no_profile') {
+        f.profile = null;
+        return _swap(context, (r) => frNameSheet(r, widget.s, next: (r2) => showSheet(r2, (c) => _New(s: widget.s, open: widget.open))));
+      }
+      _fail(context, e);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    SheetHead(_l(context, 'New group', '新建小组')),
+    const SizedBox(height: 10),
+    _Field(label: _l(context, 'Group name', '小组名称'), ctl: _in, max: frGroupNameMax, k: 'frGroupIn', onDone: _go),
+    Note(_l(context, 'Up to 10 people.', '最多 10 人。')),
+    Opacity(opacity: busy ? .55 : 1, child: Btn(_l(context, 'Create and invite', '创建并邀请'), key: const ValueKey('frCreate'), onTap: _go)),
+  ]);
+}
+
+// ---------- the invite: QR code, code, Share link, Copy ----------
+void frInviteSheet(BuildContext context, Store s, String gid, String name) => showSheet(context, (c) => _Invite(s: s, gid: gid, name: name));
+
+class _Invite extends StatefulWidget {
+  final Store s;
+  final String gid, name;
+  const _Invite({required this.s, required this.gid, required this.name});
+  @override
+  State<_Invite> createState() => _InviteState();
+}
+
+class _InviteState extends State<_Invite> {
+  FrRow? inv;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.s.friends.invite(widget.gid).then((r) {
+      if (!mounted) return;
+      if (r == null) {
+        _gone(_nav(context), frErrorText('no_invite', Lang.of(context)));
+        return;
+      }
+      setState(() => inv = r);
+    }).catchError((Object e) {
+      if (!mounted) return;
+      _gone(_nav(context), _errText(context, e));
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final pal = Palette.of(context), i = inv;
+    if (i == null) {
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [SheetHead(_l(context, 'Invite friends', '邀请朋友')), const Note('…')]);
+    }
+    final code = i['code'] as String? ?? '', link = joinLink(frBase, code);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      SheetHead(_l(context, 'Invite friends', '邀请朋友')),
+      const SizedBox(height: 10),
+      Center(
+        child: Semantics(
+          image: true,
+          label: _l(context, 'QR code for the invite', '邀请二维码'),
+          child: LayoutBuilder(builder: (c, b) {
+            final w = (b.maxWidth * .6).clamp(0.0, 220.0);
+            return Container(
+              key: const ValueKey('frQr'),
+              width: w + 24,
+              padding: const EdgeInsets.all(12),
+              margin: const EdgeInsets.only(top: 4, bottom: 16),
+              decoration: BoxDecoration(color: const Color(0xFFFFFFFF), borderRadius: BorderRadius.circular(14)),
+              child: AspectRatio(aspectRatio: 1, child: CustomPaint(painter: QrPainter(qrMatrix(link)))),
+            );
+          }),
+        ),
+      ),
+      Padding(
+        padding: const EdgeInsets.only(bottom: 24),
+        child: Column(children: [
+          Text(_l(context, 'Invite code', '邀请码'), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: pal.label2)),
+          const SizedBox(height: 2),
+          Text(formatCode(code), key: const ValueKey('frCodeBig'), style: TextStyle(fontSize: 28, height: 1.2, fontWeight: FontWeight.w700, letterSpacing: 3.9, color: pal.label, fontFeatures: const [FontFeature.tabularFigures()])),
+        ]),
+      ),
+      InviteButtons(s: widget.s, link: link, name: widget.name),
+      // on the web the sheet's own note padding wins over .fr-note's, so the line sits right under the buttons
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        child: Text(_l(context, 'Valid for 7 days. Share it only with people you know.', '7 天内有效，请只发给你认识的人。'), textAlign: TextAlign.center, style: TextStyle(fontSize: 15, height: 1.4, color: pal.label2)),
+      ),
+    ]);
+  }
+}
+
+/// The QR code's squares, black on the white card.
+class QrPainter extends CustomPainter {
+  final List<List<bool>> m;
+  QrPainter(this.m);
+  @override
+  void paint(Canvas c, Size s) {
+    final n = m.length, k = s.width / n, p = Paint()..color = const Color(0xFF000000);
+    for (var y = 0; y < n; y++) {
+      var x = 0;
+      while (x < n) {
+        if (m[y][x]) {
+          final x0 = x;
+          while (x < n && m[y][x]) {
+            x++;
+          }
+          c.drawRect(Rect.fromLTWH(x0 * k, y * k, (x - x0) * k + .3, k + .3), p);
+        } else {
+          x++;
+        }
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(QrPainter o) => o.m != m;
+}
+
+/// Share link (the phone's own share sheet) and Copy, side by side.
+class InviteButtons extends StatefulWidget {
+  final Store s;
+  final String link, name;
+  final bool pad;
+  const InviteButtons({super.key, required this.s, required this.link, required this.name, this.pad = true});
+  @override
+  State<InviteButtons> createState() => _InviteButtonsState();
+}
+
+class _InviteButtonsState extends State<InviteButtons> {
+  bool copied = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final pal = Palette.of(context), zh = Lang.of(context);
+    Widget b(String k, String label, bool main, VoidCallback onTap) => Pressable(
+      key: ValueKey(k),
+      scale: .97,
+      onTap: onTap,
+      child: Container(
+        height: 52,
+        padding: EdgeInsets.symmetric(horizontal: main ? 16 : 26),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(color: main ? pal.tint : pal.fill, borderRadius: BorderRadius.circular(999)),
+        child: Text(label, maxLines: 1, style: TextStyle(fontSize: 17, fontWeight: main ? FontWeight.w600 : FontWeight.w500, color: main ? pal.onTint : pal.label)),
+      ),
+    );
+    return Padding(
+      padding: EdgeInsets.symmetric(horizontal: widget.pad ? 16 : 0),
+      child: Row(children: [
+        Expanded(
+          child: b('frShare', zh ? '分享链接' : 'Share link', true, () {
+            final msg = (zh ? '来轻伴和我一起断食：' : 'Fast with me on Lightly: ') + (widget.name.isNotEmpty ? '“${widget.name}” ' : '');
+            FrShare.share('$msg${widget.link}').catchError((_) {});
+          }),
+        ),
+        const SizedBox(width: 12),
+        b('frCopy', copied ? (zh ? '已复制' : 'Copied') : (zh ? '复制' : 'Copy'), false, () async {
+          try {
+            await Clipboard.setData(ClipboardData(text: widget.link));
+            Haptics.play('light');
+            if (!mounted) return;
+            setState(() => copied = true);
+            Future.delayed(const Duration(milliseconds: 1600), () {
+              if (mounted) setState(() => copied = false);
+            });
+          } catch (_) {
+            if (context.mounted) Toast.show(context, zh ? '复制失败，请直接记下邀请码。' : 'Couldn’t copy. Select the code instead.');
+          }
+        }),
+      ]),
+    );
+  }
+}
+
+// ---------- joining with a code ----------
+void frCodeSheet(BuildContext context, Store s, {required void Function(String gid) open, String err = ''}) {
+  if (s.friends.groups.length >= frMaxGroups) return Toast.show(context, frErrorText('group_cap', Lang.of(context)));
+  Haptics.play('light');
+  showSheet(context, (c) => _Code(s: s, open: open, err: err));
+}
+
+class _Code extends StatefulWidget {
+  final Store s;
+  final void Function(String gid) open;
+  final String err;
+  const _Code({required this.s, required this.open, this.err = ''});
+  @override
+  State<_Code> createState() => _CodeState();
+}
+
+class _CodeState extends State<_Code> {
+  final _in = TextEditingController();
+  late String err = widget.err;
+  bool busy = false;
+
+  @override
+  void dispose() {
+    _in.dispose();
+    super.dispose();
+  }
+
+  Future<void> _go() async {
+    final zh = Lang.of(context), c = normalizeCode(codeFromText(_in.text).isNotEmpty ? codeFromText(_in.text) : _in.text);
+    if (!validCode(c)) return setState(() => err = frErrorText('invalid', zh));
+    if (busy) return;
+    setState(() => busy = true);
+    FrRow? row;
+    try {
+      row = await widget.s.friends.preview(c);
+    } catch (e) {
+      if (mounted) setState(() => busy = false);
+      if (mounted) Toast.show(context, frErrorText(frErrorKey(e) == 'offline' ? 'offline' : 'failed', zh));
+      return;
+    }
+    if (!mounted) return;
+    setState(() => busy = false);
+    if (row == null) return setState(() => err = frErrorText('invalid', zh));
+    final r = row;
+    _swap(context, (root) => frConsentSheet(root, widget.s, c, r, open: widget.open));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final pal = Palette.of(context);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      SheetHead(_l(context, 'Invite code', '邀请码'), lede: _l(context, 'Type the 8 characters a friend sent you.', '输入朋友发给你的 8 位邀请码。')),
+      _Field(label: _l(context, 'Code', '邀请码'), ctl: _in, max: 12, hint: 'K7QM 4XD9', code: true, k: 'frCodeIn', onDone: _go),
+      if (err.isNotEmpty)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          child: Text(err, key: const ValueKey('frCodeErr'), style: TextStyle(fontSize: 15, height: 1.4, color: pal.red)),
+        ),
+      Opacity(opacity: busy ? .55 : 1, child: Btn(_l(context, 'Continue', '继续'), key: const ValueKey('frCodeGo'), onTap: _go)),
+    ]);
+  }
+}
+
+/// What joining shares, said plainly, before joining.
+void frConsentSheet(BuildContext context, Store s, String code, FrRow g, {required void Function(String gid) open}) => showSheet(context, (c) => _Consent(s: s, code: code, g: g, open: open));
+
+class _Consent extends StatefulWidget {
+  final Store s;
+  final String code;
+  final FrRow g;
+  final void Function(String gid) open;
+  const _Consent({required this.s, required this.code, required this.g, required this.open});
+  @override
+  State<_Consent> createState() => _ConsentState();
+}
+
+class _ConsentState extends State<_Consent> {
+  bool busy = false;
+  Friends get f => widget.s.friends;
+
+  void _again(BuildContext root) => frConsentSheet(root, widget.s, widget.code, widget.g, open: widget.open);
+
+  Future<void> _join() async {
+    if (busy) return;
+    if (f.profile == null) return _swap(context, (r) => frNameSheet(r, widget.s, next: _again));
+    setState(() => busy = true);
+    try {
+      final (st, gid) = await f.join(widget.code);
+      if (!mounted) return;
+      setState(() => busy = false);
+      if (st == 'ok' || st == 'already') {
+        f.joinCode = '';
+        f.previewRow = null;
+        f.save();
+        _nav(context).pop();
+        Haptics.play('success');
+        f.loading = false;
+        await f.refresh();
+        if (gid != null) widget.open(gid);
+        f.publish(force: true);
+        return;
+      }
+      if (st == 'no_profile') {
+        f.profile = null;
+        return _swap(context, (r) => frNameSheet(r, widget.s, next: _again));
+      }
+      if (st != 'too_many' && st != 'cap') f.previewRow = null;
+      final root = _nav(context).context;
+      _nav(context).pop();
+      Toast.show(root, frErrorText(st, Lang.of(root)));
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => busy = false);
+      _fail(context, e);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final pal = Palette.of(context), g = widget.g, n = (g['member_count'] as num?)?.toInt() ?? 1, zh = Lang.of(context);
+    final avs = [for (final a in (g['avatars'] as List? ?? const [])) '$a'];
+    final inviter = g['inviter_name'] as String? ?? '';
+    final lede = (inviter.isNotEmpty ? '${_l(context, 'Invited by ', '邀请人 ')}$inviter · ' : '') + (zh ? '$n / $frMaxMembers 人' : '$n of $frMaxMembers people');
+    Widget see(String t, String d) => Padding(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text(t, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: pal.label)),
+        const SizedBox(height: 4),
+        Text(d, style: TextStyle(fontSize: 15, height: 1.4, color: pal.label2)),
+      ]),
+    );
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      const SizedBox(height: 6),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+        child: Text('${_l(context, 'Join “', '加入“')}${g['group_name'] ?? ''}${_l(context, '”?', '”？')}', textAlign: TextAlign.center, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, height: 1.2, letterSpacing: -.3, color: pal.label)),
+      ),
+      if (avs.isNotEmpty)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(0, 4, 0, 12),
+          child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+            for (var i = 0; i < avs.length; i++)
+              Transform.translate(
+                offset: Offset(-8.0 * i, 0),
+                child: Container(decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: pal.bg, width: 2)), child: SkyAvatar(findAvatar(avs[i]) != null ? avs[i] : frAvatars.first, size: 40)),
+              ),
+          ]),
+        ),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+        child: Text(lede, textAlign: TextAlign.center, style: TextStyle(fontSize: 15, height: 1.4, color: pal.label2)),
+      ),
+      Group(children: [
+        see(_l(context, 'The group sees', '小组能看到'), _l(context, 'Your name and sky picture, whether you are fasting, resting or not, and your plan in hours.', '你的名字和头像、你是否在断食或休息，以及你的计划小时数。')),
+        see(_l(context, 'The group never sees', '小组看不到'), _l(context, 'Hours fasted, times, where you are, your weight, or a streak.', '已断食的时长、时间、你的位置、体重或连续天数。')),
+      ]),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        child: Text(_l(context, 'You can stop sharing or leave any time.', '你可以随时停止分享或退出。'), textAlign: TextAlign.center, style: TextStyle(fontSize: 15, height: 1.4, color: pal.label2)),
+      ),
+      Opacity(opacity: busy ? .55 : 1, child: Btn(_l(context, 'Join group', '加入小组'), key: const ValueKey('frJoin'), onTap: _join)),
+      Btn(_l(context, 'Not now', '暂不加入'), key: const ValueKey('frJoinNo'), quiet: true, onTap: () {
+        f.joinCode = '';
+        f.save();
+        _nav(context).pop();
+      }),
+    ]);
+  }
+}
+
+// ---------- one person ----------
+void frWhoSheet(BuildContext context, Store s, String uid) {
+  final f = s.friends, w = f.view?.wk;
+  if (w == null || (f.rowOf(uid, w.day) ?? f.rowOf(uid, 6)) == null) return;
+  showSheet(context, (c) => ListenableBuilder(listenable: f, builder: (c, _) => _Who(s: s, uid: uid)));
+}
+
+class _Who extends StatelessWidget {
+  final Store s;
+  final String uid;
+  const _Who({required this.s, required this.uid});
+  @override
+  Widget build(BuildContext context) {
+    final f = s.friends, v = f.view, pal = Palette.of(context), zh = Lang.of(context);
+    if (v == null) return const SizedBox(height: 120);
+    final w = v.wk, x = f.rowOf(uid, w.day) ?? f.rowOf(uid, 6);
+    if (x == null) return const SizedBox(height: 120);
+    final d = frDisc(x), today = f.rowOf(uid, 6) ?? x, done = today['cheered_by_me'] == true;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      SheetHead(x['display_name'] as String? ?? ''),
+      const SizedBox(height: 10),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+        child: Row(children: [
+          SkyAvatar(x['avatar'] as String?, uid: uid, size: 44),
+          const SizedBox(width: 12),
+          Expanded(child: Text('${frDayLong(w, w.day, zh)} · ${frRowText(x, zh)}', key: const ValueKey('frWhoLine'), style: TextStyle(fontSize: 15, height: 1.3, color: pal.label2))),
+          const SizedBox(width: 12),
+          FrDiscView(kind: d.kind, fill: d.fill, size: 44),
+        ]),
+      ),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+        child: Text(zh ? '过去 7 天' : 'Last 7 days', style: TextStyle(fontSize: 13, color: pal.label2)),
+      ),
+      Container(
+        key: const ValueKey('frWeek'),
+        margin: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+        padding: const EdgeInsets.fromLTRB(6, 12, 6, 10),
+        decoration: BoxDecoration(color: pal.bg, borderRadius: BorderRadius.circular(14)),
+        child: Row(children: [
+          for (var i = 0; i < 7; i++)
+            Expanded(
+              child: Column(children: [
+                () {
+                  final y = f.rowOf(uid, i), dd = y == null ? (kind: 'empty', fill: 0.0) : frDisc(y);
+                  return FrDiscView(kind: dd.kind, fill: dd.fill, size: 28);
+                }(),
+                const SizedBox(height: 6),
+                Text(frDow(w.days[i], zh), style: TextStyle(fontSize: 11, height: 1, fontWeight: FontWeight.w500, color: pal.label2)),
+              ]),
+            ),
+        ]),
+      ),
+      if (f.cheerable(today))
+        Btn(
+          done ? (zh ? '已加油' : 'Cheered') : (zh ? '给${x['display_name']}加油' : 'Cheer ${x['display_name']}'),
+          key: const ValueKey('frWhoCheer'),
+          sec: done,
+          onTap: done ? null : () => frCheer(context, s, today),
+        ),
+      if (x['is_me'] != true)
+        Padding(
+          padding: const EdgeInsets.only(top: 20),
+          child: Group(children: [
+            _Row('frReport', _flagD, 'grey', zh ? '举报' : 'Report', chev: false, onTap: () => _confirm(context, zh ? '举报${x['display_name']}？' : 'Report ${x['display_name']}?', zh ? '我们会查看，对方不会知道是谁举报的。' : 'We’ll take a look. They won’t be told who reported.', zh ? '举报' : 'Report', () async {
+              await f.report(v.id, uid);
+              return zh ? '谢谢，我们会查看。' : 'Thanks. We’ll take a look.';
+            })),
+            if (v.role == 'owner')
+              _Row('frRemove', _exitD, 'red', zh ? '移出小组' : 'Remove from group', chev: false, red: true, onTap: () => _confirm(context, zh ? '移出${x['display_name']}？' : 'Remove ${x['display_name']}?', zh ? '对方会离开这个小组，只有你再发新的邀请才能重新加入。' : 'They leave this group. They can join again only with a new invite from you.', zh ? '移出' : 'Remove', () async {
+                await f.remove(v.id, uid);
+                v.n = v.n > 1 ? v.n - 1 : 1;
+                f.loading = false;
+                f.refresh();
+                f.loadBoard(true);
+                return zh ? '已移出${x['display_name']}' : 'Removed ${x['display_name']}';
+              })),
+          ]),
+        ),
+    ]);
+  }
+}
+
+/// A careful step: centred title and line, Cancel, and the red button. [go] returns the toast to show once it is done.
+void _confirm(BuildContext context, String title, String lede, String goLabel, Future<String> Function() go) => _swap(context, (root) => showSheet(root, (c) => _Confirm(title: title, lede: lede, goLabel: goLabel, go: go)));
+
+class _Confirm extends StatefulWidget {
+  final String title, lede, goLabel;
+  final Future<String> Function() go;
+  const _Confirm({required this.title, required this.lede, required this.goLabel, required this.go});
+  @override
+  State<_Confirm> createState() => _ConfirmState();
+}
+
+class _ConfirmState extends State<_Confirm> {
+  bool busy = false;
+  @override
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    const SizedBox(height: 6),
+    ctrHead(context, widget.title, widget.lede),
+    Btn(_l(context, 'Cancel', '取消'), sec: true, onTap: () => _nav(context).pop()),
+    Opacity(
+      opacity: busy ? .55 : 1,
+      child: Btn(widget.goLabel, key: const ValueKey('frConfirm'), danger: true, onTap: () async {
+        if (busy) return;
+        setState(() => busy = true);
+        try {
+          final msg = await widget.go();
+          if (!context.mounted) return;
+          final root = _nav(context).context;
+          _nav(context).pop();
+          Toast.show(root, msg);
+        } catch (e) {
+          if (!context.mounted) return;
+          setState(() => busy = false);
+          _fail(context, e);
+        }
+      }),
+    ),
+  ]);
+}
+
+/// A silent Cheer, one per friend per day; the toast can take it back.
+Future<void> frCheer(BuildContext context, Store s, FrRow x) async {
+  final f = s.friends, v = f.view, zh = Lang.of(context), nav = _nav(context);
+  if (v == null || x['cheered_by_me'] == true || !f.cheerable(x)) return;
+  Haptics.play('light');
+  final name = x['display_name'] as String? ?? '';
+  try {
+    await f.cheer(x);
+    if (nav.mounted) {
+      Toast.show(nav.context, zh ? '已给$name加油' : 'Cheered $name', undo: zh ? '撤销' : 'Undo', onUndo: () {
+        Haptics.play('light');
+        f.unCheer(v, x);
+      });
+    }
+  } catch (e) {
+    if (nav.mounted) Toast.show(nav.context, frErrorText(frErrorKey(e), zh));
+  }
+}
+
+// ---------- the group's settings ----------
+void frSettingsSheet(BuildContext context, Store s) {
+  final v = s.friends.view;
+  if (v == null) return;
+  showSheet(context, (c) => _Settings(s: s, v: v));
+}
+
+class _Settings extends StatefulWidget {
+  final Store s;
+  final FrView v;
+  const _Settings({required this.s, required this.v});
+  @override
+  State<_Settings> createState() => _SettingsState();
+}
+
+class _SettingsState extends State<_Settings> {
+  List<FrRow>? roster;
+  bool sharing = true;
+  Friends get f => widget.s.friends;
+
+  @override
+  void initState() {
+    super.initState();
+    f.roster(widget.v.id).then((r) {
+      if (!mounted) return;
+      final me = r.where((m) => m['is_me'] == true).firstOrNull;
+      setState(() {
+        roster = r;
+        sharing = me == null || me['sharing'] != false;
+        widget.v.n = r.length;
+      });
+    }).catchError((Object e) {
+      if (!mounted) return;
+      _gone(_nav(context), _errText(context, e));
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final pal = Palette.of(context), zh = Lang.of(context), v = widget.v, r = roster;
+    String l(String en, String z) => zh ? z : en;
+    if (r == null) return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [SheetHead(v.name), const Note('…')]);
+    final s = widget.s;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      SheetHead(v.name),
+      const SizedBox(height: 10),
+      Group(children: [
+        for (final m in r)
+          Container(
+            constraints: const BoxConstraints(minHeight: 52),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+            child: Row(children: [
+              SkyAvatar(m['avatar'] as String?, uid: m['user_id'] as String? ?? '', size: 32),
+              const SizedBox(width: 12),
+              Expanded(child: Text(m['display_name'] as String? ?? '', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500, color: pal.label))),
+              Text([if (m['is_me'] == true) l('You', '我'), if (m['role'] == 'owner') l('Owner', '群主')].join(' · '), style: TextStyle(fontSize: 13, color: pal.label2)),
+            ]),
+          ),
+      ]),
+      Group(children: [
+        Container(
+          constraints: const BoxConstraints(minHeight: 48),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+          child: Row(children: [
+            Expanded(child: Text(l('Share my status', '分享我的状态'), style: TextStyle(fontSize: 17, color: pal.label))),
+            SizedBox(
+              width: 51,
+              height: 31,
+              child: OverflowBox(
+                maxHeight: 48,
+                child: CupertinoSwitch(
+                  key: const ValueKey('frSharing'),
+                  value: sharing,
+                  activeTrackColor: pal.tint,
+                  inactiveTrackColor: pal.fill2,
+                  onChanged: (on) async {
+                    Haptics.play('light');
+                    setState(() => sharing = on);
+                    try {
+                      await f.setSharing(v.id, on);
+                      f.loadBoard(false);
+                    } catch (e) {
+                      if (!mounted) return;
+                      setState(() => sharing = !on);
+                      Toast.show(this.context, _errText(this.context, e));
+                    }
+                  },
+                ),
+              ),
+            ),
+          ]),
+        ),
+      ]),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(32, 0, 32, 8), // .gf: pulled 8 up under its group (margin-top -8), 16 below
+        child: Transform.translate(offset: const Offset(0, -8), child: Text(l('When it’s off, this group sees you as resting.', '关闭后，这个小组会看到你在休息。'), style: TextStyle(fontSize: 13, height: 1.35, color: pal.label2))),
+      ),
+      Group(children: [
+        _Row('frSetInvite', _plusD, 'gold', l('Invite friends', '邀请朋友'), onTap: () => _swap(context, (root) => frInviteSheet(root, s, v.id, v.name))),
+        if (v.role == 'owner') _Row('frRename', _penD, 'grey', l('Rename group', '重命名小组'), onTap: () => _swap(context, (root) => showSheet(root, (c) => _Rename(s: s, v: v)))),
+      ]),
+      if (f.groups.length == 1)
+        Group(children: [
+          _Row('frSetNew', _plusD, 'gold', l('New group', '新建小组'), onTap: () => _swap(context, (root) => frNewGroup(root, s, open: _opener(s)))),
+          _Row('frSetCode', _linkD, 'gold', l('Join with a code', '用邀请码加入'), onTap: () => _swap(context, (root) => frCodeSheet(root, s, open: _opener(s)))),
+        ]),
+      Group(children: [
+        _Row('frLeave', _exitD, 'red', l('Leave group', '退出小组'), chev: false, red: true, onTap: () {
+          final many = v.role == 'owner' && v.n > 1;
+          _confirm(
+            context,
+            '${l('Leave “', '退出“')}${v.name}${l('”?', '”？')}',
+            many ? l('Someone else becomes the owner. You can join again with a new invite.', '小组会交给另一位成员。你可以用新的邀请再次加入。') : l('You can join again with a new invite.', '你可以用新的邀请再次加入。'),
+            l('Leave group', '退出小组'),
+            () async {
+              await f.leave(v.id);
+              f.loading = false;
+              f.refresh();
+              return '${l('You left “', '你已退出“')}${v.name}${l('”', '”')}';
+            },
+          );
+        }),
+      ]),
+    ]);
+  }
+}
+
+/// After a group is made or joined from a sheet: straight into it.
+void Function(String gid) _opener(Store s) => (gid) {
+  if (s.friends.enter(gid)) {
+    s.friends.poke();
+    s.friends.loadBoard(true);
+  }
+};
+
+class _Rename extends StatefulWidget {
+  final Store s;
+  final FrView v;
+  const _Rename({required this.s, required this.v});
+  @override
+  State<_Rename> createState() => _RenameState();
+}
+
+class _RenameState extends State<_Rename> {
+  late final _in = TextEditingController(text: widget.v.name);
+  bool busy = false;
+
+  @override
+  void dispose() {
+    _in.dispose();
+    super.dispose();
+  }
+
+  Future<void> _go() async {
+    final n = cleanName(_in.text, frGroupNameMax);
+    if (!validName(n, frGroupNameMax)) return Toast.show(context, _l(context, 'Add a group name first.', '先给小组起个名字。'));
+    if (busy) return;
+    setState(() => busy = true);
+    try {
+      await widget.s.friends.rename(widget.v.id, n);
+      if (mounted) _nav(context).pop();
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => busy = false);
+      _fail(context, e);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    SheetHead(_l(context, 'Rename group', '重命名小组')),
+    const SizedBox(height: 10),
+    _Field(label: _l(context, 'Group name', '小组名称'), ctl: _in, max: frGroupNameMax, k: 'frRenameIn', onDone: _go),
+    Opacity(opacity: busy ? .55 : 1, child: Btn(_l(context, 'Save', '保存'), key: const ValueKey('frRenameGo'), onTap: _go)),
+  ]);
+}

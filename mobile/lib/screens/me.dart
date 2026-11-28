@@ -291,7 +291,7 @@ class _MeScreenState extends State<MeScreen> {
       bg: pal.dark ? const Color(0xFF131314) : const Color(0xFFFFFFFF),
       fg: pal.dark ? const Color(0xFFE3E3E3) : const Color(0xFF1F1F1F),
       border: pal.dark ? const Color(0xFF8E918F) : const Color(0xFF747775),
-      icon: const SizedBox(width: 20, height: 20, child: CustomPaint(painter: _GoogleG())),
+      icon: const SizedBox(width: 20, height: 20, child: CustomPaint(painter: GoogleG())),
       onTap: () => googleSignIn(context, s),
     );
     return Column(
@@ -578,8 +578,9 @@ class _TapState extends State<_Tap> {
 Future<void> openPage(String page, bool zh) => launchUrl(Uri.parse('https://lightly-fasting-app.tengbo-zhuang.workers.dev/$page/?lang=${zh ? 'zh' : 'en'}'), mode: LaunchMode.externalApplication);
 
 /// The four-colour Google "G" (the web app's GICON), 24 x 24.
-class _GoogleG extends CustomPainter {
-  const _GoogleG();
+/// Google's "G", on every Continue with Google button.
+class GoogleG extends CustomPainter {
+  const GoogleG();
   static final _parts = [
     (0xFF4285F4, 'M22.6 12.2c0-.8-.1-1.5-.2-2.2H12v4.2h5.9c-.3 1.4-1 2.5-2.2 3.3v2.7h3.6c2.1-1.9 3.3-4.7 3.3-8z'),
     (0xFF34A853, 'M12 23c3 0 5.5-1 7.3-2.7l-3.6-2.7c-1 .7-2.2 1.1-3.7 1.1-2.9 0-5.3-1.9-6.2-4.5H2.1v2.8C3.9 20.6 7.7 23 12 23z'),
@@ -595,5 +596,5 @@ class _GoogleG extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_GoogleG o) => false;
+  bool shouldRepaint(GoogleG o) => false;
 }
