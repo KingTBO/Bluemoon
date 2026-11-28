@@ -46,6 +46,8 @@ class Store extends ChangeNotifier {
   List<String> del = []; // ids of deleted fasts, so a merge never brings them back
   String? cloudUid; // the account this phone last backed up to
   String? name; // the name on Me, when the person chose one
+  /// The profile picture chosen in Me, saved as the web app saves it: {t:'icon', id} | {t:'google'} | {t:'photo', d}; null = the default.
+  Map<String, dynamic>? avatar;
 
   String? lang; // 'en' or 'zh'; null follows the phone
   Profile profile = const Profile();
@@ -135,6 +137,7 @@ class Store extends ChangeNotifier {
     del = [for (final d in (j['del'] as List? ?? const [])) '$d'];
     cloudUid = j['cloudUid'] as String?;
     name = j['name'] as String?;
+    avatar = (j['avatar'] is Map) ? (j['avatar'] as Map).cast<String, dynamic>() : null;
     impTip = j['impTip'] is num ? (j['impTip'] as num).toInt() : (j['impTip'] == 'off' ? 'off' : null);
   }
 
@@ -183,6 +186,7 @@ class Store extends ChangeNotifier {
         'del': del,
         'cloudUid': cloudUid,
         'name': name,
+        'avatar': avatar,
         'impTip': impTip,
       },
     };
@@ -549,6 +553,7 @@ class Store extends ChangeNotifier {
     del = [];
     cloudUid = null;
     name = null;
+    avatar = null;
     lang = null;
     profile = const Profile();
     planId = '16';

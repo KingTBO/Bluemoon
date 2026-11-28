@@ -115,19 +115,18 @@ class _FrSkyState extends State<FrSky> with SingleTickerProviderStateMixin {
     super.dispose();
   }
 
-  static const _io = Cubic(.42, 0, .58, 1);
+  static const _io = Cubic(.42, 0, .58, 1); // the fade, in and out
+  static const _out = Cubic(.16, 1, .3, 1); // the focus: settles fast, then softly
+  static const _in = Cubic(.7, 0, .84, 0); // the blur as the figure leaves: starts slowly
 
-  /// Where in the 14-second cycle: the figure's opacity share (0..1) and its blur.
+  /// Where in the 14-second cycle: the figure's opacity share (0..1) and its blur. The figure comes into focus as it fades in,
+  /// is fully sharp before it is fully there and stays sharp while it shows (the web app kept a 1.5 blur, which read as soft
+  /// on a phone), then leaves a little faster than it came, softening only as it goes.
   static (double, double) _cycle(double t) {
-    double seg(double a, double b) => _io.transform(((t - a) / (b - a)).clamp(0.0, 1.0));
-    if (t < .12 || t >= .86) return (0, 12);
-    if (t < .34) {
-      final k = seg(.12, .34);
-      return (k, 12 - 10.5 * k);
-    }
-    if (t < .64) return (1, 1.5);
-    final k = seg(.64, .86);
-    return (1 - k, 1.5 + 10.5 * k);
+    double seg(double a, double b, Curve c) => c.transform(((t - a) / (b - a)).clamp(0.0, 1.0));
+    if (t < .12 || t >= .82) return (0, 8);
+    if (t < .64) return (seg(.12, .34, _io), 8 * (1 - seg(.12, .30, _out)));
+    return (1 - seg(.64, .82, _io), 6 * seg(.64, .82, _in));
   }
 
   @override
@@ -178,6 +177,9 @@ class _FrSkyState extends State<FrSky> with SingleTickerProviderStateMixin {
                   width: 358,
                   height: w.h,
                   fit: w.artByHeight ? BoxFit.fitHeight : BoxFit.fill,
+                  // the engraving is 716 pixels wide and a phone shows it at up to 1,074: the smoother scaling keeps its fine
+                  // lines crisp instead of soft
+                  filterQuality: FilterQuality.high,
                   color: ink.art,
                   colorBlendMode: BlendMode.srcIn,
                   gaplessPlayback: true,

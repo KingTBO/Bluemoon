@@ -17,6 +17,7 @@ import '../ui/theme.dart';
 import '../ui/wheel.dart';
 import '../ui/version.dart';
 import 'account.dart';
+import 'avatar_sheets.dart';
 import 'import_sheets.dart';
 import 'me_sheets.dart';
 import 'phone_check.dart';
@@ -243,7 +244,7 @@ class _MeScreenState extends State<MeScreen> {
           padding: const EdgeInsets.all(16),
           child: Row(
             children: [
-              AccountAvatar(photo: a.photo),
+              AvatarButton(s: s),
               const SizedBox(width: 14),
               Expanded(
                 child: Semantics(
@@ -304,7 +305,7 @@ class _MeScreenState extends State<MeScreen> {
             padding: const EdgeInsets.all(16),
             child: Row(
               children: [
-                const AccountAvatar(),
+                AvatarButton(s: s),
                 const SizedBox(width: 14),
                 Expanded(
                   child: Column(

@@ -7,7 +7,6 @@ import 'package:sign_in_with_apple/sign_in_with_apple.dart' show AppleLogoPainte
 import '../cloud/cloud.dart';
 import '../native/haptics.dart';
 import '../state/store.dart';
-import '../ui/icons.dart';
 import '../ui/l10n.dart';
 import '../ui/sheet.dart';
 import '../ui/theme.dart';
@@ -18,39 +17,12 @@ import 'me_sheets.dart';
 // (js/app.js). Signing in is optional and only backs up and syncs; every feature works without it.
 // The iPhone also offers Sign in with Apple, first, as Apple asks of an app that offers Google.
 
-const _personD = 'c 12 9 3.6|M5 20a7 7 0 0 1 14 0';
 const userxD = 'M16 20v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M10 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7ZM17 8l4 4M21 8l-4 4';
 
 bool get appleHere => defaultTargetPlatform == TargetPlatform.iOS;
 
 /// The name on Me: the one the person chose, else the account's first name (Google, or Apple the first time), else none.
 String dispName(Store s) => ((s.name ?? '').isNotEmpty ? s.name! : (s.cloud.auth?.name ?? '')).trim();
-
-/// The round picture on the account card: the Google photo when there is one, else the person outline.
-class AccountAvatar extends StatelessWidget {
-  final String? photo;
-  const AccountAvatar({super.key, this.photo});
-  @override
-  Widget build(BuildContext context) {
-    final pal = Palette.of(context);
-    final person = Center(child: LineIcon(_personD, size: 40, stroke: 1.6, color: pal.label2));
-    final p = photo;
-    return Container(
-      key: const ValueKey('meAvatar'),
-      width: 72,
-      height: 72,
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(color: pal.fill, shape: BoxShape.circle),
-      child: p == null
-          ? person
-          : Image.network(
-              p.replaceAll(RegExp(r'=s\d+(-c)?$'), '=s256-c'),
-              fit: BoxFit.cover,
-              errorBuilder: (c, e, st) => person, // offline, or the photo is gone: the outline, as the web app does
-            ),
-    );
-  }
-}
 
 /// A sign-in button, 52 pt and fully round like the web app's .btn.
 class SignInButton extends StatelessWidget {

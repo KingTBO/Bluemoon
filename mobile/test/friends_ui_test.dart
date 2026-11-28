@@ -5,6 +5,7 @@
 // answered the eating-disorder question, and the alignment audit (Tengbo, 2026-11-27: "always do the audit") on three
 // phone sizes in English and 中文. The sandbox can't reach Supabase, so the real thing is checked on the phones.
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:fasting_app/cloud/cloud.dart';
 import 'package:fasting_app/core/core.dart';
@@ -320,6 +321,44 @@ void main() {
     final held = op();
     await step(t, 6000);
     expect(op(), held, reason: 'a tap holds the look');
+    await settle(t);
+  });
+
+  testWidgets('the figure comes into focus on every frame and is fully sharp while it shows', (t) async {
+    await openFriends(t, fake: FakeFriends(groups: [FakeFriends.g('g1', 'Morning crew', 6)]), prefs: {'lightly:friends': jsonEncode({'tip': 1})});
+    double op() {
+      final o = find.ancestor(of: k('frArt'), matching: find.byType(Opacity));
+      return o.evaluate().isEmpty ? 0 : t.widget<Opacity>(o.first).opacity;
+    }
+
+    double blur() {
+      final f = find.ancestor(of: k('frArt'), matching: find.byType(ImageFiltered));
+      if (f.evaluate().isEmpty) return 0;
+      final str = t.widget<ImageFiltered>(f.first).imageFilter.toString();
+      final m = RegExp(r'([0-9]+\.?[0-9]*)').firstMatch(str.substring(str.indexOf('(')));
+      return double.parse(m!.group(1)!);
+    }
+
+    // one 14-second cycle at 60 frames a second
+    final ops = <double>[], blurs = <double>[];
+    for (var i = 0; i < 14 * 60; i++) {
+      await t.pump(const Duration(microseconds: 16667));
+      ops.add(op());
+      blurs.add(blur());
+    }
+    final top = ops.reduce(math.max);
+    expect(top, greaterThan(.3), reason: 'it shows');
+    for (var i = 0; i < ops.length; i++) {
+      if (ops[i] > top * .98) expect(blurs[i], lessThan(.05), reason: 'sharp while it shows (frame $i, blur ${blurs[i]})');
+      if (i > 0) expect((ops[i] - ops[i - 1]).abs(), lessThan(.01), reason: 'no jump between frames $i');
+      if (i > 0 && ops[i] > .01 && ops[i - 1] > .01) expect((blurs[i] - blurs[i - 1]).abs(), lessThan(.3), reason: 'the focus moves smoothly (frame $i)');
+    }
+    // it is sharp by the time it is three quarters in
+    final rising = [for (var i = 1; i < ops.length; i++) if (ops[i] > ops[i - 1] && ops[i] > top * .75) i];
+    expect(blurs[rising.first], lessThan(.5), reason: 'in focus before fully there');
+    // and leaves faster than it came
+    int span(bool up) => [for (var i = 1; i < ops.length; i++) if ((up ? ops[i] > ops[i - 1] : ops[i] < ops[i - 1]) && ops[i] > .005) i].length;
+    expect(span(false), lessThan(span(true)), reason: 'the exit is quicker than the entrance');
     await settle(t);
   });
 

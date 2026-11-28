@@ -349,6 +349,7 @@ class Cloud extends ChangeNotifier {
     err = '';
     store.cloudUid = null;
     store.name = null;
+    if (store.avatar?['t'] == 'google') store.avatar = null; // that photo belonged to the account
     store.save();
   }
 
@@ -443,6 +444,7 @@ class Cloud extends ChangeNotifier {
     at = 0;
     store.cloudUid = null;
     store.name = null;
+    if (store.avatar?['t'] == 'google') store.avatar = null;
     store.save(quiet: true);
     store.refresh();
     _say(
