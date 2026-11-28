@@ -98,12 +98,35 @@ class _FriendsScreenState extends State<FriendsScreen> with TickerProviderStateM
       f.lost = false;
       Toast.show(context, frErrorText('not_member', Lang.of(context)));
     }
+    if (f.badLink) {
+      f.badLink = false;
+      Toast.show(context, frErrorText('invalid', Lang.of(context)));
+    }
     final signed = f.signedIn;
     if (signed != _wasIn) {
       _wasIn = signed;
-      if (signed && widget.visible) f.refresh();
+      // signed in with an invite waiting: its group opens to join once the groups are read
+      if (signed && widget.visible) f.refresh().then((_) => _join());
+    }
+    if (f.linkAt != _link && widget.visible) {
+      _link = f.linkAt;
+      _join();
     }
     setState(() {});
+  }
+
+  int _link = 0;
+
+  /// An invite is waiting (a link opened the app, or one waited through setup or a sign-in): look the group up, then the
+  /// sheet that says what joining shares. Signed out, the page itself invites (Sign in to join).
+  Future<void> _join() async {
+    _link = f.linkAt;
+    final code = f.joinCode;
+    if (code.isEmpty || !f.signedIn || !mounted || !widget.visible) return;
+    if (_sheet) Navigator.of(context, rootNavigator: true).popUntil((r) => r.isFirst);
+    final row = await f.lookUpInvite();
+    if (!mounted || row == null || f.joinCode != code || _sheet) return;
+    frConsentSheet(context, s, code, row, open: _openNew);
   }
 
   bool get _sheet => !(ModalRoute.of(context)?.isCurrent ?? true);
@@ -118,7 +141,8 @@ class _FriendsScreenState extends State<FriendsScreen> with TickerProviderStateM
     f.tipOn = false;
     _wasIn = f.signedIn;
     if (f.view != null) f.loadBoard(false);
-    f.refresh();
+    f.refresh().then((_) => _join());
+    if (f.joinCode.isNotEmpty && !f.signedIn) f.lookUpInvite();
   }
 
   // ---------- opening and closing a group ----------
@@ -286,14 +310,29 @@ class _FriendsScreenState extends State<FriendsScreen> with TickerProviderStateM
     String l(String en, String z) => zh ? z : en;
     final small = MediaQuery.of(context).size.height <= 640;
     final showCta = signedOut || f.at > 0 || f.err.isNotEmpty;
+    // opened from a friend's invite link while signed out: the page says which group (the web app's .fr-hero and its words)
+    final iv = signedOut ? f.invited : null;
     final upper = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Center(child: Padding(padding: const EdgeInsets.only(bottom: 12), child: _demo(context))),
+      if (iv != null)
+        const Padding(
+          key: ValueKey('frHero'),
+          padding: EdgeInsets.fromLTRB(0, 56, 0, 24),
+          child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+            FrDiscView(kind: 'empty', size: 44),
+            SizedBox(width: 16),
+            FrDiscView(kind: 'wedge', fill: .55, size: 44),
+            SizedBox(width: 16),
+            FrDiscView(kind: 'full', size: 44),
+          ]),
+        )
+      else
+        Center(child: Padding(padding: const EdgeInsets.only(bottom: 12), child: _demo(context))),
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 264),
-            child: Text(signedOut ? l('Fast with friends', '和朋友一起断食') : l('Fast together, when you want company', '想要人陪时，一起断食'),
+            child: Text(iv != null ? l('You’re invited to “${iv['group_name'] ?? ''}”', '你受邀加入“${iv['group_name'] ?? ''}”') : signedOut ? l('Fast with friends', '和朋友一起断食') : l('Fast together, when you want company', '想要人陪时，一起断食'),
                 key: const ValueKey('frH'), textAlign: TextAlign.center, style: TextStyle(fontSize: 22, height: 1.25, fontWeight: FontWeight.w700, letterSpacing: zh ? 0 : -.33, color: pal.label)),
           ),
         ),
@@ -305,7 +344,11 @@ class _FriendsScreenState extends State<FriendsScreen> with TickerProviderStateM
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 270),
               child: Balanced(
-                signedOut ? l('A private group, by invite only. See who is fasting today and cheer them on.', '私密小组，仅限邀请。看看今天谁在断食，互相加油。') : l('Start a group and send one link.', '建一个小组，发一个链接。'),
+                iv != null
+                    ? l('Sign in to join. Only Friends needs an account.', '登录后即可加入。只有朋友功能需要账号。')
+                    : signedOut
+                        ? l('A private group, by invite only. See who is fasting today and cheer them on.', '私密小组，仅限邀请。看看今天谁在断食，互相加油。')
+                        : l('Start a group and send one link.', '建一个小组，发一个链接。'),
                 style: TextStyle(fontSize: 15, height: 1.4, color: pal.label2, letterSpacing: -.2),
               ),
             ),
@@ -320,13 +363,13 @@ class _FriendsScreenState extends State<FriendsScreen> with TickerProviderStateM
     final lower = Padding(
           padding: const EdgeInsets.only(top: 8),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            if (signedOut)
+            if (signedOut && iv == null)
               Padding(
                 padding: const EdgeInsets.fromLTRB(8, 0, 8, 14),
                 child: _Narrow(max: 233, child: Balanced(l('Friends is the only part of Lightly that needs an account.', '轻伴里只有朋友功能需要账号。'), style: TextStyle(fontSize: 13, height: 1.4, color: pal.label2, letterSpacing: -.1))),
               ),
             if (signedOut)
-              Btn(l('Sign in', '登录'), key: const ValueKey('frSignIn'), onTap: () => frSignInSheet(context, s))
+              Btn(iv != null ? l('Sign in to join', '登录并加入') : l('Sign in', '登录'), key: const ValueKey('frSignIn'), onTap: () => frSignInSheet(context, s))
             else ...[
               Btn(l('Start a group', '建一个小组'), key: const ValueKey('frNew'), onTap: () => frNewGroup(context, s, open: _openNew)),
               Padding(padding: const EdgeInsets.only(top: 2), child: Btn(l('I have an invite code', '我有邀请码'), key: const ValueKey('frCode'), quiet: true, onTap: () => frCodeSheet(context, s, open: _openNew))),
@@ -1238,7 +1281,7 @@ class _InviteInline extends StatelessWidget {
           child: Text(inv == null ? '…' : formatCode(inv['code'] as String?), key: const ValueKey('frInvCode'), textAlign: TextAlign.center, style: TextStyle(fontSize: 30, height: 1.25, fontWeight: FontWeight.w700, letterSpacing: 4.2, color: pal.label, fontFeatures: const [FontFeature.tabularFigures()])),
         ),
         if (inv != null) ...[
-          InviteButtons(s: s, link: joinLink(frBase, inv['code'] as String? ?? ''), name: v.name, pad: false),
+          InviteButtons(s: s, link: joinLink(frJoinBase, inv['code'] as String? ?? ''), name: v.name, pad: false),
           Padding(
             padding: const EdgeInsets.only(top: 16, bottom: 4),
             // the web app's .note outside a sheet: the page's own 17 pt text

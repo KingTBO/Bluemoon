@@ -372,7 +372,8 @@ function init(h){
       '<p class="note">'+L('Up to 10 people.','最多 10 人。')+'</p><div class="btns"><button class="btn" data-act="frcreate">'+L('Create and invite','创建并邀请')+'</button></div>');
     var i=$('frGn'); if(i) setTimeout(function(){ try{ i.focus(); }catch(e){} },350);
   }
-  function link(code){ return F.joinLink(location.origin+location.pathname,code); }
+  /* invite links go to join/ (a page that hands the invite on to the app), so a phone with the Lightly app opens the app instead (see .well-known/) */
+  function link(code){ return F.joinLink(location.origin+location.pathname.replace(/[^/]*$/,'')+'join/',code); }
   /* the invite: link, code or QR (the code and QR cover people in the same room, or a chat app that blocks links) */
   function inviteSheet(gid,name){
     h.openSheet('<h3>'+L('Invite friends','邀请朋友')+'</h3><p class="note" id="frInv">…</p>');

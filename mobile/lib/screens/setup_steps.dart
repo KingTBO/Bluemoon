@@ -58,6 +58,7 @@ String ramFromTxt(bool zh) {
 }
 
 /// The icons of the why step (the web app's MI).
+const _miPeople = 'M9 11.5a3.4 3.4 0 1 0 0-6.8 3.4 3.4 0 0 0 0 6.8ZM2.8 19.5a6.2 6.2 0 0 1 12.4 0M15.6 4.8a3.2 3.2 0 0 1 0 6.2M17.5 13.7a6 6 0 0 1 3.7 5.3';
 const _miMoon = 'M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z';
 const _miScale = 'M6 4h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2ZM8.5 11a3.5 3.5 0 0 1 7 0M12 11l1.6-2.2';
 const _miFork = 'M7 3v6a2 2 0 0 0 4 0V3M9 9v12M16 21V3c-2 1-3 4-3 8h3';
@@ -126,6 +127,7 @@ extension _Steps on SetupState {
             ),
           ),
           const Spacer(flex: 4),
+          _InvitePill(store: s),
         ];
         cta = [_Btn(l('Get started', '开始'), ink: ink, onTap: next)];
       case 'why':
@@ -824,6 +826,72 @@ extension _Steps on SetupState {
 // ---------- pieces ----------
 
 /// Where the big moon rests on the welcome and You're set (an empty box the moon layer is placed over).
+/// Opened from a friend's invite link: the welcome says who invited you and to which group (the web app's .ob-inv). The
+/// invite preview works without an account; until it answers, and without an invite, nothing shows.
+class _InvitePill extends StatefulWidget {
+  final Store store;
+  const _InvitePill({required this.store});
+  @override
+  State<_InvitePill> createState() => _InvitePillState();
+}
+
+class _InvitePillState extends State<_InvitePill> {
+  Friends get f => widget.store.friends;
+
+  @override
+  void initState() {
+    super.initState();
+    f.addListener(_changed);
+    if (f.joinCode.isNotEmpty && f.invited == null) f.lookUpInvite();
+  }
+
+  @override
+  void dispose() {
+    f.removeListener(_changed);
+    super.dispose();
+  }
+
+  void _changed() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final v = f.invited, zh = Lang.of(context), dark = Palette.of(context).dark;
+    if (v == null || (v['group_name'] as String? ?? '').isEmpty) return const SizedBox.shrink();
+    final g = '“${v['group_name']}”', who = v['inviter_name'] as String? ?? '';
+    final t = who.isNotEmpty ? (zh ? '$who 邀请你加入$g。' : '$who invited you to $g.') : (zh ? '你被邀请加入$g。' : 'You’re invited to $g.');
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Center(
+        child: Semantics(
+          liveRegion: true,
+          child: Container(
+            key: const ValueKey('obInv'),
+            padding: const EdgeInsets.fromLTRB(6, 6, 14, 6),
+            decoration: BoxDecoration(
+              color: const Color(0x1FFFFFFF),
+              borderRadius: BorderRadius.circular(999),
+              border: Border.all(color: const Color(0x2EFFFFFF), width: .5),
+            ),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Container(
+                width: 28,
+                height: 28,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(shape: BoxShape.circle, color: dark ? const Color(0x380A84FF) : const Color(0x21007AFF)),
+                child: LineIcon(_miPeople, size: 17, stroke: 1.9, color: dark ? const Color(0xFF5AB0FF) : const Color(0xFF0062CC)),
+              ),
+              const SizedBox(width: 10),
+              Flexible(child: Text(t, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500, height: 1.3, color: Color(0xFFFFFFFF)))),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _Slot extends StatelessWidget {
   final GlobalKey k;
   final double size;

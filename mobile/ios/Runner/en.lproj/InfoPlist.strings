@@ -2,3 +2,4 @@
 "CFBundleDisplayName" = "Lightly";
 "CFBundleName" = "Lightly";
 "NSLocationWhenInUseUsageDescription" = "Lightly matches your timer to your own sunrise and sunset. Only your city is used, and it stays on this phone.";
+"NSCameraUsageDescription" = "Scan a friend’s invite QR code. Nothing is recorded or saved.";

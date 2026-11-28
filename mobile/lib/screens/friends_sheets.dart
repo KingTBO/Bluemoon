@@ -1,8 +1,12 @@
 // Friends' sheets, built like the web app's (js/friends-ui.js): Sign in, your name in groups with its sky picture, a new
 // group, the invite (QR code, code, Share link, Copy), an invite code typed in, what joining shares, one person's week,
-// the group's settings (roster, Share my status, Rename, Leave) and the careful confirmations.
+// the group's settings (roster, Share my status, Rename, Leave) and the careful confirmations. Scan QR code reads a
+// friend's invite with the camera.
+import 'dart:async';
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
+import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../core/friends.dart';
@@ -29,6 +33,14 @@ class FrShare {
   static Future<void> Function(String text) share = (t) async {
     await SharePlus.instance.share(ShareParams(text: t, title: 'Lightly 轻伴'));
   };
+}
+
+/// The camera view of Scan QR code: it reports each QR code it reads ([onText]) and whether the camera couldn't start
+/// ([onError], with true when camera access is off). Tests swap it for a fake, as there is no camera there.
+typedef FrCamera = Widget Function({required void Function(String text) onText, required void Function(bool denied) onError});
+
+class FrScan {
+  static FrCamera camera = _PhoneCamera.new;
 }
 
 NavigatorState _nav(BuildContext c) => Navigator.of(c, rootNavigator: true);
@@ -364,7 +376,7 @@ class _InviteState extends State<_Invite> {
     if (i == null) {
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [SheetHead(_l(context, 'Invite friends', '邀请朋友')), const Note('…')]);
     }
-    final code = i['code'] as String? ?? '', link = joinLink(frBase, code);
+    final code = i['code'] as String? ?? '', link = joinLink(frJoinBase, code);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       SheetHead(_l(context, 'Invite friends', '邀请朋友')),
       const SizedBox(height: 10),
@@ -545,8 +557,179 @@ class _CodeState extends State<_Code> {
           child: Text(err, key: const ValueKey('frCodeErr'), style: TextStyle(fontSize: 15, height: 1.4, color: pal.red)),
         ),
       Opacity(opacity: busy ? .55 : 1, child: Btn(_l(context, 'Continue', '继续'), key: const ValueKey('frCodeGo'), onTap: _go)),
+      Btn(_l(context, 'Scan QR code', '扫描二维码'), key: const ValueKey('frScan'), sec: true, onTap: () {
+        Haptics.play('light');
+        _swap(context, (root) => frScanSheet(root, widget.s, open: widget.open));
+      }),
     ]);
   }
+}
+
+// ---------- scanning a QR code ----------
+// The camera starts only when Scan QR code is tapped (the phone asks for the camera the first time). Each picture is
+// read on the phone and thrown away: nothing is recorded, saved or sent.
+void frScanSheet(BuildContext context, Store s, {required void Function(String gid) open}) => showSheet(context, (c) => _Scan(s: s, open: open));
+
+class _Scan extends StatefulWidget {
+  final Store s;
+  final void Function(String gid) open;
+  const _Scan({required this.s, required this.open});
+  @override
+  State<_Scan> createState() => _ScanState();
+}
+
+class _ScanState extends State<_Scan> {
+  String? err; // the camera couldn't start: said in red, for good
+  bool done = false, bad = false; // bad: the last QR code wasn't an invite (said for 2.2 seconds)
+  Timer? _bad;
+
+  @override
+  void dispose() {
+    _bad?.cancel();
+    super.dispose();
+  }
+
+  String _hint(bool zh) => zh ? '把相机对准朋友手机上的二维码。不会录像，也不会保存任何内容。' : 'Point the camera at the QR code on your friend’s phone. Nothing is recorded or saved.';
+
+  Future<void> _text(String t) async {
+    if (done || !mounted) return;
+    final zh = Lang.of(context), c = codeFromText(t);
+    if (c.isEmpty) {
+      // anything else (a web address, a payment code): say so for a moment, then keep looking
+      if (bad) return;
+      setState(() => bad = true);
+      _bad = Timer(const Duration(milliseconds: 2200), () {
+        if (mounted) setState(() => bad = false);
+      });
+      return;
+    }
+    setState(() => done = true);
+    Haptics.play('success');
+    final f = widget.s.friends, nav = _nav(context);
+    FrRow? row;
+    try {
+      row = await f.preview(c);
+    } catch (e) {
+      if (mounted) _gone(nav, frErrorText(frErrorKey(e) == 'offline' ? 'offline' : 'failed', zh));
+      return;
+    }
+    if (!mounted) return;
+    final r = row;
+    if (r == null) {
+      f.joinCode = '';
+      f.save();
+      return _swap(context, (root) => frCodeSheet(root, widget.s, open: widget.open, err: frErrorText('invalid', zh)));
+    }
+    _swap(context, (root) => frConsentSheet(root, widget.s, c, r, open: widget.open));
+  }
+
+  void _error(bool denied) {
+    if (!mounted) return;
+    final zh = Lang.of(context);
+    setState(() => err = denied
+        ? (zh ? '相机权限已关闭。可以在设置里允许，或改为输入邀请码。' : 'Camera access is off. You can allow it in Settings, or type the code instead.')
+        : (zh ? '无法启动相机，请改为输入邀请码。' : 'Couldn’t start the camera. Type the code instead.'));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final pal = Palette.of(context), zh = Lang.of(context);
+    final shown = err ?? (bad ? (zh ? '这不是轻伴的邀请。' : 'That isn’t a Lightly invite.') : _hint(zh)), red = err != null || bad;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      SheetHead(_l(context, 'Scan QR code', '扫描二维码')),
+      // the web app's .fr-scan: a square of camera, rounded 18, with the aiming square and the dimmed edge (.fr-sq)
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+        child: AspectRatio(
+          aspectRatio: 1,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(18),
+            child: Semantics(
+              label: _l(context, 'Camera view', '相机画面'),
+              child: ColoredBox(
+                color: const Color(0xFF000000),
+                child: LayoutBuilder(builder: (c, b) {
+                  final inset = b.maxWidth * .18;
+                  return Stack(fit: StackFit.expand, children: [
+                    if (!done) FrScan.camera(onText: _text, onError: _error),
+                    IgnorePointer(child: CustomPaint(key: const ValueKey('frSq'), painter: _AimPainter(inset))),
+                  ]);
+                }),
+              ),
+            ),
+          ),
+        ),
+      ),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        child: Semantics(
+          liveRegion: true,
+          child: Text(shown, key: const ValueKey('frScanNote'), textAlign: TextAlign.center, style: TextStyle(fontSize: 15, height: 1.4, color: red ? pal.red : pal.label2)),
+        ),
+      ),
+      Btn(_l(context, 'Type the code instead', '改为输入邀请码'), key: const ValueKey('frScanType'), quiet: true, onTap: () {
+        Haptics.play('light');
+        _swap(context, (root) => frCodeSheet(root, widget.s, open: widget.open));
+      }),
+    ]);
+  }
+}
+
+/// The aiming square: 18% in from each edge, a 2.5-point white line rounded 18, the camera dimmed around it.
+class _AimPainter extends CustomPainter {
+  final double inset;
+  _AimPainter(this.inset);
+  @override
+  void paint(Canvas c, Size s) {
+    final sq = RRect.fromRectAndRadius(Rect.fromLTWH(inset, inset, s.width - 2 * inset, s.height - 2 * inset), const Radius.circular(18));
+    c.drawPath(Path.combine(PathOperation.difference, Path()..addRect(Offset.zero & s), Path()..addRRect(sq)), Paint()..color = const Color(0x47000000));
+    c.drawRRect(sq.deflate(1.25), Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.5
+      ..color = const Color(0xD9FFFFFF));
+  }
+
+  @override
+  bool shouldRepaint(_AimPainter o) => o.inset != inset;
+}
+
+/// The phone's camera, reading QR codes only, from the back camera.
+class _PhoneCamera extends StatefulWidget {
+  final void Function(String text) onText;
+  final void Function(bool denied) onError;
+  const _PhoneCamera({required this.onText, required this.onError});
+  @override
+  State<_PhoneCamera> createState() => _PhoneCameraState();
+}
+
+class _PhoneCameraState extends State<_PhoneCamera> {
+  final _ctl = MobileScannerController(formats: const [BarcodeFormat.qrCode], facing: CameraFacing.back, detectionSpeed: DetectionSpeed.normal);
+  bool _said = false;
+
+  @override
+  void dispose() {
+    _ctl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => MobileScanner(
+        controller: _ctl,
+        fit: BoxFit.cover,
+        onDetect: (cap) {
+          for (final b in cap.barcodes) {
+            final t = b.rawValue;
+            if (t != null && t.isNotEmpty) return widget.onText(t);
+          }
+        },
+        errorBuilder: (context, e) {
+          if (!_said) {
+            _said = true;
+            WidgetsBinding.instance.addPostFrameCallback((_) => widget.onError(e.errorCode == MobileScannerErrorCode.permissionDenied));
+          }
+          return const SizedBox.expand();
+        },
+      );
 }
 
 /// What joining shares, said plainly, before joining.

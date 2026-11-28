@@ -8,6 +8,7 @@ import 'dart:convert';
 
 import 'package:fasting_app/cloud/cloud.dart';
 import 'package:fasting_app/core/core.dart';
+import 'package:fasting_app/core/friends.dart';
 import 'package:fasting_app/main.dart';
 import 'package:fasting_app/screens/friends_sheets.dart';
 import 'package:fasting_app/state/store.dart';
@@ -168,7 +169,7 @@ void main() {
     FrShare.share = (text) async => shared = text;
     await t.tap(k('frShare').last); // the sheet's (the page behind it has its own)
     await step(t, 300);
-    expect(shared, 'Fast with me on Lightly: “Oslo fasters” https://lightly-fasting-app.tengbo-zhuang.workers.dev/?join=K7QM4XD9');
+    expect(shared, 'Fast with me on Lightly: “Oslo fasters” https://lightly-fasting-app.tengbo-zhuang.workers.dev/join/?join=K7QM4XD9');
     Navigator.of(t.element(k('frShare').last)).pop();
     await step(t, 1000);
     // the group that is just you: its invite is right on the page
@@ -368,6 +369,116 @@ void main() {
     }
   }
 
+  group('scanning a QR code', () {
+    late void Function(String) read;
+    late void Function(bool) broke;
+    final real = FrScan.camera;
+    tearDown(() => FrScan.camera = real);
+    setUp(() => FrScan.camera = ({required onText, required onError}) {
+          read = onText;
+          broke = onError;
+          return const SizedBox.expand(key: ValueKey('fakeCamera'));
+        });
+
+    testWidgets('a QR code that isn’t an invite says so; an invite shows what the group sees', (t) async {
+      await openFriends(t, fake: FakeFriends());
+      await tapK(t, 'frCode');
+      await tapK(t, 'frScan', 800);
+      expect(k('fakeCamera'), findsOneWidget);
+      expect(k('frSq'), findsOneWidget);
+      expect(find.text('Point the camera at the QR code on your friend’s phone. Nothing is recorded or saved.'), findsOneWidget);
+      read('https://example.com/menu');
+      await step(t, 300);
+      expect(find.text('That isn’t a Lightly invite.'), findsOneWidget);
+      await step(t, 2400);
+      expect(find.text('That isn’t a Lightly invite.'), findsNothing, reason: 'it says so for a moment, then keeps looking');
+      read('$frJoinBase?join=K7QM4XD9');
+      await step(t, 1500);
+      expect(find.text('Join “Morning crew”?'), findsOneWidget);
+      await settle(t);
+    });
+
+    testWidgets('camera access off: it says where to allow it, and the code can be typed instead', (t) async {
+      await openFriends(t, fake: FakeFriends());
+      await tapK(t, 'frCode');
+      await tapK(t, 'frScan', 800);
+      broke(true);
+      await step(t, 300);
+      expect(find.text('Camera access is off. You can allow it in Settings, or type the code instead.'), findsOneWidget);
+      await tapK(t, 'frScanType', 800);
+      expect(k('frCodeIn'), findsOneWidget);
+      await settle(t);
+    });
+  });
+
+  group('an invite link', () {
+    final link = Uri.parse('$frJoinBase?join=K7QM4XD9');
+
+    test('invite links point at the join page, which the app claims', () {
+      expect(joinLink(frJoinBase, 'k7qm 4xd9'), 'https://lightly-fasting-app.tengbo-zhuang.workers.dev/join/?join=K7QM4XD9');
+      expect(link.host, frHost);
+    });
+
+    testWidgets('opened while on Today: Friends opens with the group to join', (t) async {
+      final s = await openFriends(t, fake: FakeFriends(groups: [FakeFriends.g('g9', 'Family', 3)]));
+      await tapK(t, 'tab0', 800);
+      s.friends.takeLink(link);
+      await step(t, 2000);
+      expect(find.text('Join “Morning crew”?'), findsOneWidget);
+      expect(s.friends.joinCode, 'K7QM4XD9');
+      await tapK(t, 'frJoinNo', 800);
+      expect(s.friends.joinCode, '', reason: 'No thanks drops the invite');
+      await settle(t);
+    });
+
+    testWidgets('another address, or a link without a code, is not taken', (t) async {
+      final s = await openFriends(t, fake: FakeFriends());
+      s.friends.takeLink(Uri.parse('https://example.com/join/?join=K7QM4XD9'));
+      s.friends.takeLink(Uri.parse('$frJoinBase?x=1'));
+      await step(t, 800);
+      expect(s.friends.joinCode, '');
+      await settle(t);
+    });
+
+    testWidgets('signed out: the page says which group, and Sign in to join', (t) async {
+      final s = await openFriends(t, fake: FakeFriends(), signed: false);
+      s.friends.takeLink(link);
+      await step(t, 1200);
+      expect(find.text('You’re invited to “Morning crew”'), findsOneWidget);
+      expect(find.text('Sign in to join. Only Friends needs an account.'), findsOneWidget);
+      expect(find.text('Sign in to join'), findsOneWidget);
+      expect(k('frHero'), findsOneWidget);
+      await settle(t);
+    });
+
+    testWidgets('a code that no longer works is dropped, and says so', (t) async {
+      final s = await openFriends(t, fake: FakeFriends(), signed: false);
+      s.friends.takeLink(Uri.parse('$frJoinBase?join=AAAAAAAA'));
+      await step(t, 1200);
+      expect(s.friends.joinCode, '');
+      expect(find.text('Fast with friends'), findsOneWidget);
+      expect(find.text(frErrorText('invalid', false)), findsOneWidget);
+      await step(t, 3600);
+      await settle(t);
+    });
+
+    testWidgets('before setup: the welcome says who invited you, and Friends opens once setup is done', (t) async {
+      Cloud.client = FakeFriends().client;
+      SharedPreferences.setMockInitialValues({'lightly:v1': seeded(extra: {'onboarded': false}), 'lightly:auth': jsonEncode(_auth), 'lightly:friends': jsonEncode({'joinCode': 'K7QM4XD9'})});
+      deviceZoneName = 'Europe/Oslo';
+      final s = Store();
+      await s.load();
+      await t.binding.setSurfaceSize(const Size(412, 915));
+      await t.pumpWidget(App(store: s));
+      await step(t, 1500);
+      expect(find.text('Maya invited you to “Morning crew”.'), findsOneWidget);
+      expect(k('obInv'), findsOneWidget);
+      final r = t.getRect(k('obInv'));
+      near(r.center.dx, 206, 'the invite line is centred');
+      await settle(t);
+    });
+  });
+
   testWidgets('copying the invite link', (t) async {
     final copied = <String>[];
     t.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (c) async {
@@ -377,7 +488,7 @@ void main() {
     await openFriends(t, fake: FakeFriends(groups: [FakeFriends.g('g1', 'Morning crew', 6)]), prefs: {'lightly:friends': jsonEncode({'tip': 1})});
     await tapK(t, 'frInvite', 1200);
     await tapK(t, 'frCopy', 300);
-    expect(copied.single, 'https://lightly-fasting-app.tengbo-zhuang.workers.dev/?join=K7QM4XD9');
+    expect(copied.single, 'https://lightly-fasting-app.tengbo-zhuang.workers.dev/join/?join=K7QM4XD9');
     expect(find.text('Copied'), findsOneWidget);
     await step(t, 1800);
     expect(find.text('Copy'), findsOneWidget);

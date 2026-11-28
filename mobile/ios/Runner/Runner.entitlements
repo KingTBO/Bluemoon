@@ -3,6 +3,12 @@
 <plist version="1.0">
 <dict>
 	<!-- Sign in with Apple on Me (lib/cloud/cloud.dart) -->
+	<!-- A friend's invite link (https://<the web app>/join/?join=CODE) opens the app: iOS checks the site's
+	     .well-known/apple-app-site-association, which names this app (lib/state/friends.dart, takeLink) -->
+	<key>com.apple.developer.associated-domains</key>
+	<array>
+		<string>applinks:lightly-fasting-app.tengbo-zhuang.workers.dev</string>
+	</array>
 	<key>com.apple.developer.applesignin</key>
 	<array>
 		<string>Default</string>

@@ -92,6 +92,7 @@ class Store extends ChangeNotifier {
     Haptics.enabled = haptics;
     await cloud.load(_prefs!);
     friends.load(_prefs!);
+    cloud.onLink = friends.takeLink;
     notifyListeners();
   }
 

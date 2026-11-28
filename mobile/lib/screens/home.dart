@@ -83,12 +83,16 @@ class _HomeState extends State<Home> {
   void initState() {
     super.initState();
     _sky = SkyNow.of(widget.store, DateTime.now().millisecondsSinceEpoch).sky.id;
+    // opened from a friend's invite link: the app starts on Friends, with the group ready to join (the web app's landTab)
+    if (widget.store.onboarded && _invite) tab = 2;
     _t = Timer.periodic(const Duration(seconds: 10), (_) => _check());
     widget.store.cloud.say.addListener(_said);
     widget.store.goTab = (i) {
       if (mounted) setState(() => _go(i));
     };
   }
+
+  bool get _invite => widget.store.friends.enabled && widget.store.friends.joinCode.isNotEmpty;
 
   /// A line from sign-in or backup ("Signed in.", "Couldn't back up..."), shown as a toast wherever the person is.
   void _said() {
@@ -236,7 +240,15 @@ class _HomeState extends State<Home> {
                   ),
                 ),
               ),
-              if (_setupUp) Positioned.fill(child: SetupScreen(key: const ValueKey('setup'), store: widget.store, onGone: () => setState(() => _setupUp = false))),
+              if (_setupUp) Positioned.fill(child: SetupScreen(key: const ValueKey('setup'), store: widget.store, onGone: () {
+                setState(() => _setupUp = false);
+                // set up from a friend's invite link: once the sun has landed on Today, Friends opens with the group to join
+                if (_invite) {
+                  Timer(const Duration(milliseconds: 900), () {
+                    if (mounted && _invite && tab != 2) setState(() => _go(2));
+                  });
+                }
+              })),
             ]),
           ),
         );

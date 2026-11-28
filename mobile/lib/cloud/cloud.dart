@@ -110,6 +110,8 @@ class Cloud extends ChangeNotifier {
   int _retry = 0;
   Timer? _t;
   StreamSubscription<Uri>? _links;
+  /// Any other link that opened the app (a friend's invite link): Friends takes it (lib/state/friends.dart, takeLink).
+  void Function(Uri u)? onLink;
 
   /// A toast the screens show (Home listens).
   final say = ValueNotifier<Say?>(null);
@@ -139,7 +141,9 @@ class Cloud extends ChangeNotifier {
 
   /// Called once when the app opens: listens for sign-in links and backs up if signed in.
   void boot() {
-    _links ??= AppLinks().uriLinkStream.listen(handleLink, onError: (_) {});
+    _links ??= AppLinks().uriLinkStream.listen((u) async {
+      if (!await handleLink(u)) onLink?.call(u);
+    }, onError: (_) {});
     if (signedIn) sync(silent: true);
   }
 

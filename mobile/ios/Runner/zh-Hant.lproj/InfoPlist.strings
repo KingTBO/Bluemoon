@@ -2,3 +2,4 @@
 "CFBundleDisplayName" = "轻伴";
 "CFBundleName" = "轻伴";
 "NSLocationWhenInUseUsageDescription" = "轻伴 用你所在的城市来对上你那里的日出日落。只用到城市，而且只留在这台手机上。";
+"NSCameraUsageDescription" = "扫描朋友的邀请二维码。不会录像，也不会保存任何内容。";

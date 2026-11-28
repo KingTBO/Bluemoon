@@ -314,6 +314,49 @@ class Friends extends ChangeNotifier {
 
   Future<List<FrRow>> roster(String gid) async => _rows(await cl.rpc('group_roster', {'p_gid': gid}));
 
+  // ---------- an invite link ----------
+  /// Bumped when an invite link opens the app, so a Friends tab already on screen starts the join too.
+  int linkAt = 0;
+
+  /// A friend's invite link (`https://<the web app>/join/?join=CODE`, or the older `/?join=CODE`) opened the app: keep the
+  /// code (it waits through setup and a sign-in, like the web app's st.joinCode), then Friends opens with the group.
+  void takeLink(Uri u) {
+    if (u.host != frHost) return;
+    final c = codeFromText(u.toString());
+    if (c.isEmpty) return;
+    if (!enabled) return; // Friends isn't there for this person (the web app's pending)
+    joinCode = c;
+    linkAt++;
+    save();
+    if (s.onboarded) s.goTab?.call(2);
+    _say();
+    if (!signedIn) lookUpInvite();
+  }
+
+  /// The waiting invite's group, for the signed-out page and setup's welcome; a code that no longer works is dropped.
+  Future<FrRow?> lookUpInvite() async {
+    final c = joinCode;
+    if (c.isEmpty) return null;
+    try {
+      final r = await preview(c);
+      if (r == null && joinCode == c) {
+        joinCode = '';
+        save();
+        badLink = true;
+      }
+      _say();
+      return r;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Set when a waiting invite turned out not to work, so the screen on view can say so once.
+  bool badLink = false;
+
+  /// The waiting invite's group if it has been looked up.
+  FrRow? get invited => joinCode.isNotEmpty && previewCode == joinCode ? previewRow : null;
+
   /// Look first (it works without an account), so a friend sees which group before joining.
   Future<FrRow?> preview(String code) async {
     if (previewCode == code && previewRow != null) return previewRow;

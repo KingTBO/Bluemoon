@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 import '../core/core.dart';
 import '../native/haptics.dart';
 import '../native/location.dart';
+import '../state/friends.dart';
 import '../state/store.dart';
 import '../ui/fmt.dart';
 import '../ui/icons.dart';

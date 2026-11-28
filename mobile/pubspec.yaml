@@ -35,6 +35,9 @@ dependencies:
   archive: 4.7.1
   # Friends, Share link: the phone's own share sheet for a group's invite link (Messages, WhatsApp, WeChat...)
   share_plus: 13.3.1
+  # Friends, Scan QR code: the camera reads a friend's invite QR on the phone (Apple's Vision on iPhone, ML Kit's bundled
+  # model on Android, so it works without Google's services). Nothing is recorded or sent; the camera starts only on tap
+  mobile_scanner: 7.5.0
 
 dev_dependencies:
   flutter_test:
