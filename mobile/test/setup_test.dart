@@ -103,7 +103,7 @@ void main() {
     expect(setup(t).step, 1);
     await t.tap(find.byKey(const ValueKey('why-lose')));
     await step(t, 600);
-    expect(find.text('Later, two quick questions for a monthly check-in.'), findsOneWidget);
+    expect(find.text('Later, two quick questions about where you start.'), findsOneWidget);
     await tapCta(t, 'Continue');
     expect(setup(t).flow[setup(t).step], 'sky');
     await step(t, 3500);

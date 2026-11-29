@@ -135,7 +135,7 @@ extension _Steps on SetupState {
         const w = [('lose', _miScale, 'green', 'Lose weight', '减重'), ('snack', _miFork, 'orange', 'Stop eating late at night', '戒掉夜宵'), ('balance', _miHeart, 'pink', 'Feel better day to day', '每天感觉更好'), ('ramadan', _miMoon, 'navy', 'Ramadan', '斋月')];
         final say = {
               'ramadan': l('Ramadan mode will be ready, dawn to sunset.', '斋月模式会准备好，从黎明到日落。'),
-              'lose': l('Later, two quick questions for a monthly check-in.', '稍后两个小问题，用于每月回顾。'),
+              'lose': l('Later, two quick questions about where you start.', '稍后两个小问题，关于你的起点。'),
               'balance': l('A steady rhythm, one day at a time.', '一天一天，稳稳的节奏。'),
               'snack': l('Soon you pick when you stop eating.', '等下由你来定几点停止进食。'),
             }[ob.whyLast] ??

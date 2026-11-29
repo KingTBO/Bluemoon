@@ -84,7 +84,7 @@ void main() {
       await t.pump();
       expect(r(t, order[i]).top, greaterThan(r(t, order[i - 1]).top), reason: '${order[i]} after ${order[i - 1]}');
     }
-    for (final w in ['Not signed in', 'Continue with Google', 'Continue with email', 'Ramadan mode', 'Monthly weight check-in', 'Sunrise and sunset', 'Usual start time', 'Cheat days', 'Language', 'Appearance', 'Vibration', '3D moon and sun', 'Time off', 'Health answers', 'Erase everything', 'Privacy Policy', 'Terms of Use']) {
+    for (final w in ['Not signed in', 'Continue with Google', 'Continue with email', 'Ramadan mode', 'Sunrise and sunset', 'Usual start time', 'Cheat days', 'Language', 'Appearance', 'Vibration', '3D moon and sun', 'Time off', 'Health answers', 'Erase everything', 'Privacy Policy', 'Terms of Use']) {
       expect(find.text(w), findsOneWidget, reason: w);
     }
     expect(find.text('2 left'), findsOneWidget);
@@ -143,20 +143,16 @@ void main() {
     expect(s.usualStart, endsWith(':00'));
   });
 
-  testWidgets('Monthly weight check-in without a weight asks for your starting point first', (t) async {
-    final s = await openMe(t);
-    await tapK(t, 'sw-wcheck');
-    expect(find.text('Your starting point'), findsOneWidget);
-    await t.tap(find.text('Save'));
-    await step(t, 800);
-    expect(s.body, isNotNull);
-    expect(s.body!['age'], 30);
-    expect(t.widget<CupertinoSwitch>(k('sw-wcheck')).value, isTrue);
+  testWidgets('the monthly weight check-in is premium: not in the free app; About you keeps the starting point', (t) async {
+    final s = await openMe(t, extra: {'body': {'age': 30, 'kg': 80, 'unit': 'kg', 'at': now0}});
+    expect(find.text('Monthly weight check-in', skipOffstage: false), findsNothing);
+    expect(k('sw-wcheck'), findsNothing);
     await tapK(t, 'me-bodyinfo');
-    expect(find.textContaining('Saved for your monthly check-ins'), findsOneWidget);
-    await t.tap(k('bodyCheck'));
-    await step(t, 400);
-    expect(s.body!['checkOff'], isTrue);
+    expect(find.textContaining('Your starting point'), findsOneWidget);
+    expect(find.text('Monthly weight check-in'), findsNothing);
+    expect(find.text('Compare with others'), findsNothing);
+    expect(find.text('80 kg'), findsOneWidget);
+    expect(s.body!['kg'], 80);
   });
 
   testWidgets('Time off: travel for 4 days from the stepper; the page change fades over many frames', (t) async {
@@ -275,7 +271,7 @@ void main() {
         near(r(t, 'meAvatar').left, 32, 'avatar left');
         // rows: icon tiles in one column (32 from the screen edge), centred in a 48 pt row; chevrons and values end on one line
         final rows = ['place', 'cheat', 'lang', 'theme', 'timeoff', 'care', 'bodyinfo', 'erase', 'privacy', 'terms'];
-        final sws = ['ramon', 'wcheck', 'haptics', 'd3'];
+        final sws = ['ramon', 'haptics', 'd3'];
         for (final id in [...rows, ...sws, 'usual']) {
           await t.ensureVisible(k('mi-$id'));
           await t.pump();

@@ -125,16 +125,13 @@ class _MeScreenState extends State<MeScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               _account(pal, zh, l),
-              if (!care) ...[
+              // the monthly weight check-in is a premium feature (Tengbo, 2026-11-29), so it is not in the free app; the
+              // group stays for Ramadan mode
+              if (!care && s.ramOn) ...[
                 _gh(pal, l('Why you fast', '你为什么断食')),
                 _group(pal, key: const ValueKey('grpWhy'), [
-                  if (s.ramOn) _sw(pal, 'ramon', MeIcon.moon, 'navy', l('Ramadan mode', '斋月模式'), s.ramOn, (v) => s.set(() => s.ramOn = v)),
-                  _sw(pal, 'wcheck', MeIcon.scale, 'green', l('Monthly weight check-in', '每月体重回顾'), s.body != null && s.body!['checkOff'] != true, (v) {
-                    if (v && s.body == null) return startSheet(context, s);
-                    s.setWeightCheck(v);
-                  }),
-                ], bottom: 8),
-                _gf(pal, l('Change your mind any time. Your weight is only for you.', '随时可以改。你的体重只有你能看到。')),
+                  _sw(pal, 'ramon', MeIcon.moon, 'navy', l('Ramadan mode', '斋月模式'), s.ramOn, (v) => s.set(() => s.ramOn = v)),
+                ]),
               ],
               _gh(pal, l('Fasting', '断食')),
               _group(pal, key: const ValueKey('grpFasting'), [

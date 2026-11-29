@@ -68,7 +68,7 @@ class Store extends ChangeNotifier {
   List<String> why = []; // setup's "What brings you to fasting?": ramadan, lose, snack, balance
   bool ramOn = false; // Ramadan mode, only for people who chose it in setup (Me can turn it on later)
   List<String> careKeys = []; // the health answers behind Care mode: preg, diab, ed
-  Map<String, dynamic>? body; // optional age and weight for the monthly check-in: {age, kg, unit, at, goal?, checkOff?}
+  Map<String, dynamic>? body; // optional starting point from setup: {age, kg, unit, at, goal?} (checkOff? from older versions)
   Map<String, dynamic>? careOff; // Me, Health answers: a 14-day wait before Care mode eases {keys, start}
   Map<String, dynamic>? careUndo; // a health answer added in the last 24 hours, with the plan from before {k, at, prev}
   String theme = 'auto'; // Me, Appearance: auto (follows the phone), light, dark
@@ -441,18 +441,6 @@ class Store extends ChangeNotifier {
   // ---------- Me ----------
   void set(void Function() f) {
     f();
-    save();
-  }
-
-  /// Me, Monthly weight check-in (needs a saved weight; turning it on without one asks for it first).
-  void setWeightCheck(bool on) {
-    final b = body;
-    if (b == null) return;
-    if (on) {
-      b.remove('checkOff');
-    } else {
-      b['checkOff'] = true;
-    }
     save();
   }
 

@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:ui' as ui;
 
 import 'package:flutter/cupertino.dart';
 
@@ -18,7 +17,7 @@ import 'import_sheets.dart';
 import 'me.dart';
 
 // The sheets that open from Me, built like the web app's (js/app.js): choiceSheet, placeSheet and placeFind, timeOffSheet,
-// offTravelSheet and offUnwellSheet, careSheet and careConfirm, bodySheet and startSheet, and Erase everything.
+// offTravelSheet and offUnwellSheet, careSheet and careConfirm, bodySheet, and Erase everything.
 
 int _now() => DateTime.now().millisecondsSinceEpoch;
 const _spr = Cubic(.2, 1, .3, 1); // the web app's --spr
@@ -1070,7 +1069,7 @@ void eraseSheet(BuildContext context, Store s) => showSheet(context, (c) {
   );
 });
 
-// ---------- About you, and the monthly weight check-in ----------
+// ---------- About you: the starting point from setup (free); the monthly check-ins are premium ----------
 String uLbl(String u, bool zh) => u == 'kg'
     ? (zh ? '公斤' : 'kg')
     : u == 'lb'
@@ -1087,7 +1086,7 @@ void bodySheet(BuildContext context, Store s) {
         final b = s.body, zh = Lang.of(c), pal = Palette.of(c);
         String l(String en, String z) => zh ? z : en;
         if (b == null) return const SizedBox.shrink();
-        final u = b['unit'] as String? ?? 'kg', off = b['checkOff'] == true;
+        final u = b['unit'] as String? ?? 'kg';
         String w(Object? kg) => '${kgTo((kg as num).toDouble(), u).round()} ${uLbl(u, zh)}';
         Widget bold(String label, String v) => ValueRow(
           label,
@@ -1099,44 +1098,8 @@ void bodySheet(BuildContext context, Store s) {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            SheetHead(l('About you', '关于你'), lede: l('Saved for your monthly check-ins. Private unless you turn on Compare with others.', '只用于你的每月记录。除非你打开“和其他人比较”，否则不会分享。')),
+            SheetHead(l('About you', '关于你'), lede: l('Your starting point. Private to you: it stays on this phone, and in your backup only if you sign in.', '你的起点。只有你能看到：保存在这部手机上，登录后也只在你的备份里。')),
             Group(children: [bold(l('Age', '年龄'), '${b['age']}'), bold(l('Weight', '体重'), w(b['kg'])), if (b['goal'] != null) bold(l('Goal weight', '目标体重'), w(b['goal']))]),
-            Group(
-              children: [
-                ValueRow(
-                  l('Monthly weight check-in', '每月体重记录'),
-                  trailing: CupertinoSwitch(
-                    key: const ValueKey('bodyCheck'),
-                    value: !off,
-                    activeTrackColor: pal.tint,
-                    inactiveTrackColor: pal.fill2,
-                    onChanged: (v) {
-                      Haptics.play('select');
-                      s.setWeightCheck(v);
-                    },
-                  ),
-                ),
-              ],
-            ),
-            if (!s.care && !off) ...[
-              Group(
-                margin: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                children: [
-                  ValueRow(
-                    l('Compare with others', '和其他人比较'),
-                    trailing: CupertinoSwitch(
-                      value: false,
-                      activeTrackColor: pal.tint,
-                      inactiveTrackColor: pal.fill2,
-                      onChanged: (v) {
-                        Toast.show(c, l('Sign in first, so your change counts once.', '请先登录，这样你的变化只算一次。'));
-                      },
-                    ),
-                  ),
-                ],
-              ),
-              Note(l('Only your change in percent, no name, at day 30, 60 and 90. Needs an account.', '只分享体重变化的百分比，不带名字，在第 30、60、90 天。需要账号。')),
-            ],
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
               child: Pressable(
@@ -1162,112 +1125,6 @@ void bodySheet(BuildContext context, Store s) {
       },
     ),
   );
-}
-
-/// Monthly weight check-in turned on without a saved weight: the same two questions as setup's "Your starting point".
-void startSheet(BuildContext context, Store s) => showSheet(context, (c) => _Start(s: s));
-
-class _Start extends StatefulWidget {
-  final Store s;
-  const _Start({required this.s});
-  @override
-  State<_Start> createState() => _StartState();
-}
-
-class _StartState extends State<_Start> {
-  int age = 30;
-  double kg = 70;
-  late String unit = Lang.of(context) ? 'jin' : (ui.PlatformDispatcher.instance.locale.toLanguageTag().startsWith('en-US') ? 'lb' : 'kg');
-  String? open; // the wheel that is open: age or wt
-
-  static const _range = {'kg': (30, 250), 'lb': (70, 420), 'jin': (70, 420)};
-
-  @override
-  Widget build(BuildContext context) {
-    final zh = Lang.of(context), pal = Palette.of(context);
-    String l(String en, String z) => zh ? z : en;
-    final r = _range[unit]!, shown = kgTo(kg, unit).round().clamp(r.$1, r.$2);
-    Widget field(String id, String label, String value, List<String> opts, int sel, ValueChanged<int> on) => RevealOnOpen(open: open == id, child: Column(
-      children: [
-        Pressable(
-          key: ValueKey('bs-$id'),
-          scale: 1,
-          onTap: () => setState(() => open = open == id ? null : id),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 48),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(label, style: TextStyle(fontSize: 17, color: pal.label)),
-                  ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                    decoration: BoxDecoration(color: open == id ? pal.fill2 : pal.fill, borderRadius: BorderRadius.circular(8)),
-                    child: Text(
-                      value,
-                      style: TextStyle(fontSize: 17, color: pal.label, fontFeatures: const [FontFeature.tabularFigures()]),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-        AnimatedSize(
-          duration: const Duration(milliseconds: 400),
-          curve: _spr,
-          alignment: Alignment.topCenter,
-          child: open == id
-              ? SizedBox(
-                  height: 180,
-                  child: OneWheel(key: ValueKey('w-$id-$unit'), items: opts, sel: sel, onChanged: on),
-                )
-              : const SizedBox(width: double.infinity),
-        ),
-      ],
-    ));
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        SheetHead(l('Your starting point', '你的起点'), lede: l('Each month we check in and show your trend. Only you see it.', '每月回顾一次，带你看趋势。只有你能看到。')),
-        Group(
-          children: [
-            field('age', l('Age', '年龄'), zh ? '$age 岁' : '$age', [for (var i = 13; i <= 90; i++) zh ? '$i 岁' : '$i'], age - 13, (i) => setState(() => age = 13 + i)),
-            field(
-              'wt',
-              l('Weight now', '现在的体重'),
-              '$shown ${uLbl(unit, zh)}',
-              [for (var i = r.$1; i <= r.$2; i++) '$i ${uLbl(unit, zh)}'],
-              shown - r.$1,
-              (i) => setState(() => kg = toKg((r.$1 + i).toDouble(), unit)),
-            ),
-          ],
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-          child: Seg(
-            labels: [
-              for (final u in ['kg', 'lb', 'jin']) uLbl(u, zh),
-            ],
-            selected: ['kg', 'lb', 'jin'].indexOf(unit),
-            onTap: (i) => setState(() => unit = ['kg', 'lb', 'jin'][i]),
-          ),
-        ),
-        Btn(
-          l('Save', '保存'),
-          onTap: () {
-            if (!weightFit(age: age, kg: kg)) return Toast.show(context, l('Monthly check-ins are for adults.', '每月回顾只面向成年人。'));
-            widget.s.set(() => widget.s.body = {'age': age, 'kg': (kg * 10).round() / 10, 'unit': unit, 'at': _now()});
-            Haptics.play('success');
-            Navigator.of(context).pop();
-          },
-        ),
-        Btn(l('Not now', '暂不'), sec: true, onTap: () => Navigator.of(context).pop()),
-      ],
-    );
-  }
 }
 
 // ---------- wheels ----------
