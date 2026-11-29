@@ -22,6 +22,7 @@ import 'import_sheets.dart';
 import 'me_sheets.dart';
 import 'phone_check.dart';
 import 'today_sheets.dart';
+import '../ui/platform_look.dart';
 
 // Me, built like the web app's renderMe (js/app.js): the account card, then grouped rows with a coloured icon tile each
 // (gold for fasting and care, navy for the app, grey for data and about, red for erase).
@@ -385,7 +386,7 @@ class _MeScreenState extends State<MeScreen> {
     final mq = MediaQuery.of(context);
     return RevealOnOpen(
       open: _usualOpen,
-      bottomInset: 12 + mq.padding.bottom + 64 + 12, // above the tab bar, like Days' tapped day
+      bottomInset: tabBarRoom(mq) + 12, // above the tab bar, like Days' tapped day
       child: Column(
       key: const ValueKey('usual'),
       children: [

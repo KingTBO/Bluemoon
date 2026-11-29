@@ -3,7 +3,8 @@
 //  - every block sits on the same 16 pt side margins (the sky pill, the plan chip, the arc's ends, the streak card,
 //    the main button and the tab bar)
 //  - the moon and the big digits are centred on the screen
-//  - in the tab bar, each icon is centred over its label, and the icon and label are centred inside the pill
+//  - in the tab bar, each icon is centred over its label; on the iPhone the icon and label are centred inside the pill of the
+//    floating bar (on the side margins), on Android the bar is fixed edge to edge at the foot and the pill sits behind the icon
 //  - the two top pills share their top and height, and nothing overlaps
 import 'dart:convert';
 
@@ -12,6 +13,7 @@ import 'package:fasting_app/main.dart';
 import 'package:fasting_app/state/store.dart';
 import 'package:fasting_app/ui/icons.dart';
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -50,7 +52,8 @@ Future<void> audit(WidgetTester t, Size sz, String where) async {
   near(r(t, 'navPlan').right, w - 16, '$where plan chip right');
   near(r(t, 'trackStart').left, 16, '$where arc start left');
   near(r(t, 'trackEnd').right, w - 16, '$where arc finish right');
-  for (final k in ['streak', 'act', 'tabBar']) {
+  final android = defaultTargetPlatform == TargetPlatform.android;
+  for (final k in ['streak', 'act', if (!android) 'tabBar']) {
     near(r(t, k).left, 16, '$where $k left');
     near(r(t, k).right, w - 16, '$where $k right');
   }
@@ -61,15 +64,31 @@ Future<void> audit(WidgetTester t, Size sz, String where) async {
   near(r(t, 'orb').center.dx, w / 2, '$where moon centre');
   near(r(t, 'digits').center.dx, w / 2, '$where digits centre');
   // the tab bar
-  final pill = r(t, 'tabPill');
-  near(pill.center.dy, r(t, 'tabBar').center.dy, '$where pill in the bar');
+  final pill = r(t, 'tabPill'), bar = r(t, 'tabBar');
+  if (android) {
+    near(bar.left, 0, '$where Android bar left edge');
+    near(bar.right, w, '$where Android bar right edge');
+    near(bar.bottom, t.getSize(find.byType(App)).height, '$where Android bar at the foot');
+  } else {
+    near(pill.center.dy, bar.center.dy, '$where pill in the bar');
+  }
+  final icons = <Rect>[];
   for (var i = 0; i < 4; i++) {
     final tab = find.byKey(ValueKey('tab$i'));
     final icon = t.getRect(find.descendant(of: tab, matching: find.byType(LineIcon)));
     final label = t.getRect(find.descendant(of: tab, matching: find.byType(Text)));
-    near(icon.center.dx, label.center.dx, '$where tab $i icon over label');
+    icons.add(icon);
+    if (!android || i == 0) near(icon.center.dx, label.center.dx, '$where tab $i icon over label');
+    near(icon.center.dx, t.getRect(tab).center.dx, '$where tab $i centred in its slot');
     final group = icon.expandToInclude(label);
-    near(group.center.dy, pill.center.dy, '$where tab $i icon and label centred in the pill');
+    if (!android) near(group.center.dy, pill.center.dy, '$where tab $i icon and label centred in the pill');
+    if (android && i == 0) near(group.center.dy, bar.top + 32, '$where tab $i icon and label centred in the bar above the gesture strip');
+  }
+  if (android) {
+    near(pill.center.dy, icons[0].center.dy, '$where pill behind the chosen icon');
+    for (var i = 1; i < 4; i++) {
+      near(icons[i].center.dy, bar.top + 32, '$where tab $i (not chosen) is its icon alone, centred in the bar');
+    }
   }
   near(pill.center.dx, t.getRect(find.byKey(const ValueKey('tab0'))).center.dx, '$where pill under the selected tab');
   // nothing overlaps, top to bottom
@@ -87,23 +106,28 @@ Future<void> step(WidgetTester t, int ms) async {
 }
 
 void main() {
-  for (final lang in ['en', 'zh']) {
-    for (final sz in sizes) {
-      testWidgets('Today is aligned: $lang ${sz.width.toInt()}x${sz.height.toInt()}, ready and fasting', (t) async {
-        SharedPreferences.setMockInitialValues({'lightly:v1': seeded(lang)});
-        deviceZoneName = 'Europe/Oslo';
-        final s = Store();
-        await s.load();
-        await t.binding.setSurfaceSize(sz);
-        await t.pumpWidget(App(store: s));
-        await step(t, 1500);
-        await audit(t, sz, '$lang ready');
-        await t.tap(find.byKey(const ValueKey('act')));
-        await step(t, 1500);
-        expect(s.cur, isNotNull);
-        await audit(t, sz, '$lang fasting');
-        await step(t, 4000); // the toast leaves
-      });
+  for (final plat in [TargetPlatform.android, TargetPlatform.iOS]) {
+    for (final lang in ['en', 'zh']) {
+      for (final sz in sizes) {
+        testWidgets('Today is aligned on ${plat.name}: $lang ${sz.width.toInt()}x${sz.height.toInt()}, ready and fasting', (t) async {
+          debugDefaultTargetPlatformOverride = plat;
+          addTearDown(() => debugDefaultTargetPlatformOverride = null);
+          SharedPreferences.setMockInitialValues({'lightly:v1': seeded(lang)});
+          deviceZoneName = 'Europe/Oslo';
+          final s = Store();
+          await s.load();
+          await t.binding.setSurfaceSize(sz);
+          await t.pumpWidget(App(store: s));
+          await step(t, 1500);
+          await audit(t, sz, '$lang ready');
+          await t.tap(find.byKey(const ValueKey('act')));
+          await step(t, 1500);
+          expect(s.cur, isNotNull);
+          await audit(t, sz, '$lang fasting');
+          await step(t, 4000); // the toast leaves
+          debugDefaultTargetPlatformOverride = null;
+        });
+      }
     }
   }
 }

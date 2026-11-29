@@ -13,6 +13,7 @@ import '../ui/sheet.dart';
 import '../ui/theme.dart';
 import 'import_sheets.dart';
 import 'today_sheets.dart';
+import '../ui/platform_look.dart';
 
 // Days, built like the web app's renderDays (js/app.js): the total fasted with this month's moon, then the calendar
 // (a month at a time, swiped or stepped, with the tapped day's fasts inside the card), the legend, and Average fast.
@@ -236,7 +237,7 @@ class DaysState extends State<DaysScreen> with TickerProviderStateMixin {
     final box = _ddKey.currentContext?.findRenderObject() as RenderBox?;
     if (box == null || !box.attached || !_scroll.hasClients) return;
     final mq = MediaQuery.of(context), bottom = box.localToGlobal(Offset(0, box.size.height)).dy;
-    final limit = mq.size.height - (12 + mq.padding.bottom + 64) - 12, over = bottom - limit;
+    final limit = mq.size.height - tabBarRoom(mq) - 12, over = bottom - limit;
     if (over > 0) {
       final to = math.min(_scroll.offset + over, _scroll.position.maxScrollExtent);
       _reduce ? _scroll.jumpTo(to) : _scroll.animateTo(to, duration: const Duration(milliseconds: 450), curve: _page);

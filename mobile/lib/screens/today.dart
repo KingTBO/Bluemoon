@@ -17,6 +17,7 @@ import '../ui/today_parts.dart';
 import '../ui/toast.dart';
 import 'me_sheets.dart';
 import 'today_sheets.dart';
+import '../ui/platform_look.dart';
 
 /// The sky right now for the person's place: the stage, sunrise and sunset, moon or sun (the web app's refreshSun and skyAt).
 class SkyNow {
@@ -373,7 +374,7 @@ class TodayState extends State<TodayScreen> with SingleTickerProviderStateMixin 
         style: TextStyle(color: c.ink, fontSize: 17, letterSpacing: -.37, height: 1.3),
         child: LayoutBuilder(
           builder: (context, box) {
-            final top = math.max(mq.padding.top, 14.0), bottom = 88 + mq.padding.bottom;
+            final top = math.max(mq.padding.top, 14.0), bottom = tabBarRoom(mq) + 12;
             final trackW = w - 32, trackH = 64 * trackW / 342;
             final fixed = top + 48 + (offBar ? 52 : 0) + 6 + 4 + 20 + bigSize + 6 + 48 + 12 + trackH + 48 + (streakOn ? 60 : 0) + 14 + 54 + bottom;
             final ds = ((box.maxHeight - fixed) / 236).clamp(.4, 1.0);

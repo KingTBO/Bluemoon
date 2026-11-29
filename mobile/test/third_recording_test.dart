@@ -4,6 +4,7 @@
 import 'package:fasting_app/core/dates.dart' show H;
 import 'package:fasting_app/screens/setup.dart';
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'me_test.dart' show openMe, k, tapK, hold, now0;
@@ -39,7 +40,9 @@ void main() {
     expect(find.byKey(const ValueKey('sheetScrim')), findsNothing, reason: 'the sheet is gone');
   });
 
-  testWidgets('a tab bar shrunk on Me is full again on Today after Erase everything and setup', (t) async {
+  testWidgets('iPhone: a tab bar shrunk on Me is full again on Today after Erase everything and setup', (t) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
     final s = await openMe(t);
     await t.drag(k('meScroll'), const Offset(0, -400));
     await step(t, 700);
@@ -60,6 +63,7 @@ void main() {
     await t.tap(k('tab3'));
     await step(t, 600);
     expect(k('meScroll'), findsOneWidget, reason: 'and it takes taps');
+    debugDefaultTargetPlatformOverride = null;
   });
 
   testWidgets('a first-timer before any fast has the streak card on Today, and it opens cheat days', (t) async {

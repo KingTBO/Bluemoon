@@ -9,14 +9,16 @@ typedef NativeTab = ({int id, String title, String symbol, String selectedSymbol
 /// Apple's own tab bar (UITabBar, ios/Runner/AppDelegate.swift NativeTabBar) on iOS 26 and later, where UIKit draws it in
 /// Liquid Glass with Apple's interactive selection: press and drag along the bar and the selected tab lifts into a glass lens
 /// that magnifies the icon and flows from tab to tab (Tengbo's choice, 2026-11-29, from a recording of Apple Music).
-/// The bar tells how tall it is (it includes the home indicator's strip), and which tab was tapped.
+/// The bar tells how tall it is (it includes the home indicator's strip), and which tab was tapped. Scrolled down, [mini]
+/// narrows it to a pill of icons around its centre, as the app's own bar shrinks on other phones (the team's ask, 2026-11-29).
 class NativeTabBar extends StatefulWidget {
   final List<NativeTab> tabs;
   final int selected;
   final Color tint;
   final bool dark;
+  final bool mini;
   final ValueChanged<int> onSelect;
-  const NativeTabBar({super.key, required this.tabs, required this.selected, required this.tint, required this.dark, required this.onSelect});
+  const NativeTabBar({super.key, required this.tabs, required this.selected, required this.tint, required this.dark, this.mini = false, required this.onSelect});
 
   @override
   State<NativeTabBar> createState() => _NativeTabBarState();
@@ -31,6 +33,7 @@ class _NativeTabBarState extends State<NativeTabBar> {
         'selected': widget.selected,
         'tint': widget.tint.toARGB32(),
         'dark': widget.dark,
+        'mini': widget.mini,
       };
 
   void _created(int id) {
@@ -48,7 +51,7 @@ class _NativeTabBarState extends State<NativeTabBar> {
   @override
   void didUpdateWidget(NativeTabBar old) {
     super.didUpdateWidget(old);
-    if (!listEquals(old.tabs, widget.tabs) || old.selected != widget.selected || old.tint != widget.tint || old.dark != widget.dark) {
+    if (!listEquals(old.tabs, widget.tabs) || old.selected != widget.selected || old.tint != widget.tint || old.dark != widget.dark || old.mini != widget.mini) {
       _ch?.invokeMethod('update', _args).catchError((_) {});
     }
   }

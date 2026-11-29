@@ -19,6 +19,7 @@ import 'friends.dart';
 import 'me.dart';
 import 'setup.dart';
 import 'today.dart';
+import '../ui/platform_look.dart';
 
 /// The app's frame: the four tabs and the floating glass tab bar (the web app's .tabs).
 /// On Today the bar takes the sky's colours; on the other tabs the system's.
@@ -38,12 +39,14 @@ class _HomeState extends State<Home> {
   // Scrolling down gives the screen to the content: the tab bar shrinks to a small pill of icons (it no longer leaves the
   // screen, so every tab stays one tap away). Scrolling up, reaching the top, or a tap on the small bar's own tab brings
   // the full bar back. The web app's distances: 28 points down shrinks it, 12 up restores it, within 24 of the top it is
-  // always full. Only a finger's scroll counts: a scroll the app makes itself (bringing a day into view) leaves it alone.
+  // always full. On iOS 26 Apple's own bar narrows the same way; Android's bar is fixed at the foot and stays as it is.
+  // Only a finger's scroll counts: a scroll the app makes itself (bringing a day into view) leaves it alone.
   bool tabsMini = false;
   double _acc = 0;
   bool _finger = false;
 
   bool _onScroll(ScrollNotification n) {
+    if (androidLook) return false; // Android's bar is fixed: it never shrinks
     if (n.depth != 0 || n.metrics.axis != Axis.vertical) return false;
     if (n is ScrollStartNotification) {
       _finger = n.dragDetails != null;
@@ -184,8 +187,12 @@ class _HomeState extends State<Home> {
                     selected: tab,
                     tint: bar.sel,
                     dark: bar.ink.computeLuminance() > .5,
+                    mini: tabsMini,
                     onSelect: (i) {
-                      if (i == tab) return;
+                      if (i == tab) {
+                        if (tabsMini) setState(() => tabsMini = false); // the small bar's own tab opens it up again
+                        return;
+                      }
                       Haptics.play('select');
                       setState(() => _go(i));
                     },
@@ -194,7 +201,7 @@ class _HomeState extends State<Home> {
               // Scrolled down, the bar shrinks to a small pill of icons at the foot of the screen (as Safari and Instagram do),
               // so the page keeps nearly all of the screen and every tab stays one tap away. One value, m (0 full, 1 small),
               // drives every part of it frame by frame: width, height, the inset, the labels folding away. Reduce Motion: no glide.
-              if (!Device.liquidGlass)
+              if (!Device.liquidGlass && !androidLook)
               Positioned(
                 left: 0,
                 right: 0,
@@ -292,6 +299,79 @@ class _HomeState extends State<Home> {
                   ),
                 ),
               ),
+              // Android: the bar is fixed to the foot of the screen, full width and solid (no glass), over the gesture strip.
+              // The chosen tab's icon sits in a small pill that opens out from its centre with its name under it; the other tabs
+              // are icons alone (Tengbo, 2026-11-29: four labels looked messy), as Android's own bars can do.
+              if (androidLook && !_setupUp)
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  child: Container(
+                    key: const ValueKey('tabBar'),
+                    height: fixedTabBarH + mq.padding.bottom,
+                    padding: EdgeInsets.only(bottom: mq.padding.bottom),
+                    decoration: BoxDecoration(
+                      color: Color.alphaBlend(bar.glass, onToday ? sky.sky2 : pal.bg),
+                      border: Border(top: BorderSide(color: bar.ink.withValues(alpha: .12), width: .5)),
+                    ),
+                    child: Row(children: [
+                      for (final tb in tabs)
+                        Expanded(
+                          child: Semantics(
+                            button: true,
+                            selected: tab == tb.i,
+                            label: tb.label,
+                            excludeSemantics: true,
+                            child: GestureDetector(
+                              behavior: HitTestBehavior.opaque,
+                              onTap: () {
+                                if (tab == tb.i) return;
+                                Haptics.play('select');
+                                setState(() => _go(tb.i));
+                              },
+                              // only the chosen tab shows its name (Android's "label on selected"): the others are icons alone,
+                              // centred in the bar; choosing a tab lifts its icon and the name unfolds under it, on one value v
+                              child: TweenAnimationBuilder<double>(
+                                tween: Tween(end: tab == tb.i ? 1 : 0),
+                                duration: mq.disableAnimations ? Duration.zero : const Duration(milliseconds: 320),
+                                curve: const Cubic(.2, 1, .3, 1),
+                                builder: (context, v, _) => Column(key: ValueKey('tab${tb.i}'), mainAxisAlignment: MainAxisAlignment.center, children: [
+                                  // the icon's own 24-point box is what lines up; the pill reaches 3 points past it above and below
+                                  SizedBox(
+                                    height: 24,
+                                    child: Stack(alignment: Alignment.center, clipBehavior: Clip.none, children: [
+                                      Positioned(
+                                        top: -3,
+                                        bottom: -3,
+                                        child: Container(
+                                          key: tab == tb.i ? const ValueKey('tabPill') : null,
+                                          width: 24 + 32 * v,
+                                          decoration: BoxDecoration(color: bar.sel.withValues(alpha: .12 * v), borderRadius: BorderRadius.circular(999)),
+                                        ),
+                                      ),
+                                      LineIcon(tb.icon, size: 24, stroke: tab == tb.i ? 2.1 : 1.7, color: tab == tb.i ? bar.sel : bar.ink2),
+                                    ]),
+                                  ),
+                                  SizedBox(height: 6 * v),
+                                  ClipRect(
+                                    child: Align(
+                                      alignment: Alignment.topCenter,
+                                      heightFactor: v.clamp(0.0, 1.0),
+                                      child: Opacity(
+                                        opacity: ((v - .35) / .65).clamp(0.0, 1.0),
+                                        child: Text(tb.label, key: ValueKey('tabLabel${tb.i}'), maxLines: 1, style: TextStyle(fontSize: zh ? 12 : 11, fontWeight: FontWeight.w600, height: 1.1, letterSpacing: .1, color: bar.sel)),
+                                      ),
+                                    ),
+                                  ),
+                                ]),
+                              ),
+                            ),
+                          ),
+                        ),
+                    ]),
+                  ),
+                ),
               if (_setupUp) Positioned.fill(child: SetupScreen(key: const ValueKey('setup'), store: widget.store, onGone: () {
                 setState(() => _setupUp = false);
                 // set up from a friend's invite link: once the sun has landed on Today, Friends opens with the group to join

@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/widgets.dart';
 
 import 'sky.dart';
+import 'platform_look.dart';
 
 /// The web app's stars: 70 dots from the same seeded sequence, in a 390 x 420 box at the top of the screen,
 /// fading out below 270 px and kept off the disc.
@@ -145,6 +146,18 @@ class Glass extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Android: the same tinted surface without the frosted blur, which is Apple's material, not Android's
+    if (androidLook) {
+      return DecoratedBox(
+        decoration: BoxDecoration(
+          color: color,
+          borderRadius: radius,
+          boxShadow: shadow,
+          border: edge == null ? null : Border.all(color: edge!, width: .5),
+        ),
+        child: child,
+      );
+    }
     return DecoratedBox(
         decoration: BoxDecoration(borderRadius: radius, boxShadow: shadow),
         child: ClipRRect(
