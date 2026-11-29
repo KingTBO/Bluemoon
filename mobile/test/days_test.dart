@@ -206,6 +206,9 @@ void main() {
     await t.tap(k('dd-a'));
     await step(t, 800);
     expect(find.text('Edit fast'), findsOneWidget);
+    // the sheet scrolls, and How did it feel? can start below the fold (seen in a run just after midnight)
+    await t.ensureVisible(find.descendant(of: k('fsFeel'), matching: find.text('Hard')));
+    await t.pump();
     await t.tap(find.descendant(of: k('fsFeel'), matching: find.text('Hard')));
     await t.pump();
     await t.tap(k('fsG'));
