@@ -32,6 +32,38 @@ void main() {
     }
   });
 
+  testWidgets('iPhone, dark mode: coming back to the app sends the status bar style again, on Days and Me too', (t) async {
+    // Tengbo (2026-11-29): leaving the app in dark mode and coming back turned the status bar black until another tab
+    // was opened. Now coming back always re-sends the screen's style, and Days and Me have one of their own.
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    final sent = <Map>[];
+    final m = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    m.setMockMethodCallHandler(SystemChannels.platform, (c) async {
+      if (c.method == 'SystemChrome.setSystemUIOverlayStyle') sent.add(c.arguments as Map);
+      return null;
+    });
+    addTearDown(() => m.setMockMethodCallHandler(SystemChannels.platform, null));
+    final s = await openMe(t);
+    s.set(() => s.theme = 'dark');
+    await step(t, 700);
+    for (final tab in ['tab3', 'tab1']) {
+      if (tab == 'tab1') {
+        await t.tap(k('tab1'));
+        await step(t, 700);
+      }
+      expect(sent.last['statusBarBrightness'], 'Brightness.dark', reason: '$tab: white time and battery in dark mode');
+      sent.clear();
+      for (final st in [AppLifecycleState.inactive, AppLifecycleState.hidden, AppLifecycleState.paused, AppLifecycleState.hidden, AppLifecycleState.inactive, AppLifecycleState.resumed]) {
+        t.binding.handleAppLifecycleStateChanged(st);
+      }
+      await step(t, 500);
+      expect(sent.where((x) => x['statusBarBrightness'] == 'Brightness.dark'), isNotEmpty, reason: '$tab: sent again on coming back');
+      expect(sent.last['statusBarBrightness'], 'Brightness.dark', reason: '$tab: and the last one sent is the dark style');
+    }
+    debugDefaultTargetPlatformOverride = null;
+  });
+
   testWidgets('iPhone: the floating tab bar keeps its full size while Me scrolls, both ways', (t) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
     addTearDown(() => debugDefaultTargetPlatformOverride = null);
