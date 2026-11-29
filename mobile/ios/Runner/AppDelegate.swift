@@ -14,6 +14,8 @@ import UIKit
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
     if let r = engineBridge.pluginRegistry.registrar(forPlugin: "LightlyNative") {
       LightlyNative.register(with: r)
+      // Apple's own Liquid Glass behind the tab bar on iOS 26 (lib/ui/native_glass.dart draws the tabs on top of it)
+      r.register(GlassFactory(), withId: "lightly/glass")
     }
   }
 }
@@ -42,7 +44,7 @@ final class LightlyNative: NSObject, FlutterPlugin {
       DispatchQueue.main.async { self.play(kind) }
       result(nil)
     case "info":
-      result(["hasVibrator": UIDevice.current.userInterfaceIdiom == .phone, "ios": UIDevice.current.systemVersion])
+      result(["hasVibrator": UIDevice.current.userInterfaceIdiom == .phone, "ios": UIDevice.current.systemVersion, "glass": GlassView.supported])
     case "zone":
       result(TimeZone.current.identifier)
     default:
@@ -66,4 +68,44 @@ final class LightlyNative: NSObject, FlutterPlugin {
     default: light.impactOccurred()
     }
   }
+}
+
+/// Apple's Liquid Glass (UIGlassEffect, iOS 26) as a Flutter platform view: the tab bar's glass itself, a capsule that bends
+/// and tints with whatever the app draws behind it. Flutter draws the tabs, the pill and the labels on top and takes the taps,
+/// so this view only shows the material. Built with an older SDK, or on an older iPhone, it reports itself unsupported and
+/// the app keeps its own glass.
+final class GlassFactory: NSObject, FlutterPlatformViewFactory {
+  func create(withFrame frame: CGRect, viewIdentifier viewId: Int64, arguments args: Any?) -> FlutterPlatformView {
+    GlassView(frame: frame)
+  }
+}
+
+final class GlassView: NSObject, FlutterPlatformView {
+  private let glass: UIVisualEffectView
+
+  static var supported: Bool {
+    #if compiler(>=6.2)
+    if #available(iOS 26.0, *) { return true }
+    #endif
+    return false
+  }
+
+  init(frame: CGRect) {
+    #if compiler(>=6.2)
+    if #available(iOS 26.0, *) {
+      let effect = UIGlassEffect()
+      glass = UIVisualEffectView(effect: effect)
+      glass.cornerConfiguration = .capsule()
+    } else {
+      glass = UIVisualEffectView(effect: UIBlurEffect(style: .systemChromeMaterial))
+    }
+    #else
+    glass = UIVisualEffectView(effect: UIBlurEffect(style: .systemChromeMaterial))
+    #endif
+    glass.frame = frame
+    glass.isUserInteractionEnabled = false
+    super.init()
+  }
+
+  func view() -> UIView { glass }
 }

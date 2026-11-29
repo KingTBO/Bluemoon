@@ -127,7 +127,10 @@ class Glass extends StatelessWidget {
   final List<BoxShadow>? shadow;
   final Color? edge;
   final double saturate; // the web's backdrop-filter saturate(): 1.8 on the tab bar and the end button, 1.4 on the streak card
-  const Glass({super.key, required this.child, required this.color, required this.radius, this.blur = 20, this.shadow, this.edge, this.saturate = 1});
+  /// Apple's own Liquid Glass under [child] instead of the app's blur (the tab bar on iOS 26, lib/native/device.dart). It is a
+  /// capsule, makes its own light and shadow, and takes no taps: the child on top does.
+  final bool native;
+  const Glass({super.key, required this.child, required this.color, required this.radius, this.blur = 20, this.shadow, this.edge, this.saturate = 1, this.native = false});
 
   /// A bounded blur: it only reads what is under the glass, like CSS backdrop-filter, so a bright neighbour
   /// (the yellow Start button above the tab bar) can't bleed in as a coloured band along the edge.
@@ -144,7 +147,14 @@ class Glass extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) => DecoratedBox(
+  Widget build(BuildContext context) {
+    if (native) {
+      return Stack(children: [
+        const Positioned.fill(child: IgnorePointer(child: UiKitView(viewType: 'lightly/glass'))),
+        Positioned.fill(child: child),
+      ]);
+    }
+    return DecoratedBox(
         decoration: BoxDecoration(borderRadius: radius, boxShadow: shadow),
         child: ClipRRect(
           borderRadius: radius,
@@ -161,4 +171,5 @@ class Glass extends StatelessWidget {
           ),
         ),
       );
+  }
 }

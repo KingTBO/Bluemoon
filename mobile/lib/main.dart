@@ -22,6 +22,7 @@ Future<void> main() async {
     ),
   );
   await Device.loadZone();
+  await Device.loadGlass();
   final store = Store();
   await store.load();
   runApp(App(store: store));

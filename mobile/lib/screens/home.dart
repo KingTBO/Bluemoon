@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/rendering.dart' show ScrollDirection;
 
+import '../native/device.dart';
 import '../native/haptics.dart';
 import '../state/store.dart';
 import '../ui/icons.dart';
@@ -188,6 +189,7 @@ class _HomeState extends State<Home> {
                           height: h,
                           child: Glass(
                             key: const ValueKey('tabBar'),
+                            native: Device.liquidGlass,
                             color: bar.glass,
                             blur: 24,
                             saturate: 1.8,

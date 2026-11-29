@@ -5,7 +5,10 @@ import 'package:fasting_app/screens/setup.dart';
 import 'package:fasting_app/screens/today.dart';
 import 'package:fasting_app/ui/theme.dart';
 import 'package:fasting_app/ui/wheel.dart';
+import 'package:fasting_app/native/device.dart';
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'me_test.dart' show openMe, k, near, r;
@@ -64,6 +67,32 @@ void main() {
     await step(t, 700);
     expect(small(), isFalse);
     expect(k('meScroll'), findsNothing, reason: 'Days is showing');
+  });
+
+  testWidgets('on iOS 26 the tab bar sits on Apple’s own glass, and still shrinks, takes taps and keeps its place', (t) async {
+    Device.liquidGlass = true;
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    t.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform_views, (c) async => c.method == 'create' ? 0 : null);
+    addTearDown(() {
+      Device.liquidGlass = false;
+      t.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform_views, null);
+    });
+    await openMe(t);
+    final glass = find.descendant(of: k('tabBar'), matching: find.byType(UiKitView));
+    expect(glass, findsOneWidget, reason: 'Apple’s glass under the tabs');
+    expect(find.descendant(of: k('tabBar'), matching: find.byType(BackdropFilter)), findsNothing, reason: 'not the app’s own blur as well');
+    expect(t.getRect(glass), t.getRect(k('tabBar')), reason: 'the glass fills the bar');
+    final screen = t.getSize(find.byType(Home));
+    near(r(t, 'tabBar').left, 16, 'bar left');
+    near(r(t, 'tabBar').bottom, screen.height - 12, 'bar foot');
+    await t.drag(k('meScroll'), const Offset(0, -220));
+    await step(t, 700);
+    expect(r(t, 'tabBar').height, 48, reason: 'it still shrinks');
+    expect(t.getRect(glass).width, r(t, 'tabBar').width, reason: 'and the glass shrinks with it');
+    await t.tap(k('tab1'));
+    await step(t, 700);
+    expect(k('meScroll'), findsNothing, reason: 'the tabs on top take the taps');
+    debugDefaultTargetPlatformOverride = null;
   });
 
   testWidgets('an opened wheel in Me is brought fully into view above the tab bar', (t) async {
