@@ -40,14 +40,14 @@ void main() {
     expect(find.byKey(const ValueKey('sheetScrim')), findsNothing, reason: 'the sheet is gone');
   });
 
-  testWidgets('iPhone: a tab bar shrunk on Me is full again on Today after Erase everything and setup', (t) async {
+  testWidgets('iPhone: the tab bar is there, full size, on Today after Erase everything and setup', (t) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
     addTearDown(() => debugDefaultTargetPlatformOverride = null);
     final s = await openMe(t);
     await t.drag(k('meScroll'), const Offset(0, -400));
     await step(t, 700);
     double barH() => t.getRect(k('tabBar')).height;
-    expect(barH(), 48, reason: 'scrolling down Me shrank it');
+    expect(barH(), 64, reason: 'scrolling Me leaves it full size');
     await tapK(t, 'me-erase');
     await step(t, 3200);
     await hold(t, 'eraseGo', 2200);
@@ -58,7 +58,7 @@ void main() {
     await step(t, 2500);
     expect(find.byType(SetupScreen), findsNothing);
     expect(s.onboarded, isTrue);
-    expect(barH(), 64, reason: 'Today does not scroll, so the bar has to be full');
+    expect(barH(), 64, reason: 'back after setup, full size');
     expect(t.getRect(k('tabBar')).bottom, lessThanOrEqualTo(915 - 12 + .5), reason: 'on the screen, not below it');
     await t.tap(k('tab3'));
     await step(t, 600);

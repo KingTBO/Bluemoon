@@ -128,17 +128,15 @@ final class TabBarFactory: NSObject, FlutterPlatformViewFactory {
 }
 
 /// The bar's frame on the Flutter side: after each layout it says how tall the bar wants to be, so Flutter sizes the view to it
-/// (no empty strip above the bar that would catch touches meant for the page). While the bar is small it stays quiet, so the
-/// view keeps its full height and nothing on the Flutter side jumps.
+/// (no empty strip above the bar that would catch touches meant for the page).
 final class TabBarBox: UIView {
   var onHeight: ((CGFloat) -> Void)?
-  var quiet = false
   private var told: CGFloat = 0
   weak var bar: UITabBar?
 
   override func layoutSubviews() {
     super.layoutSubviews()
-    guard let bar = bar, bounds.width > 0, !quiet else { return }
+    guard let bar = bar, bounds.width > 0 else { return }
     let h = ceil(bar.sizeThatFits(CGSize(width: bounds.width, height: .greatestFiniteMagnitude)).height)
     if h > 0 && abs(h - told) > 0.5 {
       told = h
@@ -159,9 +157,6 @@ final class NativeTabBar: NSObject, FlutterPlatformView, UITabBarDelegate {
   private var ids: [Int] = []
   private var titles: [String] = []
   private var symbols: [String] = []
-  private var mini = false
-  private var fullWidth: NSLayoutConstraint!
-  private var smallWidth: NSLayoutConstraint!
 
   init(frame: CGRect, id: Int64, args: [String: Any], messenger: FlutterBinaryMessenger) {
     box = TabBarBox(frame: frame)
@@ -173,13 +168,9 @@ final class NativeTabBar: NSObject, FlutterPlatformView, UITabBarDelegate {
     bar.delegate = self
     bar.translatesAutoresizingMaskIntoConstraints = false
     box.addSubview(bar)
-    // full: the bar spans the view; small: it narrows around its centre to a pill of icons (the width is set per tab count)
-    fullWidth = bar.widthAnchor.constraint(equalTo: box.widthAnchor)
-    smallWidth = bar.widthAnchor.constraint(equalToConstant: 264)
     NSLayoutConstraint.activate([
-      bar.centerXAnchor.constraint(equalTo: box.centerXAnchor),
-      bar.widthAnchor.constraint(lessThanOrEqualTo: box.widthAnchor),
-      fullWidth,
+      bar.leadingAnchor.constraint(equalTo: box.leadingAnchor),
+      bar.trailingAnchor.constraint(equalTo: box.trailingAnchor),
       bar.topAnchor.constraint(equalTo: box.topAnchor),
       bar.bottomAnchor.constraint(equalTo: box.bottomAnchor),
     ])
@@ -192,7 +183,7 @@ final class NativeTabBar: NSObject, FlutterPlatformView, UITabBarDelegate {
 
   func view() -> UIView { box }
 
-  /// tabs: [{id, title, symbol, selectedSymbol}], selected: the id shown as chosen, tint: ARGB, dark: Bool, mini: Bool
+  /// tabs: [{id, title, symbol, selectedSymbol}], selected: the id shown as chosen, tint: ARGB, dark: Bool
   private func apply(_ a: [String: Any]) {
     if let dark = a["dark"] as? Bool { box.overrideUserInterfaceStyle = dark ? .dark : .light }
     if let t = a["tint"] as? NSNumber {
@@ -211,7 +202,7 @@ final class NativeTabBar: NSObject, FlutterPlatformView, UITabBarDelegate {
         symbols = newSymbols
         let items = tabs.enumerated().map { pair -> UITabBarItem in
           let i = pair.offset, t = pair.element
-          let item = UITabBarItem(title: mini ? nil : newTitles[i], image: UIImage(systemName: newSymbols[i]),
+          let item = UITabBarItem(title: newTitles[i], image: UIImage(systemName: newSymbols[i]),
                                   selectedImage: UIImage(systemName: (t["selectedSymbol"] as? String) ?? newSymbols[i]))
           item.tag = newIds[i]
           item.accessibilityIdentifier = newSymbols[i]
@@ -219,34 +210,10 @@ final class NativeTabBar: NSObject, FlutterPlatformView, UITabBarDelegate {
           return item
         }
         bar.setItems(items, animated: false)
-        smallWidth.constant = 40 + 56 * CGFloat(tabs.count)
       }
     }
     if let sel = a["selected"] as? Int, let item = bar.items?.first(where: { $0.tag == sel }), bar.selectedItem !== item {
       bar.selectedItem = item
-    }
-    if let m = a["mini"] as? Bool, m != mini { setMini(m) }
-  }
-
-  /// Scrolled down, the bar shrinks to a narrow pill of icons around its centre, as the app's own bar does on other phones;
-  /// scrolled back up it opens out again with its titles. Apple's spring; Reduce Motion: no glide.
-  private func setMini(_ m: Bool) {
-    mini = m
-    box.quiet = m
-    if m {
-      fullWidth.isActive = false
-      smallWidth.isActive = true
-    } else {
-      smallWidth.isActive = false
-      fullWidth.isActive = true
-    }
-    for (i, item) in (bar.items ?? []).enumerated() { item.title = m ? nil : (i < titles.count ? titles[i] : nil) }
-    if UIAccessibility.isReduceMotionEnabled || box.window == nil {
-      box.layoutIfNeeded()
-    } else {
-      UIView.animate(withDuration: 0.5, delay: 0, usingSpringWithDamping: 0.86, initialSpringVelocity: 0, options: [.allowUserInteraction, .beginFromCurrentState]) {
-        self.box.layoutIfNeeded()
-      }
     }
   }
 

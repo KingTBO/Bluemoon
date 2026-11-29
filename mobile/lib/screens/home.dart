@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/cupertino.dart';
-import 'package:flutter/rendering.dart' show ScrollDirection;
 
 import '../native/device.dart';
 import '../ui/native_tab_bar.dart';
@@ -36,53 +35,10 @@ class _HomeState extends State<Home> {
   String _sky = 'night';
   bool _setupUp = false; // setup shows over the app until its sun has landed on Today
 
-  // Scrolling down gives the screen to the content: the tab bar shrinks to a small pill of icons (it no longer leaves the
-  // screen, so every tab stays one tap away). Scrolling up, reaching the top, or a tap on the small bar's own tab brings
-  // the full bar back. The web app's distances: 28 points down shrinks it, 12 up restores it, within 24 of the top it is
-  // always full. On iOS 26 Apple's own bar narrows the same way; Android's bar is fixed at the foot and stays as it is.
-  // Only a finger's scroll counts: a scroll the app makes itself (bringing a day into view) leaves it alone.
-  bool tabsMini = false;
-  double _acc = 0;
-  bool _finger = false;
-
-  bool _onScroll(ScrollNotification n) {
-    if (androidLook) return false; // Android's bar is fixed: it never shrinks
-    if (n.depth != 0 || n.metrics.axis != Axis.vertical) return false;
-    if (n is ScrollStartNotification) {
-      _finger = n.dragDetails != null;
-      _acc = 0;
-    } else if (n is UserScrollNotification) {
-      if (n.direction != ScrollDirection.idle) _finger = true;
-    } else if (n is ScrollUpdateNotification && _finger) {
-      final m = n.metrics, y = m.pixels, d = n.scrollDelta ?? 0;
-      if (y > m.maxScrollExtent + 1) return false; // the bounce past the end
-      if (y < 24) { // near the top, or bouncing past it
-        _acc = 0;
-        _setTabs(false);
-        return false;
-      }
-      if ((d > 0) != (_acc > 0)) _acc = 0;
-      _acc += d;
-      if (_acc > 28) {
-        _setTabs(true);
-      } else if (_acc < -12) {
-        _setTabs(false);
-      }
-    }
-    return false;
-  }
-
-  void _setTabs(bool mini) {
-    if (mini != tabsMini) setState(() => tabsMini = mini);
-  }
-
-  /// Any move to another tab, or to setup, brings the full tab bar back: Today doesn't scroll, so a bar shrunk on Me
-  /// (Erase everything sits at the bottom of Me) would otherwise stay small for good.
+  // The tab bar keeps its full size while a page scrolls, on every phone. It used to shrink to a pill of icons on the way
+  // down; Tengbo found that buggy and packed on the iPhone and had it taken out (2026-11-29).
   void _go(int i) {
     tab = i;
-    tabsMini = false;
-    _acc = 0;
-    _finger = false;
   }
 
   @override
@@ -157,15 +113,12 @@ class _HomeState extends State<Home> {
             color: onToday ? sky.sky : pal.bg,
             child: Stack(children: [
               Positioned.fill(
-                child: NotificationListener<ScrollNotification>(
-                  onNotification: _onScroll,
-                  child: IndexedStack(index: tab, children: [
+                child: IndexedStack(index: tab, children: [
                   TodayScreen(store: widget.store),
                   DaysScreen(store: widget.store, visible: tab == 1, onGoToday: () => setState(() => _go(0))),
                   FriendsScreen(store: widget.store, visible: tab == 2),
                   MeScreen(store: widget.store),
-                  ]),
-                ),
+                ]),
               ),
               // iOS 26 and later: Apple's own tab bar in Liquid Glass, with Apple's lens under a finger (lib/ui/native_tab_bar.dart).
               // It sits at the very foot of the screen and draws its own floating capsule above the home indicator.
@@ -187,20 +140,14 @@ class _HomeState extends State<Home> {
                     selected: tab,
                     tint: bar.sel,
                     dark: bar.ink.computeLuminance() > .5,
-                    mini: tabsMini,
                     onSelect: (i) {
-                      if (i == tab) {
-                        if (tabsMini) setState(() => tabsMini = false); // the small bar's own tab opens it up again
-                        return;
-                      }
+                      if (i == tab) return;
                       Haptics.play('select');
                       setState(() => _go(i));
                     },
                   ),
                 ),
-              // Scrolled down, the bar shrinks to a small pill of icons at the foot of the screen (as Safari and Instagram do),
-              // so the page keeps nearly all of the screen and every tab stays one tap away. One value, m (0 full, 1 small),
-              // drives every part of it frame by frame: width, height, the inset, the labels folding away. Reduce Motion: no glide.
+              // Older iPhones: the app's own floating glass bar, 12 above the foot of the screen on the side margins.
               if (!Device.liquidGlass && !androidLook)
               Positioned(
                 left: 0,
@@ -208,20 +155,13 @@ class _HomeState extends State<Home> {
                 bottom: 12 + mq.padding.bottom,
                 height: 64,
                 child: RepaintBoundary(
-                  child: TweenAnimationBuilder<double>(
-                    key: const ValueKey('tabMini'),
-                    tween: Tween(end: tabsMini ? 1 : 0),
-                    duration: mq.disableAnimations ? Duration.zero : const Duration(milliseconds: 520),
-                    curve: const Cubic(.2, 1, .3, 1),
-                    builder: (context, m, _) => LayoutBuilder(builder: (context, room) {
-                      double lerp(double a, double b) => a + (b - a) * m;
-                      final fullW = room.maxWidth - 32, smallW = 8.0 + 56 * tabs.length;
-                      final h = lerp(64, 48), pad = lerp(6, 4), slotH = h - 2 * pad;
-                      final labelK = (1 - m).clamp(0.0, 1.0), labelO = (1 - m / .45).clamp(0.0, 1.0);
+                  child: LayoutBuilder(builder: (context, room) {
+                      const h = 64.0, pad = 6.0, slotH = h - 2 * pad;
+                      final fullW = room.maxWidth - 32;
                       return Align(
                         alignment: Alignment.bottomCenter,
                         child: SizedBox(
-                          width: lerp(fullW, math.min(fullW, smallW)),
+                          width: fullW,
                           height: h,
                           child: Glass(
                             key: const ValueKey('tabBar'),
@@ -234,7 +174,7 @@ class _HomeState extends State<Home> {
                             child: LayoutBuilder(builder: (context, b) {
                               final w = (b.maxWidth - 2 * pad) / tabs.length;
                               return Stack(children: [
-                                // the pill glides between tabs on the web app's spring; its frame follows the bar's size every frame
+                                // the pill glides between tabs on the web app's spring
                                 TweenAnimationBuilder<double>(
                                   tween: Tween(end: pos.toDouble()),
                                   duration: mq.disableAnimations ? Duration.zero : const Duration(milliseconds: 550),
@@ -262,27 +202,14 @@ class _HomeState extends State<Home> {
                                           child: GestureDetector(
                                             behavior: HitTestBehavior.opaque,
                                             onTap: () {
-                                              if (tab == tb.i) {
-                                                if (tabsMini) setState(() => tabsMini = false); // the small bar's own tab opens it up again
-                                                return;
-                                              }
+                                              if (tab == tb.i) return;
                                               Haptics.play('select');
                                               setState(() => _go(tb.i));
                                             },
                                             child: Column(key: ValueKey('tab${tb.i}'), mainAxisAlignment: MainAxisAlignment.center, children: [
                                               LineIcon(tb.icon, size: 24, stroke: tab == tb.i ? 2.1 : 1.7, color: tab == tb.i ? bar.sel : bar.ink2),
-                                              SizedBox(height: labelK),
-                                              // the label folds up under its icon (and fades first), so the icon settles in the middle
-                                              ClipRect(
-                                                child: Align(
-                                                  alignment: Alignment.topCenter,
-                                                  heightFactor: labelK,
-                                                  child: Opacity(
-                                                    opacity: labelO,
-                                                    child: Text(tb.label, key: ValueKey('tabLabel${tb.i}'), maxLines: 1, style: TextStyle(fontSize: zh ? 12 : 11, fontWeight: FontWeight.w500, height: 1.1, letterSpacing: .1, color: tab == tb.i ? bar.sel : bar.ink2)),
-                                                  ),
-                                                ),
-                                              ),
+                                              const SizedBox(height: 1),
+                                              Text(tb.label, key: ValueKey('tabLabel${tb.i}'), maxLines: 1, style: TextStyle(fontSize: zh ? 12 : 11, fontWeight: FontWeight.w500, height: 1.1, letterSpacing: .1, color: tab == tb.i ? bar.sel : bar.ink2)),
                                             ]),
                                           ),
                                         ),
@@ -296,12 +223,10 @@ class _HomeState extends State<Home> {
                         ),
                       );
                     }),
-                  ),
                 ),
               ),
               // Android: the bar is fixed to the foot of the screen, full width and solid (no glass), over the gesture strip.
-              // The chosen tab's icon sits in a small pill that opens out from its centre with its name under it; the other tabs
-              // are icons alone (Tengbo, 2026-11-29: four labels looked messy), as Android's own bars can do.
+              // Icons alone, the chosen one in a small pill that opens out from its centre.
               if (androidLook && !_setupUp)
                 Positioned(
                   left: 0,
@@ -330,41 +255,30 @@ class _HomeState extends State<Home> {
                                 Haptics.play('select');
                                 setState(() => _go(tb.i));
                               },
-                              // only the chosen tab shows its name (Android's "label on selected"): the others are icons alone,
-                              // centred in the bar; choosing a tab lifts its icon and the name unfolds under it, on one value v
+                              // icons alone (Tengbo, 2026-11-29: cleaner without names; screen readers still say them), 28
+                              // points, centred in the bar; the chosen icon sits in a pill that opens out from its centre
                               child: TweenAnimationBuilder<double>(
                                 tween: Tween(end: tab == tb.i ? 1 : 0),
                                 duration: mq.disableAnimations ? Duration.zero : const Duration(milliseconds: 320),
                                 curve: const Cubic(.2, 1, .3, 1),
-                                builder: (context, v, _) => Column(key: ValueKey('tab${tb.i}'), mainAxisAlignment: MainAxisAlignment.center, children: [
-                                  // the icon's own 24-point box is what lines up; the pill reaches 3 points past it above and below
-                                  SizedBox(
-                                    height: 24,
+                                builder: (context, v, _) => Center(
+                                  key: ValueKey('tab${tb.i}'),
+                                  child: SizedBox(
+                                    height: 28,
                                     child: Stack(alignment: Alignment.center, clipBehavior: Clip.none, children: [
                                       Positioned(
-                                        top: -3,
-                                        bottom: -3,
+                                        top: -4,
+                                        bottom: -4,
                                         child: Container(
                                           key: tab == tb.i ? const ValueKey('tabPill') : null,
-                                          width: 24 + 32 * v,
+                                          width: 28 + 36 * v,
                                           decoration: BoxDecoration(color: bar.sel.withValues(alpha: .12 * v), borderRadius: BorderRadius.circular(999)),
                                         ),
                                       ),
-                                      LineIcon(tb.icon, size: 24, stroke: tab == tb.i ? 2.1 : 1.7, color: tab == tb.i ? bar.sel : bar.ink2),
+                                      LineIcon(tb.icon, size: 28, stroke: tab == tb.i ? 2.1 : 1.7, color: tab == tb.i ? bar.sel : bar.ink2),
                                     ]),
                                   ),
-                                  SizedBox(height: 6 * v),
-                                  ClipRect(
-                                    child: Align(
-                                      alignment: Alignment.topCenter,
-                                      heightFactor: v.clamp(0.0, 1.0),
-                                      child: Opacity(
-                                        opacity: ((v - .35) / .65).clamp(0.0, 1.0),
-                                        child: Text(tb.label, key: ValueKey('tabLabel${tb.i}'), maxLines: 1, style: TextStyle(fontSize: zh ? 12 : 11, fontWeight: FontWeight.w600, height: 1.1, letterSpacing: .1, color: bar.sel)),
-                                      ),
-                                    ),
-                                  ),
-                                ]),
+                                ),
                               ),
                             ),
                           ),

@@ -32,47 +32,20 @@ void main() {
     }
   });
 
-  testWidgets('iPhone: scrolling Me down shrinks the tab bar to a small pill; up, the top and a tab tap bring it back', (t) async {
+  testWidgets('iPhone: the floating tab bar keeps its full size while Me scrolls, both ways', (t) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
     addTearDown(() => debugDefaultTargetPlatformOverride = null);
     await openMe(t);
-    final screen = t.getSize(find.byType(Home));
-    bool small() => r(t, 'tabBar').height < 50;
-    expect(small(), isFalse);
-    expect(r(t, 'tabBar').height, 64);
-    await t.drag(k('meScroll'), const Offset(0, -220));
-    await step(t, 700);
-    expect(small(), isTrue, reason: 'down 220 shrinks it');
     final bar = r(t, 'tabBar');
-    expect(bar.height, 48);
-    expect(bar.width, 8 + 56 * 4, reason: 'four icons, 56 each, in a 4-point inset');
-    near(bar.center.dx, screen.width / 2, 'the small bar is centred');
-    near(bar.bottom, screen.height - 12, 'it keeps its place at the foot of the screen');
-    expect(t.widget<Opacity>(find.ancestor(of: k('tabLabel3'), matching: find.byType(Opacity)).first).opacity, 0, reason: 'icons only');
+    expect(bar.height, 64);
+    await t.drag(k('meScroll'), const Offset(0, -260));
+    await step(t, 700);
+    expect(r(t, 'tabBar'), bar, reason: 'scrolling down no longer shrinks it');
     await t.drag(k('meScroll'), const Offset(0, 60));
     await step(t, 700);
-    expect(small(), isFalse, reason: 'a little up brings the full bar back');
-    await t.drag(k('meScroll'), const Offset(0, -220));
-    await step(t, 700);
-    expect(small(), isTrue);
-    await t.drag(k('meScroll'), const Offset(0, 1200));
-    await step(t, 900);
-    expect(small(), isFalse, reason: 'at the top it is always full');
-    // the small bar's own tab opens it up again, in place
-    await t.drag(k('meScroll'), const Offset(0, -260));
-    await step(t, 700);
-    expect(small(), isTrue);
-    await t.tap(k('tab3'));
-    await step(t, 700);
-    expect(small(), isFalse);
-    expect(k('meScroll'), findsOneWidget, reason: 'still on Me');
-    // and the small bar still takes taps: another tab opens straight away, with the full bar
-    await t.drag(k('meScroll'), const Offset(0, -260));
-    await step(t, 700);
-    expect(small(), isTrue);
+    expect(r(t, 'tabBar'), bar);
     await t.tap(k('tab1'));
     await step(t, 700);
-    expect(small(), isFalse);
     expect(k('meScroll'), findsNothing, reason: 'Days is showing');
     debugDefaultTargetPlatformOverride = null;
   });
@@ -90,9 +63,7 @@ void main() {
     await t.drag(k('meScroll'), const Offset(0, -260));
     await step(t, 700);
     expect(r(t, 'tabBar'), bar, reason: 'scrolling down does not shrink or move it');
-    double shown(String key) => t.widget<Opacity>(find.ancestor(of: k(key), matching: find.byType(Opacity)).first).opacity;
-    expect(shown('tabLabel3'), 1, reason: 'the chosen tab shows its name');
-    expect([shown('tabLabel0'), shown('tabLabel1'), shown('tabLabel2')], [0, 0, 0], reason: 'the others are icons alone');
+    expect(find.descendant(of: k('tabBar'), matching: find.byType(Text)), findsNothing, reason: 'icons alone, no names under them');
     expect(t.getSemantics(k('tab0')).label, isNotEmpty, reason: 'screen readers still hear every name');
     // the chosen tab's icon sits in its pill, and a tap opens another tab
     near(r(t, 'tabPill').center.dx, t.getRect(find.descendant(of: k('tab3'), matching: find.byType(LineIcon))).center.dx, 'pill under Me');
@@ -165,22 +136,14 @@ void main() {
     await fromBar('select', 1);
     expect(k('meScroll'), findsNothing, reason: 'Days is showing');
     expect(updates.last['selected'], 1);
-    // scrolling down tells Apple's bar to shrink to its pill of icons; the view keeps its place and height
+    // scrolling leaves Apple's bar as it is: full size, same place, nothing asked of it
     await fromBar('select', 3);
-    expect(updates.last['mini'], isFalse);
+    final before = updates.length;
     await t.drag(k('meScroll'), const Offset(0, -220));
     await step(t, 700);
-    expect(updates.last['mini'], isTrue, reason: 'down 220 shrinks it');
     expect(r(t, 'nativeTabBar').height, 92);
-    // a little up opens it again; down again, then the small bar's own tab opens it in place
-    await t.drag(k('meScroll'), const Offset(0, 60));
-    await step(t, 700);
-    expect(updates.last['mini'], isFalse, reason: 'a little up brings the full bar back');
-    await t.drag(k('meScroll'), const Offset(0, -260));
-    await step(t, 700);
-    expect(updates.last['mini'], isTrue);
-    await fromBar('select', 3);
-    expect(updates.last['mini'], isFalse, reason: 'the small bar’s own tab opens it up again');
+    expect(updates.length, before, reason: 'no message to the bar while scrolling');
+    expect(updates.every((u) => !u.containsKey('mini')), isTrue);
     expect(k('meScroll'), findsOneWidget, reason: 'still on Me');
     // the bar follows the language
     s.set(() => s.setLang('zh'));

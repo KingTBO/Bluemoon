@@ -4,7 +4,7 @@
 //    the main button and the tab bar)
 //  - the moon and the big digits are centred on the screen
 //  - in the tab bar, each icon is centred over its label; on the iPhone the icon and label are centred inside the pill of the
-//    floating bar (on the side margins), on Android the bar is fixed edge to edge at the foot and the pill sits behind the icon
+//    floating bar (on the side margins), on Android the bar is fixed edge to edge at the foot, icons alone, and the pill sits behind the chosen icon
 //  - the two top pills share their top and height, and nothing overlaps
 import 'dart:convert';
 
@@ -72,22 +72,19 @@ Future<void> audit(WidgetTester t, Size sz, String where) async {
   } else {
     near(pill.center.dy, bar.center.dy, '$where pill in the bar');
   }
-  final icons = <Rect>[];
   for (var i = 0; i < 4; i++) {
     final tab = find.byKey(ValueKey('tab$i'));
     final icon = t.getRect(find.descendant(of: tab, matching: find.byType(LineIcon)));
-    final label = t.getRect(find.descendant(of: tab, matching: find.byType(Text)));
-    icons.add(icon);
-    if (!android || i == 0) near(icon.center.dx, label.center.dx, '$where tab $i icon over label');
     near(icon.center.dx, t.getRect(tab).center.dx, '$where tab $i centred in its slot');
-    final group = icon.expandToInclude(label);
-    if (!android) near(group.center.dy, pill.center.dy, '$where tab $i icon and label centred in the pill');
-    if (android && i == 0) near(group.center.dy, bar.top + 32, '$where tab $i icon and label centred in the bar above the gesture strip');
-  }
-  if (android) {
-    near(pill.center.dy, icons[0].center.dy, '$where pill behind the chosen icon');
-    for (var i = 1; i < 4; i++) {
-      near(icons[i].center.dy, bar.top + 32, '$where tab $i (not chosen) is its icon alone, centred in the bar');
+    if (android) {
+      expect(find.descendant(of: tab, matching: find.byType(Text)), findsNothing, reason: '$where Android tabs are icons alone');
+      expect(icon.height, 28, reason: '$where Android icons are 28 points');
+      near(icon.center.dy, bar.top + 32, '$where tab $i icon centred in the bar above the gesture strip');
+      if (i == 0) near(pill.center.dy, icon.center.dy, '$where pill behind the chosen icon');
+    } else {
+      final label = t.getRect(find.descendant(of: tab, matching: find.byType(Text)));
+      near(icon.center.dx, label.center.dx, '$where tab $i icon over label');
+      near(icon.expandToInclude(label).center.dy, pill.center.dy, '$where tab $i icon and label centred in the pill');
     }
   }
   near(pill.center.dx, t.getRect(find.byKey(const ValueKey('tab0'))).center.dx, '$where pill under the selected tab');
