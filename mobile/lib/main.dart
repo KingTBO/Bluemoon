@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import 'brand/brand.g.dart';
 import 'native/device.dart';
+import 'native/live.dart';
 import 'screens/home.dart';
 import 'state/store.dart';
 import 'ui/l10n.dart';
@@ -29,6 +30,8 @@ Future<void> main() async {
   // sign-in links (email, Google) come back through the app's own link; signed in, back up now and when the app comes back
   store.cloud.boot();
   AppLifecycleListener(onResume: store.cloud.resumed);
+  // the running fast on the Dynamic Island and Lock Screen (iPhone) or as a Live Update (Android)
+  LiveFast.attach(store);
 }
 
 class App extends StatelessWidget {

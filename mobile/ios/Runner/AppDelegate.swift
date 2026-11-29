@@ -7,6 +7,7 @@ import UIKit
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
   ) -> Bool {
+    LiveFast.registerBackground() // the running fast's Live Activity, refreshed in the background
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }
 
@@ -18,6 +19,9 @@ import UIKit
       r.register(GlassFactory(), withId: "lightly/glass")
       // Apple's own tab bar on iOS 26 and later: the real Liquid Glass bar, with the lens that lifts and slides under a finger
       r.register(TabBarFactory(messenger: r.messenger()), withId: "lightly/tabbar")
+    }
+    if let r = engineBridge.pluginRegistry.registrar(forPlugin: "LiveFast") {
+      LiveFast.register(with: r)
     }
   }
 }
