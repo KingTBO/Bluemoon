@@ -755,10 +755,6 @@ class DaysState extends State<DaysScreen> with TickerProviderStateMixin {
       return StatefulBuilder(builder: (c, set) {
         final pal = Palette.of(c), r = monthRange(), y0 = r.$1 ~/ 12, y1 = r.$2 ~/ 12;
         String l(String en, String z) => zh ? z : en;
-        final have = <int>{for (final f in s.fasts) () {
-          final d = DateTime.fromMillisecondsSinceEpoch(f.start);
-          return d.year * 12 + d.month - 1;
-        }()};
         void go(int y, int m) {
           final i = y * 12 + m, cur = calY * 12 + calM;
           Navigator.of(c).pop();
@@ -811,14 +807,9 @@ class DaysState extends State<DaysScreen> with TickerProviderStateMixin {
                           constraints: const BoxConstraints(minHeight: 48),
                           alignment: Alignment.center,
                           decoration: BoxDecoration(color: on ? pal.tint : pal.fill, borderRadius: BorderRadius.circular(14)),
-                          child: Stack(alignment: Alignment.center, clipBehavior: Clip.none, children: [
-                            Text(zh ? _moZh[m] : _moShortEn[m], style: TextStyle(fontSize: 16, fontWeight: on ? FontWeight.w600 : FontWeight.w500, color: on ? pal.onTint : pal.label)),
-                            if (have.contains(idx))
-                              Positioned(
-                                bottom: -12,
-                                child: Container(width: 5, height: 5, decoration: BoxDecoration(shape: BoxShape.circle, color: (on ? pal.onTint : pal.label).withValues(alpha: .55))),
-                              ),
-                          ]),
+                          // just the month's name: a dot for months with fasts said nothing to anyone who fasts every month
+                          // (Tengbo, 2026-11-29); the calendar itself shows the fasts
+                          child: Text(zh ? _moZh[m] : _moShortEn[m], style: TextStyle(fontSize: 16, fontWeight: on ? FontWeight.w600 : FontWeight.w500, color: on ? pal.onTint : pal.label)),
                         ),
                       ),
                     );
