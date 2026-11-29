@@ -94,8 +94,9 @@ void main() {
   pbx.writeAsStringSync(
     pbx
         .readAsStringSync()
-        .replaceAll(RegExp(r'PRODUCT_BUNDLE_IDENTIFIER = [^;]*\.RunnerTests;'), 'PRODUCT_BUNDLE_IDENTIFIER = $iosId.RunnerTests;')
-        .replaceAll(RegExp(r'PRODUCT_BUNDLE_IDENTIFIER = (?![^;]*\.RunnerTests;)[^;]*;'), 'PRODUCT_BUNDLE_IDENTIFIER = $iosId;'),
+        // the tests and the Live Activity extension (ios/LightlyLive) keep their own suffix after the app's id
+        .replaceAllMapped(RegExp(r'PRODUCT_BUNDLE_IDENTIFIER = [^;]*\.(RunnerTests|LightlyLive);'), (m) => 'PRODUCT_BUNDLE_IDENTIFIER = $iosId.${m[1]};')
+        .replaceAll(RegExp(r'PRODUCT_BUNDLE_IDENTIFIER = (?![^;]*\.(?:RunnerTests|LightlyLive);)[^;]*;'), 'PRODUCT_BUNDLE_IDENTIFIER = $iosId;'),
   );
   final launch = File('ios/Runner/Base.lproj/LaunchScreen.storyboard');
   final lc = brand['launchBackground'] as String;

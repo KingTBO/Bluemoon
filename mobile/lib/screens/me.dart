@@ -49,6 +49,7 @@ class MeIcon {
   static const scale = 'M6 4h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2ZM8.5 11a3.5 3.5 0 0 1 7 0M12 11l1.6-2.2';
   static const fork = 'M7 3v6a2 2 0 0 0 4 0V3M9 9v12M16 21V3c-2 1-3 4-3 8h3';
   static const person = 'c 12 9 3.6|M5 20a7 7 0 0 1 14 0';
+  static const island = 'M6 8.5h12a3.5 3.5 0 0 1 0 7H6a3.5 3.5 0 0 1 0-7ZM8 12h.01';
 }
 
 /// A coloured rounded square with a line icon (the web app's .mi): 30 pt, 9 pt corners, an 18 pt icon.
@@ -148,6 +149,8 @@ class _MeScreenState extends State<MeScreen> {
                   s.setHaptics(v);
                   Haptics.play('light');
                 }),
+                // the running fast on the Lock Screen and the Dynamic Island (iPhone) or in the status bar (Android)
+                _sw(pal, 'live', MeIcon.island, 'navy', androidLook ? l('Show in status bar', '在状态栏显示') : l('Show on Lock Screen', '在锁屏显示'), s.liveOn, (v) => s.set(() => s.liveOn = v)),
                 _sw(pal, 'd3', MeIcon.moon, 'navy', l('3D moon and sun', '3D 月亮和太阳'), s.d3 && _orbOk != false, _orbOk == false ? null : (v) => s.set(() => s.d3 = v)),
               ]),
               _gh(pal, l('Care', '关怀')),

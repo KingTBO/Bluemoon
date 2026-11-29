@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The running fast at night (status bar and the Live Update's tracker): a full moon disc with two soft maria. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="#FFFFFFFF" android:fillType="evenOdd"
+        android:pathData="M12,3a9,9 0,1 1,0 18a9,9 0,1 1,0 -18ZM14.6,12.2a2.2,1.7 0,1 0,0.01 0ZM9,14.6a1.3,1.05 0,1 0,0.01 0Z"/>
+</vector>

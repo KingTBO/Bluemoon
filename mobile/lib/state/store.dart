@@ -62,6 +62,9 @@ class Store extends ChangeNotifier {
   Map<int, int> unlocked = {};
   int? startedAt;
   bool haptics = true;
+  /// Me, "Show on Lock Screen" (iPhone) / "Show in status bar" (Android): the running fast as a Live Activity or Live Update
+  /// (lib/native/live.dart). On unless turned off.
+  bool liveOn = true;
   bool showElapsed = false; // the big number shows time left; a tap swaps to time elapsed
   String? usualStart; // 'HH:MM' from setup
   bool onboarded = false; // setup is done (the web app's S.onboarded); until then the app opens on setup
@@ -119,6 +122,7 @@ class Store extends ChangeNotifier {
     startedAt = (j['startedAt'] as num?)?.toInt();
     final p = (j['prefs'] as Map<String, dynamic>?) ?? const {};
     haptics = p['haptics'] != false;
+    liveOn = p['live'] != false;
     lang ??= p['lang'] as String?; // test builds before v0.129.0 kept it in prefs
     showElapsed = p['showElapsed'] == true;
     usualStart = p['usualStart'] as String?;
@@ -159,7 +163,7 @@ class Store extends ChangeNotifier {
   Map<String, dynamic> toJson() {
     final r = jsonDecode(jsonEncode(_raw)) as Map<String, dynamic>;
     Map<String, dynamic> sub(String k) => (r[k] is Map) ? (r[k] as Map).cast<String, dynamic>() : <String, dynamic>{};
-    final p = sub('prefs')..remove('usualStart')..remove('d3')..remove('backupAsked');
+    final p = sub('prefs')..remove('usualStart')..remove('d3')..remove('backupAsked')..remove('live');
     return {
       ...r,
       ...{
@@ -181,7 +185,7 @@ class Store extends ChangeNotifier {
         'unwell': unwell,
         'unlocked': {for (final e in unlocked.entries) '${e.key}': e.value},
         'startedAt': startedAt,
-        'prefs': {...p, 'haptics': haptics, 'showElapsed': showElapsed, if (usualStart != null) 'usualStart': usualStart, if (!d3) 'd3': false, if (backupAsked) 'backupAsked': true},
+        'prefs': {...p, 'haptics': haptics, if (!liveOn) 'live': false, 'showElapsed': showElapsed, if (usualStart != null) 'usualStart': usualStart, if (!d3) 'd3': false, if (backupAsked) 'backupAsked': true},
         'mod': mod,
         'del': del,
         'cloudUid': cloudUid,

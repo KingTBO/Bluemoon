@@ -1,0 +1,226 @@
+import ActivityKit
+import BackgroundTasks
+import Flutter
+import UIKit
+
+/// The same attributes as LightlyLive/LightlyFastAttributes.swift: ActivityKit matches the app's and the extension's copies by
+/// name and shape, so change both together.
+@available(iOS 16.1, *)
+struct LightlyFastAttributes: ActivityAttributes {
+  struct ContentState: Codable, Hashable {
+    var progress: Double
+    var sun: Bool
+    var reached: Bool
+    var ended: Date?
+  }
+
+  var start: Date
+  var goal: Date
+  var goalH: Double
+  var lang: String
+}
+
+/// The iPhone side of lib/native/live.dart: the running fast as a Live Activity (the Dynamic Island and the Lock Screen).
+/// The time counts by itself on the phone. The disc's wedge and the moon or sun move when the app ticks (every minute while it
+/// is open) or when iPhone's background refresh wakes the app (about every 15 minutes, when iPhone allows it).
+/// iPhone ends a Live Activity after 8 hours, so the app starts a new one each time it opens and the last one is older than 7.
+/// The goal is shown once (Tengbo's pick 3A): a quiet alert on the island when the goal comes while the app is not open.
+final class LiveFast: NSObject, FlutterPlugin {
+  static let refreshTask = "lightly.live.refresh"
+  private static let fastKey = "lightly.live.fast"
+  private static let alertedKey = "lightly.live.alerted"
+  private static let beganKey = "lightly.live.began"
+  private static let restartAfter: TimeInterval = 7 * 3600
+
+  static func register(with registrar: FlutterPluginRegistrar) {
+    registrar.addMethodCallDelegate(LiveFast(), channel: FlutterMethodChannel(name: "app.fasting/live", binaryMessenger: registrar.messenger()))
+  }
+
+  /// Called from application(_:didFinishLaunchingWithOptions:), before launch ends, as iPhone requires.
+  static func registerBackground() {
+    BGTaskScheduler.shared.register(forTaskWithIdentifier: refreshTask, using: nil) { task in
+      guard let task = task as? BGAppRefreshTask else { return }
+      task.expirationHandler = { task.setTaskCompleted(success: false) }
+      guard #available(iOS 16.2, *) else {
+        task.setTaskCompleted(success: true)
+        return
+      }
+      Task { @MainActor in
+        await LiveFast.apply(start: false)
+        LiveFast.scheduleRefresh()
+        task.setTaskCompleted(success: true)
+      }
+    }
+  }
+
+  func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
+    guard #available(iOS 16.2, *) else {
+      result(nil) // an older iPhone: no Live Activities
+      return
+    }
+    let args = call.arguments as? [String: Any] ?? [:]
+    Task { @MainActor in
+      switch call.method {
+      case "show":
+        // only plain numbers, strings and lists: safe to keep as they came
+        var saved = args
+        saved.removeValue(forKey: "fresh")
+        UserDefaults.standard.set(saved, forKey: LiveFast.fastKey)
+        await LiveFast.apply(start: true, fresh: args["fresh"] as? Bool ?? false)
+        LiveFast.scheduleRefresh()
+      case "tick":
+        await LiveFast.apply(start: false)
+      case "end":
+        await LiveFast.end(args)
+      case "clear":
+        await LiveFast.clear()
+      default:
+        result(FlutterMethodNotImplemented)
+        return
+      }
+      result(nil)
+    }
+  }
+
+  // MARK: the saved fast
+
+  private struct Fast {
+    let start: Date
+    let goal: Date
+    let goalH: Double
+    let lang: String
+    let sky: [[Double]]
+  }
+
+  private static func ms(_ v: Any?) -> Date? {
+    guard let n = v as? NSNumber else { return nil }
+    return Date(timeIntervalSince1970: n.doubleValue / 1000)
+  }
+
+  private static var saved: Fast? {
+    guard let d = UserDefaults.standard.dictionary(forKey: fastKey),
+          let start = ms(d["start"]), let goal = ms(d["goal"]) else { return nil }
+    let sky = (d["sky"] as? [[NSNumber]] ?? []).map { $0.map(\.doubleValue) }
+    return Fast(start: start, goal: goal, goalH: (d["goalH"] as? NSNumber)?.doubleValue ?? 16,
+                lang: d["lang"] as? String ?? "en", sky: sky)
+  }
+
+  /// Sun between the last sunrise and the next sunset, from the turns the app sent (polar day or night: the one marker).
+  private static func sun(_ f: Fast, at now: Date) -> Bool {
+    let t = now.timeIntervalSince1970 * 1000
+    if let last = f.sky.last(where: { $0.count == 2 && $0[0] <= t }) { return last[1] == 1 }
+    let h = Calendar.current.component(.hour, from: now)
+    return h >= 6 && h < 18
+  }
+
+  @available(iOS 16.2, *)
+  private static func state(_ f: Fast, at now: Date) -> LightlyFastAttributes.ContentState {
+    let total = f.goal.timeIntervalSince(f.start)
+    let p = total > 0 ? now.timeIntervalSince(f.start) / total : 1
+    return .init(progress: min(max(p, 0), 1), sun: sun(f, at: now), reached: now >= f.goal, ended: nil)
+  }
+
+  private static var began: [String: Double] {
+    get { UserDefaults.standard.dictionary(forKey: beganKey) as? [String: Double] ?? [:] }
+    set { UserDefaults.standard.set(newValue, forKey: beganKey) }
+  }
+
+  // MARK: showing it
+
+  /// Brings the Live Activity up to date. [start]: the app is open and may start a new one (iPhone allows that only in the
+  /// foreground). [fresh]: the app just opened, so a Live Activity close to iPhone's 8 hour limit is replaced with a new one.
+  @available(iOS 16.2, *)
+  @MainActor
+  private static func apply(start mayStart: Bool, fresh: Bool = false) async {
+    guard let f = saved else { return }
+    let now = Date()
+    let st = state(f, at: now)
+    let live = Activity<LightlyFastAttributes>.activities.filter { $0.activityState == .active || $0.activityState == .stale }
+    let mine = live.filter { $0.attributes.start == f.start && $0.attributes.goal == f.goal && $0.attributes.lang == f.lang && $0.attributes.goalH == f.goalH }
+    // a different fast, or the goal or language changed (the attributes cannot change): those go at once
+    for a in live where !mine.contains(where: { $0.id == a.id }) {
+      await a.end(nil, dismissalPolicy: .immediate)
+    }
+    let content = ActivityContent(state: st, staleDate: f.goal > now ? f.goal : nil)
+    var current = mine.first
+    if let a = current, fresh, let at = began[a.id], now.timeIntervalSince1970 - at > restartAfter {
+      current = nil // started over below, then the old one goes
+    }
+    if current == nil {
+      guard mayStart, ActivityAuthorizationInfo().areActivitiesEnabled else { return }
+      do {
+        let a = try Activity.request(attributes: LightlyFastAttributes(start: f.start, goal: f.goal, goalH: f.goalH, lang: f.lang),
+                                     content: content, pushType: nil)
+        var b = began.filter { id, _ in Activity<LightlyFastAttributes>.activities.contains { $0.id == id } }
+        b[a.id] = now.timeIntervalSince1970
+        began = b
+        // a Live Activity that starts after the goal shows it already: no alert for it
+        if st.reached { UserDefaults.standard.set(f.start.timeIntervalSince1970, forKey: alertedKey) }
+      } catch {
+        return
+      }
+      for a in mine { await a.end(nil, dismissalPolicy: .immediate) }
+      return
+    }
+    guard let a = current else { return }
+    let alerted = UserDefaults.standard.double(forKey: alertedKey) == f.start.timeIntervalSince1970
+    if st.reached && !alerted {
+      UserDefaults.standard.set(f.start.timeIntervalSince1970, forKey: alertedKey)
+      // shown once, and only when the app is not open (in the app, Today shows the goal itself)
+      if UIApplication.shared.applicationState != .active {
+        let zh = f.lang == "zh"
+        let alert = AlertConfiguration(title: LocalizedStringResource(stringLiteral: zh ? "目标达成" : "Goal reached"),
+                                       body: LocalizedStringResource(stringLiteral: hours(f.goalH, zh: zh)), sound: .default)
+        await a.update(content, alertConfiguration: alert)
+        return
+      }
+    }
+    await a.update(content)
+  }
+
+  private static func hours(_ h: Double, zh: Bool) -> String {
+    let n = h == h.rounded() ? String(Int(h)) : String(format: "%.1f", h)
+    return zh ? "\(n) 小时" : "\(n) h"
+  }
+
+  /// The fast ended and was kept: the Lock Screen shows how long it was for 15 minutes, then it goes.
+  @available(iOS 16.2, *)
+  @MainActor
+  private static func end(_ args: [String: Any]) async {
+    UserDefaults.standard.removeObject(forKey: fastKey)
+    BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: refreshTask)
+    guard let start = ms(args["start"]), let ended = ms(args["end"]) else { return await clear() }
+    for a in Activity<LightlyFastAttributes>.activities {
+      if a.attributes.start == start && (a.activityState == .active || a.activityState == .stale) {
+        let st = LightlyFastAttributes.ContentState(progress: 1, sun: a.content.state.sun, reached: ended >= a.attributes.goal, ended: ended)
+        await a.end(ActivityContent(state: st, staleDate: nil), dismissalPolicy: .after(Date().addingTimeInterval(15 * 60)))
+      } else {
+        await a.end(nil, dismissalPolicy: .immediate)
+      }
+    }
+    began = [:]
+  }
+
+  /// No fast, or the Me switch is off: nothing on the Lock Screen or the island.
+  @available(iOS 16.2, *)
+  @MainActor
+  private static func clear() async {
+    UserDefaults.standard.removeObject(forKey: fastKey)
+    BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: refreshTask)
+    for a in Activity<LightlyFastAttributes>.activities { await a.end(nil, dismissalPolicy: .immediate) }
+    began = [:]
+  }
+
+  /// Asks iPhone to wake the app again: at the goal, or in 15 minutes, whichever is sooner. iPhone decides when it really runs.
+  static func scheduleRefresh() {
+    guard #available(iOS 16.2, *), let f = saved else { return }
+    // only while a Live Activity is there to update (iPhone ends one after 8 hours; the app starts a new one when it opens)
+    guard Activity<LightlyFastAttributes>.activities.contains(where: { $0.activityState == .active || $0.activityState == .stale }) else { return }
+    let now = Date()
+    let next = f.goal > now ? min(f.goal, now.addingTimeInterval(15 * 60)) : now.addingTimeInterval(30 * 60)
+    let r = BGAppRefreshTaskRequest(identifier: refreshTask)
+    r.earliestBeginDate = next
+    BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: refreshTask)
+    try? BGTaskScheduler.shared.submit(r)
+  }
+}

@@ -84,7 +84,7 @@ void main() {
       await t.pump();
       expect(r(t, order[i]).top, greaterThan(r(t, order[i - 1]).top), reason: '${order[i]} after ${order[i - 1]}');
     }
-    for (final w in ['Not signed in', 'Continue with Google', 'Continue with email', 'Ramadan mode', 'Sunrise and sunset', 'Usual start time', 'Cheat days', 'Language', 'Appearance', 'Vibration', '3D moon and sun', 'Time off', 'Health answers', 'Erase everything', 'Privacy Policy', 'Terms of Use']) {
+    for (final w in ['Not signed in', 'Continue with Google', 'Continue with email', 'Ramadan mode', 'Sunrise and sunset', 'Usual start time', 'Cheat days', 'Language', 'Appearance', 'Vibration', 'Show in status bar', '3D moon and sun', 'Time off', 'Health answers', 'Erase everything', 'Privacy Policy', 'Terms of Use']) {
       expect(find.text(w), findsOneWidget, reason: w);
     }
     expect(find.text('2 left'), findsOneWidget);
@@ -94,10 +94,14 @@ void main() {
 
   // signing in: test/account_test.dart
 
-  testWidgets('the switches: Vibration, 3D moon and sun, Ramadan mode', (t) async {
+  testWidgets('the switches: Vibration, Show in status bar, 3D moon and sun, Ramadan mode', (t) async {
     final s = await openMe(t);
     await tapK(t, 'sw-haptics', 400);
     expect(s.haptics, isFalse);
+    // the running fast outside the app (lib/native/live.dart): on unless turned off here, and kept with the settings
+    expect(s.liveOn, isTrue);
+    await tapK(t, 'sw-live', 400);
+    expect(s.liveOn, isFalse);
     await tapK(t, 'sw-d3', 400);
     expect(s.d3, isFalse);
     expect(Orb.flat, isTrue, reason: 'Today draws the flat disc');
@@ -271,7 +275,7 @@ void main() {
         near(r(t, 'meAvatar').left, 32, 'avatar left');
         // rows: icon tiles in one column (32 from the screen edge), centred in a 48 pt row; chevrons and values end on one line
         final rows = ['place', 'cheat', 'lang', 'theme', 'timeoff', 'care', 'bodyinfo', 'erase', 'privacy', 'terms'];
-        final sws = ['ramon', 'haptics', 'd3'];
+        final sws = ['ramon', 'haptics', 'live', 'd3'];
         for (final id in [...rows, ...sws, 'usual']) {
           await t.ensureVisible(k('mi-$id'));
           await t.pump();
