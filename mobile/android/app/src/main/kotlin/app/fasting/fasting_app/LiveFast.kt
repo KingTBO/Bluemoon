@@ -175,6 +175,9 @@ object LiveFast {
         val p = if (reached) MAX else ((now - f.start) * MAX / total).toInt().coerceIn(0, MAX)
         val sun = sun(f, now)
         val icon = if (sun) R.drawable.ic_live_sun else R.drawable.ic_live_moon
+        // the colour 3D moon or sun (rendered from Today's own shader) beside the words and on the Live Update's bar;
+        // the status bar keeps the one-colour icon, as Android requires
+        val ball = Icon.createWithResource(ctx, if (sun) R.drawable.live_sun_3d else R.drawable.live_moon_3d)
         val accent = if (sun) Color.rgb(0xF2, 0xA2, 0x1F) else Color.rgb(0xCF, 0xC3, 0xA6)
         val zh = f.zh
 
@@ -193,6 +196,7 @@ object LiveFast {
         val b = timer(builder(ctx))
             .setSmallIcon(icon)
             .setColor(accent)
+            .setLargeIcon(ball)
             .setContentTitle(if (reached) l(zh, "Goal reached", "目标达成") else l(zh, "Time left", "剩余时间"))
             .setContentText(
                 if (reached) l(zh, "Goal ${hours(f.goalH, zh)} · reached ${hm(f.goal)}", "目标 ${hours(f.goalH, zh)} · ${hm(f.goal)} 达成")
@@ -220,7 +224,7 @@ object LiveFast {
                     .setProgressSegments(listOf(Notification.ProgressStyle.Segment(MAX).setColor(accent)))
                     .setProgressPoints(points)
                     .setProgress(p)
-                    .setProgressTrackerIcon(Icon.createWithResource(ctx, icon))
+                    .setProgressTrackerIcon(ball)
             )
             b.addExtras(Bundle().apply { putBoolean("android.requestPromotedOngoing", true) })
         } else {

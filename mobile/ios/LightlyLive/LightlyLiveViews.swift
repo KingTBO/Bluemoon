@@ -130,7 +130,9 @@ struct LockView: View {
   }
 }
 
-/// The disc of Today's flat look: an unlit circle that fills with a wedge from 12 o'clock, counter-clockwise (lib/ui/disc.dart).
+/// The disc: Today's 3D moon or sun (pictures rendered from the app's own moon and sun shader, shaders/orb.frag, in
+/// Assets.xcassets), lit by a wedge from 12 o'clock, counter-clockwise, as on Today. The unlit part shows the same ball
+/// faintly, so even a fast that just started reads as a moon or a sun rather than a dot (Tengbo, 2026-11-29).
 /// Full at the goal, and it stays full; a thin ring marks the goal.
 struct Disc: View {
   let p: Double
@@ -138,28 +140,12 @@ struct Disc: View {
   let unlit: Color
   var ring = false
 
-  private var lit: EllipticalGradient {
-    let stops: [Color] = sun
-      ? [Color(red: 1, green: 0.965, blue: 0.824), Color(red: 1, green: 0.816, blue: 0.271), Color(red: 0.949, green: 0.635, blue: 0.122)]
-      : [Color(red: 1, green: 0.992, blue: 0.965), Color(red: 0.945, green: 0.922, blue: 0.863), Color(red: 0.812, green: 0.765, blue: 0.651)]
-    return EllipticalGradient(colors: stops, center: UnitPoint(x: 0.4, y: 0.36), startRadiusFraction: 0, endRadiusFraction: 0.75)
-  }
-
   var body: some View {
+    let ball = Image(sun ? "LiveSun" : "LiveMoon").resizable().interpolation(.high).aspectRatio(1, contentMode: .fit)
     ZStack {
       Circle().fill(unlit)
-      ZStack {
-        Circle().fill(lit)
-        if !sun {
-          // a few soft maria, so the moon reads as the moon even this small
-          GeometryReader { g in
-            let w = g.size.width, maria = Color(red: 0.725, green: 0.675, blue: 0.549).opacity(0.28)
-            Ellipse().fill(maria).frame(width: w * 0.26, height: w * 0.2).position(x: w * 0.62, y: w * 0.58)
-            Ellipse().fill(maria.opacity(0.8)).frame(width: w * 0.16, height: w * 0.13).position(x: w * 0.36, y: w * 0.66)
-          }
-        }
-      }
-      .mask(Wedge(p: min(max(p, 0), 1)))
+      ball.saturation(0.3).opacity(0.2)
+      ball.mask(Wedge(p: min(max(p, 0), 1)))
       Circle().strokeBorder(Color.white.opacity(0.1), lineWidth: 0.5)
       if ring {
         Circle()
