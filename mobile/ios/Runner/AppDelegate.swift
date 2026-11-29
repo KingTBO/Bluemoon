@@ -14,8 +14,10 @@ import UIKit
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
     if let r = engineBridge.pluginRegistry.registrar(forPlugin: "LightlyNative") {
       LightlyNative.register(with: r)
-      // Apple's own Liquid Glass behind the tab bar on iOS 26 (lib/ui/native_glass.dart draws the tabs on top of it)
+      // Apple's own Liquid Glass material (kept for any glass surface the app may still want)
       r.register(GlassFactory(), withId: "lightly/glass")
+      // Apple's own tab bar on iOS 26 and later: the real Liquid Glass bar, with the lens that lifts and slides under a finger
+      r.register(TabBarFactory(messenger: r.messenger()), withId: "lightly/tabbar")
     }
   }
 }
@@ -108,4 +110,111 @@ final class GlassView: NSObject, FlutterPlatformView {
   }
 
   func view() -> UIView { glass }
+}
+
+/// Apple's own tab bar (UITabBar) as a Flutter platform view, used on iOS 26 and later (lib/ui/native_tab_bar.dart). On those
+/// iPhones UIKit draws it in Liquid Glass and gives it Apple's interactive selection: press and drag along the bar and the
+/// selected tab lifts into a glass lens that magnifies the icon and flows from tab to tab, exactly as in Apple's own apps.
+/// Flutter sends the tabs (title + SF Symbol), the selected one, the tint and light or dark; the bar sends back the tab tapped.
+final class TabBarFactory: NSObject, FlutterPlatformViewFactory {
+  private let messenger: FlutterBinaryMessenger
+  init(messenger: FlutterBinaryMessenger) { self.messenger = messenger }
+
+  func createArgsCodec() -> FlutterMessageCodec & NSObjectProtocol { FlutterStandardMessageCodec.sharedInstance() }
+
+  func create(withFrame frame: CGRect, viewIdentifier viewId: Int64, arguments args: Any?) -> FlutterPlatformView {
+    NativeTabBar(frame: frame, id: viewId, args: args as? [String: Any] ?? [:], messenger: messenger)
+  }
+}
+
+/// The bar's frame on the Flutter side: after each layout it says how tall the bar wants to be, so Flutter sizes the view to it
+/// (no empty strip above the bar that would catch touches meant for the page).
+final class TabBarBox: UIView {
+  var onHeight: ((CGFloat) -> Void)?
+  private var told: CGFloat = 0
+  weak var bar: UITabBar?
+
+  override func layoutSubviews() {
+    super.layoutSubviews()
+    guard let bar = bar, bounds.width > 0 else { return }
+    let h = ceil(bar.sizeThatFits(CGSize(width: bounds.width, height: .greatestFiniteMagnitude)).height)
+    if h > 0 && abs(h - told) > 0.5 {
+      told = h
+      onHeight?(h)
+    }
+  }
+
+  override func safeAreaInsetsDidChange() {
+    super.safeAreaInsetsDidChange()
+    setNeedsLayout()
+  }
+}
+
+final class NativeTabBar: NSObject, FlutterPlatformView, UITabBarDelegate {
+  private let box: TabBarBox
+  private let bar = UITabBar()
+  private let channel: FlutterMethodChannel
+  private var ids: [Int] = []
+
+  init(frame: CGRect, id: Int64, args: [String: Any], messenger: FlutterBinaryMessenger) {
+    box = TabBarBox(frame: frame)
+    box.backgroundColor = .clear
+    channel = FlutterMethodChannel(name: "lightly/tabbar_\(id)", binaryMessenger: messenger)
+    super.init()
+    box.bar = bar
+    box.onHeight = { [weak self] h in self?.channel.invokeMethod("height", arguments: Double(h)) }
+    bar.delegate = self
+    bar.translatesAutoresizingMaskIntoConstraints = false
+    box.addSubview(bar)
+    NSLayoutConstraint.activate([
+      bar.leadingAnchor.constraint(equalTo: box.leadingAnchor),
+      bar.trailingAnchor.constraint(equalTo: box.trailingAnchor),
+      bar.topAnchor.constraint(equalTo: box.topAnchor),
+      bar.bottomAnchor.constraint(equalTo: box.bottomAnchor),
+    ])
+    apply(args)
+    channel.setMethodCallHandler { [weak self] call, result in
+      if call.method == "update", let a = call.arguments as? [String: Any] { self?.apply(a) }
+      result(nil)
+    }
+  }
+
+  func view() -> UIView { box }
+
+  /// tabs: [{id, title, symbol, selectedSymbol}], selected: the id shown as chosen, tint: ARGB, dark: Bool
+  private func apply(_ a: [String: Any]) {
+    if let dark = a["dark"] as? Bool { box.overrideUserInterfaceStyle = dark ? .dark : .light }
+    if let t = a["tint"] as? NSNumber {
+      let v = t.uint32Value
+      bar.tintColor = UIColor(red: CGFloat((v >> 16) & 0xFF) / 255, green: CGFloat((v >> 8) & 0xFF) / 255,
+                              blue: CGFloat(v & 0xFF) / 255, alpha: CGFloat((v >> 24) & 0xFF) / 255)
+    }
+    if let tabs = a["tabs"] as? [[String: Any]] {
+      let newIds = tabs.map { ($0["id"] as? Int) ?? 0 }
+      let titles = tabs.map { ($0["title"] as? String) ?? "" }
+      let symbols = tabs.map { ($0["symbol"] as? String) ?? "circle" }
+      let current = bar.items ?? []
+      let same = newIds == ids && current.count == tabs.count
+        && zip(current, zip(titles, symbols)).allSatisfy { $0.title == $1.0 && ($0.accessibilityIdentifier ?? "") == $1.1 }
+      if !same {
+        ids = newIds
+        let items = tabs.enumerated().map { pair -> UITabBarItem in
+          let i = pair.offset, t = pair.element
+          let item = UITabBarItem(title: titles[i], image: UIImage(systemName: symbols[i]),
+                                  selectedImage: UIImage(systemName: (t["selectedSymbol"] as? String) ?? symbols[i]))
+          item.tag = newIds[i]
+          item.accessibilityIdentifier = symbols[i]
+          return item
+        }
+        bar.setItems(items, animated: false)
+      }
+    }
+    if let sel = a["selected"] as? Int, let item = bar.items?.first(where: { $0.tag == sel }), bar.selectedItem !== item {
+      bar.selectedItem = item
+    }
+  }
+
+  func tabBar(_ tabBar: UITabBar, didSelect item: UITabBarItem) {
+    channel.invokeMethod("select", arguments: item.tag)
+  }
 }

@@ -1,5 +1,9 @@
 // Tengbo's second screen recording (27 Nov 2026): Appearance switching showed a blurry screen first, the tab bar stayed
 // up while scrolling, and an opened wheel in setup sat half below the fold until he scrolled. Each checked here.
+import 'package:fasting_app/main.dart';
+import 'package:fasting_app/state/store.dart';
+import 'package:fasting_app/core/sun.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:fasting_app/screens/home.dart';
 import 'package:fasting_app/screens/setup.dart';
 import 'package:fasting_app/screens/today.dart';
@@ -11,7 +15,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'me_test.dart' show openMe, k, near, r;
+import 'me_test.dart' show openMe, k, near, r, seeded;
 import 'setup_test.dart' show fresh, setup, step, tapCta;
 
 void main() {
@@ -69,29 +73,74 @@ void main() {
     expect(k('meScroll'), findsNothing, reason: 'Days is showing');
   });
 
-  testWidgets('on iOS 26 the tab bar sits on Apple’s own glass, and still shrinks, takes taps and keeps its place', (t) async {
+  testWidgets('on iOS 26 the tab bar is Apple’s own: our four tabs go in, its taps and height come back', (t) async {
     Device.liquidGlass = true;
     debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
-    t.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform_views, (c) async => c.method == 'create' ? 0 : null);
+    final made = <Map<Object?, Object?>>[], updates = <Map<Object?, Object?>>[];
+    final m = t.binding.defaultBinaryMessenger;
+    m.setMockMethodCallHandler(SystemChannels.platform_views, (c) async {
+      if (c.method == 'create') {
+        final a = c.arguments as Map;
+        if (a['viewType'] == 'lightly/tabbar') {
+          made.add(const StandardMessageCodec().decodeMessage(ByteData.sublistView(a['params'] as Uint8List)) as Map<Object?, Object?>);
+        }
+        return 0;
+      }
+      return null;
+    });
+    const ch = MethodChannel('lightly/tabbar_0');
+    m.setMockMethodCallHandler(ch, (c) async {
+      if (c.method == 'update') updates.add(c.arguments as Map<Object?, Object?>);
+      return null;
+    });
+    Future<void> fromBar(String method, Object args) async {
+      await m.handlePlatformMessage(ch.name, const StandardMethodCodec().encodeMethodCall(MethodCall(method, args)), (_) {});
+      await step(t, 500);
+    }
     addTearDown(() {
       Device.liquidGlass = false;
-      t.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform_views, null);
+      debugDefaultTargetPlatformOverride = null;
+      m.setMockMethodCallHandler(SystemChannels.platform_views, null);
+      m.setMockMethodCallHandler(ch, null);
     });
-    await openMe(t);
-    final glass = find.descendant(of: k('tabBar'), matching: find.byType(UiKitView));
-    expect(glass, findsOneWidget, reason: 'Apple’s glass under the tabs');
-    expect(find.descendant(of: k('tabBar'), matching: find.byType(BackdropFilter)), findsNothing, reason: 'not the app’s own blur as well');
-    expect(t.getRect(glass), t.getRect(k('tabBar')), reason: 'the glass fills the bar');
+    // opened like openMe, but Me is chosen on Apple's bar
+    SharedPreferences.setMockInitialValues({'lightly:v1': seeded()});
+    deviceZoneName = 'Europe/Oslo';
+    final s = Store();
+    await s.load();
+    await t.binding.setSurfaceSize(const Size(412, 915));
+    await t.pumpWidget(App(store: s));
+    await step(t, 600);
+    expect(made.single['selected'], 0, reason: 'Today is chosen at start');
+    await fromBar('select', 3);
+    expect(k('tabBar'), findsNothing, reason: 'not the app’s own bar');
+    expect(find.descendant(of: k('nativeTabBar'), matching: find.byType(UiKitView)), findsOneWidget);
+    expect(made, hasLength(1), reason: 'one bar, kept while switching tabs');
+    expect(updates.last['selected'], 3, reason: 'Me is chosen now');
+    final tabs = (made.single['tabs'] as List).cast<Map>();
+    expect(tabs.map((x) => x['title']), ['Today', 'Days', 'Friends', 'Me']);
+    expect(tabs.map((x) => x['symbol']).skip(1), ['calendar', 'person.2', 'person.crop.circle']);
+    expect(['sun.max', 'moon'], contains(tabs.first['symbol']), reason: 'Today’s icon follows the sky, like ours');
+    expect(tabs.map((x) => x['selectedSymbol']).skip(1), ['calendar', 'person.2.fill', 'person.crop.circle.fill']);
+    expect(tabs.map((x) => x['id']), [0, 1, 2, 3]);
     final screen = t.getSize(find.byType(Home));
-    near(r(t, 'tabBar').left, 16, 'bar left');
-    near(r(t, 'tabBar').bottom, screen.height - 12, 'bar foot');
+    near(r(t, 'nativeTabBar').bottom, screen.height, 'Apple’s bar sits at the very foot and draws its own capsule');
+    // the bar says how tall it is (with the home indicator's strip); the view takes exactly that, so no strip above it catches touches
+    await fromBar('height', 92.0);
+    expect(r(t, 'nativeTabBar').height, 92);
+    // a tab chosen on Apple's bar opens that tab, and the bar is told what is chosen now
+    await fromBar('select', 1);
+    expect(k('meScroll'), findsNothing, reason: 'Days is showing');
+    expect(updates.last['selected'], 1);
+    // scrolling no longer shrinks anything of ours, and the bar stays where it is
+    await fromBar('select', 3);
     await t.drag(k('meScroll'), const Offset(0, -220));
     await step(t, 700);
-    expect(r(t, 'tabBar').height, 48, reason: 'it still shrinks');
-    expect(t.getRect(glass).width, r(t, 'tabBar').width, reason: 'and the glass shrinks with it');
-    await t.tap(k('tab1'));
-    await step(t, 700);
-    expect(k('meScroll'), findsNothing, reason: 'the tabs on top take the taps');
+    expect(r(t, 'nativeTabBar').height, 92);
+    // the bar follows the language
+    s.set(() => s.setLang('zh'));
+    await step(t, 600);
+    expect(((updates.last['tabs'] as List).cast<Map>()).map((x) => x['title']), ['今天', '日子', '朋友', '我的']);
     debugDefaultTargetPlatformOverride = null;
   });
 

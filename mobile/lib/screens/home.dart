@@ -5,6 +5,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/rendering.dart' show ScrollDirection;
 
 import '../native/device.dart';
+import '../ui/native_tab_bar.dart';
 import '../native/haptics.dart';
 import '../state/store.dart';
 import '../ui/icons.dart';
@@ -163,9 +164,37 @@ class _HomeState extends State<Home> {
                   ]),
                 ),
               ),
+              // iOS 26 and later: Apple's own tab bar in Liquid Glass, with Apple's lens under a finger (lib/ui/native_tab_bar.dart).
+              // It sits at the very foot of the screen and draws its own floating capsule above the home indicator.
+              if (Device.liquidGlass && !_setupUp)
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  child: NativeTabBar(
+                    tabs: [
+                      for (final tb in tabs)
+                        (
+                          id: tb.i,
+                          title: tb.label,
+                          symbol: switch (tb.i) { 0 => moonIcon ? 'moon' : 'sun.max', 1 => 'calendar', 2 => 'person.2', _ => 'person.crop.circle' },
+                          selectedSymbol: switch (tb.i) { 0 => moonIcon ? 'moon.fill' : 'sun.max.fill', 1 => 'calendar', 2 => 'person.2.fill', _ => 'person.crop.circle.fill' },
+                        ),
+                    ],
+                    selected: tab,
+                    tint: bar.sel,
+                    dark: bar.ink.computeLuminance() > .5,
+                    onSelect: (i) {
+                      if (i == tab) return;
+                      Haptics.play('select');
+                      setState(() => _go(i));
+                    },
+                  ),
+                ),
               // Scrolled down, the bar shrinks to a small pill of icons at the foot of the screen (as Safari and Instagram do),
               // so the page keeps nearly all of the screen and every tab stays one tap away. One value, m (0 full, 1 small),
               // drives every part of it frame by frame: width, height, the inset, the labels folding away. Reduce Motion: no glide.
+              if (!Device.liquidGlass)
               Positioned(
                 left: 0,
                 right: 0,
@@ -189,7 +218,6 @@ class _HomeState extends State<Home> {
                           height: h,
                           child: Glass(
                             key: const ValueKey('tabBar'),
-                            native: Device.liquidGlass,
                             color: bar.glass,
                             blur: 24,
                             saturate: 1.8,
