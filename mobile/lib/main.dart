@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import 'brand/brand.g.dart';
 import 'native/device.dart';
+import 'native/health.dart';
 import 'native/live.dart';
 import 'screens/home.dart';
 import 'state/store.dart';
@@ -32,6 +33,8 @@ Future<void> main() async {
   AppLifecycleListener(onResume: store.cloud.resumed);
   // the running fast on the Dynamic Island and Lock Screen (iPhone) or as a Live Update (Android)
   LiveFast.attach(store);
+  // Apple Health / Health Connect: weight from a scale, sleep and resting heart rate during fasts (only what Me turned on)
+  HealthLink.i.attach(store);
 }
 
 class App extends StatelessWidget {

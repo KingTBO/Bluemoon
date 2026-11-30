@@ -15,6 +15,10 @@
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<!-- Lightly only ever asks "while using the app"; this second line is there because Apple checks that the location library has one -->
+	<key>NSHealthShareUsageDescription</key>
+	<string>Lightly reads your weight from your scale, and your sleep and resting heart rate during fasts, only if you turn them on in Me. It stays on this phone and is never shared with friends.</string>
+	<key>NSHealthUpdateUsageDescription</key>
+	<string>Lightly saves the weight you enter to Apple Health, only if you turn it on in Me.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Scan a friend’s invite QR code. Nothing is recorded or saved.</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
