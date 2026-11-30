@@ -1,4 +1,6 @@
 // A fast and the small rules around it (js/core.js, sections "fasts" and "Care mode").
+import 'dart:math' as math;
+
 import 'dates.dart';
 
 class Fast {
@@ -102,6 +104,24 @@ String careEase(String key) => key == 'preg'
 const wUnit = {'kg': 1.0, 'lb': 2.20462, 'jin': 2.0};
 double kgTo(double kg, String u) => kg * (wUnit[u] ?? 1);
 double toKg(double v, String u) => v / (wUnit[u] ?? 1);
+
+/// Age now, from About you ({age, at, ageAt?, bday?}). With a birthday ('MM-DD') it goes up on the birthday; without one,
+/// once a year on the day the age was given (Tengbo, 2026-11-30). 29 February counts on 28 February in other years.
+int bodyAge(Map<String, dynamic> b, DateTime now) {
+  final age = (b['age'] as num?)?.toInt() ?? 0;
+  final t0 = DateTime.fromMillisecondsSinceEpoch(((b['ageAt'] ?? b['at']) as num?)?.toInt() ?? now.millisecondsSinceEpoch);
+  DateTime on(int y, int m, int d) => DateTime(y, m, math.min(d, DateTime(y, m + 1, 0).day));
+  final bd = b['bday'] as String?;
+  final p = bd?.split('-');
+  if (p != null && p.length == 2) {
+    final m = int.tryParse(p[0]) ?? 1, d = int.tryParse(p[1]) ?? 1;
+    final born = t0.year - age - (t0.isBefore(on(t0.year, m, d)) ? 1 : 0);
+    return math.max(age, now.year - born - (now.isBefore(on(now.year, m, d)) ? 1 : 0));
+  }
+  var n = now.year - t0.year;
+  if (now.isBefore(on(now.year, t0.month, t0.day))) n--;
+  return age + math.max(0, n);
+}
 
 /// The optional weight is only for adults with numbers that can be right. No BMI cut-off on purpose.
 bool weightFit({required num? age, required num? kg, num? cm}) {

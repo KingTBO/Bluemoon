@@ -152,11 +152,61 @@ void main() {
     expect(find.text('Monthly weight check-in', skipOffstage: false), findsNothing);
     expect(k('sw-wcheck'), findsNothing);
     await tapK(t, 'me-bodyinfo');
-    expect(find.textContaining('Your starting point'), findsOneWidget);
+    expect(find.text('About you'), findsWidgets);
     expect(find.text('Monthly weight check-in'), findsNothing);
     expect(find.text('Compare with others'), findsNothing);
     expect(find.text('80 kg'), findsOneWidget);
     expect(s.body!['kg'], 80);
+  });
+
+  testWidgets('About you: weight, goal weight, age and an optional birthday can be changed after setup', (t) async {
+    // Tengbo (2026-11-30): people update their weight themselves; the age goes up on the birthday, or once a year
+    final s = await openMe(t, extra: {'body': {'age': 30, 'kg': 80, 'unit': 'kg', 'at': now0}});
+    await tapK(t, 'me-bodyinfo');
+    expect(t.widget<Text>(k('ab-kg-v')).data, '80 kg');
+    expect(t.widget<Text>(k('ab-goal-v')).data, 'Not set');
+    expect(t.widget<Text>(k('ab-bday-v')).data, 'Add');
+    expect(find.text('Your age goes up once a year. Add your birthday and it goes up on the day.'), findsOneWidget);
+    // weight now: two kilos down on its wheel; the first weight is kept as the start
+    await tapK(t, 'ab-kg', 600);
+    await t.drag(find.byKey(const ValueKey('kgW-kg')), const Offset(0, 36 * 2.0 + 18));
+    await step(t, 900);
+    expect(s.body!['kg'], 78);
+    expect(s.body!['start'], 80);
+    expect(s.body!['kgAt'], isNotNull, reason: 'when the weight was given, for Apple Health and Health Connect');
+    expect(t.widget<Text>(k('ab-kg-v')).data, '78 kg');
+    // the goal weight: one step on its wheel is a kilo under today's weight
+    await tapK(t, 'ab-goal', 600);
+    await t.drag(find.byKey(const ValueKey('goalW-kg')), const Offset(0, -36 - 18));
+    await step(t, 900);
+    expect(s.body!['goal'], 77);
+    expect(t.widget<Text>(k('ab-goal-v')).data, '77 kg');
+    // a birthday: the age stays as it is today, and the line says it goes up on the day
+    await tapK(t, 'ab-bday', 600);
+    await t.drag(find.byKey(const ValueKey('bdD')), const Offset(0, -36 - 18));
+    await step(t, 900);
+    expect(s.body!['bday'], isNotNull);
+    expect(s.body!['age'], 30);
+    expect(find.text('Your age goes up on your birthday.'), findsOneWidget);
+    await t.ensureVisible(k('bdRemove'));
+    await tapK(t, 'bdRemove', 600);
+    expect(s.body!.containsKey('bday'), isFalse);
+    // pounds
+    await t.ensureVisible(k('bodyUnit'));
+    await t.tap(find.descendant(of: k('bodyUnit'), matching: find.text('lb')));
+    await step(t, 600);
+    expect(s.body!['unit'], 'lb');
+    expect(t.widget<Text>(k('ab-kg-v')).data, '172 lb');
+  });
+
+  testWidgets('About you in Care mode: no goal weight', (t) async {
+    await openMe(t, extra: {
+      'body': {'age': 30, 'kg': 80, 'unit': 'kg', 'at': now0, 'goal': 72},
+      'profile': {'fastedBefore': true, 'safety': true, 'care': ['earlier']},
+    });
+    await tapK(t, 'me-bodyinfo');
+    expect(k('ab-kg'), findsOneWidget);
+    expect(k('ab-goal'), findsNothing);
   });
 
   testWidgets('Time off: travel for 4 days from the stepper; the page change fades over many frames', (t) async {

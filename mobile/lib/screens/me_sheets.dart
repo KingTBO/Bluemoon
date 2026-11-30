@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/cupertino.dart';
 
@@ -1078,53 +1079,267 @@ String uLbl(String u, bool zh) => u == 'kg'
 
 void bodySheet(BuildContext context, Store s) {
   if (s.body == null) return;
-  showSheet(
-    context,
-    (c) => ListenableBuilder(
-      listenable: s,
-      builder: (c, _) {
-        final b = s.body, zh = Lang.of(c), pal = Palette.of(c);
-        String l(String en, String z) => zh ? z : en;
-        if (b == null) return const SizedBox.shrink();
-        final u = b['unit'] as String? ?? 'kg';
-        String w(Object? kg) => '${kgTo((kg as num).toDouble(), u).round()} ${uLbl(u, zh)}';
-        Widget bold(String label, String v) => ValueRow(
-          label,
-          trailing: Text(
-            v,
-            style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: pal.label),
+  showSheet(context, (c) => _AboutYou(s: s));
+}
+
+/// About you, after setup (Tengbo, 2026-11-30): age, an optional birthday, weight now and the goal weight can all be
+/// changed here, each on a wheel that opens under its row like Me's "Stop eating at". The age goes up by itself: on the
+/// birthday when there is one, otherwise once a year. Care mode leaves the goal weight out.
+class _AboutYou extends StatefulWidget {
+  final Store s;
+  const _AboutYou({required this.s});
+  @override
+  State<_AboutYou> createState() => _AboutYouState();
+}
+
+class _AboutYouState extends State<_AboutYou> {
+  String? open; // the row whose wheel is open: age, bday, kg, goal
+
+  Store get s => widget.s;
+
+  void _put(Map<String, dynamic> Function(Map<String, dynamic> b) f) => s.set(() => s.body = f({...?s.body}));
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: s,
+    builder: (c, _) {
+      final b = s.body, zh = Lang.of(c), pal = Palette.of(c);
+      String l(String en, String z) => zh ? z : en;
+      if (b == null) return const SizedBox.shrink();
+      final now = DateTime.now();
+      final u = b['unit'] as String? ?? 'kg';
+      final age = bodyAge(b, now);
+      final r = {'kg': (30, 250), 'lb': (70, 420), 'jin': (70, 420)}[u]!;
+      int inU(Object? kg) => kgTo((kg as num).toDouble(), u).round();
+      final cur = inU(b['kg']).clamp(r.$1, r.$2);
+      final goal = b['goal'] == null ? null : inU(b['goal']);
+      final goals = <int?>[null, for (var v = cur - 1; v >= (cur * .8).ceil(); v--) v];
+      if (goal != null && !goals.contains(goal)) goals.add(goal);
+      final bd = (b['bday'] as String?)?.split('-');
+      final bm = bd == null ? null : int.tryParse(bd[0]), bdd = bd == null || bd.length < 2 ? null : int.tryParse(bd[1]);
+      const moEn = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      String bdText(int m, int d) => zh ? '$m月$d日' : '$d ${moEn[m - 1]}';
+      String w(int v) => '$v ${uLbl(u, zh)}';
+      final st = WheelBox.text(pal);
+
+      Widget one(String k, List<String> items, int sel, ValueChanged<int> on) => WheelBox(
+        columns: [
+          KeptPicker(
+            key: ValueKey('$k-$u'),
+            index: sel,
+            onSelectedItemChanged: (i) {
+              Haptics.play('select');
+              on(i);
+            },
+            children: [for (final t in items) Text(t, style: st)],
           ),
-        );
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            SheetHead(l('About you', '关于你'), lede: l('Your starting point. Private to you: it stays on this phone, and in your backup only if you sign in.', '你的起点。只有你能看到：保存在这部手机上，登录后也只在你的备份里。')),
-            Group(children: [bold(l('Age', '年龄'), '${b['age']}'), bold(l('Weight', '体重'), w(b['kg'])), if (b['goal'] != null) bold(l('Goal weight', '目标体重'), w(b['goal']))]),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-              child: Pressable(
-                scale: .97,
-                onTap: () {
-                  Navigator.of(c).pop();
-                  s.set(() => s.body = null);
-                },
-                child: Container(
-                  height: 52,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(color: pal.red.withValues(alpha: .1), borderRadius: BorderRadius.circular(999)),
-                  child: Text(
-                    l('Remove them', '删除'),
-                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: pal.red),
+        ],
+      );
+
+      // the birthday: month and day, set only once the wheel is turned; days past the month's end count as its last day
+      void setBday(int m, int d) => _put((x) => {...x, 'age': bodyAge(x, now), 'ageAt': now.millisecondsSinceEpoch, 'bday': '${'$m'.padLeft(2, '0')}-${'$d'.padLeft(2, '0')}'});
+      final bWheel = WheelBox(
+        flex: const [1, 1],
+        columns: [
+          KeptPicker(
+            key: const ValueKey('bdM'),
+            index: (bm ?? now.month) - 1,
+            onSelectedItemChanged: (i) {
+              Haptics.play('select');
+              setBday(i + 1, math.min(bdd ?? now.day, DateTime(2024, i + 2, 0).day));
+            },
+            children: [for (var m = 1; m <= 12; m++) Text(zh ? '$m月' : moEn[m - 1], style: st)],
+          ),
+          KeptPicker(
+            key: const ValueKey('bdD'),
+            index: (bdd ?? now.day) - 1,
+            onSelectedItemChanged: (i) {
+              Haptics.play('select');
+              setBday(bm ?? now.month, math.min(i + 1, DateTime(2024, (bm ?? now.month) + 1, 0).day));
+            },
+            children: [for (var d = 1; d <= 31; d++) Text(zh ? '$d日' : '$d', style: st)],
+          ),
+        ],
+      );
+
+      Widget row(String k, String label, String v, Widget wheel, {Widget? under}) =>
+          _WheelRow(k: k, label: label, value: v, open: open == k, onTap: () => setState(() => open = open == k ? null : k), wheel: wheel, under: under);
+
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SheetHead(l('About you', '关于你'), lede: l('Private to you: it stays on this phone, and in your backup only if you sign in.', '只有你能看到：保存在这部手机上，登录后也只在你的备份里。')),
+          Group(
+            children: [
+              row(
+                'age',
+                l('Age', '年龄'),
+                zh ? '$age 岁' : '$age',
+                one('ageW', [for (var a = 13; a <= 90; a++) zh ? '$a 岁' : '$a'], (age - 13).clamp(0, 77), (i) => _put((x) => {...x, 'age': 13 + i, 'ageAt': now.millisecondsSinceEpoch})),
+              ),
+              row(
+                'bday',
+                l('Birthday', '生日'),
+                bm == null || bdd == null ? l('Add', '添加') : bdText(bm, bdd),
+                bWheel,
+                under: bm == null
+                    ? null
+                    : Pressable(
+                        key: const ValueKey('bdRemove'),
+                        onTap: () {
+                          setState(() => open = null); // the wheel closes, so it cannot set the day again as it moves back
+                          _put((x) {
+                            final a = bodyAge(x, now); // the age as it is now, before the birthday goes
+                            return {...x..remove('bday'), 'age': a, 'ageAt': now.millisecondsSinceEpoch};
+                          });
+                        },
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+                          child: Text(
+                            l('Remove birthday', '删除生日'),
+                            textAlign: TextAlign.center,
+                            style: TextStyle(fontSize: 15, color: pal.red),
+                          ),
+                        ),
+                      ),
+              ),
+              row(
+                'kg',
+                l('Weight now', '现在的体重'),
+                w(cur),
+                one('kgW', [for (var v = r.$1; v <= r.$2; v++) w(v)], cur - r.$1, (i) => _put((x) => {...x..remove('src'), 'start': x['start'] ?? x['kg'], 'kg': (toKg((r.$1 + i).toDouble(), u) * 10).round() / 10, 'kgAt': now.millisecondsSinceEpoch})),
+              ),
+              if (!s.care)
+                row(
+                  'goal',
+                  l('Goal weight', '目标体重'),
+                  goal == null ? l('Not set', '不设') : w(goal),
+                  one(
+                    'goalW',
+                    [for (final g in goals) g == null ? l('Not set', '不设') : w(g)],
+                    math.max(0, goals.indexOf(goal)),
+                    (i) => _put((x) {
+                      final g = goals[i];
+                      return g == null ? (x..remove('goal')) : {...x, 'goal': (toKg(g.toDouble(), u) * 10).round() / 10};
+                    }),
                   ),
+                ),
+            ],
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(32, 0, 32, 14),
+            child: Transform.translate(
+              offset: const Offset(0, -8),
+              child: Text(
+                bm == null ? l('Your age goes up once a year. Add your birthday and it goes up on the day.', '年龄每年加一岁。填上生日，就在生日那天加。') : l('Your age goes up on your birthday.', '年龄会在你生日那天加一岁。'),
+                style: TextStyle(fontSize: 13, height: 1.35, color: pal.label2),
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+            child: Seg(
+              key: const ValueKey('bodyUnit'),
+              labels: [
+                for (final x in ['kg', 'lb', 'jin']) uLbl(x, zh),
+              ],
+              selected: ['kg', 'lb', 'jin'].indexOf(u),
+              onTap: (j) => _put(
+                (x) => {
+                  ...x,
+                  'unit': ['kg', 'lb', 'jin'][j],
+                },
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+            child: Pressable(
+              scale: .97,
+              onTap: () {
+                Navigator.of(c).pop();
+                s.set(() => s.body = null);
+              },
+              child: Container(
+                height: 52,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(color: pal.red.withValues(alpha: .1), borderRadius: BorderRadius.circular(999)),
+                child: Text(
+                  l('Remove them', '删除'),
+                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: pal.red),
                 ),
               ),
             ),
-            Btn(l('Done', '完成'), sec: true, onTap: () => Navigator.of(c).pop()),
-          ],
-        );
-      },
-    ),
+          ),
+          Btn(l('Done', '完成'), sec: true, onTap: () => Navigator.of(c).pop()),
+        ],
+      );
+    },
   );
+}
+
+/// A row with its value in a grey pill; a tap opens its wheel under it (the web app's .pk, 180 pt, .4 s spring).
+class _WheelRow extends StatelessWidget {
+  final String k, label, value;
+  final bool open;
+  final VoidCallback onTap;
+  final Widget wheel;
+  final Widget? under;
+  const _WheelRow({required this.k, required this.label, required this.value, required this.open, required this.onTap, required this.wheel, this.under});
+  @override
+  Widget build(BuildContext context) {
+    final pal = Palette.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Pressable(
+          key: ValueKey('ab-$k'),
+          scale: 1,
+          onTap: () {
+            Haptics.play('light');
+            onTap();
+          },
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(label, style: TextStyle(fontSize: 17, height: 1.3, color: pal.label)),
+                  ),
+                  AnimatedContainer(
+                    duration: const Duration(milliseconds: 200),
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                    decoration: BoxDecoration(color: open ? pal.fill2 : pal.fill, borderRadius: BorderRadius.circular(8)),
+                    child: Text(
+                      value,
+                      key: ValueKey('ab-$k-v'),
+                      style: TextStyle(fontSize: 17, color: pal.label, fontFeatures: const [FontFeature.tabularFigures()]),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        AnimatedSize(
+          duration: const Duration(milliseconds: 400),
+          curve: const Cubic(.2, 1, .3, 1),
+          alignment: Alignment.topCenter,
+          child: open
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    SizedBox(height: 180, child: wheel),
+                    ?under,
+                  ],
+                )
+              : const SizedBox(width: double.infinity),
+        ),
+      ],
+    );
+  }
 }
 
 // ---------- wheels ----------
@@ -1137,16 +1352,18 @@ class OneWheel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final st = WheelBox.text(Palette.of(context));
-    return WheelBox(columns: [
-      KeptPicker(
-        index: sel,
-        onSelectedItemChanged: (i) {
-          Haptics.play('select');
-          onChanged(i);
-        },
-        children: [for (final t in items) Text(t, style: st)],
-      ),
-    ]);
+    return WheelBox(
+      columns: [
+        KeptPicker(
+          index: sel,
+          onSelectedItemChanged: (i) {
+            Haptics.play('select');
+            onChanged(i);
+          },
+          children: [for (final t in items) Text(t, style: st)],
+        ),
+      ],
+    );
   }
 }
 
@@ -1167,16 +1384,16 @@ class _HourMinuteWheelState extends State<HourMinuteWheel> {
   Widget build(BuildContext context) {
     final st = WheelBox.text(Palette.of(context));
     Widget col(String k, int sel, int n, ValueChanged<int> on) => KeptPicker(
-          key: ValueKey(k),
-          looping: true,
-          index: sel,
-          onSelectedItemChanged: (i) {
-            Haptics.play('select');
-            on(i % n);
-            widget.onChanged('${_two(h)}:${_two(m)}');
-          },
-          children: [for (var i = 0; i < n; i++) Text(_two(i), style: st)],
-        );
+      key: ValueKey(k),
+      looping: true,
+      index: sel,
+      onSelectedItemChanged: (i) {
+        Haptics.play('select');
+        on(i % n);
+        widget.onChanged('${_two(h)}:${_two(m)}');
+      },
+      children: [for (var i = 0; i < n; i++) Text(_two(i), style: st)],
+    );
     return WheelBox(columns: [col('wh', h, 24, (x) => h = x), col('wm', m, 60, (x) => m = x)]);
   }
 }

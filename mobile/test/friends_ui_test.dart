@@ -263,6 +263,32 @@ void main() {
     await settle(t);
   });
 
+  testWidgets('your name in groups can be changed: from a group’s settings, and while making a new group', (t) async {
+    // Tengbo (2026-11-30): the owner could not change their name after creating the group
+    final fake = FakeFriends(groups: [FakeFriends.g('g1', 'Morning crew', 6)]);
+    final s = await openFriends(t, fake: fake, prefs: {'lightly:friends': jsonEncode({'tip': 1})});
+    await tapK(t, 'frMore', 1200);
+    expect(k('frSetName'), findsOneWidget);
+    await tapK(t, 'frSetName', 1000);
+    expect(find.text('Your name in groups'), findsOneWidget);
+    expect(t.widget<EditableText>(find.descendant(of: k('frNameIn'), matching: find.byType(EditableText))).controller.text, 'Tengbo');
+    await t.enterText(k('frNameIn'), 'Teebo');
+    await tapK(t, 'frNameGo', 1000);
+    expect(fake.to('upsert_profile').single, {'p_name': 'Teebo', 'p_avatar': 'crescent'});
+    expect(s.friends.profile?['display_name'], 'Teebo');
+    expect(find.text('Your name in groups'), findsNothing, reason: 'the sheet closes once saved');
+    // a new group shows the name it will use, and it can be changed right there
+    await tapK(t, 'frMore', 1200);
+    await tapK(t, 'frSetNew', 1000);
+    expect(t.widget<Text>(k('frNewName-v')).data, 'Teebo');
+    await tapK(t, 'frNewName', 1000);
+    await t.enterText(k('frNameIn'), 'Tengbo Z');
+    await tapK(t, 'frNameGo', 1000);
+    expect(find.text('New group'), findsWidgets, reason: 'back to the new group');
+    expect(t.widget<Text>(k('frNewName-v')).data, 'Tengbo Z');
+    await settle(t);
+  });
+
   testWidgets('two groups: one sky card each, that opens into the group and closes back', (t) async {
     final fake = FakeFriends(groups: [FakeFriends.g('g1', 'Morning crew', 6), FakeFriends.g('g2', 'Family', 3, 'member')]);
     final s = await openFriends(t, fake: fake);
