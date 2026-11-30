@@ -892,7 +892,6 @@ class DaysState extends State<DaysScreen> with TickerProviderStateMixin {
         }
       }
     }
-    final goal = s.planId == 'ramadan' ? 0 : s.plan.fast;
     var tot = 0.0, cnt = 0;
     for (final b in bars) {
       tot += b.h * b.n;
@@ -956,7 +955,7 @@ class DaysState extends State<DaysScreen> with TickerProviderStateMixin {
                 key: const ValueKey('avgPlot'),
                 behavior: HitTestBehavior.opaque,
                 onTapUp: (e) {
-                  final x = e.localPosition.dx / sx, col = (320 - 30 - 8) / n, i = ((x - 30) / col).floor();
+                  final x = e.localPosition.dx / sx, col = (320 - 34 - 6) / n, i = ((x - 34) / col).floor();
                   if (i < 0 || i >= n) return;
                   Haptics.play('select');
                   setState(() => avgSel = i);
@@ -969,7 +968,7 @@ class DaysState extends State<DaysScreen> with TickerProviderStateMixin {
                       painter: _AvgPainter(
                         bars: [for (final b in bars) (n: b.n, h: b.h, lab: b.lab)],
                         sel: sel,
-                        goal: goal,
+                        avg: cnt > 0 ? tot / cnt : 0,
                         grow: _spr.transform(barsC.value),
                         pal: pal,
                         zh: zh,
@@ -981,19 +980,33 @@ class DaysState extends State<DaysScreen> with TickerProviderStateMixin {
             }),
           ),
         ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 2, 16, 16),
-          child: Wrap(alignment: WrapAlignment.spaceBetween, spacing: 8, children: [
-            Text(cnt > 0 ? '${d.mode == 'weeks' ? l('Month average ', '本月平均 ') : l('Average ', '平均 ')}${numTxt(tot / cnt)} ${l('h', '小时')}' : '',
-                style: TextStyle(fontSize: 12, color: pal.label2)),
-            if (goal > 0)
+        // the key: the dashed line is the average of the bars shown; the moon on each bar counts its fasts
+        if (cnt > 0)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+            child: Wrap(key: const ValueKey('avgKey'), alignment: WrapAlignment.spaceBetween, spacing: 12, runSpacing: 6, children: [
               Row(mainAxisSize: MainAxisSize.min, children: [
-                SizedBox(width: 18, height: 2, child: CustomPaint(painter: _Dash(pal.link))),
+                SizedBox(width: 18, height: 2, child: CustomPaint(painter: _Dash(pal.label2))),
                 const SizedBox(width: 6),
-                Text(l('Plan $goal h', '计划 $goal 小时'), style: TextStyle(fontSize: 12, color: pal.label2)),
+                Text(
+                  '${d.mode == 'weeks' ? l('Weekly average ', '每周平均 ') : l('Monthly average ', '每月平均 ')}${numTxt(tot / cnt)} ${l('h', '小时')}',
+                  key: const ValueKey('avgLine'),
+                  style: TextStyle(fontSize: 12, color: pal.label2),
+                ),
               ]),
-          ]),
-        ),
+              Row(mainAxisSize: MainAxisSize.min, children: [
+                SizedBox(width: 14, height: 14, child: CustomPaint(painter: _Moon(pal.dark))),
+                const SizedBox(width: 6),
+                Text(
+                  zh ? '共 $cnt 次断食' : '$cnt ${cnt == 1 ? 'fast' : 'fasts'} in all',
+                  key: const ValueKey('avgCount'),
+                  style: TextStyle(fontSize: 12, color: pal.label2),
+                ),
+              ]),
+            ]),
+          )
+        else
+          const SizedBox(height: 16),
       ]),
     );
   }
@@ -1146,73 +1159,101 @@ class _Dash extends CustomPainter {
   bool shouldRepaint(_Dash o) => o.c != c;
 }
 
-/// The bars of Average fast, drawn on the web app's 320 × 196 grid: three grid lines, the plan's dashed line,
-/// a rounded bar per week or month with its hours above, and the chosen one outlined.
+/// The moon that carries a bar's count of fasts (and stands for it in the key): a pale disc with a soft rim.
+const _moonFill = Color(0xFFFFFBEB), _moonInk = Color(0xFF3D3000);
+
+class _Moon extends CustomPainter {
+  final bool dark;
+  _Moon(this.dark);
+  @override
+  void paint(Canvas canvas, Size size) {
+    final c = size.center(Offset.zero), r = size.shortestSide / 2;
+    canvas.drawCircle(c, r, Paint()..color = _moonFill);
+    canvas.drawCircle(c, r - .5, Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1
+      ..color = dark ? const Color(0x00000000) : _barEdge.withValues(alpha: .6));
+  }
+
+  @override
+  bool shouldRepaint(_Moon o) => o.dark != dark;
+}
+
+/// The bars of Average fast, drawn on the web app's 320 × 196 grid: a column per week or month, rounded on top, with its
+/// hours above and a small moon at its foot holding how many fasts it was. The chosen column is lit, the others glow softly.
+/// One dashed line marks the average of all the fasts shown (the week's or the month's), its hours in the left margin.
 class _AvgPainter extends CustomPainter {
   final List<({int n, double h, String lab})> bars;
-  final int sel, goal;
-  final double grow;
+  final int sel;
+  final double avg, grow;
   final Palette pal;
   final bool zh;
-  _AvgPainter({required this.bars, required this.sel, required this.goal, required this.grow, required this.pal, required this.zh});
+  _AvgPainter({required this.bars, required this.sel, required this.avg, required this.grow, required this.pal, required this.zh});
 
   @override
   void paint(Canvas canvas, Size size) {
     canvas.scale(size.width / 320, size.height / 196);
-    const W = 320.0, hh = 196.0, l = 30.0, r = 8.0, top = 24.0, bot = 26.0, pH = hh - top - bot, pW = W - l - r;
+    const W = 320.0, hh = 196.0, l = 34.0, r = 6.0, top = 24.0, bot = 26.0, pH = hh - top - bot, pW = W - l - r;
     final n = bars.length;
-    var mx = goal.toDouble();
+    var mx = avg;
     for (final b in bars) {
       if (b.n > 0) mx = math.max(mx, b.h);
     }
     final ymax = math.max(20, (mx * 1.12 / 4).ceil() * 4).toDouble();
     double y(double v) => top + pH - pH * v / ymax;
-    void text(String t, double x, double yy, {TextAlign align = TextAlign.center, bool on = false}) {
-      final tp = TextPainter(
-        text: TextSpan(text: t, style: TextStyle(fontSize: 11, fontWeight: on ? FontWeight.w700 : FontWeight.w500, color: on ? pal.label : pal.label2, fontFeatures: const [FontFeature.tabularFigures()])),
-        textDirection: TextDirection.ltr,
-      )..layout();
-      final dx = align == TextAlign.right ? x - tp.width : x - tp.width / 2;
-      tp.paint(canvas, Offset(dx, yy - tp.height * .78));
+    TextPainter tp(String t, double fs, FontWeight w, Color c) => TextPainter(
+          text: TextSpan(text: t, style: TextStyle(fontSize: fs, fontWeight: w, color: c, fontFeatures: const [FontFeature.tabularFigures()])),
+          textDirection: TextDirection.ltr,
+        )..layout();
+    void text(String t, double x, double yy, {bool on = false, bool clear = false}) {
+      final p = tp(t, 11, on ? FontWeight.w700 : FontWeight.w500, on ? pal.label : pal.label2), at = Offset(x - p.width / 2, yy - p.height * .78);
+      // a value above a column keeps the average's dashes out of its way
+      if (clear) canvas.drawRect((at & p.size).inflate(2), Paint()..color = pal.card);
+      p.paint(canvas, at);
     }
 
-    final gl = Paint()
+    // the ground line
+    canvas.drawLine(Offset(l, top + pH), Offset(W - r, top + pH), Paint()
       ..color = pal.separator
-      ..strokeWidth = .5;
-    for (final tk in [0.0, ymax / 2, ymax]) {
-      canvas.drawLine(Offset(l, y(tk)), Offset(W - r, y(tk)), gl);
-      text(tk == tk.roundToDouble() ? '${tk.round()}' : '$tk', l - 6, y(tk) + 4, align: TextAlign.right);
-    }
-    if (goal > 0) {
-      final gp = Paint()
-        ..color = pal.link
+      ..strokeWidth = .5);
+
+    final show = Curves.easeOut.transform(((grow - .55) / .45).clamp(0.0, 1.0));
+    // the average: a dashed line behind the columns, its hours in a small pill in the margin
+    if (avg > 0) {
+      final ay = y(avg), gp = Paint()
+        ..color = pal.label2.withValues(alpha: .9 * show)
         ..strokeWidth = 1.2;
       for (var x = l; x < W - r; x += 7) {
-        canvas.drawLine(Offset(x, y(goal.toDouble())), Offset(math.min(x + 4, W - r), y(goal.toDouble())), gp);
+        canvas.drawLine(Offset(x, ay), Offset(math.min(x + 4, W - r), ay), gp);
       }
+      final p = tp(numTxt(avg), 10, FontWeight.w700, pal.label.withValues(alpha: show));
+      final pw = p.width + 8, box = RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(l - 3 - pw / 2, ay), width: pw, height: 15), const Radius.circular(7.5));
+      canvas.drawRRect(box, Paint()..color = pal.fill.withValues(alpha: pal.fill.a * show));
+      p.paint(canvas, Offset(box.left + 4, ay - p.height / 2));
     }
-    final col = pW / n, bw = math.min(44.0, col - 14);
+
+    final col = pW / n, bw = math.min(40.0, col - 14);
     for (var i = 0; i < n; i++) {
       final b = bars[i], cx = l + col * (i + .5), x = cx - bw / 2, on = i == sel;
       if (b.n > 0) {
-        final hh = math.max(3.0, pH * b.h / ymax) * math.max(.02, grow), yy = top + pH - hh, rr = math.min(5.0, bw / 2);
-        final path = Path()
-          ..moveTo(x, top + pH)
-          ..lineTo(x, yy + rr)
-          ..quadraticBezierTo(x, yy, x + rr, yy)
-          ..lineTo(x + bw - rr, yy)
-          ..quadraticBezierTo(x + bw, yy, x + bw, yy + rr)
-          ..lineTo(x + bw, top + pH)
-          ..close();
-        canvas.drawPath(path, Paint()..color = pal.tint);
-        final edge = on ? pal.label : (pal.dark ? null : _barEdge);
-        if (edge != null) {
-          canvas.drawPath(path, Paint()
+        final h = math.max(3.0, pH * b.h / ymax) * math.max(.02, grow), yy = top + pH - h, rr = math.min(8.0, bw / 2);
+        final rect = RRect.fromLTRBAndCorners(x, yy, x + bw, top + pH, topLeft: Radius.circular(rr), topRight: Radius.circular(rr));
+        canvas.drawRRect(rect, Paint()..color = on ? pal.tint : pal.tint.withValues(alpha: pal.dark ? .42 : .38));
+        if (!pal.dark) {
+          canvas.drawRRect(rect.deflate(.5), Paint()
             ..style = PaintingStyle.stroke
-            ..strokeWidth = on ? 2 : 1
-            ..color = edge);
+            ..strokeWidth = 1
+            ..color = _barEdge.withValues(alpha: on ? 1 : .45));
         }
-        text(numTxt(b.h), cx, yy - 6, on: on);
+        text(numTxt(b.h), cx, yy - 6, on: on, clear: true);
+        // the count of fasts, in a small moon at the foot of the column
+        final d = math.min(18.0, bw - 8);
+        if (show > 0 && h >= d + 8) {
+          final c = Offset(cx, top + pH - 4 - d / 2);
+          canvas.drawCircle(c, d / 2, Paint()..color = _moonFill.withValues(alpha: show));
+          final p = tp('${b.n}', 10.5, FontWeight.w700, _moonInk.withValues(alpha: show));
+          p.paint(canvas, c - Offset(p.width / 2, p.height / 2));
+        }
       } else {
         canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(x, top + pH - 3, bw, 3), const Radius.circular(1.5)), Paint()..color = pal.fill2);
       }

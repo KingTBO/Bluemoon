@@ -302,9 +302,14 @@ void main() {
     await t.ensureVisible(k('avgCard'));
     await step(t, 800);
     expect(find.descendant(of: k('avgCard'), matching: find.textContaining('per fast', findRichText: true)), findsOneWidget);
+    // the dashed line is the average of the bars shown (no plan line), and the key counts the fasts
+    expect(find.descendant(of: k('avgCard'), matching: find.textContaining('Plan')), findsNothing);
+    expect(t.widget<Text>(k('avgLine')).data, startsWith('Weekly average '));
+    expect(t.widget<Text>(k('avgCount')).data, matches(RegExp(r'^\d+ fasts? in all$')));
     await t.tap(find.descendant(of: k('avgSeg'), matching: find.text('Months')));
     await step(t, 1000);
     expect(find.descendant(of: k('avgCard'), matching: find.textContaining(RegExp(r'\d{4} · \d+ fasts?'))), findsOneWidget);
+    expect(t.widget<Text>(k('avgLine')).data, startsWith('Monthly average '));
     // tapping the first bar picks that month
     final p = r(t, 'avgPlot');
     await t.tapAt(Offset(p.left + p.width * (30 + 47 * .5) / 320, p.center.dy));

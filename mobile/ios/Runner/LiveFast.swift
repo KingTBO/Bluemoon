@@ -23,17 +23,45 @@ struct LightlyFastAttributes: ActivityAttributes {
 /// The iPhone side of lib/native/live.dart: the running fast as a Live Activity (the Dynamic Island and the Lock Screen).
 /// The time counts by itself on the phone. The disc's wedge and the moon or sun move when the app ticks (every minute while it
 /// is open) or when iPhone's background refresh wakes the app (about every 15 minutes, when iPhone allows it).
-/// iPhone ends a Live Activity after 8 hours, so the app starts a new one each time it opens and the last one is older than 7.
+/// iPhone ends a Live Activity 8 hours after it starts, and only an open app may start one. So each time the app opens (seen
+/// here in Swift too, not only through Flutter) a Live Activity older than an hour is replaced with a new one, which then lasts
+/// 8 hours from that moment. Before a new one starts, any that iPhone already ended (still on the Lock Screen) is cleared,
+/// as turning the Me switch off and on did by hand.
 /// The goal is shown once (Tengbo's pick 3A): a quiet alert on the island when the goal comes while the app is not open.
 final class LiveFast: NSObject, FlutterPlugin {
   static let refreshTask = "lightly.live.refresh"
   private static let fastKey = "lightly.live.fast"
   private static let alertedKey = "lightly.live.alerted"
   private static let beganKey = "lightly.live.began"
-  private static let restartAfter: TimeInterval = 7 * 3600
+  private static let restartAfter: TimeInterval = 3600
+  private static var opened: NSObjectProtocol?
+  /// One update at a time: the app opening, Flutter's own call and a tick can arrive together, and two at once would each
+  /// start a new Live Activity.
+  @MainActor private static var queue: Task<Void, Never>?
 
   static func register(with registrar: FlutterPluginRegistrar) {
     registrar.addMethodCallDelegate(LiveFast(), channel: FlutterMethodChannel(name: "app.fasting/live", binaryMessenger: registrar.messenger()))
+    // the app came to the front: the moment iPhone allows a new Live Activity
+    opened = NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { _ in
+      guard #available(iOS 16.2, *) else { return }
+      Task { @MainActor in
+        await LiveFast.run(start: true, fresh: true)
+        LiveFast.scheduleRefresh()
+      }
+    }
+  }
+
+  /// Runs [apply] after any update still going.
+  @available(iOS 16.2, *)
+  @MainActor
+  static func run(start: Bool, fresh: Bool = false) async {
+    let before = queue
+    let next = Task { @MainActor in
+      await before?.value
+      await LiveFast.apply(start: start, fresh: fresh)
+    }
+    queue = next
+    await next.value
   }
 
   /// Called from application(_:didFinishLaunchingWithOptions:), before launch ends, as iPhone requires.
@@ -46,7 +74,7 @@ final class LiveFast: NSObject, FlutterPlugin {
         return
       }
       Task { @MainActor in
-        await LiveFast.apply(start: false)
+        await LiveFast.run(start: false)
         LiveFast.scheduleRefresh()
         task.setTaskCompleted(success: true)
       }
@@ -66,10 +94,10 @@ final class LiveFast: NSObject, FlutterPlugin {
         var saved = args
         saved.removeValue(forKey: "fresh")
         UserDefaults.standard.set(saved, forKey: LiveFast.fastKey)
-        await LiveFast.apply(start: true, fresh: args["fresh"] as? Bool ?? false)
+        await LiveFast.run(start: true, fresh: args["fresh"] as? Bool ?? false)
         LiveFast.scheduleRefresh()
       case "tick":
-        await LiveFast.apply(start: false)
+        await LiveFast.run(start: false)
       case "end":
         await LiveFast.end(args)
       case "clear":
@@ -128,10 +156,11 @@ final class LiveFast: NSObject, FlutterPlugin {
   // MARK: showing it
 
   /// Brings the Live Activity up to date. [start]: the app is open and may start a new one (iPhone allows that only in the
-  /// foreground). [fresh]: the app just opened, so a Live Activity close to iPhone's 8 hour limit is replaced with a new one.
+  /// foreground). [fresh]: the app just opened, so a Live Activity older than an hour is replaced with a new one (a fresh
+  /// 8 hours). One whose start was not noted is replaced too, since its age is unknown.
   @available(iOS 16.2, *)
   @MainActor
-  private static func apply(start mayStart: Bool, fresh: Bool = false) async {
+  private static func apply(start mayStart: Bool, fresh: Bool = false, retry: Bool = true) async {
     guard let f = saved else { return }
     let now = Date()
     let st = state(f, at: now)
@@ -143,11 +172,15 @@ final class LiveFast: NSObject, FlutterPlugin {
     }
     let content = ActivityContent(state: st, staleDate: f.goal > now ? f.goal : nil)
     var current = mine.first
-    if let a = current, fresh, let at = began[a.id], now.timeIntervalSince1970 - at > restartAfter {
+    if let a = current, fresh, now.timeIntervalSince1970 - (began[a.id] ?? 0) > restartAfter {
       current = nil // started over below, then the old one goes
     }
     if current == nil {
       guard mayStart, ActivityAuthorizationInfo().areActivitiesEnabled else { return }
+      // ones iPhone already ended (its 8 hours) can stay on the Lock Screen for hours: clear them first
+      for a in Activity<LightlyFastAttributes>.activities where a.activityState == .ended {
+        await a.end(nil, dismissalPolicy: .immediate)
+      }
       do {
         let a = try Activity.request(attributes: LightlyFastAttributes(start: f.start, goal: f.goal, goalH: f.goalH, lang: f.lang),
                                      content: content, pushType: nil)
@@ -157,7 +190,11 @@ final class LiveFast: NSObject, FlutterPlugin {
         // a Live Activity that starts after the goal shows it already: no alert for it
         if st.reached { UserDefaults.standard.set(f.start.timeIntervalSince1970, forKey: alertedKey) }
       } catch {
-        return
+        // the app may still be on its way to the front: one more try a moment later
+        guard retry else { return }
+        try? await Task.sleep(nanoseconds: 1_000_000_000)
+        guard UIApplication.shared.applicationState == .active else { return }
+        return await apply(start: mayStart, fresh: fresh, retry: false)
       }
       for a in mine { await a.end(nil, dismissalPolicy: .immediate) }
       return
