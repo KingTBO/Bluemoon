@@ -62,7 +62,7 @@ class Store extends ChangeNotifier {
   Map<int, int> unlocked = {};
   int? startedAt;
   bool haptics = true;
-  /// Me, "Show on Lock Screen" (iPhone) / "Show in status bar" (Android): the running fast as a Live Activity or Live Update
+  /// Me, "Live Activity" (iPhone) / "Live update" (Android): the running fast as a Live Activity or Live Update
   /// (lib/native/live.dart). On unless turned off.
   bool liveOn = true;
   /// Me, Apple Health (iPhone) / Health Connect (Android): what Lightly reads and writes there (lib/native/health.dart).

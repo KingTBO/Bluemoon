@@ -50,9 +50,9 @@ class _Choice extends StatelessWidget {
       listenable: s,
       builder: (context, _) {
         final opts = k == 'lang'
-            ? [('en', 'English', ''), ('zh', '中文', '')]
+            ? [('auto', l('Same as phone', '跟随手机'), ''), ('en', 'English', ''), ('zh', '中文', '')]
             : [('auto', l('Auto', '自动'), l('Follows your phone', '跟随手机')), ('light', l('Light', '浅色'), ''), ('dark', l('Dark', '深色'), '')];
-        final cur = k == 'lang' ? (zh ? 'zh' : 'en') : s.theme;
+        final cur = k == 'lang' ? (s.lang ?? 'auto') : s.theme;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -68,7 +68,7 @@ class _Choice extends StatelessWidget {
                     onTap: () {
                       Haptics.play('select');
                       if (k == 'lang') {
-                        s.setLang(o.$1);
+                        s.setLang(o.$1 == 'auto' ? null : o.$1); // Same as phone: the phone's language, now and after it changes
                         // the language closes the sheet after a beat; Appearance stays open so the change shows behind it
                         Future.delayed(const Duration(milliseconds: 180), () {
                           if (context.mounted) Navigator.of(context).maybePop();
@@ -181,7 +181,7 @@ class _PlaceSheetState extends State<_PlaceSheet> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            SheetHead(l('Sunrise and sunset', '日出日落')),
+            SheetHead(l('Location', '位置')),
             Group(
               children: [
                 ValueRow(l('Sunrise', '日出'), value: pol ? '–' : clockH(t.rise)),

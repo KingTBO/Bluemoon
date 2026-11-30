@@ -138,21 +138,31 @@ class _MeScreenState extends State<MeScreen> {
               ],
               _gh(pal, l('Fasting', '断食')),
               _group(pal, key: const ValueKey('grpFasting'), [
-                _row(pal, 'place', MeIcon.sun, 'gold', l('Sunrise and sunset', '日出日落'), value: placeName(s.place, zh), onTap: () => placeSheet(context, s)),
+                _row(pal, 'place', MeIcon.sun, 'gold', l('Location', '位置'), value: placeName(s.place, zh), onTap: () => placeSheet(context, s)),
                 _usual(pal, zh, l, kitchen),
                 if (offA == null && !care)
                   _row(pal, 'cheat', MeIcon.cal, 'gold', l('Cheat days', '弹性日'), value: l('${s.flex.bank ?? 0} left', '${s.flex.bank ?? 0} 个可用'), onTap: () => cheatSheet(context, s)),
               ]),
               _gh(pal, l('App', '应用')),
               _group(pal, key: const ValueKey('grpApp'), [
-                _row(pal, 'lang', MeIcon.globe, 'navy', l('Language', '语言'), value: zh ? '中文' : 'English', onTap: () => choiceSheet(context, s, 'lang')),
+                _row(pal, 'lang', MeIcon.globe, 'navy', l('Language', '语言'), value: s.lang == null ? l('Same as phone', '跟随手机') : (zh ? '中文' : 'English'), onTap: () => choiceSheet(context, s, 'lang')),
                 _row(pal, 'theme', MeIcon.half, 'navy', l('Appearance', '外观'), value: themeLabel(s.theme, zh), onTap: () => choiceSheet(context, s, 'theme')),
                 _sw(pal, 'haptics', MeIcon.vib, 'navy', l('Vibration', '振动'), s.haptics, (v) {
                   s.setHaptics(v);
                   Haptics.play('light');
                 }),
                 // the running fast on the Lock Screen and the Dynamic Island (iPhone) or in the status bar (Android)
-                _sw(pal, 'live', MeIcon.island, 'navy', androidLook ? l('Show in status bar', '在状态栏显示') : l('Show on Lock Screen', '在锁屏显示'), s.liveOn, (v) => s.set(() => s.liveOn = v)),
+                // each phone's own name for it: iPhone's Live Activities (Settings > Lightly) and Android 16's Live Updates
+                _sw(
+                  pal,
+                  'live',
+                  MeIcon.island,
+                  'navy',
+                  androidLook ? l('Live update', '实时通知') : l('Live Activity', '实时活动'),
+                  s.liveOn,
+                  (v) => s.set(() => s.liveOn = v),
+                  sub: androidLook ? l('Status bar and lock screen', '状态栏和锁屏') : l('Lock Screen and Dynamic Island', '锁屏和灵动岛'),
+                ),
                 _sw(pal, 'd3', MeIcon.moon, 'navy', l('3D moon and sun', '3D 月亮和太阳'), s.d3 && _orbOk != false, _orbOk == false ? null : (v) => s.set(() => s.d3 = v)),
                 // Apple Health / Health Connect (lib/native/health.dart): hidden on phones without it (mainland China Android...)
                 if (HealthLink.i.status != 'none')
@@ -474,7 +484,7 @@ class _MeScreenState extends State<MeScreen> {
     );
   }
 
-  Widget _line(Palette pal, String k, String icon, String tone, String label, {String? value, Widget? trailing, bool red = false, bool chev = true}) => ConstrainedBox(
+  Widget _line(Palette pal, String k, String icon, String tone, String label, {String? value, String? sub, Widget? trailing, bool red = false, bool chev = true}) => ConstrainedBox(
     constraints: const BoxConstraints(minHeight: 48),
     child: Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
@@ -488,7 +498,13 @@ class _MeScreenState extends State<MeScreen> {
               builder: (c, b) => Row(
                 children: [
                   Expanded(
-                    child: Text(label, style: TextStyle(fontSize: 17, height: 1.3, color: red ? pal.red : pal.label)),
+                    child: sub == null
+                        ? Text(label, style: TextStyle(fontSize: 17, height: 1.3, color: red ? pal.red : pal.label))
+                        // a short line under the label says where it shows (Live Activity: Lock Screen and Dynamic Island)
+                        : Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                            Text(label, style: TextStyle(fontSize: 17, height: 1.3, color: red ? pal.red : pal.label)),
+                            Text(sub, key: ValueKey('sub-$k'), style: TextStyle(fontSize: 13, height: 1.3, color: pal.label2)),
+                          ]),
                   ),
                   if (value != null) ...[
                     const SizedBox(width: 8),
@@ -523,12 +539,13 @@ class _MeScreenState extends State<MeScreen> {
     ),
   );
 
-  Widget _sw(Palette pal, String k, String icon, String tone, String label, bool on, ValueChanged<bool>? onChanged) => _line(
+  Widget _sw(Palette pal, String k, String icon, String tone, String label, bool on, ValueChanged<bool>? onChanged, {String? sub}) => _line(
     pal,
     k,
     icon,
     tone,
     label,
+    sub: sub,
     chev: false,
     trailing: Opacity(
       opacity: onChanged == null ? .4 : 1,

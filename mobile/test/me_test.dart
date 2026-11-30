@@ -84,7 +84,7 @@ void main() {
       await t.pump();
       expect(r(t, order[i]).top, greaterThan(r(t, order[i - 1]).top), reason: '${order[i]} after ${order[i - 1]}');
     }
-    for (final w in ['Not signed in', 'Continue with Google', 'Continue with email', 'Ramadan mode', 'Sunrise and sunset', 'Usual start time', 'Cheat days', 'Language', 'Appearance', 'Vibration', 'Show in status bar', '3D moon and sun', 'Time off', 'Health answers', 'Erase everything', 'Privacy Policy', 'Terms of Use']) {
+    for (final w in ['Not signed in', 'Continue with Google', 'Continue with email', 'Ramadan mode', 'Location', 'Usual start time', 'Cheat days', 'Language', 'Appearance', 'Vibration', 'Live update', '3D moon and sun', 'Time off', 'Health answers', 'Erase everything', 'Privacy Policy', 'Terms of Use']) {
       expect(find.text(w), findsOneWidget, reason: w);
     }
     expect(find.text('2 left'), findsOneWidget);
@@ -94,12 +94,13 @@ void main() {
 
   // signing in: test/account_test.dart
 
-  testWidgets('the switches: Vibration, Show in status bar, 3D moon and sun, Ramadan mode', (t) async {
+  testWidgets('the switches: Vibration, Live update, 3D moon and sun, Ramadan mode', (t) async {
     final s = await openMe(t);
     await tapK(t, 'sw-haptics', 400);
     expect(s.haptics, isFalse);
     // the running fast outside the app (lib/native/live.dart): on unless turned off here, and kept with the settings
     expect(s.liveOn, isTrue);
+    expect(t.widget<Text>(k('sub-live')).data, 'Status bar and lock screen', reason: 'says where it shows (Android in tests)');
     await tapK(t, 'sw-live', 400);
     expect(s.liveOn, isFalse);
     await tapK(t, 'sw-d3', 400);
@@ -123,12 +124,20 @@ void main() {
     expect(dark.color, isNot(light.color));
     await t.tap(find.text('Done'));
     await step(t, 800);
+    // a picked language sticks; Same as phone goes back to following the phone
+    expect(t.widget<Text>(k('v-lang')).data, 'English');
     await tapK(t, 'me-lang');
     await t.tap(k('pick-zh'));
     await step(t, 1000);
     expect(s.lang, 'zh');
     expect(find.text('外观'), findsOneWidget);
     expect(k('pick-zh'), findsNothing, reason: 'the language sheet closes itself');
+    expect(t.widget<Text>(k('v-lang')).data, '中文');
+    await tapK(t, 'me-lang');
+    await t.tap(k('pick-auto'));
+    await step(t, 1000);
+    expect(s.lang, isNull);
+    expect(t.widget<Text>(k('v-lang')).data, 'Same as phone');
   });
 
   testWidgets('Usual start time: Not set, then 20:00 with the wheel open under the row', (t) async {
