@@ -1,0 +1,21 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": [
+          "N6CK24W7V3.app.lightly.fasting.preview"
+        ],
+        "components": [
+          {
+            "/": "/join/*",
+            "comment": "A friend's invite link opens the Lightly app"
+          },
+          {
+            "/": "/join",
+            "comment": "A friend's invite link opens the Lightly app"
+          }
+        ]
+      }
+    ]
+  }
+}
