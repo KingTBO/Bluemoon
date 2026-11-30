@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../brand/brand.g.dart';
 import '../core/core.dart';
 import '../native/haptics.dart';
+import '../native/health.dart';
 import '../state/store.dart';
 import '../ui/icons.dart';
 import '../ui/l10n.dart';
@@ -18,6 +19,7 @@ import '../ui/wheel.dart';
 import '../ui/version.dart';
 import 'account.dart';
 import 'avatar_sheets.dart';
+import 'health_sheet.dart';
 import 'import_sheets.dart';
 import 'me_sheets.dart';
 import 'phone_check.dart';
@@ -106,7 +108,7 @@ class _MeScreenState extends State<MeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return ListenableBuilder(listenable: Listenable.merge([s, s.cloud]), builder: (context, _) => _build(context));
+    return ListenableBuilder(listenable: Listenable.merge([s, s.cloud, HealthLink.i]), builder: (context, _) => _build(context));
   }
 
   Widget _build(BuildContext context) {
@@ -152,6 +154,9 @@ class _MeScreenState extends State<MeScreen> {
                 // the running fast on the Lock Screen and the Dynamic Island (iPhone) or in the status bar (Android)
                 _sw(pal, 'live', MeIcon.island, 'navy', androidLook ? l('Show in status bar', '在状态栏显示') : l('Show on Lock Screen', '在锁屏显示'), s.liveOn, (v) => s.set(() => s.liveOn = v)),
                 _sw(pal, 'd3', MeIcon.moon, 'navy', l('3D moon and sun', '3D 月亮和太阳'), s.d3 && _orbOk != false, _orbOk == false ? null : (v) => s.set(() => s.d3 = v)),
+                // Apple Health / Health Connect (lib/native/health.dart): hidden on phones without it (mainland China Android...)
+                if (HealthLink.i.status != 'none')
+                  _row(pal, 'health', MeIcon.heart, 'red', healthName(zh), value: s.health.values.any((v) => v) ? l('On', '已开启') : l('Off', '关闭'), onTap: () => healthSheet(context, s)),
               ]),
               _gh(pal, l('Care', '关怀')),
               _group(pal, key: const ValueKey('grpCare'), [
