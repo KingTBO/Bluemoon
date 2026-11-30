@@ -74,6 +74,12 @@ void audit(WidgetTester t, Size sz, String where) {
     near(r.left, 16, '$where $k ${f.describeMatch(Plurality.one)} left');
     near(r.right, w - 16, '$where $k ${f.describeMatch(Plurality.one)} right');
   }
+  // 斤 is offered in Chinese only
+  final unit = find.byKey(const ValueKey('obUnit'));
+  if (unit.evaluate().isNotEmpty) {
+    final zh = find.descendant(of: unit, matching: find.text('公斤')).evaluate().isNotEmpty;
+    expect(find.descendant(of: unit, matching: find.text('斤')), zh ? findsOneWidget : findsNothing, reason: '$where $k 斤');
+  }
   for (final e in find.byWidgetPredicate((x) => x.key is ValueKey && '${(x.key as ValueKey).value}'.startsWith(RegExp('why-|safe-'))).evaluate()) {
     final r = t.getRect(find.byWidget(e.widget));
     near(r.left, 16, '$where $k card left');

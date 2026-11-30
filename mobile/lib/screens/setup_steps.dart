@@ -609,6 +609,9 @@ extension _Steps on SetupState {
   // ---------- your starting point ----------
   List<Widget> _bodyBody(_Ink ink, bool zh, String Function(String, String) l, Widget Function(String) h1, Widget Function(String, {double mb}) lede) {
     String uLbl(String u) => u == 'kg' ? l('kg', '公斤') : (u == 'lb' ? l('lb', '磅') : '斤');
+    // 斤 is offered in Chinese only (Tengbo, 2026-11-30)
+    final units = zh ? const ['kg', 'lb', 'jin'] : const ['kg', 'lb'];
+    if (!units.contains(ob.unit)) ob.unit = 'kg';
     final r = {'kg': (30, 250), 'lb': (70, 420), 'jin': (70, 420)}[ob.unit]!;
     final cur = kgTo(ob.kg, ob.unit).round().clamp(r.$1, r.$2), lo = (cur * .8).ceil();
     final gv = goalVal();
@@ -652,9 +655,9 @@ extension _Steps on SetupState {
         padding: const EdgeInsets.only(top: 12),
         child: Seg(
           key: const ValueKey('obUnit'),
-          labels: [for (final u in ['kg', 'lb', 'jin']) uLbl(u)],
-          selected: ['kg', 'lb', 'jin'].indexOf(ob.unit),
-          onTap: (j) => refresh(() => ob.unit = ['kg', 'lb', 'jin'][j]),
+          labels: [for (final u in units) uLbl(u)],
+          selected: units.indexOf(ob.unit),
+          onTap: (j) => refresh(() => ob.unit = units[j]),
         ),
       ),
     ];

@@ -49,6 +49,13 @@
                 <category android:name="android.intent.category.BROWSABLE"/>
                 <data android:scheme="app.lightly.fasting.preview" android:host="auth"/>
             </intent-filter>
+            <!-- The invite page's Open in Lightly button: app.lightly.fasting.preview://join?join=CODE (lib/state/friends.dart, takeLink) -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="app.lightly.fasting.preview" android:host="join"/>
+            </intent-filter>
             <!-- A friend's invite link (https://<the web app>/join/?join=CODE) opens the app instead of the browser. Android checks
                  the site's .well-known/assetlinks.json, which names this app and its signing key (lib/state/friends.dart, takeLink). -->
             <intent-filter android:autoVerify="true">

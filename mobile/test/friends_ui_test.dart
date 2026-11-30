@@ -506,6 +506,14 @@ void main() {
       await settle(t);
     });
 
+    testWidgets('the invite page’s Open in Lightly link is taken', (t) async {
+      final s = await openFriends(t, fake: FakeFriends());
+      s.friends.takeLink(Uri.parse('app.lightly.fasting.preview://join?join=K7QM4XD9'));
+      await step(t, 800);
+      expect(s.friends.joinCode, 'K7QM4XD9');
+      await settle(t);
+    });
+
     testWidgets('another address, or a link without a code, is not taken', (t) async {
       final s = await openFriends(t, fake: FakeFriends());
       s.friends.takeLink(Uri.parse('https://example.com/join/?join=K7QM4XD9'));

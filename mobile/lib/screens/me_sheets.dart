@@ -1108,7 +1108,9 @@ class _AboutYouState extends State<_AboutYou> {
       final b = s.body, zh = Lang.of(c), pal = Palette.of(c);
       String l(String en, String z) => zh ? z : en;
       final now = DateTime.now();
-      final u = b?['unit'] as String? ?? 'kg';
+      // 斤 is offered in Chinese only (Tengbo, 2026-11-30): in English a 斤 weight shows in kg
+      final units = zh ? const ['kg', 'lb', 'jin'] : const ['kg', 'lb'];
+      final saved = b?['unit'] as String? ?? 'kg', u = units.contains(saved) ? saved : 'kg';
       final age = s.ageNow(now);
       final r = {'kg': (30, 250), 'lb': (70, 420), 'jin': (70, 420)}[u]!;
       int inU(Object? kg) => kgTo((kg as num).toDouble(), u).round();
@@ -1248,13 +1250,13 @@ class _AboutYouState extends State<_AboutYou> {
               child: Seg(
                 key: const ValueKey('bodyUnit'),
                 labels: [
-                  for (final x in ['kg', 'lb', 'jin']) uLbl(x, zh),
+                  for (final x in units) uLbl(x, zh),
                 ],
-                selected: ['kg', 'lb', 'jin'].indexOf(u),
+                selected: units.indexOf(u),
                 onTap: (j) => _put(
                   (x) => {
                     ...x,
-                    'unit': ['kg', 'lb', 'jin'][j],
+                    'unit': units[j],
                   },
                 ),
               ),

@@ -199,6 +199,8 @@ void main() {
     expect(find.byKey(const ValueKey('ageW-kg')), findsNothing, reason: 'the age only shows once there is a birthday');
     // pounds
     await t.ensureVisible(k('bodyUnit'));
+    // 斤 is for Chinese only
+    expect(find.descendant(of: k('bodyUnit'), matching: find.text('斤')), findsNothing);
     await t.tap(find.descendant(of: k('bodyUnit'), matching: find.text('lb')));
     await step(t, 600);
     expect(s.body!['unit'], 'lb');
