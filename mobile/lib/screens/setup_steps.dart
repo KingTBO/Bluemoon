@@ -615,7 +615,7 @@ extension _Steps on SetupState {
     final goals = <int?>[null, for (var v = cur - 1; v >= lo; v--) v];
     return [
       h1(l('Your starting point', '你的起点')),
-      lede(l('Each month we check in and show your trend. Only you see it.', '每月回顾一次，带你看趋势。只有你能看到。')),
+      lede(l('Only you see these, and you can change them any time in Me.', '只有你能看到，随时可以在“我的”里修改。')),
       _Group(ink: ink, children: [
         _pk('obAge', l('Age', '年龄'), zh ? '${ob.age} 岁' : '${ob.age}', ink, _SelWheel(
           labels: [for (var a = 13; a <= 90; a++) zh ? '$a 岁' : '$a'],

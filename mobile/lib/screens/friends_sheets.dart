@@ -24,6 +24,7 @@ import 'friends.dart';
 import 'me.dart' show GoogleG, Chev;
 import 'me_sheets.dart' show ctrHead;
 
+const _personD = 'M12 12a4 4 0 1 0 0-8a4 4 0 0 0 0 8ZM5 20a7 7 0 0 1 14 0';
 const _plusD = 'M12 5v14M5 12h14', _penD = 'M4 20h4L19 9l-4-4L4 16zM13 7l4 4', _flagD = 'M5 21V4M5 4h11l-2 4 2 4H5';
 const _exitD = 'M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M10 8l-4 4 4 4M6 12h10';
 const _linkD = 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3A4 4 0 0 0 11 18.7l1-1';
@@ -114,9 +115,10 @@ class _Field extends StatelessWidget {
 /// A row in a sheet's group: a coloured tile, the label, and a chevron when it opens something.
 class _Row extends StatelessWidget {
   final String k, d, tone, label;
+  final String? value; // grey, before the chevron
   final bool chev, red;
   final VoidCallback onTap;
-  const _Row(this.k, this.d, this.tone, this.label, {this.chev = true, this.red = false, required this.onTap});
+  const _Row(this.k, this.d, this.tone, this.label, {this.value, this.chev = true, this.red = false, required this.onTap});
   @override
   Widget build(BuildContext context) {
     final pal = Palette.of(context);
@@ -133,6 +135,12 @@ class _Row extends StatelessWidget {
           FrMi(d, tone),
           const SizedBox(width: 12),
           Expanded(child: Text(label, style: TextStyle(fontSize: 17, color: red ? pal.red : pal.label))),
+          if (value != null && value!.isNotEmpty) ...[
+            const SizedBox(width: 8),
+            // a capped width, not Flexible: a loose Flexible splits the free space with the label and leaves a gap before the chevron
+            ConstrainedBox(constraints: const BoxConstraints(maxWidth: 150), child: Text(value!, key: ValueKey('$k-v'), maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.right, style: TextStyle(fontSize: 17, color: pal.label2))),
+            const SizedBox(width: 6),
+          ],
           if (chev) const Chev(),
         ]),
       ),
@@ -222,6 +230,7 @@ class _NameState extends State<_Name> {
     setState(() => busy = true);
     try {
       await f.saveProfile(n, av);
+      if (widget.next == null) f.loadBoard(true); // changed from a group's settings: the group shows the new name
       if (!mounted) return;
       final next = widget.next;
       if (next != null) {
@@ -336,6 +345,12 @@ class _NewState extends State<_New> {
     const SizedBox(height: 10),
     _Field(label: _l(context, 'Group name', '小组名称'), ctl: _in, max: frGroupNameMax, k: 'frGroupIn', onDone: _go),
     Note(_l(context, 'Up to 10 people.', '最多 10 人。')),
+    // the name the group will see, changeable before the group is made (Tengbo, 2026-11-30)
+    Group(children: [
+      _Row('frNewName', _personD, 'grey', _l(context, 'Your name', '你的名字'),
+          value: (widget.s.friends.profile?['display_name'] as String?) ?? '',
+          onTap: () => _swap(context, (r) => frNameSheet(r, widget.s, next: (r2) => showSheet(r2, (c) => _New(s: widget.s, open: widget.open))))),
+    ]),
     Opacity(opacity: busy ? .55 : 1, child: Btn(_l(context, 'Create and invite', '创建并邀请'), key: const ValueKey('frCreate'), onTap: _go)),
   ]);
 }
@@ -1081,6 +1096,8 @@ class _SettingsState extends State<_Settings> {
       Group(children: [
         _Row('frSetInvite', _plusD, 'gold', l('Invite friends', '邀请朋友'), onTap: () => _swap(context, (root) => frInviteSheet(root, s, v.id, v.name))),
         if (v.role == 'owner') _Row('frRename', _penD, 'grey', l('Rename group', '重命名小组'), onTap: () => _swap(context, (root) => showSheet(root, (c) => _Rename(s: s, v: v)))),
+        // your own name, which every group you are in shows (Tengbo, 2026-11-30: the owner could not change it after creating)
+        _Row('frSetName', _personD, 'grey', l('Your name in groups', '我的名字'), value: (f.profile?['display_name'] as String?) ?? '', onTap: () => _swap(context, (root) => frNameSheet(root, s))),
       ]),
       if (f.groups.length == 1)
         Group(children: [
