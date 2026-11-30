@@ -55,6 +55,11 @@ jobs:
   testflight:
     needs: build
     runs-on: macos-latest
+    # one signing job at a time across every branch: each run removes the API-made development certificates before and
+    # after it archives, so two at once took each other's certificate ("Your team has no current certificates", run 37)
+    concurrency:
+      group: ios-signing
+      cancel-in-progress: false
     timeout-minutes: 60
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     defaults:
