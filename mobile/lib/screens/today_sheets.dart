@@ -508,7 +508,7 @@ class _CheatSheetState extends State<_CheatSheet> with SingleTickerProviderState
 
   String _block(int now) {
     final s = widget.s, cur = s.cur;
-    return flexBlock(widget.day ?? dayKey(now), flex: s.flex, fasts: s.fasts, off: s.off, free: bdayKeys(s.body, now), cur: cur == null ? null : Fast(start: cur.start, goalH: cur.goalH), now: now);
+    return flexBlock(widget.day ?? dayKey(now), flex: s.flex, fasts: s.fasts, off: s.off, free: s.bdays(now), cur: cur == null ? null : Fast(start: cur.start, goalH: cur.goalH), now: now);
   }
 
   void _use() {

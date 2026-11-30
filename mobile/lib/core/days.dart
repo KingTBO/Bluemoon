@@ -65,13 +65,12 @@ Map<String, List<Fast>> fastDays(List<Fast> fasts) {
   return m;
 }
 
-/// Birthday free days, from About you's optional birthday ('MM-DD'): every birthday from the day it was saved
-/// ('bdayAt') up to today. Like a break day it keeps the streak without growing it, and it costs no cheat day.
+/// Birthday free days: every birthday ('YYYY-MM-DD', or 'MM-DD' from older test builds) from the day it was given
+/// ([at]) up to today. Like a break day it keeps the streak without growing it, and it costs no cheat day.
 /// Feb 29 counts as Feb 28 in other years.
-List<String> bdayKeys(Map<String, dynamic>? body, int now) {
-  final bd = body?['bday'], at = body?['bdayAt'];
-  if (bd is! String || at is! num) return const [];
-  final p = bd.split('-');
+List<String> bdayKeys(String? bday, num? at, int now) {
+  if (bday == null || at == null || bday.length < 5) return const [];
+  final p = bday.substring(bday.length - 5).split('-');
   final m = p.length == 2 ? int.tryParse(p[0]) : null, d = p.length == 2 ? int.tryParse(p[1]) : null;
   if (m == null || d == null) return const [];
   final from = dayKey(at.toInt()), to = dayKey(now), out = <String>[];

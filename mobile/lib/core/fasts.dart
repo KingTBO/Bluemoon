@@ -123,6 +123,14 @@ int bodyAge(Map<String, dynamic> b, DateTime now) {
   return age + math.max(0, n);
 }
 
+/// Age now from a birthday with its year ('YYYY-MM-DD'). 29 February counts on 28 February in other years.
+int ageOn(String ymd, DateTime now) {
+  final p = ymd.split('-');
+  final y = int.parse(p[0]), m = int.parse(p[1]), d = int.parse(p[2]);
+  final bd = DateTime(now.year, m, math.min(d, DateTime(now.year, m + 1, 0).day));
+  return now.year - y - (now.isBefore(bd) ? 1 : 0);
+}
+
 /// The optional weight is only for adults with numbers that can be right. No BMI cut-off on purpose.
 bool weightFit({required num? age, required num? kg, num? cm}) {
   if (age == null || kg == null) return false;

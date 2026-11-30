@@ -436,3 +436,40 @@ class DateTimeWheelState extends State<DateTimeWheel> {
     ]);
   }
 }
+
+/// A birthday on three wheels: month, day and year in English, year, month and day in Chinese, as on the iPhone. Days a
+/// month doesn't have are grey and pick its last day.
+class DateWheel extends StatelessWidget {
+  final DateTime value;
+  final int minYear, maxYear;
+  final bool zh;
+  final ValueChanged<DateTime> onChanged;
+  final Color? band, ink;
+  const DateWheel({super.key, required this.value, required this.minYear, required this.maxYear, required this.zh, required this.onChanged, this.band, this.ink});
+
+  static const _moEn = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Palette.of(context);
+    final st = WheelBox.text(p).copyWith(color: ink), off = WheelBox.text(p, off: true);
+    final dim = DateTime(value.year, value.month + 1, 0).day;
+    DateTime mk(int y, int m, int d) => DateTime(y, m, math.min(d, DateTime(y, m + 1, 0).day));
+    Widget col(String k, int n, int sel, Widget Function(int) row, DateTime Function(int) at) => KeptPicker(
+          key: ValueKey(k),
+          index: sel,
+          onSelectedItemChanged: (i) {
+            Haptics.play('select');
+            onChanged(at(i));
+          },
+          children: [for (var i = 0; i < n; i++) row(i)],
+        );
+    final y = col('dwY', maxYear - minYear + 1, value.year - minYear, (i) => Text(zh ? '${minYear + i}年' : '${minYear + i}', style: st), (i) => mk(minYear + i, value.month, value.day));
+    final m = col('dwM', 12, value.month - 1, (i) => Text(zh ? '${i + 1}月' : _moEn[i], style: st), (i) => mk(value.year, i + 1, value.day));
+    final d = col('dwD', 31, value.day - 1, (i) => Text(zh ? '${i + 1}日' : '${i + 1}', style: i < dim ? st : off), (i) => mk(value.year, value.month, i + 1));
+    return WheelBox(band: band, ink: ink, flex: zh ? const [1.3, 1, 1] : const [1.2, 1, 1.2], columns: zh ? [y, m, d] : [m, d, y]);
+  }
+
+  /// "27 Nov 1992" or "1992年11月27日".
+  static String label(DateTime d, bool zh) => zh ? '${d.year}年${d.month}月${d.day}日' : '${d.day} ${_moEn[d.month - 1]} ${d.year}';
+}

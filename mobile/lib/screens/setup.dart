@@ -36,6 +36,8 @@ const _glide = Cubic(.32, .72, 0, 1); // the moon moving between its places
 const _navy = Color(0xFF0E1430);
 
 /// The answers so far (the web app's `ob`). Nothing is kept until Open Lightly.
+String _ymd(DateTime d) => '${d.year}-${'${d.month}'.padLeft(2, '0')}-${'${d.day}'.padLeft(2, '0')}';
+
 class SetupAnswers {
   String fasted = 'first';
   List<String> why = [];
@@ -53,15 +55,20 @@ class SetupAnswers {
   bool geoBusy = false;
   String geoWhy = '';
   ImpDone? imp; // the fasts a file brought in on the import step
+  // the birthday step: the wheel starts on a made-up date, so Continue waits until it has been turned
+  DateTime? bday;
+  DateTime bdDraft = DateTime(DateTime.now().year - 30, 1, 1);
+  bool bdTouched = false;
+  int get ageNow => bday != null ? ageOn(_ymd(bday!), DateTime.now()) : age;
 
 
   bool has(String k) => why.contains(k);
   bool get risky => safe.isNotEmpty && !safe.contains('none');
   bool get before => fasted == 'before';
 
-  /// welcome, why, sky, plan, safety, then the starting point only for "Lose weight" (never in Care mode), then for people who
+  /// welcome, why, sky, plan, safety, the birthday (optional, for everyone), then the starting point only for "Lose weight" (never in Care mode), then for people who
   /// have fasted before their past fasts from another app (the last question, so tired people can skip it), then You're set
-  List<String> flow() => ['welcome', 'why', 'sky', 'plan', 'safety', if (has('lose') && !risky && !skip) 'body', if (before) 'import', 'summary'];
+  List<String> flow() => ['welcome', 'why', 'sky', 'plan', 'safety', 'bday', if (has('lose') && !risky && !skip) 'body', if (before) 'import', 'summary'];
 
   /// setup has no fasts yet: 23 h for people who have fasted before, 16 h for first-timers, 13 h in Care mode
   int cMax() => customMax(Profile(fastedBefore: before, safety: risky), const []);
@@ -471,12 +478,12 @@ class SetupState extends State<SetupScreen> with TickerProviderStateMixin {
     if (leaving) return;
     final risky = ob.risky, ch = ob.ch(s.customH);
     Map<String, dynamic>? body;
-    if (!risky && ob.has('lose') && ob.bodyDone && !ob.skip && weightFit(age: ob.age, kg: ob.kg)) {
+    if (!risky && ob.has('lose') && ob.bodyDone && !ob.skip && weightFit(age: ob.ageNow, kg: ob.kg)) {
       final g = goalVal();
-      body = {'age': ob.age, 'kg': (ob.kg * 10).round() / 10, 'unit': ob.unit, 'at': DateTime.now().millisecondsSinceEpoch, if (g != null) 'goal': (ob.goal! * 10).round() / 10};
+      body = {'age': ob.ageNow, 'kg': (ob.kg * 10).round() / 10, 'unit': ob.unit, 'at': DateTime.now().millisecondsSinceEpoch, if (g != null) 'goal': (ob.goal! * 10).round() / 10};
     }
     final from = _now();
-    s.finishSetup(why: ob.why, fastedBefore: ob.before, safe: ob.safe, plan: ob.plan, customH: ch, start: ob.start, body: body);
+    s.finishSetup(why: ob.why, fastedBefore: ob.before, safe: ob.safe, plan: ob.plan, customH: ch, start: ob.start, body: body, bday: ob.bday == null ? null : _ymd(ob.bday!));
     setState(() => leaving = true);
     // the sun flies into the disc on Today, then this layer fades and Today's own disc takes over
     SchedulerBinding.instance.addPostFrameCallback((_) {

@@ -37,15 +37,16 @@ void main() {
   group('birthday free days', () {
     final saved = DateTime(2026, 11, 30, 12).millisecondsSinceEpoch;
     test('every birthday from the day it was given, up to today', () {
-      final b = {'bday': '12-03', 'bdayAt': saved};
-      expect(bdayKeys(b, DateTime(2026, 12, 2).millisecondsSinceEpoch), isEmpty);
-      expect(bdayKeys(b, DateTime(2026, 12, 3, 8).millisecondsSinceEpoch), ['2026-12-03']);
-      expect(bdayKeys(b, DateTime(2028, 1, 1).millisecondsSinceEpoch), ['2026-12-03', '2027-12-03']);
+      const b = '1990-12-03';
+      expect(bdayKeys(b, saved, DateTime(2026, 12, 2).millisecondsSinceEpoch), isEmpty);
+      expect(bdayKeys(b, saved, DateTime(2026, 12, 3, 8).millisecondsSinceEpoch), ['2026-12-03']);
+      expect(bdayKeys(b, saved, DateTime(2028, 1, 1).millisecondsSinceEpoch), ['2026-12-03', '2027-12-03']);
       // a birthday before the day it was given is not free
-      expect(bdayKeys({'bday': '11-01', 'bdayAt': saved}, DateTime(2027, 1, 1).millisecondsSinceEpoch), isEmpty);
-      expect(bdayKeys({'bday': '02-29', 'bdayAt': saved}, DateTime(2027, 3, 1).millisecondsSinceEpoch), ['2027-02-28']);
-      expect(bdayKeys({'bday': '12-03'}, DateTime(2027, 1, 1).millisecondsSinceEpoch), isEmpty); // no bdayAt
-      expect(bdayKeys(null, saved), isEmpty);
+      expect(bdayKeys('1990-11-01', saved, DateTime(2027, 1, 1).millisecondsSinceEpoch), isEmpty);
+      expect(bdayKeys('1996-02-29', saved, DateTime(2027, 3, 1).millisecondsSinceEpoch), ['2027-02-28']);
+      expect(bdayKeys('1990-12-03', null, DateTime(2027, 1, 1).millisecondsSinceEpoch), isEmpty); // no bdayAt
+      expect(bdayKeys(null, saved, saved), isEmpty);
+      expect(bdayKeys('12-03', saved, DateTime(2026, 12, 3).millisecondsSinceEpoch), ['2026-12-03']); // older test builds
     });
     test('the streak holds over a birthday without growing', () {
       Fast done(int d) {
@@ -55,12 +56,18 @@ void main() {
 
       final fasts = [done(1), done(2), done(4)], now = DateTime(2026, 12, 4, 12).millisecondsSinceEpoch;
       expect(streak(fasts, const [], now), 1);
-      expect(streak(fasts, bdayKeys({'bday': '12-03', 'bdayAt': saved}, now), now), 3);
+      expect(streak(fasts, bdayKeys('1990-12-03', saved, now), now), 3);
     });
     test('no cheat day on a birthday: it is already free', () {
       final now = DateTime(2026, 12, 3, 9).millisecondsSinceEpoch, k = dayKey(now);
       expect(flexBlock(k, flex: Flex(bank: 1), fasts: const [], now: now), '');
-      expect(flexBlock(k, flex: Flex(bank: 1), fasts: const [], free: bdayKeys({'bday': '12-03', 'bdayAt': saved}, now), now: now), 'free');
+      expect(flexBlock(k, flex: Flex(bank: 1), fasts: const [], free: bdayKeys('1990-12-03', saved, now), now: now), 'free');
     });
+  });
+  test('age from a birthday with its year', () {
+    expect(ageOn('1990-12-03', DateTime(2026, 12, 2)), 35);
+    expect(ageOn('1990-12-03', DateTime(2026, 12, 3)), 36);
+    expect(ageOn('1996-02-29', DateTime(2027, 2, 27)), 30);
+    expect(ageOn('1996-02-29', DateTime(2027, 2, 28)), 31);
   });
 }

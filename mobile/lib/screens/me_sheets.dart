@@ -1078,13 +1078,14 @@ String uLbl(String u, bool zh) => u == 'kg'
     : '斤';
 
 void bodySheet(BuildContext context, Store s) {
-  if (s.body == null) return;
+  if (s.body == null && s.bday != null) return;
   showSheet(context, (c) => _AboutYou(s: s));
 }
 
-/// About you, after setup (Tengbo, 2026-11-30): age, an optional birthday, weight now and the goal weight can all be
-/// changed here, each on a wheel that opens under its row like Me's "Stop eating at". The age goes up by itself: on the
-/// birthday when there is one, otherwise once a year. Care mode leaves the goal weight out.
+/// About you, after setup (Tengbo, 2026-11-30): weight now and the goal weight can be changed here, each on a wheel that
+/// opens under its row like Me's "Stop eating at". The birthday (with its year) is given once, in setup or here, and is
+/// then left alone; with it the age follows the birthday, without it the age can be set and goes up once a year. Care mode
+/// leaves the goal weight out. People with no starting point see only the birthday.
 class _AboutYou extends StatefulWidget {
   final Store s;
   const _AboutYou({required this.s});
@@ -1094,6 +1095,7 @@ class _AboutYou extends StatefulWidget {
 
 class _AboutYouState extends State<_AboutYou> {
   String? open; // the row whose wheel is open: age, bday, kg, goal
+  DateTime? draft; // the birthday on the wheel, kept only with Save birthday
 
   Store get s => widget.s;
 
@@ -1105,22 +1107,18 @@ class _AboutYouState extends State<_AboutYou> {
     builder: (c, _) {
       final b = s.body, zh = Lang.of(c), pal = Palette.of(c);
       String l(String en, String z) => zh ? z : en;
-      if (b == null) return const SizedBox.shrink();
       final now = DateTime.now();
-      final u = b['unit'] as String? ?? 'kg';
-      final age = bodyAge(b, now);
+      final u = b?['unit'] as String? ?? 'kg';
+      final age = s.ageNow(now);
       final r = {'kg': (30, 250), 'lb': (70, 420), 'jin': (70, 420)}[u]!;
       int inU(Object? kg) => kgTo((kg as num).toDouble(), u).round();
-      final cur = inU(b['kg']).clamp(r.$1, r.$2);
-      final goal = b['goal'] == null ? null : inU(b['goal']);
+      final cur = b == null ? 0 : inU(b['kg']).clamp(r.$1, r.$2);
+      final goal = b?['goal'] == null ? null : inU(b!['goal']);
       final goals = <int?>[null, for (var v = cur - 1; v >= (cur * .8).ceil(); v--) v];
       if (goal != null && !goals.contains(goal)) goals.add(goal);
-      final bd = (b['bday'] as String?)?.split('-');
-      final bm = bd == null ? null : int.tryParse(bd[0]), bdd = bd == null || bd.length < 2 ? null : int.tryParse(bd[1]);
-      const moEn = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-      String bdText(int m, int d) => zh ? '$m月$d日' : '$d ${moEn[m - 1]}';
       String w(int v) => '$v ${uLbl(u, zh)}';
       final st = WheelBox.text(pal);
+      final bd = draft ?? DateTime(now.year - (age ?? 30), now.month, 1);
 
       Widget one(String k, List<String> items, int sel, ValueChanged<int> on) => WheelBox(
         columns: [
@@ -1136,38 +1134,54 @@ class _AboutYouState extends State<_AboutYou> {
         ],
       );
 
-      // the birthday: month and day, set only once the wheel is turned; days past the month's end count as its last day
-      // bdayAt: when a birthday was first given; birthdays from then on are free days (bdayKeys). Moving the birthday
-      // later only moves which day is free, so it can't buy a run of free days.
-      void setBday(int m, int d) => _put(
-        (x) => {...x, 'age': bodyAge(x, now), 'ageAt': now.millisecondsSinceEpoch, 'bdayAt': x['bdayAt'] ?? now.millisecondsSinceEpoch, 'bday': '${'$m'.padLeft(2, '0')}-${'$d'.padLeft(2, '0')}'},
-      );
-      final bWheel = WheelBox(
-        flex: const [1, 1],
-        columns: [
-          KeptPicker(
-            key: const ValueKey('bdM'),
-            index: (bm ?? now.month) - 1,
-            onSelectedItemChanged: (i) {
-              Haptics.play('select');
-              setBday(i + 1, math.min(bdd ?? now.day, DateTime(2024, i + 2, 0).day));
-            },
-            children: [for (var m = 1; m <= 12; m++) Text(zh ? '$m月' : moEn[m - 1], style: st)],
-          ),
-          KeptPicker(
-            key: const ValueKey('bdD'),
-            index: (bdd ?? now.day) - 1,
-            onSelectedItemChanged: (i) {
-              Haptics.play('select');
-              setBday(bm ?? now.month, math.min(i + 1, DateTime(2024, (bm ?? now.month) + 1, 0).day));
-            },
-            children: [for (var d = 1; d <= 31; d++) Text(zh ? '$d日' : '$d', style: st)],
-          ),
-        ],
-      );
-
       Widget row(String k, String label, String v, Widget wheel, {Widget? under}) =>
           _WheelRow(k: k, label: label, value: v, open: open == k, onTap: () => setState(() => open = open == k ? null : k), wheel: wheel, under: under);
+
+      // with a birthday the age only shows: it follows the birthday
+      Widget fixedRow(String k, String label, String v) => ConstrainedBox(
+        key: ValueKey('ab-$k'),
+        constraints: const BoxConstraints(minHeight: 48),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+          child: Row(children: [
+            Expanded(child: Text(label, style: TextStyle(fontSize: 17, color: pal.label))),
+            Text(v, key: ValueKey('ab-$k-v'), style: TextStyle(fontSize: 17, color: pal.label2, fontFeatures: const [FontFeature.tabularFigures()])),
+          ]),
+        ),
+      );
+
+      final saveBd = Padding(
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+        child: Pressable(
+          key: const ValueKey('bdSave'),
+          scale: .97,
+          onTap: () {
+                  if (draft == null) return;
+                  Haptics.play('light');
+                  final d = draft!;
+                  setState(() {
+                    open = null;
+                    draft = null;
+                  });
+                  s.setBirthday(d);
+                },
+          child: Opacity(
+            opacity: draft == null ? .4 : 1,
+            child: Container(
+              height: 44,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(color: pal.tint, borderRadius: BorderRadius.circular(999)),
+              child: Text(l('Save birthday', '保存生日'), style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: pal.onTint)),
+            ),
+          ),
+        ),
+      );
+
+      final foot = s.bday != null
+          ? l('Your age goes up on your birthday.', '年龄会在你生日那天加一岁。')
+          : s.care
+          ? l('Add your birthday and Lightly wishes you a happy birthday on the day.', '填上生日，那天轻伴会祝你生日快乐。')
+          : l('Add your birthday and it becomes a free day each year: your streak waits.', '填上生日，每年那天都是自由日，连续记录会等你。');
 
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1175,50 +1189,36 @@ class _AboutYouState extends State<_AboutYou> {
           SheetHead(l('About you', '关于你'), lede: l('Private to you: it stays on this phone, and in your backup only if you sign in.', '只有你能看到：保存在这部手机上，登录后也只在你的备份里。')),
           Group(
             children: [
-              row(
-                'age',
-                l('Age', '年龄'),
-                zh ? '$age 岁' : '$age',
-                one('ageW', [for (var a = 13; a <= 90; a++) zh ? '$a 岁' : '$a'], (age - 13).clamp(0, 77), (i) => _put((x) => {...x, 'age': 13 + i, 'ageAt': now.millisecondsSinceEpoch})),
-              ),
-              row(
-                'bday',
-                l('Birthday', '生日'),
-                bm == null || bdd == null ? l('Add', '添加') : bdText(bm, bdd),
-                bWheel,
-                under: bm == null
-                    ? null
-                    : Pressable(
-                        key: const ValueKey('bdRemove'),
-                        onTap: () {
-                          setState(() => open = null); // the wheel closes, so it cannot set the day again as it moves back
-                          _put((x) {
-                            final a = bodyAge(x, now); // the age as it is now, before the birthday goes
-                            return {...x..remove('bday'), 'age': a, 'ageAt': now.millisecondsSinceEpoch};
-                          });
-                        },
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-                          child: Text(
-                            l('Remove birthday', '删除生日'),
-                            textAlign: TextAlign.center,
-                            style: TextStyle(fontSize: 15, color: pal.red),
-                          ),
-                        ),
-                      ),
-              ),
-              row(
-                'kg',
-                l('Weight now', '现在的体重'),
-                w(cur),
-                one(
-                  'kgW',
-                  [for (var v = r.$1; v <= r.$2; v++) w(v)],
-                  cur - r.$1,
-                  (i) => _put((x) => {...x..remove('src'), 'start': x['start'] ?? x['kg'], 'kg': (toKg((r.$1 + i).toDouble(), u) * 10).round() / 10, 'kgAt': now.millisecondsSinceEpoch}),
+              if (s.bday != null && age != null)
+                fixedRow('age', l('Age', '年龄'), zh ? '$age 岁' : '$age')
+              else if (b != null && age != null)
+                row(
+                  'age',
+                  l('Age', '年龄'),
+                  zh ? '$age 岁' : '$age',
+                  one('ageW', [for (var a = 13; a <= 90; a++) zh ? '$a 岁' : '$a'], (age - 13).clamp(0, 77), (i) => _put((x) => {...x, 'age': 13 + i, 'ageAt': now.millisecondsSinceEpoch})),
                 ),
-              ),
-              if (!s.care)
+              if (s.bday == null)
+                row(
+                  'bday',
+                  l('Birthday', '生日'),
+                  draft == null ? l('Add', '添加') : DateWheel.label(draft!, zh),
+                  DateWheel(key: const ValueKey('abBdW'), value: bd, minYear: now.year - 100, maxYear: now.year - 13, zh: zh, onChanged: (d) => setState(() => draft = d)),
+                  under: saveBd,
+                ),
+              if (b != null)
+                row(
+                  'kg',
+                  l('Weight now', '现在的体重'),
+                  w(cur),
+                  one(
+                    'kgW',
+                    [for (var v = r.$1; v <= r.$2; v++) w(v)],
+                    cur - r.$1,
+                    (i) => _put((x) => {...x..remove('src'), 'start': x['start'] ?? x['kg'], 'kg': (toKg((r.$1 + i).toDouble(), u) * 10).round() / 10, 'kgAt': now.millisecondsSinceEpoch}),
+                  ),
+                ),
+              if (b != null && !s.care)
                 row(
                   'goal',
                   l('Goal weight', '目标体重'),
@@ -1239,47 +1239,46 @@ class _AboutYouState extends State<_AboutYou> {
             padding: const EdgeInsets.fromLTRB(32, 0, 32, 14),
             child: Transform.translate(
               offset: const Offset(0, -8),
-              child: Text(
-                bm == null ? l('Your age goes up once a year. Add your birthday and it goes up on the day.', '年龄每年加一岁。填上生日，就在生日那天加。') : l('Your age goes up on your birthday.', '年龄会在你生日那天加一岁。'),
-                style: TextStyle(fontSize: 13, height: 1.35, color: pal.label2),
-              ),
+              child: Text(foot, key: const ValueKey('abFoot'), style: TextStyle(fontSize: 13, height: 1.35, color: pal.label2)),
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-            child: Seg(
-              key: const ValueKey('bodyUnit'),
-              labels: [
-                for (final x in ['kg', 'lb', 'jin']) uLbl(x, zh),
-              ],
-              selected: ['kg', 'lb', 'jin'].indexOf(u),
-              onTap: (j) => _put(
-                (x) => {
-                  ...x,
-                  'unit': ['kg', 'lb', 'jin'][j],
-                },
-              ),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-            child: Pressable(
-              scale: .97,
-              onTap: () {
-                Navigator.of(c).pop();
-                s.set(() => s.body = null);
-              },
-              child: Container(
-                height: 52,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(color: pal.red.withValues(alpha: .1), borderRadius: BorderRadius.circular(999)),
-                child: Text(
-                  l('Remove them', '删除'),
-                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: pal.red),
+          if (b != null) ...[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+              child: Seg(
+                key: const ValueKey('bodyUnit'),
+                labels: [
+                  for (final x in ['kg', 'lb', 'jin']) uLbl(x, zh),
+                ],
+                selected: ['kg', 'lb', 'jin'].indexOf(u),
+                onTap: (j) => _put(
+                  (x) => {
+                    ...x,
+                    'unit': ['kg', 'lb', 'jin'][j],
+                  },
                 ),
               ),
             ),
-          ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+              child: Pressable(
+                scale: .97,
+                onTap: () {
+                  Navigator.of(c).pop();
+                  s.set(() => s.body = null);
+                },
+                child: Container(
+                  height: 52,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(color: pal.red.withValues(alpha: .1), borderRadius: BorderRadius.circular(999)),
+                  child: Text(
+                    l('Remove them', '删除'),
+                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: pal.red),
+                  ),
+                ),
+              ),
+            ),
+          ],
           Btn(l('Done', '完成'), sec: true, onTap: () => Navigator.of(c).pop()),
         ],
       );

@@ -166,7 +166,7 @@ void main() {
     expect(t.widget<Text>(k('ab-kg-v')).data, '80 kg');
     expect(t.widget<Text>(k('ab-goal-v')).data, 'Not set');
     expect(t.widget<Text>(k('ab-bday-v')).data, 'Add');
-    expect(find.text('Your age goes up once a year. Add your birthday and it goes up on the day.'), findsOneWidget);
+    expect(find.text('Add your birthday and it becomes a free day each year: your streak waits.'), findsOneWidget);
     // weight now: two kilos down on its wheel; the first weight is kept as the start
     await tapK(t, 'ab-kg', 600);
     await t.drag(find.byKey(const ValueKey('kgW-kg')), const Offset(0, 36 * 2.0 + 18));
@@ -181,18 +181,22 @@ void main() {
     await step(t, 900);
     expect(s.body!['goal'], 77);
     expect(t.widget<Text>(k('ab-goal-v')).data, '77 kg');
-    // a birthday: the age stays as it is today, and the line says it goes up on the day
+    // a birthday with its year, kept only with Save birthday; once given it is not changed here, and the age follows it
     await tapK(t, 'ab-bday', 600);
-    await t.drag(find.byKey(const ValueKey('bdD')), const Offset(0, -36 - 18));
+    final y0 = DateTime.now().year - 30;
+    await t.drag(find.byKey(const ValueKey('dwY')), const Offset(0, 36 + 18));
     await step(t, 900);
-    expect(s.body!['bday'], isNotNull);
-    expect(s.body!['bdayAt'], isNotNull, reason: 'birthdays from the day it was given are free days');
-    expect(s.body!['age'], 30);
+    expect(s.bday, isNull);
+    expect(t.widget<Text>(k('ab-bday-v')).data, contains('${y0 - 1}'));
+    await t.ensureVisible(k('bdSave'));
+    await tapK(t, 'bdSave', 600);
+    expect(s.bday, startsWith('${y0 - 1}-'));
+    expect(s.bdayAt, isNotNull, reason: 'birthdays from the day it was given are free days');
+    expect(k('ab-bday'), findsNothing);
+    expect(t.widget<Text>(k('ab-age-v')).data, '${ageOn(s.bday!, DateTime.now())}');
     expect(find.text('Your age goes up on your birthday.'), findsOneWidget);
-    await t.ensureVisible(k('bdRemove'));
-    await tapK(t, 'bdRemove', 600);
-    expect(s.body!.containsKey('bday'), isFalse);
-    expect(s.body!['bdayAt'], isNotNull, reason: 'kept, so adding a birthday again does not move the start of free days');
+    await tapK(t, 'ab-age', 600);
+    expect(find.byKey(const ValueKey('ageW-kg')), findsNothing, reason: 'the age only shows once there is a birthday');
     // pounds
     await t.ensureVisible(k('bodyUnit'));
     await t.tap(find.descendant(of: k('bodyUnit'), matching: find.text('lb')));
@@ -209,6 +213,24 @@ void main() {
     await tapK(t, 'me-bodyinfo');
     expect(k('ab-kg'), findsOneWidget);
     expect(k('ab-goal'), findsNothing);
+  });
+
+  testWidgets('About you without a starting point: only the birthday, and the row goes once it is given', (t) async {
+    final s = await openMe(t);
+    expect(find.descendant(of: k('me-bodyinfo'), matching: find.text('Add birthday')), findsOneWidget);
+    await tapK(t, 'me-bodyinfo');
+    expect(k('ab-kg'), findsNothing);
+    expect(k('ab-age'), findsNothing);
+    expect(k('bodyUnit'), findsNothing);
+    await tapK(t, 'ab-bday', 600);
+    await t.drag(find.byKey(const ValueKey('dwM')), const Offset(0, -36 * 4 - 18));
+    await step(t, 900);
+    await t.ensureVisible(k('bdSave'));
+    await tapK(t, 'bdSave', 600);
+    expect(s.bday, isNotNull);
+    Navigator.of(t.element(k('ab-age'))).pop();
+    await step(t, 900);
+    expect(k('me-bodyinfo'), findsNothing, reason: 'nothing left to add');
   });
 
   testWidgets('Time off: travel for 4 days from the stepper; the page change fades over many frames', (t) async {

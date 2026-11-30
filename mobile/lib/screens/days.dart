@@ -655,7 +655,7 @@ class DaysState extends State<DaysScreen> with TickerProviderStateMixin {
     final fl = s.flex.used.contains(k), none = list.isEmpty && !fl;
     final du = pal.dark ? _discUDark : _discU;
     final cur = s.cur;
-    final canCheat = !s.care && flexBlock(k, flex: s.flex, fasts: s.fasts, off: s.off, free: bdayKeys(s.body, now), cur: cur == null ? null : Fast(start: cur.start, goalH: cur.goalH), now: now).isEmpty;
+    final canCheat = !s.care && flexBlock(k, flex: s.flex, fasts: s.fasts, off: s.off, free: s.bdays(now), cur: cur == null ? null : Fast(start: cur.start, goalH: cur.goalH), now: now).isEmpty;
     Widget pill(String key, String txt, VoidCallback? onTap, {double h = 44, double pad = 16}) {
       final box = Container(
         constraints: BoxConstraints(minHeight: h),
@@ -690,7 +690,7 @@ class DaysState extends State<DaysScreen> with TickerProviderStateMixin {
       Wrap(alignment: WrapAlignment.spaceBetween, spacing: 12, runSpacing: 2, children: [
         Text(dayLong(k, zh), style: TextStyle(fontSize: 13, height: 1.35, fontWeight: FontWeight.w500, color: pal.label2)),
         if (none)
-          Text(k.compareTo(t) > 0 ? l('Nothing here yet', '这天还没有记录') : (bdayKeys(s.body, now).contains(k) ? l('Your birthday, a free day', '你的生日，自由日') : l('Nothing logged', '没有记录')), key: const ValueKey('dayNote'), style: TextStyle(fontSize: 13, height: 1.35, color: pal.label2)),
+          Text(k.compareTo(t) > 0 ? l('Nothing here yet', '这天还没有记录') : (s.bdays(now).contains(k) ? l('Your birthday, a free day', '你的生日，自由日') : l('Nothing logged', '没有记录')), key: const ValueKey('dayNote'), style: TextStyle(fontSize: 13, height: 1.35, color: pal.label2)),
       ]),
       if (none && k.compareTo(t) <= 0)
         Padding(

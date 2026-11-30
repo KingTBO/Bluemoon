@@ -222,6 +222,37 @@ extension _Steps on SetupState {
             ),
         ];
         cta = [_Btn(l('Continue', '继续'), ink: ink, onTap: ob.safe.isEmpty ? null : next)];
+      case 'bday':
+        final nowY = DateTime.now().year;
+        body = [
+          h1(l('When is your birthday?', '你的生日是哪天？')),
+          lede(ob.risky ? l('Lightly will wish you a happy birthday on the day.', '那天轻伴会祝你生日快乐。') : l('Your birthday is a free day: your streak waits for you.', '生日那天是自由日，连续记录会等你。')),
+          _Group(ink: ink, children: [
+            DateWheel(
+              key: const ValueKey('obBdW'),
+              value: ob.bdDraft,
+              minYear: nowY - 100,
+              maxYear: nowY - 13,
+              zh: zh,
+              band: ink.fill,
+              ink: ink.label,
+              onChanged: (d) => refresh(() {
+                ob.bdDraft = d;
+                ob.bdTouched = true;
+              }),
+            ),
+          ]),
+        ];
+        cta = [
+          _Btn(l('Continue', '继续'), key: const ValueKey('obBdNext'), ink: ink, onTap: ob.bdTouched ? () {
+            ob.bday = ob.bdDraft;
+            next();
+          } : null),
+          _Btn(l('Skip', '跳过'), key: const ValueKey('obBdSkip'), ink: ink, quiet: true, onTap: () {
+            ob.bday = null;
+            next();
+          }),
+        ];
       case 'body':
         body = _bodyBody(ink, zh, l, h1, lede);
         cta = [
@@ -617,7 +648,7 @@ extension _Steps on SetupState {
       h1(l('Your starting point', '你的起点')),
       lede(l('Only you see these, and you can change them any time in Me.', '只有你能看到，随时可以在“我的”里修改。')),
       _Group(ink: ink, children: [
-        _pk('obAge', l('Age', '年龄'), zh ? '${ob.age} 岁' : '${ob.age}', ink, _SelWheel(
+        if (ob.bday == null) _pk('obAge', l('Age', '年龄'), zh ? '${ob.age} 岁' : '${ob.age}', ink, _SelWheel(
           labels: [for (var a = 13; a <= 90; a++) zh ? '$a 岁' : '$a'],
           index: ob.age - 13,
           ink: ink,

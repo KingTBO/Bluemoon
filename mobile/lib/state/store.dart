@@ -76,6 +76,10 @@ class Store extends ChangeNotifier {
   List<String> why = []; // setup's "What brings you to fasting?": ramadan, lose, snack, balance
   bool ramOn = false; // Ramadan mode, only for people who chose it in setup (Me can turn it on later)
   List<String> careKeys = []; // the health answers behind Care mode: preg, diab, ed
+  /// The birthday with its year ('YYYY-MM-DD'), asked in setup or added once in Me (Tengbo, 2026-11-30), and when it was
+  /// given: birthdays from then on are free days. It is not body data, so it is kept for everyone, Care mode too.
+  String? bday;
+  int? bdayAt;
   Map<String, dynamic>? body; // optional starting point from setup: {age, kg, unit, at, goal?} (checkOff? from older versions)
   Map<String, dynamic>? careOff; // Me, Health answers: a 14-day wait before Care mode eases {keys, start}
   Map<String, dynamic>? careUndo; // a health answer added in the last 24 hours, with the plan from before {k, at, prev}
@@ -143,6 +147,19 @@ class Store extends ChangeNotifier {
     d3 = p['d3'] != false;
     backupAsked = p['backupAsked'] == true;
     body = (j['body'] as Map?)?.cast<String, dynamic>();
+    bday = j['bday'] as String?;
+    bdayAt = (j['bdayAt'] as num?)?.toInt();
+    // test builds of 30 Nov 2026 kept a birthday without its year in About you: give it the year its age points to
+    final ob = body?['bday'];
+    if (ob is String && ob.length == 5) {
+      if (bday == null) {
+        final now = DateTime.now(), age = bodyAge(body!, now), m = int.parse(ob.substring(0, 2)), d = int.parse(ob.substring(3));
+        final y = now.year - age - (now.isBefore(DateTime(now.year, m, math.min(d, DateTime(now.year, m + 1, 0).day))) ? 1 : 0);
+        bday = '$y-$ob';
+        bdayAt = (body!['bdayAt'] as num?)?.toInt() ?? now.millisecondsSinceEpoch;
+      }
+      body = {...body!}..remove('bday')..remove('bdayAt');
+    }
     mod = (j['mod'] as num?)?.toInt() ?? 0;
     del = [for (final d in (j['del'] as List? ?? const [])) '$d'];
     cloudUid = j['cloudUid'] as String?;
@@ -181,6 +198,8 @@ class Store extends ChangeNotifier {
         'why': why,
         'ramOn': ramOn,
         'body': body,
+        'bday': bday,
+        'bdayAt': bdayAt,
         'planId': planId,
         'customH': customH,
         'place': place.toJson(),
@@ -215,8 +234,18 @@ class Store extends ChangeNotifier {
 
   static double eatH(Fast f) => f.goalH >= 24 ? 12 : (24 - f.goalH).clamp(1, 24).toDouble();
   /// Days that keep the streak without a fast or a cheat day: a break's days and birthdays.
-  List<String> freeKeys(int now) => [...offKeys(off), ...bdayKeys(body, now)];
-  bool birthday(int now) => bdayKeys(body, now).contains(dayKey(now));
+  List<String> bdays(int now) => bdayKeys(bday, bdayAt, now);
+  List<String> freeKeys(int now) => [...offKeys(off), ...bdays(now)];
+  bool birthday(int now) => bdays(now).contains(dayKey(now));
+
+  /// Age now: from the birthday when there is one, else from About you's age (it goes up once a year).
+  int? ageNow(DateTime now) => bday != null ? ageOn(bday!, now) : (body == null ? null : bodyAge(body!, now));
+
+  /// Gives the birthday once (setup or Me); from then on it is not changed in the app.
+  void setBirthday(DateTime d) => set(() {
+    bday = '${d.year}-${'${d.month}'.padLeft(2, '0')}-${'${d.day}'.padLeft(2, '0')}';
+    bdayAt ??= DateTime.now().millisecondsSinceEpoch;
+  });
   int curStreak(int now) => streak(streakFasts, [...flex.used, ...freeKeys(now)], now);
   PlanState pst(String id) => planStatus(id, profile, fasts);
   bool planOk(String id) => pst(id).st == 'ok' || pst(id).st == 'soft';
@@ -420,6 +449,7 @@ class Store extends ChangeNotifier {
     required int customH,
     required String? start,
     Map<String, dynamic>? body,
+    String? bday,
   }) {
     final keys = safe.where((x) => x != 'none').toList(), risky = keys.isNotEmpty;
     this.why = [...why];
@@ -434,6 +464,10 @@ class Store extends ChangeNotifier {
     this.body = risky ? null : body;
     onboarded = true;
     final now = DateTime.now().millisecondsSinceEpoch;
+    if (bday != null) {
+      this.bday = bday;
+      bdayAt = now;
+    }
     startedAt ??= now;
     flex = Flex(bank: flex.bank, mon: flex.mon ?? mondayOf(startedAt!), used: flex.used);
     save();
@@ -576,6 +610,8 @@ class Store extends ChangeNotifier {
     ramOn = false;
     careKeys = [];
     body = null;
+    bday = null;
+    bdayAt = null;
     health = {};
     careOff = null;
     careUndo = null;

@@ -108,8 +108,7 @@ void main() {
 
   testWidgets('a birthday: Today greets quietly, and the day keeps the streak', (t) async {
     final n = DateTime.now(), md = '${'${n.month}'.padLeft(2, '0')}-${'${n.day}'.padLeft(2, '0')}';
-    final b = {'age': 30, 'kg': 80, 'unit': 'kg', 'at': n.millisecondsSinceEpoch - 40 * D, 'bday': md, 'bdayAt': n.millisecondsSinceEpoch - 40 * D};
-    final s = await open(t, jsonEncode({'v': 1, 'body': b}));
+    final s = await open(t, jsonEncode({'v': 1, 'bday': '1990-$md', 'bdayAt': n.millisecondsSinceEpoch - 40 * D}));
     expect(s.birthday(n.millisecondsSinceEpoch), isTrue);
     expect(find.text('Happy birthday'), findsOneWidget);
     expect(find.text('Today is a free day. Your streak is safe.'), findsOneWidget);
@@ -120,5 +119,14 @@ void main() {
     expect(find.text('Happy birthday'), findsNothing);
     expect(find.text('Today is a free day. Your streak is safe.'), findsNothing);
     await settle(t, 6000); // the start's own timers
+  });
+
+  testWidgets('a birthday kept without its year by an older test build gets the year its age points to', (t) async {
+    final n = DateTime.now(), md = '${'${n.month}'.padLeft(2, '0')}-${'${n.day}'.padLeft(2, '0')}';
+    final b = {'age': 30, 'kg': 80, 'unit': 'kg', 'at': n.millisecondsSinceEpoch - 40 * D, 'ageAt': n.millisecondsSinceEpoch - 40 * D, 'bday': md, 'bdayAt': n.millisecondsSinceEpoch - 40 * D};
+    final s = await open(t, jsonEncode({'v': 1, 'body': b}));
+    expect(s.bday, '${n.year - 31}-$md'); // 30 forty days ago, and today is the birthday
+    expect(s.body!.containsKey('bday'), isFalse);
+    expect(s.birthday(n.millisecondsSinceEpoch), isTrue);
   });
 }
