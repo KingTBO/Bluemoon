@@ -214,7 +214,10 @@ class Store extends ChangeNotifier {
   }
 
   static double eatH(Fast f) => f.goalH >= 24 ? 12 : (24 - f.goalH).clamp(1, 24).toDouble();
-  int curStreak(int now) => streak(streakFasts, [...flex.used, ...offKeys(off)], now);
+  /// Days that keep the streak without a fast or a cheat day: a break's days and birthdays.
+  List<String> freeKeys(int now) => [...offKeys(off), ...bdayKeys(body, now)];
+  bool birthday(int now) => bdayKeys(body, now).contains(dayKey(now));
+  int curStreak(int now) => streak(streakFasts, [...flex.used, ...freeKeys(now)], now);
   PlanState pst(String id) => planStatus(id, profile, fasts);
   bool planOk(String id) => pst(id).st == 'ok' || pst(id).st == 'soft';
   bool planEarned(String id) => pst(id).st == 'ok';

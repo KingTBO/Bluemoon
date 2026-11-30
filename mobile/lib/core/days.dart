@@ -65,6 +65,24 @@ Map<String, List<Fast>> fastDays(List<Fast> fasts) {
   return m;
 }
 
+/// Birthday free days, from About you's optional birthday ('MM-DD'): every birthday from the day it was saved
+/// ('bdayAt') up to today. Like a break day it keeps the streak without growing it, and it costs no cheat day.
+/// Feb 29 counts as Feb 28 in other years.
+List<String> bdayKeys(Map<String, dynamic>? body, int now) {
+  final bd = body?['bday'], at = body?['bdayAt'];
+  if (bd is! String || at is! num) return const [];
+  final p = bd.split('-');
+  final m = p.length == 2 ? int.tryParse(p[0]) : null, d = p.length == 2 ? int.tryParse(p[1]) : null;
+  if (m == null || d == null) return const [];
+  final from = dayKey(at.toInt()), to = dayKey(now), out = <String>[];
+  for (var y = int.parse(from.substring(0, 4)); y <= int.parse(to.substring(0, 4)); y++) {
+    final dd = m == 2 && d == 29 && DateTime(y, 3, 0).day == 28 ? 28 : d;
+    final k = '$y-${'$m'.padLeft(2, '0')}-${'$dd'.padLeft(2, '0')}';
+    if (keyLE(from, k) && keyLE(k, to)) out.add(k);
+  }
+  return out;
+}
+
 /// done | flex (a cheat day) | off (a break) | early (a fast that ended before its goal) | none
 String dayStatus(String k, List<Fast> fasts, List<String> flexUsed, [List<String>? offKeys]) {
   final list = fastDays(fasts)[k] ?? const [];
@@ -117,11 +135,12 @@ Flex flexRefill(Flex flex, int? startMs, int now) {
 }
 
 /// Can a cheat day be used for day k (today, or yesterday before noon)? Returns a reason code, or '' when it can.
-String flexBlock(String k, {required Flex flex, required List<Fast> fasts, List<TimeOff>? off, Fast? cur, required int now}) {
+String flexBlock(String k, {required Flex flex, required List<Fast> fasts, List<TimeOff>? off, List<String> free = const [], Fast? cur, required int now}) {
   final today = dayKey(now), y = addDays(today, -1), hr = DateTime.fromMillisecondsSinceEpoch(now).hour;
   if (k != today && !(k == y && hr < 12)) return 'window';
   if (flex.used.contains(k)) return 'used';
   if (off != null && (offActive(off, now) != null || offKeys(off).contains(k))) return 'break';
+  if (free.contains(k)) return 'free'; // a birthday is already a free day
   if (dayStatus(k, fasts, const []) == 'done') return 'fasted';
   if (cur != null && k == today) return 'fasting';
   if (flex.bank != null && flex.bank! < 1) return 'bank'; // JavaScript: undefined < 1 is false

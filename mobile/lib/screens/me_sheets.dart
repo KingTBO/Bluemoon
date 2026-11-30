@@ -1137,7 +1137,11 @@ class _AboutYouState extends State<_AboutYou> {
       );
 
       // the birthday: month and day, set only once the wheel is turned; days past the month's end count as its last day
-      void setBday(int m, int d) => _put((x) => {...x, 'age': bodyAge(x, now), 'ageAt': now.millisecondsSinceEpoch, 'bday': '${'$m'.padLeft(2, '0')}-${'$d'.padLeft(2, '0')}'});
+      // bdayAt: when a birthday was first given; birthdays from then on are free days (bdayKeys). Moving the birthday
+      // later only moves which day is free, so it can't buy a run of free days.
+      void setBday(int m, int d) => _put(
+        (x) => {...x, 'age': bodyAge(x, now), 'ageAt': now.millisecondsSinceEpoch, 'bdayAt': x['bdayAt'] ?? now.millisecondsSinceEpoch, 'bday': '${'$m'.padLeft(2, '0')}-${'$d'.padLeft(2, '0')}'},
+      );
       final bWheel = WheelBox(
         flex: const [1, 1],
         columns: [
@@ -1207,7 +1211,12 @@ class _AboutYouState extends State<_AboutYou> {
                 'kg',
                 l('Weight now', '现在的体重'),
                 w(cur),
-                one('kgW', [for (var v = r.$1; v <= r.$2; v++) w(v)], cur - r.$1, (i) => _put((x) => {...x..remove('src'), 'start': x['start'] ?? x['kg'], 'kg': (toKg((r.$1 + i).toDouble(), u) * 10).round() / 10, 'kgAt': now.millisecondsSinceEpoch})),
+                one(
+                  'kgW',
+                  [for (var v = r.$1; v <= r.$2; v++) w(v)],
+                  cur - r.$1,
+                  (i) => _put((x) => {...x..remove('src'), 'start': x['start'] ?? x['kg'], 'kg': (toKg((r.$1 + i).toDouble(), u) * 10).round() / 10, 'kgAt': now.millisecondsSinceEpoch}),
+                ),
               ),
               if (!s.care)
                 row(
