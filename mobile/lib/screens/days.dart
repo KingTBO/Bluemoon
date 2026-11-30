@@ -4,6 +4,7 @@ import 'package:flutter/cupertino.dart';
 
 import '../core/core.dart';
 import '../native/haptics.dart';
+import '../native/health.dart';
 import '../state/store.dart';
 import '../ui/fmt.dart';
 import '../ui/icons.dart';
@@ -111,6 +112,7 @@ class DaysState extends State<DaysScreen> with TickerProviderStateMixin {
     calY = d.year;
     calM = d.month - 1;
     s.addListener(_changed);
+    HealthLink.i.addListener(_changed); // sleep and resting heart rate arrive after Days is drawn
     pager.addStatusListener((st) {
       if (st == AnimationStatus.completed && mounted) setState(() => _oldIdx = null);
     });
@@ -125,6 +127,7 @@ class DaysState extends State<DaysScreen> with TickerProviderStateMixin {
 
   void _opened() {
     final d = DateTime.now();
+    HealthLink.i.refresh(); // a fast that just ended gets its sleep and heart rate
     setState(() {
       play++;
       avgSel = null;
@@ -145,6 +148,7 @@ class DaysState extends State<DaysScreen> with TickerProviderStateMixin {
   @override
   void dispose() {
     s.removeListener(_changed);
+    HealthLink.i.removeListener(_changed);
     pager.dispose();
     _back.dispose();
     barsC.dispose();
@@ -705,8 +709,10 @@ class DaysState extends State<DaysScreen> with TickerProviderStateMixin {
             if (dn && over >= 1 / 60) zh ? '多 ${durTxt(over, true)}' : '+${durTxt(over, false)}',
             if (fe != null) zh ? '感觉${feelTx[fe]![1]}' : 'felt ${feelTx[fe]![0]}',
           ];
-          return row('dd-${f.id}', CustomPaint(painter: DayDisc(dn ? 1 : dayPart([f]), tint: pal.tint, unlit: du)), durTxt(h, zh), parts.join(' · '),
-              () => fastSheet(context, s, f, onSaved: _saved));
+          // Apple Health / Health Connect, when Me turned it on: "slept 6h 40m · resting heart rate 58" (lib/native/health.dart)
+          final hl = HealthLink.i.lineFor(f, zh);
+          return row('dd-${f.id}', CustomPaint(painter: DayDisc(dn ? 1 : dayPart([f]), tint: pal.tint, unlit: du)), durTxt(h, zh),
+              hl == null ? parts.join(' · ') : '${parts.join(' · ')}\n$hl', () => fastSheet(context, s, f, onSaved: _saved));
         }(),
       if (fl)
         row('dd-flex', CustomPaint(painter: DayDisc(0, tint: pal.tint, unlit: const Color(0x00000000), dash: pal.label2)), l('Cheat day', '弹性日'),

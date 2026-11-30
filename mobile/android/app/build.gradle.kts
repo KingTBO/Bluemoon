@@ -6,7 +6,8 @@ plugins {
 
 android {
     namespace = "app.fasting.fasting_app"
-    compileSdk = flutter.compileSdkVersion
+    // 37: Health Connect's client library (the health package) is built against Android 17's API; Flutter's default is 36
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
@@ -19,7 +20,8 @@ android {
         applicationId = "app.lightly.fasting.preview"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
-        minSdk = flutter.minSdkVersion
+        // 26 (Android 8): the lowest the health package supports; Health Connect itself needs Android 9 and hides below it
+        minSdk = maxOf(26, flutter.minSdkVersion)
         targetSdk = flutter.targetSdkVersion
         // Uses the version code from pubspec.yaml. When using split APKs, 1000 * ABI_VERSION
         // is added automatically by Flutter. (https://developer.android.com/studio/build/configure-apk-splits#configure-APK-versions)
