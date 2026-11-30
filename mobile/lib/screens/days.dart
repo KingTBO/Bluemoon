@@ -384,7 +384,7 @@ class DaysState extends State<DaysScreen> with TickerProviderStateMixin {
   // ---------- Total fasted, this month's moon, and the three numbers ----------
   Widget _totals(Palette pal, bool zh, String Function(String, String) l) {
     final now = _now(), t = totals(s.fasts), d = DateTime.now(), since = DateTime.fromMillisecondsSinceEpoch(t.since);
-    final r = monthRecap(s.fasts, d.year, d.month - 1, s.flex.used, offKeys(s.off));
+    final r = monthRecap(s.fasts, d.year, d.month - 1, s.flex.used, s.freeKeys(now));
     final days = (r['days'] as List).cast<String>(), n = days.where((x) => x == 'done' || x == 'early').length;
     final care = s.care;
     final careDays = care ? (monthRecap(s.fasts, d.year, d.month - 1)['days'] as List).where((x) => x == 'done' || x == 'early').length : 0;
@@ -576,7 +576,7 @@ class DaysState extends State<DaysScreen> with TickerProviderStateMixin {
   Widget _grid(int y, int m, Palette pal, bool zh, bool narrow) {
     final wd = zh ? ['一', '二', '三', '四', '五', '六', '日'] : ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
     final t = dayKey(_now()), lead = (DateTime(y, m + 1, 1).weekday + 6) % 7, dim = DateTime(y, m + 2, 0).day;
-    final offK = offKeys(s.off), fm = fastDays(s.fasts), du = pal.dark ? _discUDark : _discU, ds = narrow ? 34.0 : 36.0;
+    final offK = s.freeKeys(_now()), fm = fastDays(s.fasts), du = pal.dark ? _discUDark : _discU, ds = narrow ? 34.0 : 36.0;
     final cells = <Widget>[
       for (final w in wd)
         Center(child: Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: Text(w, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: pal.label2)))),
@@ -651,7 +651,7 @@ class DaysState extends State<DaysScreen> with TickerProviderStateMixin {
     final fl = s.flex.used.contains(k), none = list.isEmpty && !fl;
     final du = pal.dark ? _discUDark : _discU;
     final cur = s.cur;
-    final canCheat = !s.care && flexBlock(k, flex: s.flex, fasts: s.fasts, off: s.off, cur: cur == null ? null : Fast(start: cur.start, goalH: cur.goalH), now: now).isEmpty;
+    final canCheat = !s.care && flexBlock(k, flex: s.flex, fasts: s.fasts, off: s.off, free: bdayKeys(s.body, now), cur: cur == null ? null : Fast(start: cur.start, goalH: cur.goalH), now: now).isEmpty;
     Widget pill(String key, String txt, VoidCallback? onTap, {double h = 44, double pad = 16}) {
       final box = Container(
         constraints: BoxConstraints(minHeight: h),
@@ -686,7 +686,7 @@ class DaysState extends State<DaysScreen> with TickerProviderStateMixin {
       Wrap(alignment: WrapAlignment.spaceBetween, spacing: 12, runSpacing: 2, children: [
         Text(dayLong(k, zh), style: TextStyle(fontSize: 13, height: 1.35, fontWeight: FontWeight.w500, color: pal.label2)),
         if (none)
-          Text(k.compareTo(t) > 0 ? l('Nothing here yet', '这天还没有记录') : l('Nothing logged', '没有记录'), style: TextStyle(fontSize: 13, height: 1.35, color: pal.label2)),
+          Text(k.compareTo(t) > 0 ? l('Nothing here yet', '这天还没有记录') : (bdayKeys(s.body, now).contains(k) ? l('Your birthday, a free day', '你的生日，自由日') : l('Nothing logged', '没有记录')), key: const ValueKey('dayNote'), style: TextStyle(fontSize: 13, height: 1.35, color: pal.label2)),
       ]),
       if (none && k.compareTo(t) <= 0)
         Padding(

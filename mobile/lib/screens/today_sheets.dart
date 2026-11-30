@@ -508,7 +508,7 @@ class _CheatSheetState extends State<_CheatSheet> with SingleTickerProviderState
 
   String _block(int now) {
     final s = widget.s, cur = s.cur;
-    return flexBlock(widget.day ?? dayKey(now), flex: s.flex, fasts: s.fasts, off: s.off, cur: cur == null ? null : Fast(start: cur.start, goalH: cur.goalH), now: now);
+    return flexBlock(widget.day ?? dayKey(now), flex: s.flex, fasts: s.fasts, off: s.off, free: bdayKeys(s.body, now), cur: cur == null ? null : Fast(start: cur.start, goalH: cur.goalH), now: now);
   }
 
   void _use() {
@@ -528,6 +528,7 @@ class _CheatSheetState extends State<_CheatSheet> with SingleTickerProviderState
     final why = switch (blk) {
       'fasted' => l('You fasted today, so you don’t need one.', '今天你已经断食了，不需要使用。'),
       'fasting' => l('You’re fasting now. End the fast first.', '你正在断食，先结束这次断食。'),
+      'free' => l('It’s your birthday, so the day is already free.', '今天是你的生日，本来就是自由日。'),
       'bank' => l('None left. A new one arrives every Monday.', '已经用完。每周一会补一个。'),
       'week' => l('Two in a week is the limit, so you still fast at least five days.', '一周最多两个，这样每周至少断食五天。'),
       _ => '',

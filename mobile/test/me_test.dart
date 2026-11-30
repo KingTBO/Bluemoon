@@ -186,11 +186,13 @@ void main() {
     await t.drag(find.byKey(const ValueKey('bdD')), const Offset(0, -36 - 18));
     await step(t, 900);
     expect(s.body!['bday'], isNotNull);
+    expect(s.body!['bdayAt'], isNotNull, reason: 'birthdays from the day it was given are free days');
     expect(s.body!['age'], 30);
     expect(find.text('Your age goes up on your birthday.'), findsOneWidget);
     await t.ensureVisible(k('bdRemove'));
     await tapK(t, 'bdRemove', 600);
     expect(s.body!.containsKey('bday'), isFalse);
+    expect(s.body!['bdayAt'], isNotNull, reason: 'kept, so adding a birthday again does not move the start of free days');
     // pounds
     await t.ensureVisible(k('bodyUnit'));
     await t.tap(find.descendant(of: k('bodyUnit'), matching: find.text('lb')));

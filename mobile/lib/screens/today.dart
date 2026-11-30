@@ -251,6 +251,9 @@ class TodayState extends State<TodayScreen> with SingleTickerProviderStateMixin 
     ({String txt, bool quiet}) tip = (txt: '', quiet: true);
     var act = _l('Start fast', '开始断食');
     var showNow = false;
+    // a birthday is a free day (it keeps the streak, like a break day); Today only greets, quietly, when no fast is running
+    final bday = s.birthday(t);
+    bdayTip() => _tip(s.care ? _l('Enjoy your day.', '好好享受这一天。') : _l('Today is a free day. Your streak is safe.', '今天是自由日，连续记录不会断。'), always: true);
     if (brk) {
       final dn = math.min(offDayNo(offA, t), offA.days);
       k = _l('Day $dn of ${offA.days}', '第 $dn 天，共 ${offA.days} 天');
@@ -284,6 +287,10 @@ class TodayState extends State<TodayScreen> with SingleTickerProviderStateMixin 
           always: true,
         );
       }
+      if (bday) {
+        k = _l('Happy birthday', '生日快乐');
+        tip = bdayTip();
+      }
     } else if (mode == 'fast') {
       if (el < goal) {
         final elS = (el * 3600).floor(), leftS = math.max(0, ((goal - el) * 3600).ceil());
@@ -311,7 +318,7 @@ class TodayState extends State<TodayScreen> with SingleTickerProviderStateMixin 
     } else {
       k = _l('Eating window left', '进食窗口还剩');
       bigSec = math.max(0, ((eatLen - eatEl) * 3600).ceil());
-      tip = _tip(_l('Your next fast can start whenever you’re ready.', '下一次断食可以在你准备好时开始。'));
+      tip = bday ? bdayTip() : _tip(_l('Your next fast can start whenever you’re ready.', '下一次断食可以在你准备好时开始。'));
     }
     final ending = mode == 'fast' && !brk && !chd;
 
@@ -333,7 +340,7 @@ class TodayState extends State<TodayScreen> with SingleTickerProviderStateMixin 
     // the streak card (and the cheat days it opens) is there from day one, also before a first fast; in Care mode, where it
     // only counts the week and opens nothing, it waits for a first fast
     final streakOn = sf.isNotEmpty || !cm;
-    final today = dayKey(t), ok = offKeys(s.off);
+    final today = dayKey(t), ok = s.freeKeys(t);
     final dots = [for (var i = 6; i >= 0; i--) (status: dayStatus(addDays(today, -i), sf, s.flex.used, ok), today: i == 0)];
 
     // the hour tick and the goal moment
@@ -406,7 +413,20 @@ class TodayState extends State<TodayScreen> with SingleTickerProviderStateMixin 
                       const Spacer(flex: 4),
                       Padding(
                         padding: const EdgeInsets.only(top: 6),
-                        child: KeyedSubtree(key: TodayScreen.orbSpot, child: Orb(key: const ValueKey('orb'), size: discSize, p: tgtP, wane: mode == 'eat', moon: sk.moon, night: night, full: mode == 'fast' && el >= goal, boost: _boost, label: orbLabel)),
+                        child: KeyedSubtree(
+                          key: TodayScreen.orbSpot,
+                          child: Orb(
+                            key: const ValueKey('orb'),
+                            size: discSize,
+                            p: tgtP,
+                            wane: mode == 'eat',
+                            moon: sk.moon,
+                            night: night,
+                            full: mode == 'fast' && el >= goal,
+                            boost: _boost,
+                            label: orbLabel,
+                          ),
+                        ),
                       ),
                       const Spacer(flex: 2),
                       _read(c, k, alt, bigText, bigSec, set, greet, bigSize, tip, showNow && tip.quiet, el, cur),
@@ -747,7 +767,10 @@ class TodayState extends State<TodayScreen> with SingleTickerProviderStateMixin 
               children: [
                 SkyGlyph(moon: g, rim: c.rim, size: 14),
                 const SizedBox(width: 7),
-                Transform.translate(offset: Offset(right && !edit ? tm.letterSpacing! : 0, 0), child: Text(time, style: tm)),
+                Transform.translate(
+                  offset: Offset(right && !edit ? tm.letterSpacing! : 0, 0),
+                  child: Text(time, style: tm),
+                ),
                 if (edit) ...[const SizedBox(width: 7), LineIcon(LineIcon.edit, size: 14, stroke: 1.8, color: c.ink2)],
               ],
             ),
@@ -803,10 +826,10 @@ class TodayState extends State<TodayScreen> with SingleTickerProviderStateMixin 
     final txt = cm
         ? _l('This week', '这一周')
         : st > 0
-            ? _l('$st ${st == 1 ? 'day' : 'days'} in a row', '$st 天连续')
-            : none
-                ? _l('No streak yet', '还没有连续记录')
-                : _l('No streak running', '目前没有连续记录');
+        ? _l('$st ${st == 1 ? 'day' : 'days'} in a row', '$st 天连续')
+        : none
+        ? _l('No streak yet', '还没有连续记录')
+        : _l('No streak running', '目前没有连续记录');
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
       child: GestureDetector(
