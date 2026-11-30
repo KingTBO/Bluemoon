@@ -118,18 +118,17 @@ void main() {
     await t.tap(find.byKey(const ValueKey('safe-none')));
     await step(t, 600);
     await tapCta(t, 'Continue');
-    // the birthday, for everyone: Continue waits until the wheel has been turned
-    expect(setup(t).flow[setup(t).step], 'bday');
-    expect(find.text('Your birthday is a free day: your streak waits for you.'), findsOneWidget);
+    // the starting point: the birthday gives the age, and Continue waits until it has been given
+    expect(setup(t).flow[setup(t).step], 'body');
+    expect(find.text('Age'), findsNothing);
     await tapCta(t, 'Continue');
-    expect(setup(t).flow[setup(t).step], 'bday');
+    expect(setup(t).flow[setup(t).step], 'body');
+    await t.tap(find.byKey(const ValueKey('obBd')));
+    await step(t, 600);
     final y0 = setup(t).ob.bdDraft.year;
     await t.drag(find.byKey(const ValueKey('dwY')), const Offset(0, -36 * 2 - 18));
     await step(t, 900);
-    expect(setup(t).ob.bdDraft.year, y0 + 2);
-    await tapCta(t, 'Continue');
-    expect(setup(t).flow[setup(t).step], 'body');
-    expect(find.byKey(const ValueKey('obAge')), findsNothing, reason: 'the birthday gives the age');
+    expect(setup(t).ob.bday?.year, y0 + 2);
     await tapCta(t, 'Continue');
     expect(setup(t).flow[setup(t).step], 'summary');
     await step(t, 4000);
@@ -218,9 +217,6 @@ void main() {
     await step(t, 600);
     expect(find.textContaining('Care mode keeps Lightly gentle'), findsOneWidget);
     await tapCta(t, 'Continue');
-    expect(setup(t).flow[setup(t).step], 'bday');
-    expect(find.text('Lightly will wish you a happy birthday on the day.'), findsOneWidget); // no streaks in Care mode
-    await tapCta(t, 'Skip');
     expect(setup(t).flow[setup(t).step], 'summary'); // no starting point in Care mode
     await step(t, 4000);
     expect(find.text('Care mode is on. You start at 13:11.'), findsOneWidget);
@@ -296,10 +292,12 @@ void main() {
         await step(t, 600);
         audit(t, sz, lang);
         await tapCta(t, l('Continue', '继续'));
-        expect(setup(t).flow[setup(t).step], 'bday');
-        audit(t, sz, '$lang birthday');
-        await tapCta(t, l('Skip', '跳过'));
         audit(t, sz, lang);
+        await t.tap(find.byKey(const ValueKey('obBd')));
+        await step(t, 600);
+        await t.drag(find.byKey(const ValueKey('dwM')), const Offset(0, -36 * 3 - 18));
+        await step(t, 900);
+        audit(t, sz, '$lang birthday');
         await tapCta(t, l('Continue', '继续'));
         expect(setup(t).flow[setup(t).step], 'import');
         audit(t, sz, '$lang import');

@@ -222,41 +222,10 @@ extension _Steps on SetupState {
             ),
         ];
         cta = [_Btn(l('Continue', '继续'), ink: ink, onTap: ob.safe.isEmpty ? null : next)];
-      case 'bday':
-        final nowY = DateTime.now().year;
-        body = [
-          h1(l('When is your birthday?', '你的生日是哪天？')),
-          lede(ob.risky ? l('Lightly will wish you a happy birthday on the day.', '那天轻伴会祝你生日快乐。') : l('Your birthday is a free day: your streak waits for you.', '生日那天是自由日，连续记录会等你。')),
-          _Group(ink: ink, children: [
-            DateWheel(
-              key: const ValueKey('obBdW'),
-              value: ob.bdDraft,
-              minYear: nowY - 100,
-              maxYear: nowY - 13,
-              zh: zh,
-              band: ink.fill,
-              ink: ink.label,
-              onChanged: (d) => refresh(() {
-                ob.bdDraft = d;
-                ob.bdTouched = true;
-              }),
-            ),
-          ]),
-        ];
-        cta = [
-          _Btn(l('Continue', '继续'), key: const ValueKey('obBdNext'), ink: ink, onTap: ob.bdTouched ? () {
-            ob.bday = ob.bdDraft;
-            next();
-          } : null),
-          _Btn(l('Skip', '跳过'), key: const ValueKey('obBdSkip'), ink: ink, quiet: true, onTap: () {
-            ob.bday = null;
-            next();
-          }),
-        ];
       case 'body':
         body = _bodyBody(ink, zh, l, h1, lede);
         cta = [
-          _Btn(l('Continue', '继续'), ink: ink, onTap: () {
+          _Btn(l('Continue', '继续'), key: const ValueKey('obBodyNext'), ink: ink, onTap: ob.bday == null ? null : () {
             ob.bodyDone = true;
             next();
           }),
@@ -646,13 +615,21 @@ extension _Steps on SetupState {
     final goals = <int?>[null, for (var v = cur - 1; v >= lo; v--) v];
     return [
       h1(l('Your starting point', '你的起点')),
-      lede(l('Only you see these, and you can change them any time in Me.', '只有你能看到，随时可以在“我的”里修改。')),
+      lede(l('Only you see these. Your weight can be updated any time in Me.', '只有你能看到。体重随时可以在“我的”里更新。')),
       _Group(ink: ink, children: [
-        if (ob.bday == null) _pk('obAge', l('Age', '年龄'), zh ? '${ob.age} 岁' : '${ob.age}', ink, _SelWheel(
-          labels: [for (var a = 13; a <= 90; a++) zh ? '$a 岁' : '$a'],
-          index: ob.age - 13,
-          ink: ink,
-          onChanged: (j) => refresh(() => ob.age = 13 + j),
+        // the birthday gives the age (and makes the day a free day each year); given once, here or later in Me
+        _pk('obBd', l('Birthday', '生日'), ob.bday == null ? l('Add', '添加') : DateWheel.label(ob.bday!, zh), ink, DateWheel(
+          key: const ValueKey('obBdW'),
+          value: ob.bdDraft,
+          minYear: DateTime.now().year - 100,
+          maxYear: DateTime.now().year - 13,
+          zh: zh,
+          band: ink.fill,
+          ink: ink.label,
+          onChanged: (d) => refresh(() {
+            ob.bdDraft = d;
+            ob.bday = d;
+          }),
         )),
         _pk('obWt', l('Weight now', '现在的体重'), '$cur ${uLbl(ob.unit)}', ink, _SelWheel(
           labels: [for (var v = r.$1; v <= r.$2; v++) '$v ${uLbl(ob.unit)}'],

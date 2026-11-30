@@ -46,7 +46,6 @@ class SetupAnswers {
   String? plan;
   bool planAuto = false;
   String start = '20:00';
-  int age = 30;
   double kg = 70;
   String unit = 'kg';
   double? goal;
@@ -55,20 +54,20 @@ class SetupAnswers {
   bool geoBusy = false;
   String geoWhy = '';
   ImpDone? imp; // the fasts a file brought in on the import step
-  // the birthday step: the wheel starts on a made-up date, so Continue waits until it has been turned
+  // the birthday on the starting point (it gives the age): the wheel starts on a made-up date and nothing is set until
+  // it has been turned, so Continue waits for it
   DateTime? bday;
   DateTime bdDraft = DateTime(DateTime.now().year - 30, 1, 1);
-  bool bdTouched = false;
-  int get ageNow => bday != null ? ageOn(_ymd(bday!), DateTime.now()) : age;
+  int? get ageNow => bday == null ? null : ageOn(_ymd(bday!), DateTime.now());
 
 
   bool has(String k) => why.contains(k);
   bool get risky => safe.isNotEmpty && !safe.contains('none');
   bool get before => fasted == 'before';
 
-  /// welcome, why, sky, plan, safety, the birthday (optional, for everyone), then the starting point only for "Lose weight" (never in Care mode), then for people who
+  /// welcome, why, sky, plan, safety, then the starting point (birthday and weights) only for "Lose weight" (never in Care mode), then for people who
   /// have fasted before their past fasts from another app (the last question, so tired people can skip it), then You're set
-  List<String> flow() => ['welcome', 'why', 'sky', 'plan', 'safety', 'bday', if (has('lose') && !risky && !skip) 'body', if (before) 'import', 'summary'];
+  List<String> flow() => ['welcome', 'why', 'sky', 'plan', 'safety', if (has('lose') && !risky && !skip) 'body', if (before) 'import', 'summary'];
 
   /// setup has no fasts yet: 23 h for people who have fasted before, 16 h for first-timers, 13 h in Care mode
   int cMax() => customMax(Profile(fastedBefore: before, safety: risky), const []);
@@ -483,7 +482,7 @@ class SetupState extends State<SetupScreen> with TickerProviderStateMixin {
       body = {'age': ob.ageNow, 'kg': (ob.kg * 10).round() / 10, 'unit': ob.unit, 'at': DateTime.now().millisecondsSinceEpoch, if (g != null) 'goal': (ob.goal! * 10).round() / 10};
     }
     final from = _now();
-    s.finishSetup(why: ob.why, fastedBefore: ob.before, safe: ob.safe, plan: ob.plan, customH: ch, start: ob.start, body: body, bday: ob.bday == null ? null : _ymd(ob.bday!));
+    s.finishSetup(why: ob.why, fastedBefore: ob.before, safe: ob.safe, plan: ob.plan, customH: ch, start: ob.start, body: body, bday: ob.bday == null || ob.skip ? null : _ymd(ob.bday!)); // a skipped starting point keeps nothing
     setState(() => leaving = true);
     // the sun flies into the disc on Today, then this layer fades and Today's own disc takes over
     SchedulerBinding.instance.addPostFrameCallback((_) {
