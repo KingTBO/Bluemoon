@@ -145,6 +145,27 @@ String flexNext(Flex flex, int? startMs, int now) {
   return m;
 }
 
+/// Can a cheat day be set ahead, for tomorrow? Only the app has this rule (Tengbo, 2026-12-01: a fast counts for the day
+/// it ends, so in the evening, with today already counted, the day that needs a cheat day is tomorrow). Returns '' when
+/// it can, 'window' while today is not settled yet (then today is the day to use it for), or a reason code as [flexBlock].
+/// A running fast settles nothing: it may end today or tomorrow, so it keeps [flexBlock]'s "end the fast first".
+/// [free] must hold tomorrow's free day too (a birthday).
+String flexAheadBlock({required Flex flex, required List<Fast> fasts, List<TimeOff>? off, List<String> free = const [], required int now}) {
+  final today = dayKey(now), k = addDays(today, 1);
+  if (flex.used.contains(k)) return 'used';
+  if (off != null && (offActive(off, now) != null || offKeys(off).contains(k))) return 'break';
+  // today is settled when its goal is reached, or the day is free anyway
+  if (!(dayStatus(today, fasts, const []) == 'done' || free.contains(today))) return 'window';
+  if (free.contains(k)) return 'free';
+  if (flex.bank != null && flex.bank! < 1) return 'bank';
+  final recent = flex.used.where((x) {
+    final d = (keyToMs(k) - keyToMs(x)) / D;
+    return d > -7 && d < 7;
+  });
+  if (recent.length >= 2) return 'week';
+  return '';
+}
+
 /// Can a cheat day be used for day k (today, or yesterday before noon)? Returns a reason code, or '' when it can.
 String flexBlock(String k, {required Flex flex, required List<Fast> fasts, List<TimeOff>? off, List<String> free = const [], Fast? cur, required int now}) {
   final today = dayKey(now), y = addDays(today, -1), hr = DateTime.fromMillisecondsSinceEpoch(now).hour;

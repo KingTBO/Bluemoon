@@ -1,6 +1,7 @@
 // Today, built like the web app: start a fast, the timer counts, the plan sheet follows the unlock rules, the end is a hold,
 // and the end summary asks how it felt.
 import 'dart:convert';
+import 'dart:math' as math;
 import 'dart:io';
 
 import 'package:fasting_app/core/core.dart';
@@ -193,6 +194,99 @@ void main() {
     await settle(t, 800);
     expect(find.text('2 left'), findsOneWidget);
     expect(find.byKey(const ValueKey('cheatNext')), findsNothing);
+  });
+
+  test('a cheat day can be set ahead for tomorrow once today is settled', () {
+    int at(int y, int m, int d, [int h = 12]) => DateTime(y, m, d, h).millisecondsSinceEpoch;
+    final now = at(2026, 12, 1, 20), tom = '2026-12-02';
+    Fast f(int end, double h, [double goal = 16]) => Fast(id: 'x$end', start: end - (h * H).round(), end: end, goalH: goal);
+    final done = [f(at(2026, 12, 1, 13), 16.4)], early = [f(at(2026, 12, 1, 13), 12)];
+    days.Flex fx({int bank = 1, List<String> used = const []}) => days.Flex(bank: bank, mon: '2026-11-30', used: [...used]);
+    String ahead(List<Fast> fasts, days.Flex flex, {List<String> free = const []}) => days.flexAheadBlock(flex: flex, fasts: fasts, free: free, now: now);
+    // today reached its goal: tomorrow can take it
+    expect(ahead(done, fx()), '');
+    // nothing today, or a fast that ended early: today is the day to use it for
+    expect(ahead(const [], fx()), 'window');
+    expect(ahead(early, fx()), 'window');
+    // a free day today settles today too
+    expect(ahead(const [], fx(), free: ['2026-12-01']), '');
+    // the limits stay: the bank, two in a week, a birthday tomorrow, one already set
+    expect(ahead(done, fx(bank: 0)), 'bank');
+    expect(ahead(done, fx(bank: 2, used: ['2026-11-28', '2026-11-30'])), 'week');
+    expect(ahead(done, fx(), free: [tom]), 'free');
+    expect(ahead(done, fx(bank: 0, used: [tom])), 'used');
+  });
+
+  testWidgets('with today already counted, the cheat day is set for tomorrow and can be taken back', (t) async {
+    final n = DateTime.now().millisecondsSinceEpoch, y = DateTime.now();
+    final end = math.max(DateTime(y.year, y.month, y.day, 0, 5).millisecondsSinceEpoch, n - H), today = dayKey(n), tom = addDays(today, 1);
+    final s = await open(t, jsonEncode({
+      'v': 1,
+      'startedAt': n - 30 * D,
+      'flex': {'bank': 1, 'mon': mondayOf(n), 'used': <String>[]},
+      'fasts': [
+        {'id': 'a', 'start': end - 17 * H, 'end': end, 'goalH': 16, 'plan': '16'},
+      ],
+    }));
+    expect(dayKey(end), today);
+    await t.tap(find.byKey(const ValueKey('streak')));
+    await settle(t, 800);
+    // the button keeps its name; the line above it says which day it is for
+    expect(find.textContaining('Today already counts, so it will be used tomorrow, '), findsOneWidget);
+    expect(find.byKey(const ValueKey('cheatSet')), findsNothing);
+    final g = await t.startGesture(t.getCenter(find.text('Hold to use a cheat day')));
+    await settle(t, 1500);
+    await g.up();
+    await settle(t, 800);
+    expect(s.flex.used, [tom]);
+    expect(s.flex.bank, 0);
+    expect(find.text('Cheat day set for tomorrow.'), findsOneWidget);
+    await settle(t, 3500);
+    // Today's card says so
+    expect(t.widget<Text>(find.byKey(const ValueKey('streakSub'))).data, 'Cheat day tomorrow');
+    // the sheet shows the day and the way back
+    await t.tap(find.byKey(const ValueKey('streak')));
+    await settle(t, 800);
+    final row = find.byKey(const ValueKey('cheatSet'));
+    expect(find.descendant(of: row, matching: find.text('Cheat day')), findsOneWidget);
+    expect(find.descendant(of: row, matching: find.textContaining('Tomorrow, ')), findsOneWidget);
+    expect(find.text('Tomorrow keeps your streak. Reach your goal that day after all, and it comes back.'), findsOneWidget);
+    expect(find.text('Hold to use a cheat day'), findsNothing);
+    await t.ensureVisible(find.byKey(const ValueKey('cheatBack')));
+    await t.pump();
+    await t.tap(find.byKey(const ValueKey('cheatBack')));
+    await settle(t, 800);
+    expect(s.flex.used, isEmpty);
+    expect(s.flex.bank, 1);
+    expect(t.widget<Text>(find.byKey(const ValueKey('streakSub'))).data, '1 cheat day left');
+  });
+
+  testWidgets('Start works on a cheat day, and a goal reached that day gives the cheat day back', (t) async {
+    final n = DateTime.now().millisecondsSinceEpoch, today = dayKey(n);
+    final s = await open(t, jsonEncode({
+      'v': 1,
+      'startedAt': n - 30 * D,
+      'flex': {'bank': 0, 'mon': mondayOf(n), 'used': [today]},
+    }));
+    expect(find.text('Cheat day today'), findsOneWidget);
+    expect(find.text('Your streak holds today.'), findsOneWidget);
+    // nothing to take back first: the fast that starts now ends, and counts, on its own day
+    await t.tap(find.text('Start fast'));
+    await settle(t, 800);
+    expect(s.cur, isNotNull);
+    expect(find.textContaining('Take back'), findsNothing);
+    expect(find.text('Cheat day today'), findsNothing, reason: 'a running fast shows as a fast');
+    expect(s.flex.used, [today], reason: 'the cheat day stays');
+    // ended early on the cheat day: the cheat day still holds the day
+    s.cur!.start = n - 2 * H;
+    expect(isDone(s.end(n)!), isFalse);
+    expect(s.flex.used, [today]);
+    // a goal reached on the cheat day after all: it goes back to the bank
+    s.start(planById('16', 16), n - 17 * H);
+    expect(isDone(s.end(n)!), isTrue);
+    expect(s.flex.used, isEmpty);
+    expect(s.flex.bank, 1);
+    await settle(t, 3500);
   });
 
   testWidgets('in Care mode the card only shows the week: no cheat days, no chevron', (t) async {

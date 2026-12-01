@@ -259,6 +259,10 @@ class Store extends ChangeNotifier {
   TimeOff? offNow(int now) => offActive(off, now);
   bool cheatToday(int now) => flex.used.contains(dayKey(now));
 
+  /// A cheat day set ahead for tomorrow (the app's own rule, see [flexAheadBlock]).
+  bool cheatTomorrow(int now) => flex.used.contains(addDays(dayKey(now), 1));
+  String cheatAheadBlock(int now) => flexAheadBlock(flex: flex, fasts: fasts, off: off, free: bdays(now + D), now: now);
+
   void checkUnlocks(int now) {
     for (final k in [24, 36]) {
       final r = longStatus(k, profile, LongState(fasts: fasts, unwell: unwell, unlocked: unlocked), now);
@@ -309,6 +313,12 @@ class Store extends ChangeNotifier {
     }
     final f = Fast(id: 'f$now', start: c.start, end: now, goalH: c.goalH, plan: c.planId);
     fasts = [...fasts, f];
+    // a cheat day on a day that reached its goal after all was not needed, so it goes back to the bank
+    final k = dayKey(now);
+    if (isDone(f) && flex.used.contains(k)) {
+      flex.used = flex.used.where((x) => x != k).toList();
+      flex.bank = ((flex.bank ?? 0) + 1).clamp(0, 2);
+    }
     save();
     checkUnlocks(now);
     return f;

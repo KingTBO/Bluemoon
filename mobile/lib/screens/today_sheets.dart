@@ -516,38 +516,70 @@ class _CheatSheetState extends State<_CheatSheet> with SingleTickerProviderState
     super.dispose();
   }
 
-  String _block(int now) {
+  String _blockOf(String k, int now) {
     final s = widget.s, cur = s.cur;
-    return flexBlock(widget.day ?? dayKey(now), flex: s.flex, fasts: s.fasts, off: s.off, free: s.bdays(now), cur: cur == null ? null : Fast(start: cur.start, goalH: cur.goalH), now: now);
+    return flexBlock(k, flex: s.flex, fasts: s.fasts, off: s.off, free: s.bdays(now), cur: cur == null ? null : Fast(start: cur.start, goalH: cur.goalH), now: now);
+  }
+
+  /// The day the button is for, and why it can't be used ('' when it can). A day picked on Days is that day. Otherwise
+  /// it is today, or tomorrow once today is settled (its goal reached): the sheet picks, the person doesn't
+  /// (Tengbo, 2026-12-01).
+  ({String k, String blk, bool ahead}) _target(int now) {
+    final day = widget.day, today = dayKey(now);
+    if (day != null) return (k: day, blk: _blockOf(day, now), ahead: false);
+    final blk = _blockOf(today, now), tom = addDays(today, 1);
+    if (blk == 'used') return (k: today, blk: blk, ahead: false);
+    if (widget.s.flex.used.contains(tom)) return (k: tom, blk: 'used', ahead: true); // one is set ahead: show it, with its way back
+    if (blk.isEmpty) return (k: today, blk: blk, ahead: false);
+    final a = widget.s.cheatAheadBlock(now);
+    if (a == 'window' || a == 'break') return (k: today, blk: blk, ahead: false);
+    return (k: addDays(today, 1), blk: a, ahead: true);
   }
 
   void _use() {
-    final zh = Lang.of(context), now = _now(), s = widget.s;
+    final zh = Lang.of(context), now = _now(), s = widget.s, tg = _target(now);
     Haptics.play('medium');
     Navigator.of(context).pop();
-    if (_block(now).isNotEmpty) return Toast.show(context, zh ? '这天不能使用弹性日。' : 'A cheat day can’t be used for that day.');
-    s.useCheat(widget.day ?? dayKey(now));
-    Toast.show(context, zh ? '已使用弹性日，连续记录保持。' : 'Cheat day used. Your streak holds.');
+    if (tg.blk.isNotEmpty) return Toast.show(context, zh ? '这天不能使用弹性日。' : 'A cheat day can’t be used for that day.');
+    s.useCheat(tg.k);
+    Toast.show(context, tg.ahead ? (zh ? '明天已设为弹性日。' : 'Cheat day set for tomorrow.') : (zh ? '已使用弹性日，连续记录保持。' : 'Cheat day used. Your streak holds.'));
   }
 
   @override
   Widget build(BuildContext context) {
-    final zh = Lang.of(context), pal = Palette.of(context), s = widget.s, now = _now(), k = widget.day ?? dayKey(now);
+    final zh = Lang.of(context), pal = Palette.of(context), s = widget.s, now = _now(), tg = _target(now), k = tg.k;
     String l(String en, String z) => zh ? z : en;
-    final used = s.flex.used.contains(k), blk = _block(now), b = s.flex.bank ?? 0;
-    final why = switch (blk) {
-      'fasted' => l('You fasted today, so you don’t need one.', '今天你已经断食了，不需要使用。'),
-      'fasting' => l('You’re fasting now. End the fast first.', '你正在断食，先结束这次断食。'),
-      'free' => l('It’s your birthday, so the day is already free.', '今天是你的生日，本来就是自由日。'),
-      'bank' => l('None left for now.', '暂时用完了。'),
-      'week' => l('Two in a week is the limit, so you still fast at least five days.', '一周最多两个，这样每周至少断食五天。'),
-      _ => '',
-    };
+    final used = s.flex.used.contains(k), blk = tg.blk == 'used' ? '' : tg.blk, b = s.flex.bank ?? 0, today = dayKey(now);
+    // "Tomorrow, Wed, Dec 2": the day a cheat day set ahead is for
+    final tom = zh ? '明天，${dateLbl(keyToMs(k), true)}' : 'Tomorrow, ${dateLbl(keyToMs(k), false)}';
+    final why = tg.ahead
+        ? switch (blk) {
+            // today is settled, so the cheat day goes to tomorrow: say which day, or why tomorrow can't take one
+            '' when !used => l('Today already counts, so it will be used ${tom.replaceFirst('T', 't')}.', '今天已经算数了，所以会用在$tom。'),
+            'free' => l('Tomorrow is your birthday, so the day is already free.', '明天是你的生日，本来就是自由日。'),
+            'bank' => l('None left for now.', '暂时用完了。'),
+            'week' => l('Two in a week is the limit, so you still fast at least five days.', '一周最多两个，这样每周至少断食五天。'),
+            _ => '',
+          }
+        : switch (blk) {
+            'fasted' => l('You fasted today, so you don’t need one.', '今天你已经断食了，不需要使用。'),
+            'fasting' => l('You’re fasting now. End the fast first.', '你正在断食，先结束这次断食。'),
+            'free' => l('It’s your birthday, so the day is already free.', '今天是你的生日，本来就是自由日。'),
+            'bank' => l('None left for now.', '暂时用完了。'),
+            'week' => l('Two in a week is the limit, so you still fast at least five days.', '一周最多两个，这样每周至少断食五天。'),
+            _ => '',
+          };
     final sk = widget.streak;
     // Tengbo, 2026-12-01: "a new one every Monday" read as wrong in the first week, when none arrives yet. The rule
     // is said once, exactly, and the row under the bank gives the real day the next one comes.
     final rule = l('A new one arrives each Monday after your first week. You can keep two.', '第一周过后，每周一补充一个，最多存两个。');
-    final note = sk == null ? (why.isNotEmpty ? why : rule) : '${l('A day off that keeps your streak.', '休息一天，连续记录不断。')}${zh ? '' : ' '}${why.isNotEmpty ? why : rule}';
+    // a cheat day already set for tomorrow: what it does, and that it is never wasted
+    final set = l('Tomorrow keeps your streak. Reach your goal that day after all, and it comes back.', '明天连续记录不断。如果那天还是达成了目标，弹性日会自动退回。');
+    final note = tg.ahead && used
+        ? set
+        : sk == null
+            ? (why.isNotEmpty ? why : rule)
+            : '${l('A day off that keeps your streak.', '休息一天，连续记录不断。')}${zh ? '' : ' '}${why.isNotEmpty ? why : rule}';
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       if (sk == null)
         SheetHead(l('Cheat days', '弹性日'), lede: l('A calendar day off, midnight to midnight. Your streak keeps going.', '一个日历天，午夜到午夜，连续不会断。'))
@@ -588,12 +620,14 @@ class _CheatSheetState extends State<_CheatSheet> with SingleTickerProviderState
             ]),
           ),
         ),
+        // one is set ahead: the day it is for
+        if (tg.ahead && used) ValueRow(l('Cheat day', '弹性日'), key: const ValueKey('cheatSet'), value: tom),
         // the bank is not full: the day the next one arrives
         if (b < 2) ValueRow(l('New one arrives', '下次补充'), key: const ValueKey('cheatNext'), value: dateLbl(keyToMs(s.flexNextKey(now)), zh)),
       ]),
       Note(note, size: sk == null ? 15 : 13),
       if (used)
-        Btn(k == dayKey(now) ? l('Take today’s cheat day back', '收回今天的弹性日') : l('Take this cheat day back', '收回这天的弹性日'), sec: true, onTap: () {
+        Btn(k == today ? l('Take today’s cheat day back', '收回今天的弹性日') : (tg.ahead ? l('Take tomorrow’s cheat day back', '收回明天的弹性日') : l('Take this cheat day back', '收回这天的弹性日')), key: const ValueKey('cheatBack'), sec: true, onTap: () {
           s.undoCheat(k);
           Navigator.of(context).pop();
         })
@@ -870,15 +904,17 @@ class _FastSheetState extends State<_FastSheet> {
 }
 
 // ---------- the end of a fast ----------
-void endSheet(BuildContext context, Store s, Fast f, List<String> news) {
-  showSheet(context, (c) => _EndSheet(s: s, f: f, news: news));
+/// [cheatBack]: this fast reached its goal on a cheat day, so the cheat day went back to the bank.
+void endSheet(BuildContext context, Store s, Fast f, List<String> news, {bool cheatBack = false}) {
+  showSheet(context, (c) => _EndSheet(s: s, f: f, news: news, cheatBack: cheatBack));
 }
 
 class _EndSheet extends StatefulWidget {
   final Store s;
   final Fast f;
   final List<String> news;
-  const _EndSheet({required this.s, required this.f, required this.news});
+  final bool cheatBack;
+  const _EndSheet({required this.s, required this.f, required this.news, this.cheatBack = false});
   @override
   State<_EndSheet> createState() => _EndSheetState();
 }
@@ -958,7 +994,9 @@ class _EndSheetState extends State<_EndSheet> {
         ]),
       ),
       Note(done
-          ? l('You reached your goal. Eat gently and drink some water.', '你达成了目标。慢慢吃，先喝点水。')
+          ? (widget.cheatBack
+              ? l('You reached your goal, so today’s cheat day is back. Eat gently and drink some water.', '你达成了目标，今天的弹性日已退回。慢慢吃，先喝点水。')
+              : l('You reached your goal. Eat gently and drink some water.', '你达成了目标。慢慢吃，先喝点水。'))
           : cm
               ? l('That still counts as a fast. Listening to your body is the point.', '这也算一次断食。倾听身体才是重点。')
               : l('That still counts as a fast. Listening to your body is the point, and your streak is yours to keep going.', '这也算一次断食。倾听身体才是重点，你的连续记录还可以继续。')),

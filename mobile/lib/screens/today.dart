@@ -110,12 +110,10 @@ class TodayState extends State<TodayScreen> with SingleTickerProviderStateMixin 
   // ---------- start and end ----------
   void startFlow() {
     final t = now;
-    if (s.offNow(t) != null || s.cheatToday(t)) {
+    // a cheat day never blocks Start: a fast begun on it ends, and counts, on the next day (Tengbo, 2026-12-01)
+    if (s.offNow(t) != null) {
       Haptics.play('nope');
-      Toast.show(
-        context,
-        s.offNow(t) != null ? _l('Ready to fast? Tap End break at the top first.', '准备好断食了吗？先点上方的“结束休息”。') : _l('Today is a cheat day. Tap Take back at the top first.', '今天是弹性日。先点上方的“收回”。'),
-      );
+      Toast.show(context, _l('Ready to fast? Tap End break at the top first.', '准备好断食了吗？先点上方的“结束休息”。'));
       return;
     }
     var p = s.plan;
@@ -143,7 +141,7 @@ class TodayState extends State<TodayScreen> with SingleTickerProviderStateMixin 
 
   void beginFast(Plan p) {
     final t = now;
-    if (s.offNow(t) != null || s.cheatToday(t)) return;
+    if (s.offNow(t) != null) return;
     s.start(p, t);
     Haptics.play('medium');
     _lastHour = -1;
@@ -156,6 +154,7 @@ class TodayState extends State<TodayScreen> with SingleTickerProviderStateMixin 
     if (c == null) return;
     final t = now, hrs = (t - c.start) / H;
     final openBefore = ['16', '18', '20', '23'].where(s.planEarned).toList();
+    final hadCheat = s.cheatToday(t);
     final f = s.end(t);
     if (f == null) {
       setState(() {});
@@ -173,7 +172,7 @@ class TodayState extends State<TodayScreen> with SingleTickerProviderStateMixin 
     }
     setState(() {});
     Timer(Duration(milliseconds: beat), () {
-      if (mounted) endSheet(context, s, f, news);
+      if (mounted) endSheet(context, s, f, news, cheatBack: hadCheat && !s.cheatToday(t));
     });
   }
 
@@ -221,7 +220,7 @@ class TodayState extends State<TodayScreen> with SingleTickerProviderStateMixin 
     final sk = SkyNow.of(s, t), sun = sk.sun, hp = sk.hp;
     final cur = s.cur, le = s.lastFast, p = s.plan;
     var mode = cur != null ? 'fast' : (le != null && le.ended && t - le.end! < Store.eatH(le) * H ? 'eat' : 'idle');
-    final offA = s.offNow(t), brk = offA != null && cur == null, chd = s.cheatToday(t);
+    final offA = s.offNow(t), brk = offA != null && cur == null, chd = s.cheatToday(t) && cur == null; // a running fast shows as a fast
     if (brk || chd) mode = 'idle';
     final goal = cur != null ? cur.goalH : (mode == 'eat' ? le!.goalH : p.fast.toDouble());
     final eatLen = le != null ? Store.eatH(le) : 0.0, eatEl = mode == 'eat' ? (t - le!.end!) / H : 0.0;
@@ -269,7 +268,7 @@ class TodayState extends State<TodayScreen> with SingleTickerProviderStateMixin 
       k = _l('Cheat day', '弹性日');
       bigText = _l('Day off', '休息');
       greet = true;
-      tip = _tip(_l('Your streak holds. Take back the cheat day above to start a fast.', '连续记录保持。想断食，请先收回上方的弹性日。'), always: true);
+      tip = _tip(_l('Your streak holds today.', '今天连续记录保持。'), always: true);
     } else if (mode == 'idle') {
       k = s.fasts.isNotEmpty ? _l('Ready', '准备好了') : _l('First fast', '首次断食');
       bigSec = p.fast * 3600;
@@ -834,7 +833,12 @@ class TodayState extends State<TodayScreen> with SingleTickerProviderStateMixin 
         ? _l('No streak yet', '还没有连续记录')
         : _l('No streak running', '目前没有连续记录');
     final open = !offOn && !cm, b = s.flex.bank ?? 0;
-    final sub = b == 0 ? _l('No cheat days left', '弹性日已用完') : _l('$b cheat ${b == 1 ? 'day' : 'days'} left', '还有 $b 个弹性日');
+    // one set ahead for tomorrow is the news; otherwise how many are left
+    final sub = s.cheatTomorrow(now)
+        ? _l('Cheat day tomorrow', '明天是弹性日')
+        : b == 0
+        ? _l('No cheat days left', '弹性日已用完')
+        : _l('$b cheat ${b == 1 ? 'day' : 'days'} left', '还有 $b 个弹性日');
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
       child: Semantics(
