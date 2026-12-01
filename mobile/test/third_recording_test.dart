@@ -5,6 +5,7 @@ import 'package:fasting_app/core/dates.dart' show H;
 import 'package:fasting_app/screens/setup.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'me_test.dart' show openMe, k, tapK, hold, now0;
@@ -120,4 +121,49 @@ void main() {
     expect(fill(), 0, reason: 'the next fast starts with a clear button');
     await step(t, 4000); // the toast goes
   });
+  // Tengbo, 1 Dec 2026: while holding, Android showed the grey fill as a square bar over the pill, and the iPhone
+  // showed a thin green and orange line under the button in daytime (a scaled glass blur).
+  for (final tp in [TargetPlatform.android, TargetPlatform.iOS]) {
+    testWidgets('while holding, the fill stays inside the pill and the glass blur is never scaled ($tp)', (t) async {
+      debugDefaultTargetPlatformOverride = tp;
+      try {
+        await openMe(t, extra: {'cur': {'start': now0 - 5 * H, 'goalH': 16, 'plan': '16'}});
+        await t.tap(k('tab0'));
+        await step(t, 800);
+        final g = await t.startGesture(t.getCenter(k('act')));
+        for (var i = 0; i < 6; i++) {
+          await t.pump(const Duration(milliseconds: 100));
+        }
+        expect(find.text('Keep holding…'), findsOneWidget);
+        final bar = find.descendant(of: k('act'), matching: find.byType(FractionallySizedBox));
+        final clip = find.ancestor(of: bar, matching: find.byKey(const ValueKey('actFill')));
+        expect(clip, findsOneWidget, reason: 'the fill is clipped');
+        expect(t.widget<ClipRRect>(clip).borderRadius, BorderRadius.circular(999), reason: 'to the pill');
+        expect(t.getSize(clip), t.getSize(k('act')), reason: 'the clip is the whole button');
+        // the button is pressed in, by a scale that sits under the blur, never over it
+        final blur = find.descendant(of: k('act'), matching: find.byType(BackdropFilter));
+        final press = find.descendant(of: k('act'), matching: find.byType(Transform));
+        expect(press, findsOneWidget);
+        expect(t.widget<Transform>(press).transform.storage[0], closeTo(.97, .001));
+        if (tp == TargetPlatform.android) {
+          expect(blur, findsNothing, reason: 'no glass on Android');
+        } else {
+          expect(blur, findsOneWidget);
+          expect(find.descendant(of: blur, matching: find.byType(Transform)), findsOneWidget, reason: 'the scale is inside the blur');
+          final shape = t.renderObject<RenderClipRRect>(find.ancestor(of: blur, matching: find.descendant(of: k('act'), matching: find.byType(ClipRRect))));
+          final box = t.getRect(k('act'));
+          final got = shape.clipper!.getClip(box.size);
+          expect(got.width, closeTo(box.width * .97, .01), reason: 'the blur is clipped to the pressed pill');
+          expect(got.height, closeTo(box.height * .97, .01));
+          expect(got.center.dx, closeTo(box.width / 2, .01));
+        }
+        await g.cancel();
+        await step(t, 600);
+        expect(find.text('Hold to end fast'), findsOneWidget);
+        expect(t.widget<Transform>(press).transform.storage[0], closeTo(1, .001));
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    });
+  }
 }

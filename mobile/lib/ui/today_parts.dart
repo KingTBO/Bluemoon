@@ -128,7 +128,11 @@ class Glass extends StatelessWidget {
   final List<BoxShadow>? shadow;
   final Color? edge;
   final double saturate; // the web's backdrop-filter saturate(): 1.8 on the tab bar and the end button, 1.4 on the streak card
-  const Glass({super.key, required this.child, required this.color, required this.radius, this.blur = 20, this.shadow, this.edge, this.saturate = 1});
+
+  /// A press: the surface shrinks about its centre. The blur itself is never scaled, only clipped smaller: on a
+  /// phone a scaled bounded blur leaves a thin green and orange line along the edge (Tengbo, 2026-12-01).
+  final double? scale;
+  const Glass({super.key, required this.child, required this.color, required this.radius, this.blur = 20, this.shadow, this.edge, this.saturate = 1, this.scale});
 
   /// A bounded blur: it only reads what is under the glass, like CSS backdrop-filter, so a bright neighbour
   /// (the yellow Start button above the tab bar) can't bleed in as a coloured band along the edge.
@@ -147,8 +151,9 @@ class Glass extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // Android: the same tinted surface without the frosted blur, which is Apple's material, not Android's
+    final sc = scale;
     if (androidLook) {
-      return DecoratedBox(
+      final box = DecoratedBox(
         decoration: BoxDecoration(
           color: color,
           borderRadius: radius,
@@ -157,23 +162,37 @@ class Glass extends StatelessWidget {
         ),
         child: child,
       );
+      return sc == null ? box : Transform.scale(scale: sc, child: box);
     }
+    final face = DecoratedBox(
+      decoration: BoxDecoration(
+        color: color,
+        borderRadius: radius,
+        border: edge == null ? null : Border.all(color: edge!, width: .5),
+      ),
+      child: child,
+    );
     return DecoratedBox(
         decoration: BoxDecoration(borderRadius: radius, boxShadow: shadow),
         child: ClipRRect(
           borderRadius: radius,
+          clipper: sc == null ? null : _Pressed(radius, sc),
           child: BackdropFilter(
             filterConfig: _filter(blur, saturate),
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: color,
-                borderRadius: radius,
-                border: edge == null ? null : Border.all(color: edge!, width: .5),
-              ),
-              child: child,
-            ),
+            child: sc == null ? face : Transform.scale(scale: sc, child: face),
           ),
         ),
       );
   }
+}
+
+/// The glass's own shape, shrunk about its centre: what a pressed [Glass] shows of its blur.
+class _Pressed extends CustomClipper<RRect> {
+  final BorderRadius radius;
+  final double scale;
+  const _Pressed(this.radius, this.scale);
+  @override
+  RRect getClip(Size size) => (radius * scale).toRRect(Rect.fromCenter(center: size.center(Offset.zero), width: size.width * scale, height: size.height * scale));
+  @override
+  bool shouldReclip(_Pressed old) => old.scale != scale || old.radius != radius;
 }

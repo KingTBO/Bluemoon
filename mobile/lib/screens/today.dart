@@ -892,34 +892,41 @@ class TodayState extends State<TodayScreen> with SingleTickerProviderStateMixin 
     final fill = ending ? c.ink.withValues(alpha: .16) : const Color(0x29000000);
     final btn = AnimatedBuilder(
       animation: _hold,
-      builder: (context, _) => AnimatedScale(
-        scale: _holding ? .97 : 1,
+      // the press: the pill shrinks a touch. The glass does the scaling itself, so its blur is never scaled
+      builder: (context, _) => TweenAnimationBuilder<double>(
+        tween: Tween(end: _holding ? .97 : 1.0),
         duration: const Duration(milliseconds: 100),
-        child: Glass(
+        builder: (context, press, _) => Glass(
           key: const ValueKey('act'),
           color: bg,
           blur: ending ? 24 : 0,
           saturate: ending ? 1.8 : 1,
           radius: BorderRadius.circular(999),
           edge: ending ? c.ink.withValues(alpha: .14) : null,
+          scale: press,
           child: SizedBox(
             height: 54,
-            child: Stack(
-              children: [
-                Positioned.fill(
-                  child: FractionallySizedBox(
-                    alignment: Alignment.centerLeft,
-                    widthFactor: _hold.value,
-                    child: ColoredBox(color: fill),
+            // clipped to the pill, so the fill's square corners never show (Android has no glass clip of its own)
+            child: ClipRRect(
+              key: const ValueKey('actFill'),
+              borderRadius: BorderRadius.circular(999),
+              child: Stack(
+                children: [
+                  Positioned.fill(
+                    child: FractionallySizedBox(
+                      alignment: Alignment.centerLeft,
+                      widthFactor: _hold.value,
+                      child: ColoredBox(color: fill),
+                    ),
                   ),
-                ),
-                Center(
-                  child: Text(
-                    label,
-                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: fg, letterSpacing: -.4),
+                  Center(
+                    child: Text(
+                      label,
+                      style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: fg, letterSpacing: -.4),
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
