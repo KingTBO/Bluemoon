@@ -168,7 +168,7 @@ class _MeScreenState extends State<MeScreen> {
                   sub: androidLook
                       ? l('Status bar and lock screen', '状态栏和锁屏')
                       : hasIsland(mq)
-                      ? l('Also on the Lock Screen', '锁屏上也会显示')
+                      ? null // the name says it; Tengbo took the second line out (2026-12-01)
                       : l('On the Lock Screen', '显示在锁屏'),
                 ),
                 _sw(pal, 'd3', MeIcon.moon, 'navy', l('3D moon and sun', '3D 月亮和太阳'), s.d3 && _orbOk != false, _orbOk == false ? null : (v) => s.set(() => s.d3 = v)),

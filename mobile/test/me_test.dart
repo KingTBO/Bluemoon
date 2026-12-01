@@ -99,7 +99,7 @@ void main() {
   // signing in: test/account_test.dart
 
   // Tengbo, 1 Dec 2026: "Live Activity" is Apple's word; iPhone users know the Dynamic Island. Phones without one keep it.
-  for (final (top, title, sub) in [(59.0, 'Dynamic Island', 'Also on the Lock Screen'), (47.0, 'Live Activity', 'On the Lock Screen'), (20.0, 'Live Activity', 'On the Lock Screen')]) {
+  for (final (top, title, sub) in <(double, String, String?)>[(59.0, 'Dynamic Island', null), (47.0, 'Live Activity', 'On the Lock Screen'), (20.0, 'Live Activity', 'On the Lock Screen')]) {
     testWidgets('on an iPhone with a ${top.round()} pt status bar the running fast switch is "$title"', (t) async {
       debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
       t.view.padding = FakeViewPadding(top: top * t.view.devicePixelRatio, bottom: 34 * t.view.devicePixelRatio);
@@ -110,7 +110,11 @@ void main() {
         await t.ensureVisible(k('sw-live'));
         await t.pump();
         expect(find.text(title), findsOneWidget);
-        expect(t.widget<Text>(k('sub-live')).data, sub);
+        if (sub == null) {
+          expect(k('sub-live'), findsNothing, reason: 'the name says it all');
+        } else {
+          expect(t.widget<Text>(k('sub-live')).data, sub);
+        }
         expect(find.text('Live update'), findsNothing);
         await tapK(t, 'sw-live', 400);
         expect(s.liveOn, isFalse);

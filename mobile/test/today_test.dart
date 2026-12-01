@@ -180,7 +180,7 @@ void main() {
     expect(d.weekday, DateTime.monday);
     final row = find.byKey(const ValueKey('cheatNext'));
     expect(row, findsOneWidget);
-    expect(find.descendant(of: row, matching: find.text('Next one')), findsOneWidget);
+    expect(find.descendant(of: row, matching: find.text('New one arrives')), findsOneWidget);
     expect(find.descendant(of: row, matching: find.textContaining('Mon, ')), findsOneWidget);
     expect(find.descendant(of: row, matching: find.textContaining(' ${d.day}')), findsOneWidget);
     expect(find.text('A day off that keeps your streak. A new one arrives each Monday after your first week. You can keep two.'), findsOneWidget);

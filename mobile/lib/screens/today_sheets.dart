@@ -589,7 +589,7 @@ class _CheatSheetState extends State<_CheatSheet> with SingleTickerProviderState
           ),
         ),
         // the bank is not full: the day the next one arrives
-        if (b < 2) ValueRow(l('Next one', '下一个'), key: const ValueKey('cheatNext'), value: dateLbl(keyToMs(s.flexNextKey(now)), zh)),
+        if (b < 2) ValueRow(l('New one arrives', '下次补充'), key: const ValueKey('cheatNext'), value: dateLbl(keyToMs(s.flexNextKey(now)), zh)),
       ]),
       Note(note, size: sk == null ? 15 : 13),
       if (used)
