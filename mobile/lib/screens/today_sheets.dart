@@ -478,13 +478,12 @@ class _NowSheetState extends State<_NowSheet> {
 }
 
 // ---------- cheat days and breaks ----------
-/// Opened from Today's cheat day bar and from Me. Days only shows a cheat day as text (Tengbo, 2026-12-01: a cheat
-/// day starts the moment you hold the button, so there is no picking a day for it).
-void cheatSheet(BuildContext context, Store s, [TodayState? today]) {
+/// [day] is the day to use it for (Days: today, or yesterday before noon); Today uses today.
+void cheatSheet(BuildContext context, Store s, [TodayState? today, String? day]) {
   final now = _now();
   if (s.offNow(now) != null || s.care) return;
   s.flexTick(now);
-  showSheet(context, (c) => _CheatSheet(s: s));
+  showSheet(context, (c) => _CheatSheet(s: s, day: day));
 }
 
 /// Today's streak card: this week's days, then the cheat days (Tengbo picked "say it on the card", 2026-12-01).
@@ -498,8 +497,9 @@ void streakSheet(BuildContext context, Store s, String head, List<({String statu
 
 class _CheatSheet extends StatefulWidget {
   final Store s;
+  final String? day;
   final ({String head, List<({String status, bool today})> week})? streak;
-  const _CheatSheet({required this.s, this.streak});
+  const _CheatSheet({required this.s, this.day, this.streak});
   @override
   State<_CheatSheet> createState() => _CheatSheetState();
 }
@@ -521,10 +521,12 @@ class _CheatSheetState extends State<_CheatSheet> with SingleTickerProviderState
     return flexBlock(k, flex: s.flex, fasts: s.fasts, off: s.off, free: s.bdays(now), cur: cur == null ? null : Fast(start: cur.start, goalH: cur.goalH), now: now);
   }
 
-  /// The day the button is for, and why it can't be used ('' when it can): today, or tomorrow once today is
-  /// settled (its goal reached). The sheet picks, the person doesn't (Tengbo, 2026-12-01).
+  /// The day the button is for, and why it can't be used ('' when it can). A day picked on Days is that day. Otherwise
+  /// it is today, or tomorrow once today is settled (its goal reached): the sheet picks, the person doesn't
+  /// (Tengbo, 2026-12-01).
   ({String k, String blk, bool ahead}) _target(int now) {
-    final today = dayKey(now);
+    final day = widget.day, today = dayKey(now);
+    if (day != null) return (k: day, blk: _blockOf(day, now), ahead: false);
     final blk = _blockOf(today, now), tom = addDays(today, 1);
     if (blk == 'used') return (k: today, blk: blk, ahead: false);
     if (widget.s.flex.used.contains(tom)) return (k: tom, blk: 'used', ahead: true); // one is set ahead: show it, with its way back
@@ -638,7 +640,7 @@ class _CheatSheetState extends State<_CheatSheet> with SingleTickerProviderState
       ]),
       Note(note, size: sk == null ? 15 : 13),
       if (used)
-        Btn(k == today ? l('Take today’s cheat day back', '收回今天的弹性日') : (span != null ? l('Take this cheat day back', '收回这个弹性日') : l('Take tomorrow’s cheat day back', '收回明天的弹性日')), key: const ValueKey('cheatBack'), sec: true, onTap: () {
+        Btn(k == today ? l('Take today’s cheat day back', '收回今天的弹性日') : (tg.ahead ? (span != null ? l('Take this cheat day back', '收回这个弹性日') : l('Take tomorrow’s cheat day back', '收回明天的弹性日')) : l('Take this cheat day back', '收回这天的弹性日')), key: const ValueKey('cheatBack'), sec: true, onTap: () {
           s.undoCheat(k);
           Navigator.of(context).pop();
         })

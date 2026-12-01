@@ -1,5 +1,5 @@
 // Days, built like the web app: the total and the month's moon, the calendar that slides between months (arrows,
-// a swipe, the month picker), the tapped day with Edit and Add a fast (a cheat day is plain text), the legend, Average fast,
+// a swipe, the month picker), the tapped day with Edit, Add a fast and Use a cheat day, the legend, Average fast,
 // and the example before the first fast. Also the alignment audit (Tengbo, 2026-11-27: "always do the audit") on
 // three phone sizes in English and 中文, and the smooth-motion rule: a month change glides on every frame.
 import 'dart:convert';
@@ -94,7 +94,7 @@ void main() {
     expect(find.text('First fast'), findsOneWidget);
   });
 
-  testWidgets('the totals: hours with fasts and average under them, then this month with its moon, days fasted and streak', (t) async {
+  testWidgets('the totals: hours with fasts and average under them, then this month with its moon and days fasted, as plain text', (t) async {
     final s = await openDays(t);
     final tt = totals(s.fasts);
     expect(tt.n, 5);
@@ -109,17 +109,18 @@ void main() {
       final label = t.getRect(find.descendant(of: k(x), matching: find.byType(Text)).first), value = t.getRect(find.descendant(of: k(x), matching: find.byType(Text)).last);
       expect(label.bottom, lessThanOrEqualTo(value.top + tol), reason: '$x label above its number');
     }
-    // this month: its name, the days fasted, and the streak
+    // this month: its name and the days fasted
     const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
     expect(t.widget<Text>(k('monthName')).data, months[DateTime.now().month - 1]);
     expect(t.widget<Text>(k('monthDays')).data, matches(RegExp(r'^\d+ of \d+ days fasted$')));
-    expect(find.descendant(of: k('stStreak'), matching: find.text('day streak')), findsOneWidget);
     expect(k('monthMoon'), findsOneWidget);
-    expect(k('monthChev'), findsOneWidget);
-    // the row opens Your streak
+    // plain text: the streak lives on Today's card only, and the row opens nothing (Tengbo, 2026-12-01)
+    expect(k('stStreak'), findsNothing);
+    expect(k('monthChev'), findsNothing);
+    expect(find.textContaining('streak'), findsNothing);
     await t.tap(k('monthRow'));
     await step(t, 800);
-    expect(find.text('Your streak'), findsOneWidget);
+    expect(find.text('Your streak'), findsNothing);
   });
 
   testWidgets('Care mode: this month keeps its moon and days fasted, with no streak and nothing to open', (t) async {
@@ -269,7 +270,7 @@ void main() {
     expect(k('dd-b'), findsNothing);
   });
 
-  testWidgets('an empty day offers Add a fast, and no cheat day button', (t) async {
+  testWidgets('an empty day offers Add a fast and Use a cheat day', (t) async {
     final s = await openDays(t);
     // the newest past day with nothing on it, this month
     final today = dayKey(now0);
@@ -286,8 +287,12 @@ void main() {
     await tapDay(t, empty);
     expect(find.text('Nothing logged'), findsOneWidget);
     expect(k('addDay'), findsOneWidget);
-    expect(k('cheatDay'), findsNothing);
-    expect(r(t, 'addDay').height, greaterThanOrEqualTo(44), reason: 'addDay tap target');
+    // like the web app, a cheat day is only for today, or yesterday until noon
+    final may = flexBlock(empty, flex: s.flex, fasts: s.fasts, off: s.off, cur: null, now: DateTime.now().millisecondsSinceEpoch).isEmpty;
+    expect(k('cheatDay'), may ? findsOneWidget : findsNothing);
+    for (final p in ['addDay', if (may) 'cheatDay']) {
+      expect(r(t, p).height, greaterThanOrEqualTo(44), reason: '$p tap target');
+    }
     await t.tap(k('addDay'));
     await step(t, 800);
     expect(find.text('Add a fast'), findsWidgets);
@@ -301,15 +306,16 @@ void main() {
     await step(t, 3000);
   });
 
-  testWidgets('a cheat day shows as plain text: Days has no button for it', (t) async {
-    // Tengbo, 2026-12-01: a cheat day is used from Today; Days only says a day has one
+  testWidgets('a cheat day from today', (t) async {
     final s = await openDays(t);
     final today = dayKey(DateTime.now().millisecondsSinceEpoch);
     await tapDay(t, today);
     expect(find.text('Nothing logged'), findsOneWidget);
-    expect(k('cheatDay'), findsNothing);
-    expect(find.text('Use a cheat day'), findsNothing);
-    s.useCheat(today);
+    await t.tap(k('cheatDay'));
+    await step(t, 800);
+    final g = await t.startGesture(t.getCenter(find.text('Hold to use a cheat day')));
+    await step(t, 1500);
+    await g.up();
     await step(t, 800);
     expect(s.flex.used, contains(today));
     expect(k('dd-flex'), findsOneWidget);
@@ -379,14 +385,11 @@ void main() {
         near(r(t, 'stAvg').left, tot.center.dx + 6, '$lang average at the middle');
         near(r(t, 'stFasts').top, r(t, 'stAvg').top, '$lang numbers level');
         expect(r(t, 'stAvg').right, lessThanOrEqualTo(tot.right - 16 + tol), reason: '$lang average inside the margin');
-        // this month's row: the moon on the left margin, the chevron on the right one, everything centred on one line
+        // this month's row: the moon on the left margin, with its two lines centred beside it
         final row = r(t, 'monthRow'), moon = r(t, 'monthMoon');
-        expect(row.height, greaterThanOrEqualTo(44), reason: '$lang month row tap target');
         near(moon.left, tot.left + 16, '$lang moon on the margin');
-        near(r(t, 'monthChev').right, tot.right - 16, '$lang chevron on the margin');
         near(moon.center.dy, row.center.dy, '$lang moon centred in its row');
-        near(r(t, 'monthChev').center.dy, row.center.dy, '$lang chevron centred in its row');
-        near(r(t, 'stStreak').center.dy, row.center.dy, '$lang streak centred in its row');
+        near((r(t, 'monthName').top + r(t, 'monthDays').bottom) / 2, row.center.dy, '$lang month text centred in its row');
         near(row.bottom, tot.bottom, '$lang month row ends the card');
         // an open day keeps inside the card
         final day = dayKey(s.fasts.first.end!);

@@ -385,17 +385,16 @@ class DaysState extends State<DaysScreen> with TickerProviderStateMixin {
     );
   }
 
-  // ---------- Total fasted with its two numbers, then this month: the moon, the days fasted and the streak ----------
-  // (Tengbo picked "B1", 2026-12-01: every number has its own label and room; all time above the line, this month below)
+  // ---------- Total fasted with its two numbers, then this month: the moon and the days fasted ----------
+  // (Tengbo picked "B1", 2026-12-01: every number has its own label and room; all time above the line, this month below.
+  // The streak that stood beside the month, and opened Your streak, is gone: it repeated Today's streak card, so
+  // the row is plain text now. Tengbo, 2026-12-01.)
   Widget _totals(Palette pal, bool zh, String Function(String, String) l) {
     final now = _now(), t = totals(s.fasts), d = DateTime.now(), since = DateTime.fromMillisecondsSinceEpoch(t.since);
     final care = s.care;
     // Care mode counts the days plainly; otherwise a cheat day or a free day is not a day fasted
     final r = care ? monthRecap(s.fasts, d.year, d.month - 1) : monthRecap(s.fasts, d.year, d.month - 1, s.flex.used, s.freeKeys(now));
     final days = (r['days'] as List).cast<String>(), n = days.where((x) => x == 'done' || x == 'early').length;
-    final st = care ? 0 : s.curStreak(now);
-    // the row opens Your streak (the sheet behind Today's streak card), except in Care mode and during time off
-    final open = !care && s.offNow(now) == null;
     final big = TextStyle(fontSize: 48, height: 1.05, fontWeight: FontWeight.w700, letterSpacing: -.96, color: pal.label, fontFeatures: const [FontFeature.tabularFigures()]);
     final cap = TextStyle(fontSize: 13, height: 1.3, color: pal.label2);
     final val = TextStyle(fontSize: 20, height: 1.2, fontWeight: FontWeight.w700, color: pal.label, fontFeatures: const [FontFeature.tabularFigures()]);
@@ -410,16 +409,6 @@ class DaysState extends State<DaysScreen> with TickerProviderStateMixin {
             ),
           ]),
         );
-    void streak() {
-      final today = dayKey(now), sf = s.streakFasts, ok = s.freeKeys(now);
-      final head = st > 0
-          ? l('$st ${st == 1 ? 'day' : 'days'} in a row', '$st 天连续')
-          : sf.isEmpty
-              ? l('No streak yet', '还没有连续记录')
-              : l('No streak running', '目前没有连续记录');
-      streakSheet(context, s, head, [for (var i = 6; i >= 0; i--) (status: dayStatus(addDays(today, -i), sf, s.flex.used, ok), today: i == 0)]);
-    }
-
     final month = zh ? '${d.month}月' : _moEn[d.month - 1];
     final row = ConstrainedBox(
       constraints: const BoxConstraints(minHeight: 68),
@@ -434,17 +423,6 @@ class DaysState extends State<DaysScreen> with TickerProviderStateMixin {
               Text(l('$n of ${days.length} days fasted', '已断食 $n / ${days.length} 天'), key: const ValueKey('monthDays'), style: cap),
             ]),
           ),
-          if (!care) ...[
-            const SizedBox(width: 12),
-            Column(key: const ValueKey('stStreak'), crossAxisAlignment: CrossAxisAlignment.end, mainAxisSize: MainAxisSize.min, children: [
-              Text('$st', style: val),
-              Text(l('day streak', '天连续'), style: cap),
-            ]),
-          ],
-          if (open) ...[
-            const SizedBox(width: 12),
-            SizedBox(key: const ValueKey('monthChev'), width: 8, height: 14, child: LineIcon(LineIcon.chev, size: 8, box: 8, stroke: 2, color: pal.label3)),
-          ],
         ]),
       ),
     );
@@ -483,11 +461,9 @@ class DaysState extends State<DaysScreen> with TickerProviderStateMixin {
         Padding(padding: const EdgeInsets.only(left: 16), child: Container(height: .5, color: pal.separator)),
         Semantics(
           key: const ValueKey('monthRow'),
-          button: open,
           excludeSemantics: true,
-          label: [month, l('$n of ${days.length} days fasted', '已断食 $n / ${days.length} 天'), if (!care) l('$st day streak', '连续 $st 天')].join(zh ? '，' : ', '),
-          onTap: open ? streak : null,
-          child: open ? Pressable(onTap: streak, child: row) : row,
+          label: [month, l('$n of ${days.length} days fasted', '已断食 $n / ${days.length} 天')].join(zh ? '，' : ', '),
+          child: row,
         ),
       ]),
     );
@@ -681,6 +657,8 @@ class DaysState extends State<DaysScreen> with TickerProviderStateMixin {
     final list = [...(fastDays(s.fasts)[k] ?? const <Fast>[])]..sort((a, b) => a.end!.compareTo(b.end!));
     final fl = s.flex.used.contains(k), none = list.isEmpty && !fl;
     final du = pal.dark ? _discUDark : _discU;
+    final cur = s.cur;
+    final canCheat = !s.care && flexBlock(k, flex: s.flex, fasts: s.fasts, off: s.off, free: s.bdays(now), cur: cur == null ? null : Fast(start: cur.start, goalH: cur.goalH), now: now).isEmpty;
     Widget pill(String key, String txt, VoidCallback? onTap, {double h = 44, double pad = 16}) {
       final box = Container(
         constraints: BoxConstraints(minHeight: h),
@@ -720,12 +698,10 @@ class DaysState extends State<DaysScreen> with TickerProviderStateMixin {
       if (none && k.compareTo(t) <= 0)
         Padding(
           padding: const EdgeInsets.only(top: 10),
-          // a cheat day is not offered here: it is used from Today, and a day that has one says so in plain text below
-          // (Tengbo, 2026-12-01)
-          child: Align(
-            alignment: Alignment.centerLeft,
-            child: pill('addDay', l('Add a fast', '补记断食'), () => fastSheet(context, s, null, addKey: k, onSaved: _saved)),
-          ),
+          child: Wrap(spacing: 8, runSpacing: 8, children: [
+            pill('addDay', l('Add a fast', '补记断食'), () => fastSheet(context, s, null, addKey: k, onSaved: _saved)),
+            if (canCheat) pill('cheatDay', l('Use a cheat day', '使用弹性日'), () => cheatSheet(context, s, null, k)),
+          ]),
         ),
       for (final f in list)
         () {
