@@ -1,5 +1,7 @@
 // Port of js/core.js's city search (searchCities, cityIndex, fold), the time zone's name (zoneName) and guessCity.
 // Same answers as the web app (test/core_parity_test.dart, goldens "search" and "zones").
+import 'dart:math' as math;
+
 import 'places.g.dart';
 import 'sun.dart';
 
@@ -103,10 +105,41 @@ List<CityHit> searchCities(String q, bool zh) {
   ];
 }
 
-/// The name of where the sky comes from: "Your location", a picked city, a listed city, or the phone's time zone.
+/// The listed city a spot is in or next to (within [within] km), the way a weather app names where you are; null when
+/// none is that near. App only (the web app says "your location"). Nothing is looked up online: these are the
+/// cities bundled for the search, so the location still never leaves the phone.
+({String en, String zh, double km})? nearCity(double lat, double lon, {double within = 50}) {
+  const rad = math.pi / 180;
+  _Entry? best;
+  var bd = double.infinity;
+  final cl = math.cos(lat * rad);
+  for (final c in _cityIndex()) {
+    // flat-earth distance is plenty at this range; the longitude difference wraps at the date line
+    var dl = (c.lon - lon).abs();
+    if (dl > 180) dl = 360 - dl;
+    final dy = (c.lat - lat) * 111.19, dx = dl * 111.19 * cl, d = dx * dx + dy * dy;
+    if (d < bd) {
+      bd = d;
+      best = c;
+    }
+  }
+  final km = math.sqrt(bd);
+  if (best == null || km > within) return null;
+  return (en: best.en, zh: best.zh.isEmpty ? best.en : best.zh, km: km);
+}
+
+/// The city a shared location is in, or null when it is not shared, is from before a trip, or no listed city is near.
+String? hereCity(Place p, bool zh) {
+  if (p.key != 'here' || hereStale(p) || p.lat == null || p.lon == null) return null;
+  final n = nearCity(p.lat!, p.lon!);
+  return n == null ? null : (zh ? n.zh : n.en);
+}
+
+/// The name of where the sky comes from: the city you are in (Tengbo, 2026-12-02: "just give the city, like the
+/// weather app", not "your location"), a picked city, a listed city, or the phone's time zone.
 String placeName(Place p, bool zh) {
   final c = CITIES[p.key];
-  if (p.key == 'here' && !hereStale(p)) return zh ? '当前位置' : 'Your location';
+  if (p.key == 'here' && !hereStale(p)) return hereCity(p, zh) ?? (zh ? '当前位置' : 'Your location');
   if (p.key == 'pick') return (zh ? p.zh : p.en) ?? '';
   if (c != null) return zh ? c.zh : c.en;
   return zoneName(deviceZone(), zh);

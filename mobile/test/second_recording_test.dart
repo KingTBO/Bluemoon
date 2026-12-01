@@ -95,7 +95,10 @@ void main() {
     await t.drag(k('meScroll'), const Offset(0, -260));
     await step(t, 700);
     expect(r(t, 'tabBar'), bar, reason: 'scrolling down does not shrink or move it');
-    expect(find.descendant(of: k('tabBar'), matching: find.byType(Text)), findsNothing, reason: 'icons alone, no names under them');
+    expect(find.descendant(of: k('tabBar'), matching: find.byType(Text)), findsNWidgets(4), reason: 'every tab has its name under the icon (Tengbo, 2 Dec 2026)');
+    for (final w in ['Today', 'Days', 'Friends', 'Me']) {
+      expect(find.descendant(of: k('tabBar'), matching: find.text(w)), findsOneWidget, reason: w);
+    }
     expect(t.getSemantics(k('tab0')).label, isNotEmpty, reason: 'screen readers still hear every name');
     // the chosen tab's icon sits in its pill, and a tap opens another tab
     near(r(t, 'tabPill').center.dx, t.getRect(find.descendant(of: k('tab3'), matching: find.byType(LineIcon))).center.dx, 'pill under Me');

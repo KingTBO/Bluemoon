@@ -264,7 +264,22 @@ void main() {
     await t.tap(find.byKey(const ValueKey('city-chengdu')));
     await step(t);
     expect(s.place.key, 'chengdu');
-    expect(find.text('Matched to Chengdu.'), findsOneWidget);
+    // the line is the city alone, as a weather app shows it (Tengbo, 2 Dec 2026)
+    final say = find.byKey(const ValueKey('obSkySay'));
+    expect(find.descendant(of: say, matching: find.text('Chengdu')), findsOneWidget);
+    expect(find.byKey(const ValueKey('obSkyNear')), findsNothing, reason: 'the arrow is for a shared location');
+    // a shared location: its city, with the arrow that marks where you are
+    s.setPlace(const Place('here', lat: 59.91, lon: 10.75, zone: 'Europe/Oslo'));
+    setup(t).refresh(() {});
+    await step(t, 600);
+    expect(find.descendant(of: say, matching: find.text('Oslo')), findsOneWidget);
+    expect(find.byKey(const ValueKey('obSkyNear')), findsOneWidget);
+    expect(find.text('Matched to where you are.'), findsNothing);
+    // far from every listed city, the old words stay
+    s.setPlace(const Place('here', lat: 63.43, lon: 10.39, zone: 'Europe/Oslo'));
+    setup(t).refresh(() {});
+    await step(t, 600);
+    expect(find.text('Matched to where you are.'), findsOneWidget);
     expect(cta('Continue'), findsOneWidget);
   });
 

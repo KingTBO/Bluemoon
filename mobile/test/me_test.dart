@@ -89,11 +89,51 @@ void main() {
       expect(find.text(w), findsOneWidget, reason: w);
     }
     expect(find.text('2 left'), findsOneWidget);
-    expect(find.text('Your location'), findsOneWidget);
+    expect(find.descendant(of: k('me-place'), matching: find.text('Oslo')), findsOneWidget, reason: 'a shared location is named by its city');
     // Location sits in Your data, not Fasting (Tengbo, 2026-12-01)
     expect(find.descendant(of: k('grpData'), matching: k('me-place')), findsOneWidget);
     expect(find.descendant(of: k('grpFasting'), matching: k('me-place')), findsNothing);
     expect(find.textContaining('v0.129.0 · saved on this device'), findsOneWidget);
+  });
+
+  // Tengbo, 2 Dec 2026: the place is named by its city, as a weather app does; no "precise location" and no time zone row.
+  // Searching for another city is for Ramadan mode (some follow another city's times where the days are extreme).
+  testWidgets('Location names the city, and in Ramadan mode offers another city', (t) async {
+    await openMe(t);
+    await tapK(t, 'me-place');
+    expect(find.descendant(of: k('placeCity'), matching: find.text('Oslo')), findsOneWidget);
+    expect(find.text('Update my location'), findsOneWidget);
+    expect(find.text('Precise location'), findsNothing);
+    expect(k('placeAuto'), findsNothing);
+    expect(k('placeFind'), findsOneWidget);
+    expect(find.text('Follow another city’s times for Ramadan.'), findsOneWidget);
+    expect(find.text('Only your city is used, and it stays on this phone.'), findsOneWidget);
+  });
+
+  testWidgets('outside Ramadan mode the Location sheet has no city search', (t) async {
+    await openMe(t, extra: {'ramOn': false});
+    await tapK(t, 'me-place');
+    expect(find.descendant(of: k('placeCity'), matching: find.text('Oslo')), findsOneWidget);
+    expect(find.text('Update my location'), findsOneWidget);
+    expect(k('placeFind'), findsNothing);
+  });
+
+  testWidgets('before a location is shared the city comes from the time zone and the sheet says so', (t) async {
+    await openMe(t, extra: {'ramOn': false, 'place': {'key': 'zone'}});
+    await tapK(t, 'me-place');
+    expect(find.descendant(of: k('placeCity'), matching: find.text('Oslo')), findsOneWidget);
+    expect(find.text('Use my location'), findsOneWidget);
+    expect(find.text('For now, your city comes from your phone’s time zone.'), findsOneWidget);
+    expect(k('placeFind'), findsNothing);
+  });
+
+  testWidgets('a city picked earlier can still be changed outside Ramadan mode', (t) async {
+    await openMe(t, extra: {'ramOn': false, 'place': {'key': 'chengdu'}});
+    await tapK(t, 'me-place');
+    expect(find.descendant(of: k('placeCity'), matching: find.text('Chengdu')), findsOneWidget);
+    expect(find.text('Use my location'), findsOneWidget);
+    expect(k('placeFind'), findsOneWidget);
+    expect(find.text('Follow another city’s times for Ramadan.'), findsNothing);
   });
 
   // signing in: test/account_test.dart

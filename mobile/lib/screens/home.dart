@@ -307,7 +307,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                       ),
                     ),
                   // Android: the bar is fixed to the foot of the screen, full width and solid (no glass), over the gesture strip.
-                  // Icons alone, the chosen one in a small pill that opens out from its centre.
+                  // Icon over name on every tab; the chosen icon sits in a small pill that opens out from its centre.
                   if (androidLook && !_setupUp)
                     Positioned(
                       left: 0,
@@ -337,36 +337,55 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                                       Haptics.play('select');
                                       setState(() => _go(tb.i));
                                     },
-                                    // icons alone (Tengbo, 2026-11-29: cleaner without names; screen readers still say them), 28
-                                    // points, centred in the bar; the chosen icon sits in a pill that opens out from its centre
+                                    // icon over its name on every tab (Tengbo, 2 Dec 2026: testers wanted the names back); the
+                                    // chosen icon sits in a pill that opens out from its centre, and its name takes the tint
                                     child: TweenAnimationBuilder<double>(
                                       tween: Tween(end: tab == tb.i ? 1 : 0),
                                       duration: mq.disableAnimations ? Duration.zero : const Duration(milliseconds: 320),
                                       curve: const Cubic(.2, 1, .3, 1),
-                                      builder: (context, v, _) => Center(
+                                      builder: (context, v, _) => Column(
                                         key: ValueKey('tab${tb.i}'),
-                                        child: SizedBox(
-                                          height: 28,
-                                          child: Stack(
-                                            alignment: Alignment.center,
-                                            clipBehavior: Clip.none,
-                                            children: [
-                                              Positioned(
-                                                top: -4,
-                                                bottom: -4,
-                                                child: Container(
-                                                  key: tab == tb.i ? const ValueKey('tabPill') : null,
-                                                  width: 28 + 36 * v,
-                                                  decoration: BoxDecoration(
-                                                    color: bar.sel.withValues(alpha: .12 * v),
-                                                    borderRadius: BorderRadius.circular(999),
+                                        mainAxisAlignment: MainAxisAlignment.center,
+                                        children: [
+                                          // the icon's own 24-point box is what lines up; the pill reaches 3 points past it above and below
+                                          SizedBox(
+                                            height: 24,
+                                            child: Stack(
+                                              alignment: Alignment.center,
+                                              clipBehavior: Clip.none,
+                                              children: [
+                                                Positioned(
+                                                  top: -3,
+                                                  bottom: -3,
+                                                  child: Container(
+                                                    key: tab == tb.i ? const ValueKey('tabPill') : null,
+                                                    width: 24 + 32 * v,
+                                                    decoration: BoxDecoration(
+                                                      color: bar.sel.withValues(alpha: .12 * v),
+                                                      borderRadius: BorderRadius.circular(999),
+                                                    ),
                                                   ),
                                                 ),
-                                              ),
-                                              LineIcon(tb.icon, size: 28, stroke: tab == tb.i ? 2.1 : 1.7, color: tab == tb.i ? bar.sel : bar.ink2),
-                                            ],
+                                                LineIcon(tb.icon, size: 24, stroke: tab == tb.i ? 2.1 : 1.7, color: tab == tb.i ? bar.sel : bar.ink2),
+                                              ],
+                                            ),
                                           ),
-                                        ),
+                                          const SizedBox(height: 6),
+                                          Text(
+                                            tb.label,
+                                            key: ValueKey('tabLabel${tb.i}'),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.clip,
+                                            softWrap: false,
+                                            style: TextStyle(
+                                              fontSize: zh ? 12 : 11,
+                                              fontWeight: tab == tb.i ? FontWeight.w600 : FontWeight.w500,
+                                              height: 1.1,
+                                              letterSpacing: .1,
+                                              color: tab == tb.i ? bar.sel : bar.ink2,
+                                            ),
+                                          ),
+                                        ],
                                       ),
                                     ),
                                   ),

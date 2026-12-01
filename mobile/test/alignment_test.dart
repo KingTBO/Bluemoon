@@ -4,7 +4,7 @@
 //    the main button and the tab bar)
 //  - the moon and the big digits are centred on the screen
 //  - in the tab bar, each icon is centred over its label; on the iPhone the icon and label are centred inside the pill of the
-//    floating bar (on the side margins), on Android the bar is fixed edge to edge at the foot, icons alone, and the pill sits behind the chosen icon
+//    floating bar (on the side margins), on Android the bar is fixed edge to edge at the foot, icon over name, and the pill sits behind the chosen icon
 //  - the two top pills share their top and height, and nothing overlaps
 import 'dart:convert';
 
@@ -77,9 +77,13 @@ Future<void> audit(WidgetTester t, Size sz, String where) async {
     final icon = t.getRect(find.descendant(of: tab, matching: find.byType(LineIcon)));
     near(icon.center.dx, t.getRect(tab).center.dx, '$where tab $i centred in its slot');
     if (android) {
-      expect(find.descendant(of: tab, matching: find.byType(Text)), findsNothing, reason: '$where Android tabs are icons alone');
-      expect(icon.height, 28, reason: '$where Android icons are 28 points');
-      near(icon.center.dy, bar.top + 32, '$where tab $i icon centred in the bar above the gesture strip');
+      // every tab has its name under the icon again (Tengbo, 2 Dec 2026)
+      final label = t.getRect(find.descendant(of: tab, matching: find.byType(Text)));
+      expect(icon.height, 24, reason: '$where Android icons are 24 points');
+      near(icon.center.dx, label.center.dx, '$where tab $i icon over its name');
+      near(label.top - icon.bottom, 6, '$where tab $i name 6 points under the icon');
+      near(icon.expandToInclude(label).center.dy, bar.top + 32, '$where tab $i icon and name centred in the bar above the gesture strip');
+      expect(label.width, lessThanOrEqualTo(t.getRect(tab).width), reason: '$where tab $i name fits its slot');
       if (i == 0) near(pill.center.dy, icon.center.dy, '$where pill behind the chosen icon');
     } else {
       final label = t.getRect(find.descendant(of: tab, matching: find.byType(Text)));

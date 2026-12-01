@@ -145,7 +145,7 @@ class _PlaceSheet extends StatefulWidget {
 }
 
 class _PlaceSheetState extends State<_PlaceSheet> {
-  bool _busy = false;
+  bool _busy = false, _failed = false;
 
   void _geo() {
     final zh = Lang.of(context), s = widget.s;
@@ -154,11 +154,16 @@ class _PlaceSheetState extends State<_PlaceSheet> {
     Toast.show(context, zh ? '正在定位…' : 'Finding your location…');
     Locate.once().then((fix) {
       if (!mounted) return;
-      setState(() => _busy = false);
+      setState(() {
+        _busy = false;
+        _failed = !fix.ok; // no fix: the city search opens up, so nobody is left on a wrong city
+      });
       if (fix.ok) {
-        s.setPlace(Place('here', lat: fix.lat, lon: fix.lon, zone: deviceZone()));
+        final here = Place('here', lat: fix.lat, lon: fix.lon, zone: deviceZone());
+        s.setPlace(here);
         Haptics.play('select');
-        Toast.show(context, zh ? '已使用你的位置。' : 'Using your location.');
+        final c = hereCity(here, zh);
+        Toast.show(context, c == null ? (zh ? '已使用你的位置。' : 'Using your location.') : (zh ? '位置已设为$c。' : 'Location set to $c.'));
       } else {
         final n = placeName(s.place, zh);
         Toast.show(
@@ -176,59 +181,51 @@ class _PlaceSheetState extends State<_PlaceSheet> {
     return ListenableBuilder(
       listenable: s,
       builder: (context, _) {
-        final now = _now(), p = s.place, stale = hereStale(p), auto = p.key == 'zone' || stale, here = p.key == 'here' && !stale;
+        final now = _now(), p = s.place, stale = hereStale(p), auto = p.key == 'zone' || stale, here = p.key == 'here' && !stale, picked = !auto && !here;
         final t = sunTimes(placeInfo(p, now), now), pol = t.polar != null;
+        // Tengbo, 2 Dec 2026: the sheet names the city, as a weather app does; no "precise location", no time zone row.
+        // Searching for another city is for Ramadan mode (some follow another city's times where the days are extreme);
+        // it also stays for a city picked earlier and after a location try that failed, so nobody is stuck on a wrong city.
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             SheetHead(l('Location', '位置')),
             Group(
               children: [
+                ValueRow(l('City', '城市'), key: const ValueKey('placeCity'), value: placeName(p, zh)),
                 ValueRow(l('Sunrise', '日出'), value: pol ? '–' : clockH(t.rise)),
                 ValueRow(l('Sunset', '日落'), value: pol ? '–' : clockH(t.set)),
               ],
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(32, 8, 32, 6),
-              child: Text(
-                l('Matched to', '依据'),
-                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: pal.label2),
-              ),
-            ),
             Group(
-              margin: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              margin: const EdgeInsets.fromLTRB(16, 12, 16, 8),
               children: [
                 PickRow(
-                  key: const ValueKey('placeAuto'),
-                  title: zoneName(deviceZone(), zh),
-                  sub: l('Your phone’s time zone. Automatic.', '手机的时区，自动跟随。'),
-                  sel: auto,
-                  onTap: () {
-                    Haptics.play('select');
-                    s.setPlace(Place.zoneOnly);
-                  },
-                ),
-                PickRow(
                   key: const ValueKey('placeGeo'),
-                  title: l('Precise location', '精确位置'),
-                  sub: stale ? l('Saved before your trip. Tap to update.', '是旅行前的位置，点一下更新。') : l('A few minutes more exact.', '再准确几分钟。'),
-                  sel: here,
-                  end: _busy ? const CupertinoActivityIndicator() : null,
+                  title: here ? l('Update my location', '更新我的位置') : l('Use my location', '使用我的位置'),
+                  sub: stale
+                      ? l('Saved before your trip. Tap to update.', '是旅行前的位置，点一下更新。')
+                      : auto
+                          ? l('For now, your city comes from your phone’s time zone.', '现在的城市来自手机的时区。')
+                          : '',
+                  sel: false,
+                  end: _busy ? const CupertinoActivityIndicator() : const SizedBox.shrink(),
                   onTap: _geo,
                 ),
-                if (!auto && !here) PickRow(title: placeName(p, zh), sub: l('Chosen by you', '你选的城市'), sel: true, onTap: () => Navigator.of(context).pop()),
-                PickRow(
-                  key: const ValueKey('placeFind'),
-                  title: l('Another city', '其他城市'),
-                  sel: false,
-                  end: const Chev(),
-                  onTap: () => _swap(context, () => showSheet(context, (c) => _CityFind(s: s))),
-                ),
+                if (s.ramOn || picked || _failed)
+                  PickRow(
+                    key: const ValueKey('placeFind'),
+                    title: l('Another city', '其他城市'),
+                    sub: s.ramOn ? l('Follow another city’s times for Ramadan.', '斋月按另一个城市的时间。') : '',
+                    sel: false,
+                    end: const Chev(),
+                    onTap: () => _swap(context, () => showSheet(context, (c) => _CityFind(s: s))),
+                  ),
               ],
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(32, 0, 32, 16),
-              child: Text(l('Your location never leaves this phone.', '你的位置不会离开这台手机。'), style: TextStyle(fontSize: 13, height: 1.35, color: pal.label2)),
+              child: Text(l('Only your city is used, and it stays on this phone.', '只用到城市，而且只留在这台手机上。'), style: TextStyle(fontSize: 13, height: 1.35, color: pal.label2)),
             ),
           ],
         );

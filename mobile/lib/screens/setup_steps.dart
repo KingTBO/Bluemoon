@@ -669,17 +669,19 @@ extension _Steps on SetupState {
     final ink = _Ink.sky(pal);
     final p = s.place, hereOk = p.key == 'here' && !hereStale(p), picked = p.key != 'here' && p.key != 'zone', set = hereOk || picked;
     final now = DateTime.now().millisecondsSinceEpoch, sun = sunTimes(placeInfo(p, now), now), pol = sun.polar != null;
-    final say = hereOk
-        ? l('Matched to where you are.', '已对上你所在的地方。')
-        : picked
-            ? (zh ? '已对上${placeName(p, true)}。' : 'Matched to ${placeName(p, false)}.')
+    // once the place is known the line is the city alone, as a weather app shows it (Tengbo, 2 Dec 2026); a shared
+    // location takes the arrow that marks where you are. Only a spot with no listed city near keeps the old words.
+    final city = hereOk ? hereCity(p, zh) : (picked ? placeName(p, zh) : null);
+    final say = city ??
+        (hereOk
+            ? l('Matched to where you are.', '已对上你所在的地方。')
             : ob.geoBusy
                 ? l('Finding your location…', '正在定位…')
                 : ob.geoWhy == 'denied'
                     ? l('Location is off for Lightly. Pick your city instead.', '轻伴没有位置权限，请选择你的城市。')
                     : ob.geoWhy.isNotEmpty
                         ? l('Couldn’t find you. Pick your city instead.', '没能找到你的位置，请选择你的城市。')
-                        : '';
+                        : '');
     final W = (mq.size.width - 40).clamp(248.0, 342.0), hh = mq.size.height < 640 ? 100.0 : 132.0;
     final short = mq.size.height < 640;
     return _SkyStage(
@@ -710,21 +712,21 @@ extension _Steps on SetupState {
           Padding(
             padding: short ? const EdgeInsets.fromLTRB(2, 10, 2, 4) : const EdgeInsets.fromLTRB(2, 16, 2, 8),
             child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-              _end(hereOk ? l('Your sunrise', '你的日出') : l('Sunrise', '日出'), pol ? '–' : clockH(sun.rise), ink, short, false),
+              _end(l('Sunrise', '日出'), pol ? '–' : clockH(sun.rise), ink, short, false),
               const SizedBox(width: 16),
               Expanded(
                 child: Align(
                 alignment: Alignment.bottomRight,
                 child: Opacity(
                 opacity: endOp,
-                child: _end(hereOk ? l('Your sunset', '你的日落') : (picked ? (zh ? '${placeName(p, true)}日落' : 'Sunset in ${placeName(p, false)}') : l('Sunset', '日落')), pol ? '–' : clockH(sun.set), ink, short, true),
+                child: _end(l('Sunset', '日落'), pol ? '–' : clockH(sun.set), ink, short, true),
               ),
               ),
               ),
             ]),
           ),
           const Spacer(flex: 10),
-          _Say(key: const ValueKey('obSkySay'), text: say, ink: ink, m: EdgeInsets.zero),
+          _Say(key: const ValueKey('obSkySay'), text: say, ink: ink, m: EdgeInsets.zero, near: hereOk && city != null),
         ];
         final cta = <Widget>[
           if (set || ob.geoBusy)
@@ -783,7 +785,9 @@ extension _Steps on SetupState {
         first = zh ? ['$when${clockH(uh)}，', fill] : ['$when${clockH(uh)}${moon ? ', your first moon starts to fill.' : ', your first sun starts to fill.'}'];
       }
     }
-    final where = s.place.key == 'here' ? l('sunrise and sunset where you are', '你所在地的日出日落') : (zh ? '${placeName(s.place, true)}的日出日落' : '${placeName(s.place, false)} sunrise and sunset');
+    final where = s.place.key == 'here' && hereCity(s.place, zh) == null
+        ? l('sunrise and sunset where you are', '你所在地的日出日落')
+        : (zh ? '${placeName(s.place, true)}的日出日落' : '${placeName(s.place, false)} sunrise and sunset');
     final firsts = '${planLabel(pl)} · ${uh <= hp ? (zh ? '通常 ${clockH(uh)} 开始 · ' : 'usual start ${clockH(uh)} · ') : ''}$where';
     // the ink follows the sky: by day the dawn colours as soon as it arrives, after dark white as the page darkens
     final day = skyOn && finSun, night = skyOn && !finSun;
@@ -965,7 +969,8 @@ class _Say extends StatefulWidget {
   final String text;
   final _Ink ink;
   final EdgeInsets m;
-  const _Say({super.key, required this.text, required this.ink, required this.m});
+  final bool near; // the line names where you are: the location arrow stands in for the moon
+  const _Say({super.key, required this.text, required this.ink, required this.m, this.near = false});
   @override
   State<_Say> createState() => _SayState();
 }
@@ -998,15 +1003,19 @@ class _SayState extends State<_Say> with SingleTickerProviderStateMixin {
             child: ConstrainedBox(
               constraints: const BoxConstraints(minHeight: 24),
               child: Row(children: [
-                Container(
-                  width: 22,
-                  height: 22,
-                  decoration: const BoxDecoration(
-                    shape: BoxShape.circle,
-                    gradient: RadialGradient(center: Alignment(-.28, -.36), radius: .75, colors: [Color(0xFFFFFDF4), Color(0xFFE9E0C6), Color(0xFFBDB294)], stops: [0, .58, 1]),
-                    boxShadow: [BoxShadow(color: Color(0x2E3C3214), blurRadius: 2, offset: Offset(0, 1))],
+                if (widget.near)
+                  // the arrow's own left point sits on the 16 point margin, under the title (its path starts 3 of 24 in)
+                  Transform.translate(offset: const Offset(-2.75, 0), child: LineIcon(LineIcon.near, key: const ValueKey('obSkyNear'), size: 22, color: widget.ink.label, fill: true))
+                else
+                  Container(
+                    width: 22,
+                    height: 22,
+                    decoration: const BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: RadialGradient(center: Alignment(-.28, -.36), radius: .75, colors: [Color(0xFFFFFDF4), Color(0xFFE9E0C6), Color(0xFFBDB294)], stops: [0, .58, 1]),
+                      boxShadow: [BoxShadow(color: Color(0x2E3C3214), blurRadius: 2, offset: Offset(0, 1))],
+                    ),
                   ),
-                ),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Semantics(
