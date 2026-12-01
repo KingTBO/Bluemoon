@@ -681,8 +681,6 @@ class DaysState extends State<DaysScreen> with TickerProviderStateMixin {
     final list = [...(fastDays(s.fasts)[k] ?? const <Fast>[])]..sort((a, b) => a.end!.compareTo(b.end!));
     final fl = s.flex.used.contains(k), none = list.isEmpty && !fl;
     final du = pal.dark ? _discUDark : _discU;
-    final cur = s.cur;
-    final canCheat = !s.care && flexBlock(k, flex: s.flex, fasts: s.fasts, off: s.off, free: s.bdays(now), cur: cur == null ? null : Fast(start: cur.start, goalH: cur.goalH), now: now).isEmpty;
     Widget pill(String key, String txt, VoidCallback? onTap, {double h = 44, double pad = 16}) {
       final box = Container(
         constraints: BoxConstraints(minHeight: h),
@@ -722,10 +720,12 @@ class DaysState extends State<DaysScreen> with TickerProviderStateMixin {
       if (none && k.compareTo(t) <= 0)
         Padding(
           padding: const EdgeInsets.only(top: 10),
-          child: Wrap(spacing: 8, runSpacing: 8, children: [
-            pill('addDay', l('Add a fast', '补记断食'), () => fastSheet(context, s, null, addKey: k, onSaved: _saved)),
-            if (canCheat) pill('cheatDay', l('Use a cheat day', '使用弹性日'), () => cheatSheet(context, s, null, k)),
-          ]),
+          // a cheat day is not offered here: it is used from Today, and a day that has one says so in plain text below
+          // (Tengbo, 2026-12-01)
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: pill('addDay', l('Add a fast', '补记断食'), () => fastSheet(context, s, null, addKey: k, onSaved: _saved)),
+          ),
         ),
       for (final f in list)
         () {

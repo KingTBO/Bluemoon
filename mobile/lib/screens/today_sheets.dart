@@ -478,12 +478,13 @@ class _NowSheetState extends State<_NowSheet> {
 }
 
 // ---------- cheat days and breaks ----------
-/// [day] is the day to use it for (Days: today, or yesterday before noon); Today uses today.
-void cheatSheet(BuildContext context, Store s, [TodayState? today, String? day]) {
+/// Opened from Today's cheat day bar and from Me. Days only shows a cheat day as text (Tengbo, 2026-12-01: a cheat
+/// day starts the moment you hold the button, so there is no picking a day for it).
+void cheatSheet(BuildContext context, Store s, [TodayState? today]) {
   final now = _now();
   if (s.offNow(now) != null || s.care) return;
   s.flexTick(now);
-  showSheet(context, (c) => _CheatSheet(s: s, day: day));
+  showSheet(context, (c) => _CheatSheet(s: s));
 }
 
 /// Today's streak card: this week's days, then the cheat days (Tengbo picked "say it on the card", 2026-12-01).
@@ -497,9 +498,8 @@ void streakSheet(BuildContext context, Store s, String head, List<({String statu
 
 class _CheatSheet extends StatefulWidget {
   final Store s;
-  final String? day;
   final ({String head, List<({String status, bool today})> week})? streak;
-  const _CheatSheet({required this.s, this.day, this.streak});
+  const _CheatSheet({required this.s, this.streak});
   @override
   State<_CheatSheet> createState() => _CheatSheetState();
 }
@@ -521,12 +521,10 @@ class _CheatSheetState extends State<_CheatSheet> with SingleTickerProviderState
     return flexBlock(k, flex: s.flex, fasts: s.fasts, off: s.off, free: s.bdays(now), cur: cur == null ? null : Fast(start: cur.start, goalH: cur.goalH), now: now);
   }
 
-  /// The day the button is for, and why it can't be used ('' when it can). A day picked on Days is that day. Otherwise
-  /// it is today, or tomorrow once today is settled (its goal reached): the sheet picks, the person doesn't
-  /// (Tengbo, 2026-12-01).
+  /// The day the button is for, and why it can't be used ('' when it can): today, or tomorrow once today is
+  /// settled (its goal reached). The sheet picks, the person doesn't (Tengbo, 2026-12-01).
   ({String k, String blk, bool ahead}) _target(int now) {
-    final day = widget.day, today = dayKey(now);
-    if (day != null) return (k: day, blk: _blockOf(day, now), ahead: false);
+    final today = dayKey(now);
     final blk = _blockOf(today, now), tom = addDays(today, 1);
     if (blk == 'used') return (k: today, blk: blk, ahead: false);
     if (widget.s.flex.used.contains(tom)) return (k: tom, blk: 'used', ahead: true); // one is set ahead: show it, with its way back
@@ -629,18 +627,18 @@ class _CheatSheetState extends State<_CheatSheet> with SingleTickerProviderState
             ]),
           ),
         ),
-        // one is set ahead: when it starts and when fasting starts again, each time on its own row; or the day it is for
-        if (tg.ahead && used && span != null) ...[
-          ValueRow(l('Cheat day from', '弹性日开始'), key: const ValueKey('cheatSet'), value: nearTxt(span.a, now, zh, cap: true)),
-          ValueRow(l('Fast again from', '重新开始断食'), key: const ValueKey('cheatAgain'), value: nearTxt(span.b, now, zh, cap: true)),
-        ] else if (tg.ahead && used)
+        // one is set ahead: only when it ends, since it starts the moment the button is held (Tengbo, 2026-12-01);
+        // or the day it is for
+        if (tg.ahead && used && span != null)
+          ValueRow(l('Cheat day ends', '弹性日结束'), key: const ValueKey('cheatSet'), value: nearTxt(span.b, now, zh, cap: true))
+        else if (tg.ahead && used)
           ValueRow(l('Cheat day', '弹性日'), key: const ValueKey('cheatSet'), value: tom),
         // the bank is not full: the day the next one arrives
         if (b < 2) ValueRow(l('New one arrives', '下次补充'), key: const ValueKey('cheatNext'), value: dateLbl(keyToMs(s.flexNextKey(now)), zh)),
       ]),
       Note(note, size: sk == null ? 15 : 13),
       if (used)
-        Btn(k == today ? l('Take today’s cheat day back', '收回今天的弹性日') : (tg.ahead ? (span != null ? l('Take this cheat day back', '收回这个弹性日') : l('Take tomorrow’s cheat day back', '收回明天的弹性日')) : l('Take this cheat day back', '收回这天的弹性日')), key: const ValueKey('cheatBack'), sec: true, onTap: () {
+        Btn(k == today ? l('Take today’s cheat day back', '收回今天的弹性日') : (span != null ? l('Take this cheat day back', '收回这个弹性日') : l('Take tomorrow’s cheat day back', '收回明天的弹性日')), key: const ValueKey('cheatBack'), sec: true, onTap: () {
           s.undoCheat(k);
           Navigator.of(context).pop();
         })

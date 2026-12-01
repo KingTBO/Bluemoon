@@ -1,5 +1,5 @@
 // Days, built like the web app: the total and the month's moon, the calendar that slides between months (arrows,
-// a swipe, the month picker), the tapped day with Edit, Add a fast and Use a cheat day, the legend, Average fast,
+// a swipe, the month picker), the tapped day with Edit and Add a fast (a cheat day is plain text), the legend, Average fast,
 // and the example before the first fast. Also the alignment audit (Tengbo, 2026-11-27: "always do the audit") on
 // three phone sizes in English and 中文, and the smooth-motion rule: a month change glides on every frame.
 import 'dart:convert';
@@ -269,7 +269,7 @@ void main() {
     expect(k('dd-b'), findsNothing);
   });
 
-  testWidgets('an empty day offers Add a fast and Use a cheat day', (t) async {
+  testWidgets('an empty day offers Add a fast, and no cheat day button', (t) async {
     final s = await openDays(t);
     // the newest past day with nothing on it, this month
     final today = dayKey(now0);
@@ -286,12 +286,8 @@ void main() {
     await tapDay(t, empty);
     expect(find.text('Nothing logged'), findsOneWidget);
     expect(k('addDay'), findsOneWidget);
-    // like the web app, a cheat day is only for today, or yesterday until noon
-    final may = flexBlock(empty, flex: s.flex, fasts: s.fasts, off: s.off, cur: null, now: DateTime.now().millisecondsSinceEpoch).isEmpty;
-    expect(k('cheatDay'), may ? findsOneWidget : findsNothing);
-    for (final p in ['addDay', if (may) 'cheatDay']) {
-      expect(r(t, p).height, greaterThanOrEqualTo(44), reason: '$p tap target');
-    }
+    expect(k('cheatDay'), findsNothing);
+    expect(r(t, 'addDay').height, greaterThanOrEqualTo(44), reason: 'addDay tap target');
     await t.tap(k('addDay'));
     await step(t, 800);
     expect(find.text('Add a fast'), findsWidgets);
@@ -305,16 +301,15 @@ void main() {
     await step(t, 3000);
   });
 
-  testWidgets('a cheat day from today', (t) async {
+  testWidgets('a cheat day shows as plain text: Days has no button for it', (t) async {
+    // Tengbo, 2026-12-01: a cheat day is used from Today; Days only says a day has one
     final s = await openDays(t);
     final today = dayKey(DateTime.now().millisecondsSinceEpoch);
     await tapDay(t, today);
     expect(find.text('Nothing logged'), findsOneWidget);
-    await t.tap(k('cheatDay'));
-    await step(t, 800);
-    final g = await t.startGesture(t.getCenter(find.text('Hold to use a cheat day')));
-    await step(t, 1500);
-    await g.up();
+    expect(k('cheatDay'), findsNothing);
+    expect(find.text('Use a cheat day'), findsNothing);
+    s.useCheat(today);
     await step(t, 800);
     expect(s.flex.used, contains(today));
     expect(k('dd-flex'), findsOneWidget);

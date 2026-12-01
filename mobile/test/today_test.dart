@@ -248,15 +248,14 @@ void main() {
     await settle(t, 3500);
     // Today's card says so
     expect(t.widget<Text>(find.byKey(const ValueKey('streakSub'))).data, 'Cheat day until ${nearTxt(sp.b, n, false)}');
-    // the sheet shows when it starts, when fasting starts again, and the way back
+    // the sheet shows when it ends, and the way back
     await t.tap(find.byKey(const ValueKey('streak')));
     await settle(t, 800);
     final row = find.byKey(const ValueKey('cheatSet'));
-    expect(find.descendant(of: row, matching: find.text('Cheat day from')), findsOneWidget);
-    expect(find.descendant(of: row, matching: find.text(nearTxt(sp.a, n, false, cap: true))), findsOneWidget);
-    final again = find.byKey(const ValueKey('cheatAgain'));
-    expect(find.descendant(of: again, matching: find.text('Fast again from')), findsOneWidget);
-    expect(find.descendant(of: again, matching: find.text(nearTxt(sp.b, n, false, cap: true))), findsOneWidget);
+    // only when it ends: it starts the moment the button is held
+    expect(find.descendant(of: row, matching: find.text('Cheat day ends')), findsOneWidget);
+    expect(find.descendant(of: row, matching: find.text(nearTxt(sp.b, n, false, cap: true))), findsOneWidget);
+    expect(find.text('Cheat day from'), findsNothing);
     expect(find.text('Your streak holds. Fast anyway and reach your goal, and the cheat day comes back.'), findsOneWidget);
     expect(find.text('Hold to use a cheat day'), findsNothing);
     await t.ensureVisible(find.byKey(const ValueKey('cheatBack')));
