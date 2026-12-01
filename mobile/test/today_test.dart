@@ -106,6 +106,66 @@ void main() {
     }
   });
 
+  testWidgets('the streak card says it holds the cheat days, and opens Your streak: the week, then the cheat days', (t) async {
+    // two finished fasts (yesterday and the day before), two cheat days in the bank, and a fast running now
+    final n = DateTime.now().millisecondsSinceEpoch, y = DateTime.now();
+    int at(int back, int h) => DateTime(y.year, y.month, y.day - back, h).millisecondsSinceEpoch;
+    final s = await open(t, jsonEncode({
+      'v': 1,
+      'startedAt': n - 30 * D,
+      'fasts': [
+        {'id': 'a', 'start': at(2, 4) - 16 * H, 'end': at(2, 4), 'goalH': 16, 'plan': '16'},
+        {'id': 'b', 'start': at(1, 4) - 16 * H, 'end': at(1, 4), 'goalH': 16, 'plan': '16'},
+      ],
+      'flex': {'bank': 2, 'used': <String>[]},
+      'cur': {'start': n - 3 * H, 'goalH': 16, 'plan': '16'},
+    }));
+    expect(find.descendant(of: find.byKey(const ValueKey('streak')), matching: find.text('2 cheat days left')), findsOneWidget);
+    expect(find.byKey(const ValueKey('streakChev')), findsOneWidget);
+    await t.tap(find.byKey(const ValueKey('streak')));
+    await settle(t, 800);
+    expect(find.text('Your streak'), findsOneWidget);
+    expect(find.textContaining('A day counts when you reach your goal.'), findsOneWidget);
+    // seven days, today last, each with its weekday letter
+    final week = find.byKey(const ValueKey('stWeek'));
+    expect(find.descendant(of: week, matching: find.byType(CustomPaint)), findsNWidgets(7));
+    expect(find.descendant(of: week, matching: find.text('MTWTFSS'[y.weekday - 1])), findsWidgets);
+    for (final w in ['Goal reached', 'Not reached', 'Cheat day']) {
+      expect(find.text(w), findsOneWidget, reason: w);
+    }
+    // then the cheat days, held back while a fast runs
+    expect(find.byKey(const ValueKey('stCheatHead')), findsOneWidget);
+    expect(find.text('2 left'), findsOneWidget);
+    expect(find.text('A day off that keeps your streak. You’re fasting now. End the fast first.'), findsOneWidget);
+    expect(find.text('Hold to use a cheat day'), findsOneWidget);
+    expect(s.flex.used, isEmpty);
+  });
+
+  testWidgets('with none left the card says so', (t) async {
+    // this week's refill already given (mon = this Monday), and none left
+    final n = DateTime.now().millisecondsSinceEpoch;
+    await open(t, jsonEncode({'v': 1, 'startedAt': n - 30 * D, 'flex': {'bank': 0, 'mon': mondayOf(n), 'used': <String>[]}}));
+    expect(find.text('No cheat days left'), findsOneWidget);
+    expect(find.byKey(const ValueKey('streakChev')), findsOneWidget);
+  });
+
+  testWidgets('in Care mode the card only shows the week: no cheat days, no chevron', (t) async {
+    final n = DateTime.now().millisecondsSinceEpoch, y = DateTime.now();
+    final end = DateTime(y.year, y.month, y.day - 1, 4).millisecondsSinceEpoch;
+    await open(t, jsonEncode({
+      'v': 1,
+      'startedAt': n - 30 * D,
+      'profile': {'fastedBefore': true, 'safety': true},
+      'fasts': [
+        {'id': 'a', 'start': end - 14 * H, 'end': end, 'goalH': 14, 'plan': 'custom'},
+      ],
+    }));
+    expect(find.byKey(const ValueKey('streak')), findsOneWidget);
+    expect(find.text('This week'), findsOneWidget);
+    expect(find.byKey(const ValueKey('streakSub')), findsNothing);
+    expect(find.byKey(const ValueKey('streakChev')), findsNothing);
+  });
+
   testWidgets('a birthday: Today greets quietly, and the day keeps the streak', (t) async {
     final n = DateTime.now(), md = '${'${n.month}'.padLeft(2, '0')}-${'${n.day}'.padLeft(2, '0')}';
     final s = await open(t, jsonEncode({'v': 1, 'bday': '1990-$md', 'bdayAt': n.millisecondsSinceEpoch - 40 * D}));

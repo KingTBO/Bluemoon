@@ -340,6 +340,9 @@ class TodayState extends State<TodayScreen> with SingleTickerProviderStateMixin 
     // the streak card (and the cheat days it opens) is there from day one, also before a first fast; in Care mode, where it
     // only counts the week and opens nothing, it waits for a first fast
     final streakOn = sf.isNotEmpty || !cm;
+    // it opens Your streak and says so: a second line with the cheat days left and a chevron (Tengbo picked 2026-12-01);
+    // in Care mode and during time off it only shows the week
+    final streakOpen = streakOn && !cm && offA == null;
     final today = dayKey(t), ok = s.freeKeys(t);
     final dots = [for (var i = 6; i >= 0; i--) (status: dayStatus(addDays(today, -i), sf, s.flex.used, ok), today: i == 0)];
 
@@ -383,7 +386,7 @@ class TodayState extends State<TodayScreen> with SingleTickerProviderStateMixin 
           builder: (context, box) {
             final top = math.max(mq.padding.top, 14.0), bottom = tabBarRoom(mq) + 12;
             final trackW = w - 32, trackH = 64 * trackW / 342;
-            final fixed = top + 48 + (offBar ? 52 : 0) + 6 + 4 + 20 + bigSize + 6 + 48 + 12 + trackH + 48 + (streakOn ? 60 : 0) + 14 + 54 + bottom;
+            final fixed = top + 48 + (offBar ? 52 : 0) + 6 + 4 + 20 + bigSize + 6 + 48 + 12 + trackH + 48 + (streakOn ? (streakOpen ? 70 : 60) : 0) + 14 + 54 + bottom;
             final ds = ((box.maxHeight - fixed) / 236).clamp(.4, 1.0);
             final discSize = 236 * ds;
             final discTop = top + 48 + (offBar ? 52 : 0) + 6;
@@ -830,31 +833,52 @@ class TodayState extends State<TodayScreen> with SingleTickerProviderStateMixin 
         : none
         ? _l('No streak yet', '还没有连续记录')
         : _l('No streak running', '目前没有连续记录');
+    final open = !offOn && !cm, b = s.flex.bank ?? 0;
+    final sub = b == 0 ? _l('No cheat days left', '弹性日已用完') : _l('$b cheat ${b == 1 ? 'day' : 'days'} left', '还有 $b 个弹性日');
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-      child: GestureDetector(
-        onTap: offOn || cm ? null : () => cheatSheet(context, s, this),
-        child: Glass(
-          key: const ValueKey('streak'),
-          color: c.glass,
-          radius: BorderRadius.circular(14),
-          saturate: 1.4,
-          child: Container(
-            constraints: const BoxConstraints(minHeight: 48),
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    txt,
-                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: c.ink, height: 1.25),
+      child: Semantics(
+        button: open,
+        child: GestureDetector(
+          onTap: open ? () => streakSheet(context, s, txt, dots) : null,
+          child: Glass(
+            key: const ValueKey('streak'),
+            color: c.glass,
+            radius: BorderRadius.circular(14),
+            saturate: 1.4,
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 48),
+              padding: EdgeInsets.fromLTRB(16, open ? 10 : 0, open ? 14 : 16, open ? 10 : 0),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          txt,
+                          style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: c.ink, height: 1.25),
+                        ),
+                        if (open)
+                          Text(
+                            sub,
+                            key: const ValueKey('streakSub'),
+                            style: TextStyle(fontSize: 13, color: c.ink2, height: 1.3),
+                          ),
+                      ],
+                    ),
                   ),
-                ),
-                for (var i = 0; i < dots.length; i++) ...[
-                  if (i > 0) const SizedBox(width: 6),
-                  _Dot(c: c, done: dots[i].status == 'done' || (cm && dots[i].status == 'early'), flex: !cm && (dots[i].status == 'flex' || dots[i].status == 'off'), today: dots[i].today),
+                  for (var i = 0; i < dots.length; i++) ...[
+                    if (i > 0) const SizedBox(width: 6),
+                    _Dot(c: c, done: dots[i].status == 'done' || (cm && dots[i].status == 'early'), flex: !cm && (dots[i].status == 'flex' || dots[i].status == 'off'), today: dots[i].today),
+                  ],
+                  if (open) ...[
+                    const SizedBox(width: 12),
+                    SizedBox(key: const ValueKey('streakChev'), width: 8, height: 14, child: LineIcon(LineIcon.chev, size: 8, box: 8, stroke: 2, color: c.ink2)),
+                  ],
                 ],
-              ],
+              ),
             ),
           ),
         ),

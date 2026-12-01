@@ -486,10 +486,20 @@ void cheatSheet(BuildContext context, Store s, [TodayState? today, String? day])
   showSheet(context, (c) => _CheatSheet(s: s, day: day));
 }
 
+/// Today's streak card: this week's days, then the cheat days (Tengbo picked "say it on the card", 2026-12-01).
+/// [head] is the card's own line ("2 days in a row"); [week] its seven days, oldest first, today last.
+void streakSheet(BuildContext context, Store s, String head, List<({String status, bool today})> week) {
+  final now = _now();
+  if (s.offNow(now) != null || s.care) return;
+  s.flexTick(now);
+  showSheet(context, (c) => _CheatSheet(s: s, streak: (head: head, week: week)));
+}
+
 class _CheatSheet extends StatefulWidget {
   final Store s;
   final String? day;
-  const _CheatSheet({required this.s, this.day});
+  final ({String head, List<({String status, bool today})> week})? streak;
+  const _CheatSheet({required this.s, this.day, this.streak});
   @override
   State<_CheatSheet> createState() => _CheatSheetState();
 }
@@ -533,8 +543,32 @@ class _CheatSheetState extends State<_CheatSheet> with SingleTickerProviderState
       'week' => l('Two in a week is the limit, so you still fast at least five days.', '一周最多两个，这样每周至少断食五天。'),
       _ => '',
     };
+    final sk = widget.streak;
+    final note = sk == null
+        ? (why.isNotEmpty ? why : l('A new one arrives every Monday. You can keep two.', '每周一补充一个，最多存两个。'))
+        : '${l('A day off that keeps your streak.', '休息一天，连续记录不断。')}${zh ? '' : ' '}${why.isNotEmpty ? why : l('A new one every Monday, up to two.', '每周一补充一个，最多存两个。')}';
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      SheetHead(l('Cheat days', '弹性日'), lede: l('A calendar day off, midnight to midnight. Your streak keeps going.', '一个日历天，午夜到午夜，连续不会断。')),
+      if (sk == null)
+        SheetHead(l('Cheat days', '弹性日'), lede: l('A calendar day off, midnight to midnight. Your streak keeps going.', '一个日历天，午夜到午夜，连续不会断。'))
+      else ...[
+        SheetHead(l('Your streak', '连续记录'), lede: zh ? '${sk.head}。达成目标的那天才算。' : '${sk.head}. A day counts when you reach your goal.'),
+        Group(children: [_Week(sk.week, now: now, zh: zh)]),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 18),
+          child: Wrap(spacing: 16, runSpacing: 6, children: [
+            for (final (st, en, z) in const [('done', 'Goal reached', '达成目标'), ('none', 'Not reached', '未达成'), ('flex', 'Cheat day', '弹性日')])
+              Row(mainAxisSize: MainAxisSize.min, children: [
+                CustomPaint(size: const Size.square(12), painter: _WeekDot(st, false, pal.label, pal.label2)),
+                const SizedBox(width: 6),
+                Text(zh ? z : en, style: TextStyle(fontSize: 13, color: pal.label2)),
+              ]),
+          ]),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(32, 0, 32, 6),
+          child: Text(l('Cheat days', '弹性日'), key: const ValueKey('stCheatHead'), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, letterSpacing: .07, color: pal.label2)),
+        ),
+      ],
       Group(children: [
         ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 60),
@@ -554,7 +588,7 @@ class _CheatSheetState extends State<_CheatSheet> with SingleTickerProviderState
           ),
         ),
       ]),
-      Note(why.isNotEmpty ? why : l('A new one arrives every Monday. You can keep two.', '每周一补充一个，最多存两个。')),
+      Note(note, size: sk == null ? 15 : 13),
       if (used)
         Btn(k == dayKey(now) ? l('Take today’s cheat day back', '收回今天的弹性日') : l('Take this cheat day back', '收回这天的弹性日'), sec: true, onTap: () {
           s.undoCheat(k);
@@ -592,6 +626,75 @@ class _CheatSheetState extends State<_CheatSheet> with SingleTickerProviderState
       Btn(l('Close', '关闭'), sec: true, onTap: () => Navigator.of(context).pop()),
     ]);
   }
+}
+
+/// The last seven days with their weekday under each, today last (the streak card's dots, bigger).
+class _Week extends StatelessWidget {
+  final List<({String status, bool today})> week;
+  final int now;
+  final bool zh;
+  const _Week(this.week, {required this.now, required this.zh});
+  @override
+  Widget build(BuildContext context) {
+    final pal = Palette.of(context), d0 = DateTime.fromMillisecondsSinceEpoch(now);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
+      child: Row(
+        key: const ValueKey('stWeek'),
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          for (var i = 0; i < week.length; i++)
+            SizedBox(
+              width: 28,
+              child: Column(children: [
+                CustomPaint(size: const Size.square(14), painter: _WeekDot(week[i].status, week[i].today, pal.label, pal.label2)),
+                const SizedBox(height: 8),
+                Text(
+                  (zh ? '一二三四五六日' : 'MTWTFSS')[DateTime(d0.year, d0.month, d0.day - (week.length - 1 - i)).weekday - 1],
+                  style: TextStyle(fontSize: 13, height: 1.2, fontWeight: week[i].today ? FontWeight.w600 : FontWeight.w400, color: week[i].today ? pal.label : pal.label2),
+                ),
+              ]),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A day: filled when the goal was reached, a dashed ring for a cheat day or a break, a plain ring otherwise.
+class _WeekDot extends CustomPainter {
+  final String status;
+  final bool today;
+  final Color ink, ink2;
+  _WeekDot(this.status, this.today, this.ink, this.ink2);
+  @override
+  void paint(Canvas canvas, Size size) {
+    final c = size.center(Offset.zero), r = size.width / 2;
+    if (today) {
+      canvas.drawCircle(c, r + 1.5, Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2
+        ..color = ink.withValues(alpha: .3));
+    }
+    if (status == 'done') {
+      canvas.drawCircle(c, r, Paint()..color = ink);
+      return;
+    }
+    final ring = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5
+      ..color = ink2;
+    if (status == 'flex' || status == 'off') {
+      for (var i = 0; i < 8; i++) {
+        canvas.drawArc(Rect.fromCircle(center: c, radius: r - .75), i * math.pi / 4, math.pi / 8, false, ring);
+      }
+    } else {
+      canvas.drawCircle(c, r - .75, ring);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_WeekDot o) => o.status != status || o.today != today || o.ink != ink || o.ink2 != ink2;
 }
 
 // ---------- times ----------
