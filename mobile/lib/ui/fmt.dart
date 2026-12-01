@@ -1,3 +1,5 @@
+import '../core/dates.dart';
+
 // Times and durations in words, the web app's helpers (js/app.js): a 24-hour clock everywhere (08:30), in English and Chinese.
 String _two(int n) => n.toString().padLeft(2, '0');
 
@@ -46,4 +48,21 @@ const _wdZh = ['周一', '周二', '周三', '周四', '周五', '周六', '周�
 String dateLbl(int ms, bool zh) {
   final d = DateTime.fromMillisecondsSinceEpoch(ms);
   return zh ? '${d.month}月${d.day}日${_wdZh[d.weekday - 1]}' : '${_wdEn[d.weekday - 1]}, ${_moEn[d.month - 1]} ${d.day}';
+}
+
+/// A moment near now in day words, the way people say it: "tonight 21:43", "tomorrow 21:43", "today 14:00",
+/// "last night 21:43"; further off it is the weekday ("Thu 21:43"). Chinese: 今晚 21:43, 明晚 21:43, 今天 14:00.
+String nearTxt(int ms, int now, bool zh, {bool cap = false}) {
+  final d = DateTime.fromMillisecondsSinceEpoch(ms), k = dayKey(ms), t = dayKey(now), eve = d.hour >= 18;
+  final String day;
+  if (k == t) {
+    day = zh ? (eve ? '今晚' : '今天') : (eve ? 'tonight' : 'today');
+  } else if (k == addDays(t, 1)) {
+    day = zh ? (eve ? '明晚' : '明天') : 'tomorrow';
+  } else if (k == addDays(t, -1)) {
+    day = zh ? (eve ? '昨晚' : '昨天') : (eve ? 'last night' : 'yesterday');
+  } else {
+    day = (zh ? _wdZh : _wdEn)[d.weekday - 1];
+  }
+  return '${cap && !zh ? day[0].toUpperCase() + day.substring(1) : day} ${clockMs(ms)}';
 }

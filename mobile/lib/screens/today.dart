@@ -567,7 +567,9 @@ class TodayState extends State<TodayScreen> with SingleTickerProviderStateMixin 
       main = offA.kind == 'travel' ? _l('Travelling · day $dn of ${offA.days}', '旅行中 · 第 $dn 天，共 ${offA.days} 天') : _l('Resting · day $dn of ${offA.days}', '休养中 · 第 $dn 天，共 ${offA.days} 天');
       action = _l('End break', '结束休息');
     } else {
-      main = _l('Cheat day today', '今天是弹性日');
+      // until the hour fasting starts again, when a planned fast was skipped for it; else just the day
+      final span = s.cheatSpan(dayKey(t));
+      main = span != null && t < span.b ? _l('Cheat day until ${nearTxt(span.b, t, false)}', '弹性日到${nearTxt(span.b, t, true)}') : _l('Cheat day today', '今天是弹性日');
       action = _l('Take back', '收回');
     }
     return Padding(
@@ -834,8 +836,9 @@ class TodayState extends State<TodayScreen> with SingleTickerProviderStateMixin 
         : _l('No streak running', '目前没有连续记录');
     final open = !offOn && !cm, b = s.flex.bank ?? 0;
     // one set ahead for tomorrow is the news; otherwise how many are left
+    final span = s.cheatTomorrow(now) ? s.cheatSpan(addDays(dayKey(now), 1)) : null;
     final sub = s.cheatTomorrow(now)
-        ? _l('Cheat day tomorrow', '明天是弹性日')
+        ? (span != null ? _l('Cheat day until ${nearTxt(span.b, now, false)}', '弹性日到${nearTxt(span.b, now, true)}') : _l('Cheat day tomorrow', '明天是弹性日'))
         : b == 0
         ? _l('No cheat days left', '弹性日已用完')
         : _l('$b cheat ${b == 1 ? 'day' : 'days'} left', '还有 $b 个弹性日');

@@ -261,6 +261,19 @@ class Store extends ChangeNotifier {
 
   /// A cheat day set ahead for tomorrow (the app's own rule, see [flexAheadBlock]).
   bool cheatTomorrow(int now) => flex.used.contains(addDays(dayKey(now), 1));
+  /// The cheat day on [k] the way people think of it (Tengbo, 2026-12-01: "from 8 tonight to 8 tomorrow night"): the
+  /// 24 hours from [a], the planned start of the fast it skips (the end of the last eating window), to [b], the same
+  /// clock time a day later, when fasting starts again. Null when no planned fast leads into that day (no fast
+  /// yet, an older last fast, or a fast running), and the cheat day is then just that calendar day.
+  ({int a, int b})? cheatSpan(String k) {
+    final le = lastFast;
+    if (le?.end == null || cur != null) return null;
+    final a = le!.end! + (eatH(le) * H).round();
+    if (dayKey(a + (plan.fast * H).round()) != k) return null;
+    final d = DateTime.fromMillisecondsSinceEpoch(a);
+    return (a: a, b: DateTime(d.year, d.month, d.day + 1, d.hour, d.minute).millisecondsSinceEpoch);
+  }
+
   String cheatAheadBlock(int now) => flexAheadBlock(flex: flex, fasts: fasts, off: off, free: bdays(now + D), now: now);
 
   void checkUnlocks(int now) {

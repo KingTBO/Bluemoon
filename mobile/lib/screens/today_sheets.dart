@@ -542,7 +542,7 @@ class _CheatSheetState extends State<_CheatSheet> with SingleTickerProviderState
     Navigator.of(context).pop();
     if (tg.blk.isNotEmpty) return Toast.show(context, zh ? '这天不能使用弹性日。' : 'A cheat day can’t be used for that day.');
     s.useCheat(tg.k);
-    Toast.show(context, tg.ahead ? (zh ? '明天已设为弹性日。' : 'Cheat day set for tomorrow.') : (zh ? '已使用弹性日，连续记录保持。' : 'Cheat day used. Your streak holds.'));
+    Toast.show(context, tg.ahead ? (zh ? '弹性日已设好，连续记录不断。' : 'Cheat day set. Your streak holds.') : (zh ? '已使用弹性日，连续记录保持。' : 'Cheat day used. Your streak holds.'));
   }
 
   @override
@@ -552,9 +552,16 @@ class _CheatSheetState extends State<_CheatSheet> with SingleTickerProviderState
     final used = s.flex.used.contains(k), blk = tg.blk == 'used' ? '' : tg.blk, b = s.flex.bank ?? 0, today = dayKey(now);
     // "Tomorrow, Wed, Dec 2": the day a cheat day set ahead is for
     final tom = zh ? '明天，${dateLbl(keyToMs(k), true)}' : 'Tomorrow, ${dateLbl(keyToMs(k), false)}';
+    // Tengbo, 2026-12-01: a cheat day set ahead is "from 8 tonight to 8 tomorrow night", the fast it skips and the hour
+    // fasting starts again, not a calendar day. Without a planned fast to skip it stays "tomorrow, Wed, Dec 2".
+    final span = tg.ahead ? s.cheatSpan(k) : null;
+    final tonight = span != null && dayKey(span.a) == today && DateTime.fromMillisecondsSinceEpoch(span.a).hour >= 18;
     final why = tg.ahead
         ? switch (blk) {
-            // today is settled, so the cheat day goes to tomorrow: say which day, or why tomorrow can't take one
+            // today is settled, so the cheat day skips the next fast: say so, or why it can't
+            '' when !used && span != null => tonight
+                ? l('It skips tonight’s fast, and you start again tomorrow night.', '跳过今晚这次断食，明晚再开始。')
+                : l('It skips your next fast, and you start again a day later.', '跳过下一次断食，晚一天再开始。'),
             '' when !used => l('Today already counts, so it will be used ${tom.replaceFirst('T', 't')}.', '今天已经算数了，所以会用在$tom。'),
             'free' => l('Tomorrow is your birthday, so the day is already free.', '明天是你的生日，本来就是自由日。'),
             'bank' => l('None left for now.', '暂时用完了。'),
@@ -574,7 +581,9 @@ class _CheatSheetState extends State<_CheatSheet> with SingleTickerProviderState
     // is said once, exactly, and the row under the bank gives the real day the next one comes.
     final rule = l('A new one arrives each Monday after your first week. You can keep two.', '第一周过后，每周一补充一个，最多存两个。');
     // a cheat day already set for tomorrow: what it does, and that it is never wasted
-    final set = l('Tomorrow keeps your streak. Reach your goal that day after all, and it comes back.', '明天连续记录不断。如果那天还是达成了目标，弹性日会自动退回。');
+    final set = span != null
+        ? l('Your streak holds. Fast anyway and reach your goal, and the cheat day comes back.', '连续记录不断。如果还是断食并达标，弹性日自动退回。')
+        : l('Tomorrow keeps your streak. Reach your goal that day after all, and it comes back.', '明天连续记录不断。如果那天还是达成了目标，弹性日会自动退回。');
     final note = tg.ahead && used
         ? set
         : sk == null
@@ -582,7 +591,7 @@ class _CheatSheetState extends State<_CheatSheet> with SingleTickerProviderState
             : '${l('A day off that keeps your streak.', '休息一天，连续记录不断。')}${zh ? '' : ' '}${why.isNotEmpty ? why : rule}';
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       if (sk == null)
-        SheetHead(l('Cheat days', '弹性日'), lede: l('A calendar day off, midnight to midnight. Your streak keeps going.', '一个日历天，午夜到午夜，连续不会断。'))
+        SheetHead(l('Cheat days', '弹性日'), lede: l('A day off from fasting. Your streak keeps going.', '休息一天不断食，连续不会断。'))
       else ...[
         SheetHead(l('Your streak', '连续记录'), lede: zh ? '${sk.head}。达成目标的那天才算。' : '${sk.head}. A day counts when you reach your goal.'),
         Group(children: [_Week(sk.week, now: now, zh: zh)]),
@@ -620,14 +629,18 @@ class _CheatSheetState extends State<_CheatSheet> with SingleTickerProviderState
             ]),
           ),
         ),
-        // one is set ahead: the day it is for
-        if (tg.ahead && used) ValueRow(l('Cheat day', '弹性日'), key: const ValueKey('cheatSet'), value: tom),
+        // one is set ahead: when it starts and when fasting starts again, each time on its own row; or the day it is for
+        if (tg.ahead && used && span != null) ...[
+          ValueRow(l('Cheat day from', '弹性日开始'), key: const ValueKey('cheatSet'), value: nearTxt(span.a, now, zh, cap: true)),
+          ValueRow(l('Fast again from', '重新开始断食'), key: const ValueKey('cheatAgain'), value: nearTxt(span.b, now, zh, cap: true)),
+        ] else if (tg.ahead && used)
+          ValueRow(l('Cheat day', '弹性日'), key: const ValueKey('cheatSet'), value: tom),
         // the bank is not full: the day the next one arrives
         if (b < 2) ValueRow(l('New one arrives', '下次补充'), key: const ValueKey('cheatNext'), value: dateLbl(keyToMs(s.flexNextKey(now)), zh)),
       ]),
       Note(note, size: sk == null ? 15 : 13),
       if (used)
-        Btn(k == today ? l('Take today’s cheat day back', '收回今天的弹性日') : (tg.ahead ? l('Take tomorrow’s cheat day back', '收回明天的弹性日') : l('Take this cheat day back', '收回这天的弹性日')), key: const ValueKey('cheatBack'), sec: true, onTap: () {
+        Btn(k == today ? l('Take today’s cheat day back', '收回今天的弹性日') : (tg.ahead ? (span != null ? l('Take this cheat day back', '收回这个弹性日') : l('Take tomorrow’s cheat day back', '收回明天的弹性日')) : l('Take this cheat day back', '收回这天的弹性日')), key: const ValueKey('cheatBack'), sec: true, onTap: () {
           s.undoCheat(k);
           Navigator.of(context).pop();
         })

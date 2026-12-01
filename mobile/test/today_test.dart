@@ -8,6 +8,7 @@ import 'package:fasting_app/core/core.dart';
 import 'package:fasting_app/core/days.dart' as days;
 import 'package:fasting_app/main.dart';
 import 'package:fasting_app/state/store.dart';
+import 'package:fasting_app/ui/fmt.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -232,7 +233,10 @@ void main() {
     await t.tap(find.byKey(const ValueKey('streak')));
     await settle(t, 800);
     // the button keeps its name; the line above it says which day it is for
-    expect(find.textContaining('Today already counts, so it will be used tomorrow, '), findsOneWidget);
+    // (Tengbo, 2026-12-01: it is "from 8 tonight to 8 tomorrow night", the fast it skips, not a calendar day)
+    final sp = s.cheatSpan(tom)!;
+    final eve = dayKey(sp.a) == today && DateTime.fromMillisecondsSinceEpoch(sp.a).hour >= 18;
+    expect(find.textContaining(eve ? 'It skips tonight’s fast, and you start again tomorrow night.' : 'It skips your next fast, and you start again a day later.'), findsOneWidget);
     expect(find.byKey(const ValueKey('cheatSet')), findsNothing);
     final g = await t.startGesture(t.getCenter(find.text('Hold to use a cheat day')));
     await settle(t, 1500);
@@ -240,17 +244,20 @@ void main() {
     await settle(t, 800);
     expect(s.flex.used, [tom]);
     expect(s.flex.bank, 0);
-    expect(find.text('Cheat day set for tomorrow.'), findsOneWidget);
+    expect(find.text('Cheat day set. Your streak holds.'), findsOneWidget);
     await settle(t, 3500);
     // Today's card says so
-    expect(t.widget<Text>(find.byKey(const ValueKey('streakSub'))).data, 'Cheat day tomorrow');
-    // the sheet shows the day and the way back
+    expect(t.widget<Text>(find.byKey(const ValueKey('streakSub'))).data, 'Cheat day until ${nearTxt(sp.b, n, false)}');
+    // the sheet shows when it starts, when fasting starts again, and the way back
     await t.tap(find.byKey(const ValueKey('streak')));
     await settle(t, 800);
     final row = find.byKey(const ValueKey('cheatSet'));
-    expect(find.descendant(of: row, matching: find.text('Cheat day')), findsOneWidget);
-    expect(find.descendant(of: row, matching: find.textContaining('Tomorrow, ')), findsOneWidget);
-    expect(find.text('Tomorrow keeps your streak. Reach your goal that day after all, and it comes back.'), findsOneWidget);
+    expect(find.descendant(of: row, matching: find.text('Cheat day from')), findsOneWidget);
+    expect(find.descendant(of: row, matching: find.text(nearTxt(sp.a, n, false, cap: true))), findsOneWidget);
+    final again = find.byKey(const ValueKey('cheatAgain'));
+    expect(find.descendant(of: again, matching: find.text('Fast again from')), findsOneWidget);
+    expect(find.descendant(of: again, matching: find.text(nearTxt(sp.b, n, false, cap: true))), findsOneWidget);
+    expect(find.text('Your streak holds. Fast anyway and reach your goal, and the cheat day comes back.'), findsOneWidget);
     expect(find.text('Hold to use a cheat day'), findsNothing);
     await t.ensureVisible(find.byKey(const ValueKey('cheatBack')));
     await t.pump();
@@ -259,6 +266,28 @@ void main() {
     expect(s.flex.used, isEmpty);
     expect(s.flex.bank, 1);
     expect(t.widget<Text>(find.byKey(const ValueKey('streakSub'))).data, '1 cheat day left');
+  });
+
+  testWidgets('a cheat day set ahead runs from tonight’s planned start to the same time tomorrow', (t) async {
+    // Tengbo's own day: the fast ended Tue 13:43, so the next one was due at 21:43
+    final end = DateTime(2026, 12, 1, 13, 43).millisecondsSinceEpoch, now = DateTime(2026, 12, 1, 16, 40).millisecondsSinceEpoch;
+    final s = await open(t, jsonEncode({
+      'v': 1,
+      'startedAt': end - 30 * D,
+      'fasts': [
+        {'id': 'a', 'start': end - 16 * H, 'end': end, 'goalH': 16, 'plan': '16'},
+      ],
+    }));
+    final sp = s.cheatSpan('2026-12-02')!;
+    expect(sp.a, DateTime(2026, 12, 1, 21, 43).millisecondsSinceEpoch);
+    expect(sp.b, DateTime(2026, 12, 2, 21, 43).millisecondsSinceEpoch);
+    expect(s.cheatSpan('2026-12-03'), isNull, reason: 'no planned fast leads into that day');
+    expect(nearTxt(sp.a, now, false, cap: true), 'Tonight 21:43');
+    expect(nearTxt(sp.b, now, false), 'tomorrow 21:43');
+    expect(nearTxt(sp.a, now, true), '今晚 21:43');
+    expect(nearTxt(sp.b, now, true), '明晚 21:43');
+    expect(nearTxt(sp.b, now + D, false), 'tonight 21:43', reason: 'on the cheat day itself');
+    expect(nearTxt(DateTime(2026, 12, 3, 14).millisecondsSinceEpoch, now, false), 'Thu 14:00');
   });
 
   testWidgets('Start works on a cheat day, and a goal reached that day gives the cheat day back', (t) async {
