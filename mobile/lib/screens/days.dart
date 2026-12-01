@@ -385,87 +385,114 @@ class DaysState extends State<DaysScreen> with TickerProviderStateMixin {
     );
   }
 
-  // ---------- Total fasted, this month's moon, and the three numbers ----------
+  // ---------- Total fasted with its two numbers, then this month: the moon, the days fasted and the streak ----------
+  // (Tengbo picked "B1", 2026-12-01: every number has its own label and room; all time above the line, this month below)
   Widget _totals(Palette pal, bool zh, String Function(String, String) l) {
     final now = _now(), t = totals(s.fasts), d = DateTime.now(), since = DateTime.fromMillisecondsSinceEpoch(t.since);
-    final r = monthRecap(s.fasts, d.year, d.month - 1, s.flex.used, s.freeKeys(now));
-    final days = (r['days'] as List).cast<String>(), n = days.where((x) => x == 'done' || x == 'early').length;
     final care = s.care;
-    final careDays = care ? (monthRecap(s.fasts, d.year, d.month - 1)['days'] as List).where((x) => x == 'done' || x == 'early').length : 0;
+    // Care mode counts the days plainly; otherwise a cheat day or a free day is not a day fasted
+    final r = care ? monthRecap(s.fasts, d.year, d.month - 1) : monthRecap(s.fasts, d.year, d.month - 1, s.flex.used, s.freeKeys(now));
+    final days = (r['days'] as List).cast<String>(), n = days.where((x) => x == 'done' || x == 'early').length;
+    final st = care ? 0 : s.curStreak(now);
+    // the row opens Your streak (the sheet behind Today's streak card), except in Care mode and during time off
+    final open = !care && s.offNow(now) == null;
     final big = TextStyle(fontSize: 48, height: 1.05, fontWeight: FontWeight.w700, letterSpacing: -.96, color: pal.label, fontFeatures: const [FontFeature.tabularFigures()]);
-    Widget stat(String key, String v, String? unit, String label) => Expanded(
-          child: Padding(
-            key: ValueKey(key),
-            padding: const EdgeInsets.fromLTRB(4, 12, 4, 14),
-            child: Column(children: [
-              Text.rich(
-                TextSpan(text: v, children: [if (unit != null) TextSpan(text: unit, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600))]),
-                maxLines: 1,
-                style: TextStyle(fontSize: 20, height: 1.15, fontWeight: FontWeight.w700, color: pal.label, fontFeatures: const [FontFeature.tabularFigures()]),
-              ),
-              Text(label, textAlign: TextAlign.center, strutStyle: const StrutStyle(fontSize: 17, height: 1.47), style: TextStyle(fontSize: 12, color: pal.label2)), // the web app's line box
+    final cap = TextStyle(fontSize: 13, height: 1.3, color: pal.label2);
+    final val = TextStyle(fontSize: 20, height: 1.2, fontWeight: FontWeight.w700, color: pal.label, fontFeatures: const [FontFeature.tabularFigures()]);
+    Widget stat(String key, String label, String v, String? unit) => Expanded(
+          child: Column(key: ValueKey(key), crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: cap),
+            const SizedBox(height: 2),
+            Text.rich(
+              TextSpan(text: v, children: [if (unit != null) TextSpan(text: unit, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w400, color: pal.label2))]),
+              maxLines: 1,
+              style: val,
+            ),
+          ]),
+        );
+    void streak() {
+      final today = dayKey(now), sf = s.streakFasts, ok = s.freeKeys(now);
+      final head = st > 0
+          ? l('$st ${st == 1 ? 'day' : 'days'} in a row', '$st 天连续')
+          : sf.isEmpty
+              ? l('No streak yet', '还没有连续记录')
+              : l('No streak running', '目前没有连续记录');
+      streakSheet(context, s, head, [for (var i = 6; i >= 0; i--) (status: dayStatus(addDays(today, -i), sf, s.flex.used, ok), today: i == 0)]);
+    }
+
+    final month = zh ? '${d.month}月' : _moEn[d.month - 1];
+    final row = ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 68),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        child: Row(children: [
+          KeyedSubtree(key: const ValueKey('monthMoon'), child: _MonthMoon(p: n / days.length, play: play)),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+              Text(month, key: const ValueKey('monthName'), style: TextStyle(fontSize: 15, height: 1.3, fontWeight: FontWeight.w600, color: pal.label)),
+              Text(l('$n of ${days.length} days fasted', '已断食 $n / ${days.length} 天'), key: const ValueKey('monthDays'), style: cap),
             ]),
           ),
-        );
+          if (!care) ...[
+            const SizedBox(width: 12),
+            Column(key: const ValueKey('stStreak'), crossAxisAlignment: CrossAxisAlignment.end, mainAxisSize: MainAxisSize.min, children: [
+              Text('$st', style: val),
+              Text(l('day streak', '天连续'), style: cap),
+            ]),
+          ],
+          if (open) ...[
+            const SizedBox(width: 12),
+            SizedBox(key: const ValueKey('monthChev'), width: 8, height: 14, child: LineIcon(LineIcon.chev, size: 8, box: 8, stroke: 2, color: pal.label3)),
+          ],
+        ]),
+      ),
+    );
     return _group(
       pal,
       key: const ValueKey('daysTotals'),
       Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 20, 16, 0),
-          child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.only(bottom: 16),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(l('Total fasted', '累计断食'), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: pal.label2)),
-                  const SizedBox(height: 2),
-                  Semantics(
-                    label: '${numTxt(t.hours)} ${l('hours', '小时')}',
-                    excludeSemantics: true,
-                    child: Wrap(crossAxisAlignment: WrapCrossAlignment.end, children: [
-                      FittedBox(fit: BoxFit.scaleDown, child: Roll(key: const ValueKey('totN'), text: numTxt(t.hours), play: play, style: big)),
-                      Padding(
-                        padding: const EdgeInsets.only(left: 8, bottom: 5),
-                        child: Text(l('hours', '小时'), style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600, color: pal.label2)),
-                      ),
-                    ]),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(zh ? '自 ${monthName(since.year, since.month - 1, true)} 起' : 'Since ${monthName(since.year, since.month - 1, false)}', style: TextStyle(fontSize: 14, color: pal.label2)),
-                ]),
-              ),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(l('Total fasted', '累计断食'), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: pal.label2)),
+            const SizedBox(height: 2),
+            Semantics(
+              label: '${numTxt(t.hours)} ${l('hours', '小时')}',
+              excludeSemantics: true,
+              child: Wrap(crossAxisAlignment: WrapCrossAlignment.end, children: [
+                FittedBox(fit: BoxFit.scaleDown, child: Roll(key: const ValueKey('totN'), text: numTxt(t.hours), play: play, style: big)),
+                Padding(
+                  padding: const EdgeInsets.only(left: 8, bottom: 5),
+                  child: Text(l('hours', '小时'), style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600, color: pal.label2)),
+                ),
+              ]),
             ),
-            const SizedBox(width: 12),
-            Padding(
-              padding: const EdgeInsets.only(bottom: 16),
-              child: Semantics(
-                label: l('$n of ${days.length} days fasted this month', '本月已断食 $n / ${days.length} 天'),
-                excludeSemantics: true,
-                child: Column(key: const ValueKey('monthMoon'), children: [
-                  _MonthMoon(p: n / days.length, play: play),
-                  const SizedBox(height: 6),
-                  Text(l('$n of ${days.length} days', '$n / ${days.length} 天'), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: pal.label2)),
-                ]),
-              ),
-            ),
+            const SizedBox(height: 2),
+            Text(zh ? '自 ${monthName(since.year, since.month - 1, true)} 起' : 'Since ${monthName(since.year, since.month - 1, false)}', style: TextStyle(fontSize: 15, color: pal.label2)),
           ]),
         ),
-        Container(height: .5, color: pal.separator),
-        IntrinsicHeight(
-          child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            stat('stStreak', '${care ? careDays : s.curStreak(now)}', null, care ? l('Days this month', '本月天数') : l('Day streak', '天连续')),
-            Container(width: .5, color: pal.separator),
-            stat('stFasts', '${t.n}', null, zh ? '次断食' : (t.n == 1 ? 'Fast' : 'Fasts')),
-            Container(width: .5, color: pal.separator),
-            stat('stAvg', numTxt(t.avg), l(' h', ' 小时'), l('Average', '平均')),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 20, 16, 16),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            stat('stFasts', zh ? '断食次数' : (t.n == 1 ? 'Fast' : 'Fasts'), '${t.n}', null),
+            const SizedBox(width: 12),
+            stat('stAvg', l('Average fast', '平均时长'), numTxt(t.avg), l(' h', ' 小时')),
           ]),
+        ),
+        Padding(padding: const EdgeInsets.only(left: 16), child: Container(height: .5, color: pal.separator)),
+        Semantics(
+          key: const ValueKey('monthRow'),
+          button: open,
+          excludeSemantics: true,
+          label: [month, l('$n of ${days.length} days fasted', '已断食 $n / ${days.length} 天'), if (!care) l('$st day streak', '连续 $st 天')].join(zh ? '，' : ', '),
+          onTap: open ? streak : null,
+          child: open ? Pressable(onTap: streak, child: row) : row,
         ),
       ]),
     );
   }
 
-  // ---------- the calendar card ----------
   Widget _calendar(Palette pal, bool zh, String Function(String, String) l, bool first1) {
     final r = monthRange(), cur = calY * 12 + calM, canPrev = cur > r.$1, canNext = cur < r.$2, many = r.$1 < r.$2;
     Widget arrow(bool prev, bool on) => Semantics(
@@ -1063,7 +1090,7 @@ class DayDisc extends CustomPainter {
   bool shouldRepaint(DayDisc o) => o.p != p || o.tint != tint || o.unlit != unlit || o.ring != ring || o.dash != dash || o.dots != dots || o.halo != halo || o.haloW != haloW;
 }
 
-/// The moon beside the total: a small night with the moon filling counter-clockwise, one slice for every day this month with a fast.
+/// The moon of this month's row: a small night with the moon filling counter-clockwise, one slice for every day this month with a fast.
 class _MonthMoon extends StatefulWidget {
   final double p;
   final int play;
@@ -1089,7 +1116,7 @@ class _MonthMoonState extends State<_MonthMoon> with SingleTickerProviderStateMi
   @override
   Widget build(BuildContext context) => RepaintBoundary(
         child: SizedBox.square(
-          dimension: 84,
+          dimension: 44,
           child: AnimatedBuilder(
             animation: c,
             builder: (context, _) => CustomPaint(painter: _MoonP(widget.p * (1 - math.pow(1 - c.value, 3)))),
@@ -1109,7 +1136,7 @@ class _MoonP extends CustomPainter {
       ..strokeWidth = .5
       ..color = const Color(0x29FFFFFF));
     canvas.save();
-    final inner = (size.width - 10) / 36;
+    final inner = size.width * 74 / 84 / 36; // the moon keeps its share of the night at any size
     canvas.translate(size.width / 2, size.height / 2);
     canvas.scale(inner);
     canvas.drawCircle(Offset.zero, 16, Paint()..color = const Color(0x1FFFFFFF));

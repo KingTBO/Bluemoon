@@ -29,11 +29,11 @@ Map<String, dynamic> fast(String id, int daysAgo, double h, {String? feel}) {
   return {'id': id, 'start': e - (h * H).round(), 'end': e, 'goalH': 16, 'plan': '16', 'feel': ?feel};
 }
 
-String seeded({String lang = 'en', List<Map<String, dynamic>>? fasts}) => jsonEncode({
+String seeded({String lang = 'en', List<Map<String, dynamic>>? fasts, bool care = false}) => jsonEncode({
       'v': 1,
       'onboarded': true,
       'lang': lang,
-      'profile': {'fastedBefore': true, 'safety': false},
+      'profile': {'fastedBefore': true, 'safety': care},
       'planId': '16',
       'customH': 16,
       'place': {'key': 'here', 'lat': 59.9, 'lon': 10.8},
@@ -43,8 +43,8 @@ String seeded({String lang = 'en', List<Map<String, dynamic>>? fasts}) => jsonEn
       'flex': {'bank': 2, 'used': <String>[]},
     });
 
-Future<Store> openDays(WidgetTester t, {String lang = 'en', List<Map<String, dynamic>>? fasts, Size size = const Size(412, 915)}) async {
-  SharedPreferences.setMockInitialValues({'lightly:v1': seeded(lang: lang, fasts: fasts)});
+Future<Store> openDays(WidgetTester t, {String lang = 'en', List<Map<String, dynamic>>? fasts, Size size = const Size(412, 915), bool care = false}) async {
+  SharedPreferences.setMockInitialValues({'lightly:v1': seeded(lang: lang, fasts: fasts, care: care)});
   deviceZoneName = 'Europe/Oslo';
   final s = Store();
   await s.load();
@@ -94,17 +94,47 @@ void main() {
     expect(find.text('First fast'), findsOneWidget);
   });
 
-  testWidgets('the totals: hours, fasts, average, the streak and the month moon', (t) async {
+  testWidgets('the totals: hours with fasts and average under them, then this month with its moon, days fasted and streak', (t) async {
     final s = await openDays(t);
     final tt = totals(s.fasts);
     expect(tt.n, 5);
+    expect(find.text('Total fasted'), findsOneWidget);
+    expect(find.bySemanticsLabel('${numTxtT(tt.hours)} hours'), findsOneWidget);
+    // each number has its own label, above it
     expect(find.descendant(of: k('stFasts'), matching: find.text('5', findRichText: true)), findsOneWidget);
     expect(find.descendant(of: k('stFasts'), matching: find.text('Fasts')), findsOneWidget);
-    expect(find.descendant(of: k('stStreak'), matching: find.text('Day streak')), findsOneWidget);
+    expect(find.descendant(of: k('stAvg'), matching: find.text('Average fast')), findsOneWidget);
     expect(find.descendant(of: k('stAvg'), matching: find.text('${numTxtT(tt.avg)} h', findRichText: true)), findsOneWidget);
-    expect(find.bySemanticsLabel('${numTxtT(tt.hours)} hours'), findsOneWidget);
-    expect(find.textContaining(RegExp(r'^\d+ of \d+ days$')), findsOneWidget);
-    expect(find.text('Total fasted'), findsOneWidget);
+    for (final x in ['stFasts', 'stAvg']) {
+      final label = t.getRect(find.descendant(of: k(x), matching: find.byType(Text)).first), value = t.getRect(find.descendant(of: k(x), matching: find.byType(Text)).last);
+      expect(label.bottom, lessThanOrEqualTo(value.top + tol), reason: '$x label above its number');
+    }
+    // this month: its name, the days fasted, and the streak
+    const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+    expect(t.widget<Text>(k('monthName')).data, months[DateTime.now().month - 1]);
+    expect(t.widget<Text>(k('monthDays')).data, matches(RegExp(r'^\d+ of \d+ days fasted$')));
+    expect(find.descendant(of: k('stStreak'), matching: find.text('day streak')), findsOneWidget);
+    expect(k('monthMoon'), findsOneWidget);
+    expect(k('monthChev'), findsOneWidget);
+    // the row opens Your streak
+    await t.tap(k('monthRow'));
+    await step(t, 800);
+    expect(find.text('Your streak'), findsOneWidget);
+  });
+
+  testWidgets('Care mode: this month keeps its moon and days fasted, with no streak and nothing to open', (t) async {
+    await openDays(t, care: true);
+    expect(k('daysTotals'), findsOneWidget);
+    expect(k('stFasts'), findsOneWidget);
+    expect(k('stAvg'), findsOneWidget);
+    expect(k('monthMoon'), findsOneWidget);
+    expect(k('monthDays'), findsOneWidget);
+    expect(k('stStreak'), findsNothing);
+    expect(k('monthChev'), findsNothing);
+    expect(find.textContaining('streak'), findsNothing);
+    await t.tap(k('monthRow'));
+    await step(t, 800);
+    expect(find.text('Your streak'), findsNothing);
   });
 
   testWidgets('the arrows step a month, and a month change glides on every frame', (t) async {
@@ -348,14 +378,21 @@ void main() {
         final first = dayKey(d0.millisecondsSinceEpoch), col = (d0.weekday + 6) % 7;
         near(r(t, 'day-$first').center.dx, cal.left + pad + colW * (col + .5), '$lang first day in its column');
         expect(r(t, 'day-$today').height, greaterThanOrEqualTo(44), reason: '$lang day tap target');
-        // the three numbers share one line each, inside the card
+        // the two numbers start on the card's margin and at its middle, level with each other
         final tot = r(t, 'daysTotals');
-        for (final x in ['stStreak', 'stFasts', 'stAvg']) {
-          expect(tot.contains(r(t, x).center), isTrue, reason: '$lang $x inside the card');
-        }
-        near(r(t, 'stStreak').top, r(t, 'stAvg').top, '$lang stats level');
-        // the moon sits inside the card, on the right margin
-        expect(r(t, 'monthMoon').right, lessThanOrEqualTo(tot.right - 16 + tol), reason: '$lang moon on the margin');
+        near(r(t, 'stFasts').left, tot.left + 16, '$lang fasts on the margin');
+        near(r(t, 'stAvg').left, tot.center.dx + 6, '$lang average at the middle');
+        near(r(t, 'stFasts').top, r(t, 'stAvg').top, '$lang numbers level');
+        expect(r(t, 'stAvg').right, lessThanOrEqualTo(tot.right - 16 + tol), reason: '$lang average inside the margin');
+        // this month's row: the moon on the left margin, the chevron on the right one, everything centred on one line
+        final row = r(t, 'monthRow'), moon = r(t, 'monthMoon');
+        expect(row.height, greaterThanOrEqualTo(44), reason: '$lang month row tap target');
+        near(moon.left, tot.left + 16, '$lang moon on the margin');
+        near(r(t, 'monthChev').right, tot.right - 16, '$lang chevron on the margin');
+        near(moon.center.dy, row.center.dy, '$lang moon centred in its row');
+        near(r(t, 'monthChev').center.dy, row.center.dy, '$lang chevron centred in its row');
+        near(r(t, 'stStreak').center.dy, row.center.dy, '$lang streak centred in its row');
+        near(row.bottom, tot.bottom, '$lang month row ends the card');
         // an open day keeps inside the card
         final day = dayKey(s.fasts.first.end!);
         await tapDay(t, day);
