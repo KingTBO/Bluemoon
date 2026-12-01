@@ -539,14 +539,15 @@ class _CheatSheetState extends State<_CheatSheet> with SingleTickerProviderState
       'fasted' => l('You fasted today, so you don’t need one.', '今天你已经断食了，不需要使用。'),
       'fasting' => l('You’re fasting now. End the fast first.', '你正在断食，先结束这次断食。'),
       'free' => l('It’s your birthday, so the day is already free.', '今天是你的生日，本来就是自由日。'),
-      'bank' => l('None left. A new one arrives every Monday.', '已经用完。每周一会补一个。'),
+      'bank' => l('None left for now.', '暂时用完了。'),
       'week' => l('Two in a week is the limit, so you still fast at least five days.', '一周最多两个，这样每周至少断食五天。'),
       _ => '',
     };
     final sk = widget.streak;
-    final note = sk == null
-        ? (why.isNotEmpty ? why : l('A new one arrives every Monday. You can keep two.', '每周一补充一个，最多存两个。'))
-        : '${l('A day off that keeps your streak.', '休息一天，连续记录不断。')}${zh ? '' : ' '}${why.isNotEmpty ? why : l('A new one every Monday, up to two.', '每周一补充一个，最多存两个。')}';
+    // Tengbo, 2026-12-01: "a new one every Monday" read as wrong in the first week, when none arrives yet. The rule
+    // is said once, exactly, and the row under the bank gives the real day the next one comes.
+    final rule = l('A new one arrives each Monday after your first week. You can keep two.', '第一周过后，每周一补充一个，最多存两个。');
+    final note = sk == null ? (why.isNotEmpty ? why : rule) : '${l('A day off that keeps your streak.', '休息一天，连续记录不断。')}${zh ? '' : ' '}${why.isNotEmpty ? why : rule}';
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       if (sk == null)
         SheetHead(l('Cheat days', '弹性日'), lede: l('A calendar day off, midnight to midnight. Your streak keeps going.', '一个日历天，午夜到午夜，连续不会断。'))
@@ -587,6 +588,8 @@ class _CheatSheetState extends State<_CheatSheet> with SingleTickerProviderState
             ]),
           ),
         ),
+        // the bank is not full: the day the next one arrives
+        if (b < 2) ValueRow(l('Next one', '下一个'), key: const ValueKey('cheatNext'), value: dateLbl(keyToMs(s.flexNextKey(now)), zh)),
       ]),
       Note(note, size: sk == null ? 15 : 13),
       if (used)

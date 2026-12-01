@@ -133,6 +133,18 @@ Flex flexRefill(Flex flex, int? startMs, int now) {
   return flex;
 }
 
+/// The Monday the next cheat day arrives on: the first Monday after the last one counted that is at least a full week
+/// after the start (the rule in [flexRefill]). Only the app shows this, so the web app's core has no such function.
+String flexNext(Flex flex, int? startMs, int now) {
+  final s = (startMs == null || startMs == 0) ? now : startMs;
+  var m = addDays((flex.mon == null || flex.mon!.isEmpty) ? mondayOf(now) : flex.mon!, 7);
+  var guard = 0;
+  while (keyToMs(m) < s + 7 * D && guard++ < 600) {
+    m = addDays(m, 7);
+  }
+  return m;
+}
+
 /// Can a cheat day be used for day k (today, or yesterday before noon)? Returns a reason code, or '' when it can.
 String flexBlock(String k, {required Flex flex, required List<Fast> fasts, List<TimeOff>? off, List<String> free = const [], Fast? cur, required int now}) {
   final today = dayKey(now), y = addDays(today, -1), hr = DateTime.fromMillisecondsSinceEpoch(now).hour;

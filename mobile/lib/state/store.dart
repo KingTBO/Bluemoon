@@ -62,7 +62,7 @@ class Store extends ChangeNotifier {
   Map<int, int> unlocked = {};
   int? startedAt;
   bool haptics = true;
-  /// Me, "Live Activity" (iPhone) / "Live update" (Android): the running fast as a Live Activity or Live Update
+  /// Me, "Dynamic Island" or "Live Activity" (iPhone) / "Live update" (Android): the running fast as a Live Activity or Live Update
   /// (lib/native/live.dart). On unless turned off.
   bool liveOn = true;
   /// Me, Apple Health (iPhone) / Health Connect (Android): what Lightly reads and writes there (lib/native/health.dart).
@@ -272,6 +272,12 @@ class Store extends ChangeNotifier {
   void flexTick(int now) {
     final f = flexRefill(flex, startedAt ?? now, now);
     flex = Flex(bank: f.bank, mon: f.mon, used: flex.used);
+  }
+
+  /// The day the next cheat day arrives (a Monday), for the cheat day sheets.
+  String flexNextKey(int now) {
+    flexTick(now);
+    return flexNext(flex, startedAt ?? now, now);
   }
 
   /// If the chosen plan isn't open (any more), fall back to the longest earned everyday plan (the web app's normalisePlan).

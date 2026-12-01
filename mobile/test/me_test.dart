@@ -9,6 +9,7 @@ import 'package:fasting_app/main.dart';
 import 'package:fasting_app/state/store.dart';
 import 'package:fasting_app/ui/orb.dart';
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -96,6 +97,28 @@ void main() {
   });
 
   // signing in: test/account_test.dart
+
+  // Tengbo, 1 Dec 2026: "Live Activity" is Apple's word; iPhone users know the Dynamic Island. Phones without one keep it.
+  for (final (top, title, sub) in [(59.0, 'Dynamic Island', 'Also on the Lock Screen'), (47.0, 'Live Activity', 'On the Lock Screen'), (20.0, 'Live Activity', 'On the Lock Screen')]) {
+    testWidgets('on an iPhone with a ${top.round()} pt status bar the running fast switch is "$title"', (t) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      t.view.padding = FakeViewPadding(top: top * t.view.devicePixelRatio, bottom: 34 * t.view.devicePixelRatio);
+      t.view.viewPadding = FakeViewPadding(top: top * t.view.devicePixelRatio, bottom: 34 * t.view.devicePixelRatio);
+      addTearDown(t.view.reset);
+      try {
+        final s = await openMe(t);
+        await t.ensureVisible(k('sw-live'));
+        await t.pump();
+        expect(find.text(title), findsOneWidget);
+        expect(t.widget<Text>(k('sub-live')).data, sub);
+        expect(find.text('Live update'), findsNothing);
+        await tapK(t, 'sw-live', 400);
+        expect(s.liveOn, isFalse);
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    });
+  }
 
   testWidgets('the switches: Vibration, Live update, 3D moon and sun, Ramadan mode', (t) async {
     final s = await openMe(t);

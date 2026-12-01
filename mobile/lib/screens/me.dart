@@ -151,16 +151,25 @@ class _MeScreenState extends State<MeScreen> {
                   Haptics.play('light');
                 }),
                 // the running fast on the Lock Screen and the Dynamic Island (iPhone) or in the status bar (Android)
-                // each phone's own name for it: iPhone's Live Activities (Settings > Lightly) and Android 16's Live Updates
+                // named after what people see on their own phone (Tengbo, 2026-12-01): "Dynamic Island" on iPhones that
+                // have one, Apple's "Live Activity" on the Lock Screen on those that don't, and Android 16's Live Updates
                 _sw(
                   pal,
                   'live',
                   MeIcon.island,
                   'navy',
-                  androidLook ? l('Live update', '实时通知') : l('Live Activity', '实时活动'),
+                  androidLook
+                      ? l('Live update', '实时通知')
+                      : hasIsland(mq)
+                      ? l('Dynamic Island', '灵动岛')
+                      : l('Live Activity', '实时活动'),
                   s.liveOn,
                   (v) => s.set(() => s.liveOn = v),
-                  sub: androidLook ? l('Status bar and lock screen', '状态栏和锁屏') : l('Lock Screen and Dynamic Island', '锁屏和灵动岛'),
+                  sub: androidLook
+                      ? l('Status bar and lock screen', '状态栏和锁屏')
+                      : hasIsland(mq)
+                      ? l('Also on the Lock Screen', '锁屏上也会显示')
+                      : l('On the Lock Screen', '显示在锁屏'),
                 ),
                 _sw(pal, 'd3', MeIcon.moon, 'navy', l('3D moon and sun', '3D 月亮和太阳'), s.d3 && _orbOk != false, _orbOk == false ? null : (v) => s.set(() => s.d3 = v)),
                 // Apple Health / Health Connect (lib/native/health.dart): hidden on phones without it (mainland China Android...)

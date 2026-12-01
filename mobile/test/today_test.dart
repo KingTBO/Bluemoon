@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:fasting_app/core/core.dart';
+import 'package:fasting_app/core/days.dart' as days;
 import 'package:fasting_app/main.dart';
 import 'package:fasting_app/state/store.dart';
 import 'package:flutter/cupertino.dart';
@@ -147,6 +148,51 @@ void main() {
     await open(t, jsonEncode({'v': 1, 'startedAt': n - 30 * D, 'flex': {'bank': 0, 'mon': mondayOf(n), 'used': <String>[]}}));
     expect(find.text('No cheat days left'), findsOneWidget);
     expect(find.byKey(const ValueKey('streakChev')), findsOneWidget);
+  });
+
+  // Tengbo, 1 Dec 2026: "a new one every Monday" confused: in the first week none arrives. The sheet now gives the day.
+  test('the next cheat day arrives on the first Monday a full week after the start, then every Monday', () {
+    int at(int y, int m, int d, [int h = 0, int mi = 0]) => DateTime(y, m, d, h, mi).millisecondsSinceEpoch;
+    // set up Thursday 26 Nov 2026: Monday 30 Nov is too early, Monday 7 Dec is the first
+    final start = at(2026, 11, 26, 17, 45);
+    var f = flexRefill(days.Flex(bank: 1), start, at(2026, 12, 1, 12));
+    expect(f.bank, 1);
+    expect(flexNext(f, start, at(2026, 12, 1, 12)), '2026-12-07');
+    f = flexRefill(f, start, at(2026, 12, 7, 0, 1));
+    expect(f.bank, 2, reason: 'it arrives that Monday');
+    expect(flexNext(f, start, at(2026, 12, 7, 0, 1)), '2026-12-14');
+    // set up on a Monday at midnight: the next Monday is exactly a week later, and it counts
+    final mon = at(2026, 11, 23);
+    f = flexRefill(days.Flex(bank: 1), mon, at(2026, 11, 24));
+    expect(flexNext(f, mon, at(2026, 11, 24)), '2026-11-30');
+    expect(flexRefill(f, mon, at(2026, 11, 30, 9)).bank, 2);
+    // long after the start: simply next Monday
+    f = flexRefill(days.Flex(bank: 0, mon: '2026-11-30'), at(2026, 1, 5), at(2026, 12, 3));
+    expect(flexNext(f, at(2026, 1, 5), at(2026, 12, 3)), '2026-12-07');
+  });
+
+  testWidgets('the cheat day sheets say when the next one arrives, unless the bank is full', (t) async {
+    final n = DateTime.now().millisecondsSinceEpoch;
+    final s = await open(t, jsonEncode({'v': 1, 'startedAt': n - 30 * D, 'flex': {'bank': 1, 'mon': mondayOf(n), 'used': <String>[]}}));
+    await t.tap(find.byKey(const ValueKey('streak')));
+    await settle(t, 800);
+    final next = keyToMs(addDays(mondayOf(n), 7)), d = DateTime.fromMillisecondsSinceEpoch(next);
+    expect(d.weekday, DateTime.monday);
+    final row = find.byKey(const ValueKey('cheatNext'));
+    expect(row, findsOneWidget);
+    expect(find.descendant(of: row, matching: find.text('Next one')), findsOneWidget);
+    expect(find.descendant(of: row, matching: find.textContaining('Mon, ')), findsOneWidget);
+    expect(find.descendant(of: row, matching: find.textContaining(' ${d.day}')), findsOneWidget);
+    expect(find.text('A day off that keeps your streak. A new one arrives each Monday after your first week. You can keep two.'), findsOneWidget);
+    expect(s.flexNextKey(n), addDays(mondayOf(n), 7));
+    Navigator.of(t.element(row)).pop();
+    await settle(t, 800);
+    // a full bank: nothing more can arrive, so no date
+    s.flex.bank = 2;
+    await t.tap(find.byKey(const ValueKey('streak')));
+    await settle(t, 800);
+    expect(find.text('2 left'), findsOneWidget);
+    expect(find.byKey(const ValueKey('cheatNext')), findsNothing);
   });
 
   testWidgets('in Care mode the card only shows the week: no cheat days, no chevron', (t) async {
