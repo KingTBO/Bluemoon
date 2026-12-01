@@ -138,7 +138,6 @@ class _MeScreenState extends State<MeScreen> {
               ],
               _gh(pal, l('Fasting', '断食')),
               _group(pal, key: const ValueKey('grpFasting'), [
-                _row(pal, 'place', MeIcon.sun, 'gold', l('Location', '位置'), value: placeName(s.place, zh), onTap: () => placeSheet(context, s)),
                 _usual(pal, zh, l, kitchen),
                 if (offA == null && !care)
                   _row(pal, 'cheat', MeIcon.cal, 'gold', l('Cheat days', '弹性日'), value: l('${s.flex.bank ?? 0} left', '${s.flex.bank ?? 0} 个可用'), onTap: () => cheatSheet(context, s)),
@@ -184,6 +183,8 @@ class _MeScreenState extends State<MeScreen> {
               if (care) _gf(pal, l('Care mode keeps Lightly gentle: shorter fasts, no streaks, no long fasts.', '关怀模式让轻伴更温和：较短的断食，没有连续天数，没有长时间断食。')),
               _gh(pal, l('Your data', '你的数据')),
               _group(pal, key: const ValueKey('grpData'), [
+                // Location (Tengbo, 2026-12-01): the place the sun and moon follow is about you, not about fasting
+                _row(pal, 'place', MeIcon.sun, 'grey', l('Location', '位置'), value: placeName(s.place, zh), onTap: () => placeSheet(context, s)),
                 // About you: the starting point, and the birthday for anyone who skipped it in setup (given once, then left alone)
                 if (s.body != null || s.bday == null) _row(pal, 'bodyinfo', MeIcon.lock, 'grey', l('About you', '关于你'), value: s.body != null ? l('Saved', '已保存') : l('Add birthday', '添加生日'), onTap: () => bodySheet(context, s)),
                 _row(pal, 'import', impD, 'grey', l('Import from another app', '从其他应用导入'), onTap: () => importSheet(context, s)),

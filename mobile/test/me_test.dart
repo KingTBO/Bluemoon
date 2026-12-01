@@ -89,6 +89,9 @@ void main() {
     }
     expect(find.text('2 left'), findsOneWidget);
     expect(find.text('Your location'), findsOneWidget);
+    // Location sits in Your data, not Fasting (Tengbo, 2026-12-01)
+    expect(find.descendant(of: k('grpData'), matching: k('me-place')), findsOneWidget);
+    expect(find.descendant(of: k('grpFasting'), matching: k('me-place')), findsNothing);
     expect(find.textContaining('v0.129.0 · saved on this device'), findsOneWidget);
   });
 
@@ -234,7 +237,8 @@ void main() {
     expect(k('ab-age'), findsNothing);
     expect(k('bodyUnit'), findsNothing);
     await tapK(t, 'ab-bday', 600);
-    await t.drag(find.byKey(const ValueKey('dwM')), const Offset(0, -36 * 4 - 18));
+    // the year wheel, two years back: the month wheel can't move up in December
+    await t.drag(find.byKey(const ValueKey('dwY')), const Offset(0, 36 * 2 + 18));
     await step(t, 900);
     await t.ensureVisible(k('bdSave'));
     await tapK(t, 'bdSave', 600);

@@ -936,7 +936,8 @@ class DaysState extends State<DaysScreen> with TickerProviderStateMixin {
               Padding(
                 padding: const EdgeInsets.only(top: 2),
                 child: Text(
-                  sb != null && sb.n > 0
+                  // a chosen bar always names its week or month, also when it has no fasts yet (this month on the 1st)
+                  sb != null
                       ? '${sb.full} · ${sb.n} ${zh ? '次断食' : (sb.n == 1 ? 'fast' : 'fasts')}'
                       : (d.mode == 'weeks' ? l('No fasts this month', '这个月还没有断食') : l('No fasts yet', '还没有断食')),
                   style: TextStyle(fontSize: 13, height: 1.35, color: pal.label2),
