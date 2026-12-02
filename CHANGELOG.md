@@ -5,7 +5,7 @@ Bluemoon (轻伴), formerly Lightly. Every change that reaches GitHub gets a ver
 Categories: **feature**, **fix**, **design**, **copy**, **docs**, **performance**, **chore**. Version numbers are `0.MINOR.PATCH` until the first public launch: a feature or visible design change bumps MINOR, a fix, copy, docs or chore change bumps PATCH. Versions up to 0.19.2 were assigned afterwards from the commit history, so they are approximate; each has a git tag and a labelled issue.
 
 ## 0.130.4
-- **chore** Brings `main` 0.128.4 into the native app's branch: the live site deploys again, and `.assetsignore` keeps `mobile/` out of the website. `main` also dropped the native build files that 0.128.2 had swept in; this branch keeps its own copies for now, so nothing in `mobile/` changes here besides the version. Tested: unit and widget tests.
+- **chore** Brings `main` 0.128.4 into the native app's branch: the live site deploys again, and `.assetsignore` keeps `mobile/` out of the website. It also stops tracking the same 52 generated build files on this branch (they first came in with 0.130.1; `mobile/.gitignore` already lists them and every build makes them again): `mobile/.dart_tool/`, `mobile/build/`, `.flutter-plugins-dependencies`, Android `local.properties` and `GeneratedPluginRegistrant.java`, and iPhone `Generated.xcconfig`, `flutter_export_environment.sh`, `Flutter/ephemeral/` and `GeneratedPluginRegistrant.h/.m`. Tested: unit and widget tests.
 
 ## 0.130.3
 - **chore** Brings `main` (0.128.3: invite links open the Bluemoon app, with the new test links) into the native app's branch so the two agree when they merge. Only version lines conflicted (CHANGELOG, `js/version.js`, `sw.js`); nothing in `mobile/` changed. Tested: unit and widget tests.
