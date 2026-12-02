@@ -2,7 +2,7 @@ name: fasting_app
 description: "The Bluemoon (轻伴) app for Android and iPhone, written in Flutter. The name lives in design/brand.json."
 publish_to: 'none'
 # Same number as the web app (js/version.js): 0.MINOR.PATCH+build, build = MINOR*1000 + PATCH. test/version_test.dart checks it.
-version: 0.133.0+133000
+version: 0.134.0+134000
 
 environment:
   sdk: ^3.13.7
@@ -49,11 +49,13 @@ dev_dependencies:
 flutter:
   # No Material look anywhere: the app is drawn with Apple's look (Cupertino widgets).
   uses-material-design: false
-  # the moon and sun on Today (a port of the web app's shader) and the moon's surface, baked by tool/bake_moon.js
+  # the moon and sun on Today (the web app's shader) and the Moon's surface from NASA's map, baked by tool/bake_moon.py
   shaders:
     - shaders/orb.frag
   assets:
-    - assets/moon_albedo.png
-    - assets/moon_height.png
+    - assets/moon_albedo.jpg
+    - assets/moon_albedo_hi.jpg
+    - assets/moon_relief.jpg
+    - assets/moon_relief_hi.jpg
     # Friends: the month's star-sign figures, engraved by Sidney Hall (Urania's Mirror, 1825, public domain), as in the web app's img/sky
     - assets/sky/

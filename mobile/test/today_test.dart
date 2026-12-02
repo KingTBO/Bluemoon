@@ -103,7 +103,7 @@ void main() {
 
   test('the moon shader and its surface are bundled', () {
     final y = File('pubspec.yaml').readAsStringSync();
-    for (final f in ['shaders/orb.frag', 'assets/moon_albedo.png', 'assets/moon_height.png']) {
+    for (final f in ['shaders/orb.frag', 'assets/moon_albedo.jpg', 'assets/moon_relief.jpg', 'assets/moon_albedo_hi.jpg', 'assets/moon_relief_hi.jpg']) {
       expect(y.contains('- $f'), isTrue, reason: '$f must be listed in pubspec.yaml');
       expect(File(f).existsSync(), isTrue, reason: '$f is missing');
     }

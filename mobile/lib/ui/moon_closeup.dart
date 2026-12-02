@@ -1,0 +1,527 @@
+import 'dart:math' as math;
+import 'dart:ui' as ui;
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/physics.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+
+import '../native/haptics.dart';
+import 'icons.dart';
+import 'l10n.dart';
+import 'orb.dart';
+import 'sky.dart';
+import 'today_parts.dart';
+
+/// What the close-up says beside the moon: Today's own words, so the time is never out of sight.
+@immutable
+class MoonInfo {
+  final String pill; // "Night · 5 h in · 31%"
+  final String cap; // "Time left"
+  final String time; // "10:59:38"
+  final String spoken; // the time as a screen reader says it
+  const MoonInfo({required this.pill, required this.cap, required this.time, required this.spoken});
+  @override
+  bool operator ==(Object other) => other is MoonInfo && other.pill == pill && other.cap == cap && other.time == time && other.spoken == spoken;
+  @override
+  int get hashCode => Object.hash(pill, cap, time, spoken);
+}
+
+/// Where the moon's disc is, [z] of the way from its place on Today ([c0], radius [r0]) to the close-up.
+/// The size grows by the same factor in each equal step, and the centre moves with the size, so the moon grows out of
+/// one point instead of sliding first and growing after. In the close-up the disc is as wide as twice the screen and
+/// the edge of the light, where the fast has reached, lies near the middle of the screen.
+({Offset c, double r}) moonDisc(double z, Offset c0, double r0, Size screen, double p, bool wane) {
+  final r1 = math.min(screen.width, screen.height * .5);
+  final c1 = Offset(screen.width / 2 - (wane ? -1 : 1) * (1 - 2 * p.clamp(0.0, 1.0)) * r1 * .8, screen.height * .44);
+  if (r1 <= r0) return (c: c0, r: r0);
+  final r = r0 * math.pow(r1 / r0, z).toDouble(), e = (r - r0) / (r1 - r0);
+  return (c: c0 + (c1 - c0) * e, r: r);
+}
+
+/// The moon, large: a tap on Today's moon grows it past the edges of the screen (Tengbo picked this on 2026-12-02, after
+/// Apple's Astronomy wallpaper). The light is a real phase here, and a drag turns the Moon under the finger.
+/// Today's own moon steps aside while this one is up, so there is only ever one.
+class MoonCloseUp extends StatefulWidget {
+  final OrbState orb;
+  final ValueListenable<MoonInfo?> info;
+  final SkyTheme sky;
+  const MoonCloseUp._(this.orb, this.info, this.sky);
+
+  static bool _up = false;
+
+  /// The disc as it was last painted, for tests.
+  @visibleForTesting
+  static ({Offset c, double r})? lastDisc;
+
+  /// How far the Moon was turned when it was last painted (radians east, north), for tests.
+  @visibleForTesting
+  static Offset lastTurn = Offset.zero;
+
+  /// The hint goes once someone has turned the moon, until the app starts again.
+  static bool _turned = false;
+  @visibleForTesting
+  static void reset() {
+    _turned = false;
+    _up = false;
+    lastDisc = null;
+    lastTurn = Offset.zero;
+  }
+
+  static void open(BuildContext context, OrbState orb, ValueListenable<MoonInfo?> info) {
+    if (_up || info.value == null) return;
+    final sky = context.getInheritedWidgetOfExactType<SkyScope>()?.c ?? SkyTheme.night;
+    _up = true;
+    Navigator.of(
+      context,
+      rootNavigator: true,
+    ).push(PageRouteBuilder<void>(opaque: false, transitionDuration: Duration.zero, reverseTransitionDuration: Duration.zero, pageBuilder: (_, _, _) => MoonCloseUp._(orb, info, sky)));
+  }
+
+  @override
+  State<MoonCloseUp> createState() => _MoonCloseUpState();
+}
+
+class _MoonCloseUpState extends State<MoonCloseUp> with TickerProviderStateMixin {
+  // 0: the moon in its place on Today. 1: the close-up. A spring takes it there and back, and can be turned round on the way
+  late final AnimationController _z = AnimationController.unbounded(vsync: this);
+  // the Moon turned by the finger, radians: to the east and to the north
+  late final AnimationController _ax = AnimationController.unbounded(vsync: this), _ay = AnimationController.unbounded(vsync: this);
+  // Reduce Motion: no growing; the close-up fades in where it is
+  late final AnimationController _fade = AnimationController(vsync: this, duration: const Duration(milliseconds: 220));
+  static final _open = SpringDescription.withDampingRatio(mass: 1, stiffness: 170, ratio: 1);
+  static final _shut = SpringDescription.withDampingRatio(mass: 1, stiffness: 230, ratio: 1);
+  static final _turn = SpringDescription.withDampingRatio(mass: 1, stiffness: 120, ratio: 1);
+  static const _maxX = 1.0, _maxY = .55;
+
+  ui.FragmentShader? _shader;
+  ({ui.Image albedo, ui.Image relief})? _fine;
+  final _loaded = ValueNotifier(0);
+  late MoonInfo _info = widget.info.value!;
+  double _to = 1, _rawX = 0, _rawY = 0;
+  bool _reduce = false, _started = false, _gone = false, _dragging = false;
+  Rect _from = Rect.zero;
+
+  @override
+  void initState() {
+    super.initState();
+    _shader = widget.orb.assets?.program.fragmentShader();
+    OrbAssets.fine().then((f) {
+      if (!mounted) {
+        f?.albedo.dispose();
+        f?.relief.dispose();
+        return;
+      }
+      _fine = f;
+      _loaded.value++;
+    });
+    widget.info.addListener(_onInfo);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _reduce = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    if (_started) return;
+    _started = true;
+    _measure();
+    if (_reduce) {
+      _z.value = 1;
+      _fade.forward().whenComplete(() => _hideOrb(true));
+    } else {
+      _fade.value = 1;
+      _z.animateWith(SpringSimulation(_open, 0, 1, 0, tolerance: _tol)).whenCompleteOrCancel(() => _rest(1));
+      // one frame with both moons, drawn alike in the same place, then Today's steps aside
+      WidgetsBinding.instance.addPostFrameCallback((_) => _hideOrb(true));
+    }
+  }
+
+  static const _tol = Tolerance(distance: .0005, velocity: .005);
+
+  void _hideOrb(bool v) {
+    if (widget.orb.mounted) widget.orb.away = v;
+  }
+
+  void _measure() {
+    final box = widget.orb.mounted ? widget.orb.context.findRenderObject() as RenderBox? : null;
+    if (box != null && box.attached && box.hasSize) _from = box.localToGlobal(Offset.zero) & box.size;
+  }
+
+  void _onInfo() {
+    final v = widget.info.value;
+    if (v == null) {
+      _go(0);
+    } else if (mounted) {
+      setState(() => _info = v);
+    }
+  }
+
+  /// To the close-up (1) or back to Today (0), from wherever it is and as fast as it is moving.
+  void _go(double to) {
+    if (_gone || !mounted) return;
+    if (_to == to && (_z.isAnimating || _fade.isAnimating)) return;
+    _to = to;
+    if (to == 0) {
+      _dragging = false;
+      _spin(_ax, 0, 0);
+      _spin(_ay, 0, 0);
+    }
+    if (_reduce) {
+      if (to == 0) {
+        _hideOrb(false);
+        _fade.reverse().whenComplete(_leave);
+      } else {
+        _fade.forward().whenComplete(() => _hideOrb(true));
+      }
+      setState(() {});
+      return;
+    }
+    _z.animateWith(SpringSimulation(to == 0 ? _shut : _open, _z.value, to, _z.velocity, tolerance: _tol)).whenCompleteOrCancel(() => _rest(to));
+    setState(() {});
+  }
+
+  // a spring stops a hair short of its end: put it exactly there, and leave once it is back on Today
+  void _rest(double to) {
+    if (!mounted || _gone || _to != to || _z.isAnimating) return;
+    _z.value = to;
+    if (to == 0) _leave();
+  }
+
+  void _leave() {
+    if (_gone || !mounted || _to != 0) return;
+    _gone = true;
+    _hideOrb(false);
+    MoonCloseUp._up = false;
+    final r = ModalRoute.of(context);
+    if (r != null) Navigator.of(context).removeRoute(r);
+  }
+
+  void _spin(AnimationController a, double to, double v) {
+    if (_reduce || (a.value - to).abs() < .0005 && v.abs() < .01) {
+      a.value = to;
+    } else {
+      a.animateWith(SpringSimulation(_turn, a.value, to, v, tolerance: _tol)).whenCompleteOrCancel(() {
+        if (mounted && !a.isAnimating && !_dragging) a.value = to;
+      });
+    }
+  }
+
+  // past its limit the Moon still follows, less and less, and comes back when let go
+  static double _band(double raw, double max) {
+    final over = raw.abs() - max;
+    if (over <= 0) return raw;
+    const d = .7, c = .55;
+    return raw.sign * (max + over * d * c / (d + c * over));
+  }
+
+  double get _radius => moonDisc(_z.value, _from.center, _from.width * 84 / 236, MediaQuery.sizeOf(context), widget.orb.shownP, widget.orb.widget.wane).r;
+
+  void _panStart(DragStartDetails d) {
+    if (_to == 0) return;
+    _dragging = true;
+    _ax.stop();
+    _ay.stop();
+    _rawX = _ax.value.clamp(-_maxX, _maxX);
+    _rawY = _ay.value.clamp(-_maxY, _maxY);
+    if (!MoonCloseUp._turned) setState(() => MoonCloseUp._turned = true);
+  }
+
+  void _panMove(DragUpdateDetails d) {
+    if (!_dragging) return;
+    // the surface stays under the finger: a finger's width across the disc is that angle on the ball
+    final r = math.max(_radius, 1.0);
+    _rawX -= d.delta.dx / r;
+    _rawY -= d.delta.dy / r;
+    _ax.value = _band(_rawX, _maxX);
+    _ay.value = _band(_rawY, _maxY);
+  }
+
+  void _panEnd(DragEndDetails d) {
+    if (!_dragging) return;
+    _dragging = false;
+    final r = math.max(_radius, 1.0), v = d.velocity.pixelsPerSecond;
+    final vx = -v.dx / r, vy = -v.dy / r;
+    // it glides on a little with the finger's speed, and never past its limit
+    const glide = .995 / (1 - .995) / 1000;
+    _spin(_ax, (_rawX + vx * glide).clamp(-_maxX, _maxX), vx);
+    _spin(_ay, (_rawY + vy * glide).clamp(-_maxY, _maxY), vy);
+  }
+
+  @override
+  void dispose() {
+    widget.info.removeListener(_onInfo);
+    if (!_gone) {
+      MoonCloseUp._up = false;
+      // the route was taken away from outside: give Today its moon back
+      final orb = widget.orb;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (orb.mounted) orb.away = false;
+      });
+    }
+    _z.dispose();
+    _ax.dispose();
+    _ay.dispose();
+    _fade.dispose();
+    _loaded.dispose();
+    _shader?.dispose();
+    _fine?.albedo.dispose();
+    _fine?.relief.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = widget.sky, mq = MediaQuery.of(context), zh = Lang.of(context);
+    if (!widget.orb.mounted) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _to = 0;
+        _leave();
+      });
+      return const SizedBox.shrink();
+    }
+    _measure();
+    final top = math.max(mq.padding.top, 14.0) + 4, bottom = math.max(mq.padding.bottom, 16.0) + 20;
+    final ink = c.ink, ink2 = c.ink2;
+    // the words come in once the moon is most of the way there, and are the first to go
+    final words = AnimatedBuilder(
+      animation: _z,
+      builder: (context, child) {
+        final o = _z.value >= 1 ? 1.0 : ((_z.value - .55) / .45).clamp(0.0, 1.0);
+        return IgnorePointer(
+          ignoring: o < .5 || _to == 0,
+          child: Opacity(opacity: o, child: child),
+        );
+      },
+      child: Stack(
+        children: [
+          // a plain dark veil under the time, so it reads over a lit part of the Moon as well as over the dark
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            height: bottom + 190,
+            child: const IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0x00060918), Color(0xB3060918), Color(0xD9060918)], stops: [0, .55, 1]),
+                ),
+              ),
+            ),
+          ),
+          Positioned(
+            left: 16,
+            right: 16,
+            top: top,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Flexible(
+                  child: Semantics(
+                    container: true,
+                    child: Glass(
+                      key: const ValueKey('moonPill'),
+                      color: c.glass,
+                      radius: BorderRadius.circular(999),
+                      child: Container(
+                        constraints: const BoxConstraints(minHeight: 44),
+                        padding: const EdgeInsets.symmetric(horizontal: 14),
+                        // as wide as its words, like Today's own pills
+                        child: Align(
+                          widthFactor: 1,
+                          heightFactor: 1,
+                          child: Text(
+                            _info.pill,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: ink, height: 1.2, letterSpacing: -.1, fontFeatures: const [FontFeature.tabularFigures()]),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Semantics(
+                  container: true,
+                  button: true,
+                  label: zh ? '关闭' : 'Close',
+                  excludeSemantics: true,
+                  child: GestureDetector(
+                    key: const ValueKey('moonClose'),
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () {
+                      Haptics.play('light');
+                      _go(0);
+                    },
+                    child: Glass(
+                      color: c.glass,
+                      radius: BorderRadius.circular(999),
+                      child: SizedBox(
+                        width: 44,
+                        height: 44,
+                        child: Center(child: LineIcon(LineIcon.close, size: 22, stroke: 2, color: ink)),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Positioned(
+            left: 24,
+            right: 24,
+            bottom: bottom,
+            child: IgnorePointer(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Semantics(
+                    container: true,
+                    label: '${_info.cap}, ${_info.spoken}',
+                    excludeSemantics: true,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          _info.cap,
+                          key: const ValueKey('moonCap'),
+                          textAlign: TextAlign.center,
+                          style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: ink2, height: 1.3, letterSpacing: .15),
+                        ),
+                        const SizedBox(height: 4),
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            _info.time,
+                            key: const ValueKey('moonTime'),
+                            maxLines: 1,
+                            style: TextStyle(fontSize: 44, fontWeight: FontWeight.w300, color: ink, height: 1, letterSpacing: -1.4, fontFeatures: const [FontFeature.tabularFigures()]),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  AnimatedOpacity(
+                    // gone, it is not read out either
+                    opacity: MoonCloseUp._turned ? 0 : 1,
+                    duration: Duration(milliseconds: _reduce ? 1 : 300),
+                    child: Text(
+                      zh ? '拖动月亮，转着看' : 'Drag to turn the Moon',
+                      key: const ValueKey('moonHint'),
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: 13, color: ink2, height: 1.3, letterSpacing: -.08),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+    return PopScope<void>(
+      canPop: false,
+      onPopInvokedWithResult: (did, _) {
+        if (!did) _go(0);
+      },
+      child: AnnotatedRegion<SystemUiOverlayStyle>(
+        value: const SystemUiOverlayStyle(
+          statusBarColor: Color(0x00000000),
+          systemNavigationBarColor: Color(0x00000000),
+          systemNavigationBarContrastEnforced: false,
+          statusBarIconBrightness: Brightness.light,
+          statusBarBrightness: Brightness.dark,
+          systemNavigationBarIconBrightness: Brightness.light,
+        ),
+        child: Semantics(
+          scopesRoute: true,
+          namesRoute: true,
+          explicitChildNodes: true,
+          label: zh ? '月亮特写' : 'The moon, close up',
+          onDismiss: () => _go(0),
+          child: FadeTransition(
+            opacity: _fade,
+            child: GestureDetector(
+              key: const ValueKey('moonCloseUp'),
+              behavior: HitTestBehavior.opaque,
+              // a screen reader closes with the Close button or its own back gesture, not by tapping the picture
+              excludeFromSemantics: true,
+              onTap: () {
+                Haptics.play('light');
+                _go(_to == 0 ? 1 : 0);
+              },
+              onPanStart: _panStart,
+              onPanUpdate: _panMove,
+              onPanEnd: _panEnd,
+              onPanCancel: () => _panEnd(DragEndDetails()),
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  RepaintBoundary(child: CustomPaint(painter: _MoonPainter(this, Listenable.merge([_z, _ax, _ay, _loaded, widget.orb.frame])))),
+                  words,
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _MoonPainter extends CustomPainter {
+  final _MoonCloseUpState s;
+  _MoonPainter(this.s, Listenable repaint) : super(repaint: repaint);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final orb = s.widget.orb;
+    if (!orb.mounted) return;
+    final w = orb.widget, sky = s.widget.sky, z = s._z.value, k = z.clamp(0.0, 1.0), from = s._from;
+    final p = orb.shownP.clamp(0.0, 1.0);
+    final d = moonDisc(z, from.center, from.width * 84 / 236, size, p, w.wane);
+    MoonCloseUp.lastDisc = d;
+    // on the way back the turn eases out with the size, so the moon lands facing as Today shows it
+    final ax = s._ax.value * k, ay = s._ay.value * k;
+    MoonCloseUp.lastTurn = Offset(ax, ay);
+    final area = Offset.zero & size;
+    // the night closes over Today early, in the first third of the way, so Today's words are never read through the
+    // growing moon; it is deeper than Today's own night, so the Moon is the brightest thing there
+    final veil = Curves.easeOut.transform((z / .35).clamp(0.0, 1.0));
+    // and the light turns from Today's wedge into a real phase while the moon is still on its way
+    final u = ((z - .08) / .54).clamp(0.0, 1.0), light = u * u * (3 - 2 * u);
+    const deep = Color(0xFF02030A);
+    canvas.drawRect(
+      area,
+      Paint()..shader = ui.Gradient.linear(Offset.zero, Offset(0, size.height), [Color.lerp(sky.sky, deep, .45)!.withValues(alpha: veil), Color.lerp(sky.sky2, deep, .3)!.withValues(alpha: veil)]),
+    );
+    final sh = s._shader, a = orb.assets;
+    if (sh == null || a == null) return;
+    final side = d.r * 236 / 84, fine = k > .12 ? s._fine : null;
+    paintOrb(
+      canvas,
+      area,
+      sh,
+      fine?.albedo ?? a.albedo,
+      fine?.relief ?? a.relief,
+      org: d.c - Offset(side / 2, side / 2),
+      side: side,
+      p: p,
+      wane: w.wane,
+      moon: w.moon,
+      night: orb.night,
+      glow: orb.glow,
+      halo: orb.halo,
+      tiltX: orb.tiltX * math.pi / 180 * 1.6 * (1 - k) + ax,
+      tiltY: orb.tiltY * math.pi / 180 * 1.6 * (1 - k) + ay,
+      lx: orb.lx,
+      ly: orb.ly,
+      t: 0,
+      k: light,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_MoonPainter o) => false;
+}

@@ -1,0 +1,299 @@
+// The moon's close-up on Today at night (Tengbo picked it on 2026-12-02, after Apple's Astronomy wallpaper): a tap grows
+// the moon past the edges of the screen, the time stays in view, a drag turns the Moon. This checks every frame of it.
+import 'package:fasting_app/ui/l10n.dart';
+import 'package:fasting_app/ui/moon_closeup.dart';
+import 'package:fasting_app/ui/orb.dart';
+import 'package:fasting_app/ui/sky.dart';
+import 'package:flutter/cupertino.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'me_test.dart' show openMe, k;
+import 'setup_test.dart' show step;
+
+const info = MoonInfo(pill: 'Night · 5 h in · 31%', cap: 'Time left', time: '10:59:38', spoken: '10 hours 59 minutes');
+const infoZh = MoonInfo(pill: '夜晚 · 已 5 小时 · 31%', cap: '还剩', time: '10:59:38', spoken: '10 小时 59 分');
+
+/// Today's moon alone on a night sky, where Today puts it, with the close-up's words in [say].
+Future<ValueNotifier<MoonInfo?>> moon(WidgetTester t, {Size size = const Size(393, 852), bool zh = false, bool reduce = false, double p = .31, bool wane = false, MoonInfo? say = info}) async {
+  MoonCloseUp.reset();
+  Orb.flat = false;
+  await t.binding.setSurfaceSize(size);
+  addTearDown(() => t.binding.setSurfaceSize(null));
+  // the shader and the Moon's surface are read from the bundle for real; without them a tap opens nothing
+  final a = await t.runAsync(OrbAssets.load);
+  expect(a, isNotNull, reason: 'the moon shader and NASA\'s map load from the bundle');
+  final n = ValueNotifier<MoonInfo?>(say);
+  addTearDown(n.dispose);
+  await t.pumpWidget(
+    Lang(
+      zh: zh,
+      child: MediaQuery(
+        data: MediaQueryData(size: size, padding: const EdgeInsets.only(top: 59, bottom: 34), disableAnimations: reduce),
+        child: CupertinoApp(
+          home: SkyScope(
+            c: SkyTheme.night,
+            child: Align(
+              alignment: const Alignment(0, -.55),
+              child: Orb(key: const ValueKey('orb'), p: p, wane: wane, moon: 1, night: true, full: false, boost: 0, label: 'Fast progress: 31%', closeUp: n),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+  await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+  await t.pump();
+  await t.pump(const Duration(milliseconds: 600));
+  return n;
+}
+
+({Offset c, double r}) disc() => MoonCloseUp.lastDisc!;
+bool orbShown(WidgetTester t) => t.widget<Opacity>(find.descendant(of: k('orb'), matching: find.byType(Opacity))).opacity == 1;
+double wordsShown(WidgetTester t) => t.widget<Opacity>(find.ancestor(of: k('moonPill'), matching: find.byType(Opacity)).first).opacity;
+
+void main() {
+  setUp(() => Orb.flat = false);
+
+  testWidgets('a tap grows the moon out of its place on every frame, past the edges of the screen, and a tap brings it back', (t) async {
+    await moon(t);
+    final home = t.getRect(k('orb')), r0 = home.width * 84 / 236;
+    expect(k('moonCloseUp'), findsNothing);
+    await t.tap(k('orb'));
+    await t.pump();
+    expect(k('moonCloseUp'), findsOneWidget);
+    expect((disc().c - home.center).distance, lessThan(.5), reason: 'the first frame: the large moon is exactly where Today\'s moon is');
+    expect(disc().r, closeTo(r0, .5), reason: 'and exactly its size, so nothing jumps');
+    await t.pump(const Duration(milliseconds: 16));
+    expect(orbShown(t), isFalse, reason: 'Today\'s own moon steps aside: there is only ever one moon');
+
+    var last = disc().r, frames = 0;
+    for (var i = 0; i < 120; i++) {
+      await t.pump(const Duration(milliseconds: 16));
+      final now = disc().r;
+      expect(now, greaterThanOrEqualTo(last - .01), reason: 'frame $i: the moon only grows');
+      if (now < 380) {
+        expect(now - last, greaterThan(0), reason: 'frame $i: and it grows on every frame');
+        frames++;
+      }
+      expect(now - last, lessThan(60), reason: 'frame $i: never a jump');
+      last = now;
+    }
+    expect(frames, inInclusiveRange(12, 60), reason: 'about a third of a second to most of the way: $frames frames');
+    expect(disc().r, closeTo(393, .5), reason: 'the disc ends as wide as twice the screen');
+    expect(disc().c.dx - disc().r, lessThan(0), reason: 'its dark side runs off the left edge');
+    expect(disc().c.dx + disc().r, greaterThan(393), reason: 'and its lit side off the right');
+    expect(wordsShown(t), 1);
+    expect(find.text('Night · 5 h in · 31%'), findsOneWidget);
+    expect(find.text('Time left'), findsOneWidget);
+    expect(find.text('10:59:38'), findsOneWidget, reason: 'the time stays in view');
+    expect(find.text('Drag to turn the Moon'), findsOneWidget);
+
+    // back: a tap anywhere. The words go first, the moon shrinks on every frame into the place it came from
+    await t.tapAt(const Offset(120, 420));
+    await t.pump();
+    last = disc().r;
+    for (var i = 0; i < 120 && k('moonCloseUp').evaluate().isNotEmpty; i++) {
+      await t.pump(const Duration(milliseconds: 16));
+      if (k('moonCloseUp').evaluate().isEmpty) break;
+      final now = disc().r;
+      expect(now, lessThanOrEqualTo(last + .01), reason: 'frame $i: the moon only shrinks');
+      if (now < 190) expect(wordsShown(t), lessThan(.05), reason: 'frame $i: the words are gone before the moon is small');
+      last = now;
+    }
+    await t.pump(const Duration(milliseconds: 50));
+    expect(k('moonCloseUp'), findsNothing, reason: 'the close-up is gone');
+    expect(last, closeTo(r0, 1), reason: 'the last frame was the moon at its own size');
+    expect((disc().c - home.center).distance, lessThan(1), reason: 'in its own place');
+    expect(orbShown(t), isTrue, reason: 'and Today\'s moon is back');
+  });
+
+  testWidgets('a tap while it is still growing turns it round from where it is, and the close button closes it', (t) async {
+    await moon(t);
+    await t.tap(k('orb'));
+    await t.pump();
+    for (var i = 0; i < 9; i++) {
+      await t.pump(const Duration(milliseconds: 16));
+    }
+    final mid = disc().r;
+    expect(mid, inExclusiveRange(100, 380), reason: 'part of the way: $mid');
+    await t.tapAt(const Offset(200, 500));
+    await t.pump();
+    expect(disc().r, closeTo(mid, 1), reason: 'the tap itself moves nothing');
+    await t.pump(const Duration(milliseconds: 16));
+    expect((disc().r - mid).abs(), lessThan(30), reason: 'it turns round without a jump, still carrying its speed');
+    await step(t, 900);
+    expect(k('moonCloseUp'), findsNothing);
+    expect(orbShown(t), isTrue);
+
+    await t.tap(k('orb'));
+    await step(t, 1200);
+    expect(disc().r, closeTo(393, .5));
+    await t.tap(k('moonClose'));
+    await step(t, 900);
+    expect(k('moonCloseUp'), findsNothing);
+    expect(orbShown(t), isTrue);
+  });
+
+  testWidgets('a drag turns the Moon under the finger, it gives less and less past its limit, and comes back when let go', (t) async {
+    await moon(t);
+    await t.tap(k('orb'));
+    await step(t, 1200);
+    final r = disc().r;
+    final g = await t.startGesture(const Offset(300, 400));
+    await g.moveBy(const Offset(-30, 0)); // the swipe is recognised within these
+    await t.pump(const Duration(milliseconds: 16));
+    final a0 = MoonCloseUp.lastTurn;
+    for (var i = 1; i <= 8; i++) {
+      await g.moveBy(const Offset(-10, 5));
+      await t.pump(const Duration(milliseconds: 16));
+      expect(MoonCloseUp.lastTurn.dx - a0.dx, closeTo(10 * i / r, .0005), reason: 'move $i: the surface goes with the finger, left');
+      expect(MoonCloseUp.lastTurn.dy - a0.dy, closeTo(-5 * i / r, .0005), reason: 'move $i: and down');
+    }
+    expect(disc().r, closeTo(r, .01), reason: 'the moon itself stays where it is');
+    await t.pump(const Duration(milliseconds: 400));
+    expect(wordsShown(t), 1);
+    expect(t.widget<AnimatedOpacity>(find.ancestor(of: k('moonHint'), matching: find.byType(AnimatedOpacity))).opacity, 0, reason: 'the hint goes once the Moon was turned');
+
+    // far past the limit of one radian: it still follows, less and less
+    var before = MoonCloseUp.lastTurn.dx;
+    final steps = <double>[];
+    for (var i = 0; i < 30; i++) {
+      await g.moveBy(const Offset(-20, 0));
+      await t.pump(const Duration(milliseconds: 16));
+      steps.add(MoonCloseUp.lastTurn.dx - before);
+      before = MoonCloseUp.lastTurn.dx;
+    }
+    expect(MoonCloseUp.lastTurn.dx, greaterThan(1));
+    expect(MoonCloseUp.lastTurn.dx, lessThan(1.5), reason: 'the far side never comes round');
+    expect(steps.last, lessThan(steps.first * .5), reason: 'past the limit each move turns it less');
+    expect(steps.last, greaterThan(0), reason: 'but it never stops dead');
+    await g.up();
+    await step(t, 1500);
+    expect(MoonCloseUp.lastTurn.dx, closeTo(1, .005), reason: 'let go, it settles on its limit');
+
+    // closing turns it back to the face Today shows
+    await t.tap(k('moonClose'));
+    await step(t, 900);
+    expect(MoonCloseUp.lastTurn.distance, lessThan(.01));
+  });
+
+  testWidgets('the words follow Today, and the close-up leaves by itself when there is nothing to show', (t) async {
+    final n = await moon(t);
+    await t.tap(k('orb'));
+    await step(t, 1200);
+    n.value = const MoonInfo(pill: 'Night · 5 h in · 31%', cap: 'Time left', time: '10:59:37', spoken: '10 hours 59 minutes');
+    await t.pump();
+    expect(find.text('10:59:37'), findsOneWidget, reason: 'the time counts on');
+    expect(t.getSemantics(find.text('10:59:37')).label, 'Time left, 10 hours 59 minutes');
+    n.value = null; // the fast ended, or the sun came up
+    await step(t, 900);
+    expect(k('moonCloseUp'), findsNothing);
+    expect(orbShown(t), isTrue);
+    // and now a tap opens nothing
+    await t.tap(k('orb'));
+    await step(t, 300);
+    expect(k('moonCloseUp'), findsNothing);
+  });
+
+  testWidgets('the system back gesture closes it', (t) async {
+    await moon(t);
+    await t.tap(k('orb'));
+    await step(t, 1200);
+    await t.binding.handlePopRoute();
+    await step(t, 900);
+    expect(k('moonCloseUp'), findsNothing);
+    expect(orbShown(t), isTrue);
+  });
+
+  testWidgets('Reduce Motion: nothing grows; the close-up fades in where it is and fades out', (t) async {
+    await moon(t, reduce: true);
+    await t.tap(k('orb'));
+    await t.pump();
+    final fade = t.widget<FadeTransition>(find.ancestor(of: k('moonCloseUp'), matching: find.byType(FadeTransition)).first).opacity;
+    expect(fade.value, 0);
+    await t.pump(const Duration(milliseconds: 16));
+    expect(fade.value, inExclusiveRange(0, .2));
+    expect(disc().r, closeTo(393, .5), reason: 'already at its full size on the first frame it can be seen');
+    await t.pump(const Duration(milliseconds: 90));
+    expect(fade.value, inExclusiveRange(.2, .8));
+    expect(disc().r, closeTo(393, .5));
+    await step(t, 400);
+    expect(fade.value, 1);
+    expect(orbShown(t), isFalse);
+    await t.tap(k('moonClose'));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 100));
+    expect(disc().r, closeTo(393, .5), reason: 'it does not shrink either');
+    await step(t, 400);
+    expect(k('moonCloseUp'), findsNothing);
+    expect(orbShown(t), isTrue);
+  });
+
+  test('the edge of the light, where the fast has reached, lies in the middle part of the screen', () {
+    for (final size in const [Size(360, 640), Size(393, 852), Size(430, 932), Size(820, 1180)]) {
+      for (final wane in [false, true]) {
+        for (var p = 0.0; p <= 1.0; p += .05) {
+          final d = moonDisc(1, const Offset(200, 250), 80, size, p, wane);
+          expect(d.r, closeTo(size.width < size.height * .5 ? size.width : size.height * .5, .01));
+          // the light's edge crosses the disc's middle line at (1 - 2p) radii toward the lit side
+          final edge = d.c.dx + (wane ? -1 : 1) * (1 - 2 * p) * d.r;
+          expect(edge, inInclusiveRange(size.width * .3, size.width * .7), reason: '$size p=$p wane=$wane: the edge of the light at $edge');
+          expect(d.c.dy, closeTo(size.height * .44, .01));
+        }
+      }
+      // on the way there, the size grows by the same factor in equal steps and the centre keeps pace with it
+      final a = moonDisc(.25, const Offset(200, 250), 80, size, .3, false), b = moonDisc(.5, const Offset(200, 250), 80, size, .3, false), c = moonDisc(.75, const Offset(200, 250), 80, size, .3, false);
+      expect(b.r / a.r, closeTo(c.r / b.r, .0001));
+      expect(moonDisc(0, const Offset(200, 250), 80, size, .3, false).c, const Offset(200, 250));
+    }
+  });
+
+  for (final zh in [false, true]) {
+    for (final size in const [Size(360, 640), Size(430, 932)]) {
+      testWidgets('everything fits and lines up at ${size.width.round()} wide${zh ? ', 中文' : ''}', (t) async {
+        await moon(t, size: size, zh: zh, say: zh ? infoZh : info);
+        await t.tap(k('orb'));
+        await step(t, 1200);
+        expect(t.takeException(), isNull);
+        final pill = t.getRect(k('moonPill')), close = t.getRect(k('moonClose')), cap = t.getRect(k('moonCap')), time = t.getRect(k('moonTime')), hint = t.getRect(k('moonHint'));
+        expect(pill.left, 16, reason: 'the pill on Today\'s left margin');
+        expect(close.right, size.width - 16, reason: 'the close button on Today\'s right margin');
+        expect(pill.top, 63, reason: 'under the status bar, where Today\'s own pills are');
+        expect(pill.height, 44);
+        // (the test font is as wide as it is tall, so the words only leave room at the wider size)
+        if (size.width > 400) expect(pill.width, lessThan(size.width - 16 - 12 - 44 - 16), reason: 'as wide as its words, not the whole row');
+        expect(close.size, const Size(44, 44), reason: 'a full touch target');
+        expect(close.center.dy, pill.center.dy);
+        expect(pill.right, lessThanOrEqualTo(close.left - 12));
+        expect(cap.center.dx, closeTo(size.width / 2, .5));
+        expect(time.center.dx, closeTo(size.width / 2, .5));
+        expect(hint.center.dx, closeTo(size.width / 2, .5));
+        expect(cap.bottom, lessThanOrEqualTo(time.top));
+        expect(time.bottom, lessThanOrEqualTo(hint.top));
+        expect(hint.bottom, lessThanOrEqualTo(size.height - 34 - 16), reason: 'clear of the home indicator');
+        expect(find.text(zh ? '拖动月亮，转着看' : 'Drag to turn the Moon'), findsOneWidget);
+        expect(t.getSemantics(k('moonClose')).label, zh ? '关闭' : 'Close');
+      });
+    }
+  }
+
+  testWidgets('on Today the moon opens only for a moon during a fast, and says the time Today says', (t) async {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    await openMe(t, extra: {
+      'cur': {'start': now - 5 * 3600000, 'goalH': 16, 'plan': '16'},
+    });
+    await t.tap(k('tab0'));
+    await step(t, 1200);
+    final orb = t.widget<Orb>(k('orb'));
+    final say = orb.closeUp!.value;
+    if (orb.moon >= .99) {
+      // the moon is up as this runs
+      expect(say, isNotNull);
+      expect(say!.pill, endsWith(' · 5 h in · 31%'));
+      expect(say.cap, 'Time left');
+      expect(RegExp(r'^1[01]:\d\d:\d\d$').hasMatch(say.time), isTrue, reason: say.time);
+    } else {
+      expect(say, isNull, reason: 'by day there is no moon to open');
+    }
+  });
+}

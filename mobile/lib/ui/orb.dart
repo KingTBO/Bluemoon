@@ -1,31 +1,46 @@
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import '../native/haptics.dart';
+import 'l10n.dart';
+import 'moon_closeup.dart';
 import 'sky.dart';
 
-/// The shader and the baked moon surface, loaded once. Null when this phone can't run it: the flat disc is drawn instead.
+/// The shader and the Moon's surface (NASA's map, tool/bake_moon.py), loaded once. Null when this phone can't run it:
+/// the flat disc is drawn instead.
 class OrbAssets {
   final ui.FragmentProgram program;
-  final ui.Image albedo, height;
-  OrbAssets(this.program, this.albedo, this.height);
+  final ui.Image albedo, relief;
+  OrbAssets(this.program, this.albedo, this.relief);
+
+  static Future<ui.Image> _img(String a) async {
+    final d = await rootBundle.load(a);
+    final c = await ui.instantiateImageCodec(d.buffer.asUint8List());
+    return (await c.getNextFrame()).image;
+  }
+
+  /// The same surface four times finer, for the close-up. It is large, so it is loaded when the close-up opens and
+  /// the caller disposes of it when it closes.
+  static Future<({ui.Image albedo, ui.Image relief})?> fine() async {
+    try {
+      final a = await _img('assets/moon_albedo_hi.jpg');
+      return (albedo: a, relief: await _img('assets/moon_relief_hi.jpg'));
+    } catch (_) {
+      return null;
+    }
+  }
 
   static Future<OrbAssets?>? _f;
   static Future<OrbAssets?> load() => _f ??= _load();
   static Future<OrbAssets?> _load() async {
     try {
       final p = await ui.FragmentProgram.fromAsset('shaders/orb.frag');
-      Future<ui.Image> img(String a) async {
-        final d = await rootBundle.load(a);
-        final c = await ui.instantiateImageCodec(d.buffer.asUint8List());
-        return (await c.getNextFrame()).image;
-      }
-
-      return OrbAssets(p, await img('assets/moon_albedo.png'), await img('assets/moon_height.png'));
+      return OrbAssets(p, await _img('assets/moon_albedo.jpg'), await _img('assets/moon_relief.jpg'));
     } catch (_) {
       return null;
     }
@@ -35,6 +50,7 @@ class OrbAssets {
 /// The moon and the sun of Today (the web app's js/sphere.js and drawDisc): a lit ball whose light fills as a wedge from
 /// 12 o'clock, counter-clockwise, during a fast, and is taken away the same way through the eating window.
 /// It turns from moon to sun with the real sunrise and sunset, tilts toward a finger, and blooms at the goal.
+/// With [closeUp], a tap on the moon opens it large (ui/moon_closeup.dart).
 class Orb extends StatefulWidget {
   final double p; // 0..1, where the fast is
   final bool wane; // the eating window: the light is taken away
@@ -45,6 +61,8 @@ class Orb extends StatefulWidget {
   final double size;
   final String label;
   final bool direct; // the caller animates p itself (setup's moon), so it is drawn as given
+  /// What the close-up shows beside the moon. Null, or holding null: a tap opens nothing (no fast, or the sun is up).
+  final ValueListenable<MoonInfo?>? closeUp;
   /// Me, 3D moon and sun off: the flat disc everywhere.
   static bool flat = false;
   const Orb({
@@ -58,19 +76,77 @@ class Orb extends StatefulWidget {
     required this.label,
     this.size = 236,
     this.direct = false,
+    this.closeUp,
   });
   @override
-  State<Orb> createState() => _OrbState();
+  State<Orb> createState() => OrbState();
+}
+
+/// One frame of the ball, drawn by the shader into the square of [side] at [org] (the ball itself is 84/118 of it).
+/// [k] is 0 for Today's look and 1 for the close-up's real moonlight; [tiltX] and [tiltY] are in radians.
+void paintOrb(
+  Canvas canvas,
+  Rect area,
+  ui.FragmentShader sh,
+  ui.Image albedo,
+  ui.Image relief, {
+  required Offset org,
+  required double side,
+  required double p,
+  required bool wane,
+  required double moon,
+  required double night,
+  required double glow,
+  required double halo,
+  required double tiltX,
+  required double tiltY,
+  required double lx,
+  required double ly,
+  required double t,
+  double k = 0,
+}) {
+  // the close-up's light: a real phase. None of the ball is lit at p = 0 and all of it at 1; a growing moon is lit from
+  // the right, as it is seen from the north, and the light is taken away to the left
+  final ph = math.acos(1 - 2 * p.clamp(0.0, 1.0)), sp = math.sin(ph);
+  var x = (wane ? -1 : 1) * sp * .985, y = .17 * sp, z = -math.cos(ph);
+  final n = math.sqrt(x * x + y * y + z * z);
+  x /= n;
+  y /= n;
+  z /= n;
+  final v = <double>[
+    side, side, org.dx, org.dy, // uRes uOrg
+    tiltX, tiltY, lx, ly, // uTilt uLib
+    p, wane ? -1 : 1, moon, t, night, 1, glow, halo, 0, k, // uP uW uMoon uTime uNight uAlpha uGlow uHalo uSw uK
+    x, y, z, // uL
+  ];
+  for (var i = 0; i < v.length; i++) {
+    sh.setFloat(i, v[i]);
+  }
+  sh.setImageSampler(0, albedo);
+  sh.setImageSampler(1, relief);
+  canvas.drawRect(area, Paint()..shader = sh);
 }
 
 class _Frame extends ChangeNotifier {
   void ping() => notifyListeners();
 }
 
-class _OrbState extends State<Orb> with SingleTickerProviderStateMixin {
+class OrbState extends State<Orb> with SingleTickerProviderStateMixin {
   late final Ticker _ticker = createTicker(_onTick);
   final _frame = _Frame();
   OrbAssets? _assets;
+  OrbAssets? get assets => _assets;
+  Listenable get frame => _frame;
+  // the close-up has taken the moon: this one is not drawn until it is back
+  bool _away = false;
+  set away(bool v) {
+    if (v == _away || !mounted) return;
+    setState(() => _away = v);
+  }
+
+  double get glow => (1 - widget.moon) * shownP.clamp(0.0, 1.0) * (.35 + .65 * fullS) + boost * .3;
+  double get halo => widget.moon * math.max(fullS, boost);
+
   // each moon has its own shader: two moons on screen at once (setup over Today) must not share their numbers
   ui.FragmentShader? _shader;
   double shownP = -1, tiltX = 0, tiltY = 0, tgtX = 0, tgtY = 0, boost = 0, fullS = 0, night = 0, lx = 0, ly = 0, t = 0;
@@ -96,8 +172,8 @@ class _OrbState extends State<Orb> with SingleTickerProviderStateMixin {
   }
 
   @override
-  void didUpdateWidget(Orb old) {
-    super.didUpdateWidget(old);
+  void didUpdateWidget(Orb oldWidget) {
+    super.didUpdateWidget(oldWidget);
     if (widget.boost != _boostSeen) {
       _boostSeen = widget.boost;
       boost = 1;
@@ -155,12 +231,24 @@ class _OrbState extends State<Orb> with SingleTickerProviderStateMixin {
 
   void _up() => tgtX = tgtY = 0;
 
+  bool get _opens => widget.closeUp?.value != null && _assets != null && !Orb.flat && widget.moon >= .99;
+
+  void _open() {
+    if (!_opens || _away) return;
+    _up();
+    MoonCloseUp.open(context, this, widget.closeUp!);
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = SkyScope.of(context);
+    final opens = _opens;
     return Semantics(
       label: widget.label,
       image: true,
+      button: opens,
+      hint: opens ? L(context, 'Opens the moon large', '放大看月亮') : null,
+      onTap: opens ? _open : null,
       child: Listener(
         onPointerDown: (e) {
           _pos(e.localPosition);
@@ -169,10 +257,16 @@ class _OrbState extends State<Orb> with SingleTickerProviderStateMixin {
         onPointerMove: (e) => _pos(e.localPosition),
         onPointerUp: (_) => _up(),
         onPointerCancel: (_) => _up(),
-        child: RepaintBoundary(
-          child: CustomPaint(
-            size: Size.square(widget.size),
-            painter: _assets == null || Orb.flat ? _FlatPainter(this, c, _frame) : _OrbPainter(this, _assets!, _frame),
+        child: GestureDetector(
+          onTap: widget.closeUp != null ? _open : null,
+          child: RepaintBoundary(
+            child: Opacity(
+              opacity: _away ? 0 : 1,
+              child: CustomPaint(
+                size: Size.square(widget.size),
+                painter: _assets == null || Orb.flat ? _FlatPainter(this, c, _frame) : _OrbPainter(this, _assets!, _frame),
+              ),
+            ),
           ),
         ),
       ),
@@ -181,28 +275,33 @@ class _OrbState extends State<Orb> with SingleTickerProviderStateMixin {
 }
 
 class _OrbPainter extends CustomPainter {
-  final _OrbState s;
+  final OrbState s;
   final OrbAssets a;
   _OrbPainter(this.s, this.a, Listenable repaint) : super(repaint: repaint);
 
   @override
   void paint(Canvas canvas, Size size) {
-    final w = s.widget, sh = s._shader!;
-    final p = s.shownP.clamp(0.0, 1.0);
-    final glow = (1 - w.moon) * p * (.35 + .65 * s.fullS) + s.boost * .3, halo = w.moon * math.max(s.fullS, s.boost);
-    final reduce = s.lx == 0 && s.ly == 0;
-    final v = <double>[
-      size.width, size.height, // uRes
-      s.tiltX * math.pi / 180 * 1.6, s.tiltY * math.pi / 180 * 1.6, // uTilt
-      s.lx, s.ly, // uLib
-      p, w.wane ? -1 : 1, w.moon, reduce ? 0 : s.t, s.night, 1, glow, halo, 0, -1, // uP uW uMoon uTime uNight uAlpha uGlow uHalo uSw uPh
-    ];
-    for (var i = 0; i < v.length; i++) {
-      sh.setFloat(i, v[i]);
-    }
-    sh.setImageSampler(0, a.albedo);
-    sh.setImageSampler(1, a.height);
-    canvas.drawRect(Offset.zero & size, Paint()..shader = sh);
+    final w = s.widget;
+    paintOrb(
+      canvas,
+      Offset.zero & size,
+      s._shader!,
+      a.albedo,
+      a.relief,
+      org: Offset.zero,
+      side: size.width,
+      p: s.shownP.clamp(0.0, 1.0),
+      wane: w.wane,
+      moon: w.moon,
+      night: s.night,
+      glow: s.glow,
+      halo: s.halo,
+      tiltX: s.tiltX * math.pi / 180 * 1.6,
+      tiltY: s.tiltY * math.pi / 180 * 1.6,
+      lx: s.lx,
+      ly: s.ly,
+      t: s.lx == 0 && s.ly == 0 ? 0 : s.t,
+    );
   }
 
   @override
@@ -211,7 +310,7 @@ class _OrbPainter extends CustomPainter {
 
 /// The flat disc (the web app's SVG fallback): an unlit circle and a soft-edged lit wedge, moon or sun colours.
 class _FlatPainter extends CustomPainter {
-  final _OrbState s;
+  final OrbState s;
   final SkyTheme c;
   _FlatPainter(this.s, this.c, Listenable repaint) : super(repaint: repaint);
 

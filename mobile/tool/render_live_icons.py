@@ -4,9 +4,9 @@
 import sys, numpy as np
 from PIL import Image
 A = sys.argv[1]; OUT = sys.argv[2]; S = int(sys.argv[3]) if len(sys.argv) > 3 else 384
-alb = np.asarray(Image.open(A + '/moon_albedo.png').convert('RGB'), dtype=np.float64) / 255
-ht_img = np.asarray(Image.open(A + '/moon_height.png').convert('L'), dtype=np.float64) / 255
-H, W = ht_img.shape
+alb = np.asarray(Image.open(A + '/moon_albedo.jpg').convert('RGB'), dtype=np.float64) / 255
+rel = np.asarray(Image.open(A + '/moon_relief.jpg').convert('RGB'), dtype=np.float64) / 255  # slopes, .5 is flat (tool/bake_moon.py)
+H, W = rel.shape[:2]
 def samp(img, u, v):  # bilinear, u wraps, v clamps; row 0 = v 0
     x = (u % 1.0) * W - .5; y = np.clip(v, 0, 1) * H - .5
     x0 = np.floor(x).astype(int); y0 = np.floor(y).astype(int); fx = x - x0; fy = y - y0
@@ -36,18 +36,16 @@ o = np.stack([qx, qy, z], -1)
 L = np.array([.3, .25, .9]); L /= np.linalg.norm(L)
 lon = np.arctan2(o[..., 0], o[..., 2]); lat = np.arcsin(np.clip(o[..., 1], -1, 1))
 tu = lon / (2 * np.pi) + .5; tv = lat / np.pi + .5
-c = samp(alb, tu, tv); du, dv = 1 / W, 1 / H
-hE, hW_, hN, hS = samp(ht_img, tu + du, tv), samp(ht_img, tu - du, tv), samp(ht_img, tu, tv + dv), samp(ht_img, tu, tv - dv)
-cl = np.maximum(np.cos(lat), .3)
+c = samp(alb, tu, tv); g = samp(rel, tu, tv) - .5
 E = np.stack([o[..., 2], np.zeros_like(z), -o[..., 0]], -1) + np.array([0, 0, .0001]); E /= np.linalg.norm(E, axis=-1, keepdims=True)
 Nv = np.cross(o, E)
-gx = (hE - hW_) / (2 * du * 2 * np.pi * cl); gy = (hN - hS) / (2 * dv * np.pi)
-npv = o - .014 * (gx[..., None] * E + gy[..., None] * Nv); npv /= np.linalg.norm(npv, axis=-1, keepdims=True)
+gx = g[..., 0]; gy = g[..., 1]
+npv = o - 1.6 * (gx[..., None] * E + gy[..., None] * Nv); npv /= np.linalg.norm(npv, axis=-1, keepdims=True)
 l0 = o @ L; lp = npv @ L
 sm = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1))
 base = .42 + (1 - .42) * sm(0, .6, l0)
 shade = np.clip(base + (lp - l0) * 1.2, 0, 1.15)
-moon = c * shade[..., None] * 1.12 * np.array([1, .985, .955]); moon *= (1 - .18 * (1 - z) ** 2.5)[..., None]
+moon = (c * .78 + .22) * 1.08 * shade[..., None] * 1.12 * np.array([1, .985, .955]); moon *= (1 - .18 * (1 - z) ** 2.5)[..., None]
 gr = fbm(o * 4.)
 # the icon's sun: Today's colours, with a deeper limb and light from the same side as the moon, so it reads as a ball when small
 zz = np.power(z, .9)[..., None]

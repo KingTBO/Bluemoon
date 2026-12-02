@@ -10,6 +10,7 @@ import '../state/store.dart';
 import '../ui/fmt.dart';
 import '../ui/icons.dart';
 import '../ui/l10n.dart';
+import '../ui/moon_closeup.dart';
 import '../ui/orb.dart';
 import '../ui/sky.dart';
 import '../ui/theme.dart';
@@ -62,6 +63,8 @@ class TodayState extends State<TodayScreen> with SingleTickerProviderStateMixin 
   int _tipUntil = 0, _tipHr = -1, _lastHour = -1, _boost = 0;
   ({double p, int until})? _endHold;
   bool _firstTick = true;
+  // what the moon's close-up says; null when a tap on the moon opens nothing (no fast or eating window, a break, the sun)
+  final _moonInfo = ValueNotifier<MoonInfo?>(null);
 
   Store get s => widget.store;
   int get now => DateTime.now().millisecondsSinceEpoch;
@@ -85,6 +88,7 @@ class TodayState extends State<TodayScreen> with SingleTickerProviderStateMixin 
   void dispose() {
     _tick?.cancel();
     _hold.dispose();
+    _moonInfo.dispose();
     super.dispose();
   }
 
@@ -368,6 +372,22 @@ class TodayState extends State<TodayScreen> with SingleTickerProviderStateMixin 
     final w = mq.size.width;
     final bigSize = math.min(80.0, w * .165) * (mq.size.height <= 700 ? 64 / 80 : 1);
     final orbLabel = '${_l('Fast progress: ', '断食进度：')}${(tgtP * 100).round()}%';
+    // the moon's close-up keeps the time in view: the stage of the night, how far in, and Today's own count
+    MoonInfo? mi;
+    if ((mode == 'fast' || mode == 'eat') && !brk && !chd && bigText == null && sk.moon >= .99) {
+      final inTxt = el < 1 ? _l('${(el * 60).floor()} m in', '已 ${(el * 60).floor()} 分钟') : _l('${el.floor()} h in', '已 ${el.floor()} 小时');
+      mi = MoonInfo(
+        pill: mode == 'fast' ? '$skyName · $inTxt · ${(math.min(el / goal, 1.0) * 100).floor()}%' : '$skyName · ${_l('Eating window', '进食窗口')}',
+        cap: k,
+        time: hms(bigSec),
+        spoken: _spoken(bigSec),
+      );
+    }
+    if (_moonInfo.value != mi) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _moonInfo.value = mi;
+      });
+    }
     final offBar = offA != null || chd;
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
@@ -427,6 +447,7 @@ class TodayState extends State<TodayScreen> with SingleTickerProviderStateMixin 
                             full: mode == 'fast' && el >= goal,
                             boost: _boost,
                             label: orbLabel,
+                            closeUp: _moonInfo,
                           ),
                         ),
                       ),

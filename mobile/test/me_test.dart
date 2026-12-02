@@ -96,6 +96,7 @@ void main() {
     expect(find.descendant(of: k('grpFasting'), matching: k('me-place')), findsNothing);
     expect(find.textContaining('Bluemoon · '), findsOneWidget, reason: 'the version line starts with the app\'s name');
     expect(find.textContaining('v$appVersion · saved on this device'), findsOneWidget);
+    expect(find.textContaining('Moon surface: NASA’s Scientific Visualization Studio'), findsOneWidget, reason: 'the credit NASA asks for');
   });
 
   // Tengbo, 2 Dec 2026: the place is named by its city, as a weather app does; no "precise location" and no time zone row.
