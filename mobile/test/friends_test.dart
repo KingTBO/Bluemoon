@@ -116,30 +116,18 @@ void main() {
     expect(pay(123456)['p_streak'], 9999);
   });
 
-  // 0.132.0: hold the sky for the sign's story, slide to turn the year
-  test('the year is a round of twelve, and every sign has a short name and a story of sky facts', () {
-    final sag = signs.firstWhere((x) => x.k == 'sagittarius');
-    expect(signAfter(sag, 1).k, 'capricorn');
+  // 0.133.0: the skies of the year (a sheet of twelve pages, this month's first)
+  test('the year is a round of twelve, and each sky says when it starts', () {
+    final sag = signs.firstWhere((x) => x.k == 'sagittarius'), cap = signAfter(sag, 1);
+    expect(cap.k, 'capricorn');
     expect(signAfter(sag, -1).k, 'scorpio');
     expect(signAfter(sag, 12).k, 'sagittarius');
     expect(signAfter(sag, -25).k, 'scorpio');
-    expect([for (var i = 0; i < 12; i++) signShort(signAfter(sag, i), false)].join(' '), 'Sag Cap Aqu Pis Ari Tau Gem Can Leo Vir Lib Sco');
-    expect({for (final x in signs) signShort(x, true)}.length, 12, reason: 'the two-character names tell the signs apart');
-    final st = signStory(sag, false, now: true);
-    expect(st.title, 'Sagittarius, the Archer');
-    expect(st.when, 'Nov 22 – Dec 21 · Now');
-    expect(st.text, 'Brightest star: Kaus Australis. Best seen on August evenings. The centre of our galaxy lies behind this part of the sky.');
-    expect(signStory(sag, true).when, '11月22日 – 12月21日');
-    expect(signStory(sag, true, now: true).text, '最亮的星：箕宿三。8 月的傍晚最容易看到。银河系的中心就在这片天空的后面。');
-    for (final x in signs) {
-      for (final zh in [false, true]) {
-        final y = signStory(x, zh);
-        expect(y.title, isNotEmpty);
-        expect(y.text.length, lessThanOrEqualTo(zh ? 60 : 150), reason: '${x.k}: three lines on the card at most');
-        // sky facts only: nothing a horoscope would say
-        expect(RegExp(r'luck|love|destiny|personality|you |运势|性格|爱情|幸运').hasMatch(y.text), isFalse, reason: x.k);
-      }
-    }
+    expect(signWhen(sag, sag, false), 'Until Dec 21 · then Capricorn');
+    expect(signWhen(sag, sag, true), '到 12月21日 · 然后是摩羯座');
+    expect(signWhen(cap, sag, false), 'From Dec 22');
+    expect(signWhen(cap, sag, true), '12月22日开始');
+    expect(signWhen(signAfter(sag, -1), sag, false), 'From Oct 23');
   });
 
   test('the month’s star sign by the local date (${(fx['zodiac'] as List).length} days)', () {

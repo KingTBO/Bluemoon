@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/physics.dart';
 import 'package:flutter/services.dart';
 
 import '../native/device.dart';
@@ -12,6 +13,7 @@ import '../state/store.dart';
 import '../ui/icons.dart';
 import '../ui/l10n.dart';
 import '../ui/sky.dart';
+import '../ui/tab_swipe.dart';
 import '../ui/theme.dart';
 import '../ui/toast.dart';
 import '../ui/today_parts.dart';
@@ -31,7 +33,7 @@ class Home extends StatefulWidget {
   State<Home> createState() => _HomeState();
 }
 
-class _HomeState extends State<Home> with WidgetsBindingObserver {
+class _HomeState extends State<Home> with WidgetsBindingObserver, SingleTickerProviderStateMixin {
   int tab = 0;
   Timer? _t;
   String _sky = 'night';
@@ -41,6 +43,91 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   // down; Tengbo found that buggy and packed on the iPhone and had it taken out (2026-11-29).
   void _go(int i) {
     tab = i;
+    // a tapped tab is there at once, also when a swipe was still settling
+    if (_sw.isAnimating || _sw.value != 0) {
+      _sw.stop();
+      _sw.value = 0;
+    }
+    _near = _pos;
+  }
+
+  // ---------- swiping between the tabs (Tengbo, 2026-12-02) ----------
+  // The pages lie side by side in the tab bar's order and follow the finger one to one. [_sw] is how far the pages are
+  // from the chosen tab, in pages: 0 at rest, -.3 with the tab before it a third of the way in. Letting go carries the
+  // finger's speed into one spring (no bounce), which lands on the page the swipe was heading for. A finger can catch the
+  // pages again at any moment. Past the first and the last tab the page gives a little and comes back.
+  late final AnimationController _sw = AnimationController.unbounded(vsync: this)..addListener(_swTick);
+  List<int> _slots = const [0, 1, 2, 3]; // the tabs on show, in the bar's order (Friends is left out for some)
+  bool _dragging = false;
+  double _raw = 0; // where the finger has pulled the pages to, before the give at the two ends
+  double _rdx = 0; // with Reduce Motion: how far the finger has gone, while the pages stay still
+  int _near = 0; // the slot that fills most of the screen; the bar shows it as chosen
+  double _wide = 0; // the frame's own width: one page
+
+  int get _pos => math.max(0, _slots.indexOf(tab));
+  double get _at => _pos + _sw.value;
+  static const _give = .55;
+  static double _band(double x) => x * _give / (1 + _give * x);
+  static double _unband(double b) => b / (_give * (1 - math.min(b, .95)));
+  static final _spring = SpringDescription.withDampingRatio(mass: 1, stiffness: 260, ratio: 1);
+
+  /// One soft tick as a page takes over the screen, on the frame the bar's chosen tab changes.
+  void _swTick() {
+    final n = _at.round().clamp(0, _slots.length - 1);
+    if (n == _near) return;
+    _near = n;
+    if (_dragging || _sw.isAnimating) Haptics.play('select');
+  }
+
+  void _swipeStart() {
+    if (_setupUp || !mounted) return;
+    _dragging = true;
+    _rdx = 0;
+    _sw.stop();
+    final p = _at, last = _slots.length - 1.0;
+    _raw = p < 0 ? -_unband(-p) : (p > last ? last + _unband(p - last) : p);
+  }
+
+  void _swipeMove(double dx) {
+    if (!_dragging || !mounted) return;
+    final mq = MediaQuery.of(context), w = _wide;
+    if (mq.disableAnimations || w <= 0) {
+      _rdx += dx;
+      return;
+    }
+    _raw -= dx / w;
+    final last = _slots.length - 1.0;
+    final p = _raw < 0 ? -_band(-_raw) : (_raw > last ? last + _band(_raw - last) : _raw);
+    _sw.value = p - _pos;
+  }
+
+  void _swipeEnd(double vx) {
+    if (!_dragging || !mounted) return;
+    _dragging = false;
+    final mq = MediaQuery.of(context), w = _wide, last = _slots.length - 1;
+    if (mq.disableAnimations || w <= 0) {
+      // Reduce Motion: nothing slides; a clear swipe changes the tab at once
+      final go = _rdx.abs() > 60 || (vx.abs() > 450 && vx * _rdx > 0 && _rdx.abs() > 12);
+      final to = (_pos + (go ? (_rdx > 0 ? -1 : 1) : 0)).clamp(0, last);
+      if (to != _pos) {
+        Haptics.play('select');
+        setState(() => _go(_slots[to]));
+      }
+      return;
+    }
+    // where the swipe would come to rest by itself (Apple's scroll deceleration), kept to the two pages on screen
+    final p = _at, rest = p - (vx / 1000 * .998 / (1 - .998)) / w;
+    final lo = p.floor().clamp(0, last), hi = p.ceil().clamp(0, last);
+    final to = rest.round().clamp(lo, hi);
+    if (_slots[to] != tab) setState(() => tab = _slots[to]);
+    final off = p - to, over = p < 0 || p > last;
+    _sw.value = off;
+    if (off == 0) return;
+    _sw
+        .animateWith(SpringSimulation(_spring, off, 0, over ? 0 : -vx / w, tolerance: const Tolerance(distance: .0005, velocity: .005)))
+        .whenCompleteOrCancel(() {
+      if (mounted && !_dragging && !_sw.isAnimating) _sw.value = 0;
+    });
   }
 
   @override
@@ -50,6 +137,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     _sky = SkyNow.of(widget.store, DateTime.now().millisecondsSinceEpoch).sky.id;
     // opened from a friend's invite link: the app starts on Friends, with the group ready to join (the web app's landTab)
     if (widget.store.onboarded && _invite) tab = 2;
+    _near = tab;
     _t = Timer.periodic(const Duration(seconds: 10), (_) => _check());
     widget.store.cloud.say.addListener(_said);
     widget.store.goTab = (i) {
@@ -104,6 +192,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     widget.store.cloud.say.removeListener(_said);
     widget.store.goTab = null;
     _t?.cancel();
+    _sw.dispose();
     super.dispose();
   }
 
@@ -114,29 +203,64 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     _sky = SkyNow.of(widget.store, DateTime.now().millisecondsSinceEpoch).sky.id;
     if (!widget.store.onboarded && !_setupUp) {
       _setupUp = true;
-      _go(0);
+      tab = 0;
     }
-    return TweenAnimationBuilder<SkyTheme>(
+    return TabSwipe(
+      start: _swipeStart,
+      move: _swipeMove,
+      end: _swipeEnd,
+      child: TweenAnimationBuilder<SkyTheme>(
       tween: SkyTween(end: SkyTheme.of(_sky)),
       duration: const Duration(milliseconds: 1200),
       curve: Curves.ease,
       builder: (context, sky, _) {
-        final onToday = tab == 0;
-        final bar = onToday
-            ? (ink2: sky.ink2, sel: sky.tabSel, fill: sky.tabFill, glass: sky.glass, ink: sky.ink)
-            : (ink2: pal.label2, sel: pal.label, fill: pal.fill2, glass: pal.card.withValues(alpha: .72), ink: pal.label);
+        // the bar's colours over the sky (Today) and over the system's background (the other tabs)
+        final _Bar skyBar = (ink2: sky.ink2, sel: sky.tabSel, fill: sky.tabFill, glass: sky.glass, ink: sky.ink);
+        final _Bar palBar = (ink2: pal.label2, sel: pal.label, fill: pal.fill2, glass: pal.card.withValues(alpha: .72), ink: pal.label);
         final moonIcon = _sky == 'night' || _sky == 'first' || _sky == 'evening';
         // the Friends tab is not there at all for anyone who answered the eating-disorder question (the web app's F.available)
         final fr = widget.store.friends.enabled;
-        if (!fr && tab == 2) _go(0);
+        if (!fr && tab == 2) tab = 0;
         final tabs = [
           (i: 0, icon: moonIcon ? LineIcon.moon : LineIcon.sun, label: l('Today', '今天')),
           (i: 1, icon: LineIcon.days, label: l('Days', '日子')),
           if (fr) (i: 2, icon: LineIcon.friends, label: l('Friends', '朋友')),
           (i: 3, icon: LineIcon.me, label: l('Me', '我的')),
         ];
-        final pos = math.max(0, tabs.indexWhere((x) => x.i == tab));
+        _slots = [for (final tb in tabs) tb.i];
         final mq = MediaQuery.of(context);
+        // The four pages are made here, once per build of the frame, and only moved while a finger swipes between them.
+        final pages = <Widget>[
+          TodayScreen(store: widget.store),
+          DaysScreen(store: widget.store, visible: tab == 1, onGoToday: () => setState(() => _go(0))),
+          ColoredBox(color: pal.bg, child: FriendsScreen(store: widget.store, visible: tab == 2)),
+          MeScreen(store: widget.store),
+        ];
+        return LayoutBuilder(builder: (context, frame) {
+        final wide = _wide = frame.maxWidth;
+        return AnimatedBuilder(
+          animation: _sw,
+          builder: (context, _) {
+        // where the pages are, in pages from Today; the tab that fills most of the screen is the bar's chosen one
+        final at = _at, pos = at.round().clamp(0, tabs.length - 1), shown = tabs[pos].i;
+        final today = (1 - at.abs()).clamp(0.0, 1.0); // how much of Today is on screen
+        final onToday = today > .5;
+        final bar = _mix(palBar, skyBar, today);
+        Widget page(int id) {
+          final k = _slots.indexOf(id), d = k < 0 ? 9.0 : k - at, hidden = d.abs() >= 1;
+          return Positioned.fill(
+            key: ValueKey('page$id'),
+            child: Offstage(
+              offstage: hidden,
+              child: TickerMode(
+                enabled: !hidden,
+                // each page is its own layer, so a swipe only moves two finished pictures
+                child: Transform.translate(offset: Offset(hidden ? 0 : d * wide, 0), child: RepaintBoundary(child: pages[id])),
+              ),
+            ),
+          );
+        }
+
         // Days and Me have no style of their own: the status bar follows light and dark (Today, Friends and setup set theirs)
         return AnnotatedRegion<SystemUiOverlayStyle>(
           value: SystemUiOverlayStyle(
@@ -149,19 +273,23 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
           ),
           child: SkyScope(
             c: sky,
-            child: ColoredBox(
-              color: onToday ? sky.sky : pal.bg,
+            // behind the pages: what shows when the first or the last page is pulled past its end (Today's own sky, or the
+            // system's background)
+            child: DecoratedBox(
+              decoration: onToday
+                  ? BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [sky.sky, sky.sky, sky.sky2], stops: const [0, .14, 1]))
+                  : BoxDecoration(color: pal.bg),
               child: Stack(
                 children: [
                   Positioned.fill(
-                    child: IndexedStack(
-                      index: tab,
-                      children: [
-                        TodayScreen(store: widget.store),
-                        DaysScreen(store: widget.store, visible: tab == 1, onGoToday: () => setState(() => _go(0))),
-                        FriendsScreen(store: widget.store, visible: tab == 2),
-                        MeScreen(store: widget.store),
-                      ],
+                    child: GestureDetector(
+                      key: const ValueKey('tabSwipe'),
+                      behavior: HitTestBehavior.translucent,
+                      onHorizontalDragStart: _setupUp ? null : (_) => _swipeStart(),
+                      onHorizontalDragUpdate: _setupUp ? null : (d) => _swipeMove(d.delta.dx),
+                      onHorizontalDragEnd: _setupUp ? null : (d) => _swipeEnd(d.velocity.pixelsPerSecond.dx),
+                      onHorizontalDragCancel: _setupUp ? null : () => _swipeEnd(0),
+                      child: Stack(children: [for (var i = 0; i < 4; i++) page(i)]),
                     ),
                   ),
                   // iOS 26 and later: Apple's own tab bar in Liquid Glass, with Apple's lens under a finger (lib/ui/native_tab_bar.dart).
@@ -191,11 +319,12 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                               },
                             ),
                         ],
-                        selected: tab,
-                        tint: bar.sel,
-                        dark: bar.ink.computeLuminance() > .5,
+                        selected: shown,
+                        // Apple's bar is told only when something changes, so its colours switch as a page takes over
+                        tint: (onToday ? skyBar : palBar).sel,
+                        dark: (onToday ? skyBar : palBar).ink.computeLuminance() > .5,
                         onSelect: (i) {
-                          if (i == tab) return;
+                          if (i == tab && _sw.value == 0) return;
                           Haptics.play('select');
                           setState(() => _go(i));
                         },
@@ -258,13 +387,13 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                                                   Expanded(
                                                     child: Semantics(
                                                       button: true,
-                                                      selected: tab == tb.i,
+                                                      selected: shown == tb.i,
                                                       label: tb.label,
                                                       excludeSemantics: true,
                                                       child: GestureDetector(
                                                         behavior: HitTestBehavior.opaque,
                                                         onTap: () {
-                                                          if (tab == tb.i) return;
+                                                          if (tab == tb.i && _sw.value == 0) return;
                                                           Haptics.play('select');
                                                           setState(() => _go(tb.i));
                                                         },
@@ -272,7 +401,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                                                           key: ValueKey('tab${tb.i}'),
                                                           mainAxisAlignment: MainAxisAlignment.center,
                                                           children: [
-                                                            LineIcon(tb.icon, size: 24, stroke: tab == tb.i ? 2.1 : 1.7, color: tab == tb.i ? bar.sel : bar.ink2),
+                                                            LineIcon(tb.icon, size: 24, stroke: shown == tb.i ? 2.1 : 1.7, color: shown == tb.i ? bar.sel : bar.ink2),
                                                             const SizedBox(height: 1),
                                                             Text(
                                                               tb.label,
@@ -283,7 +412,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                                                                 fontWeight: FontWeight.w500,
                                                                 height: 1.1,
                                                                 letterSpacing: .1,
-                                                                color: tab == tb.i ? bar.sel : bar.ink2,
+                                                                color: shown == tb.i ? bar.sel : bar.ink2,
                                                               ),
                                                             ),
                                                           ],
@@ -318,7 +447,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                         height: fixedTabBarH + mq.padding.bottom,
                         padding: EdgeInsets.only(bottom: mq.padding.bottom),
                         decoration: BoxDecoration(
-                          color: Color.alphaBlend(bar.glass, onToday ? sky.sky2 : pal.bg),
+                          color: Color.alphaBlend(bar.glass, Color.lerp(pal.bg, sky.sky2, today)!),
                           border: Border(top: BorderSide(color: bar.ink.withValues(alpha: .12), width: .5)),
                         ),
                         child: Row(
@@ -327,20 +456,20 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                               Expanded(
                                 child: Semantics(
                                   button: true,
-                                  selected: tab == tb.i,
+                                  selected: shown == tb.i,
                                   label: tb.label,
                                   excludeSemantics: true,
                                   child: GestureDetector(
                                     behavior: HitTestBehavior.opaque,
                                     onTap: () {
-                                      if (tab == tb.i) return;
+                                      if (tab == tb.i && _sw.value == 0) return;
                                       Haptics.play('select');
                                       setState(() => _go(tb.i));
                                     },
                                     // icon over its name on every tab (Tengbo, 2 Dec 2026: testers wanted the names back); the
                                     // chosen icon sits in a pill that opens out from its centre, and its name takes the tint
                                     child: TweenAnimationBuilder<double>(
-                                      tween: Tween(end: tab == tb.i ? 1 : 0),
+                                      tween: Tween(end: shown == tb.i ? 1 : 0),
                                       duration: mq.disableAnimations ? Duration.zero : const Duration(milliseconds: 320),
                                       curve: const Cubic(.2, 1, .3, 1),
                                       builder: (context, v, _) => Column(
@@ -358,7 +487,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                                                   top: -3,
                                                   bottom: -3,
                                                   child: Container(
-                                                    key: tab == tb.i ? const ValueKey('tabPill') : null,
+                                                    key: shown == tb.i ? const ValueKey('tabPill') : null,
                                                     width: 24 + 32 * v,
                                                     decoration: BoxDecoration(
                                                       color: bar.sel.withValues(alpha: .12 * v),
@@ -366,7 +495,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                                                     ),
                                                   ),
                                                 ),
-                                                LineIcon(tb.icon, size: 24, stroke: tab == tb.i ? 2.1 : 1.7, color: tab == tb.i ? bar.sel : bar.ink2),
+                                                LineIcon(tb.icon, size: 24, stroke: shown == tb.i ? 2.1 : 1.7, color: shown == tb.i ? bar.sel : bar.ink2),
                                               ],
                                             ),
                                           ),
@@ -379,10 +508,10 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                                             softWrap: false,
                                             style: TextStyle(
                                               fontSize: zh ? 12 : 11,
-                                              fontWeight: tab == tb.i ? FontWeight.w600 : FontWeight.w500,
+                                              fontWeight: shown == tb.i ? FontWeight.w600 : FontWeight.w500,
                                               height: 1.1,
                                               letterSpacing: .1,
-                                              color: tab == tb.i ? bar.sel : bar.ink2,
+                                              color: shown == tb.i ? bar.sel : bar.ink2,
                                             ),
                                           ),
                                         ],
@@ -416,10 +545,29 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
             ),
           ),
         );
+          },
+        );
+        });
       },
+      ),
     );
   }
 }
+
+/// The tab bar's colours; they blend between the sky's set and the system's as Today slides in or out.
+typedef _Bar = ({Color ink2, Color sel, Color fill, Color glass, Color ink});
+
+_Bar _mix(_Bar a, _Bar b, double t) => t <= 0
+    ? a
+    : t >= 1
+        ? b
+        : (
+            ink2: Color.lerp(a.ink2, b.ink2, t)!,
+            sel: Color.lerp(a.sel, b.sel, t)!,
+            fill: Color.lerp(a.fill, b.fill, t)!,
+            glass: Color.lerp(a.glass, b.glass, t)!,
+            ink: Color.lerp(a.ink, b.ink, t)!,
+          );
 
 /// The web app's springy tab pill: linear(0, .18 6%, .52 13%, .82 21%, 1.03 30%, 1.07 38%, 1.04 46%, 1.01 56%, .995 70%, 1).
 class _Spring extends Curve {

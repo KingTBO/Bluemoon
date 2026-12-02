@@ -197,7 +197,7 @@ void main() {
     await t.dragFrom(t.getCenter(k('grid-$cur')), const Offset(160, 0));
     await step(t, 800);
     expect(title(t), monthNameT(cur - 1));
-    // pulling left past this month only gives a little
+    // pulling left past this month
     await t.dragFrom(t.getCenter(k('grid-${cur - 1}')), const Offset(-160, 0));
     await step(t, 800);
     expect(title(t), monthNameT(cur));
@@ -206,9 +206,14 @@ void main() {
     await t.pump();
     await h.moveBy(const Offset(-80, 0));
     await t.pump();
-    near(t.getTopLeft(k('grid-$cur')).dx, g0 - 20, 'rubber band at this month: a quarter of the pull');
+    // no later month: the swipe goes on to the tabs, and the whole page follows the finger (test/tab_swipe_test.dart)
+    near(t.getTopLeft(k('grid-$cur')).dx, g0 - 80, 'past this month the page itself goes with the finger');
+    near(t.getRect(find.byType(DaysScreen)).left, -80, 'the Days page');
+    await h.moveBy(const Offset(60, 0));
+    await t.pump(const Duration(milliseconds: 300));
     await h.up();
     await step(t, 800);
+    near(t.getRect(find.byType(DaysScreen)).left, 0, 'let go near its place, the page comes back');
     expect(title(t), monthNameT(cur));
   });
 

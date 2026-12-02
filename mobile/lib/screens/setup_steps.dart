@@ -598,7 +598,7 @@ extension _Steps on SetupState {
         ),
       ),
       AnimatedSize(
-        duration: reduce ? Duration.zero : const Duration(milliseconds: 400),
+        duration: reduce ? const Duration(microseconds: 1) : const Duration(milliseconds: 400), // never zero: AnimatedSize would re-lay itself out mid-layout
         curve: const Cubic(.16, 1, .3, 1),
         alignment: Alignment.topCenter,
         child: open ? SizedBox(height: 180, child: wheel) : const SizedBox(width: double.infinity),

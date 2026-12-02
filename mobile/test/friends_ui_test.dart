@@ -351,60 +351,91 @@ void main() {
     await settle(t);
   });
 
-  // Tengbo, 2 Dec 2026: nobody knows what the other eleven signs look like ("B + C": turn the year, hold for the story).
-  testWidgets('hold the sky for the sign’s story; a slide while holding turns the year and letting go springs back', (t) async {
+  // Tengbo, 2 Dec 2026: nobody knows what the other eleven signs look like. Option A: a sheet with the year's twelve skies.
+  testWidgets('a tap on the sign’s name opens the skies of the year: twelve pages, this month first, the same people in each', (t) async {
     final s = await openFriends(t, fake: FakeFriends(groups: [FakeFriends.g('g1', 'Morning crew', 6)]), prefs: {'lightly:friends': jsonEncode({'tip': 1})});
     final now = signAt(s.friends.today()), next = signAfter(now, 1), before = signAfter(now, -1);
-    expect(find.text('Hold to explore'), findsOneWidget, reason: 'nobody has held this sky yet');
-    expect(k('frStory'), findsNothing);
-    final sky = t.getRect(k('frLook')), at = Offset(sky.center.dx, sky.top + sky.height * .58);
-    final home = t.getCenter(k('frStar-u1')), day = s.friends.view!.wk.day;
-    // a hold that does not move: the story of today's sign, and it stays after the finger lifts
-    var g = await t.startGesture(at);
-    await step(t, 900);
-    expect(find.text(signStory(now, false).title), findsOneWidget);
-    expect(find.text(signStory(now, false, now: true).when), findsOneWidget);
-    expect(k('frRuler'), findsOneWidget);
-    expect(s.friends.held, 1);
-    await g.up();
-    await step(t, 600);
-    expect(k('frStory'), findsOneWidget, reason: 'the card can be read without a finger on it');
     expect(find.text('Hold to explore'), findsNothing);
-    // a tap closes it, and does not open a person or switch the look
-    final look = s.friends.view!.look;
-    await t.tapAt(t.getCenter(k('frStar-u2')));
-    await step(t, 600);
-    expect(k('frStory'), findsNothing);
-    expect(k('frSel'), findsNothing);
-    expect(s.friends.view!.look, look);
-    // hold, then slide one sign to the right: the next sign's pattern and story, the same people
-    g = await t.startGesture(at);
+    expect(t.getSize(k('frSign')).height, greaterThanOrEqualTo(44), reason: 'the name is a full-size place to tap');
+    final look = s.friends.view!.look, day = s.friends.view!.wk.day;
+    await t.tap(k('frSign'));
     await step(t, 900);
-    await g.moveBy(const Offset(12, 0));
-    await g.moveBy(const Offset(34, 0));
-    await step(t, 500);
-    expect(find.text(signStory(next, false).title), findsOneWidget);
-    expect(find.text(signStory(next, false).when), findsOneWidget, reason: 'no "Now" on another sign');
-    final lay = signLayout(next).slots[0], k0 = t.getSize(k('frSky')).width / 358, skyAt = t.getTopLeft(k('frSky'));
-    // (a star right under the year's ruler sits a little lower while the sky is held)
-    expect((t.getCenter(k('frStar-u1')) - (skyAt + Offset(lay[0] * k0, math.max(lay[1], 68) * k0))).distance, lessThan(1.5), reason: 'you sit on the next sign’s first star');
-    for (final u in ['u1', 'u2', 'u3', 'u4', 'u5', 'u6']) {
-      expect(k('frStar-$u'), findsOneWidget);
+    expect(s.friends.view!.look, look, reason: 'the tap opened the sheet, it did not switch stars and figure');
+    expect(find.text('Skies of the year'), findsOneWidget);
+    expect(find.text('Your group, month by month'), findsOneWidget);
+    expect(find.text('Now'), findsOneWidget);
+    expect(find.text(signWhen(now, now, false)), findsOneWidget);
+    Finder inSky(Sign g, Finder f) => find.descendant(of: k('sky-${g.k}'), matching: f);
+    // this month's sky is in the middle, with a slice of the sky before and the sky after at the sides
+    final sheetW = t.getSize(k('skies')).width, mid = t.getRect(k('sky-${now.k}'));
+    near(mid.center.dx, sheetW / 2, 'this month’s sky is centred');
+    expect(t.getRect(k('sky-${next.k}')).left, lessThan(sheetW - 16), reason: 'the next sky peeks in on the right');
+    expect(t.getRect(k('sky-${before.k}')).right, greaterThan(16), reason: 'the sky before peeks in on the left');
+    near(t.getRect(k('sky-${next.k}')).left - mid.right, 12, 'the gap between two skies');
+    // the six people sit on this sign's first six stars, scaled with the card
+    final k0 = mid.width / 358;
+    for (final (i, name) in [(1, 'Maya'), (2, 'Arjun')]) {
+      final lay = signLayout(now).slots[i];
+      final at = t.getCenter(inSky(now, find.text(name)));
+      near(at.dx, mid.left + lay[0] * k0, '$name across');
     }
-    // two signs the other way goes back past today to the sign before
-    await g.moveBy(const Offset(-68, 0));
-    await step(t, 500);
-    expect(find.text(signStory(before, false).title), findsOneWidget);
-    // let go: back to today's sky, the story closes, and the day did not change
-    await g.up();
-    await step(t, 1200);
-    expect(k('frStory'), findsNothing);
-    expect(k('frRuler'), findsNothing);
-    expect((t.getCenter(k('frStar-u1')) - home).distance, lessThan(.5));
-    expect(s.friends.view!.wk.day, day, reason: 'the slide turned the year, not the day');
-    // the pill does not come back
-    expect(find.text('Hold to explore'), findsNothing);
+    expect(inSky(now, find.byType(Crown)), findsWidgets, reason: 'the same crowns as on the board');
+    Color dot(int j) => (t.widget<AnimatedContainer>(k('skyDot$j')).decoration as BoxDecoration).color!;
+    expect(dot(0), isNot(dot(1)), reason: 'the first dot is the dark one');
+    expect(dot(1), dot(11));
+
+    // swipe to the next sky: its name and dates, when it starts, the second dot, and the same people in its own pattern
+    await t.drag(k('skies'), Offset(-mid.width * .7, 0));
+    await step(t, 900);
+    near(t.getRect(k('sky-${next.k}')).center.dx, sheetW / 2, 'the next sky is centred');
+    expect(find.text(signWhen(next, now, false)), findsOneWidget);
+    expect(find.text(signWhen(now, now, false)), findsNothing);
+    expect(inSky(next, find.text(signName(next, false))), findsOneWidget);
+    expect(inSky(next, find.text(signCaption(next, false))), findsOneWidget);
+    expect(dot(1), isNot(dot(0)));
+    final nx = t.getRect(k('sky-${next.k}')), l2 = signLayout(next).slots[1];
+    near(t.getCenter(inSky(next, find.text('Maya'))).dx, nx.left + l2[0] * k0, 'Maya on the next sign’s second star');
+    expect(inSky(next, find.text('Now')), findsNothing);
+
+    // a tap on the sky at the side brings it to the middle; the year is a round, so back past this month is the sign before
+    await t.tapAt(Offset(8, mid.center.dy));
+    await step(t, 900);
+    near(t.getRect(k('sky-${now.k}')).center.dx, sheetW / 2, 'back on this month');
+    await t.tapAt(Offset(8, mid.center.dy));
+    await step(t, 900);
+    near(t.getRect(k('sky-${before.k}')).center.dx, sheetW / 2, 'the sign before');
+    expect(find.text(signWhen(before, now, false)), findsOneWidget);
+    expect(dot(11), isNot(dot(0)), reason: 'the last dot: eleven signs on from this month');
+
+    // closing leaves the group as it was
+    await t.tapAt(const Offset(200, 40));
+    await step(t, 900);
+    expect(find.text('Skies of the year'), findsNothing);
+    expect(s.friends.view!.wk.day, day);
+    expect(s.friends.view!.look, look);
     await settle(t);
+  });
+
+  testWidgets('the skies of the year fit a small and a large phone, in 中文', (t) async {
+    // (the test font is a full square per letter, so the long English lines are checked on the real screens instead)
+    for (final (lang, sz) in [('zh', const Size(360, 780)), ('zh', const Size(430, 932))]) {
+      final s = await openFriends(t, fake: FakeFriends(groups: [FakeFriends.g('g1', 'Morning crew', 6)]), lang: lang, size: sz, prefs: {'lightly:friends': jsonEncode({'tip': 1})});
+      final now = signAt(s.friends.today());
+      await t.tap(k('frSign'));
+      await step(t, 900);
+      expect(find.text(lang == 'zh' ? '一年的星空' : 'Skies of the year'), findsOneWidget);
+      final sky = t.getRect(k('sky-${now.k}'));
+      expect(sky.width, lessThanOrEqualTo(322));
+      expect(sky.width, greaterThanOrEqualTo(sz.width - 72 - .5 > 322 ? 322 : sz.width - 72 - .5));
+      near(sky.center.dx, sz.width / 2, 'centred at ${sz.width}');
+      near(sky.height / sky.width, 400 / 358, 'the sky keeps its shape');
+      final when = t.getRect(find.text(signWhen(now, now, lang == 'zh')));
+      expect(when.bottom, lessThan(sz.height - 8), reason: 'the line under the dots is on screen');
+      expect(t.takeException(), isNull);
+      await t.tapAt(const Offset(200, 40));
+      await step(t, 900);
+      await settle(t);
+    }
   });
 
   testWidgets('the settings: roster, Share my status, and leaving with care', (t) async {

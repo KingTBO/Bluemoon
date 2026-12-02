@@ -25,6 +25,7 @@ import '../ui/toast.dart';
 import 'days.dart' show Balanced;
 import 'friends_sheets.dart';
 import 'friends_sky.dart';
+import '../ui/tab_swipe.dart';
 
 const _dow = [['S', '日'], ['M', '一'], ['T', '二'], ['W', '三'], ['T', '四'], ['F', '五'], ['S', '六']];
 const _mon = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -654,7 +655,10 @@ class _GroupPageState extends State<_GroupPage> with TickerProviderStateMixin {
     return (x < 0 ? -1 : 1) * (1 - 1 / (a * .55 / d + 1)) * d;
   }
 
+  double _downX = 100; // where the finger first touched (a drag is only known 18 points later)
+
   void _down(PointerDownEvent e) {
+    _downX = e.position.dx;
     if (f.tipOn) {
       final tb = _tipKey.currentContext?.findRenderObject() as RenderBox?;
       final inside = tb != null && (tb.localToGlobal(Offset.zero) & tb.size).contains(e.position);
@@ -662,8 +666,20 @@ class _GroupPageState extends State<_GroupPage> with TickerProviderStateMixin {
     }
   }
 
+  // A sideways drag the seven days have no use for goes on to the tabs (lib/ui/tab_swipe.dart), so the same finger turns
+  // the tab instead: one that starts at the screen's edge, and one that pulls past today or past the first day.
+  bool _hand = false;
+
   void _dragStart(DragStartDetails d, double width) {
-    _track = !(d.globalPosition.dx < 20 || d.globalPosition.dx > width - 20); // the edge belongs to the phone's own back swipe
+    _track = !(_downX < 20 || _downX > width - 20); // a swipe from the screen's edge is for changing tabs
+    _hand = false;
+    if (!_track) {
+      final ts = TabSwipe.of(context);
+      if (ts != null) {
+        _hand = true;
+        ts.start();
+      }
+    }
     _p0 = d.globalPosition;
     _live = false;
     _vx = 0;
@@ -674,10 +690,22 @@ class _GroupPageState extends State<_GroupPage> with TickerProviderStateMixin {
   }
 
   void _dragUpdate(DragUpdateDetails d, double width) {
+    if (_hand) {
+      TabSwipe.of(context)?.move(d.delta.dx);
+      return;
+    }
     if (!_track) return;
     var mx = d.globalPosition.dx - _p0.dx;
     if (!_live) {
       if (mx.abs() < 10) return;
+      final ts = TabSwipe.of(context), day = v.wk.day;
+      if (ts != null && ((mx > 0 && day <= 0) || (mx < 0 && day >= 6))) {
+        // past the last day on this side: the tabs take the finger from where it is
+        _hand = true;
+        ts.start();
+        ts.move(mx > 0 ? mx - 8 : mx + 8);
+        return;
+      }
       _live = true;
       _p0 = _p0.translate(mx > 0 ? 8 : -8, 0);
       mx = d.globalPosition.dx - _p0.dx;
@@ -688,6 +716,11 @@ class _GroupPageState extends State<_GroupPage> with TickerProviderStateMixin {
   }
 
   void _dragEnd(DragEndDetails d) {
+    if (_hand) {
+      _hand = false;
+      TabSwipe.of(context)?.end(d.velocity.pixelsPerSecond.dx);
+      return;
+    }
     if (!_track || !_live) return;
     _live = false;
     _vx = d.velocity.pixelsPerSecond.dx / 1000;
@@ -798,12 +831,17 @@ class _GroupPageState extends State<_GroupPage> with TickerProviderStateMixin {
         onHorizontalDragCancel: created
             ? null
             : () {
+                if (_hand) {
+                  _hand = false;
+                  TabSwipe.of(context)?.end(0);
+                }
                 _live = false;
                 setState(() => _dx = 0);
               },
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [?strip, pager]),
       );
       return Listener(
+        behavior: HitTestBehavior.translucent, // also in the side margins, where only the swipe below is touched
         onPointerDown: _down,
         child: Stack(key: _stackKey, clipBehavior: Clip.none, children: [
           Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -937,13 +975,7 @@ class _GroupPageState extends State<_GroupPage> with TickerProviderStateMixin {
           t0: widget.t0,
           look: v.look,
           onLook: (x) => setState(() => v.look = x),
-          sign: sg,
-          hint: f.held == 0,
-          onExplore: () {
-            if (f.held != 0) return;
-            f.held = 1;
-            f.save();
-          },
+          onSign: () => frSkiesSheet(context, [for (final x in people.take(10)) _star(x, const [0, 0])], sg),
           onStar: (u) {
             Haptics.play('select');
             setState(() => v.sel = v.sel == u ? null : u);

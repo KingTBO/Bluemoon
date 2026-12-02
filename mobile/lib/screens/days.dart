@@ -6,6 +6,7 @@ import '../core/core.dart';
 import '../native/haptics.dart';
 import '../native/health.dart';
 import '../state/store.dart';
+import '../ui/tab_swipe.dart';
 import '../ui/fmt.dart';
 import '../ui/icons.dart';
 import '../ui/l10n.dart';
@@ -190,15 +191,34 @@ class DaysState extends State<DaysScreen> with TickerProviderStateMixin {
     calGo(i ~/ 12, i % 12, d);
   }
 
+  // A swipe on the calendar that has no month to go to (left on this month, right on the first one) goes on to the tabs
+  // (lib/ui/tab_swipe.dart), so the same finger turns the tab instead. Decided by the finger's first move.
+  bool? _hand;
+
   void _dragStart(DragStartDetails d) {
     if (pager.isAnimating) pager.value = 1;
     _back.stop();
     _drag = true;
     _dx = 0;
     _vx = 0;
+    _hand = null;
   }
 
   void _dragMove(DragUpdateDetails d) {
+    if (_hand == true) {
+      TabSwipe.of(context)?.move(d.delta.dx);
+      return;
+    }
+    if (_hand == null && d.delta.dx != 0) {
+      final ts = TabSwipe.of(context);
+      if (ts != null && _blocked(monthRange(), calY * 12 + calM, d.delta.dx)) {
+        _hand = true;
+        ts.start();
+        ts.move(d.delta.dx);
+        return;
+      }
+      _hand = false;
+    }
     final r = monthRange(), cur = calY * 12 + calM, mx = _dx + d.delta.dx / (_blocked(r, cur, _dx + d.delta.dx) ? 4 : 1);
     setState(() => _dx = mx);
   }
@@ -207,6 +227,11 @@ class DaysState extends State<DaysScreen> with TickerProviderStateMixin {
 
   void _dragEnd(DragEndDetails d) {
     _drag = false;
+    if (_hand == true) {
+      _hand = null;
+      TabSwipe.of(context)?.end(d.velocity.pixelsPerSecond.dx);
+      return;
+    }
     _vx = d.velocity.pixelsPerSecond.dx / 1000;
     final r = monthRange(), cur = calY * 12 + calM, dir = _dx > 0 ? -1 : 1, tgt = cur + dir;
     final go = (_dx.abs() > 60 || _vx.abs() > .45) && tgt >= r.$1 && tgt <= r.$2;
@@ -550,9 +575,13 @@ class DaysState extends State<DaysScreen> with TickerProviderStateMixin {
       onHorizontalDragStart: _dragStart,
       onHorizontalDragUpdate: _dragMove,
       onHorizontalDragEnd: _dragEnd,
+      onHorizontalDragCancel: () {
+        if (_hand == true) TabSwipe.of(context)?.end(0);
+        _hand = null;
+      },
       child: ClipRect(
         child: AnimatedSize(
-          duration: _reduce ? Duration.zero : const Duration(milliseconds: 520),
+          duration: _reduce ? const Duration(microseconds: 1) : const Duration(milliseconds: 520), // never zero: AnimatedSize would re-lay itself out mid-layout
           curve: _page,
           alignment: Alignment.topCenter,
           child: LayoutBuilder(builder: (context, box) {

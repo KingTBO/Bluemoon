@@ -3,6 +3,7 @@
 // the group's settings (roster, Share my status, Rename, Leave) and the careful confirmations. Scan QR code reads a
 // friend's invite with the camera.
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
@@ -11,6 +12,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../core/friends.dart';
 import '../core/qr.dart';
+import '../core/zodiac.dart';
 import '../native/haptics.dart';
 import '../state/friends.dart';
 import '../state/store.dart';
@@ -22,6 +24,7 @@ import '../ui/theme.dart';
 import '../ui/toast.dart';
 import 'account.dart';
 import 'friends.dart';
+import 'friends_sky.dart';
 import 'me.dart' show GoogleG, Chev;
 import 'me_sheets.dart' show ctrHead;
 
@@ -1214,4 +1217,151 @@ class _RenameState extends State<_Rename> {
     _Field(label: _l(context, 'Group name', '小组名称'), ctl: _in, max: frGroupNameMax, k: 'frRenameIn', onDone: _go),
     Opacity(opacity: busy ? .55 : 1, child: Btn(_l(context, 'Save', '保存'), key: const ValueKey('frRenameGo'), onTap: _go)),
   ]);
+}
+
+
+// ---------- the skies of the year (0.133.0) ----------
+// Tengbo, 2 Dec 2026: of the three ways to show the other eleven star signs, the sheet (option A) is the one to keep, in
+// place of holding the sky. A tap on the sign's name opens it: the year's twelve skies as pages, this month's first, the
+// neighbours peeking in at both sides, twelve dots underneath, and one line that says when the sky in view starts. The
+// people keep their places as stars in every pattern. The year is a round, so the pages have no end either way.
+void frSkiesSheet(BuildContext context, List<SkyStar> people, Sign now) => showSheet(context, (c) => _Skies(people: people, now: now));
+
+class _Skies extends StatefulWidget {
+  final List<SkyStar> people;
+  final Sign now;
+  const _Skies({required this.people, required this.now});
+  @override
+  State<_Skies> createState() => _SkiesState();
+}
+
+class _SkiesState extends State<_Skies> {
+  static const _base = 12 * 500, _gap = 12.0;
+  PageController? _pc;
+  double _frac = 0;
+  int _page = _base;
+
+  int get _i => (_page - _base) % 12; // signs after this month's (Dart's % is never negative here)
+
+  @override
+  void dispose() {
+    _pc?.dispose();
+    super.dispose();
+  }
+
+  void _to(int page) {
+    if (page == _page) return;
+    if (MediaQuery.of(context).disableAnimations) {
+      _pc!.jumpToPage(page);
+    } else {
+      _pc!.animateToPage(page, duration: const Duration(milliseconds: 420), curve: const Cubic(.22, 1, .36, 1));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final pal = Palette.of(context), zh = Lang.of(context);
+    final shown = signAfter(widget.now, _i);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      SheetHead(_l(context, 'Skies of the year', '一年的星空'), lede: _l(context, 'Your group, month by month', '你们的小组，一个月一片星空')),
+      LayoutBuilder(builder: (context, box) {
+        // one sky nearly fills the sheet, with a slice of the one before and the one after at the sides
+        final cardW = math.min(322.0, box.maxWidth - 72), cardH = 400 * cardW / 358, frac = (cardW + _gap) / box.maxWidth;
+        if (_pc == null || (frac - _frac).abs() > .0005) {
+          final old = _pc;
+          _frac = frac;
+          _pc = PageController(initialPage: _page, viewportFraction: frac);
+          if (old != null) WidgetsBinding.instance.addPostFrameCallback((_) => old.dispose());
+        }
+        return SizedBox(
+          height: cardH,
+          child: PageView.builder(
+            key: const ValueKey('skies'),
+            controller: _pc,
+            physics: const BouncingScrollPhysics(),
+            onPageChanged: (p) {
+              Haptics.play('select');
+              setState(() => _page = p);
+            },
+            itemBuilder: (context, p) {
+              final k = (p - _base) % 12, sg = signAfter(widget.now, k), lay = signLayout(sg), n = math.min(widget.people.length, lay.slots.length);
+              final name = signName(sg, zh), cap = signCaption(sg, zh);
+              return Center(
+                child: Semantics(
+                  container: true,
+                  label: '$name. $cap${k == 0 ? (zh ? '。现在' : '. Now') : ''}',
+                  excludeSemantics: true,
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => _to(p), // a tap on a sky at the side brings it to the middle
+                    child: FrSky(
+                      key: ValueKey('sky-${sg.k}'),
+                      h: 400,
+                      maxW: cardW,
+                      card: true,
+                      look: 'art',
+                      art: lay.fig ? lay.art : null,
+                      stars: [
+                        for (var j = 0; j < n; j++)
+                          SkyStar(uid: widget.people[j].uid, name: widget.people[j].name, avatar: widget.people[j].avatar, disc: widget.people[j].disc, at: lay.slots[j], crown: widget.people[j].crown, streak: widget.people[j].streak),
+                      ],
+                      seats: lay.slots.sublist(n, 10),
+                      title: name,
+                      sub: cap,
+                      topRight: k == 0 ? _NowPill(_l(context, 'Now', '现在')) : null,
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+        );
+      }),
+      const SizedBox(height: 16),
+      // twelve dots, this month's first; the one in view is dark
+      ExcludeSemantics(
+        child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+          for (var j = 0; j < 12; j++)
+            AnimatedContainer(
+              key: ValueKey('skyDot$j'),
+              duration: const Duration(milliseconds: 200),
+              width: 6,
+              height: 6,
+              margin: const EdgeInsets.symmetric(horizontal: 4),
+              decoration: BoxDecoration(color: j == _i ? pal.label : pal.label3, shape: BoxShape.circle),
+            ),
+        ]),
+      ),
+      const SizedBox(height: 12),
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: AnimatedSwitcher(
+          duration: Duration(milliseconds: MediaQuery.of(context).disableAnimations ? 0 : 180),
+          child: Text(
+            signWhen(shown, widget.now, zh),
+            key: ValueKey('skyWhen-${shown.k}'),
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 15, height: 1.4, color: pal.label2),
+          ),
+        ),
+      ),
+      const SizedBox(height: 8),
+    ]);
+  }
+}
+
+/// "Now" on this month's sky: the app's yellow, so it is the one thing that stands out in the row of skies.
+class _NowPill extends StatelessWidget {
+  final String text;
+  const _NowPill(this.text);
+  @override
+  Widget build(BuildContext context) {
+    final pal = Palette.of(context);
+    return Container(
+      key: const ValueKey('skyNow'),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(color: pal.tint, borderRadius: BorderRadius.circular(999)),
+      child: Text(text, style: TextStyle(fontSize: 12, height: 14 / 12, fontWeight: FontWeight.w700, color: pal.onTint)),
+    );
+  }
 }

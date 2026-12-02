@@ -63,7 +63,6 @@ class Friends extends ChangeNotifier {
   Map<String, FrWeek> wk = {}; // today's board of each group, so the cards draw at once
   int tip = 0; // the one-time "More groups" tip was shown
   bool tipOn = false;
-  int held = 0; // the group's sky has been held once (its "Hold to explore" pill goes for good)
 
   FrView? view;
   bool loading = false;
@@ -91,14 +90,13 @@ class Friends extends ChangeNotifier {
         joinCode = j['joinCode'] as String? ?? '';
         uid = j['uid'] as String? ?? '';
         tip = (j['tip'] as num?)?.toInt() ?? 0;
-        held = (j['held'] as num?)?.toInt() ?? 0;
         wk = {for (final e in ((j['wk'] as Map?) ?? const {}).entries) e.key as String: ?FrWeek.fromJson(e.value)};
       }
     } catch (_) {}
   }
 
   void save() {
-    s.prefs?.setString(_k, jsonEncode({'groups': groups, 'profile': profile, 'at': at, 'err': err, 'joinCode': joinCode, 'uid': uid, 'wk': wk, 'tip': tip, 'held': held}));
+    s.prefs?.setString(_k, jsonEncode({'groups': groups, 'profile': profile, 'at': at, 'err': err, 'joinCode': joinCode, 'uid': uid, 'wk': wk, 'tip': tip}));
   }
 
   void _say() => notifyListeners();

@@ -336,7 +336,7 @@ class PkFieldState extends State<PkField> {
           ),
         ),
         AnimatedSize(
-          duration: still ? Duration.zero : const Duration(milliseconds: 400),
+          duration: still ? const Duration(microseconds: 1) : const Duration(milliseconds: 400), // never zero: AnimatedSize would re-lay itself out mid-layout
           curve: const Cubic(.16, 1, .3, 1),
           alignment: Alignment.topCenter,
           child: open ? Builder(builder: widget.wheel) : const SizedBox(width: double.infinity),

@@ -54,44 +54,15 @@ int signIndex(Sign s) => math.max(0, signs.indexWhere((x) => x.k == s.k));
 /// The sign [n] places after [s] in the year (negative goes back); the round has no end.
 Sign signAfter(Sign s, int n) => signs[((signIndex(s) + n) % 12 + 12) % 12];
 
-/// "Sag" / "射手": the short name on the year's ruler.
-String signShort(Sign s, bool zh) => zh ? s.zh.substring(0, 2) : s.en.substring(0, 3);
+/// "Dec 22" / "12月22日": the day a sign starts, and the day it ends.
+String signStart(Sign s, bool zh) => zh ? '${s.from[0]}月${s.from[1]}日' : '${_mon[s.from[0] - 1]} ${s.from[1]}';
+String signEnd(Sign s, bool zh) => zh ? '${s.to[0]}月${s.to[1]}日' : '${_mon[s.to[0] - 1]} ${s.to[1]}';
 
-/// What the story card says about a sign's real constellation (0.132.0): the figure, its brightest star, the month it stands
-/// highest in the evening, and one thing about that part of the sky. Sky facts only, never a horoscope and nothing about
-/// people. Star names are the International Astronomical Union's; the brightest star is by apparent magnitude; the month is
-/// when the constellation crosses the meridian at about 9 in the evening (the same on both halves of the Earth).
-class SignStory {
-  final String fig, star, starZh, fact, factZh;
-  final int best; // month
-  const SignStory(this.fig, this.star, this.starZh, this.best, this.fact, this.factZh);
-}
-
-const _stories = <String, SignStory>{
-  'capricorn': SignStory('the Sea Goat', 'Deneb Algedi', '垒壁阵四', 9, 'One of the oldest star figures: a goat with the tail of a fish.', '最古老的星座形象之一：长着鱼尾的山羊。'),
-  'aquarius': SignStory('the Water Bearer', 'Sadalsuud', '虚宿一', 10, 'The Helix Nebula, one of the nearest of its kind, lies here.', '螺旋星云就在这里，是离我们最近的行星状星云之一。'),
-  'pisces': SignStory('the Fishes', 'Alpherg', '右更二', 11, 'The Sun crosses the sky’s equator here at the March equinox.', '每年春分，太阳在这里越过天赤道。'),
-  'aries': SignStory('the Ram', 'Hamal', '娄宿三', 12, 'Two thousand years ago the March equinox lay here.', '两千年前，春分点就在这里。'),
-  'taurus': SignStory('the Bull', 'Aldebaran', '毕宿五', 1, 'The Pleiades star cluster rides on the bull’s shoulder.', '昴星团就在牛的肩上。'),
-  'gemini': SignStory('the Twins', 'Pollux', '北河三', 2, 'Its twin, Castor, is really six stars bound together.', '它的孪生兄弟北河二，其实是六颗星聚在一起。'),
-  'cancer': SignStory('the Crab', 'Tarf', '柳宿增十', 3, 'The faintest of the twelve. The Beehive star cluster sits at its heart.', '十二星座里最暗的一个，中心是蜂巢星团。'),
-  'leo': SignStory('the Lion', 'Regulus', '轩辕十四', 4, 'Its head and mane form a backwards question mark, the Sickle.', '狮子的头和鬃毛像一个反写的问号，叫作“镰刀”。'),
-  'virgo': SignStory('the Maiden', 'Spica', '角宿一', 5, 'The largest of the twelve, with more than a thousand galaxies behind it.', '十二星座里最大的一个，背后有一千多个星系。'),
-  'libra': SignStory('the Scales', 'Zubeneschamali', '氐宿四', 6, 'The only one of the twelve that is an object. Its stars were once the Scorpion’s claws.', '十二星座里唯一不是生灵的。它的星曾被看作天蝎的螯。'),
-  'scorpio': SignStory('the Scorpion', 'Antares', '心宿二', 7, 'A red giant so large that, in the Sun’s place, it would reach past Mars.', '一颗红超巨星，放在太阳的位置，会一直延伸到火星之外。'),
-  'sagittarius': SignStory('the Archer', 'Kaus Australis', '箕宿三', 8, 'The centre of our galaxy lies behind this part of the sky.', '银河系的中心就在这片天空的后面。'),
-};
-const _months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-
-/// The story card's three lines: "Sagittarius, the Archer", "Nov 22 – Dec 21 · Now", and the facts.
-({String title, String when, String text}) signStory(Sign s, bool zh, {bool now = false}) {
-  final x = _stories[s.k]!;
-  return (
-    title: zh ? s.zh : '${s.en}, ${x.fig}',
-    when: '${signRange(s, zh)}${now ? (zh ? ' · 现在' : ' · Now') : ''}',
-    text: zh ? '最亮的星：${x.starZh}。${x.best} 月的傍晚最容易看到。${x.factZh}' : 'Brightest star: ${x.star}. Best seen on ${_months[x.best - 1]} evenings. ${x.fact}',
-  );
-}
+/// The one line under the year's skies (0.133.0): for today's sign when it ends and what follows, "Until Dec 21 · then
+/// Capricorn"; for any other, the day it starts, "From Dec 22".
+String signWhen(Sign s, Sign now, bool zh) => s.k == now.k
+    ? (zh ? '到 ${signEnd(s, zh)} · 然后是${signAfter(s, 1).zh}' : 'Until ${signEnd(s, zh)} · then ${signAfter(s, 1).en}')
+    : (zh ? '${signStart(s, zh)}开始' : 'From ${signStart(s, zh)}');
 
 /// Ten slots per sign on the 358 x 400 panel, slot centres in panel points.
 const _layouts = <String, List<List<int>>>{
