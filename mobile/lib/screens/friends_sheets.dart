@@ -32,7 +32,7 @@ const _linkD = 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 
 /// Tests swap these for fakes.
 class FrShare {
   static Future<void> Function(String text) share = (t) async {
-    await SharePlus.instance.share(ShareParams(text: t, title: 'Lightly 轻伴'));
+    await SharePlus.instance.share(ShareParams(text: t, title: 'Bluemoon 轻伴'));
   };
 }
 
@@ -490,7 +490,7 @@ class _InviteButtonsState extends State<InviteButtons> {
       child: Row(children: [
         Expanded(
           child: b('frShare', zh ? '分享链接' : 'Share link', true, () {
-            final msg = (zh ? '来轻伴和我一起断食：' : 'Fast with me on Lightly: ') + (widget.name.isNotEmpty ? '“${widget.name}” ' : '');
+            final msg = (zh ? '来轻伴和我一起断食：' : 'Fast with me on Bluemoon: ') + (widget.name.isNotEmpty ? '“${widget.name}” ' : '');
             FrShare.share('$msg${widget.link}').catchError((_) {});
           }),
         ),
@@ -649,7 +649,7 @@ class _ScanState extends State<_Scan> {
   @override
   Widget build(BuildContext context) {
     final pal = Palette.of(context), zh = Lang.of(context);
-    final shown = err ?? (bad ? (zh ? '这不是轻伴的邀请。' : 'That isn’t a Lightly invite.') : _hint(zh)), red = err != null || bad;
+    final shown = err ?? (bad ? (zh ? '这不是轻伴的邀请。' : 'That isn’t a Bluemoon invite.') : _hint(zh)), red = err != null || bad;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       SheetHead(_l(context, 'Scan QR code', '扫描二维码')),
       // the web app's .fr-scan: a square of camera, rounded 18, with the aiming square and the dimmed edge (.fr-sq)

@@ -8,6 +8,7 @@ import 'package:fasting_app/core/core.dart';
 import 'package:fasting_app/main.dart';
 import 'package:fasting_app/state/store.dart';
 import 'package:fasting_app/ui/orb.dart';
+import 'package:fasting_app/ui/version.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -93,7 +94,8 @@ void main() {
     // Location sits in Your data, not Fasting (Tengbo, 2026-12-01)
     expect(find.descendant(of: k('grpData'), matching: k('me-place')), findsOneWidget);
     expect(find.descendant(of: k('grpFasting'), matching: k('me-place')), findsNothing);
-    expect(find.textContaining('v0.129.0 · saved on this device'), findsOneWidget);
+    expect(find.textContaining('Bluemoon · '), findsOneWidget, reason: 'the version line starts with the app\'s name');
+    expect(find.textContaining('v$appVersion · saved on this device'), findsOneWidget);
   });
 
   // Tengbo, 2 Dec 2026: the place is named by its city, as a weather app does; no "precise location" and no time zone row.

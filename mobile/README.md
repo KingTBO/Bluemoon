@@ -1,4 +1,4 @@
-# The Lightly app for Android (and later iPhone)
+# The Bluemoon (轻伴) app for Android and iPhone
 
 Flutter rewrite of the web app at the repo root, chosen by Tengbo on 2026-11-26 ("Rewrite in Flutter"). Android first, iPhone after.
 The name, icon and colours are **not final** (the creative team is working on them), so they all live in `design/`.

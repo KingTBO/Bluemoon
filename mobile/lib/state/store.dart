@@ -65,8 +65,8 @@ class Store extends ChangeNotifier {
   /// Me, "Dynamic Island" or "Live Activity" (iPhone) / "Live update" (Android): the running fast as a Live Activity or Live Update
   /// (lib/native/live.dart). On unless turned off.
   bool liveOn = true;
-  /// Me, Apple Health (iPhone) / Health Connect (Android): what Lightly reads and writes there (lib/native/health.dart).
-  /// w = read the newest weight into About you, ww = save the weight typed into Lightly, s = sleep during fasts,
+  /// Me, Apple Health (iPhone) / Health Connect (Android): what Bluemoon reads and writes there (lib/native/health.dart).
+  /// w = read the newest weight into About you, ww = save the weight typed into Bluemoon, s = sleep during fasts,
   /// h = resting heart rate during fasts. All off until the person turns them on. Only these choices are backed up,
   /// never what is read.
   Map<String, bool> health = {};
@@ -469,7 +469,7 @@ class Store extends ChangeNotifier {
     save();
   }
 
-  /// Setup's Open Lightly (the web app's obFinish): keeps the answers and opens Today.
+  /// Setup's Open Bluemoon (the web app's obFinish): keeps the answers and opens Today.
   void finishSetup({
     required List<String> why,
     required bool fastedBefore,

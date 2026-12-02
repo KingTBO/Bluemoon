@@ -35,7 +35,7 @@ int _covered(List<(int, int)> pieces, int start, int end) {
 }
 
 /// The weight to take from Health: the newest one another app saved (a smart scale, Apple Health itself), when it is
-/// newer than the one Lightly has ([haveAt]). Points are (kg, when). Lightly's own writes carry the time of the weight
+/// newer than the one Bluemoon has ([haveAt]). Points are (kg, when). Bluemoon's own writes carry the time of the weight
 /// they copy, so they are never newer than it. Values outside 25 to 350 kg are someone's typo and are skipped.
 (double, int)? newerWeight(List<(double, int)> points, int? haveAt) {
   (double, int)? best;

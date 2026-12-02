@@ -3,7 +3,7 @@
 import 'dart:ui';
 
 class Brand {
-  static const nameEn = 'Lightly';
+  static const nameEn = 'Bluemoon';
   static const nameZh = '轻伴';
   static const appId = 'app.lightly.fasting.preview';
 }

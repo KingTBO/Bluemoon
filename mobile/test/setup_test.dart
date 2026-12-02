@@ -96,10 +96,10 @@ void audit(WidgetTester t, Size sz, String where) {
 }
 
 void main() {
-  testWidgets('the whole flow, its answers kept on Open Lightly, then Today', (t) async {
+  testWidgets('the whole flow, its answers kept on Open Bluemoon, then Today', (t) async {
     final s = await fresh(t);
     expect(s.onboarded, isFalse);
-    expect(find.text('Lightly'), findsWidgets);
+    expect(find.text('Bluemoon'), findsWidgets);
     expect(find.text('Drag the moon.'), findsOneWidget);
     await tapCta(t, 'Get started');
     expect(setup(t).flow[setup(t).step], 'why');
@@ -143,7 +143,7 @@ void main() {
       find.text(DateTime.now().hour < 20 ? 'Tonight at 20:00, your first moon starts to fill.' : 'Your first moon is waiting. Start when you’re ready.'),
       findsOneWidget,
     );
-    await tapCta(t, 'Open Lightly');
+    await tapCta(t, 'Open Bluemoon');
     await step(t, 1500);
     expect(s.onboarded, isTrue);
     expect(s.why, ['lose']);
@@ -221,12 +221,12 @@ void main() {
     await tapCta(t, 'Continue');
     await t.tap(find.byKey(const ValueKey('safe-diab')));
     await step(t, 600);
-    expect(find.textContaining('Care mode keeps Lightly gentle'), findsOneWidget);
+    expect(find.textContaining('Care mode keeps Bluemoon gentle'), findsOneWidget);
     await tapCta(t, 'Continue');
     expect(setup(t).flow[setup(t).step], 'summary'); // no starting point in Care mode
     await step(t, 4000);
     expect(find.text('Care mode is on. You start at 13:11.'), findsOneWidget);
-    await tapCta(t, 'Open Lightly');
+    await tapCta(t, 'Open Bluemoon');
     await step(t, 1500);
     expect(s.care, isTrue);
     expect(s.careKeys, ['diab']);
@@ -257,7 +257,7 @@ void main() {
     await tapCta(t, 'Continue');
     setup(t).refresh(() => setup(t).ob.geoWhy = 'denied');
     await step(t, 600);
-    expect(find.text('Location is off for Lightly. Pick your city instead.'), findsOneWidget);
+    expect(find.text('Location is off for Bluemoon. Pick your city instead.'), findsOneWidget);
     await tapCta(t, 'Pick your city');
     await t.enterText(find.byKey(const ValueKey('cityQ')), 'chengdu');
     await step(t, 600);
@@ -331,7 +331,7 @@ void main() {
         await tapCta(t, l('Continue', '继续'));
         await step(t, 4000);
         audit(t, sz, lang);
-        await tapCta(t, l('Open Lightly', '打开 Lightly'));
+        await tapCta(t, l('Open Bluemoon', '打开轻伴'));
         await step(t, 2500);
       });
     }

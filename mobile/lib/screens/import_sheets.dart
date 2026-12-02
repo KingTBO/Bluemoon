@@ -6,6 +6,7 @@ import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/cupertino.dart';
 
+import '../brand/brand.g.dart';
 import '../core/core.dart';
 import '../core/import.dart' as imp;
 import '../native/haptics.dart';
@@ -178,7 +179,7 @@ class _ImportSheet extends StatelessWidget {
           children: [
             _InfoRow('Zero', l('Download your data from Zero, then choose the zip.', '在 Zero 里下载你的数据，然后选择 zip 文件。')),
             _InfoRow(l('Other apps', '其他应用'), l('A CSV or JSON file with a start and an end time for each fast.', '包含每次断食开始和结束时间的 CSV 或 JSON 文件。')),
-            _InfoRow(l('Lightly backup', '轻伴备份'), l('Brings back each fast’s start, end and goal. Your plan, settings and health answers are not restored.', '恢复每次断食的开始、结束和目标，不会恢复计划、设置和健康回答。')),
+            _InfoRow(l('Bluemoon backup', '轻伴备份'), l('Brings back each fast’s start, end and goal. Your plan, settings and health answers are not restored.', '恢复每次断食的开始、结束和目标，不会恢复计划、设置和健康回答。')),
           ],
         ),
         if (err != null) _ErrNote(err!),
@@ -285,7 +286,7 @@ class _Preview extends StatelessWidget {
     String l(String en, String z) => zh ? z : en;
     final n = p.add.length, ok = p.add.where(isDone).length;
     final skip = [
-      if (p.dup > 0) l('${p.dup} already in Lightly', '${p.dup} 次已在轻伴里'),
+      if (p.dup > 0) l('${p.dup} already in Bluemoon', '${p.dup} 次已在轻伴里'),
       if (p.overlap > 0) l('${p.overlap} overlap${p.overlap > 1 ? '' : 's'} a fast you have', '${p.overlap} 次与已有记录重叠'),
       if (p.open > 0) l('${p.open} still running', '${p.open} 次仍在进行'),
       if (p.bad + p.future > 0) l('${p.bad + p.future} with unusable times', '${p.bad + p.future} 次时间无效'),
@@ -294,7 +295,7 @@ class _Preview extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SheetHead(l('Ready to import', '准备导入'), lede: l('From ${p.source}. Nothing is added until you confirm.', '来自 ${p.source}。确认之前不会添加任何内容。')),
+        SheetHead(l('Ready to import', '准备导入'), lede: l('From ${_src(p.source, false)}. Nothing is added until you confirm.', '来自 ${_src(p.source, true)}。确认之前不会添加任何内容。')),
         Group(
           children: [
             row(l('New fasts', '新增断食'), '$n', 'impN'),
@@ -456,7 +457,7 @@ class _ResultState extends State<_Result> with SingleTickerProviderStateMixin {
               stg(
                 land + 280,
                 Note(l(
-                  'Covers ${dayYear(w.first, zh)} – ${dayYear(w.last, zh)}. Skipped fasts were already in Lightly, overlapped one you have, or had unusable times.',
+                  'Covers ${dayYear(w.first, zh)} – ${dayYear(w.last, zh)}. Skipped fasts were already in Bluemoon, overlapped one you have, or had unusable times.',
                   '时间范围：${dayYear(w.first, zh)} – ${dayYear(w.last, zh)}。已跳过的记录要么已在轻伴里，要么与已有记录重叠，要么时间无效。',
                 )),
               ),
@@ -593,13 +594,13 @@ class _ExportSheet extends StatelessWidget {
               key: const ValueKey('expCsv'),
               title: l('Spreadsheet (CSV)', '表格（CSV）'),
               sub: l('One line per fast: start, end, hours and goal. Opens in Excel, Numbers and Google Sheets.', '每次断食一行：开始、结束、时长和目标。可用 Excel、Numbers 和 Google 表格打开。'),
-              onTap: n > 0 ? () => _save(context, 'lightly-fasts-$day.csv', imp.toCsv(s.fasts), 'text/csv') : null,
+              onTap: n > 0 ? () => _save(context, 'bluemoon-fasts-$day.csv', imp.toCsv(s.fasts), 'text/csv') : null,
             ),
             _FileRow(
               key: const ValueKey('expJson'),
               title: l('Backup file (JSON)', '备份文件（JSON）'),
               sub: l('Everything saved on this phone, including your health answers and weight, so keep it private.', '保存在这台手机上的全部内容，包括健康回答和体重，请妥善保管。'),
-              onTap: () => _save(context, 'lightly-fasts-$day.json', const JsonEncoder.withIndent('  ').convert(s.toJson()), 'application/json'),
+              onTap: () => _save(context, 'bluemoon-fasts-$day.json', const JsonEncoder.withIndent('  ').convert(s.toJson()), 'application/json'),
             ),
           ],
         ),
@@ -649,3 +650,7 @@ class _FileRow extends StatelessWidget {
     );
   }
 }
+
+
+/// The app's own backup still says 'Lightly' inside (the web app's import names it so); show today's name instead.
+String _src(String source, bool zh) => source == 'Lightly' ? (zh ? Brand.nameZh : Brand.nameEn) : source;

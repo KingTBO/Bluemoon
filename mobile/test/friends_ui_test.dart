@@ -170,7 +170,7 @@ void main() {
     FrShare.share = (text) async => shared = text;
     await t.tap(k('frShare').last); // the sheet's (the page behind it has its own)
     await step(t, 300);
-    expect(shared, 'Fast with me on Lightly: “Oslo fasters” https://lightly-fasting-app.tengbo-zhuang.workers.dev/join/?join=K7QM4XD9');
+    expect(shared, 'Fast with me on Bluemoon: “Oslo fasters” https://lightly-fasting-app.tengbo-zhuang.workers.dev/join/?join=K7QM4XD9');
     Navigator.of(t.element(k('frShare').last)).pop();
     await step(t, 1000);
     // the group that is just you: its invite is right on the page
@@ -464,9 +464,9 @@ void main() {
       expect(find.text('Point the camera at the QR code on your friend’s phone. Nothing is recorded or saved.'), findsOneWidget);
       read('https://example.com/menu');
       await step(t, 300);
-      expect(find.text('That isn’t a Lightly invite.'), findsOneWidget);
+      expect(find.text('That isn’t a Bluemoon invite.'), findsOneWidget);
       await step(t, 2400);
-      expect(find.text('That isn’t a Lightly invite.'), findsNothing, reason: 'it says so for a moment, then keeps looking');
+      expect(find.text('That isn’t a Bluemoon invite.'), findsNothing, reason: 'it says so for a moment, then keeps looking');
       read('$frJoinBase?join=K7QM4XD9');
       await step(t, 1500);
       expect(find.text('Join “Morning crew”?'), findsOneWidget);
@@ -506,7 +506,7 @@ void main() {
       await settle(t);
     });
 
-    testWidgets('the invite page’s Open in Lightly link is taken', (t) async {
+    testWidgets('the invite page’s Open in Bluemoon link is taken', (t) async {
       final s = await openFriends(t, fake: FakeFriends());
       s.friends.takeLink(Uri.parse('app.lightly.fasting.preview://join?join=K7QM4XD9'));
       await step(t, 800);

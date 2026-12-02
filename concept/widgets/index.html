@@ -2,13 +2,13 @@
 <html lang="en"><head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Lightly widgets 轻伴小组件</title>
-<meta name="description" content="Design for the Lightly home-screen and lock-screen widgets. A design and plan for the Android and iPhone apps; not in the web app.">
+<title>Bluemoon widgets 轻伴小组件</title>
+<meta name="description" content="Design for the Bluemoon home-screen and lock-screen widgets. A design and plan for the Android and iPhone apps; not in the web app.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+SC:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-/* Same tokens as the app and the concept page (HIG system colours, Lightly tint). */
+/* Same tokens as the app and the concept page (HIG system colours, Bluemoon tint). */
 :root{
   color-scheme:light;
   --bg:#F2F2F7; --card:#FFFFFF; --label:#000000; --label-2:rgba(60,60,67,.8); --label-3:rgba(60,60,67,.3);
@@ -131,7 +131,7 @@ footer{padding:48px 0 64px;color:var(--label-2);font-size:14px}
 
 <div class="wrap">
   <nav class="bar" aria-label="Main" id="top">
-    <a class="word" href="../"><i aria-hidden="true"></i>Lightly <small>轻伴</small></a>
+    <a class="word" href="../"><i aria-hidden="true"></i>Bluemoon <small>轻伴</small></a>
     <div class="bar-r">
       <a class="back" href="../#phones" data-zh="返回概念页">Back to the concept page</a>
       <div class="seg" role="group" aria-label="Language"><button type="button" id="l-en" aria-pressed="true">EN</button><button type="button" id="l-zh" aria-pressed="false">中文</button></div>
@@ -163,13 +163,13 @@ footer{padding:48px 0 64px;color:var(--label-2);font-size:14px}
 
   <section class="sec" id="lock" aria-labelledby="l-h">
     <h2 class="h2" id="l-h" data-zh="锁屏 · iPhone">Lock Screen · iPhone</h2>
-    <p data-zh="iPhone 的锁屏小组件是单色的，所以只用圆和时间。锁屏上不显示计划名、连续天数和任何其他信息。安卓手机的锁屏不放第三方小组件，用的是常驻通知，锁屏上只写“Lightly”。">iPhone Lock Screen widgets are single-colour, so they use only the disc and the time. They never show the plan name, streak or anything else. Android phones do not put third-party widgets on the lock screen; there the ongoing notification does the job, and on the lock screen it only says “Lightly”.</p>
+    <p data-zh="iPhone 的锁屏小组件是单色的，所以只用圆和时间。锁屏上不显示计划名、连续天数和任何其他信息。安卓手机的锁屏不放第三方小组件，用的是常驻通知，锁屏上只写“Bluemoon”。">iPhone Lock Screen widgets are single-colour, so they use only the disc and the time. They never show the plan name, streak or anything else. Android phones do not put third-party widgets on the lock screen; there the ongoing notification does the job, and on the lock screen it only says “Bluemoon”.</p>
     <div class="stage" id="st-lock"></div>
   </section>
 
   <section class="sec" id="week" aria-labelledby="w-h">
     <h2 class="h2" id="w-h" data-zh="第二批 · 一周和样式">Second wave · the week, and styles</h2>
-    <p data-zh="一周小组件显示连续天数和七个点（弹性日是空心点）。样式（比如跟着天空变色）是以后的“Lightly Plus”，计时器本身的小组件一直免费。">A week widget shows the streak and the seven dots (a cheat day is a hollow dot). Styles, such as colours that follow the sky, would be part of Lightly Plus later. The timer widgets themselves stay free.</p>
+    <p data-zh="一周小组件显示连续天数和七个点（弹性日是空心点）。样式（比如跟着天空变色）是以后的“Bluemoon Plus”，计时器本身的小组件一直免费。">A week widget shows the streak and the seven dots (a cheat day is a hollow dot). Styles, such as colours that follow the sky, would be part of Bluemoon Plus later. The timer widgets themselves stay free.</p>
     <div class="stage" id="st-week"></div>
   </section>
 
@@ -189,7 +189,7 @@ footer{padding:48px 0 64px;color:var(--label-2);font-size:14px}
         <tr><td data-zh="进食时段">Eating window</td><td data-zh="慢慢退去">Slowly empties</td><td data-zh="进食窗口还剩">Eating window left</td><td data-zh="打开今天；中号有“开始断食”">Opens Today; medium has Start fast</td></tr>
         <tr><td data-zh="休息 / 旅行">Rest or break</td><td data-zh="空圆">Empty disc</td><td data-zh="“休息”或“休息”第几天">“Rest” or “Break”, day count</td><td data-zh="打开今天（不显示开始按钮）">Opens Today (no Start button)</td></tr>
       </tbody></table></div>
-    <div class="go"><a href="https://github.com/KingTBO/Lightly-Fasting-App-Project/blob/main/docs/widgets.md" data-zh="读开发说明">Read the build notes</a><a class="sec2" href="../" data-zh="回到概念页">Back to the concept page</a></div>
+    <div class="go"><a href="https://github.com/KingTBO/Bluemoon-Fasting-App-Project/blob/main/docs/widgets.md" data-zh="读开发说明">Read the build notes</a><a class="sec2" href="../" data-zh="回到概念页">Back to the concept page</a></div>
   </section>
 
   <footer data-zh="这些是设计图，不是已经能用的功能。真正的小组件会在安卓应用里先上线。">These are design drawings, not a working feature. The real widgets arrive first in the Android app.</footer>
@@ -247,10 +247,10 @@ footer{padding:48px 0 64px;color:var(--label-2);font-size:14px}
       '<div class="r" role="img" aria-label="'+L('Time left 1:28:12, ends 10:30','剩余 1:28:12，10:30 结束')+'">'+disc(44,.91,{mono:true})+'<div><div class="a">'+L('Time left','剩余时间')+'</div><div class="b">1:28:12</div><div class="a">'+L('Ends 10:30','10:30 结束')+'</div></div></div></div>'+
       '<p class="note">'+L('Circular, rectangular and inline. White on the wallpaper, as the system draws every Lock Screen widget.','圆形、长方形和单行三种。像系统里所有锁屏小组件一样，白色画在壁纸上。')+'</p></div>';
     var andNote='<div class="item" style="max-width:340px"><div class="w m" style="grid-template-columns:44px 1fr;height:auto;padding:14px 16px;border-radius:20px">'+disc(40,.91,{})+
-      '<div class="txt"><div class="cap">Lightly · '+L('now','现在')+'</div><div class="big sm" style="font-size:22px">1:28:12</div><div class="sub">'+L('left · ends 10:30','剩余 · 10:30 结束')+'</div></div></div>'+
+      '<div class="txt"><div class="cap">Bluemoon · '+L('now','现在')+'</div><div class="big sm" style="font-size:22px">1:28:12</div><div class="sub">'+L('left · ends 10:30','剩余 · 10:30 结束')+'</div></div></div>'+
       '<figcaption>'+L('Android ongoing notification (opened)','安卓常驻通知（展开）')+'</figcaption></div>'+
       '<div class="item" style="max-width:340px"><div class="w m" style="grid-template-columns:44px 1fr;height:auto;padding:14px 16px;border-radius:20px">'+disc(40,.91,{mono:false})+
-      '<div class="txt"><div class="cap">Lightly</div><div class="sub" style="font-size:15px;color:var(--w-ink)">'+L('Fasting','断食中')+'</div></div></div>'+
+      '<div class="txt"><div class="cap">Bluemoon</div><div class="sub" style="font-size:15px;color:var(--w-ink)">'+L('Fasting','断食中')+'</div></div></div>'+
       '<figcaption>'+L('Same notification on the lock screen (private)','锁屏上的同一条通知（私密版）')+'</figcaption></div>';
     set('st-lock', '<div style="flex:1 1 380px;min-width:0">'+lockHtml+'</div><div style="display:flex;flex-direction:column;gap:12px">'+andNote+'</div>');
 

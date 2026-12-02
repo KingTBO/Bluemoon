@@ -1,8 +1,8 @@
 name: fasting_app
-description: "The Lightly app for Android (and later iPhone), rewritten in Flutter. The name is not final: see design/brand.json."
+description: "The Bluemoon (轻伴) app for Android and iPhone, written in Flutter. The name lives in design/brand.json."
 publish_to: 'none'
 # Same number as the web app (js/version.js): 0.MINOR.PATCH+build, build = MINOR*1000 + PATCH. test/version_test.dart checks it.
-version: 0.129.0+129000
+version: 0.130.0+130000
 
 environment:
   sdk: ^3.13.7
@@ -29,7 +29,7 @@ dependencies:
   app_links: 7.2.2
   # Sign in with Apple on the iPhone: Apple's own sheet (Apple asks for it in an app that offers Google)
   sign_in_with_apple: 8.2.0
-  # Me, Import from another app: the phone's own file picker for Zero's zip, a Lightly backup or a CSV (read on the phone, never uploaded)
+  # Me, Import from another app: the phone's own file picker for Zero's zip, a Bluemoon or Lightly backup or a CSV (read on the phone, never uploaded)
   file_picker: 13.4.1
   # opens Zero's zip, also when it has a password (ZipCrypto or AES), like the web app's zip.js
   archive: 4.7.1
