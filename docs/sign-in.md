@@ -6,7 +6,7 @@ Signing in only backs up and syncs; every feature works signed out.
 
 | Way | Android | iPhone | How it comes back to the app |
 | --- | --- | --- | --- |
-| Email | yes | yes | Supabase emails a link. Tapping it opens Supabase in the browser, which sends the phone to `app.lightly.fasting.preview://auth?code=…` |
+| Email | yes | yes | Supabase emails a link. Tapping it opens Supabase in the browser, which sends the phone to `app.bluemoon.fasting://auth?code=…` |
 | Google | yes | yes | Google's page opens in an in-app browser, then the same link |
 | Apple | no | yes | Apple's own sheet gives a token; Supabase checks it (`grant_type=id_token`) |
 
@@ -15,12 +15,12 @@ the link can do nothing with it.
 
 ## Settings only the project owner can change
 
-1. **Supabase, Authentication, URL Configuration, Redirect URLs:** add `app.lightly.fasting.preview://**`.
+1. **Supabase, Authentication, URL Configuration, Redirect URLs:** add `app.bluemoon.fasting://**` (keep `app.lightly.fasting.preview://**` while old test installs exist).
    Without it Supabase sends the email link and Google back to the web app instead of the phone.
-2. **Supabase, Authentication, Sign In / Providers, Apple:** switch it on and put `app.lightly.fasting.preview` in
-   Client IDs. The phone app needs no secret key; the Services ID and secret key fields are only for signing in with Apple
+2. **Supabase, Authentication, Sign In / Providers, Apple:** switch it on and put `app.bluemoon.fasting` in
+   Client IDs (comma-separated, next to the old `app.lightly.fasting.preview`). The phone app needs no secret key; the Services ID and secret key fields are only for signing in with Apple
    on a web page.
-3. **Apple Developer, Certificates, Identifiers & Profiles, Identifiers, `app.lightly.fasting.preview`:** Sign In with Apple
+3. **Apple Developer, Certificates, Identifiers & Profiles, Identifiers, `app.bluemoon.fasting`:** Sign In with Apple
    should be ticked. The TestFlight build normally ticks it by itself (automatic signing with `-allowProvisioningUpdates`);
    tick it by hand only if a build fails with a message about `com.apple.developer.applesignin`.
 
@@ -31,5 +31,5 @@ Google needs nothing new: the Google provider the web app uses also serves the p
 - Apple on Android would need a Services ID, a key and a secret that expires every six months. Most Android users have no
   Apple ID, so it is left out.
 - Before launch, custom SMTP for the sign-in emails (as for the web app).
-- When the package id changes before the store release, change the link (`CloudCfg.redirect`, `AndroidManifest.xml`,
-  `Info.plist`), the Redirect URL and the Apple Client ID together.
+- The package id changed to `app.bluemoon.fasting` on 2 Dec 2026 (v0.130.2). If it ever changes again, change the link
+  (`CloudCfg.redirect`, `AndroidManifest.xml`, `Info.plist`), the Redirect URL and the Apple Client ID together.

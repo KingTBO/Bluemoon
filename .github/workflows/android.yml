@@ -136,4 +136,4 @@ jobs:
         if: steps.ok.outputs.go == 'true'
         env:
           PLAY_TOKEN: ${{ steps.google.outputs.access_token }}
-        run: tool/play_upload.sh app.lightly.fasting.preview "../lightly-${{ steps.v.outputs.version }}-play.aab" internal "${{ steps.v.outputs.version }} (${{ github.run_number }})"
+        run: tool/play_upload.sh app.bluemoon.fasting "../lightly-${{ steps.v.outputs.version }}-play.aab" internal "${{ steps.v.outputs.version }} (${{ github.run_number }})"

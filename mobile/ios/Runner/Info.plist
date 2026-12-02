@@ -35,15 +35,15 @@
 	<string>????</string>
 	<key>CFBundleVersion</key>
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
-	<!-- The way back from an email sign-in link or Google's page: app.lightly.fasting.preview://auth?code=... (lib/cloud/cloud.dart) -->
+	<!-- The way back from an email sign-in link or Google's page: app.bluemoon.fasting://auth?code=... (lib/cloud/cloud.dart) -->
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>
 			<key>CFBundleURLName</key>
-			<string>app.lightly.fasting.preview.auth</string>
+			<string>app.bluemoon.fasting.auth</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
-				<string>app.lightly.fasting.preview</string>
+				<string>app.bluemoon.fasting</string>
 			</array>
 		</dict>
 	</array>

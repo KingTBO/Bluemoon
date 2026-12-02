@@ -142,7 +142,7 @@ void main() {
     await t.tap(find.text('Send sign-in link'));
     await step(t, 300);
     final otp = fake.to('/auth/v1/otp').single;
-    expect(otp.url.queryParameters['redirect_to'], 'app.lightly.fasting.preview://auth');
+    expect(otp.url.queryParameters['redirect_to'], 'app.bluemoon.fasting://auth');
     final body = jsonDecode(otp.body) as Map;
     expect(body['email'], 'tb@example.com');
     expect(body['create_user'], true);
@@ -152,8 +152,8 @@ void main() {
     expect(k('emSent'), findsOneWidget);
     expect(find.text('Send again in 60 s'), findsOneWidget);
 
-    // the person taps the link in the email: the phone opens on app.lightly.fasting.preview://auth?code=...
-    await s.cloud.handleLink(Uri.parse('app.lightly.fasting.preview://auth?code=abc'));
+    // the person taps the link in the email: the phone opens on app.bluemoon.fasting://auth?code=...
+    await s.cloud.handleLink(Uri.parse('app.bluemoon.fasting://auth?code=abc'));
     await step(t, 800);
     final tok = fake.to('/auth/v1/token').single;
     expect(jsonDecode(tok.body), {'auth_code': 'abc', 'code_verifier': verifier});
@@ -185,14 +185,14 @@ void main() {
       'del': ['f2'], 'prefs': {'sound': false, 'tl': 'strip'}, 'pray': {'m': 'isna'}, 'place': {'key': 'zone'},
     };
     Cloud.client = fake.client;
-    await s.cloud.handleLink(Uri.parse('app.lightly.fasting.preview://auth?code=abc')); // no secret kept: refused
+    await s.cloud.handleLink(Uri.parse('app.bluemoon.fasting://auth?code=abc')); // no secret kept: refused
     await step(t, 300);
     expect(s.cloud.signedIn, isFalse);
     expect(find.text('Open the sign-in link on the phone that asked for it.'), findsOneWidget);
     await step(t, 3000);
 
     s.prefs!.setString('lightly:pkce', 'v' * 64);
-    await s.cloud.handleLink(Uri.parse('app.lightly.fasting.preview://auth?code=abc'));
+    await s.cloud.handleLink(Uri.parse('app.bluemoon.fasting://auth?code=abc'));
     await step(t, 800);
     expect(s.lang, 'zh');
     expect(s.theme, 'dark');
@@ -205,7 +205,7 @@ void main() {
 
   testWidgets('a used or expired link says so, and nothing changes', (t) async {
     final (s, _) = await open(t);
-    await s.cloud.handleLink(Uri.parse('app.lightly.fasting.preview://auth#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid'));
+    await s.cloud.handleLink(Uri.parse('app.bluemoon.fasting://auth#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid'));
     await step(t, 300);
     expect(s.cloud.signedIn, isFalse);
     expect(find.text('That sign-in link has expired or was used already. Send a new one.'), findsOneWidget);
@@ -236,7 +236,7 @@ void main() {
     await step(t, 300);
     expect(opened?.path, '/auth/v1/authorize');
     expect(opened?.queryParameters['provider'], 'google');
-    expect(opened?.queryParameters['redirect_to'], 'app.lightly.fasting.preview://auth');
+    expect(opened?.queryParameters['redirect_to'], 'app.bluemoon.fasting://auth');
     final v = s.prefs!.getString('lightly:pkce')!;
     expect(opened?.queryParameters['code_challenge'], Cloud.challenge(v));
 

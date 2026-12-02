@@ -329,7 +329,7 @@ enum Live {
 
   /// The app's own link (its id is this extension's id without ".LightlyLive"): Today, where End fast is a hold.
   static var todayURL: URL {
-    let id = (Bundle.main.bundleIdentifier ?? "app.lightly.fasting.preview.LightlyLive").replacingOccurrences(of: ".LightlyLive", with: "")
+    let id = (Bundle.main.bundleIdentifier ?? "app.bluemoon.fasting.LightlyLive").replacingOccurrences(of: ".LightlyLive", with: "")
     return URL(string: "\(id)://today")!
   }
 

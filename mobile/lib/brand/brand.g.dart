@@ -5,7 +5,7 @@ import 'dart:ui';
 class Brand {
   static const nameEn = 'Bluemoon';
   static const nameZh = '轻伴';
-  static const appId = 'app.lightly.fasting.preview';
+  static const appId = 'app.bluemoon.fasting';
 }
 
 class LightColors {

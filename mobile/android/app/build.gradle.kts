@@ -17,7 +17,7 @@ android {
 
     defaultConfig {
         // The package id Google Play knows the app by. It comes from design/brand.json (tool/apply_brand.dart writes it here).
-        applicationId = "app.lightly.fasting.preview"
+        applicationId = "app.bluemoon.fasting"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         // 26 (Android 8): the lowest the health package supports; Health Connect itself needs Android 9 and hides below it
