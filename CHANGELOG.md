@@ -4,6 +4,10 @@ Bluemoon (轻伴), formerly Lightly. Every change that reaches GitHub gets a ver
 
 Categories: **feature**, **fix**, **design**, **copy**, **docs**, **performance**, **chore**. Version numbers are `0.MINOR.PATCH` until the first public launch: a feature or visible design change bumps MINOR, a fix, copy, docs or chore change bumps PATCH. Versions up to 0.19.2 were assigned afterwards from the commit history, so they are approximate; each has a git tag and a labelled issue.
 
+## 0.128.5
+- **docs** The repository is now `github.com/KingTBO/Bluemoon` (renamed from Lightly-Fasting-App-Project by Tengbo on 2 Dec 2026; GitHub forwards the old address) and the site also lives at **bluemoonfast.com** (a custom domain on the same Cloudflare Worker; the old workers.dev address keeps working). Links in AGENTS.md, README, RELEASING, the docs, the concept widgets page and the release-notes script point to the new names; the old GitHub Pages addresses (kingtbo.github.io/Lightly-Fasting-App-Project/…) stopped with the rename, so docs/legal.md now gives bluemoonfast.com/privacy/, /terms/ and /delete-account/ for the store forms. README's Supabase step lists the new domain for the sign-in redirect allow-list.
+- **copy** The privacy policy and terms now give the contact email **support@bluemoonfast.com** (English and 中文) in place of the yellow email blanks. The other blanks (legal entity, postal address, governing law) still wait for Tengbo and a lawyer. Tested: friends, QR and public-copy unit tests; pages read on bluemoonfast.com after the deploy.
+
 ## 0.128.4
 - **fix** The live site updates again. Since 0.128.2 every Cloudflare deploy failed, so the site still showed Lightly and the old invite page: the 0.128.2 merge had swept 52 of the native app's build files into `main` (under `mobile/`), one of them 77 MB, and Cloudflare refuses any website file over 25 MB. Those build files are gone from `main` (they are rebuilt on every app build), and a new `.assetsignore` keeps `mobile/` out of the website for good. Tested: the deploy check on GitHub; the live invite page and app-link files read back after the deploy.
 
