@@ -11,11 +11,19 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.Configuration
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffXfermode
 import android.graphics.drawable.Icon
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.widget.RemoteViews
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodChannel
 import org.json.JSONArray
@@ -25,17 +33,18 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * The Android side of lib/native/live.dart: the running fast as an ongoing notification. On Android 16 it is a Live Update,
- * with a chip in the status bar and a progress bar that fills to the goal (with marks at sunrise and sunset). On older phones
- * it is an ordinary ongoing notification with a progress bar.
+ * The Android side of lib/native/live.dart: the running fast as an ongoing notification.
  *
- * It is drawn as a journey (Tengbo's pick "A · Route", 2 Dec 2026): the bar runs from the start to the goal, the moon or
- * sun rides along it, and the full sun or moon of the goal's hour waits at its end. Quiet at the start, a countdown near
- * the end: with more than 4 hours left it says "Goal at 11:00" and the chip shows that time, with nothing counting; in
- * the last 4 hours the notification's own countdown runs (it counts by itself). The bar and the moon or sun move when the
- * app ticks (every minute while it is open) or when a quiet alarm wakes it (about every 15 minutes, when the last 4 hours
- * begin, and at the goal). At the goal it changes to "Goal reached" and counts up, without a sound (pick 3A: the goal is
- * shown once, then quiet).
+ * It is drawn as a journey (Tengbo's pick "A · Route", 2 Dec 2026), from the time the fast started to its goal: the app's
+ * own curved line, as on iPhone, with a dot at each end and the moon or sun riding it, between the start and goal times.
+ * A notification can't draw, so the line is a picture made here and shown in the app's own layout.
+ * That layout is why it is not a Live Update on Android 16 and newer: only Android's own styles may be one, and with it
+ * goes the chip in the status bar. Tengbo chose the curve over the chip (CURVE_EVERYWHERE); the Live Update, with
+ * Android's straight bar and marks at sunrise and sunset, is still here behind that switch.
+ * Quiet at the start, a countdown near the end: with more than 4 hours left nothing counts; in the last 4 hours the
+ * notification's own countdown runs (it counts by itself). The line and the moon or sun move when the app ticks (every minute while it is open) or when a quiet alarm
+ * wakes it (about every 15 minutes, when the last 4 hours begin, and at the goal). At the goal it changes to "Goal
+ * reached" and counts up, without a sound (pick 3A: the goal is shown once, then quiet).
  * End fast opens Today (<app id>://today), where ending stays a hold. Only the start, the goal and the language are kept.
  */
 object LiveFast {
@@ -46,6 +55,12 @@ object LiveFast {
     private const val MAX = 1000
     /** The last stretch before the goal, when the countdown shows. */
     private const val NEAR = 4 * 60 * 60 * 1000L
+    /**
+     * The app's own curved line on Android 16 and newer too, which gives up the Live Update and its status bar chip.
+     * Tengbo's pick on 2 Dec 2026 ("B · Curved line everywhere", knowing the chip goes). False brings the chip back,
+     * with Android's straight bar and a dot at each end.
+     */
+    private const val CURVE_EVERYWHERE = true
 
     private var activity: Activity? = null
 
@@ -217,7 +232,7 @@ object LiveFast {
             .setContentIntent(today(ctx, 1))
             .addAction(Notification.Action.Builder(Icon.createWithResource(ctx, icon), l(zh, "End fast", "结束断食"), today(ctx, 2)).build())
 
-        if (Build.VERSION.SDK_INT >= 36) {
+        if (Build.VERSION.SDK_INT >= 36 && !CURVE_EVERYWHERE) {
             // Android 16: a Live Update (status bar chip + the bar on the lock screen), promoted by Android when allowed
             val points = f.sky
                 .filter { it.first > f.start && it.first < f.goal }
@@ -231,16 +246,91 @@ object LiveFast {
                     .setProgressSegments(listOf(Notification.ProgressStyle.Segment(MAX).setColor(accent)))
                     .setProgressPoints(points)
                     .setProgress(p)
-                    // the sun or moon rides the line; nothing waits at either end (Tengbo, 2 Dec 2026: one end only looked unbalanced)
+                    // the sun or moon rides the line, between a dot at each end (Tengbo, 2 Dec 2026)
                     .setProgressTrackerIcon(ball)
+                    .setProgressStartIcon(Icon.createWithResource(ctx, R.drawable.live_dot).setTint(accent))
+                    .setProgressEndIcon(Icon.createWithResource(ctx, R.drawable.live_dot).setTint(accent))
             )
             // the chip: the goal time while it is far; near it Android shows the countdown there by itself
             if (far) b.setShortCriticalText(hm(f.goal))
             b.addExtras(Bundle().apply { putBoolean("android.requestPromotedOngoing", true) })
         } else {
-            b.setProgress(MAX, p, false)
+            // Lightly's own curved line, between the start and goal times. Android keeps its own top line (the app's
+            // name and the countdown) and the End fast button around it.
+            val night = (ctx.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+            val ballRes = if (sun) R.drawable.live_sun_3d else R.drawable.live_moon_3d
+            // about as wide as the notification's content, so the picture is hardly scaled; the layout fits it to the real width
+            val wide = (ctx.resources.configuration.screenWidthDp - 64).coerceIn(240, 420)
+            val said = if (reached) l(zh, "Goal reached, ${hm(f.goal)}. Started ${hm(f.start)}.", "目标达成，${hm(f.goal)}。${hm(f.start)} 开始。")
+                else l(zh, "Goal at ${hm(f.goal)}. Started ${hm(f.start)}.", "目标 ${hm(f.goal)}。${hm(f.start)} 开始。")
+            fun views(layout: Int, width: Int, rise: Int) = RemoteViews(ctx.packageName, layout).apply {
+                setImageViewBitmap(R.id.live_curve, curve(ctx, width, rise, p / MAX.toFloat(), night, ballRes))
+                setTextViewText(R.id.live_start, hm(f.start))
+                setTextViewText(R.id.live_goal, hm(f.goal))
+                setContentDescription(R.id.live_root, said)
+            }
+            val big = views(R.layout.live_curve_big, wide, 14).apply {
+                setTextViewText(R.id.live_start_label, l(zh, "Started", "开始"))
+                setTextViewText(R.id.live_goal_label, l(zh, "Goal", "目标"))
+            }
+            b.setStyle(Notification.DecoratedCustomViewStyle())
+                // the closed notification has the times beside the line, so the line is shorter and flatter
+                .setCustomContentView(views(R.layout.live_curve_small, wide - 112, 8))
+                .setCustomBigContentView(big)
+                // the moon or sun is on the line; beside it, it would only take the line's room
+                .setLargeIcon(null as Icon?)
+            if (reached) b.setSubText(l(zh, "Goal reached", "目标达成"))
         }
         nm.notify(ID, b.build())
+    }
+
+    /**
+     * Lightly's own curved line, as a picture (a notification can't draw): both ends low, the middle lifted by [riseDp],
+     * a dot at each end, lit as far as the fast has got ([p], 0 to 1), with the moon or sun riding the lit end.
+     * A curve like this moves evenly from left to right, so "lit up to the ball" is a straight cut at the ball.
+     */
+    private fun curve(ctx: Context, widthDp: Int, riseDp: Int, p: Float, night: Boolean, ballRes: Int): Bitmap {
+        val d = ctx.resources.displayMetrics.density
+        val r = 10 * d // the ball
+        val w = widthDp * d
+        val h = (riseDp + 2) * d + 2 * r
+        val bmp = Bitmap.createBitmap(Math.round(w), Math.round(h), Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        // the ends leave room for the ball, which rests on them at the start and at the goal
+        val x0 = r
+        val x1 = w - r
+        val y = h - r - d
+        val t = p.coerceIn(0f, 1f)
+        val bx = x0 + (x1 - x0) * t
+        val by = y - 4 * riseDp * d * t * (1 - t)
+        val path = Path().apply {
+            moveTo(x0, y)
+            // a quadratic curve passes halfway between its ends and its control point
+            quadTo(w / 2, y - 2 * riseDp * d, x1, y)
+        }
+        val lit = if (night) Color.rgb(0xF4, 0xEF, 0xE2) else Color.rgb(0x1C, 0x1C, 0x1E)
+        val line = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = 4 * d
+            strokeCap = Paint.Cap.ROUND
+            color = if (night) Color.argb(0x40, 0xFF, 0xFF, 0xFF) else Color.argb(0x26, 0, 0, 0)
+        }
+        c.drawPath(path, line)
+        line.color = lit
+        c.save()
+        c.clipRect(0f, 0f, bx, h)
+        c.drawPath(path, line)
+        c.restore()
+        val dot = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = lit }
+        c.drawCircle(x0, y, 4 * d, dot)
+        c.drawCircle(x1, y, 4 * d, dot)
+        // a clear gap around the ball, so it sits on the line on any notification colour
+        c.drawCircle(bx, by, r + 2.5f * d, Paint(Paint.ANTI_ALIAS_FLAG).apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.CLEAR) })
+        ctx.getDrawable(ballRes)?.apply {
+            setBounds(Math.round(bx - r), Math.round(by - r), Math.round(bx + r), Math.round(by + r))
+            draw(c)
+        }
+        return bmp
     }
 
     /** The fast ended and was kept: how long it was, for 15 minutes, then it goes by itself. */
