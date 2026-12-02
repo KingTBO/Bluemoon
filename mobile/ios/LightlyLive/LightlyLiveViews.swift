@@ -3,11 +3,13 @@ import SwiftUI
 import WidgetKit
 
 /// A running fast on the Dynamic Island and the Lock Screen, drawn as a journey (Tengbo's pick "A · Route", 2 Dec 2026,
-/// after a flight's Live Activity): a line from the time you started to the time you reach your goal, with the full sun or
-/// moon waiting at the goal. The line fills by itself while the phone is locked.
-/// Quiet at the start, a countdown near the end: with more than 4 hours left the words say where you are going
-/// ("Goal at 11:00") and the small island shows the goal time; in the last 4 hours they count down in yellow; at the goal
-/// the disc is full with a thin ring and the time fasted counts up quietly.
+/// after a flight's Live Activity): a curved line from the time you started to the time you reach your goal, with a dot
+/// at each end (Tengbo's pick "A · Two dots" the same day: a sun at one end only looked unbalanced). The line fills by
+/// itself while the phone is locked.
+/// The words say how long is left ("Goal in 9 hours"), because the goal time already stands at the end of the line.
+/// Quiet at the start, louder near the end: with more than 4 hours left the small island shows the goal time; in the
+/// last 4 hours it counts down and the time left turns yellow; at the goal the disc is full with a thin ring and the
+/// time fasted counts up quietly.
 /// End fast opens Today, where ending stays a hold (pick 2A); the goal is shown once (3A).
 struct LightlyLiveActivity: Widget {
   var body: some WidgetConfiguration {
@@ -46,7 +48,7 @@ struct LightlyLiveActivity: Widget {
           VStack(spacing: 10) {
             HStack(alignment: .center, spacing: 12) {
               RouteEnd(time: Live.hm(a.start), label: t.started, trailing: false)
-              Route(a: a, full: done, goalSun: s.goalSun ?? s.sun, line: Live.cream, unlit: Live.unlitIsland)
+              Route(a: a, full: done, line: Live.cream, unlit: Live.unlitIsland, rise: 13)
               RouteEnd(time: Live.hm(a.goal), label: t.goal, trailing: true)
             }
             HStack(spacing: 12) {
@@ -146,7 +148,7 @@ struct LockView: View {
         .lineLimit(1)
         .minimumScaleFactor(0.7)
         .padding(.top, 6)
-      Route(a: a, full: done, goalSun: s.goalSun ?? s.sun, line: dark ? Live.cream : Color.primary, unlit: unlit)
+      Route(a: a, full: done, line: dark ? Live.cream : Color.primary, unlit: unlit, rise: 16)
         .padding(.top, 8)
       HStack(alignment: .firstTextBaseline, spacing: 5) {
         Text(Live.hm(a.start)).font(.system(size: 15, weight: .semibold))
@@ -163,7 +165,7 @@ struct LockView: View {
   }
 }
 
-/// The words that lead: where you are going while the goal is far, the countdown when it is near, then that it is reached.
+/// The words that lead: how long until the goal (in yellow once it is near), then that it is reached.
 struct Headline: View {
   let a: LightlyFastAttributes
   let s: LightlyFastAttributes.ContentState
@@ -176,10 +178,8 @@ struct Headline: View {
       Text(t.fastedFor(e.timeIntervalSince(a.start))).monospacedDigit()
     } else if phase == .done {
       Text(t.reached)
-    } else if phase == .far {
-      Text(t.goalAt(Live.hm(a.goal))).monospacedDigit()
     } else {
-      Live.goalIn(a, t: t, accent: accent)
+      Live.goalIn(a, t: t, accent: phase == .near ? accent : nil)
     }
   }
 }
@@ -205,30 +205,71 @@ struct RouteEnd: View {
   }
 }
 
-/// The journey: a dot where the fast started, a line that fills by itself until the goal (iPhone moves it while locked),
-/// and the full sun or moon that will be in the sky at the goal.
+/// The journey: a curved line from a dot where the fast started to a dot at the goal. The lit part grows by itself
+/// until the goal (iPhone moves it while locked).
+/// iPhone only moves its own straight progress bar, and a custom-drawn bar stands still, so the curve is that bar made
+/// tall and seen through a curved slot: where the bar is filled the curve is lit. The bar is laid in thin rows, each cut
+/// to its own strip, so nothing overlaps and a row that sits a point off still covers its strip. The faint curve under
+/// it is the whole way, and stays even if the phone does not draw the bar.
 struct Route: View {
   let a: LightlyFastAttributes
   let full: Bool
-  let goalSun: Bool
   let line: Color
   let unlit: Color
+  /// how far the middle of the line lifts above its ends
+  let rise: CGFloat
+
+  private let dot: CGFloat = 8
+  private let row: CGFloat = 4
 
   var body: some View {
-    HStack(spacing: 4) {
-      Circle().fill(line).frame(width: 8, height: 8)
+    let curve = ArcLine(inset: dot / 2).stroke(style: StrokeStyle(lineWidth: 4, lineCap: .round))
+    let height = rise + dot
+    ZStack {
+      curve.fill(unlit)
       Group {
         if full || a.goal <= a.start {
-          ProgressView(value: 1.0)
+          Rectangle().fill(line)
         } else {
-          ProgressView(timerInterval: a.start...a.goal, countsDown: false, label: { EmptyView() }, currentValueLabel: { EmptyView() })
+          VStack(spacing: 0) {
+            ForEach(0..<Int((height / row).rounded(.up)), id: \.self) { _ in
+              ProgressView(timerInterval: a.start...a.goal, countsDown: false, label: { EmptyView() }, currentValueLabel: { EmptyView() })
+                .progressViewStyle(.linear)
+                .tint(line)
+                .scaleEffect(x: 1, y: 4, anchor: .center)
+                .frame(height: row)
+                .clipped()
+            }
+          }
         }
       }
-      .progressViewStyle(.linear)
-      .tint(line)
-      Disc(p: 1, sun: goalSun, unlit: unlit)
-        .frame(width: 22, height: 22)
+      // the bar starts and ends where the curve does, at the middle of the dots
+      .padding(.horizontal, dot / 2)
+      .frame(height: height)
+      .mask(curve)
+      HStack(spacing: 0) {
+        Circle().fill(line).frame(width: dot, height: dot)
+        Spacer(minLength: 0)
+        Circle().fill(line).frame(width: dot, height: dot)
+      }
+      .frame(height: height, alignment: .bottom)
     }
+    .frame(height: height)
+  }
+}
+
+/// The curve of the journey: both ends at the bottom, the middle lifted to the top, kept `inset` inside the frame so
+/// the stroke and the dots at its ends fit.
+struct ArcLine: Shape {
+  let inset: CGFloat
+
+  func path(in r: CGRect) -> Path {
+    let y = r.maxY - inset, top = r.minY + inset
+    var p = Path()
+    p.move(to: CGPoint(x: r.minX + inset, y: y))
+    // a quadratic curve passes halfway between its ends and its control point
+    p.addQuadCurve(to: CGPoint(x: r.maxX - inset, y: y), control: CGPoint(x: r.midX, y: 2 * top - y))
+    return p
   }
 }
 
@@ -301,17 +342,26 @@ enum Live {
     }
   }
 
-  /// "Goal in 3 hours", counting by itself. On iOS 18 the phone words it ("in 3 hours", "in 45 minutes", and "5 minutes
-  /// ago" if the goal passes before the app can say "Goal reached"); older iPhones count down in digits.
-  @ViewBuilder static func goalIn(_ a: LightlyFastAttributes, t: Words, accent: Color) -> some View {
+  /// "Goal in 3 hours", counting by itself; the time left takes `accent` once the goal is near. On iOS 18 the phone
+  /// words it ("in 9 hours", "in 45 minutes", and "5 minutes ago" if the goal passes before the app can say "Goal
+  /// reached"); older iPhones say "5 hr, 12 min" while the goal is far and count down in digits when it is near.
+  @ViewBuilder static func goalIn(_ a: LightlyFastAttributes, t: Words, accent: Color?) -> some View {
     HStack(alignment: .firstTextBaseline, spacing: 0) {
       if #available(iOS 18.0, *) {
         if !t.zh { Text(t.goalWord) }
-        Text(.currentDate, format: .reference(to: a.goal)).foregroundStyle(accent)
+        if let accent {
+          Text(.currentDate, format: .reference(to: a.goal)).foregroundStyle(accent)
+        } else {
+          Text(.currentDate, format: .reference(to: a.goal))
+        }
         if t.zh { Text(t.goalWord) }
       } else {
         Text(t.goalInDigits)
-        Live.big(a, done: false).monospacedDigit().foregroundStyle(accent)
+        if let accent {
+          Live.big(a, done: false).monospacedDigit().foregroundStyle(accent)
+        } else {
+          Text(a.goal, style: .relative).monospacedDigit()
+        }
       }
     }
   }
@@ -340,7 +390,6 @@ struct Words {
   /// before the phone's "in 3 hours" in English, after its "3小时后" in Chinese
   var goalWord: String { l("Goal ", "达成目标") }
   var goalInDigits: String { l("Goal in ", "距目标 ") }
-  func goalAt(_ hm: String) -> String { l("Goal at \(hm)", "目标 \(hm)") }
   func fastedFor(_ secs: TimeInterval) -> String { l("Fasted \(duration(secs))", "已断食 \(duration(secs))") }
   func hours(_ h: Double) -> String {
     let n = h == h.rounded() ? String(Int(h)) : String(format: "%.1f", h)

@@ -186,8 +186,6 @@ object LiveFast {
         // the status bar keeps the one-colour icon, as Android requires
         val ball = Icon.createWithResource(ctx, if (sun) R.drawable.live_sun_3d else R.drawable.live_moon_3d)
         val accent = if (sun) Color.rgb(0xF2, 0xA2, 0x1F) else Color.rgb(0xCF, 0xC3, 0xA6)
-        // the full sun or moon that will be in the sky at the goal: the end of the line
-        val goalBall = Icon.createWithResource(ctx, if (sun(f, f.goal)) R.drawable.live_sun_3d else R.drawable.live_moon_3d)
         val zh = f.zh
 
         // far from the goal nothing counts; in the last 4 hours the countdown to the goal; after it the time fasted, counting up
@@ -233,8 +231,8 @@ object LiveFast {
                     .setProgressSegments(listOf(Notification.ProgressStyle.Segment(MAX).setColor(accent)))
                     .setProgressPoints(points)
                     .setProgress(p)
+                    // the sun or moon rides the line; nothing waits at either end (Tengbo, 2 Dec 2026: one end only looked unbalanced)
                     .setProgressTrackerIcon(ball)
-                    .setProgressEndIcon(goalBall)
             )
             // the chip: the goal time while it is far; near it Android shows the countdown there by itself
             if (far) b.setShortCriticalText(hm(f.goal))
