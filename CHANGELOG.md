@@ -4,6 +4,9 @@ Bluemoon (轻伴), formerly Lightly. Every change that reaches GitHub gets a ver
 
 Categories: **feature**, **fix**, **design**, **copy**, **docs**, **performance**, **chore**. Version numbers are `0.MINOR.PATCH` until the first public launch: a feature or visible design change bumps MINOR, a fix, copy, docs or chore change bumps PATCH. Versions up to 0.19.2 were assigned afterwards from the commit history, so they are approximate; each has a git tag and a labelled issue.
 
+## 0.128.4
+- **fix** The live site updates again. Since 0.128.2 every Cloudflare deploy failed, so the site still showed Lightly and the old invite page: the 0.128.2 merge had swept 52 of the native app's build files into `main` (under `mobile/`), one of them 77 MB, and Cloudflare refuses any website file over 25 MB. Those build files are gone from `main` (they are rebuilt on every app build), and a new `.assetsignore` keeps `mobile/` out of the website for good. Tested: the deploy check on GitHub; the live invite page and app-link files read back after the deploy.
+
 ## 0.128.3
 - **chore** Invite links now open the Bluemoon app. The invite page's Open button uses the app's final id `app.bluemoon.fasting` (was `app.lightly.fasting.preview`), and Get Bluemoon points to the new test apps: TestFlight `https://testflight.apple.com/join/xppzCr5b` and Google Play internal testing `https://play.google.com/apps/internaltest/4701376918406504998`. `.well-known/assetlinks.json` and `apple-app-site-association` list `app.bluemoon.fasting` (with the new Play app-signing key) next to the old preview id, so both old and new test builds open invite links. Same change as native 0.130.2 (PR 346). Tested: unit tests; the invite page checked in a browser.
 
