@@ -85,10 +85,10 @@
   // Where to get the app. For now the test builds (Tengbo, 2026-11-30); change both to the App Store and Google Play
   // pages when Bluemoon is in public beta or released.
   var GET = {
-    ios: 'https://testflight.apple.com/join/2XJsvt2y',               // TestFlight public link
-    android: 'https://play.google.com/apps/internaltest/4700275049320947555' // Play testing opt-in link
+    ios: 'https://testflight.apple.com/join/xppzCr5b',               // TestFlight public link
+    android: 'https://play.google.com/apps/internaltest/4701376918406504998' // Play testing opt-in link
   };
-  var APP = 'app.lightly.fasting.preview'; // the app id, also its own link scheme (mobile/design/brand.json)
+  var APP = 'app.bluemoon.fasting'; // the app id, also its own link scheme (mobile/design/brand.json)
 
   var q = new URLSearchParams(location.search);
   var raw = (q.get('join') || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
