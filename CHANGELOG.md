@@ -4,6 +4,9 @@ Bluemoon (轻伴), formerly Lightly. Every change that reaches GitHub gets a ver
 
 Categories: **feature**, **fix**, **design**, **copy**, **docs**, **performance**, **chore**. Version numbers are `0.MINOR.PATCH` until the first public launch: a feature or visible design change bumps MINOR, a fix, copy, docs or chore change bumps PATCH. Versions up to 0.19.2 were assigned afterwards from the commit history, so they are approximate; each has a git tag and a labelled issue.
 
+## 0.130.4
+- **chore** Brings `main` 0.128.4 into the native app's branch: the live site deploys again, and `.assetsignore` keeps `mobile/` out of the website. `main` also dropped the native build files that 0.128.2 had swept in; this branch keeps its own copies for now, so nothing in `mobile/` changes here besides the version. Tested: unit and widget tests.
+
 ## 0.130.3
 - **chore** Brings `main` (0.128.3: invite links open the Bluemoon app, with the new test links) into the native app's branch so the two agree when they merge. Only version lines conflicted (CHANGELOG, `js/version.js`, `sw.js`); nothing in `mobile/` changed. Tested: unit and widget tests.
 
@@ -59,6 +62,9 @@ Categories: **feature**, **fix**, **design**, **copy**, **docs**, **performance*
 - **design** Native: the Location sheet in Me is the city, sunrise and sunset, then "Use my location" or "Update my location". "Precise location" and the time zone row are gone. "Another city" shows in Ramadan mode (some people follow another city's times where the days are extreme), and also for a city picked earlier or after a location try that failed.
 - **design** Native: Android's tab bar has the names under the icons again.
 - **design** Native: the running fast on the Lock Screen and the Dynamic Island is drawn as a journey, like a flight: a curved line from the time you started to your goal time that fills by itself, with a dot at each end. The words under it say how long is left ("Goal in 9 hours"), and the time left turns yellow in the last 4 hours; at the goal it says "Goal reached". The small island shows the goal time while it is far and counts down in the last 4 hours. Android's notification draws the same curved line between the start and goal times, with the sun or moon riding it between the two dots, and counts down in its top line in the last 4 hours. On Android 16 and newer this replaces the Live Update, so the time no longer shows as a chip in the status bar: Android only allows the chip with its own straight bar, and Tengbo chose the curve (2026-12-02).
+## 0.128.4
+- **fix** The live site updates again. Since 0.128.2 every Cloudflare deploy failed, so the site still showed Lightly and the old invite page: the 0.128.2 merge had swept 52 of the native app's build files into `main` (under `mobile/`), one of them 77 MB, and Cloudflare refuses any website file over 25 MB. Those build files are gone from `main` (they are rebuilt on every app build), and a new `.assetsignore` keeps `mobile/` out of the website for good. Tested: the deploy check on GitHub; the live invite page and app-link files read back after the deploy.
+
 ## 0.128.3
 - **chore** Invite links now open the Bluemoon app. The invite page's Open button uses the app's final id `app.bluemoon.fasting` (was `app.lightly.fasting.preview`), and Get Bluemoon points to the new test apps: TestFlight `https://testflight.apple.com/join/xppzCr5b` and Google Play internal testing `https://play.google.com/apps/internaltest/4701376918406504998`. `.well-known/assetlinks.json` and `apple-app-site-association` list `app.bluemoon.fasting` (with the new Play app-signing key) next to the old preview id, so both old and new test builds open invite links. Same change as native 0.130.2 (PR 346). Tested: unit tests; the invite page checked in a browser.
 
