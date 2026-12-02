@@ -75,7 +75,7 @@ t('invite codes: normalising and validating',()=>{
 });
 
 t('invite links and the code surviving a sign-in',()=>{
-  assert.strictEqual(F.joinLink('https://kingtbo.github.io/Lightly-Fasting-App-Project/','k7qm 4xd9'),'https://kingtbo.github.io/Lightly-Fasting-App-Project/?join=K7QM4XD9');
+  assert.strictEqual(F.joinLink('https://bluemoonfast.com/','k7qm 4xd9'),'https://bluemoonfast.com/?join=K7QM4XD9');
   assert.strictEqual(F.joinLink('https://x.test/app/?r=abc#h','K7QM4XD9'),'https://x.test/app/?join=K7QM4XD9');
   assert.strictEqual(F.codeFromSearch('?join=K7QM4XD9'),'K7QM4XD9'); assert.strictEqual(F.codeFromSearch('?r=abc&join=k7qm-4xd9'),'K7QM4XD9');
   assert.strictEqual(F.codeFromSearch('?join=%20k7qm%204xd9'),'K7QM4XD9');

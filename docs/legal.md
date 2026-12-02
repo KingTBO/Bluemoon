@@ -2,8 +2,8 @@
 
 Public pages (English and 中文, switch at the top, or add `?lang=zh`):
 
-- Privacy Policy: https://kingtbo.github.io/Lightly-Fasting-App-Project/privacy/
-- Terms of Use: https://kingtbo.github.io/Lightly-Fasting-App-Project/terms/
+- Privacy Policy: https://bluemoonfast.com/privacy/
+- Terms of Use: https://bluemoonfast.com/terms/
 
 Both are **drafts for a lawyer to review**, marked so at the top. They are written from what the app really does (checked in the code on 2 November 2026) and are not legal advice. The files are plain HTML (`privacy/index.html`, `terms/index.html`), styled by `legal/legal.css`, language switch in `legal/legal.js`. The Me tab links to them (About group) and so do the delete-account page and the concept page.
 
@@ -39,5 +39,5 @@ Highlighted `[bracketed]` items on both pages:
 1. Play Console, App content, **Privacy policy**: paste the privacy URL above. It must be a public page (not a PDF), and the app must also link to it (the Me tab About group does).
 2. App content, **Data safety**: must match the policy (see `docs/delete-account.md`; add that the app does not collect location off the device).
 3. App content, **Health apps declaration**: Lightly is a fitness and wellness timer, not a medical device. The Terms already say so.
-4. Data deletion URL: https://kingtbo.github.io/Lightly-Fasting-App-Project/delete-account/
+4. Data deletion URL: https://bluemoonfast.com/delete-account/
 5. Keep the developer name on the listing identical to the entity named in the policy.

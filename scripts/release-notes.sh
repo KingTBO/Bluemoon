@@ -17,4 +17,4 @@ awk -v base="$base" -v pick="$pick" '
 [ -n "$cat" ] || cat=$(sed -n 's/^- \*\*\([a-z]*\)\*\*.*/\1/p' "${TMPDIR:-/tmp}/rn.$$" | head -1)
 [ -n "$cat" ] && printf 'Category: **%s**\n' "$cat"
 cat "${TMPDIR:-/tmp}/rn.$$"; rm -f "${TMPDIR:-/tmp}/rn.$$"
-printf '\nFull history: [CHANGELOG.md](https://github.com/KingTBO/Lightly-Fasting-App-Project/blob/main/CHANGELOG.md)\n'
+printf '\nFull history: [CHANGELOG.md](https://github.com/KingTBO/Bluemoon/blob/main/CHANGELOG.md)\n'
