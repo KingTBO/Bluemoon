@@ -1,0 +1,3 @@
+# Files Cloudflare must not publish with the website (Workers static assets).
+# The native app lives in mobile/ and is built by GitHub Actions, not served.
+mobile/
