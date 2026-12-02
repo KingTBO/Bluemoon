@@ -172,7 +172,8 @@ void main() {
     expect(s.haptics, isFalse);
     // the running fast outside the app (lib/native/live.dart): on unless turned off here, and kept with the settings
     expect(s.liveOn, isTrue);
-    expect(t.widget<Text>(k('sub-live')).data, 'Status bar and lock screen', reason: 'says where it shows (Android in tests)');
+    expect(find.text('Live update'), findsOneWidget);
+    expect(k('sub-live'), findsNothing, reason: 'no second line on Android (Tengbo, 2 Dec 2026)');
     await tapK(t, 'sw-live', 400);
     expect(s.liveOn, isFalse);
     await tapK(t, 'sw-d3', 400);

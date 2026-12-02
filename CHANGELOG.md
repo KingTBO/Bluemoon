@@ -4,6 +4,9 @@ Bluemoon (轻伴), formerly Lightly. Every change that reaches GitHub gets a ver
 
 Categories: **feature**, **fix**, **design**, **copy**, **docs**, **performance**, **chore**. Version numbers are `0.MINOR.PATCH` until the first public launch: a feature or visible design change bumps MINOR, a fix, copy, docs or chore change bumps PATCH. Versions up to 0.19.2 were assigned afterwards from the commit history, so they are approximate; each has a git tag and a labelled issue.
 
+## 0.130.5
+- **copy** Native: on Android, Me's "Live update" switch has no second line any more. Tengbo asked on 2026-12-02 to remove "Status bar and lock screen"; since the curved line the fast is no longer in the status bar on Android 16, so the line was also no longer true. Tested: widget tests.
+
 ## 0.130.4
 - **chore** Brings `main` 0.128.4 into the native app's branch: the live site deploys again, and `.assetsignore` keeps `mobile/` out of the website. It also stops tracking the same 52 generated build files on this branch (they first came in with 0.130.1; `mobile/.gitignore` already lists them and every build makes them again): `mobile/.dart_tool/`, `mobile/build/`, `.flutter-plugins-dependencies`, Android `local.properties` and `GeneratedPluginRegistrant.java`, and iPhone `Generated.xcconfig`, `flutter_export_environment.sh`, `Flutter/ephemeral/` and `GeneratedPluginRegistrant.h/.m`. Tested: unit and widget tests.
 

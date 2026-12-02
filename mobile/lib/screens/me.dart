@@ -165,11 +165,9 @@ class _MeScreenState extends State<MeScreen> {
                       : l('Live Activity', '实时活动'),
                   s.liveOn,
                   (v) => s.set(() => s.liveOn = v),
-                  sub: androidLook
-                      ? l('Status bar and lock screen', '状态栏和锁屏')
-                      : hasIsland(mq)
-                      ? null // the name says it; Tengbo took the second line out (2026-12-01)
-                      : l('On the Lock Screen', '显示在锁屏'),
+                  // the name says it: Tengbo took the second line out on the Dynamic Island (2026-12-01) and on Android
+                  // (2026-12-02, where the curved line also left the status bar); only an iPhone without an island says where
+                  sub: androidLook || hasIsland(mq) ? null : l('On the Lock Screen', '显示在锁屏'),
                 ),
                 _sw(pal, 'd3', MeIcon.moon, 'navy', l('3D moon and sun', '3D 月亮和太阳'), s.d3 && _orbOk != false, _orbOk == false ? null : (v) => s.set(() => s.d3 = v)),
                 // Apple Health / Health Connect (lib/native/health.dart): hidden on phones without it (mainland China Android...)
