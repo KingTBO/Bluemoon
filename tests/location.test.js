@@ -15,7 +15,7 @@ const srv=http.createServer((q,r)=>{let f=path.join(root,decodeURIComponent(q.ur
  const place=q=>q.evaluate(()=>__lightly.state.place);
 
  // 1. before you share a location, no city is named (the time zone's main city may be far away); the reason is on the screen before anyone is asked
- {const q=await atLocation(1500,false,'Europe/Oslo');const t=await q.textContent('.ob-step.on');assert.match(t,/Lightly moves with your real sky/);assert.doesNotMatch(t,/Oslo/,'no city named before a location or a pick');assert.match(await q.textContent('.ob-step.on .sb-ends'),/Sunrise.*Sunset/);assert.match(t,/a sun by day and a moon after dark.*For that, we need your location/);assert.match(await q.textContent('.ob-step.on .sk-p'),/Only your city is used, and it stays on this phone/);
+ {const q=await atLocation(1500,false,'Europe/Oslo');const t=await q.textContent('.ob-step.on');assert.match(t,/Bluemoon moves with your real sky/);assert.doesNotMatch(t,/Oslo/,'no city named before a location or a pick');assert.match(await q.textContent('.ob-step.on .sb-ends'),/Sunrise.*Sunset/);assert.match(t,/a sun by day and a moon after dark.*For that, we need your location/);assert.match(await q.textContent('.ob-step.on .sk-p'),/Only your city is used, and it stays on this phone/);
   assert.deepStrictEqual(await q.btns(),['Use my location','Not now'],'the ask, and a way on without naming a city');assert(!(await q.$('#obCity')),'no city wheel');assert.strictEqual((await place(q)).key,'zone');
   // 2. it shows it is working at once, a second tap does nothing, and the answer lands
   await q.click('.ob-step.on [data-act=obgeo]');await q.waitForTimeout(250);assert.match(await q.textContent('.ob-step.on .ob-say'),/Finding your location/,'busy at once');assert.deepStrictEqual(await q.btns(),['Continue'],'Continue is never missing while waiting');
@@ -32,7 +32,7 @@ const srv=http.createServer((q,r)=>{let f=path.join(root,decodeURIComponent(q.ur
   ok('after 12 s it says so and offers a city; a late fix is still used');await q.context().close();}
 
  // 5. refused: it says location is off, never names London, and Try again works
- {const q=await atLocation(600,true,'Europe/Oslo');await q.click('.ob-step.on [data-act=obgeo]');await q.waitForTimeout(1200);assert.match(await q.textContent('.ob-step.on .ob-say'),/Location is off for Lightly\. Pick your city instead\./);assert.strictEqual((await place(q)).key,'zone');assert.deepStrictEqual(await q.btns(),['Pick your city','Not now']);assert.doesNotMatch(await q.textContent('.ob-step.on'),/London/);
+ {const q=await atLocation(600,true,'Europe/Oslo');await q.click('.ob-step.on [data-act=obgeo]');await q.waitForTimeout(1200);assert.match(await q.textContent('.ob-step.on .ob-say'),/Location is off for Bluemoon\. Pick your city instead\./);assert.strictEqual((await place(q)).key,'zone');assert.deepStrictEqual(await q.btns(),['Pick your city','Not now']);assert.doesNotMatch(await q.textContent('.ob-step.on'),/London/);
   await q.click('.ob-step.on [data-act=obnext]');await q.waitForTimeout(900);assert.strictEqual(await q.evaluate(()=>__lightly.setup.key),'plan','Not now moves on');assert.strictEqual((await place(q)).key,'zone');
   ok('refused: says so, no London; Not now keeps the time zone');await q.context().close();}
 

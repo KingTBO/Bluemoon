@@ -1,4 +1,4 @@
-/* Lightly import: reads fasting history exported from other apps. Pure functions, no DOM; everything runs on the device. */
+/* Bluemoon import: reads fasting history exported from other apps. Pure functions, no DOM; everything runs on the device. */
 (function(root){
 'use strict';
 var H=3600000, MAXH=72;
@@ -29,7 +29,7 @@ function fromZero(j){
   return null;
 }
 
-/* Lightly's own export, so a backup file can be restored on another phone. */
+/* Bluemoon's own export, so a backup file can be restored on another phone. */
 function fromLightly(j){
   if(!j||!Array.isArray(j.fasts)||!j.fasts.length||typeof j.fasts[0].start!=='number') return null;
   return {source:'Lightly',items:j.fasts.map(function(f){ return {id:f.id,start:f.start,end:f.end,goalH:f.goalH,feel:f.feel}; }),open:0};

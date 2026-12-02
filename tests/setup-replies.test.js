@@ -121,7 +121,7 @@ const AFTERNOON='2026-11-13T15:40:00+08:00', LATE='2026-11-13T21:40:00+08:00', M
   await c.click('#obStage .ob-step:last-child .ob-opt[data-v=ramadan]'); await c.waitForTimeout(500); assert.strictEqual(await ct('.ob-say'),'Ramadan mode will be ready, dawn to sunset.');
   await c.click('#obStage .ob-step:last-child .ob-opt[data-v=balance]'); await c.waitForTimeout(500); assert.strictEqual(await ct('.ob-say'),'A steady rhythm, one day at a time.');
   await c.click('#obStage .ob-step:last-child .ob-opt[data-v=ramadan]'); await c.waitForTimeout(300);
-  await c.click('#obStage .ob-step:last-child [data-next]'); await c.waitForTimeout(1200); assert.match(await ct('h4'),/Lightly moves with your real sky/); assert.match(await ct('.sk-p'),/Only your city is used/);
+  await c.click('#obStage .ob-step:last-child [data-next]'); await c.waitForTimeout(1200); assert.match(await ct('h4'),/Bluemoon moves with your real sky/); assert.match(await ct('.sk-p'),/Only your city is used/);
   await c.click('#obStage .ob-step:last-child [data-next]'); await c.waitForTimeout(1200); assert.strictEqual(await ct('.ob-win'),'The gentle one. Eat 09:30 to 20:30.');
   await c.click('#obStage .ob-opt[data-v="16"]'); await c.waitForTimeout(900); assert.strictEqual(await ct('.ob-win'),'The classic. Eat 12:30 to 20:30.');
   for(let i=0;i<6;i++){ if(await c.$('#obStage [data-done]')) break; if(await c.$('#obStage .ob-step:last-child .ob-opt[data-v=none]')){ await c.click('#obStage .ob-step:last-child .ob-opt[data-v=none]'); await c.waitForTimeout(300); }

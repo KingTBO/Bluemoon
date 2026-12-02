@@ -1,4 +1,4 @@
-/* Lightly: the app. State lives in localStorage; a fast is just a start time, so it survives reloads and closed tabs. */
+/* Bluemoon: the app. State lives in localStorage; a fast is just a start time, so it survives reloads and closed tabs. */
 (function(){
 'use strict';
 var C=window.LightlyCore, H=C.H, D=C.D, KEY='lightly:v1';
@@ -990,7 +990,7 @@ function timeOffSheet(){
      '<div class="group"><div class="offcard"><b>'+L('Day '+n+' of '+o.days,'第 '+n+' 天，共 '+o.days+' 天')+'</b><div class="ods" aria-hidden="true">'+dots+'</div><small>'+L('Back to fasting on ','恢复断食：')+offBackLbl(o)+'</small></div></div>'+
      '<div class="btns"><button class="btn" data-act="offend">'+L('I’m back, end the break','我回来了，结束休息')+'</button><button class="btn sec" data-act="close">'+L('Keep resting','继续休息')+'</button></div>');
   }
-  openSheet('<h3>'+L('Time off','休息一下')+'</h3><p class="lede">'+LC('Life comes first. Choose a break and your streak waits for you.','生活优先。选择休息，连续记录会等着你。','Life comes first. Choose a break and Lightly waits for you.','生活优先。选择休息，轻伴会等着你。')+'</p>'+
+  openSheet('<h3>'+L('Time off','休息一下')+'</h3><p class="lede">'+LC('Life comes first. Choose a break and your streak waits for you.','生活优先。选择休息，连续记录会等着你。','Life comes first. Choose a break and Bluemoon waits for you.','生活优先。选择休息，轻伴会等着你。')+'</p>'+
    '<div class="offopts"><button class="offopt" data-act="offtravel"><span class="oi">'+offIco('travel')+'</span><span class="stack"><b>'+L('Travel','旅行')+'</b><small>'+L('Away from your routine. You choose how many days, up to 14.','暂时离开日常节奏。选择天数，最多 14 天。')+'</small></span>'+CHEV+'</button>'+
    '<button class="offopt" data-act="offunwell"><span class="oi">'+offIco('unwell')+'</span><span class="stack"><b>'+L('I feel unwell','我感觉不舒服')+'</b><small>'+L('A two-week break starts right away. End it whenever you are ready.','立即开始两周休息，准备好了随时结束。')+'</small></span>'+CHEV+'</button></div>');
 }
@@ -1602,7 +1602,7 @@ function importSheet(err){
   impPlan=null; impZip=null;
   openSheet('<h3>'+L('Import from another app','从其他应用导入')+'</h3><p class="lede">'+L('Bring your past fasts with you. The file is read on this phone and never uploaded.','把过去的断食记录带过来。文件只在这台手机上读取，不会上传。')+'</p>'+
    '<div class="group"><div class="row"><span class="stack"><span>Zero</span><small>'+L('Download your data from Zero, then choose the zip.','在 Zero 里下载你的数据，然后选择 zip 文件。')+'</small></span></div>'+
-   '<div class="row"><span class="stack"><span>'+L('Other apps','其他应用')+'</span><small>'+L('A CSV or JSON file with a start and an end time for each fast.','包含每次断食开始和结束时间的 CSV 或 JSON 文件。')+'</small></span></div><div class="row"><span class="stack"><span>'+L('Lightly backup','轻伴备份')+'</span><small>'+L('Brings back each fast’s start, end and goal. Your plan, settings and health answers are not restored.','恢复每次断食的开始、结束和目标，不会恢复计划、设置和健康回答。')+'</small></span></div></div>'+
+   '<div class="row"><span class="stack"><span>'+L('Other apps','其他应用')+'</span><small>'+L('A CSV or JSON file with a start and an end time for each fast.','包含每次断食开始和结束时间的 CSV 或 JSON 文件。')+'</small></span></div><div class="row"><span class="stack"><span>'+L('Bluemoon backup','轻伴备份')+'</span><small>'+L('Brings back each fast’s start, end and goal. Your plan, settings and health answers are not restored.','恢复每次断食的开始、结束和目标，不会恢复计划、设置和健康回答。')+'</small></span></div></div>'+
    (err?'<p class="note err" role="alert">'+err+'</p>':'')+
    '<div class="btns"><label class="btn" for="impFile">'+L('Choose a file','选择文件')+'</label><input id="impFile" type="file" accept=".zip,.json,.csv,.txt,application/zip,application/x-zip-compressed,application/json,text/csv,text/plain" hidden><button class="btn sec" data-act="close">'+L('Cancel','取消')+'</button></div>');
 }
@@ -1616,13 +1616,13 @@ function zipSheet(err){
 function importPreview(p){
   impPlan=p; impZip=null; var skip=[];
   if(obImpOn()&&p.add.length) return importDo();   /* in setup the file comes straight in: the step itself shows what arrived */
-  if(p.dup) skip.push(L(p.dup+' already in Lightly',p.dup+' 次已在轻伴里'));
+  if(p.dup) skip.push(L(p.dup+' already in Bluemoon',p.dup+' 次已在轻伴里'));
   if(p.overlap) skip.push(L(p.overlap+' overlap'+(p.overlap>1?'':'s')+' a fast you have',p.overlap+' 次与已有记录重叠'));
   if(p.open) skip.push(L(p.open+' still running',p.open+' 次仍在进行'));
   if(p.bad||p.future) skip.push(L((p.bad+p.future)+' with unusable times',(p.bad+p.future)+' 次时间无效'));
   var n=p.add.length, o={year:'numeric',month:'short',day:'numeric'}, rng=n?dateLbl(p.first,o)+' – '+dateLbl(p.last,o):'';
   var ok=p.add.filter(function(f){ return C.isDone(f); }).length;
-  openSheet('<h3>'+L('Ready to import','准备导入')+'</h3><p class="lede">'+L('From '+p.source+'. Nothing is added until you confirm.','来自 '+p.source+'。确认之前不会添加任何内容。')+'</p>'+
+  openSheet('<h3>'+L('Ready to import','准备导入')+'</h3><p class="lede">'+L('From '+(p.source==='Lightly'?'Bluemoon':p.source)+'. Nothing is added until you confirm.','来自 '+(p.source==='Lightly'?'轻伴':p.source)+'。确认之前不会添加任何内容。')+'</p>'+
    '<div class="group"><div class="row"><span>'+L('New fasts','新增断食')+'</span><span class="v">'+n+'</span></div>'+
    (n?'<div class="row"><span>'+L('Dates','日期范围')+'</span><span class="v">'+rng+'</span></div><div class="row"><span>'+L('Reached the goal','达成目标')+'</span><span class="v">'+ok+'</span></div>':'')+
    (skip.length?'<div class="row"><span class="stack"><span>'+L('Skipped','已跳过')+'</span><small>'+skip.join(' · ')+'</small></span></div>':'')+'</div>'+
@@ -1644,7 +1644,7 @@ function importDo(){
   if(onb){ ob.imp={n:n,hrs:Math.round(hrs),from:q.first}; sheetHold=false; closeSheet(); obRefresh(); fx('success'); setTimeout(function(){ odo(document.querySelector('#ob .ob-step.on #oiN')); },120); return; }   /* setup: the number rolls up and the bars rise on the step itself, then Continue */
   var html='<div class="imp-res"><div class="badge">'+IMPCK+'</div><div class="center" role="status"><span class="k stg">'+L('Import complete','导入完成')+'</span><span class="big stg">'+n+'</span><span class="of stg">'+L(n===1?'fast added to Days':'fasts added to Days','次断食已添加到“日子”')+'</span>'+
     '<div class="facts stg">'+'<div><b class="rn">'+numTxt(hrs)+'</b><span>'+L('Hours fasted','小时断食')+'</span></div>'+'<div><b>'+ok+'</b><span>'+L('Reached the goal','达成目标')+'</span></div><div><b>'+skipped+'</b><span>'+L('Skipped','已跳过')+'</span></div></div>'+
-    '<p class="note stg">'+L('Covers '+rng+'. Skipped fasts were already in Lightly, overlapped one you have, or had unusable times.','时间范围：'+rng+'。已跳过的记录要么已在轻伴里，要么与已有记录重叠，要么时间无效。')+'</p>'+
+    '<p class="note stg">'+L('Covers '+rng+'. Skipped fasts were already in Bluemoon, overlapped one you have, or had unusable times.','时间范围：'+rng+'。已跳过的记录要么已在轻伴里，要么与已有记录重叠，要么时间无效。')+'</p>'+
     '<div class="btns stg lock"><button class="btn" data-act="close">'+L('Done','完成')+'</button>'+'<button class="btn sec" data-act="impdays">'+L('See in Days','在“日子”里查看')+'</button>'+'</div></div></div>';
   /* the preview sheet slides away (the dim stays), then a pause, then the result rises */
   sheetEl.classList.remove('open'); sheetHold=true;
@@ -1731,7 +1731,7 @@ function careConfirm(k){
   fx('warn'); unlockHold('careOnGo',lab,ready);
 }
 function careSheet(){
-  careTick(); var P=S.profile, cur=P.care||[], w=P.careOff, h='<h3>'+L('Health answers','健康回答')+'</h3><p class="lede">'+L('These keep Lightly gentle for you.','这些回答让轻伴对你更温和。')+'</p><div class="group">';
+  careTick(); var P=S.profile, cur=P.care||[], w=P.careOff, h='<h3>'+L('Health answers','健康回答')+'</h3><p class="lede">'+L('These keep Bluemoon gentle for you.','这些回答让轻伴对你更温和。')+'</p><div class="group">';
   ['preg','diab','ed','earlier'].forEach(function(k){ var on=cur.indexOf(k)>=0; if(k==='earlier'&&!on) return;
     h+='<button class="check" role="checkbox" aria-checked="'+on+'" data-act="carerow" data-k="'+k+'"><span class="bx">'+CK_SVG+'</span><span>'+L(CARE_TXT[k][0],CARE_TXT[k][1])+'</span></button>'; });
   h+='</div>';
@@ -1870,7 +1870,7 @@ function plPaint(v){ var r=$('plR'); if(!r) return; plRes=C.searchCities(v,S.lan
     '<div class="group">'+plRes.map(function(c,i){ return '<button class="plan" data-act="placepick" data-i="'+i+'"><span class="pn"><b>'+esc(c.name)+'</b>'+(c.sub?'<small>'+esc(c.sub)+'</small>':'')+'</span>'+CHECK+'</button>'; }).join('')+'</div>'; }
 function obOn(){ return !$('ob').hidden&&ph.classList.contains('onb'); }   /* setup is showing */
 function setPlace(pl){ if(pl.key!=='here') geoTok++; S.place=pl; sunDay=''; save(); cache={}; updateToday(); }
-/* A fix can take several seconds on a phone (the permission prompt, then the radio), so the person always sees that Lightly is working, and is never left waiting:
+/* A fix can take several seconds on a phone (the permission prompt, then the radio), so the person always sees that Bluemoon is working, and is never left waiting:
    after 8 s it says so and offers the city list, and if the fix still arrives later (and no city was picked meanwhile) it is used quietly. */
 var geoTok=0;
 /* the phone's location. First the quick network fix; if the phone has none (common on phones without Google's location service, as in mainland China),
@@ -1886,7 +1886,7 @@ function geo(then,late,quiet){
     setPlace({key:'here',lat:Math.round(p.coords.latitude*100)/100,lon:Math.round(p.coords.longitude*100)/100,zone:tzGuess()}); say(L('Using your location.','已使用你的位置。'));
     if(done){ late&&late(); } else{ done=true; then&&then(true); } };
   var fail=function(e){ clearTimeout(w); if(tok!==geoTok||done) return; done=true;
-      say(e&&e.code===1?L('Location wasn’t allowed, so Lightly is using '+placeName()+'.','没有获得位置权限，先使用'+placeName()+'。'):L('Couldn’t get your location, so Lightly is using '+placeName()+'.','没能获取你的位置，先使用'+placeName()+'。')); then&&then(false,e&&e.code===1?'denied':'none'); };
+      say(e&&e.code===1?L('Location wasn’t allowed, so Bluemoon is using '+placeName()+'.','没有获得位置权限，先使用'+placeName()+'。'):L('Couldn’t get your location, so Bluemoon is using '+placeName()+'.','没能获取你的位置，先使用'+placeName()+'。')); then&&then(false,e&&e.code===1?'denied':'none'); };
   navigator.geolocation.getCurrentPosition(ok,function(e){ if(tok!==geoTok) return; if(e&&e.code===1) return fail(e);
       navigator.geolocation.getCurrentPosition(ok,fail,{enableHighAccuracy:true,timeout:25000,maximumAge:0}); },   /* no network fix: try GPS */
     {timeout:8000,maximumAge:3600000});
@@ -1925,7 +1925,7 @@ var GICON='<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M
 function accountHtml(){
   var zh=S.lang==='zh', au=CL&&CL.getAuth(), h='';
   if(au){
-    h+='<div class="group"><div class="me-card">'+avatarBtn()+'<button type="button" class="me-id" data-act="namesheet" aria-label="'+L('Edit your name','修改名字')+'">'+(dispName(au)?'<b>'+esc(dispName(au))+'</b>':'<b class="noname">'+L('Add your name','添加你的名字')+'</b>')+'<span>'+(sync.busy?L('Backing up…','正在备份…'):sync.err?L('Couldn’t back up. Lightly will try again soon.','备份失败，轻伴稍后会再试。'):sync.at?'<i class="bk">'+L('Backed up just now','刚刚已备份')+'</i>':L('Your fasts are backed up to your account.','你的记录会备份到账号。'))+'</span></button></div></div>';
+    h+='<div class="group"><div class="me-card">'+avatarBtn()+'<button type="button" class="me-id" data-act="namesheet" aria-label="'+L('Edit your name','修改名字')+'">'+(dispName(au)?'<b>'+esc(dispName(au))+'</b>':'<b class="noname">'+L('Add your name','添加你的名字')+'</b>')+'<span>'+(sync.busy?L('Backing up…','正在备份…'):sync.err?L('Couldn’t back up. Bluemoon will try again soon.','备份失败，轻伴稍后会再试。'):sync.at?'<i class="bk">'+L('Backed up just now','刚刚已备份')+'</i>':L('Your fasts are backed up to your account.','你的记录会备份到账号。'))+'</span></button></div></div>';
     return h;
   }
   h+='<div class="group"><div class="me-card">'+avatarBtn()+'<div><b>'+L('Not signed in','未登录')+'</b><span>'+L('Everything works. Fasts stay on this phone.','所有功能都能用，断食记录保存在这台手机上。')+'</span></div></div>'+
@@ -2053,15 +2053,15 @@ function renderMe(){
    '<button class="row" data-act="choice" data-k="tl">'+mi('arc','navy')+'<span>'+L('Timeline','时间线')+'</span><span class="v">'+choiceLabel('tl',S.prefs.tl||'arc')+'</span>'+CHEV+'</button>'+
    sw('sound',L('Sound','声音'),S.prefs.sound,0,mi('sound','navy'))+(canTick()?sw('haptics',L('Vibration','振动'),S.prefs.haptics,0,mi('vib','navy')):'')+sw('d3',L('3D moon and sun','3D 月亮和太阳'),S.prefs.d3&&!!orb,!orb,mi('moon','navy'))+
    sw('notify',L('Reminders','提醒'),S.prefs.notify&&('Notification' in window)&&Notification.permission==='granted',!('Notification' in window),mi('bell','navy'))+'</div>';
-  h+='<div class="gf">'+L('You’ll hear when you reach your goal, as long as Lightly was opened recently.','只要最近打开过轻伴，达成目标时就会提醒你。')+'</div>';
+  h+='<div class="gf">'+L('You’ll hear when you reach your goal, as long as Bluemoon was opened recently.','只要最近打开过轻伴，达成目标时就会提醒你。')+'</div>';
   h+='<div class="gh">'+L('Care','关怀')+'</div><div class="group"><button class="row" data-act="timeoff">'+mi('heart','gold')+'<span class="stack"><span>'+L('Time off','休息一下')+'</span></span>'+(offNow()?'<span class="v">'+(offNow().kind==='travel'?L('Travelling','旅行中'):L('Resting','休养中'))+'</span>':'')+CHEV+'</button>'+
    '<button class="row" data-act="care">'+mi('shield','gold')+'<span>'+L('Health answers','健康回答')+'</span><span class="v">'+(care()?L('Care mode on','关怀模式已开启'):L('None','无'))+'</span>'+CHEV+'</button></div>'+
-   (care()?'<div class="gf">'+L('Care mode keeps Lightly gentle: shorter fasts, no streaks, no long fasts.','关怀模式让轻伴更温和：较短的断食，没有连续天数，没有长时间断食。')+'</div>':'');
+   (care()?'<div class="gf">'+L('Care mode keeps Bluemoon gentle: shorter fasts, no streaks, no long fasts.','关怀模式让轻伴更温和：较短的断食，没有连续天数，没有长时间断食。')+'</div>':'');
   h+='<div class="gh">'+L('Your data','你的数据')+'</div><div class="group">'+(S.body?'<button class="row" data-act="bodyinfo">'+mi('lock','grey')+'<span>'+L('About you','关于你')+'</span><span class="v">'+L('Saved','已保存')+'</span>'+CHEV+'</button>':'')+'<button class="row" data-act="import">'+mi('imp','grey')+'<span>'+L('Import from another app','从其他应用导入')+'</span>'+CHEV+'</button><button class="row" data-act="exportsheet">'+mi('exp','grey')+'<span>'+L('Export my fasts','导出我的记录')+'</span>'+CHEV+'</button><button class="row red" data-act="erase">'+mi('trash','red')+'<span>'+L('Erase everything','清除所有数据')+'</span></button>'+(cloudOn()?'<button class="row red" data-act="delacct">'+mi('userx','red')+'<span>'+L('Delete account','删除账号')+'</span></button>':'')+'</div>';
   if(C.ramadanDay()===0&&!care()&&(isTester()||S.ramadanPreview)) h+='<div class="group">'+(sw('ram',L('Preview Ramadan mode','预览斋月模式'),S.ramadanPreview,0,mi('moon','gold')))+'</div><div class="gf">'+L('Ramadan appears in your plans only during Ramadan. This switch lets you look at it now.','斋月只在当季出现在计划里。这个开关让你现在就能看看。')+'</div>';
   h+='<div class="gh">'+L('About','关于')+'</div><div class="group"><a class="row" href="privacy/?lang='+S.lang+'" target="_blank" rel="noopener">'+mi('lock','grey')+'<span>'+L('Privacy Policy','隐私政策')+'</span>'+CHEV+'</a><a class="row" href="terms/?lang='+S.lang+'" target="_blank" rel="noopener">'+mi('doc','grey')+'<span>'+L('Terms of Use','使用条款')+'</span>'+CHEV+'</a></div>'; /* public pages, also the URLs entered in Google Play */
   if(cloudOn()) h+='<div class="group"><button class="row red so" data-act="signout"><span>'+L('Sign out','退出登录')+'</span></button></div>'; /* signed in only: a plain button at the very end */
-  h+='<p class="gf" data-act="diag" style="text-align:center">'+L('Lightly · web app · v','轻伴 · 网页版 · v')+(window.LIGHTLY_VERSION||'')+(isTester()?L(' · tester',' · 测试'):'')+L(' · saved on this device',' · 保存在本机')+(storageOk?'':'<br>'+L('Storage is blocked, so nothing will be kept after you close the app.','存储被阻止，关闭应用后记录不会保留。'))+'</p>';
+  h+='<p class="gf" data-act="diag" style="text-align:center">'+L('Bluemoon · web app · v','轻伴 · 网页版 · v')+(window.LIGHTLY_VERSION||'')+(isTester()?L(' · tester',' · 测试'):'')+L(' · saved on this device',' · 保存在本机')+(storageOk?'':'<br>'+L('Storage is blocked, so nothing will be kept after you close the app.','存储被阻止，关闭应用后记录不会保留。'))+'</p>';
   $('me').innerHTML=h;
 }
 /* Me rows: a small tile with a drawn icon (gold for fasting, navy for the app, grey for data and about, red for erase) */
@@ -2078,7 +2078,7 @@ function switchTheme(fn){
   requestAnimationFrame(function(){ requestAnimationFrame(function(){ r.classList.remove('theme-now'); }); });
 }
 function applyTheme(){ var r=document.documentElement; if(S.theme==='auto') r.removeAttribute('data-theme'); else r.setAttribute('data-theme',S.theme); }
-function applyLang(){ document.documentElement.lang=S.lang==='zh'?'zh-Hans':'en'; tabLabels(); document.title=S.lang==='zh'?'轻伴':'Lightly'; }
+function applyLang(){ document.documentElement.lang=S.lang==='zh'?'zh-Hans':'en'; tabLabels(); document.title=S.lang==='zh'?'轻伴':'Bluemoon'; }
 
 /* ---------- onboarding ---------- */
 var ob={step:0,fasted:'first',why:[],whyLast:null,safe:[],plan:null,start:'20:00'};   /* "New to fasting" is pre-picked on the plan step; one tap says "I've fasted before" */
@@ -2086,7 +2086,7 @@ function obWhy(k){ return ob.why.indexOf(k)>=0; }
 /* a small ladder of everyday plans: lit where you start, outlined where it opens later */
 function softNote(){ return L('New to fasting? Start at 13:11 or 16:8 and step up after a few fasts.','第一次断食？先从 13:11 或 16:8 开始，几次之后再往上加。'); }
 function obCMax(){ return C.customMax({fastedBefore:ob.fasted==='before',safety:obRisky()}); }   /* setup has no fasts yet: 23 h for people who have fasted before, 16 h for first-timers, 13 h in Care mode */
-function obCh(){ return Math.min(ob.customH||S.customH,obCMax()); }   /* the custom fasting hours chosen in setup, kept until Open Lightly */
+function obCh(){ return Math.min(ob.customH||S.customH,obCMax()); }   /* the custom fasting hours chosen in setup, kept until Open Bluemoon */
 function obRisky(){ return !!(ob.safe.length&&ob.safe.indexOf('none')<0); }
 /* setup (v0.124.0, Tengbo 2026-11-22): welcome, why you fast, your sky (location), plan (with "New to fasting / I've fasted before"), safety, then your starting point only for "Lose weight", then the summary.
    Safety comes last before the summary; a flag then lowers the plan to 13:11. Importing past fasts lives in Me and on the first Days card; the goal reminder is asked at the first Start. */
@@ -2145,7 +2145,7 @@ function obInvLoad(){ if(!FUI||!FUI.joinCode()||!FUI.invite) return;
     var e=document.querySelector('#ob .ob-step.on .ob-inv'); if(e){ e.querySelector('.t').innerHTML=obInvTxt(); e.classList.add('on'); } }); }
 
 /* ---------- setup: bring your past fasts (only after "I've fasted before"; Tengbo picked design B, 2026-11-23) ----------
-   One big number, the hours fasted before Lightly, over a row of bars. Before a file the number is 0 and the bars are empty rails; once the file is read the
+   One big number, the hours fasted before Bluemoon, over a row of bars. Before a file the number is 0 and the bars are empty rails; once the file is read the
    number rolls up and the bars rise left to right. The bars always run from the first fast brought in to the last, cut into 12 equal stretches of time
    (one bar per fast for 12 or fewer), so the row is filled however long or short the history is (Tengbo 2026-11-23: a fixed calendar left half of it empty).
    The first and last bars are labelled with their month. Days keeps a way in for later (v0.126.0). */
@@ -2160,8 +2160,8 @@ function obImpBars(){ var done=S.fasts.filter(function(f){ return f.end; }).sort
 function obImpHtml(){
   var got=!!ob.imp, h, bars=obImpBars(), mx=Math.max.apply(null,bars.map(function(x){ return x.h; }).concat([1]));
   h='<h1>'+(got?L('Your fasts came with you','你的断食都带来了'):L('Used another fasting app?','用过别的断食应用？'))+'</h1>'+
-    '<p class="lede">'+(got?L(new Intl.NumberFormat(loc()).format(ob.imp.n)+(ob.imp.n===1?' fast':' fasts')+', back to '+dateLbl(ob.imp.from,{month:'long',year:'numeric'})+'.',ob.imp.n+' 次断食，最早到 '+dateLbl(ob.imp.from,{month:'long',year:'numeric'})+'。'):L('Bring your past fasts, so Lightly starts where you are.','把以前的断食带过来，轻伴从你现在的位置开始。'))+'</p>';
-  h+='<div class="grow"></div><div class="oi-hrs"><div class="ob-big"><span class="rn" id="oiN">'+(got?numTxt(ob.imp.hrs):'0')+'</span><small>'+L('hours','小时')+'</small></div><p class="oi-of">'+L('fasted before Lightly','在轻伴之前已断食')+'</p>'+
+    '<p class="lede">'+(got?L(new Intl.NumberFormat(loc()).format(ob.imp.n)+(ob.imp.n===1?' fast':' fasts')+', back to '+dateLbl(ob.imp.from,{month:'long',year:'numeric'})+'.',ob.imp.n+' 次断食，最早到 '+dateLbl(ob.imp.from,{month:'long',year:'numeric'})+'。'):L('Bring your past fasts, so Bluemoon starts where you are.','把以前的断食带过来，轻伴从你现在的位置开始。'))+'</p>';
+  h+='<div class="grow"></div><div class="oi-hrs"><div class="ob-big"><span class="rn" id="oiN">'+(got?numTxt(ob.imp.hrs):'0')+'</span><small>'+L('hours','小时')+'</small></div><p class="oi-of">'+L('fasted before Bluemoon','在轻伴之前已断食')+'</p>'+
     '<div class="oi-bars'+(got?' got':'')+'" aria-hidden="true" style="--n:'+bars.length+'">'+bars.map(function(x,i){ return '<i style="--h:'+(got&&x.h?Math.max(.04,x.h/mx):0).toFixed(3)+';--d:'+(i*45)+'ms"></i>'; }).join('')+'</div><div class="oi-ends" aria-hidden="true"><span>'+bars[0].l+'</span><span>'+bars[bars.length-1].l+'</span></div></div><div class="grow"></div>';
   return h; }
 function obImpOn(){ return obOn()&&obFlow()[ob.step]==='import'; }
@@ -2176,7 +2176,7 @@ function obHtml(i){
   var top='<div class="ob-top"><span class="ob-l">'+back+'</span>'+dots+(key==='welcome'?'<button class="ob-lang" data-act="lang" data-v="'+(S.lang==='zh'?'en':'zh')+'" lang="'+(S.lang==='zh'?'en':'zh-Hans')+'">'+(S.lang==='zh'?'English':'中文')+'</button>':'<span></span>')+'</div>', body='', cta='';
   function opt(v,label,sub,on){ return '<button class="plan'+(on?' sel':'')+'" data-act="obopt" data-v="'+v+'"><span class="pn"><b>'+label+'</b>'+(sub?'<small>'+sub+'</small>':'')+'</span>'+CHECK+'</button>'; }
   if(key==='welcome'){
-    body='<div class="grow" style="flex:.3"></div><div class="ob-bslot" data-p="0" role="img" aria-label="'+L('The moon. Drag it to change the phase.','月亮。拖动可以改变月相。')+'"></div><div class="grow"></div><h1 class="ob-wel">'+L('Lightly','轻伴')+'</h1><p class="lede ob-wline" style="text-align:center;margin-top:6px" aria-live="polite">'+obWelLine()+'</p><div class="grow" style="flex:.35"></div>'+obInvHtml();
+    body='<div class="grow" style="flex:.3"></div><div class="ob-bslot" data-p="0" role="img" aria-label="'+L('The moon. Drag it to change the phase.','月亮。拖动可以改变月相。')+'"></div><div class="grow"></div><h1 class="ob-wel">'+L('Bluemoon','轻伴')+'</h1><p class="lede ob-wline" style="text-align:center;margin-top:6px" aria-live="polite">'+obWelLine()+'</p><div class="grow" style="flex:.35"></div>'+obInvHtml();
     cta='<button class="btn" data-act="obnext">'+L('Get started','开始')+'</button>';
   }else if(key==='why'){
     var W=[['ramadan','moon','navy',L('Ramadan','斋月')],['lose','scale','green',L('Lose weight','减重')],['snack','fork','orange',L('Stop eating late at night','戒掉夜宵')],['balance','heart','pink',L('Feel better day to day','每天感觉更好')]];
@@ -2185,11 +2185,11 @@ function obHtml(i){
   }else if(key==='sky'){   /* why we ask for the location (Tengbo 2026-11-22, direction B "the arc"; v0.127.0, Tengbo 2026-11-25: the title and line say plainly why, before the arc): the Today arc, the sun walks from your sunrise to your sunset and turns into the moon. Plays once, then rests */
     var hereOk=S.place.key==='here'&&!C.hereStale(S.place), picked=S.place.key!=='here'&&S.place.key!=='zone', set=hereOk||picked; refreshSun(Date.now());   /* before you share a location or pick a city, no city is named: the time zone's main city may be far from you */
     var W=Math.max(248,Math.min(342,Math.round((document.documentElement.clientWidth||390)-40))), Hh=(document.documentElement.clientHeight||844)<640?100:132, x0=14, x1=W-14, y0=Hh-30, d='M'+x0+' '+y0+' Q'+(W/2)+' 6 '+x1+' '+y0;
-    body='<i class="sa-bg d"></i><i class="sa-bg s"></i>'+obStars()+'<h1>'+L('Lightly moves with your real sky','轻伴跟着你真实的天空走')+'</h1><p class="lede sk-l">'+(obWhy('ramadan')?L('Suhoor ends at your real dawn and iftar starts at your real sunset, to the minute. For that, we need your location.','封斋在你那里真实的黎明结束，开斋在真实的日落开始，精确到分钟。所以我们需要你的位置。'):L('Your timer is a sun by day and a moon after dark, rising and setting with your own sunrise and sunset. For that, we need your location.','计时器白天是太阳，天黑后是月亮，跟着你那里真实的日出日落升起和落下。所以我们需要你的位置。'))+'</p><div class="grow" style="flex:.6"></div>'+
+    body='<i class="sa-bg d"></i><i class="sa-bg s"></i>'+obStars()+'<h1>'+L('Bluemoon moves with your real sky','轻伴跟着你真实的天空走')+'</h1><p class="lede sk-l">'+(obWhy('ramadan')?L('Suhoor ends at your real dawn and iftar starts at your real sunset, to the minute. For that, we need your location.','封斋在你那里真实的黎明结束，开斋在真实的日落开始，精确到分钟。所以我们需要你的位置。'):L('Your timer is a sun by day and a moon after dark, rising and setting with your own sunrise and sunset. For that, we need your location.','计时器白天是太阳，天黑后是月亮，跟着你那里真实的日出日落升起和落下。所以我们需要你的位置。'))+'</p><div class="grow" style="flex:.6"></div>'+
       '<div class="sb-hero" aria-hidden="true" style="width:'+W+'px;height:'+Hh+'px"><svg viewBox="0 0 '+W+' '+Hh+'" width="'+W+'" height="'+Hh+'"><line class="hz" x1="0" x2="'+W+'" y1="'+y0+'" y2="'+y0+'"/><path class="ln" d="'+d+'"/><path class="dn" d="'+d+'" pathLength="1"/><line class="tk" x1="'+x1+'" x2="'+x1+'" y1="'+(y0-14)+'" y2="'+(y0+10)+'"/></svg><i class="sb-m" style="offset-path:path(\''+d+'\')"><b class="sun"></b><b class="moon"></b></i></div>'+
       '<div class="sb-ends"><div><span>'+(hereOk?L('Your sunrise','你的日出'):L('Sunrise','日出'))+'</span><b>'+clockH(sun.rise)+'</b></div><div class="r"><span>'+(hereOk?L('Your sunset','你的日落'):picked?esc(L('Sunset in '+placeName(),placeName()+'日落')):L('Sunset','日落'))+'</span><b>'+clockH(sun.set)+'</b></div></div>'+
       '<div class="grow"></div>'+
-      obSayHtml(hereOk?L('Matched to where you are.','已对上你所在的地方。'):picked?esc(L('Matched to '+placeName()+'.','已对上'+placeName()+'。')):ob.geoBusy?L('Finding your location…','正在定位…'):ob.geoWhy==='denied'?L('Location is off for Lightly. Pick your city instead.','轻伴没有位置权限，请选择你的城市。'):ob.geoWhy?L('Couldn’t find you. Pick your city instead.','没能找到你的位置，请选择你的城市。'):'');
+      obSayHtml(hereOk?L('Matched to where you are.','已对上你所在的地方。'):picked?esc(L('Matched to '+placeName()+'.','已对上'+placeName()+'。')):ob.geoBusy?L('Finding your location…','正在定位…'):ob.geoWhy==='denied'?L('Location is off for Bluemoon. Pick your city instead.','轻伴没有位置权限，请选择你的城市。'):ob.geoWhy?L('Couldn’t find you. Pick your city instead.','没能找到你的位置，请选择你的城市。'):'');
     cta=(set?'<button class="btn" data-act="obnext">'+L('Continue','继续')+'</button>':ob.geoBusy?'<button class="btn" data-act="obnext">'+L('Continue','继续')+'</button>':ob.geoWhy?'<button class="btn" data-act="placefind">'+L('Pick your city','选择你的城市')+'</button>':'<button class="btn" data-act="obgeo">'+L('Use my location','使用我的位置')+'</button>')+
       (set||ob.geoBusy?'':'<button class="btn quiet" data-act="obnext">'+L('Not now','暂时不用')+'</button>')   /* Not now keeps the phone's time zone without naming its city; Me can change it later */+'<p class="sk-p">'+L('Only your city is used, and it stays on this phone.','只用到城市，而且只留在这台手机上。')+'</p>';   /* never without a way on: a slow fix never holds the step */
   }else if(key==='import'){
@@ -2197,7 +2197,7 @@ function obHtml(i){
   }else if(key==='safety'){
     function ck(v,label){ var on=ob.safe.indexOf(v)>=0; return '<button class="check" role="checkbox" aria-checked="'+on+'" data-act="obsafe" data-v="'+v+'"><span class="bx"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span>'+label+'</span></button>'; }
     body='<h1>'+L('Is any of this true for you?','下面有符合你的情况吗？')+'</h1><p class="lede">'+L('Pick all that apply.','可多选。')+'</p><div class="group cards">'+ck('preg',L('Pregnant or breastfeeding','怀孕或哺乳期'))+ck('diab',L('I take medication for diabetes','我在服用糖尿病药物'))+ck('ed',L('I have had an eating disorder','我有过进食障碍'))+ck('none',L('None of these','都不是'))+'</div>'+
-      (ob.safe.length&&ob.safe.indexOf('none')<0?'<p class="gf obnote" style="padding:0 4px;color:var(--label)">'+L('Care mode keeps Lightly gentle: shorter fasts, no streaks, no long fasts. Please talk to your doctor first.','关怀模式让轻伴更温和：较短的断食，没有连续天数，没有长时间断食。请先咨询医生。')+'</p>':'')+'<div class="grow"></div>';
+      (ob.safe.length&&ob.safe.indexOf('none')<0?'<p class="gf obnote" style="padding:0 4px;color:var(--label)">'+L('Care mode keeps Bluemoon gentle: shorter fasts, no streaks, no long fasts. Please talk to your doctor first.','关怀模式让轻伴更温和：较短的断食，没有连续天数，没有长时间断食。请先咨询医生。')+'</p>':'')+'<div class="grow"></div>';
     cta='<button class="btn" data-act="obnext"'+(ob.safe.length?'':' disabled')+'>'+L('Continue','继续')+'</button>';
   }else if(key==='plan'){
     var risky=obRisky(), before=ob.fasted==='before', prof={fastedBefore:before,safety:risky}, stOf=function(id){ return C.planStatus(id,prof,{fasts:[]}); }, sug=risky||!before?'13':'16';
@@ -2225,7 +2225,7 @@ function obHtml(i){
     body='<div class="ob-bslot" data-p="'+(C.planById(pid,obCh()).fast/24).toFixed(4)+'"></div><h1 class="ob-first">'+obFirst(uh)+'</h1>'+
       '<p class="lede ob-firsts">'+esc(C.planLabel(C.planById(pid,obCh())))+' · '+(uh!=null&&uh<=C.placeHour(pi,Date.now())?L('usual start ','通常 ')+clockH(uh)+L(' · ',' 开始 · '):'')+(S.place.key==='here'?L('sunrise and sunset where you are','你所在地的日出日落'):esc(L(placeName()+' sunrise and sunset',placeName()+'的日出日落')))+'</p>'+
       (rk?'<p class="gf ob-firstc">'+L('Care mode is on. You start at '+C.planLabel(C.planById(pid,obCh()))+'.','关怀模式已开启，从 '+C.planLabel(C.planById(pid,obCh()))+' 开始。')+'</p>':'')+'<div class="grow"></div>';
-    cta='<button class="btn" data-act="obdone">'+L('Open Lightly','打开 Lightly')+'</button>';
+    cta='<button class="btn" data-act="obdone">'+L('Open Bluemoon','打开轻伴')+'</button>';
   }
   var nt=key==='welcome'||key==='summary', sky=nt?obStars()+(key==='summary'?'<i class="dawnbg"></i>':''):'';
   return '<div class="ob-step'+(key==='welcome'?' night':'')+(key==='summary'?' fin':'')+(key==='import'?' impst':'')+(key==='sky'?' skyst'+((S.place.key==='here'&&!C.hereStale(S.place))||(S.place.key!=='here'&&S.place.key!=='zone')?' ok':''):'')+'" data-i="'+i+'">'+sky+top+body+'<div class="ob-cta">'+cta+'</div></div>';
@@ -2316,7 +2316,7 @@ function obFinish(){ S.why=ob.why.slice(); S.ramOn=obWhy('ramadan');   /* Ramada
    Welcome: a big moon on a night sky (the real 3D ball when the 3D switch is on) that waxes in, breathes and follows your finger.
    Get started: it shrinks up into the header and stays there as the progress bar, gaining a share with every step.
    You're set: the progress carries on counter-clockwise from the header to full, then it turns into the sun with a soft bloom while the sky goes from night to dawn.
-   Open Lightly: the sun flies into the disc on Today. */
+   Open Bluemoon: the sun flies into the disc on Today. */
 var OL={el:null,inn:null,orb:null,tried:false,loop:false,shown:false,mode:'',p:0,moon:1,boost:0,pulse:0,full:false,drag:false,x0:0,pull:0,tw:null,fin:null,last:0};
 function obStars(){ return '<svg class="ob-stars" viewBox="0 0 100 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><g class="tw" fill="#fff"><circle cx="10" cy="14" r=".5" opacity=".7"/><circle cx="26" cy="38" r=".35" opacity=".5"/><circle cx="84" cy="22" r=".55" opacity=".7"/><circle cx="92" cy="58" r=".35" opacity=".5"/><circle cx="14" cy="96" r=".4" opacity=".5"/><circle cx="70" cy="76" r=".4" opacity=".55"/><circle cx="88" cy="132" r=".5" opacity=".6"/><circle cx="8" cy="150" r=".35" opacity=".5"/><circle cx="40" cy="170" r=".4" opacity=".5"/><circle cx="62" cy="12" r=".35" opacity=".5"/><circle cx="48" cy="186" r=".5" opacity=".6"/><circle cx="76" cy="168" r=".35" opacity=".45"/></g></svg>'; }
 function obLayer(){
@@ -2407,7 +2407,7 @@ function obBloom(){
     dot.animate([{opacity:0,transform:'translate(0,0) scale(.4)'},{opacity:1,offset:.2},{opacity:0,transform:'translate('+(Math.cos(a)*dist).toFixed(0)+'px,'+(Math.sin(a)*dist-r*.2).toFixed(0)+'px) scale(1)'}],{duration:1400+Math.random()*600,delay:40+Math.random()*160,easing:'cubic-bezier(.15,.7,.2,1)',fill:'forwards'}); }
   setTimeout(function(){ box.remove(); },2400);
 }
-/* Open Lightly: the sun flies into the disc on Today, then the layer fades and Today's own disc takes over */
+/* Open Bluemoon: the sun flies into the disc on Today, then the layer fades and Today's own disc takes over */
 function obFly(){
   var el=OL.el, d=$('disc'); if(!el||!OL.shown) return;
   if(reduce||!d||el.hidden){ obLayerOff(); return; }
@@ -2596,9 +2596,9 @@ var A={
   impx:function(){ S.impTip='off'; save(); fx('select'); var e=document.querySelector('#days .imph'); if(e){ e.classList.add('out'); setTimeout(renderDays,reduce?0:220); } },
   zipgo:function(){ var i=$('zipPw'), b=$('zipGo'); if(!impZip||!i||!i.value||(b&&b.disabled)) return; if(b) b.disabled=true; var z=impZip; LightlyImport.fromZip(z,i.value).then(function(res){ if(!sheetOpen||impZip!==z) return; if(res.error==='password') return zipSheet(true); if(res.error==='encrypted') return zipSheet(false); if(res.error) return importSheet(impMsg(res.error)); importPreview(LightlyImport.plan(res,S.fasts,S.cur,S.del,Date.now())); }); },
   exportsheet:exportSheet,
-  export:function(){ saveFile(JSON.stringify(S,null,2),'application/json','lightly-fasts-'+today()+'.json'); },   /* from the erase and delete sheets: stays open */
-  exportcsv:function(){ if(saveFile(LightlyImport.toCsv(S.fasts),'text/csv;charset=utf-8','lightly-fasts-'+today()+'.csv')) setTimeout(closeSheet,250); },
-  exportbk:function(){ if(saveFile(JSON.stringify(S,null,2),'application/json','lightly-fasts-'+today()+'.json')) setTimeout(closeSheet,250); },
+  export:function(){ saveFile(JSON.stringify(S,null,2),'application/json','bluemoon-fasts-'+today()+'.json'); },   /* from the erase and delete sheets: stays open */
+  exportcsv:function(){ if(saveFile(LightlyImport.toCsv(S.fasts),'text/csv;charset=utf-8','bluemoon-fasts-'+today()+'.csv')) setTimeout(closeSheet,250); },
+  exportbk:function(){ if(saveFile(JSON.stringify(S,null,2),'application/json','bluemoon-fasts-'+today()+'.json')) setTimeout(closeSheet,250); },
   /* Erase everything: the one step that can't be undone. A red warning mark and a plain list of what goes, Cancel as the main button, and the erase button
      is locked for 3 seconds (counting down), then must be held for 2 seconds. An export is one tap away. */
   erase:function(){
