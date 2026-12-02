@@ -1,4 +1,4 @@
-/* Lightly Friends: the screens (the Friends tab and its sheets). The rules are in js/friends.js, the database in supabase/friends.sql.
+/* Bluemoon Friends: the screens (the Friends tab and its sheets). The rules are in js/friends.js, the database in supabase/friends.sql.
    Solo fasting stays the main experience: nothing about Friends ever appears on Today, Days or Me, and the tab is hidden for anyone who answered the eating-disorder question. js/app.js hands this file what it needs through init(h) (see the call at the bottom of app.js). */
 (function(root){
 'use strict';
@@ -87,7 +87,7 @@ function init(h){
       /* an invite keeps its own words; otherwise the tab leads with an example group, says what Friends is in one sentence, and the button sits at the bottom */
       x='<div class="fr-empty">'+(iv?hero()+'<h2 class="fr-h">'+L('You’re invited to “','你受邀加入“')+esc(iv.group_name)+L('”','”')+'</h2><p class="fr-p">'+L('Sign in to join. Only Friends needs an account.','登录后即可加入。只有朋友功能需要账号。')+'</p>'
         :demoSky()+'<h2 class="fr-h">'+L('Fast with friends','和朋友一起断食')+'</h2><p class="fr-p">'+L('A private group, by invite only. See who is fasting today and cheer them on.','私密小组，仅限邀请。看看今天谁在断食，互相加油。')+'</p>')+
-        '<div class="fr-cta">'+(iv?'':'<p class="fr-p fr-fine">'+L('Friends is the only part of Lightly that needs an account.','轻伴里只有朋友功能需要账号。')+'</p>')+'<button class="btn" data-act="frsignin">'+L(iv?'Sign in to join':'Sign in',iv?'登录并加入':'登录')+'</button></div></div>';
+        '<div class="fr-cta">'+(iv?'':'<p class="fr-p fr-fine">'+L('Friends is the only part of Bluemoon that needs an account.','轻伴里只有朋友功能需要账号。')+'</p>')+'<button class="btn" data-act="frsignin">'+L(iv?'Sign in to join':'Sign in',iv?'登录并加入':'登录')+'</button></div></div>';
     }else if(view){ x=groupHtml();
     }else if(!st.groups.length){
       x='<div class="fr-empty">'+demoSky()+'<h2 class="fr-h">'+L('Fast together, when you want company','想要人陪时，一起断食')+'</h2>'+(st.at||st.err?'<p class="fr-p">'+L('Start a group and send one link.','建一个小组，发一个链接。')+'</p>':'')+
@@ -394,8 +394,8 @@ function init(h){
     CL.rpc('upsert_profile',{p_name:n,p_avatar:tmp.av}).then(function(){ st.profile={display_name:n,avatar:tmp.av}; save(); var next=tmp.next; tmp.next=null; if(next) next(); else h.closeSheet(); }).catch(function(e){ b.disabled=false; fail(e); }); };
   A.frcreate=function(b){ var n=F.cleanName(($('frGn')||{}).value,F.GROUP_NAME_MAX); if(!F.validName(n,F.GROUP_NAME_MAX)) return h.toast(L('Add a group name first.','先给小组起个名字。')); if(b.disabled) return; b.disabled=true;
     CL.rpc('create_group',{p_name:n}).then(function(r){ var g=r&&r[0]; h.fx('success'); loading=false; refresh().then(function(){ openGroup(g.group_id); }); inviteSheet(g.group_id,n); }).catch(function(e){ b.disabled=false; if(F.errorKey(e)==='no_profile'){ st.profile=null; return nameSheet(newSheet); } fail(e); }); };
-  A.frshare=function(){ var u=tmp.link; if(!u) return; var msg=L('Fast with me on Lightly: ','来轻伴和我一起断食：')+(tmp.name?'“'+tmp.name+'” ':'');
-    if(navigator.share){ navigator.share({title:'Lightly 轻伴',text:msg,url:u}).catch(function(){}); } else A.frcopy(); };
+  A.frshare=function(){ var u=tmp.link; if(!u) return; var msg=L('Fast with me on Bluemoon: ','来轻伴和我一起断食：')+(tmp.name?'“'+tmp.name+'” ':'');
+    if(navigator.share){ navigator.share({title:'Bluemoon 轻伴',text:msg,url:u}).catch(function(){}); } else A.frcopy(); };
   A.frcopy=function(btn){ var u=tmp.link; if(!u) return; copy(u).then(function(){ var b=btn&&btn.isConnected?btn:$('frCopy'); if(b){ b.textContent=L('Copied','已复制'); setTimeout(function(){ if(b.isConnected) b.textContent=L('Copy','复制'); },1600); } h.fx('light'); }).catch(function(){ h.toast(L('Couldn’t copy. Select the code instead.','复制失败，请直接记下邀请码。')); }); };
 
 
@@ -528,7 +528,7 @@ function init(h){
         if(v.readyState>=2&&v.videoWidth){ var k=Math.min(1,480/v.videoWidth), w=Math.round(v.videoWidth*k), hh=Math.round(v.videoHeight*k); cv.width=w; cv.height=hh; cx.drawImage(v,0,0,w,hh);
           var q=read(cx.getImageData(0,0,w,hh).data,w,hh,{inversionAttempts:'dontInvert'}), c=q&&codeFromScan(q.data);
           if(c){ stopStream(v); scanId++; h.fx('success'); return previewFor(c).then(function(row){ if(row) consentSheet(c,row); else{ st.joinCode=''; save(); codeSheet(F.errorText('invalid',lang())); } }); }
-          if(q&&q.data&&!bad){ bad=1; scanNote(L('That isn’t a Lightly invite.','这不是轻伴的邀请。'),true); setTimeout(function(){ bad=0; scanNote(L('Point the camera at the QR code on your friend’s phone. Nothing is recorded or saved.','把相机对准朋友手机上的二维码。不会录像，也不会保存任何内容。'),false); },2200); }
+          if(q&&q.data&&!bad){ bad=1; scanNote(L('That isn’t a Bluemoon invite.','这不是轻伴的邀请。'),true); setTimeout(function(){ bad=0; scanNote(L('Point the camera at the QR code on your friend’s phone. Nothing is recorded or saved.','把相机对准朋友手机上的二维码。不会录像，也不会保存任何内容。'),false); },2200); }
         }
         setTimeout(look,140);
       })();

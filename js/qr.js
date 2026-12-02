@@ -1,4 +1,4 @@
-/* Lightly QR: a small QR code encoder (byte mode, error correction M, versions 1 to 10, so up to 213 bytes) for the Friends invite link.
+/* Bluemoon QR: a small QR code encoder (byte mode, error correction M, versions 1 to 10, so up to 213 bytes) for the Friends invite link.
    No dependencies. LightlyQR.matrix(text) gives rows of true (dark) and false; LightlyQR.svg(text) gives one SVG that scales to any size.
    Tested by tests/qr.test.js, which decodes the result with an independent QR reader. */
 (function(root){

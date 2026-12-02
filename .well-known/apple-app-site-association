@@ -8,11 +8,11 @@
         "components": [
           {
             "/": "/join/*",
-            "comment": "A friend's invite link opens the Lightly app"
+            "comment": "A friend's invite link opens the Bluemoon app"
           },
           {
             "/": "/join",
-            "comment": "A friend's invite link opens the Lightly app"
+            "comment": "A friend's invite link opens the Bluemoon app"
           }
         ]
       }
