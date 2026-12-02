@@ -376,7 +376,7 @@ class _FriendsScreenState extends State<FriendsScreen> with TickerProviderStateM
             if (signedOut && iv == null)
               Padding(
                 padding: const EdgeInsets.fromLTRB(8, 0, 8, 14),
-                child: _Narrow(max: 233, child: Balanced(l('Friends is the only part of Lightly that needs an account.', '轻伴里只有朋友功能需要账号。'), style: TextStyle(fontSize: 13, height: 1.4, color: pal.label2, letterSpacing: -.1))),
+                child: _Narrow(max: 233, child: Balanced(l('Friends is the only part of Bluemoon that needs an account.', '轻伴里只有朋友功能需要账号。'), style: TextStyle(fontSize: 13, height: 1.4, color: pal.label2, letterSpacing: -.1))),
               ),
             if (signedOut)
               Btn(iv != null ? l('Sign in to join', '登录并加入') : l('Sign in', '登录'), key: const ValueKey('frSignIn'), onTap: () => frSignInSheet(context, s))

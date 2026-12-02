@@ -13,12 +13,12 @@ import '../state/store.dart';
 /// (Apple Watch, Samsung, Garmin, Oura, Withings...) already save their data. Research and the free/Plus rule:
 /// https://claude.ai/artifact/AD67YSLodrccQDKK2uJD6N (Tengbo, 30 Nov 2026).
 ///
-/// What Lightly does with it, each part off until the person turns it on in Me (Store.health):
+/// What Bluemoon does with it, each part off until the person turns it on in Me (Store.health):
 ///  * w  — the newest weight from a scale replaces the weight in About you (never in Care mode, never shared with friends);
-///  * ww — a weight typed into Lightly is saved to Health too (never in Care mode);
+///  * ww — a weight typed into Bluemoon is saved to Health too (never in Care mode);
 ///  * s  — the hours asleep during each fast, shown on the fast in Days;
 ///  * h  — the resting heart rate during each fast, shown on the fast in Days.
-/// Lightly never writes a fast: neither Health has a fasting type, and saving one as anything else would be false data.
+/// Bluemoon never writes a fast: neither Health has a fasting type, and saving one as anything else would be false data.
 /// What is read stays on this phone (its own save, outside the backup); only the choices above are backed up.
 class HealthLink extends ChangeNotifier {
   HealthLink._();
@@ -134,7 +134,7 @@ class HealthLink extends ChangeNotifier {
   }
 
   /// The newest weight from a scale replaces About you's weight. Only when About you exists: Health has no age, and the
-  /// weight alone means nothing to Lightly. body['at'] is when setup saved the age (the yearly age bump counts from it),
+  /// weight alone means nothing to Bluemoon. body['at'] is when setup saved the age (the yearly age bump counts from it),
   /// so the weight's own time goes in kgAt; start keeps the first weight for the Plus trend, as the About you wheel does.
   Future<void> _pullWeight(Store s) async {
     final b = s.body;
@@ -152,7 +152,7 @@ class HealthLink extends ChangeNotifier {
     _save();
   }
 
-  /// A weight typed into Lightly (setup, About you) goes to Health once, at the time it was typed (kgAt, else the setup
+  /// A weight typed into Bluemoon (setup, About you) goes to Health once, at the time it was typed (kgAt, else the setup
   /// time). A weight that came from Health is never saved back; one changed by hand after it is (now).
   void _pushWeight(Store s) {
     final b = s.body;
@@ -215,7 +215,7 @@ class HealthLink extends ChangeNotifier {
   }
 }
 
-/// The phone's Health as Lightly uses it. Times are milliseconds since 1970.
+/// The phone's Health as Bluemoon uses it. Times are milliseconds since 1970.
 abstract class HealthSource {
   Future<String> status();
   Future<void> install();

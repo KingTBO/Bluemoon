@@ -258,7 +258,7 @@ class _EmailState extends State<_Email> {
             style: TextStyle(fontSize: 15, height: 1.4, color: pal.label2),
           ),
         ),
-        Note(l('Open the link on this phone. It opens Lightly and signs you in.', '请在这台手机上打开链接，它会打开轻伴并登录。'), size: 13),
+        Note(l('Open the link on this phone. It opens Bluemoon and signs you in.', '请在这台手机上打开链接，它会打开轻伴并登录。'), size: 13),
         errLine,
         Btn(
           left > 0 ? l('Send again in $left s', '可再发送：$left 秒') : l('Send again', '再发一次'),

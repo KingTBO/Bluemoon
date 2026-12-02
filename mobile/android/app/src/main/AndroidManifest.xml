@@ -10,7 +10,7 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS"/>
     <!-- Me, Health Connect (lib/native/health.dart): each is asked only when its switch is turned on. Weight from a scale
-         (and the weight typed into Lightly, saved back), sleep and resting heart rate during fasts. Read on the phone only. -->
+         (and the weight typed into Bluemoon, saved back), sleep and resting heart rate during fasts. Read on the phone only. -->
     <uses-permission android:name="android.permission.health.READ_WEIGHT"/>
     <uses-permission android:name="android.permission.health.WRITE_WEIGHT"/>
     <uses-permission android:name="android.permission.health.READ_SLEEP"/>
@@ -49,7 +49,7 @@
                 <category android:name="android.intent.category.BROWSABLE"/>
                 <data android:scheme="app.lightly.fasting.preview" android:host="auth"/>
             </intent-filter>
-            <!-- The invite page's Open in Lightly button: app.lightly.fasting.preview://join?join=CODE (lib/state/friends.dart, takeLink) -->
+            <!-- The invite page's Open in Bluemoon button: app.lightly.fasting.preview://join?join=CODE (lib/state/friends.dart, takeLink) -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW"/>
                 <category android:name="android.intent.category.DEFAULT"/>
@@ -64,7 +64,7 @@
                 <category android:name="android.intent.category.BROWSABLE"/>
                 <data android:scheme="https" android:host="lightly-fasting-app.tengbo-zhuang.workers.dev" android:pathPrefix="/join"/>
             </intent-filter>
-            <!-- Health Connect's "why does Lightly ask" link opens the app (Me has the Privacy Policy) -->
+            <!-- Health Connect's "why does Bluemoon ask" link opens the app (Me has the Privacy Policy) -->
             <intent-filter>
                 <action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE"/>
             </intent-filter>

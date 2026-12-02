@@ -168,7 +168,7 @@ class _PlaceSheetState extends State<_PlaceSheet> {
         final n = placeName(s.place, zh);
         Toast.show(
           context,
-          fix.why == 'denied' ? (zh ? '没有获得位置权限，先使用$n。' : 'Location wasn’t allowed, so Lightly is using $n.') : (zh ? '没能获取你的位置，先使用$n。' : 'Couldn’t get your location, so Lightly is using $n.'),
+          fix.why == 'denied' ? (zh ? '没有获得位置权限，先使用$n。' : 'Location wasn’t allowed, so Bluemoon is using $n.') : (zh ? '没能获取你的位置，先使用$n。' : 'Couldn’t get your location, so Bluemoon is using $n.'),
         );
       }
     });
@@ -393,7 +393,7 @@ class _TimeOffState extends State<_TimeOff> {
       children: [
         SheetHead(
           l('Time off', '休息一下'),
-          lede: lc('Life comes first. Choose a break and your streak waits for you.', '生活优先。选择休息，连续记录会等着你。', 'Life comes first. Choose a break and Lightly waits for you.', '生活优先。选择休息，轻伴会等着你。'),
+          lede: lc('Life comes first. Choose a break and your streak waits for you.', '生活优先。选择休息，连续记录会等着你。', 'Life comes first. Choose a break and Bluemoon waits for you.', '生活优先。选择休息，轻伴会等着你。'),
         ),
         _OffOpt(
           key: const ValueKey('offTravel'),
@@ -742,7 +742,7 @@ class _CareState extends State<_Care> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SheetHead(l('Health answers', '健康回答'), lede: l('These keep Lightly gentle for you.', '这些回答让轻伴对你更温和。')),
+        SheetHead(l('Health answers', '健康回答'), lede: l('These keep Bluemoon gentle for you.', '这些回答让轻伴对你更温和。')),
         Group(
           children: [
             for (final key in ['preg', 'diab', 'ed', 'earlier'])
@@ -1179,7 +1179,7 @@ class _AboutYouState extends State<_AboutYou> {
       final foot = s.bday != null
           ? l('Your age goes up on your birthday.', '年龄会在你生日那天加一岁。')
           : s.care
-          ? l('Add your birthday and Lightly wishes you a happy birthday on the day.', '填上生日，那天轻伴会祝你生日快乐。')
+          ? l('Add your birthday and Bluemoon wishes you a happy birthday on the day.', '填上生日，那天轻伴会祝你生日快乐。')
           : l('Add your birthday and it becomes a free day each year: your streak waits.', '填上生日，每年那天都是自由日，连续记录会等你。');
 
       return Column(

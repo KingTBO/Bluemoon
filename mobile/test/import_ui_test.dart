@@ -40,7 +40,7 @@ void main() {
     await tapK(t, 'me-import');
     await tapK(t, 'impChoose', 1200);
     expect(find.text('There is nothing new in this file.'), findsOneWidget);
-    expect(find.text('3 already in Lightly'), findsOneWidget);
+    expect(find.text('3 already in Bluemoon'), findsOneWidget);
   });
 
   testWidgets('See in Days goes to Days', (t) async {

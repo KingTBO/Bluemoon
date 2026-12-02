@@ -58,14 +58,14 @@ class _HealthSheet extends StatelessWidget {
             ],
             Group(children: [
               sw('w', l('Weight from your scale', '读取体重秤的体重'), care ? l('Off in Care mode', '关怀模式下关闭') : l('Keeps About you up to date', '让「关于你」保持最新'), off: care),
-              sw('ww', l('Save my weight to $name', '把体重存到「$name」'), care ? l('Off in Care mode', '关怀模式下关闭') : l('The weight you enter in Lightly', '你在轻伴里填写的体重'), off: care),
+              sw('ww', l('Save my weight to $name', '把体重存到「$name」'), care ? l('Off in Care mode', '关怀模式下关闭') : l('The weight you enter in Bluemoon', '你在轻伴里填写的体重'), off: care),
               sw('s', l('Sleep during fasts', '断食期间的睡眠'), l('Hours asleep, on each fast in Days', '显示在「日子」里每次断食上')),
               sw('h', l('Resting heart rate', '静息心率'), l('During each fast, in Days', '每次断食期间，显示在「日子」里')),
             ]),
             Note(
               androidLook
-                  ? l('You can change what Lightly may read at any time in Health Connect. Lightly never saves a fast there.', '你可以随时在 Health Connect 里更改轻伴能读取的内容。轻伴不会在那里保存断食记录。')
-                  : l('The Health app decides what Lightly may read: change it under Sharing, Apps. Lightly never saves a fast there.', '「健康」App 决定轻伴可以读取什么：在「共享」>「App」中更改。轻伴不会在那里保存断食记录。'),
+                  ? l('You can change what Bluemoon may read at any time in Health Connect. Bluemoon never saves a fast there.', '你可以随时在 Health Connect 里更改轻伴能读取的内容。轻伴不会在那里保存断食记录。')
+                  : l('The Health app decides what Bluemoon may read: change it under Sharing, Apps. Bluemoon never saves a fast there.', '「健康」App 决定轻伴可以读取什么：在「共享」>「App」中更改。轻伴不会在那里保存断食记录。'),
               size: 13,
             ),
             Btn(l('Done', '完成'), sec: true, onTap: () => Navigator.of(context).pop()),

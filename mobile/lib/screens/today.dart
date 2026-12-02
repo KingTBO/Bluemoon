@@ -35,7 +35,7 @@ class SkyNow {
 /// Today, built to match the web app's Today screen (js/app.js updateToday) before the creative team's design arrives:
 /// the real sky, the moon and sun, the timer in every state, the arc, the start and finish times, the streak and the button.
 class TodayScreen extends StatefulWidget {
-  /// where Today's moon or sun sits, so setup's sun can fly into it on Open Lightly
+  /// where Today's moon or sun sits, so setup's sun can fly into it on Open Bluemoon
   static final orbSpot = GlobalKey(debugLabel: 'orbSpot');
   final Store store;
   const TodayScreen({super.key, required this.store});

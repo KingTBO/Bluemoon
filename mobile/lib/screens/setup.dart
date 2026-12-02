@@ -28,14 +28,14 @@ part 'setup_steps.dart';
 /// Setup, built like the web app's (js/app.js, "setup" and "the onboarding moon story"):
 /// welcome, why you fast, your sky (location), plan, the health check, your starting point (only for "Lose weight"), You're set.
 /// ONE moon carries the whole setup: big on the welcome (drag it full), small in the header as the progress on the steps
-/// between, big again on You're set, where it fills, turns into the sun by day, and flies into Today's disc on Open Lightly.
+/// between, big again on You're set, where it fills, turns into the sun by day, and flies into Today's disc on Open Bluemoon.
 /// For people who have fasted before, the last question brings their past fasts from another app (Days and Me keep a way in).
 
 const _spr = Cubic(.2, 1, .3, 1); // the web app's --spr
 const _glide = Cubic(.32, .72, 0, 1); // the moon moving between its places
 const _navy = Color(0xFF0E1430);
 
-/// The answers so far (the web app's `ob`). Nothing is kept until Open Lightly.
+/// The answers so far (the web app's `ob`). Nothing is kept until Open Bluemoon.
 String _ymd(DateTime d) => '${d.year}-${'${d.month}'.padLeft(2, '0')}-${'${d.day}'.padLeft(2, '0')}';
 
 class SetupAnswers {
@@ -77,7 +77,7 @@ class SetupAnswers {
 class SetupScreen extends StatefulWidget {
   final Store store;
 
-  /// after Open Lightly, once the sun has landed on Today
+  /// after Open Bluemoon, once the sun has landed on Today
   final VoidCallback onGone;
   const SetupScreen({super.key, required this.store, required this.onGone});
   @override
@@ -472,7 +472,7 @@ class SetupState extends State<SetupScreen> with TickerProviderStateMixin {
     });
   }
 
-  // ---------- Open Lightly ----------
+  // ---------- Open Bluemoon ----------
   void finish() {
     if (leaving) return;
     final risky = ob.risky, ch = ob.ch(s.customH);

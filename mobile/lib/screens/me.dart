@@ -189,7 +189,7 @@ class _MeScreenState extends State<MeScreen> {
                 ),
                 _row(pal, 'care', MeIcon.shield, 'gold', l('Health answers', '健康回答'), value: care ? l('Care mode on', '关怀模式已开启') : l('None', '无'), onTap: () => careSheet(context, s)),
               ], bottom: care ? 8 : 16),
-              if (care) _gf(pal, l('Care mode keeps Lightly gentle: shorter fasts, no streaks, no long fasts.', '关怀模式让轻伴更温和：较短的断食，没有连续天数，没有长时间断食。')),
+              if (care) _gf(pal, l('Care mode keeps Bluemoon gentle: shorter fasts, no streaks, no long fasts.', '关怀模式让轻伴更温和：较短的断食，没有连续天数，没有长时间断食。')),
               _gh(pal, l('Your data', '你的数据')),
               _group(pal, key: const ValueKey('grpData'), [
                 // Location (Tengbo, 2026-12-01): the place the sun and moon follow is about you, not about fasting
@@ -250,7 +250,7 @@ class _MeScreenState extends State<MeScreen> {
       final status = cl.busy
           ? Text(l('Backing up…', '正在备份…'), style: TextStyle(fontSize: 15, height: 1.35, color: pal.label2))
           : cl.err.isNotEmpty
-              ? Text(l('Couldn’t back up. Lightly will try again soon.', '备份失败，轻伴稍后会再试。'), style: TextStyle(fontSize: 15, height: 1.35, color: pal.label2))
+              ? Text(l('Couldn’t back up. Bluemoon will try again soon.', '备份失败，轻伴稍后会再试。'), style: TextStyle(fontSize: 15, height: 1.35, color: pal.label2))
               : cl.at > 0
                   ? Row(
                       key: const ValueKey('meBacked'),

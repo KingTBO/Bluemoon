@@ -88,7 +88,7 @@ String formatCode(String? s) {
 
 /// The web app's own address: an invite link opens it (or this app, once links open the app).
 const frBase = 'https://lightly-fasting-app.tengbo-zhuang.workers.dev/';
-/// Where invite links point: a page that hands the invite on to the web app. A phone with the Lightly app opens the app
+/// Where invite links point: a page that hands the invite on to the web app. A phone with the Bluemoon app opens the app
 /// for it instead (Android App Links and iPhone Universal Links; the site's .well-known/ files say this app may).
 const frJoinBase = '${frBase}join/';
 const frHost = 'lightly-fasting-app.tengbo-zhuang.workers.dev';

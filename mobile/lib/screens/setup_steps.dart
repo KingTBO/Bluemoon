@@ -117,7 +117,7 @@ extension _Steps on SetupState {
           _Slot(slotKey(k), bs),
           SizedBox(height: bs == 236 ? 20 : 14),
           const Spacer(flex: 10),
-          Text(l('Lightly', '轻伴'), textAlign: TextAlign.center, style: TextStyle(fontSize: 34, fontWeight: FontWeight.w700, height: 1.15, letterSpacing: zh ? 0 : -.7, color: ink.label)),
+          Text(l('Bluemoon', '轻伴'), textAlign: TextAlign.center, style: TextStyle(fontSize: 34, fontWeight: FontWeight.w700, height: 1.15, letterSpacing: zh ? 0 : -.7, color: ink.label)),
           Padding(
             padding: const EdgeInsets.only(top: 6),
             child: _Swap(
@@ -217,7 +217,7 @@ extension _Steps on SetupState {
           ),
           if (ob.risky)
             _Note(
-              l('Care mode keeps Lightly gentle: shorter fasts, no streaks, no long fasts. Please talk to your doctor first.', '关怀模式让轻伴更温和：较短的断食，没有连续天数，没有长时间断食。请先咨询医生。'),
+              l('Care mode keeps Bluemoon gentle: shorter fasts, no streaks, no long fasts. Please talk to your doctor first.', '关怀模式让轻伴更温和：较短的断食，没有连续天数，没有长时间断食。请先咨询医生。'),
               ink: ink,
             ),
         ];
@@ -293,7 +293,7 @@ extension _Steps on SetupState {
       lede(
         got
             ? (zh ? '${d.n} 次断食，最早到 ${monthYear(d.from, true)}。' : '${d.n >= 100 ? numTxt(d.n.toDouble()) : '${d.n}'} ${d.n == 1 ? 'fast' : 'fasts'}, back to ${monthYear(d.from, false)}.')
-            : l('Bring your past fasts, so Lightly starts where you are.', '把以前的断食带过来，轻伴从你现在的位置开始。'),
+            : l('Bring your past fasts, so Bluemoon starts where you are.', '把以前的断食带过来，轻伴从你现在的位置开始。'),
       ),
       const Spacer(),
       Column(key: const ValueKey('obImpHrs'), children: [
@@ -308,7 +308,7 @@ extension _Steps on SetupState {
         ),
         Padding(
           padding: const EdgeInsets.only(bottom: 24),
-          child: Text(l('fasted before Lightly', '在轻伴之前已断食'), style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500, color: ink.label2)),
+          child: Text(l('fasted before Bluemoon', '在轻伴之前已断食'), style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500, color: ink.label2)),
         ),
         ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 340),
@@ -678,7 +678,7 @@ extension _Steps on SetupState {
             : ob.geoBusy
                 ? l('Finding your location…', '正在定位…')
                 : ob.geoWhy == 'denied'
-                    ? l('Location is off for Lightly. Pick your city instead.', '轻伴没有位置权限，请选择你的城市。')
+                    ? l('Location is off for Bluemoon. Pick your city instead.', '轻伴没有位置权限，请选择你的城市。')
                     : ob.geoWhy.isNotEmpty
                         ? l('Couldn’t find you. Pick your city instead.', '没能找到你的位置，请选择你的城市。')
                         : '');
@@ -694,7 +694,7 @@ extension _Steps on SetupState {
         final body = <Widget>[
           Padding(
             padding: const EdgeInsets.only(top: 18, bottom: 8),
-            child: Text(l('Lightly moves with your real sky', '轻伴跟着你真实的天空走'),
+            child: Text(l('Bluemoon moves with your real sky', '轻伴跟着你真实的天空走'),
                 style: TextStyle(fontSize: 30, fontWeight: FontWeight.w700, height: 1.15, letterSpacing: zh ? 0 : -.6, color: ink.label)),
           ),
           Padding(
@@ -835,7 +835,7 @@ extension _Steps on SetupState {
         ]),
       ),
     ]);
-    return _frame(i, k, ink, bg, body, [_Btn(l('Open Lightly', '打开 Lightly'), ink: btnInk, onTap: finish, key: const ValueKey('obDone'))], true, id, mq, zh);
+    return _frame(i, k, ink, bg, body, [_Btn(l('Open Bluemoon', '打开轻伴'), ink: btnInk, onTap: finish, key: const ValueKey('obDone'))], true, id, mq, zh);
   }
 }
 

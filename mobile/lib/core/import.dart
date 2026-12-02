@@ -82,7 +82,7 @@ ImpResult? fromZero(dynamic j) {
 dynamic _or(dynamic a, dynamic b) => (a == null || a == false || a == 0 || a == '') ? b : a;
 String _jsStr(dynamic x) => x == null ? 'undefined' : (x is double && x == x.roundToDouble() ? '${x.toInt()}' : '$x');
 
-/// Lightly's own backup file, so the fasts can come back on another phone.
+/// The app's own backup file (made by Lightly, now Bluemoon; the source stays 'Lightly' to match the web app), so the fasts can come back on another phone.
 ImpResult? fromLightly(dynamic j) {
   if (j is! Map || j['fasts'] is! List || (j['fasts'] as List).isEmpty) return null;
   final l = j['fasts'] as List;

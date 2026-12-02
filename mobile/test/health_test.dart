@@ -90,7 +90,7 @@ void main() {
       expect(asleepMinutes([(1200 * mn, 1210 * mn)], [(1200 * mn, 1600 * mn)], s, e), 10);
       expect(asleepMinutes([(2100 * mn, 2200 * mn)], [], s, e), 0);
     });
-    test('newer weight: the newest sane one, only when newer than what Lightly has', () {
+    test('newer weight: the newest sane one, only when newer than what Bluemoon has', () {
       expect(newerWeight([(80, 10), (79, 30), (400, 50), (78, 20)], 5), (79.0, 30));
       expect(newerWeight([(80, 10)], 10), isNull);
       expect(newerWeight([(80, 10)], null), (80.0, 10));

@@ -322,7 +322,7 @@ class Friends extends ChangeNotifier {
   /// A friend's invite link (`https://<the web app>/join/?join=CODE`, or the older `/?join=CODE`) opened the app: keep the
   /// code (it waits through setup and a sign-in, like the web app's st.joinCode), then Friends opens with the group.
   /// An invite: the web link (`https://<the web app>/join/?join=CODE`, opened by the phone's own camera or a message), or
-  /// the invite page's Open in Lightly button (`<app id>://join?join=CODE`), for browsers that don't hand links to apps.
+  /// the invite page's Open in Bluemoon button (`<app id>://join?join=CODE`), for browsers that don't hand links to apps.
   void takeLink(Uri u) {
     if (u.host != frHost && !(u.scheme == Brand.appId && u.host == 'join')) return;
     final c = codeFromText(u.toString());
