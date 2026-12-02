@@ -13,6 +13,7 @@ import 'package:fasting_app/core/friends.dart';
 import 'package:fasting_app/main.dart';
 import 'package:fasting_app/screens/friends_sheets.dart';
 import 'package:fasting_app/state/store.dart';
+import 'package:fasting_app/ui/crown.dart';
 import 'package:fasting_app/ui/orb.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
@@ -38,7 +39,10 @@ class FakeFriends {
   bool profile;
   List<Map<String, dynamic>> groups;
   int size; // people in g1
-  FakeFriends({this.profile = true, List<Map<String, dynamic>>? groups, this.size = 6}) : groups = groups ?? [];
+
+  /// What a newer database adds to today's rows, by person (still_fasting, goal_reached, another status).
+  final Map<String, Map<String, dynamic>> more;
+  FakeFriends({this.profile = true, List<Map<String, dynamic>>? groups, this.size = 6, this.more = const {}}) : groups = groups ?? [];
 
   static Map<String, dynamic> g(String id, String name, int n, [String role = 'owner']) => {'group_id': id, 'name': name, 'role': role, 'member_count': n, 'fasting': 2, 'reached': 1, 'resting': 1};
 
@@ -56,6 +60,7 @@ class FakeFriends {
           'goal_hours': _people[i][5] ?? 16,
           'cheered_by_me': false,
           'cheers_received': i == 0 ? 2 : 0,
+          if (back == 0) ...?more[_people[i][0]],
         },
     ];
   }
@@ -240,6 +245,50 @@ void main() {
     expect(find.text('Today · Fasting · 14h'), findsOneWidget);
     expect(k('frReport'), findsOneWidget);
     expect(k('frRemove'), findsOneWidget, reason: 'the owner can remove someone');
+    Navigator.of(t.element(k('frWeek'))).pop();
+    await step(t, 800);
+    await settle(t);
+  });
+
+  // Tengbo, 2 Dec 2026: a friend past the goal who goes on looked exactly like one who ended hours ago, and whoever
+  // reached their own goal should wear a crown ("A · Crown on top").
+  testWidgets('past the goal: still fasting or finished, and a crown for everyone who reached their goal', (t) async {
+    final fake = FakeFriends(groups: [FakeFriends.g('g1', 'Morning crew', 6)], more: {
+      'u1': {'still_fasting': true, 'goal_reached': false},
+      'u2': {'still_fasting': true, 'goal_reached': true}, // Maya: past her 18 h and going on
+      'u3': {'still_fasting': true, 'goal_reached': true}, // Arjun: reached earlier today, the next fast has begun
+      'u4': {'still_fasting': false, 'goal_reached': false},
+      'u5': {'still_fasting': false, 'goal_reached': false},
+      'u6': {'status': 'reached', 'progress': 1.0, 'still_fasting': false, 'goal_reached': true}, // Mei: reached and ended
+    });
+    await openFriends(t, fake: fake);
+    await tapK(t, 'frTipX', 600);
+    expect(find.text('Still fasting · 18h'), findsOneWidget);
+    expect(find.text('Finished · 16h'), findsOneWidget);
+    expect(find.text('Fasting · 14h'), findsOneWidget);
+    expect(find.textContaining('Reached goal'), findsNothing, reason: 'the rows say which of the two it is');
+    expect(find.text('Today · 2 fasting · 2 reached goal · 1 resting'), findsOneWidget);
+    expect(find.text('6 people · 3 fasting now'), findsOneWidget, reason: 'Mei has ended, so she is not fasting now');
+    Finder crownOn(String key) => find.descendant(of: k(key), matching: find.byType(Crown));
+    for (final u in ['u2', 'u3', 'u6']) {
+      expect(crownOn('frRow-$u'), findsOneWidget, reason: '$u in the list');
+      expect(crownOn('frStar-$u'), findsOneWidget, reason: '$u in the sky');
+    }
+    for (final u in ['u1', 'u4', 'u5']) {
+      expect(crownOn('frRow-$u'), findsNothing);
+      expect(crownOn('frStar-$u'), findsNothing);
+    }
+    // a screen reader cannot see the crown, so the row says it
+    expect(find.bySemanticsLabel('Maya, Reached goal, Still fasting · 18h'), findsOneWidget);
+    expect(find.bySemanticsLabel('Mei, Reached goal, Finished · 16h'), findsOneWidget);
+    // the crown sits on the picture's top left and stays inside its row
+    final row = t.getRect(k('frRow-u2')), crown = t.getRect(crownOn('frRow-u2'));
+    expect(crown.top, greaterThanOrEqualTo(row.top));
+    expect(crown.left, greaterThanOrEqualTo(row.left));
+    // their week sheet wears it too, and still offers Cheer
+    await tapK(t, 'frRow-u6', 900);
+    expect(find.text('Today · Finished · 16h'), findsOneWidget);
+    expect(find.descendant(of: find.byType(Crowned), matching: find.byType(Crown)), findsWidgets);
     Navigator.of(t.element(k('frWeek'))).pop();
     await step(t, 800);
     await settle(t);

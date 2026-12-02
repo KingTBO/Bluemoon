@@ -23,6 +23,29 @@ void main() {
     }
   });
 
+  // 0.131.0: the board says whether a fast past its goal still runs, and whether the goal was reached that day
+  test('past the goal: still fasting, finished, the crown, and who is fasting now', () {
+    Map r(String s, {bool? still, bool? goal, num h = 16}) => {'status': s, 'goal_hours': h, 'still_fasting': ?still, 'goal_reached': ?goal};
+    expect(frRowText(r('reached', still: true, h: 18), false), 'Still fasting · 18h');
+    expect(frRowText(r('reached', still: true, h: 18), true), '仍在断食 · 18小时');
+    expect(frRowText(r('reached', still: false), false), 'Finished · 16h');
+    expect(frRowText(r('reached', still: false), true), '已完成 · 16小时');
+    expect(frRowText(r('reached'), false), 'Reached goal · 16h', reason: 'an older database does not say, so the old words stay');
+    expect(frRowText(r('fasting', still: true), false), 'Fasting · 16h');
+    expect(frRowText(r('fasted', still: false), false), 'Fasted · 16h');
+    expect(frCrown(r('reached')), isTrue);
+    expect(frCrown(r('fasting', goal: true)), isTrue, reason: 'the next fast began, the reached goal still counts for the day');
+    expect(frCrown(r('fasting', goal: false)), isFalse);
+    expect(frCrown(r('fasted', goal: false)), isFalse);
+    expect(frCrown(null), isFalse);
+    expect(frSaid(r('reached', still: true, h: 18), false), 'Reached goal, Still fasting · 18h');
+    expect(frSaid(r('reached', still: false), true), '达成目标，已完成 · 16小时');
+    expect(frSaid(r('reached'), false), 'Reached goal · 16h');
+    expect(frSaid(r('fasting', goal: true), false), 'Reached goal, Fasting · 16h');
+    expect(frSaid(r('fasting'), false), 'Fasting · 16h');
+    expect(frFastingNow([r('fasting'), r('reached', still: true), r('reached', still: false), r('reached'), r('fasted'), r('resting')]), 3);
+  });
+
   test('the summary line counts, never ranks', () {
     final rows = [for (final c in (fx['text'] as List).take(8)) c['row'] as Map];
     for (final c in fx['summaries'] as List) {

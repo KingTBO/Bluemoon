@@ -169,6 +169,14 @@ language sql immutable set search_path = '' as $$
   select upper(regexp_replace(coalesce(p_code, ''), '[\s-]', '', 'g'));
 $$;
 
+-- Is this person's fast running right now? A stale 'fasting' does not count: the phone has not reported for goal + 6 hours.
+create or replace function friends_private.fasting_now(s public.my_status) returns boolean
+language plpgsql stable set search_path = '' as $$
+begin
+  return coalesce(s.state = 'fasting' and s.started_at is not null and s.goal_hours > 0
+    and now() - s.updated_at <= (s.goal_hours + 6) * interval '1 hour', false);
+end $$;
+
 -- What one person shows to the group on one day. This is the whole privacy rule in one place:
 --   sharing off          -> resting (nothing else)
 --   today, resting       -> resting
@@ -183,8 +191,7 @@ begin
   if not coalesce(p_sharing, false) then o_status := 'resting'; return; end if;
   if p_day = p_today then
     if s.state = 'resting' then o_status := 'resting'; return; end if;
-    if s.state = 'fasting' and s.started_at is not null and s.goal_hours > 0
-       and now() - s.updated_at <= (s.goal_hours + 6) * interval '1 hour' then
+    if friends_private.fasting_now(s) then
       o_progress := greatest(0, least(1, extract(epoch from (now() - s.started_at)) / 3600 / s.goal_hours))::real;
       o_goal := case when s.sacred then null else s.goal_hours end;
       if o_progress >= 1 - 1.0 / (60 * s.goal_hours) then o_progress := 1; o_status := 'reached'; else o_status := 'fasting'; end if;
@@ -417,9 +424,21 @@ end $$;
 
 -- The only way members see each other. YOU first, then in the order people joined. Never ordered by progress.
 -- No timestamp is returned; progress is worked out here from the server clock.
+-- Two yes/no answers came with 0.131.0 (Tengbo, 2 Dec 2026: friends could not tell "past the goal and still going" from
+-- "reached it and ended hours ago", and wanted a crown for a reached goal):
+--   still_fasting  their fast is running right now (today only). With status 'reached' it means past the goal and going on;
+--                  how far past is never returned, so nobody is pushed past their own plan.
+--   goal_reached   they reached their own goal on that day, also after they ended, and also once the next fast has begun.
+-- Both are false for anyone with sharing off. A function's result columns cannot change in place, so the old one goes first.
+do $$ begin
+  if exists (select 1 from pg_proc p where p.oid = to_regprocedure('public.group_board(uuid,date,date)')
+             and pg_get_function_result(p.oid) !~ 'still_fasting') then
+    drop function public.group_board(uuid, date, date);
+  end if;
+end $$;
 create or replace function public.group_board(p_gid uuid, p_today date, p_day date)
 returns table(user_id uuid, display_name text, avatar text, is_me boolean, status text, progress real,
-              goal_hours numeric, cheered_by_me boolean, cheers_received int)
+              goal_hours numeric, cheered_by_me boolean, cheers_received int, still_fasting boolean, goal_reached boolean)
 language plpgsql stable security definer set search_path = '' as $$
 declare me uuid := friends_private.me();
 begin
@@ -428,7 +447,9 @@ begin
   return query
   select m.user_id, p.display_name, p.avatar, m.user_id = me, st.o_status, st.o_progress, st.o_goal,
     exists (select 1 from public.cheers c where c.group_id = p_gid and c.from_user = me and c.to_user = m.user_id and c.day = p_day),
-    case when m.user_id = me then (select count(*)::int from public.cheers c where c.group_id = p_gid and c.to_user = me and c.day = p_day) else 0 end
+    case when m.user_id = me then (select count(*)::int from public.cheers c where c.group_id = p_gid and c.to_user = me and c.day = p_day) else 0 end,
+    coalesce(m.sharing, false) and p_day = p_today and st.o_status in ('fasting', 'reached') and friends_private.fasting_now(s),
+    coalesce(m.sharing, false) and (st.o_status = 'reached' or coalesce(x.outcome = 'fast' and x.progress >= 0.999, false))
   from public.group_members m
   join public.profiles p on p.user_id = m.user_id
   left join public.my_status s on s.user_id = m.user_id

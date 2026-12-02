@@ -10,6 +10,7 @@ import 'package:flutter/scheduler.dart';
 import '../core/friends.dart';
 import '../native/haptics.dart';
 import '../ui/avatars.dart';
+import '../ui/crown.dart';
 import '../ui/l10n.dart';
 import '../ui/theme.dart';
 
@@ -40,7 +41,10 @@ class SkyStar {
   final String? avatar;
   final FrDisc disc;
   final List<int> at;
-  const SkyStar({required this.uid, required this.name, this.avatar, required this.disc, required this.at});
+
+  /// They reached their own goal that day and wear the crown.
+  final bool crown;
+  const SkyStar({required this.uid, required this.name, this.avatar, required this.disc, required this.at, this.crown = false});
 }
 
 class FrSky extends StatefulWidget {
@@ -394,6 +398,8 @@ class _StarState extends State<_Star> {
           Positioned(left: -4, top: -4, child: CustomPaint(size: const Size.square(60), painter: _Flare(ink.flare))),
         Positioned(left: 4, top: 4, child: CustomPaint(size: const Size.square(44), painter: RingPainter(d, widget.on, ink, Palette.of(context).tint))),
         Positioned(left: 11, top: 11, child: Opacity(opacity: dim ? .7 : 1, child: SkyAvatar(s.avatar, uid: s.uid, size: 30))),
+        // worn on the ring's top left, tilted like the one in the list
+        if (s.crown) Positioned(left: 2, top: -3.5, child: Transform.rotate(angle: -20 * math.pi / 180, child: const Crown(width: 22))),
         Positioned(
           left: -16,
           right: -16,

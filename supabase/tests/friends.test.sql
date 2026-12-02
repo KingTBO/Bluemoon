@@ -200,12 +200,16 @@ select public.set_sharing((select gid from t_g), false);
 do $$ declare g uuid := (select gid from t_g); r record; begin
   select * into r from public.group_board(g, current_date, current_date) where is_me;
   assert r.status = 'fasting' and r.goal_hours = 16 and abs(r.progress - 0.5) < 0.01, 'A is half way on a 16 h plan';
+  assert r.still_fasting and not r.goal_reached, 'A: the fast is running, the goal is not reached';
   select * into r from public.group_board(g, current_date, current_date) where display_name = 'Ben';
   assert r.status = 'reached' and r.progress = 1, 'B is past the goal: reached, the disc stops at full (no overtime)';
+  assert r.still_fasting and r.goal_reached, 'B: past the goal and still going';
   select * into r from public.group_board(g, current_date, current_date) where display_name = 'Cai';
   assert r.status = 'resting' and r.progress is null and r.goal_hours is null, 'sharing off: resting and nothing else';
+  assert not r.still_fasting and not r.goal_reached, 'sharing off: neither answer is given away';
   select * into r from public.group_board(g, current_date, current_date) where display_name = 'Dee';
   assert r.status = 'none' and r.progress is null, 'nothing published: not fasting';
+  assert not r.still_fasting and not r.goal_reached, 'nothing published: both are no';
   -- you first, then in the order people joined; never by progress
   assert (select array_agg(display_name order by ord) from (select display_name, row_number() over () as ord from public.group_board(g, current_date, current_date)) q) = array['Ana','Ben','Cai','Dee'], 'order: me, then join order';
   -- the roster shows my own sharing switch and nobody else's
@@ -251,6 +255,7 @@ select public.publish_me('idle', null, null, jsonb_build_array(
 do $$ declare g uuid := (select gid from t_g); r record; begin
   select * into r from public.group_board(g, current_date, current_date - 1) where display_name = 'Dee';
   assert r.status = 'reached' and r.progress = 1 and r.goal_hours = 16, 'yesterday: reached goal';
+  assert r.goal_reached and not r.still_fasting, 'yesterday: the goal was reached, and a past day is never still running';
   select * into r from public.group_board(g, current_date, current_date - 2) where display_name = 'Dee';
   assert r.status = 'fasted' and abs(r.progress - 0.62) < 0.001 and r.goal_hours = 18, 'two days ago: fasted, 62% of an 18 h plan';
   select * into r from public.group_board(g, current_date, current_date - 3) where display_name = 'Dee';
@@ -269,7 +274,26 @@ do $$ begin assert (select status from public.group_board((select gid from t_g),
 :as_d
 select public.publish_me('idle', null, null, jsonb_build_array(jsonb_build_object('day', current_date, 'outcome', 'fast', 'progress', 0.5, 'goal_hours', 16)));
 :as_a
-do $$ begin assert (select status from public.group_board((select gid from t_g), current_date, current_date) where display_name = 'Dee') = 'fasted', 'ended early today: fasted'; end $$;
+do $$ declare r record; begin
+  select * into r from public.group_board((select gid from t_g), current_date, current_date) where display_name = 'Dee';
+  assert r.status = 'fasted' and not r.still_fasting and not r.goal_reached, 'ended early today: fasted, not running, no goal';
+end $$;
+-- reached the goal and ended today: reached, but no longer running (the app says "Finished")
+:as_d
+select public.publish_me('idle', null, null, jsonb_build_array(jsonb_build_object('day', current_date, 'outcome', 'fast', 'progress', 1, 'goal_hours', 16)));
+:as_a
+do $$ declare r record; begin
+  select * into r from public.group_board((select gid from t_g), current_date, current_date) where display_name = 'Dee';
+  assert r.status = 'reached' and not r.still_fasting and r.goal_reached, 'reached and ended today: ' || r::text;
+end $$;
+-- the next fast began later the same day: fasting again, and the reached goal still counts for today
+:as_d
+select public.publish_me('fasting', now() - interval '1 hour', 16, jsonb_build_array(jsonb_build_object('day', current_date, 'outcome', 'fast', 'progress', 1, 'goal_hours', 16)));
+:as_a
+do $$ declare r record; begin
+  select * into r from public.group_board((select gid from t_g), current_date, current_date) where display_name = 'Dee';
+  assert r.status = 'fasting' and r.progress < 0.1 and r.still_fasting and r.goal_reached, 'a new fast after a reached goal: ' || r::text;
+end $$;
 
 -- a sacred fast shows its progress but never its length
 :as_d

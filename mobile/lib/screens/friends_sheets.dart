@@ -15,6 +15,7 @@ import '../native/haptics.dart';
 import '../state/friends.dart';
 import '../state/store.dart';
 import '../ui/avatars.dart';
+import '../ui/crown.dart';
 import '../ui/l10n.dart';
 import '../ui/sheet.dart';
 import '../ui/theme.dart';
@@ -878,7 +879,7 @@ class _Who extends StatelessWidget {
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
         child: Row(children: [
-          SkyAvatar(x['avatar'] as String?, uid: uid, size: 44),
+          Crowned(on: frCrown(x), size: 44, child: SkyAvatar(x['avatar'] as String?, uid: uid, size: 44)),
           const SizedBox(width: 12),
           Expanded(child: Text('${frDayLong(w, w.day, zh)} · ${frRowText(x, zh)}', key: const ValueKey('frWhoLine'), style: TextStyle(fontSize: 15, height: 1.3, color: pal.label2))),
           const SizedBox(width: 12),

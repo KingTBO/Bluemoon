@@ -25,6 +25,8 @@ List<String> weekDays(String today) => [for (var i = 6; i >= 0; i--) addDays(tod
 const _words = {
   'fasting': ['Fasting', '断食中'],
   'reached': ['Reached goal', '达成目标'],
+  'still': ['Still fasting', '仍在断食'],
+  'finished': ['Finished', '已完成'],
   'fasted': ['Fasted', '已断食'],
   'resting': ['Resting', '休息中'],
   'none': ['Not fasting', '没有断食'],
@@ -39,12 +41,29 @@ String _hoursText(num h) {
 String frPlanLabel(num? goalHours, bool zh) => goalHours == null || !(goalHours > 0) ? '' : '${_hoursText(goalHours)}${zh ? '小时' : 'h'}';
 
 /// The row's second line: "Fasting · 16h"; a status that carries no plan is just the word.
+/// Past the goal the board says whether the fast still runs (0.131.0; Tengbo, 2 Dec 2026: a friend who goes on looked
+/// exactly like one who ended hours ago): "Still fasting · 18h" while it runs, "Finished · 16h" once they held to end.
+/// How far past the goal is never shown. An answer without that field (an older database) keeps "Reached goal".
 String frRowText(Map row, bool zh) {
-  final s = row['status'], w = frWord(s as String?, zh);
+  final s = row['status'], still = s == 'reached' ? row['still_fasting'] : null;
+  final w = frWord(still == true ? 'still' : still == false ? 'finished' : s as String?, zh);
   final shows = s == 'fasting' || s == 'reached' || s == 'fasted';
   final p = shows ? frPlanLabel(row['goal_hours'] as num?, zh) : '';
   return p.isNotEmpty ? '$w · $p' : w;
 }
+
+/// The crown: this person reached their own goal on that day. It stays after they end the fast, and after the next one
+/// begins the same day (the board's goal_reached); an older database only knows the status.
+bool frCrown(Map? row) => row != null && (row['goal_reached'] == true || row['status'] == 'reached');
+
+/// The row for a screen reader, which cannot see the crown: "Reached goal, Still fasting · 18h".
+String frSaid(Map row, bool zh) {
+  final t = frRowText(row, zh), r = frWord('reached', zh);
+  return frCrown(row) && !t.startsWith(r) ? '$r${zh ? '，' : ', '}$t' : t;
+}
+
+/// How many fasts are running now: everyone before their goal, and those past it who have not ended.
+int frFastingNow(List<Map> rows) => rows.where((r) => r['status'] == 'fasting' || (r['status'] == 'reached' && r['still_fasting'] != false)).length;
 
 /// How many are fasting, reached, fasted, resting, none. Counts only, never a percentage or a ranking.
 Map<String, int> frCounts(List<Map> rows) {

@@ -16,6 +16,7 @@ import '../native/haptics.dart';
 import '../state/friends.dart';
 import '../state/store.dart';
 import '../ui/avatars.dart';
+import '../ui/crown.dart';
 import '../ui/icons.dart';
 import '../ui/l10n.dart';
 import '../ui/sheet.dart';
@@ -41,7 +42,7 @@ String personCount(int n, bool zh) => zh ? '$n 人' : '$n ${n == 1 ? 'person' : 
 const _kc6 = [[70, 82], [160, 124], [252, 78], [318, 142], [268, 196], [190, 200]];
 const _kc10 = [[48, 76], [118, 116], [188, 76], [258, 116], [318, 76], [314, 176], [244, 212], [174, 176], [104, 212], [40, 176]];
 
-SkyStar _star(FrRow x, List<int> at) => SkyStar(uid: x['user_id'] as String? ?? '', name: x['display_name'] as String? ?? '', avatar: x['avatar'] as String?, disc: frDisc(x), at: at);
+SkyStar _star(FrRow x, List<int> at) => SkyStar(uid: x['user_id'] as String? ?? '', name: x['display_name'] as String? ?? '', avatar: x['avatar'] as String?, disc: frDisc(x), at: at, crown: frCrown(x));
 
 class FriendsScreen extends StatefulWidget {
   final Store store;
@@ -707,7 +708,7 @@ class _GroupPageState extends State<_GroupPage> with TickerProviderStateMixin {
     final pal = Palette.of(context), zh = Lang.of(context), w = v.wk, b = w.b[w.day];
     String l(String en, String z) => zh ? z : en;
     final created = b != null && b.length == 1, n = b?.length ?? v.n;
-    final c = b == null ? null : frCounts(b), fasting = c == null ? 0 : c['fasting']! + c['reached']!;
+    final fasting = b == null ? 0 : frFastingNow(b);
     final one = f.groups.length < 2;
     var tip = false;
     if (widget.frozen == null && one && b != null && (f.tipOn || (f.tip == 0 && ModalRoute.of(context)?.isCurrent != false))) {
@@ -1166,7 +1167,7 @@ class _PersonRow extends StatelessWidget {
         Expanded(
           child: Semantics(
             button: true,
-            label: '${x['display_name']}, ${frRowText(x, zh)}',
+            label: '${x['display_name']}, ${frSaid(x, zh)}',
             excludeSemantics: true,
             child: GestureDetector(
               key: ValueKey('frRow-$uid'),
@@ -1176,7 +1177,7 @@ class _PersonRow extends StatelessWidget {
                 constraints: const BoxConstraints(minHeight: 68),
                 padding: const EdgeInsets.fromLTRB(16, 10, 0, 10),
                 child: Row(children: [
-                  SkyAvatar(x['avatar'] as String?, uid: uid, size: 38),
+                  Crowned(on: frCrown(x), size: 38, child: SkyAvatar(x['avatar'] as String?, uid: uid, size: 38)),
                   const SizedBox(width: 12),
                   Expanded(child: FrName(x: x, sub: sub)),
                 ]),
@@ -1238,7 +1239,7 @@ class _SelCard extends StatelessWidget {
             child: Padding(
               padding: const EdgeInsets.fromLTRB(14, 10, 0, 10),
               child: Row(children: [
-                SkyAvatar(x['avatar'] as String?, uid: uid, size: 40),
+                Crowned(on: frCrown(x), size: 40, child: SkyAvatar(x['avatar'] as String?, uid: uid, size: 40)),
                 const SizedBox(width: 12),
                 Expanded(child: FrName(x: x, sub: frRowText(x, zh), size: 17)),
               ]),
