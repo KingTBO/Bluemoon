@@ -33,15 +33,18 @@ void main() {
     expect(frRowText(r('reached'), false), 'Reached goal · 16h', reason: 'an older database does not say, so the old words stay');
     expect(frRowText(r('fasting', still: true), false), 'Fasting · 16h');
     expect(frRowText(r('fasted', still: false), false), 'Fasted · 16h');
-    expect(frCrown(r('reached')), isTrue);
-    expect(frCrown(r('fasting', goal: true)), isTrue, reason: 'the next fast began, the reached goal still counts for the day');
+    // 0.132.0: the crown is worn only while the fast still runs past the goal; ending the fast takes it off
+    expect(frCrown(r('reached', still: true)), isTrue);
+    expect(frCrown(r('reached', still: false, goal: true)), isFalse, reason: 'they ended the fast');
+    expect(frCrown(r('reached')), isTrue, reason: 'an older database does not say, so a reached goal keeps it');
+    expect(frCrown(r('fasting', still: true, goal: true)), isFalse, reason: 'the next fast has not reached its goal yet');
     expect(frCrown(r('fasting', goal: false)), isFalse);
     expect(frCrown(r('fasted', goal: false)), isFalse);
     expect(frCrown(null), isFalse);
     expect(frSaid(r('reached', still: true, h: 18), false), 'Reached goal, Still fasting · 18h');
-    expect(frSaid(r('reached', still: false), true), '达成目标，已完成 · 16小时');
+    expect(frSaid(r('reached', still: false), true), '已完成 · 16小时');
     expect(frSaid(r('reached'), false), 'Reached goal · 16h');
-    expect(frSaid(r('fasting', goal: true), false), 'Reached goal, Fasting · 16h');
+    expect(frSaid(r('fasting', goal: true), false), 'Fasting · 16h');
     expect(frSaid(r('fasting'), false), 'Fasting · 16h');
     expect(frFastingNow([r('fasting'), r('reached', still: true), r('reached', still: false), r('reached'), r('fasted'), r('resting')]), 3);
   });
@@ -90,6 +93,52 @@ void main() {
         now: fx['now'] as int,
       );
       expect(m.same(jsonDecode(jsonEncode(p)), c['out']), isTrue, reason: '\n got ${jsonEncode(p)}\nwant ${jsonEncode(c['out'])}');
+    }
+  });
+
+  // 0.132.0: days in a row for each friend
+  test('days in a row: shown from two, said in words, and sent only when the phone has a count', () {
+    expect(frStreak({'streak': 12}), 12);
+    expect(frStreak({'streak': 2}), 2);
+    expect(frStreak({'streak': 1}), 0, reason: 'one day is not a streak');
+    expect(frStreak({'streak': 0}), 0);
+    expect(frStreak({}), 0, reason: 'an older database sends none');
+    expect(frStreak(null), 0);
+    expect(frStreakText(12, false), '12 days in a row');
+    expect(frStreakText(12, true), '连续 12 天');
+    expect(frSaid({'status': 'reached', 'goal_hours': 18, 'still_fasting': true, 'streak': 12}, false), 'Reached goal, Still fasting · 18h, 12 days in a row');
+    expect(frSaid({'status': 'fasting', 'goal_hours': 16, 'streak': 3}, true), '断食中 · 16小时，连续 3 天');
+    expect(frSaid({'status': 'none', 'streak': 1}, false), 'Not fasting');
+    Map<String, dynamic> pay(int? n) => frPayload(fasts: const [], flexUsed: const [], off: const [], now: DateTime(2026, 12, 2, 12).millisecondsSinceEpoch, streak: n);
+    expect(pay(null).containsKey('p_streak'), isFalse, reason: 'the web app’s payload, unchanged');
+    expect(pay(5)['p_streak'], 5);
+    expect(pay(0)['p_streak'], 0, reason: 'Care mode and Ramadan mode say 0, which clears an older count');
+    expect(pay(123456)['p_streak'], 9999);
+  });
+
+  // 0.132.0: hold the sky for the sign's story, slide to turn the year
+  test('the year is a round of twelve, and every sign has a short name and a story of sky facts', () {
+    final sag = signs.firstWhere((x) => x.k == 'sagittarius');
+    expect(signAfter(sag, 1).k, 'capricorn');
+    expect(signAfter(sag, -1).k, 'scorpio');
+    expect(signAfter(sag, 12).k, 'sagittarius');
+    expect(signAfter(sag, -25).k, 'scorpio');
+    expect([for (var i = 0; i < 12; i++) signShort(signAfter(sag, i), false)].join(' '), 'Sag Cap Aqu Pis Ari Tau Gem Can Leo Vir Lib Sco');
+    expect({for (final x in signs) signShort(x, true)}.length, 12, reason: 'the two-character names tell the signs apart');
+    final st = signStory(sag, false, now: true);
+    expect(st.title, 'Sagittarius, the Archer');
+    expect(st.when, 'Nov 22 – Dec 21 · Now');
+    expect(st.text, 'Brightest star: Kaus Australis. Best seen on August evenings. The centre of our galaxy lies behind this part of the sky.');
+    expect(signStory(sag, true).when, '11月22日 – 12月21日');
+    expect(signStory(sag, true, now: true).text, '最亮的星：箕宿三。8 月的傍晚最容易看到。银河系的中心就在这片天空的后面。');
+    for (final x in signs) {
+      for (final zh in [false, true]) {
+        final y = signStory(x, zh);
+        expect(y.title, isNotEmpty);
+        expect(y.text.length, lessThanOrEqualTo(zh ? 60 : 150), reason: '${x.k}: three lines on the card at most');
+        // sky facts only: nothing a horoscope would say
+        expect(RegExp(r'luck|love|destiny|personality|you |运势|性格|爱情|幸运').hasMatch(y.text), isFalse, reason: x.k);
+      }
     }
   });
 

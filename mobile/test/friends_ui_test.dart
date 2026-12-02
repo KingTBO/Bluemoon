@@ -13,6 +13,7 @@ import 'package:fasting_app/core/friends.dart';
 import 'package:fasting_app/main.dart';
 import 'package:fasting_app/screens/friends_sheets.dart';
 import 'package:fasting_app/state/store.dart';
+import 'package:fasting_app/core/zodiac.dart';
 import 'package:fasting_app/ui/crown.dart';
 import 'package:fasting_app/ui/orb.dart';
 import 'package:flutter/cupertino.dart';
@@ -42,7 +43,10 @@ class FakeFriends {
 
   /// What a newer database adds to today's rows, by person (still_fasting, goal_reached, another status).
   final Map<String, Map<String, dynamic>> more;
-  FakeFriends({this.profile = true, List<Map<String, dynamic>>? groups, this.size = 6, this.more = const {}}) : groups = groups ?? [];
+
+  /// A database from before 0.132.0: its publish_me does not take the days in a row.
+  final bool old;
+  FakeFriends({this.profile = true, List<Map<String, dynamic>>? groups, this.size = 6, this.more = const {}, this.old = false}) : groups = groups ?? [];
 
   static Map<String, dynamic> g(String id, String name, int n, [String role = 'owner']) => {'group_id': id, 'name': name, 'role': role, 'member_count': n, 'fasting': 2, 'reached': 1, 'resting': 1};
 
@@ -101,6 +105,8 @@ class FakeFriends {
       case 'leave_group':
         groups = [];
         return j(null);
+      case 'publish_me' when old && a.containsKey('p_streak'):
+        return j({'code': 'PGRST202', 'message': 'Could not find the function public.publish_me in the schema cache'}, 404);
       case 'publish_me' || 'send_cheer' || 'withdraw_cheer' || 'set_sharing' || 'rename_group' || 'report_member' || 'remove_member':
         return j(null);
     }
@@ -241,18 +247,19 @@ void main() {
     expect(fake.to('withdraw_cheer').single['p_to'], 'u2');
     // a person's week
     await tapK(t, 'frRow-u3', 900);
-    expect(find.text('Last 7 days'), findsOneWidget);
+    expect(find.text('Last 7 days'), findsNothing, reason: 'the week of discs went from this sheet (0.132.0)');
     expect(find.text('Today · Fasting · 14h'), findsOneWidget);
-    expect(k('frReport'), findsOneWidget);
+    expect(k('frReport'), findsNothing, reason: 'Report lives in the group’s settings now');
     expect(k('frRemove'), findsOneWidget, reason: 'the owner can remove someone');
-    Navigator.of(t.element(k('frWeek'))).pop();
+    Navigator.of(t.element(k('frWho'))).pop();
     await step(t, 800);
     await settle(t);
   });
 
   // Tengbo, 2 Dec 2026: a friend past the goal who goes on looked exactly like one who ended hours ago, and whoever
-  // reached their own goal should wear a crown ("A · Crown on top").
-  testWidgets('past the goal: still fasting or finished, and a crown for everyone who reached their goal', (t) async {
+  // reached their own goal should wear a crown ("A · Crown on top"). The same evening: the crown comes off once the fast
+  // has ended, until they reach a goal again.
+  testWidgets('past the goal: still fasting or finished, and a crown while the fast runs past its goal', (t) async {
     final fake = FakeFriends(groups: [FakeFriends.g('g1', 'Morning crew', 6)], more: {
       'u1': {'still_fasting': true, 'goal_reached': false},
       'u2': {'still_fasting': true, 'goal_reached': true}, // Maya: past her 18 h and going on
@@ -270,27 +277,133 @@ void main() {
     expect(find.text('Today · 2 fasting · 2 reached goal · 1 resting'), findsOneWidget);
     expect(find.text('6 people · 3 fasting now'), findsOneWidget, reason: 'Mei has ended, so she is not fasting now');
     Finder crownOn(String key) => find.descendant(of: k(key), matching: find.byType(Crown));
-    for (final u in ['u2', 'u3', 'u6']) {
-      expect(crownOn('frRow-$u'), findsOneWidget, reason: '$u in the list');
-      expect(crownOn('frStar-$u'), findsOneWidget, reason: '$u in the sky');
-    }
-    for (final u in ['u1', 'u4', 'u5']) {
-      expect(crownOn('frRow-$u'), findsNothing);
-      expect(crownOn('frStar-$u'), findsNothing);
+    expect(crownOn('frRow-u2'), findsOneWidget, reason: 'Maya in the list');
+    expect(crownOn('frStar-u2'), findsOneWidget, reason: 'Maya in the sky');
+    // Arjun's next fast has not reached its goal, and Mei has ended hers: no crown
+    for (final u in ['u1', 'u3', 'u4', 'u5', 'u6']) {
+      expect(crownOn('frRow-$u'), findsNothing, reason: u);
+      expect(crownOn('frStar-$u'), findsNothing, reason: u);
     }
     // a screen reader cannot see the crown, so the row says it
     expect(find.bySemanticsLabel('Maya, Reached goal, Still fasting · 18h'), findsOneWidget);
-    expect(find.bySemanticsLabel('Mei, Reached goal, Finished · 16h'), findsOneWidget);
+    expect(find.bySemanticsLabel('Mei, Finished · 16h'), findsOneWidget);
     // the crown sits on the picture's top left and stays inside its row
     final row = t.getRect(k('frRow-u2')), crown = t.getRect(crownOn('frRow-u2'));
     expect(crown.top, greaterThanOrEqualTo(row.top));
     expect(crown.left, greaterThanOrEqualTo(row.left));
-    // their week sheet wears it too, and still offers Cheer
+    // a week sheet wears it too: Mei's has none, Maya's has one
     await tapK(t, 'frRow-u6', 900);
     expect(find.text('Today · Finished · 16h'), findsOneWidget);
-    expect(find.descendant(of: find.byType(Crowned), matching: find.byType(Crown)), findsWidgets);
-    Navigator.of(t.element(k('frWeek'))).pop();
+    expect(find.descendant(of: k('frWho'), matching: find.byType(Crown)), findsNothing);
+    Navigator.of(t.element(k('frWho'))).pop();
     await step(t, 800);
+    await tapK(t, 'frRow-u2', 900);
+    expect(find.descendant(of: k('frWho'), matching: find.byType(Crown)), findsOneWidget);
+    Navigator.of(t.element(k('frWho'))).pop();
+    await step(t, 800);
+    await settle(t);
+  });
+
+  // Tengbo, 2 Dec 2026: "add a streak on each member in the group ... and if the others click on it, it will show the
+  // streak"; picked "A · Number by the name", and the tapped sheet keeps only the days in a row.
+  testWidgets('days in a row: a spark and the count by the name from two days on, and in words on the person’s sheet', (t) async {
+    final fake = FakeFriends(groups: [FakeFriends.g('g1', 'Morning crew', 6)], more: {
+      'u1': {'streak': 4},
+      'u2': {'streak': 12},
+      'u3': {'streak': 2},
+      'u4': {'streak': 1}, // one day is not a streak
+      'u5': {'streak': 0},
+    });
+    await openFriends(t, fake: fake, prefs: {'lightly:friends': jsonEncode({'tip': 1})});
+    Finder mark(String key) => find.descendant(of: k(key), matching: find.byType(StreakMark));
+    for (final (u, n) in [('u1', 4), ('u2', 12), ('u3', 2)]) {
+      expect(t.widget<StreakMark>(mark('frRow-$u')).n, n, reason: '$u in the list');
+      expect(t.widget<StreakMark>(mark('frStar-$u')).n, n, reason: '$u on the star');
+    }
+    for (final u in ['u4', 'u5', 'u6']) {
+      expect(mark('frRow-$u'), findsNothing, reason: u);
+      expect(mark('frStar-$u'), findsNothing, reason: u);
+    }
+    expect(find.bySemanticsLabel(RegExp(r'^Maya, .*, 12 days in a row$')), findsOneWidget);
+    // never a ranking: the rows stay in the order people joined
+    final ys = [for (final u in ['u1', 'u2', 'u3', 'u4', 'u5', 'u6']) t.getTopLeft(k('frRow-$u')).dy];
+    expect(ys, [...ys]..sort(), reason: 'join order, whatever the streaks are');
+    // the mark stays inside its row and clear of Cheer
+    final m = t.getRect(mark('frRow-u2')), row = t.getRect(k('frRow-u2')), cheer = t.getRect(k('frCheer-u2'));
+    expect(m.right, lessThanOrEqualTo(cheer.left));
+    expect(m.top, greaterThanOrEqualTo(row.top));
+    // a tap: the sheet says it in words, and nothing else was added
+    await tapK(t, 'frRow-u2', 900);
+    expect(find.descendant(of: k('frWhoStreak'), matching: find.text('12 days in a row')), findsOneWidget);
+    expect(find.text('Each day they reached their own goal'), findsOneWidget);
+    expect(find.text('Last 7 days'), findsNothing);
+    expect(k('frWhoCheer'), findsOneWidget);
+    Navigator.of(t.element(k('frWho'))).pop();
+    await step(t, 800);
+    // no streak: no banner
+    await tapK(t, 'frRow-u4', 900);
+    expect(k('frWhoStreak'), findsNothing);
+    Navigator.of(t.element(k('frWho'))).pop();
+    await step(t, 800);
+    // on an earlier day the list shows no streaks (the board sends none)
+    await tapK(t, 'frDay4', 900);
+    expect(find.byType(StreakMark), findsNothing);
+    await settle(t);
+  });
+
+  // Tengbo, 2 Dec 2026: nobody knows what the other eleven signs look like ("B + C": turn the year, hold for the story).
+  testWidgets('hold the sky for the sign’s story; a slide while holding turns the year and letting go springs back', (t) async {
+    final s = await openFriends(t, fake: FakeFriends(groups: [FakeFriends.g('g1', 'Morning crew', 6)]), prefs: {'lightly:friends': jsonEncode({'tip': 1})});
+    final now = signAt(s.friends.today()), next = signAfter(now, 1), before = signAfter(now, -1);
+    expect(find.text('Hold to explore'), findsOneWidget, reason: 'nobody has held this sky yet');
+    expect(k('frStory'), findsNothing);
+    final sky = t.getRect(k('frLook')), at = Offset(sky.center.dx, sky.top + sky.height * .58);
+    final home = t.getCenter(k('frStar-u1')), day = s.friends.view!.wk.day;
+    // a hold that does not move: the story of today's sign, and it stays after the finger lifts
+    var g = await t.startGesture(at);
+    await step(t, 900);
+    expect(find.text(signStory(now, false).title), findsOneWidget);
+    expect(find.text(signStory(now, false, now: true).when), findsOneWidget);
+    expect(k('frRuler'), findsOneWidget);
+    expect(s.friends.held, 1);
+    await g.up();
+    await step(t, 600);
+    expect(k('frStory'), findsOneWidget, reason: 'the card can be read without a finger on it');
+    expect(find.text('Hold to explore'), findsNothing);
+    // a tap closes it, and does not open a person or switch the look
+    final look = s.friends.view!.look;
+    await t.tapAt(t.getCenter(k('frStar-u2')));
+    await step(t, 600);
+    expect(k('frStory'), findsNothing);
+    expect(k('frSel'), findsNothing);
+    expect(s.friends.view!.look, look);
+    // hold, then slide one sign to the right: the next sign's pattern and story, the same people
+    g = await t.startGesture(at);
+    await step(t, 900);
+    await g.moveBy(const Offset(12, 0));
+    await g.moveBy(const Offset(34, 0));
+    await step(t, 500);
+    expect(find.text(signStory(next, false).title), findsOneWidget);
+    expect(find.text(signStory(next, false).when), findsOneWidget, reason: 'no "Now" on another sign');
+    final lay = signLayout(next).slots[0], k0 = t.getSize(k('frSky')).width / 358, skyAt = t.getTopLeft(k('frSky'));
+    // (a star right under the year's ruler sits a little lower while the sky is held)
+    expect((t.getCenter(k('frStar-u1')) - (skyAt + Offset(lay[0] * k0, math.max(lay[1], 68) * k0))).distance, lessThan(1.5), reason: 'you sit on the next sign’s first star');
+    for (final u in ['u1', 'u2', 'u3', 'u4', 'u5', 'u6']) {
+      expect(k('frStar-$u'), findsOneWidget);
+    }
+    // two signs the other way goes back past today to the sign before
+    await g.moveBy(const Offset(-68, 0));
+    await step(t, 500);
+    expect(find.text(signStory(before, false).title), findsOneWidget);
+    // let go: back to today's sky, the story closes, and the day did not change
+    await g.up();
+    await step(t, 1200);
+    expect(k('frStory'), findsNothing);
+    expect(k('frRuler'), findsNothing);
+    expect((t.getCenter(k('frStar-u1')) - home).distance, lessThan(.5));
+    expect(s.friends.view!.wk.day, day, reason: 'the slide turned the year, not the day');
+    // the pill does not come back
+    expect(find.text('Hold to explore'), findsNothing);
     await settle(t);
   });
 
@@ -302,6 +415,18 @@ void main() {
     expect(find.text('You · Owner'), findsOneWidget);
     await tapK(t, 'frSharing', 800);
     expect(fake.to('set_sharing').single, {'p_gid': 'g1', 'p_on': false});
+    // Report someone: pick the person, confirm, and it is sent (0.132.0: it moved here from the person's sheet)
+    await t.ensureVisible(k('frReport'));
+    await tapK(t, 'frReport', 1000);
+    expect(find.text('Report someone'), findsOneWidget);
+    expect(k('frReport-u1'), findsNothing, reason: 'nobody reports themselves');
+    await tapK(t, 'frReport-u3', 1000);
+    expect(find.text('Report Arjun?'), findsOneWidget);
+    await tapK(t, 'frConfirm', 1500);
+    expect(fake.to('report_member').single, {'p_gid': 'g1', 'p_uid': 'u3'});
+    await tapK(t, 'frMore', 1200);
+    await t.ensureVisible(k('frLeave'));
+    await step(t, 300);
     await tapK(t, 'frLeave', 1000);
     expect(find.text('Leave “Morning crew”?'), findsOneWidget);
     expect(find.text('Someone else becomes the owner. You can join again with a new invite.'), findsOneWidget);
@@ -365,13 +490,29 @@ void main() {
     await settle(t);
   });
 
+  testWidgets('a database from before the days in a row still gets the day, without the count', (t) async {
+    final fake = FakeFriends(groups: [FakeFriends.g('g1', 'Morning crew', 6)], old: true);
+    final s = await openFriends(t, fake: fake);
+    final sent = fake.to('publish_me').toList();
+    expect(sent.length, 2, reason: 'refused with the count, then sent again without it');
+    expect(sent[0].containsKey('p_streak'), isTrue);
+    expect(sent[1].keys.toSet(), {'p_state', 'p_started_at', 'p_goal_hours', 'p_days', 'p_sacred'});
+    // and it counts as sent: nothing goes out again until something changes
+    s.friends.tick(shown: true, sheet: false);
+    await step(t, 600);
+    expect(fake.to('publish_me').length, 2);
+    await settle(t);
+  });
+
   testWidgets('what the phone shares is the web app’s payload, and nothing more', (t) async {
     final fake = FakeFriends(groups: [FakeFriends.g('g1', 'Morning crew', 6)]);
     final s = await openFriends(t, fake: fake);
     final p = fake.to('publish_me').first;
-    expect(p.keys.toSet(), {'p_state', 'p_started_at', 'p_goal_hours', 'p_days', 'p_sacred'});
+    // 0.132.0: one more number goes out, the person's own days in a row (Today's count)
+    expect(p.keys.toSet(), {'p_state', 'p_started_at', 'p_goal_hours', 'p_days', 'p_sacred', 'p_streak'});
     expect((p['p_days'] as List).length, 7);
     expect(p['p_state'], 'idle');
+    expect(p['p_streak'], s.curStreak(DateTime.now().millisecondsSinceEpoch));
     // a fast starts: it goes out a moment later
     s.start(s.plan, DateTime.now().millisecondsSinceEpoch);
     await step(t, 2000);

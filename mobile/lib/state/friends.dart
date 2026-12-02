@@ -63,6 +63,7 @@ class Friends extends ChangeNotifier {
   Map<String, FrWeek> wk = {}; // today's board of each group, so the cards draw at once
   int tip = 0; // the one-time "More groups" tip was shown
   bool tipOn = false;
+  int held = 0; // the group's sky has been held once (its "Hold to explore" pill goes for good)
 
   FrView? view;
   bool loading = false;
@@ -90,13 +91,14 @@ class Friends extends ChangeNotifier {
         joinCode = j['joinCode'] as String? ?? '';
         uid = j['uid'] as String? ?? '';
         tip = (j['tip'] as num?)?.toInt() ?? 0;
+        held = (j['held'] as num?)?.toInt() ?? 0;
         wk = {for (final e in ((j['wk'] as Map?) ?? const {}).entries) e.key as String: ?FrWeek.fromJson(e.value)};
       }
     } catch (_) {}
   }
 
   void save() {
-    s.prefs?.setString(_k, jsonEncode({'groups': groups, 'profile': profile, 'at': at, 'err': err, 'joinCode': joinCode, 'uid': uid, 'wk': wk, 'tip': tip}));
+    s.prefs?.setString(_k, jsonEncode({'groups': groups, 'profile': profile, 'at': at, 'err': err, 'joinCode': joinCode, 'uid': uid, 'wk': wk, 'tip': tip, 'held': held}));
   }
 
   void _say() => notifyListeners();
@@ -265,6 +267,8 @@ class Friends extends ChangeNotifier {
     flexUsed: s.flex.used,
     off: s.off,
     now: clock(),
+    // Today's own count; Care mode and Ramadan mode keep no streak, so none goes out
+    streak: s.care || s.planId == 'ramadan' ? 0 : s.curStreak(clock()),
   );
 
   Future<void> publish({bool force = false}) async {
@@ -273,7 +277,13 @@ class Friends extends ChangeNotifier {
     if (!force && frSame(p, _pub.last) && clock() - _pub.at < 600000) return;
     _pub = (last: _pub.last, at: _pub.at, busy: true);
     try {
-      await cl.rpc('publish_me', p);
+      try {
+        await cl.rpc('publish_me', p);
+      } on CloudError catch (e) {
+        // a database from before 0.132.0 has no publish_me that takes the count: the day still goes out, without it
+        if (e.status != 404 || !p.containsKey('p_streak')) rethrow;
+        await cl.rpc('publish_me', {...p}..remove('p_streak'));
+      }
       _pub = (last: p, at: clock(), busy: false);
     } catch (e) {
       if (frErrorKey(e) == 'no_profile') profile = null;

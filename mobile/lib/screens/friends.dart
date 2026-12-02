@@ -42,7 +42,7 @@ String personCount(int n, bool zh) => zh ? '$n 人' : '$n ${n == 1 ? 'person' : 
 const _kc6 = [[70, 82], [160, 124], [252, 78], [318, 142], [268, 196], [190, 200]];
 const _kc10 = [[48, 76], [118, 116], [188, 76], [258, 116], [318, 76], [314, 176], [244, 212], [174, 176], [104, 212], [40, 176]];
 
-SkyStar _star(FrRow x, List<int> at) => SkyStar(uid: x['user_id'] as String? ?? '', name: x['display_name'] as String? ?? '', avatar: x['avatar'] as String?, disc: frDisc(x), at: at, crown: frCrown(x));
+SkyStar _star(FrRow x, List<int> at) => SkyStar(uid: x['user_id'] as String? ?? '', name: x['display_name'] as String? ?? '', avatar: x['avatar'] as String?, disc: frDisc(x), at: at, crown: frCrown(x), streak: frStreak(x));
 
 class FriendsScreen extends StatefulWidget {
   final Store store;
@@ -937,6 +937,13 @@ class _GroupPageState extends State<_GroupPage> with TickerProviderStateMixin {
           t0: widget.t0,
           look: v.look,
           onLook: (x) => setState(() => v.look = x),
+          sign: sg,
+          hint: f.held == 0,
+          onExplore: () {
+            if (f.held != 0) return;
+            f.held = 1;
+            f.save();
+          },
           onStar: (u) {
             Haptics.play('select');
             setState(() => v.sel = v.sel == u ? null : u);
@@ -1138,6 +1145,8 @@ class FrName extends StatelessWidget {
         TextSpan(children: [
           TextSpan(text: x['display_name'] as String? ?? '', style: TextStyle(fontSize: size, height: 1.25, fontWeight: FontWeight.w500, color: pal.label, letterSpacing: -.2)),
           if (x['is_me'] == true) TextSpan(text: '  ${zh ? '我' : 'You'}', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w400, color: pal.label2, letterSpacing: -.1)),
+          // days in a row: a gold spark and the count after the name ("A · Number by the name", Tengbo 2 Dec 2026)
+          if (frStreak(x) > 0) WidgetSpan(alignment: PlaceholderAlignment.middle, child: Padding(padding: const EdgeInsets.only(left: 7), child: StreakMark(frStreak(x), key: const ValueKey('frStreak')))),
         ]),
         maxLines: 1,
         overflow: TextOverflow.ellipsis,

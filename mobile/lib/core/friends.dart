@@ -52,14 +52,26 @@ String frRowText(Map row, bool zh) {
   return p.isNotEmpty ? '$w · $p' : w;
 }
 
-/// The crown: this person reached their own goal on that day. It stays after they end the fast, and after the next one
-/// begins the same day (the board's goal_reached); an older database only knows the status.
-bool frCrown(Map? row) => row != null && (row['goal_reached'] == true || row['status'] == 'reached');
+/// The crown: this person is past their own goal and the fast still runs. It comes off when they end the fast and comes
+/// back when they reach the goal again (0.132.0; Tengbo, 2 Dec 2026; before that it stayed for the rest of the day). A
+/// past day wears none. An older database, which cannot say whether the fast still runs, keeps it for a reached goal.
+bool frCrown(Map? row) => row != null && row['status'] == 'reached' && row['still_fasting'] != false;
 
-/// The row for a screen reader, which cannot see the crown: "Reached goal, Still fasting · 18h".
+/// Days in a row, as the board gives them (0.132.0; Tengbo, 2 Dec 2026): the person's own count by Today's rule, shown from
+/// 2 on. The board sends 0 for a past day, with sharing off, for a count nobody refreshed since yesterday, and for anyone
+/// in Care mode or Ramadan mode (their phone sends none). It is a mark by the name, never an order: rows stay as they joined.
+int frStreak(Map? row) {
+  final n = (row?['streak'] as num?)?.toInt() ?? 0;
+  return n >= 2 ? n : 0;
+}
+
+/// "12 days in a row" / "连续 12 天".
+String frStreakText(int n, bool zh) => zh ? '连续 $n 天' : '$n days in a row';
+
+/// The row for a screen reader, which cannot see the crown or the spark: "Reached goal, Still fasting · 18h, 12 days in a row".
 String frSaid(Map row, bool zh) {
-  final t = frRowText(row, zh), r = frWord('reached', zh);
-  return frCrown(row) && !t.startsWith(r) ? '$r${zh ? '，' : ', '}$t' : t;
+  final t = frRowText(row, zh), r = frWord('reached', zh), n = frStreak(row), sep = zh ? '，' : ', ';
+  return '${frCrown(row) && !t.startsWith(r) ? '$r$sep' : ''}$t${n > 0 ? '$sep${frStreakText(n, zh)}' : ''}';
 }
 
 /// How many fasts are running now: everyone before their goal, and those past it who have not ended.
@@ -192,10 +204,18 @@ List<Map<String, dynamic>> dayRows({required List<Fast> fasts, required List<Str
   ];
 }
 
-/// The arguments of the publish_me function, exactly.
-Map<String, dynamic> frPayload({required List<Fast> fasts, int? curStart, double? curGoal, String? curPlan, required List<String> flexUsed, required List<TimeOff> off, required int now}) {
+/// The arguments of the publish_me function, exactly. [streak] is the person's own days in a row (Today's count), or 0
+/// where the app keeps no streak (Care mode, Ramadan mode); left out, the database keeps what it has.
+Map<String, dynamic> frPayload({required List<Fast> fasts, int? curStart, double? curGoal, String? curPlan, required List<String> flexUsed, required List<TimeOff> off, required int now, int? streak}) {
   final l = liveState(curStart: curStart, curGoal: curGoal, curPlan: curPlan, flexUsed: flexUsed, off: off, now: now);
-  return {'p_state': l['state'], 'p_started_at': l['startedAt'], 'p_goal_hours': l['goalH'], 'p_days': dayRows(fasts: fasts, flexUsed: flexUsed, off: off, now: now), 'p_sacred': l['sacred']};
+  return {
+    'p_state': l['state'],
+    'p_started_at': l['startedAt'],
+    'p_goal_hours': l['goalH'],
+    'p_days': dayRows(fasts: fasts, flexUsed: flexUsed, off: off, now: now),
+    'p_sacred': l['sacred'],
+    'p_streak': ?streak?.clamp(0, 9999),
+  };
 }
 
 bool frSame(Map? a, Map? b) => a != null && b != null && jsonEncode(a) == jsonEncode(b);

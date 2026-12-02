@@ -838,8 +838,8 @@ class _ConsentState extends State<_Consent> {
         child: Text(lede, textAlign: TextAlign.center, style: TextStyle(fontSize: 15, height: 1.4, color: pal.label2)),
       ),
       Group(children: [
-        see(_l(context, 'The group sees', '小组能看到'), _l(context, 'Your name and sky picture, whether you are fasting, resting or not, and your plan in hours.', '你的名字和头像、你是否在断食或休息，以及你的计划小时数。')),
-        see(_l(context, 'The group never sees', '小组看不到'), _l(context, 'Hours fasted, times, where you are, your weight, or a streak.', '已断食的时长、时间、你的位置、体重或连续天数。')),
+        see(_l(context, 'The group sees', '小组能看到'), _l(context, 'Your name and sky picture, whether you are fasting, resting or not, your plan in hours, and your days in a row.', '你的名字和头像、你是否在断食或休息、你的计划小时数，以及连续天数。')),
+        see(_l(context, 'The group never sees', '小组看不到'), _l(context, 'Hours fasted, times, where you are, or your weight.', '已断食的时长、时间、你的位置或体重。')),
       ]),
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
@@ -873,7 +873,7 @@ class _Who extends StatelessWidget {
     final w = v.wk, x = f.rowOf(uid, w.day) ?? f.rowOf(uid, 6);
     if (x == null) return const SizedBox(height: 120);
     final d = frDisc(x), today = f.rowOf(uid, 6) ?? x, done = today['cheered_by_me'] == true;
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    return Column(key: const ValueKey('frWho'), crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       SheetHead(x['display_name'] as String? ?? ''),
       const SizedBox(height: 10),
       Padding(
@@ -886,29 +886,29 @@ class _Who extends StatelessWidget {
           FrDiscView(kind: d.kind, fill: d.fill, size: 44),
         ]),
       ),
-      Padding(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-        child: Text(zh ? '过去 7 天' : 'Last 7 days', style: TextStyle(fontSize: 13, color: pal.label2)),
-      ),
-      Container(
-        key: const ValueKey('frWeek'),
-        margin: const EdgeInsets.fromLTRB(16, 0, 16, 20),
-        padding: const EdgeInsets.fromLTRB(6, 12, 6, 10),
-        decoration: BoxDecoration(color: pal.bg, borderRadius: BorderRadius.circular(14)),
-        child: Row(children: [
-          for (var i = 0; i < 7; i++)
+      // days in a row, in words (0.132.0). The week of discs that stood here went: the group's own day strip shows each day
+      // (Tengbo, 2 Dec 2026).
+      if (frStreak(today) > 0)
+        Container(
+          key: const ValueKey('frWhoStreak'),
+          margin: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+          padding: const EdgeInsets.fromLTRB(16, 13, 16, 13),
+          decoration: BoxDecoration(color: pal.bg, borderRadius: BorderRadius.circular(14)),
+          child: Row(children: [
+            CustomPaint(size: const Size.square(24), painter: SparkPainter()),
+            const SizedBox(width: 12),
             Expanded(
-              child: Column(children: [
-                () {
-                  final y = f.rowOf(uid, i), dd = y == null ? (kind: 'empty', fill: 0.0) : frDisc(y);
-                  return FrDiscView(kind: dd.kind, fill: dd.fill, size: 28);
-                }(),
-                const SizedBox(height: 6),
-                Text(frDow(w.days[i], zh), style: TextStyle(fontSize: 11, height: 1, fontWeight: FontWeight.w500, color: pal.label2)),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(frStreakText(frStreak(today), zh), style: TextStyle(fontSize: 17, height: 1.25, fontWeight: FontWeight.w600, letterSpacing: -.2, color: pal.label)),
+                const SizedBox(height: 1),
+                Text(
+                  x['is_me'] == true ? (zh ? '每天都达成了自己的目标' : 'Each day you reached your own goal') : (zh ? '每天都达成了自己的目标' : 'Each day they reached their own goal'),
+                  style: TextStyle(fontSize: 13, height: 1.3, color: pal.label2, letterSpacing: -.1),
+                ),
               ]),
             ),
-        ]),
-      ),
+          ]),
+        ),
       if (f.cheerable(today))
         Btn(
           done ? (zh ? '已加油' : 'Cheered') : (zh ? '给${x['display_name']}加油' : 'Cheer ${x['display_name']}'),
@@ -916,16 +916,12 @@ class _Who extends StatelessWidget {
           sec: done,
           onTap: done ? null : () => frCheer(context, s, today),
         ),
-      if (x['is_me'] != true)
+      // Report moved to the group's settings (0.132.0): on a friend's own sheet it read as a way to tell on them
+      if (x['is_me'] != true && v.role == 'owner')
         Padding(
           padding: const EdgeInsets.only(top: 20),
           child: Group(children: [
-            _Row('frReport', _flagD, 'grey', zh ? '举报' : 'Report', chev: false, onTap: () => _confirm(context, zh ? '举报${x['display_name']}？' : 'Report ${x['display_name']}?', zh ? '我们会查看，对方不会知道是谁举报的。' : 'We’ll take a look. They won’t be told who reported.', zh ? '举报' : 'Report', () async {
-              await f.report(v.id, uid);
-              return zh ? '谢谢，我们会查看。' : 'Thanks. We’ll take a look.';
-            })),
-            if (v.role == 'owner')
-              _Row('frRemove', _exitD, 'red', zh ? '移出小组' : 'Remove from group', chev: false, red: true, onTap: () => _confirm(context, zh ? '移出${x['display_name']}？' : 'Remove ${x['display_name']}?', zh ? '对方会离开这个小组，只有你再发新的邀请才能重新加入。' : 'They leave this group. They can join again only with a new invite from you.', zh ? '移出' : 'Remove', () async {
+            _Row('frRemove', _exitD, 'red', zh ? '移出小组' : 'Remove from group', chev: false, red: true, onTap: () => _confirm(context, zh ? '移出${x['display_name']}？' : 'Remove ${x['display_name']}?', zh ? '对方会离开这个小组，只有你再发新的邀请才能重新加入。' : 'They leave this group. They can join again only with a new invite from you.', zh ? '移出' : 'Remove', () async {
                 await f.remove(v.id, uid);
                 v.n = v.n > 1 ? v.n - 1 : 1;
                 f.loading = false;
@@ -1105,6 +1101,11 @@ class _SettingsState extends State<_Settings> {
           _Row('frSetNew', _plusD, 'gold', l('New group', '新建小组'), onTap: () => _swap(context, (root) => frNewGroup(root, s, open: _opener(s)))),
           _Row('frSetCode', _linkD, 'gold', l('Join with a code', '用邀请码加入'), onTap: () => _swap(context, (root) => frCodeSheet(root, s, open: _opener(s)))),
         ]),
+      // someone's name is not okay: every group can report it (the stores ask for this wherever people choose names)
+      if (r.any((m) => m['is_me'] != true))
+        Group(children: [
+          _Row('frReport', _flagD, 'grey', l('Report someone', '举报成员'), onTap: () => _swap(context, (root) => showSheet(root, (c) => _ReportPick(s: s, v: v, people: [for (final m in r) if (m['is_me'] != true) m])))),
+        ]),
       Group(children: [
         _Row('frLeave', _exitD, 'red', l('Leave group', '退出小组'), chev: false, red: true, onTap: () {
           final many = v.role == 'owner' && v.n > 1;
@@ -1121,6 +1122,45 @@ class _SettingsState extends State<_Settings> {
             },
           );
         }),
+      ]),
+    ]);
+  }
+}
+
+/// Report someone: pick the person, then the same careful step as before.
+class _ReportPick extends StatelessWidget {
+  final Store s;
+  final FrView v;
+  final List<FrRow> people;
+  const _ReportPick({required this.s, required this.v, required this.people});
+  @override
+  Widget build(BuildContext context) {
+    final pal = Palette.of(context), zh = Lang.of(context);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      SheetHead(zh ? '举报成员' : 'Report someone', lede: zh ? '名字不合适，或有人不该在这里？我们会查看，对方不会知道是谁举报的。' : 'A name that isn’t okay, or someone who shouldn’t be here? We’ll take a look. They won’t be told who reported.'),
+      Group(children: [
+        for (final m in people)
+          Pressable(
+            key: ValueKey('frReport-${m['user_id']}'),
+            onTap: () {
+              Haptics.play('light');
+              final name = m['display_name'] as String? ?? '', uid = m['user_id'] as String? ?? '';
+              _confirm(context, zh ? '举报$name？' : 'Report $name?', zh ? '我们会查看，对方不会知道是谁举报的。' : 'We’ll take a look. They won’t be told who reported.', zh ? '举报' : 'Report', () async {
+                await s.friends.report(v.id, uid);
+                return zh ? '谢谢，我们会查看。' : 'Thanks. We’ll take a look.';
+              });
+            },
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 52),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+              child: Row(children: [
+                SkyAvatar(m['avatar'] as String?, uid: m['user_id'] as String? ?? '', size: 32),
+                const SizedBox(width: 12),
+                Expanded(child: Text(m['display_name'] as String? ?? '', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500, color: pal.label))),
+                const Chev(),
+              ]),
+            ),
+          ),
       ]),
     ]);
   }

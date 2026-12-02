@@ -220,7 +220,9 @@ end $$;
 -- the board never carries a time or a duration: no timestamp, date or interval column in what it returns
 do $$ declare res text := pg_get_function_result('public.group_board(uuid,date,date)'::regprocedure); begin
   assert res !~* 'timestamp|time zone|interval| time', 'group_board returns no time columns: ' || res;
-  assert res !~* 'weight|streak|lat|lon|place', 'no weight, streak or place columns';
+  -- 0.132.0: a streak column is allowed (Tengbo's decision, 2 Dec 2026: friends see days in a row); nothing else changed
+  assert res !~* 'weight|lat|lon|place', 'no weight or place columns';
+  assert (select count(*) from regexp_matches(res, 'streak', 'g')) = 1, 'one streak column, a plain count: ' || res;
 end $$;
 -- the summary counts for the list screen
 do $$ declare r record; begin
@@ -293,6 +295,66 @@ select public.publish_me('fasting', now() - interval '1 hour', 16, jsonb_build_a
 do $$ declare r record; begin
   select * into r from public.group_board((select gid from t_g), current_date, current_date) where display_name = 'Dee';
   assert r.status = 'fasting' and r.progress < 0.1 and r.still_fasting and r.goal_reached, 'a new fast after a reached goal: ' || r::text;
+end $$;
+
+-- ===== days in a row (0.132.0) =====
+-- D's phone sends 5 with today's rows: the group sees 5, on today's board only
+:as_d
+select public.publish_me('fasting', now() - interval '1 hour', 16, jsonb_build_array(jsonb_build_object('day', current_date, 'outcome', 'fast', 'progress', 1, 'goal_hours', 16)), false, 5);
+:as_a
+do $$ declare g uuid := (select gid from t_g); r record; begin
+  select * into r from public.group_board(g, current_date, current_date) where display_name = 'Dee';
+  assert r.streak = 5 and r.status = 'fasting', 'the streak the phone sent: ' || r::text;
+  select * into r from public.group_board(g, current_date, current_date - 1) where display_name = 'Dee';
+  assert r.streak = 0, 'a past day shows no streak';
+  select * into r from public.group_board(g, current_date, current_date) where is_me;
+  assert r.streak = 0, 'A never sent one';
+  assert (select array_agg(display_name order by ord) from (select display_name, row_number() over () as ord from public.group_board(g, current_date, current_date)) q) = array['Ana','Ben','Cai','Dee'], 'never ordered by streak';
+end $$;
+-- a phone that does not send it (the web app, an older build) leaves the number alone
+:as_d
+select public.publish_me('fasting', now() - interval '1 hour', 16, jsonb_build_array(jsonb_build_object('day', current_date, 'outcome', 'fast', 'progress', 1, 'goal_hours', 16)));
+:as_a
+do $$ begin
+  assert (select streak from public.group_board((select gid from t_g), current_date, current_date) where display_name = 'Dee') = 5, 'kept when not sent';
+end $$;
+-- sharing off: no streak for that group
+:as_d
+select public.set_sharing((select gid from t_g), false);
+:as_a
+do $$ begin
+  assert (select streak from public.group_board((select gid from t_g), current_date, current_date) where display_name = 'Dee') = 0, 'sharing off hides the streak';
+end $$;
+:as_d
+select public.set_sharing((select gid from t_g), true);
+-- one day is not a streak, and bad numbers are refused
+select public.publish_me('fasting', now() - interval '1 hour', 16, jsonb_build_array(jsonb_build_object('day', current_date, 'outcome', 'fast', 'progress', 1, 'goal_hours', 16)), false, 1);
+do $$ declare ok boolean; begin
+  ok := false; begin perform public.publish_me('idle', null, null, '[]', false, -1); exception when others then ok := sqlerrm = 'bad_payload'; end; assert ok, 'a negative streak';
+  ok := false; begin perform public.publish_me('idle', null, null, '[]', false, 10000); exception when others then ok := sqlerrm = 'bad_payload'; end; assert ok, 'a streak over 9999';
+end $$;
+:as_a
+do $$ begin
+  assert (select streak from public.group_board((select gid from t_g), current_date, current_date) where display_name = 'Dee') = 0, 'one day in a row is not shown';
+end $$;
+-- a count from yesterday still stands (today is not over); one from the day before has ended or is resting
+:as_d
+select public.publish_me('fasting', now() - interval '1 hour', 16, jsonb_build_array(jsonb_build_object('day', current_date, 'outcome', 'fast', 'progress', 1, 'goal_hours', 16)), false, 9);
+:as_admin
+update public.my_status set streak_day = current_date - 1 where user_id = 'd0000000-0000-0000-0000-00000000000d';
+:as_a
+do $$ begin
+  assert (select streak from public.group_board((select gid from t_g), current_date, current_date) where display_name = 'Dee') = 9, 'counted yesterday: still shown';
+end $$;
+:as_admin
+update public.my_status set streak_day = current_date - 2 where user_id = 'd0000000-0000-0000-0000-00000000000d';
+:as_a
+do $$ begin
+  assert (select streak from public.group_board((select gid from t_g), current_date, current_date) where display_name = 'Dee') = 0, 'counted two days ago: not shown';
+end $$;
+:as_admin
+do $$ begin
+  assert (select count(*) from pg_proc where proname = 'publish_me' and pronamespace = 'public'::regnamespace) = 1, 'one publish_me only, so a request never matches two';
 end $$;
 
 -- a sacred fast shows its progress but never its length

@@ -8,6 +8,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/scheduler.dart';
 
 import '../core/friends.dart';
+import '../core/zodiac.dart';
 import '../native/haptics.dart';
 import '../ui/avatars.dart';
 import '../ui/crown.dart';
@@ -30,6 +31,8 @@ class SkyInk {
   double get flare => dark ? .4 : .55;
   Color get art => dark ? const Color(0xFF9DB4FF) : const Color(0xFF5B6FD6);
   double get artO => dark ? .55 : .42;
+  double get artFull => dark ? .85 : .72; // held: the figure in full view
+  Color get story => dark ? const Color(0xF21B2350) : const Color(0xF7FFFFFF);
 }
 
 /// The twinkling stars (only at night): x, y, seconds.
@@ -44,7 +47,10 @@ class SkyStar {
 
   /// They reached their own goal that day and wear the crown.
   final bool crown;
-  const SkyStar({required this.uid, required this.name, this.avatar, required this.disc, required this.at, this.crown = false});
+
+  /// Days in a row (2 or more), beside the name on the star's label.
+  final int streak;
+  const SkyStar({required this.uid, required this.name, this.avatar, required this.disc, required this.at, this.crown = false, this.streak = 0});
 }
 
 class FrSky extends StatefulWidget {
@@ -66,6 +72,11 @@ class FrSky extends StatefulWidget {
   // the look a tap chose, kept by the group (the web app's view.look) so it lasts through every redraw of the page
   final String? look;
   final ValueChanged<String>? onLook;
+
+  /// A group's own sky names its sign: a hold then opens the sign's story, and a slide while holding turns the year.
+  final Sign? sign;
+  final bool hint; // nobody has held this sky yet: a small pill says it can be
+  final VoidCallback? onExplore;
   const FrSky({
     super.key,
     required this.h,
@@ -87,12 +98,15 @@ class FrSky extends StatefulWidget {
     this.bigCap = false,
     this.look,
     this.onLook,
+    this.sign,
+    this.hint = false,
+    this.onExplore,
   });
   @override
   State<FrSky> createState() => _FrSkyState();
 }
 
-class _FrSkyState extends State<FrSky> with SingleTickerProviderStateMixin {
+class _FrSkyState extends State<FrSky> with TickerProviderStateMixin {
   // the clock runs on the frames' own time from when the ticker started, so it moves with every frame (and in tests)
   late final Ticker _tick = createTicker((e) => _now.value = _base + e.inMilliseconds);
   int _base = 0;
@@ -116,7 +130,117 @@ class _FrSkyState extends State<FrSky> with SingleTickerProviderStateMixin {
   void dispose() {
     _tick.dispose();
     _now.dispose();
+    _ex.dispose();
+    _home.dispose();
     super.dispose();
+  }
+
+  // ---------- hold the sky (0.132.0; Tengbo, 2 Dec 2026: nobody knows what the other eleven signs look like) ----------
+  // A hold brings the engraved figure into full view with a card of sky facts about the real constellation; the card stays
+  // until a tap. A slide while holding turns the year one sign at a time: at each sign a tick, and the stars glide to that
+  // sign's pattern and settle there, so a finger that rests always shows a whole sky (following the finger left the stars
+  // piled between two patterns). Letting go springs back to today. Never a horoscope, and nothing about the people changes.
+  late final AnimationController _ex, _home;
+  double _pos = 0, _homeFrom = 0, _x0 = 0; // signs away from today's
+  bool _held = false, _slid = false, _open = false;
+  int _tickAt = 0;
+  static const _stepW = 34.0; // the finger's travel for one sign
+  static const _homeEase = Cubic(.22, 1, .36, 1);
+  bool get _can => widget.sign != null && !widget.card;
+  double get _at => _pos + (_home.isAnimating ? _homeFrom * (1 - _homeEase.transform(_home.value)) : 0);
+
+  /// Glide from where the sky is now to [to] signs away from today.
+  void _glide(double to, int ms) {
+    final from = _at - to;
+    _home.stop();
+    _pos = to;
+    _homeFrom = from;
+    if (from != 0 && !MediaQuery.of(context).disableAnimations) {
+      _home.duration = Duration(milliseconds: ms);
+      _home.forward(from: 0);
+    }
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    void re() {
+      if (mounted) setState(() {});
+    }
+
+    _ex = AnimationController(vsync: this, duration: const Duration(milliseconds: 320))..addListener(re);
+    _home = AnimationController(vsync: this, duration: const Duration(milliseconds: 620))..addListener(re);
+  }
+
+  void _holdStart(LongPressStartDetails d) {
+    // caught on its way home: it carries on from where it is
+    final at = _at;
+    _home.stop();
+    _pos = at;
+    _glide(0, 340);
+    _x0 = d.globalPosition.dx;
+    _tickAt = 0;
+    _held = true;
+    _slid = false;
+    _open = true;
+    Haptics.play('medium');
+    widget.onExplore?.call();
+    // the other eleven figures, so a turn never shows an empty sky
+    for (final x in signs) {
+      precacheImage(AssetImage('assets/sky/${x.k}.webp'), context, onError: (_, _) {});
+    }
+    _ex.forward();
+    setState(() {});
+  }
+
+  void _holdMove(LongPressMoveUpdateDetails d) {
+    if (!_held) return;
+    final dx = d.globalPosition.dx - _x0;
+    if (!_slid) {
+      if (dx.abs() < 12) return; // a finger that only rests is reading, not turning
+      _slid = true;
+      _x0 += dx > 0 ? 12 : -12;
+    }
+    final k = ((d.globalPosition.dx - _x0) / _stepW).round();
+    if (k == _tickAt) return;
+    _tickAt = k;
+    Haptics.play('select');
+    setState(() => _glide(k.toDouble(), 340));
+  }
+
+  void _holdEnd() {
+    if (!_held) return;
+    _held = false;
+    if (_slid) {
+      _shut();
+    } else {
+      setState(() {});
+    }
+  }
+
+  /// Back to today's sky, the short way round the year, and the story goes.
+  void _shut() {
+    if (!_open && _pos == 0) return;
+    _open = false;
+    _held = false;
+    final at = _at;
+    _home.stop();
+    _pos = at - 12 * (at / 12).round();
+    _glide(0, 620);
+    _ex.reverse();
+    setState(() {});
+  }
+
+  /// A screen reader's way round the year: one sign at a time, and it stays until the story is closed.
+  void _nudge(int d) {
+    Haptics.play('select');
+    setState(() => _glide((_pos.round() + d).toDouble(), 340));
+  }
+
+  void _say() {
+    if (_open) return _shut();
+    _holdStart(const LongPressStartDetails());
+    _holdEnd();
   }
 
   static const _io = Cubic(.42, 0, .58, 1); // the fade, in and out
@@ -137,6 +261,53 @@ class _FrSkyState extends State<FrSky> with SingleTickerProviderStateMixin {
   Widget build(BuildContext context) {
     final ink = SkyInk.of(context), w = widget, still = MediaQuery.of(context).disableAnimations;
     final lk = look == 'auto' && still ? 'lines' : look;
+    final zh = Lang.of(context), sg = w.sign, t = sg == null ? 0 : signIndex(sg);
+    final exv = Curves.easeOut.transform(_ex.value), at = still ? _at.roundToDouble() : _at, turned = _can && at != 0;
+    var starAt = [for (final s in w.stars) Offset(s.at[0].toDouble(), s.at[1].toDouble())];
+    var seatAt = [for (final p in w.seats) Offset(p[0].toDouble(), p[1].toDouble())];
+    var i0 = t, i1 = t, mix = 0.0;
+    if (turned) {
+      // between two signs the stars glide, and they dwell a little at each one
+      final a = at.floor(), fr = at - a, n = w.stars.length;
+      mix = fr * fr * fr * (fr * (fr * 6 - 15) + 10);
+      i0 = ((t + a) % 12 + 12) % 12;
+      i1 = (i0 + 1) % 12;
+      List<List<int>> slots(int i) => signLayout(signs[i], w.up).slots;
+      final p0 = slots(i0), p1 = slots(i1);
+      Offset q(int j) => Offset(p0[j][0] + (p1[j][0] - p0[j][0]) * mix, p0[j][1] + (p1[j][1] - p0[j][1]) * mix);
+      starAt = [for (var j = 0; j < n && j < 10; j++) q(j)];
+      seatAt = [for (var j = 0; j < w.seats.length && n + j < 10; j++) q(n + j)];
+    }
+    final shown = sg == null ? null : signAfter(sg, at.round());
+    // While the sky is held, the ruler lies along the top and the story along the bottom: a star under the ruler moves
+    // down to clear it, and a star or seat the story would cover goes out whole (half a name behind the card, or a star left
+    // half faded beside it, read as a fault).
+    final ts = MediaQuery.of(context).textScaler.clamp(maxScaleFactor: 1.25);
+    final cardTop = w.h - 10 - _Story.height(ts);
+    if (exv > 0) {
+      Offset clear(Offset p) => p.dy < 68 ? Offset(p.dx, p.dy + (68 - p.dy) * exv) : p;
+      starAt = [for (final p in starAt) clear(p)];
+      seatAt = [for (final p in seatAt) clear(p)];
+    }
+    Widget over(Offset p, double foot, Widget child) => AnimatedOpacity(
+      opacity: _open && p.dy + foot > cardTop - 4 ? 0 : 1,
+      duration: Duration(milliseconds: still ? 0 : 200),
+      curve: Curves.easeOut,
+      child: child,
+    );
+    Widget artImg(String path, {Key? key}) => Image.asset(
+      path,
+      key: key,
+      width: 358,
+      height: w.h,
+      fit: w.artByHeight ? BoxFit.fitHeight : BoxFit.fill,
+      // the engraving is 716 pixels wide and a phone shows it at up to 1,074: the smoother scaling keeps its fine
+      // lines crisp instead of soft
+      filterQuality: FilterQuality.high,
+      color: ink.art,
+      colorBlendMode: BlendMode.srcIn,
+      gaplessPlayback: true,
+    );
     final inner = SizedBox(
       width: 358,
       height: w.h,
@@ -171,23 +342,22 @@ class _FrSkyState extends State<FrSky> with SingleTickerProviderStateMixin {
                     o = lk == 'art' ? ink.artO : 0;
                     b = 0;
                   }
+                  // held: the figure comes into full view, sharp
+                  o += (ink.artFull - o) * exv;
+                  b *= 1 - exv;
                   if (o <= .005) return const SizedBox.shrink();
-                  final img = Opacity(opacity: o, child: child);
+                  final img = Opacity(
+                    opacity: o,
+                    child: !turned
+                        ? child
+                        : Stack(fit: StackFit.expand, children: [
+                            if (mix < .995) Opacity(opacity: 1 - mix, child: i0 == t ? child : artImg(signLayout(signs[i0], w.up).art)),
+                            if (mix > .005) Opacity(opacity: mix, child: i1 == t ? child : artImg(signLayout(signs[i1], w.up).art)),
+                          ]),
+                  );
                   return b < .1 ? img : ImageFiltered(imageFilter: ui.ImageFilter.blur(sigmaX: b, sigmaY: b, tileMode: TileMode.decal), child: img);
                 },
-                child: Image.asset(
-                  w.art!,
-                  key: const ValueKey('frArt'),
-                  width: 358,
-                  height: w.h,
-                  fit: w.artByHeight ? BoxFit.fitHeight : BoxFit.fill,
-                  // the engraving is 716 pixels wide and a phone shows it at up to 1,074: the smoother scaling keeps its fine
-                  // lines crisp instead of soft
-                  filterQuality: FilterQuality.high,
-                  color: ink.art,
-                  colorBlendMode: BlendMode.srcIn,
-                  gaplessPlayback: true,
-                ),
+                child: artImg(w.art!, key: const ValueKey('frArt')),
               ),
             ),
           ),
@@ -200,8 +370,9 @@ class _FrSkyState extends State<FrSky> with SingleTickerProviderStateMixin {
                 if (w.art != null) {
                   if (lk == 'art') o = .28;
                   if (lk == 'auto') o = 1 - .72 * _cycle(((n - w.t0) / 1000 % 14) / 14).$1;
+                  o += (.5 - o) * exv;
                 }
-                return CustomPaint(painter: _Lines([for (final s in w.stars) s.at], w.seats, ink.line, o));
+                return CustomPaint(painter: _Lines(starAt, seatAt, ink.line, o));
               },
             ),
           ),
@@ -210,11 +381,14 @@ class _FrSkyState extends State<FrSky> with SingleTickerProviderStateMixin {
           Positioned.fill(
             child: Semantics(
               button: true,
-              label: Lang.of(context) ? '在星星和星座图之间切换' : 'Switch between the stars and the figure',
+              label: zh ? '在星星和星座图之间切换' : 'Switch between the stars and the figure',
+              onLongPress: _can ? _say : null,
+              onLongPressHint: _can ? (zh ? '看看这个星座的故事' : 'Open the story of this sign') : null,
               child: GestureDetector(
                 key: const ValueKey('frLook'),
                 behavior: HitTestBehavior.opaque,
                 onTap: () {
+                  if (_open) return _shut();
                   final cur = look == 'auto' ? (still ? 'lines' : 'auto') : look, next = cur == 'art' ? 'lines' : 'art';
                   Haptics.play('light');
                   if (w.onLook != null) {
@@ -226,32 +400,93 @@ class _FrSkyState extends State<FrSky> with SingleTickerProviderStateMixin {
               ),
             ),
           ),
-        for (final p in w.seats)
+        for (final p in seatAt)
           Positioned(
-            left: p[0] - 26,
-            top: p[1] - 26,
-            child: _Seat(ink: ink, onTap: w.card ? null : w.onSeat),
+            left: p.dx - 26,
+            top: p.dy - 26,
+            child: over(p, 22, _Seat(ink: ink, onTap: w.card ? null : w.onSeat)),
           ),
-        for (final s in w.stars)
+        for (final (i, s) in w.stars.indexed)
+          if (i < starAt.length)
+            Positioned(
+              left: starAt[i].dx - 26,
+              top: starAt[i].dy - 26,
+              child: over(starAt[i], 46, _Star(s: s, ink: ink, on: w.sel == s.uid, onTap: w.card || w.onStar == null ? null : () => w.onStar!(s.uid))),
+            ),
+        if (_can && w.hint && exv < 1)
+          Positioned(right: 14, top: 14, child: IgnorePointer(child: Opacity(opacity: 1 - exv, child: SkyPill(zh ? '长按看看' : 'Hold to explore', key: const ValueKey('frHint'), small: true)))),
+        // the story is open and no finger is down: a tap anywhere closes it
+        if (_open && !_held) Positioned.fill(child: GestureDetector(key: const ValueKey('frShut'), behavior: HitTestBehavior.opaque, excludeFromSemantics: true, onTap: _shut)),
+        if (_can && exv > 0) ...[
           Positioned(
-            left: s.at[0] - 26,
-            top: s.at[1] - 26,
-            child: _Star(s: s, ink: ink, on: w.sel == s.uid, onTap: w.card || w.onStar == null ? null : () => w.onStar!(s.uid)),
+            left: 12,
+            top: 12,
+            child: IgnorePointer(
+              child: ExcludeSemantics(
+                child: Opacity(
+                  opacity: exv,
+                  child: Transform.translate(offset: Offset(0, still ? 0 : -8 * (1 - exv)), child: _Ruler(today: sg!, at: at, ink: ink)),
+                ),
+              ),
+            ),
           ),
+          Positioned(
+            left: 10,
+            right: 10,
+            bottom: 10,
+            child: Opacity(
+              opacity: exv,
+              child: Transform.translate(
+                offset: Offset(0, still ? 0 : 12 * (1 - exv)),
+                child: () {
+                  final st = signStory(shown!, zh, now: shown.k == sg.k);
+                  return Semantics(
+                    container: true,
+                    liveRegion: true,
+                    label: '${st.title}. ${st.when}. ${st.text}',
+                    value: signName(shown, zh),
+                    increasedValue: signName(signAfter(shown, 1), zh),
+                    decreasedValue: signName(signAfter(shown, -1), zh),
+                    hint: zh ? '上下轻扫看其他星座，轻点两下关闭' : 'Swipe up or down for the other signs, double tap to close',
+                    onIncrease: () => _nudge(1),
+                    onDecrease: () => _nudge(-1),
+                    onTap: _shut,
+                    child: ExcludeSemantics(child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: _shut, child: _Story(key: const ValueKey('frStory'), st: st, ink: ink))),
+                  );
+                }(),
+              ),
+            ),
+          ),
+        ],
         Positioned(
           left: 18,
           bottom: 16,
           right: w.bottomRight != null ? 60 : 18,
           child: IgnorePointer(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+            child: Opacity(
+              opacity: 1 - exv,
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
               Text(w.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: w.bigCap ? 20 : 15, height: 1.2, fontWeight: FontWeight.w700, letterSpacing: w.bigCap ? -.2 : -.15, color: ink.plab)),
               const SizedBox(height: 2),
               Text(w.sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: w.bigCap ? 13 : 12, height: 1.3, color: ink.plab.withValues(alpha: .75))),
             ]),
+            ),
           ),
         ),
       ]),
     );
+    final board = !_can
+        ? inner
+        : GestureDetector(
+            key: const ValueKey('frHold'),
+            behavior: HitTestBehavior.translucent,
+            excludeFromSemantics: true, // a screen reader opens the story from the sky's own button
+            onLongPressStart: _holdStart,
+            onLongPressMoveUpdate: _holdMove,
+            onLongPressEnd: (_) => _holdEnd(),
+            onLongPressCancel: _holdEnd,
+            child: inner,
+          );
     return LayoutBuilder(builder: (context, b) {
       // the board keeps its own size on a wide phone (only the sky behind it grows) and scales down on a narrow one
       final width = math.min(w.maxW, b.maxWidth), k = math.min(1.0, width / 358);
@@ -265,7 +500,7 @@ class _FrSkyState extends State<FrSky> with SingleTickerProviderStateMixin {
         ),
         // a card's pill and chevron sit in the card's own corners, outside the board, so they neither grow nor shrink with it
         child: Stack(children: [
-          Positioned.fill(child: OverflowBox(alignment: Alignment.topLeft, minWidth: 358, maxWidth: 358, minHeight: w.h, maxHeight: w.h, child: Transform.scale(scale: k, alignment: Alignment.topLeft, child: inner))),
+          Positioned.fill(child: OverflowBox(alignment: Alignment.topLeft, minWidth: 358, maxWidth: 358, minHeight: w.h, maxHeight: w.h, child: Transform.scale(scale: k, alignment: Alignment.topLeft, child: board))),
           if (w.topRight != null) Positioned(right: 16, top: 16, child: w.topRight!),
           if (w.bottomRight != null) Positioned(right: 16, bottom: 16, child: w.bottomRight!),
         ]),
@@ -290,8 +525,101 @@ class SkyPill extends StatelessWidget {
   }
 }
 
+/// The year's ruler while the sky is held: twelve short names from today's sign on, a capsule on the one in view and a dot
+/// under today's.
+class _Ruler extends StatelessWidget {
+  final Sign today;
+  final double at;
+  final SkyInk ink;
+  const _Ruler({required this.today, required this.at, required this.ink});
+  @override
+  Widget build(BuildContext context) {
+    final zh = Lang.of(context);
+    const w = 334.0, pad = 3.0, cw = (w - pad * 2) / 12;
+    final p = at % 12, cur = p.round() % 12;
+    Widget cap(double x) => Positioned(
+      left: pad + x * cw,
+      top: pad,
+      width: cw,
+      height: 24,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: ink.dark ? const Color(0x38FFFFFF) : const Color(0xFFFFFFFF),
+          borderRadius: BorderRadius.circular(12),
+          boxShadow: ink.dark ? null : const [BoxShadow(color: Color(0x1A000000), blurRadius: 4, offset: Offset(0, 1))],
+        ),
+      ),
+    );
+    return MediaQuery.withNoTextScaling(
+      child: Container(
+        key: const ValueKey('frRuler'),
+        width: w,
+        height: 30,
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(color: ink.lab, borderRadius: BorderRadius.circular(15)),
+        child: Stack(children: [
+          cap(p),
+          if (p > 11) cap(p - 12), // the year is a round: leaving on the right, it comes in on the left
+          Positioned.fill(
+            left: pad,
+            right: pad,
+            child: Row(children: [
+              for (var j = 0; j < 12; j++)
+                Expanded(
+                  child: Center(
+                    child: Text(
+                      signShort(signAfter(today, j), zh),
+                      maxLines: 1,
+                      softWrap: false,
+                      overflow: TextOverflow.visible,
+                      style: TextStyle(fontSize: zh ? 10 : 10.5, height: 1.2, fontWeight: j == cur ? FontWeight.w700 : FontWeight.w600, letterSpacing: zh ? 0 : -.2, color: ink.plab.withValues(alpha: j == cur ? 1 : .62)),
+                    ),
+                  ),
+                ),
+            ]),
+          ),
+          Positioned(left: pad + cw / 2 - 1.5, bottom: 2, child: Container(width: 3, height: 3, decoration: const BoxDecoration(color: Color(0xFFFFB800), shape: BoxShape.circle))),
+        ]),
+      ),
+    );
+  }
+}
+
+/// The story card: the sign's figure, its dates, and sky facts about the real constellation.
+class _Story extends StatelessWidget {
+  final ({String title, String when, String text}) st;
+  final SkyInk ink;
+  const _Story({super.key, required this.st, required this.ink});
+
+  /// Every sign's card is the same height (three lines of facts), so it does not jump as the year turns.
+  static double _facts(TextScaler ts) => ts.scale(13) * 1.35 * 3;
+  static double height(TextScaler ts) => 12 + ts.scale(15) * 1.2 + 2 + ts.scale(12) * 1.3 + 6 + _facts(ts) + 13;
+  @override
+  Widget build(BuildContext context) {
+    final mq = MediaQuery.of(context);
+    return MediaQuery(
+      // the card lives on a board of a fixed size: larger text grows a little, not past the sky
+      data: mq.copyWith(textScaler: mq.textScaler.clamp(maxScaleFactor: 1.25)),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(14, 12, 14, 13),
+        decoration: BoxDecoration(color: ink.story, borderRadius: BorderRadius.circular(22), boxShadow: const [BoxShadow(color: Color(0x1F000000), blurRadius: 18, offset: Offset(0, 6))]),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+          Text(st.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15, height: 1.2, fontWeight: FontWeight.w700, letterSpacing: -.15, color: ink.plab)),
+          const SizedBox(height: 2),
+          Text(st.when, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, height: 1.3, color: ink.plab.withValues(alpha: .75))),
+          const SizedBox(height: 6),
+          ConstrainedBox(
+            constraints: BoxConstraints(minHeight: _facts(mq.textScaler.clamp(maxScaleFactor: 1.25))),
+            child: Text(st.text, style: TextStyle(fontSize: 13, height: 1.35, letterSpacing: -.05, color: ink.plab.withValues(alpha: .92))),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
 class _Lines extends CustomPainter {
-  final List<List<int>> on, seats;
+  final List<Offset> on, seats;
   final Color c;
   final double o;
   _Lines(this.on, this.seats, this.c, this.o);
@@ -299,7 +627,7 @@ class _Lines extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     if (o <= 0) return;
     final col = c.withValues(alpha: c.a * o);
-    Offset p(List<int> q) => Offset(q[0].toDouble(), q[1].toDouble());
+    Offset p(Offset q) => q;
     if (on.length > 1) {
       canvas.drawPath(
         Path()..addPolygon([for (final q in on) p(q)], false),
@@ -409,7 +737,10 @@ class _StarState extends State<_Star> {
               constraints: const BoxConstraints(maxWidth: 84),
               padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
               decoration: BoxDecoration(color: ink.lab, borderRadius: BorderRadius.circular(9)),
-              child: Text(s.name, maxLines: 1, overflow: TextOverflow.ellipsis, softWrap: false, style: TextStyle(fontSize: 11, height: 12 / 11, fontWeight: widget.on ? FontWeight.w700 : FontWeight.w600, color: ink.plab)),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Flexible(child: Text(s.name, maxLines: 1, overflow: TextOverflow.ellipsis, softWrap: false, style: TextStyle(fontSize: 11, height: 12 / 11, fontWeight: widget.on ? FontWeight.w700 : FontWeight.w600, color: ink.plab))),
+                if (s.streak > 0) ...[const SizedBox(width: 4), StreakMark(s.streak, small: true)],
+              ]),
             ),
           ),
         ),
@@ -420,6 +751,7 @@ class _StarState extends State<_Star> {
       button: true,
       selected: widget.on,
       label: s.name,
+      value: s.streak > 0 ? frStreakText(s.streak, Lang.of(context)) : null,
       child: GestureDetector(
         key: ValueKey('frStar-${s.uid}'),
         behavior: HitTestBehavior.opaque,
