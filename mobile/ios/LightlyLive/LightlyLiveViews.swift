@@ -45,7 +45,12 @@ struct LightlyLiveActivity: Widget {
             .padding(.trailing, 6)
         }
         DynamicIslandExpandedRegion(.bottom) {
-          VStack(spacing: 10) {
+          // The opened island is at most 160 pt tall and cuts off what does not fit, 13 pt above its bottom edge: with
+          // 10 pt between the rows, 6 pt above them and a 44 pt button, the button lost its lowest 6 pt (Tengbo's
+          // screenshot, 2 Dec 2026, iPhone 17 Pro Max, measured). These three now take 18 pt less, which clears the
+          // cut whether the phone pins the rows to the top or centres them. 38 pt is under the app's 44 pt rule for a
+          // button; the island has no more room, and Apple's own island buttons are this size.
+          VStack(spacing: 4) {
             HStack(alignment: .center, spacing: 12) {
               RouteEnd(time: Live.hm(a.start), label: t.started, trailing: false)
               Route(a: a, full: done, line: Live.cream, unlit: Live.unlitIsland, rise: 13)
@@ -64,13 +69,12 @@ struct LightlyLiveActivity: Widget {
                   .font(.system(size: 15, weight: .semibold))
                   .foregroundStyle(.white)
                   .padding(.horizontal, 18)
-                  .frame(height: 44)
+                  .frame(height: 38)
                   .background(Capsule().fill(Color.white.opacity(0.16)))
               }
             }
           }
           .padding(.horizontal, 6)
-          .padding(.top, 6)
           .environment(\.locale, loc)
         }
       } compactLeading: {
