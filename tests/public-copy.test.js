@@ -15,5 +15,5 @@ assert(/Zero's best-loved feature on iOS/.test(notes)&&/Zero 在 iOS 上最受�
 assert(/<b>Cloudflare<\/b> hosts the Bluemoon web app/.test(privacy)&&/<b>Cloudflare<\/b> 托管轻伴网页应用/.test(privacy),'the privacy page names the real host');
 assert(!/<b>GitHub<\/b> hosts|<b>GitHub<\/b> 托管/.test(privacy),'and no longer says GitHub hosts the app');
 /* widgets page: its build-notes link points at the live repository file */
-assert(/href="https:\/\/github\.com\/KingTBO\/Lightly-Fasting-App-Project\/blob\/main\/docs\/widgets\.md"/.test(widgets)&&fs.existsSync(path.join(__dirname,'..','docs/widgets.md')),'the widgets page build-notes link points at a file that exists');
+assert(/href="https:\/\/github\.com\/KingTBO\/Bluemoon\/blob\/main\/docs\/widgets\.md"/.test(widgets)&&fs.existsSync(path.join(__dirname,'..','docs/widgets.md')),'the widgets page build-notes link points at a file that exists');
 console.log('public copy tests passed');

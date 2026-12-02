@@ -11,7 +11,7 @@ What is **not** collected, so there is nothing else to delete: no names, no prec
 
 ## The public page (Play Console needs a URL)
 
-https://kingtbo.github.io/Lightly-Fasting-App-Project/delete-account/ (English and 中文, switch at the top). It names the app, lists the steps, and works without the app installed: sign in with Google or an email link, optionally download the backup, hold to delete.
+https://bluemoonfast.com/delete-account/ (English and 中文, switch at the top). It names the app, lists the steps, and works without the app installed: sign in with Google or an email link, optionally download the backup, hold to delete.
 
 ## Play Console steps (Tengbo)
 

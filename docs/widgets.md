@@ -1,6 +1,6 @@
 # Home-screen and lock-screen widgets
 
-Status: **design and plan only.** Nothing here is built. The designs are on the concept page at `concept/widgets/` (live: https://kingtbo.github.io/Lightly-Fasting-App-Project/concept/widgets/), and PNGs of every widget, light and dark, English and 中文, are in the Figma handoff pack (`widgets/`). Written 2026-11-02 for TEEBO.
+Status: **design and plan only.** Nothing here is built. The designs are on the concept page at `concept/widgets/` (live: https://bluemoonfast.com/concept/widgets/), and PNGs of every widget, light and dark, English and 中文, are in the Figma handoff pack (`widgets/`). Written 2026-11-02 for TEEBO.
 
 ## 1. The short answer
 
