@@ -1,4 +1,4 @@
-/* Lightly cloud: email sign-in (one-time code or magic link) and backup, straight against Supabase's REST API. No SDK. */
+/* Bluemoon cloud: email sign-in (one-time code or magic link) and backup, straight against Supabase's REST API. No SDK. */
 (function(root){
 'use strict';
 var AK='lightly:auth';

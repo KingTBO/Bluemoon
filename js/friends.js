@@ -1,4 +1,4 @@
-/* Lightly Friends: the pure rules (no DOM), tested in Node by tests/friends.test.js.
+/* Bluemoon Friends: the pure rules (no DOM), tested in Node by tests/friends.test.js.
    What a phone publishes about the day, what the words and discs for a friend's row are, and how invite codes and links work.
    The screens live in js/app.js; the database and its privacy rules in supabase/friends.sql. See AGENTS.md for the guardrails:
    solo fasting stays the main experience, nothing about the body is ever shared, and nothing pushes past a person's own plan. */

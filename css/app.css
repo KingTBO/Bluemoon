@@ -1,4 +1,4 @@
-/* Lightly app. Apple's look on every platform: system font stack, HIG system colors, large titles,
+/* Bluemoon app. Apple's look on every platform: system font stack, HIG system colors, large titles,
    segmented control, sheets with a grabber, a floating glass tab bar. 16 px side margin, 44 pt tap targets. */
 :root{
   color-scheme:light;
@@ -1323,7 +1323,7 @@ html:lang(zh-Hans) .fr-h{letter-spacing:0}
 :root[data-theme="dark"] .mi.green{background:rgba(48,209,88,.2);color:#30D158}:root[data-theme="dark"] .mi.pink{background:rgba(255,55,95,.2);color:#FF6482}:root[data-theme="dark"] .mi.orange{background:rgba(255,159,10,.2);color:#FFB340}:root[data-theme="dark"] .mi.blue{background:rgba(10,132,255,.22);color:#5AB0FF}
 .ob-step .obfseg{margin:14px 0 14px}
 .row.obsky>span:not(.v):not(.mi){display:flex;flex-direction:column}.row.obsky small{font-size:.8125rem;color:var(--label-2);margin-top:2px}
-/* setup, location step "Lightly moves with your real sky": the screen is the sky, and the sun walks the Today arc to your sunset and turns into the moon.
+/* setup, location step "Bluemoon moves with your real sky": the screen is the sky, and the sun walks the Today arc to your sunset and turns into the moon.
    It plays once on arrival (about 2.6 s) and then rests; Reduce Motion, and a location already allowed, show the resting frame */
 .ob-step.skyst{isolation:isolate;background:var(--sk-day-c);color:var(--fi-label);--label:var(--fi-label);--label-2:var(--fi-label-2);--label-3:var(--fi-label-3);--link:var(--fi-link)}
 .ob-step.skyst .sk-l{margin-top:8px}
@@ -1367,7 +1367,7 @@ html:lang(zh-Hans) .fr-h{letter-spacing:0}
 .ob-step.skyst.ok *{animation:none!important}
 .ob-step.skyst.ok .sa-bg.s,.ob-step.skyst.ok .ob-stars,.ob-step.skyst.ok .sb-m .moon,.ob-step.skyst.ok .tk,.ob-step.skyst.ok .sb-ends .r{opacity:1}
 .ob-step.skyst.ok .sb-m{offset-distance:100%}.ob-step.skyst.ok .dn{stroke-dashoffset:0}.ob-step.skyst.ok .sb-m .sun{opacity:0}
-/* setup: bring your past fasts (only after "I've fasted before"). One big number, the hours fasted before Lightly, over a row of bars that rise once the file is read */
+/* setup: bring your past fasts (only after "I've fasted before"). One big number, the hours fasted before Bluemoon, over a row of bars that rise once the file is read */
 .ob-step.impst .ob-big{justify-content:center}
 .oi-hrs{display:flex;flex-direction:column;align-items:center}
 .oi-hrs .ob-big{margin:0}

@@ -1,4 +1,4 @@
-/* Lightly core: sun maths, plans, unlock rules, streaks and cheat days. No DOM here, so it can be tested in Node. */
+/* Bluemoon core: sun maths, plans, unlock rules, streaks and cheat days. No DOM here, so it can be tested in Node. */
 (function(root){
 'use strict';
 var H=3600000, D=86400000;
