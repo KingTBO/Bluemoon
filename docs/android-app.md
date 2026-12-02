@@ -59,8 +59,8 @@ Vibration on iPhone uses the system haptics, which keep working with the ring/si
 ## Updates through Google Play (internal testing)
 
 So testers get every change as a normal Play update instead of installing APKs (Tengbo, 2026-11-27). The test app on Play is
-**Lightly Preview**, package `app.lightly.fasting.preview`; the real store app gets its final name and package id later, once the
-name check is settled (a package id can never change on Play).
+**Bluemoon**, package `app.bluemoon.fasting` (Tengbo chose this final id on 2026-12-02; a package id can never change on Play).
+The first test app, Lightly Preview (`app.lightly.fasting.preview`), is no longer updated. The iPhone app uses the same id as its bundle id.
 
 The `play` job in the "Android app" action builds a `.aab` signed with the **upload key**. Google signs what testers get with its
 own app signing key (Play App Signing), so the upload key only proves an upload is ours. Two repository secrets

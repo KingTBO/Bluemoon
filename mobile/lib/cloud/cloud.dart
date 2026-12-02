@@ -4,7 +4,7 @@
 //
 // How each sign-in comes back to the phone:
 // - Email: Supabase emails a link. Tapping it opens Supabase in the browser, which sends the phone to
-//   app.lightly.fasting.preview://auth?code=... (the app's own link, see AndroidManifest.xml and Info.plist).
+//   app.bluemoon.fasting://auth?code=... (the app's own link, see AndroidManifest.xml and Info.plist).
 // - Google: the same, through Google's page in an in-app browser.
 // - Apple (iPhone only): Apple's own sheet gives an identity token, which Supabase swaps for a session.
 // The code in the link is useless without the secret this phone kept (PKCE), so another app that catches the link gets nothing.
@@ -29,7 +29,7 @@ class CloudCfg {
   static const key = 'sb_publishable_yU0hHRP2SZy_bVtlrMGJVg_i_8wB-b2';
 
   /// Where a sign-in comes back to. Supabase must list it under Authentication, URL Configuration, Redirect URLs.
-  static const redirect = 'app.lightly.fasting.preview://auth';
+  static const redirect = 'app.bluemoon.fasting://auth';
 }
 
 /// A signed-in session (the web app's lightly:auth).
@@ -245,7 +245,7 @@ class Cloud extends ChangeNotifier {
     return a;
   }
 
-  // ---------- the way back: app.lightly.fasting.preview://auth?code=... ----------
+  // ---------- the way back: app.bluemoon.fasting://auth?code=... ----------
   /// Returns true when the link was a sign-in link (whether or not it worked).
   Future<bool> handleLink(Uri u) async {
     if ('${u.scheme}://${u.host}' != CloudCfg.redirect) return false;

@@ -508,7 +508,7 @@ void main() {
 
     testWidgets('the invite page’s Open in Bluemoon link is taken', (t) async {
       final s = await openFriends(t, fake: FakeFriends());
-      s.friends.takeLink(Uri.parse('app.lightly.fasting.preview://join?join=K7QM4XD9'));
+      s.friends.takeLink(Uri.parse('app.bluemoon.fasting://join?join=K7QM4XD9'));
       await step(t, 800);
       expect(s.friends.joinCode, 'K7QM4XD9');
       await settle(t);

@@ -41,20 +41,20 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
-            <!-- The way back from an email sign-in link or Google's page: app.lightly.fasting.preview://auth?code=...
+            <!-- The way back from an email sign-in link or Google's page: app.bluemoon.fasting://auth?code=...
                  (lib/cloud/cloud.dart). The code is useless without the secret this phone kept, so no other app can use it. -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW"/>
                 <category android:name="android.intent.category.DEFAULT"/>
                 <category android:name="android.intent.category.BROWSABLE"/>
-                <data android:scheme="app.lightly.fasting.preview" android:host="auth"/>
+                <data android:scheme="app.bluemoon.fasting" android:host="auth"/>
             </intent-filter>
-            <!-- The invite page's Open in Bluemoon button: app.lightly.fasting.preview://join?join=CODE (lib/state/friends.dart, takeLink) -->
+            <!-- The invite page's Open in Bluemoon button: app.bluemoon.fasting://join?join=CODE (lib/state/friends.dart, takeLink) -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW"/>
                 <category android:name="android.intent.category.DEFAULT"/>
                 <category android:name="android.intent.category.BROWSABLE"/>
-                <data android:scheme="app.lightly.fasting.preview" android:host="join"/>
+                <data android:scheme="app.bluemoon.fasting" android:host="join"/>
             </intent-filter>
             <!-- A friend's invite link (https://<the web app>/join/?join=CODE) opens the app instead of the browser. Android checks
                  the site's .well-known/assetlinks.json, which names this app and its signing key (lib/state/friends.dart, takeLink). -->

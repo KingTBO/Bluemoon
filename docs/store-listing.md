@@ -1,6 +1,6 @@
 # Store listing text (draft)
 
-The words for Google Play and the App Store, in English and 中文. English name **Bluemoon**, Chinese name **轻伴** (decided 2 Dec 2026). The store name carries "Fasting Timer" because another health app on Google Play is already called just "Bluemoon" (a period tracker); see the name check in the project files (`fasting-app/naming/bluemoon-name-check.md`). A lawyer still has to clear the name before launch.
+The words for Google Play and the App Store, in English and 中文. English name **Bluemoon**, Chinese name **轻伴** (decided 2 Dec 2026). The store name is "Bluemoon: Fasting Sky" (Tengbo named both store apps this on 2 Dec 2026; it carries a second word because another health app on Google Play is already called just "Bluemoon", a period tracker); see the name check in the project files (`fasting-app/naming/bluemoon-name-check.md`). A lawyer still has to clear the name before launch.
 
 Only list what the app really does on launch day. Ramadan mode (with prayer times and the Qibla compass) is not in the native app yet (2 Dec 2026): drop those lines, and "free Ramadan mode" in the promotional text, if it is still missing when the listing goes up. No claims about weight loss or health results. No AI, no ads.
 
@@ -8,7 +8,7 @@ Only list what the app really does on launch day. Ramadan mode (with prayer time
 
 | Field | Limit | Text |
 |---|---|---|
-| App name (both stores) | 30 | Bluemoon: Fasting Timer |
+| App name (both stores) | 30 | Bluemoon: Fasting Sky |
 | App Store subtitle | 30 | Calm fasts under your own sky |
 | Play short description | 80 | A calm fasting timer: a moon by night, a sun by day, set to your city's sky. |
 | App Store promotional text | 170 | Fast with a timer that follows your own sunrise and sunset. Plans from 13:11 to 36 hours, Care mode, and a free Ramadan mode. No ads. |
