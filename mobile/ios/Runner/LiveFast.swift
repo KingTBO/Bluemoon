@@ -12,6 +12,8 @@ struct LightlyFastAttributes: ActivityAttributes {
     var sun: Bool
     var reached: Bool
     var ended: Date?
+    var near: Bool?
+    var goalSun: Bool?
   }
 
   var start: Date
@@ -34,6 +36,8 @@ final class LiveFast: NSObject, FlutterPlugin {
   private static let alertedKey = "lightly.live.alerted"
   private static let beganKey = "lightly.live.began"
   private static let restartAfter: TimeInterval = 3600
+  /// The last stretch before the goal, when the words count down (before it they say "Goal at 11:00").
+  private static let nearSpan: TimeInterval = 4 * 3600
   private static var opened: NSObjectProtocol?
   /// One update at a time: the app opening, Flutter's own call and a tick can arrive together, and two at once would each
   /// start a new Live Activity.
@@ -145,7 +149,16 @@ final class LiveFast: NSObject, FlutterPlugin {
   private static func state(_ f: Fast, at now: Date) -> LightlyFastAttributes.ContentState {
     let total = f.goal.timeIntervalSince(f.start)
     let p = total > 0 ? now.timeIntervalSince(f.start) / total : 1
-    return .init(progress: min(max(p, 0), 1), sun: sun(f, at: now), reached: now >= f.goal, ended: nil)
+    return .init(progress: min(max(p, 0), 1), sun: sun(f, at: now), reached: now >= f.goal, ended: nil,
+                 near: f.goal.timeIntervalSince(now) <= nearSpan, goalSun: sun(f, at: f.goal))
+  }
+
+  /// When iPhone should redraw by itself (it does so once, when the content goes stale): at the start of the last 4 hours
+  /// while the goal is far, at the goal once it is near.
+  private static func staleDate(_ f: Fast, at now: Date) -> Date? {
+    guard f.goal > now else { return nil }
+    let near = f.goal.addingTimeInterval(-nearSpan)
+    return near > now ? near : f.goal
   }
 
   private static var began: [String: Double] {
@@ -170,7 +183,7 @@ final class LiveFast: NSObject, FlutterPlugin {
     for a in live where !mine.contains(where: { $0.id == a.id }) {
       await a.end(nil, dismissalPolicy: .immediate)
     }
-    let content = ActivityContent(state: st, staleDate: f.goal > now ? f.goal : nil)
+    let content = ActivityContent(state: st, staleDate: staleDate(f, at: now))
     var current = mine.first
     if let a = current, fresh, now.timeIntervalSince1970 - (began[a.id] ?? 0) > restartAfter {
       current = nil // started over below, then the old one goes
@@ -229,7 +242,8 @@ final class LiveFast: NSObject, FlutterPlugin {
     guard let start = ms(args["start"]), let ended = ms(args["end"]) else { return await clear() }
     for a in Activity<LightlyFastAttributes>.activities {
       if a.attributes.start == start && (a.activityState == .active || a.activityState == .stale) {
-        let st = LightlyFastAttributes.ContentState(progress: 1, sun: a.content.state.sun, reached: ended >= a.attributes.goal, ended: ended)
+        let st = LightlyFastAttributes.ContentState(progress: 1, sun: a.content.state.sun, reached: ended >= a.attributes.goal, ended: ended,
+                                                    near: true, goalSun: a.content.state.goalSun)
         await a.end(ActivityContent(state: st, staleDate: nil), dismissalPolicy: .after(Date().addingTimeInterval(15 * 60)))
       } else {
         await a.end(nil, dismissalPolicy: .immediate)
@@ -248,13 +262,17 @@ final class LiveFast: NSObject, FlutterPlugin {
     began = [:]
   }
 
-  /// Asks iPhone to wake the app again: at the goal, or in 15 minutes, whichever is sooner. iPhone decides when it really runs.
+  /// Asks iPhone to wake the app again: at the goal, when its last 4 hours begin, or in 15 minutes, whichever is sooner.
+  /// iPhone decides when it really runs.
   static func scheduleRefresh() {
     guard #available(iOS 16.2, *), let f = saved else { return }
     // only while a Live Activity is there to update (iPhone ends one after 8 hours; the app starts a new one when it opens)
     guard Activity<LightlyFastAttributes>.activities.contains(where: { $0.activityState == .active || $0.activityState == .stale }) else { return }
     let now = Date()
-    let next = f.goal > now ? min(f.goal, now.addingTimeInterval(15 * 60)) : now.addingTimeInterval(30 * 60)
+    // also at the start of the last 4 hours, so the goal moment can then be set as the next redraw
+    let near = f.goal.addingTimeInterval(-nearSpan)
+    var next = f.goal > now ? min(f.goal, now.addingTimeInterval(15 * 60)) : now.addingTimeInterval(30 * 60)
+    if near > now { next = min(next, near) }
     let r = BGAppRefreshTaskRequest(identifier: refreshTask)
     r.earliestBeginDate = next
     BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: refreshTask)

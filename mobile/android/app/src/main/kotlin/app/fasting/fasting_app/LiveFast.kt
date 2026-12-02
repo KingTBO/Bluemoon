@@ -29,9 +29,13 @@ import java.util.Locale
  * with a chip in the status bar and a progress bar that fills to the goal (with marks at sunrise and sunset). On older phones
  * it is an ordinary ongoing notification with a progress bar.
  *
- * The time counts by itself (the notification's own countdown). The bar and the moon or sun move when the app ticks (every
- * minute while it is open) or when a quiet alarm wakes it (about every 15 minutes, and at the goal). At the goal it changes
- * to "Goal reached" and counts up, without a sound (Tengbo's pick 3A: the goal is shown once, then quiet).
+ * It is drawn as a journey (Tengbo's pick "A · Route", 2 Dec 2026): the bar runs from the start to the goal, the moon or
+ * sun rides along it, and the full sun or moon of the goal's hour waits at its end. Quiet at the start, a countdown near
+ * the end: with more than 4 hours left it says "Goal at 11:00" and the chip shows that time, with nothing counting; in
+ * the last 4 hours the notification's own countdown runs (it counts by itself). The bar and the moon or sun move when the
+ * app ticks (every minute while it is open) or when a quiet alarm wakes it (about every 15 minutes, when the last 4 hours
+ * begin, and at the goal). At the goal it changes to "Goal reached" and counts up, without a sound (pick 3A: the goal is
+ * shown once, then quiet).
  * End fast opens Today (<app id>://today), where ending stays a hold. Only the start, the goal and the language are kept.
  */
 object LiveFast {
@@ -40,6 +44,8 @@ object LiveFast {
     private const val PREFS = "lightly_live"
     private const val ASK_CODE = 7302
     private const val MAX = 1000
+    /** The last stretch before the goal, when the countdown shows. */
+    private const val NEAR = 4 * 60 * 60 * 1000L
 
     private var activity: Activity? = null
 
@@ -171,6 +177,7 @@ object LiveFast {
         channel(ctx, f.zh)
         val now = System.currentTimeMillis()
         val reached = now >= f.goal
+        val far = !reached && f.goal - now > NEAR
         val total = (f.goal - f.start).coerceAtLeast(1)
         val p = if (reached) MAX else ((now - f.start) * MAX / total).toInt().coerceIn(0, MAX)
         val sun = sun(f, now)
@@ -179,10 +186,12 @@ object LiveFast {
         // the status bar keeps the one-colour icon, as Android requires
         val ball = Icon.createWithResource(ctx, if (sun) R.drawable.live_sun_3d else R.drawable.live_moon_3d)
         val accent = if (sun) Color.rgb(0xF2, 0xA2, 0x1F) else Color.rgb(0xCF, 0xC3, 0xA6)
+        // the full sun or moon that will be in the sky at the goal: the end of the line
+        val goalBall = Icon.createWithResource(ctx, if (sun(f, f.goal)) R.drawable.live_sun_3d else R.drawable.live_moon_3d)
         val zh = f.zh
 
-        // the countdown to the goal, then the time fasted counting up
-        fun timer(b: Notification.Builder) = b.setShowWhen(true).setUsesChronometer(true).apply {
+        // far from the goal nothing counts; in the last 4 hours the countdown to the goal; after it the time fasted, counting up
+        fun timer(b: Notification.Builder) = if (far) b.setShowWhen(false).setUsesChronometer(false) else b.setShowWhen(true).setUsesChronometer(true).apply {
             if (reached) setWhen(f.start) else setWhen(f.goal)
             if (Build.VERSION.SDK_INT >= 24) setChronometerCountDown(!reached)
         }
@@ -197,10 +206,10 @@ object LiveFast {
             .setSmallIcon(icon)
             .setColor(accent)
             .setLargeIcon(ball)
-            .setContentTitle(if (reached) l(zh, "Goal reached", "目标达成") else l(zh, "Time left", "剩余时间"))
+            .setContentTitle(if (reached) l(zh, "Goal reached", "目标达成") else l(zh, "Goal at ${hm(f.goal)}", "目标 ${hm(f.goal)}"))
             .setContentText(
                 if (reached) l(zh, "Goal ${hours(f.goalH, zh)} · reached ${hm(f.goal)}", "目标 ${hours(f.goalH, zh)} · ${hm(f.goal)} 达成")
-                else l(zh, "Started ${hm(f.start)} · Ends ${hm(f.goal)}", "${hm(f.start)} 开始 · ${hm(f.goal)} 结束")
+                else l(zh, "Started ${hm(f.start)}", "${hm(f.start)} 开始")
             )
             .setOngoing(true)
             .setOnlyAlertOnce(true)
@@ -225,7 +234,10 @@ object LiveFast {
                     .setProgressPoints(points)
                     .setProgress(p)
                     .setProgressTrackerIcon(ball)
+                    .setProgressEndIcon(goalBall)
             )
+            // the chip: the goal time while it is far; near it Android shows the countdown there by itself
+            if (far) b.setShortCriticalText(hm(f.goal))
             b.addExtras(Bundle().apply { putBoolean("android.requestPromotedOngoing", true) })
         } else {
             b.setProgress(MAX, p, false)
@@ -270,7 +282,10 @@ object LiveFast {
 
     private fun cancelAlarm(ctx: Context) = (ctx.getSystemService(Context.ALARM_SERVICE) as AlarmManager).cancel(alarm(ctx))
 
-    /** At the goal (as close as Android allows without the exact-alarm permission), else in 15 minutes; 30 after the goal. */
+    /**
+     * At the goal (as close as Android allows without the exact-alarm permission), when its last 4 hours begin, else in
+     * 15 minutes; 30 after the goal.
+     */
     private fun schedule(ctx: Context, f: Fast) {
         val am = ctx.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         val now = System.currentTimeMillis()
@@ -280,7 +295,10 @@ object LiveFast {
             if (Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms()) am.setExactAndAllowWhileIdle(AlarmManager.RTC, f.goal, pi)
             else am.setWindow(AlarmManager.RTC, f.goal, 60 * 1000L, pi)
         } else {
-            am.set(AlarmManager.RTC, now + if (f.goal > now) 15 * 60 * 1000L else 30 * 60 * 1000L, pi)
+            var next = now + if (f.goal > now) 15 * 60 * 1000L else 30 * 60 * 1000L
+            val near = f.goal - NEAR
+            if (near > now && near < next) next = near // the countdown begins
+            am.set(AlarmManager.RTC, next, pi)
         }
     }
 }

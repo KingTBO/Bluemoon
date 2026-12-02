@@ -15,6 +15,11 @@ struct LightlyFastAttributes: ActivityAttributes {
     var reached: Bool
     /// the fast was ended and kept: the Lock Screen shows its total for 15 minutes
     var ended: Date?
+    /// the last 4 hours before the goal had begun at this update: the words count down from then on. Until then the
+    /// content goes stale when they begin, afterwards at the goal (see Phase). Optional, as content from an older build has none.
+    var near: Bool?
+    /// the sun (not the moon) will be up at the goal: the disc waiting at the end of the line
+    var goalSun: Bool?
   }
 
   var start: Date

@@ -9,6 +9,9 @@ import '../state/store.dart';
 /// The running fast outside the app: a Live Activity on iPhone (the Dynamic Island and the Lock Screen,
 /// ios/LightlyLive) and a Live Update on Android (an ongoing notification with a status bar chip, LiveFast.kt).
 /// Design: https://claude.ai/artifact/F2dir1xPKLEKE5sPhT5iYe (Tengbo picked 1B, 2A, 3A on 29 Nov 2026).
+/// Since 2 Dec 2026 it is drawn as a journey (Tengbo's pick "A · Route"): a line from the start to the goal, quiet while the
+/// goal is more than 4 hours away ("Goal at 11:00"), counting down in the last 4 hours. The phone decides that by itself
+/// from the start and the goal, so nothing more is sent.
 ///
 /// Only a running fast is shown, never the eating window or a rest day. The phone counts the time itself; the disc (a wedge
 /// like Today's flat disc) and moon or sun move when the app or the phone's background refresh updates them. Nothing leaves
