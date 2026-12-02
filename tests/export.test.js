@@ -1,5 +1,5 @@
 /* Me > Export my fasts (audit S4): a sheet with a spreadsheet (CSV) and a backup file (JSON), each saying what it holds;
-   the import sheet says what a Lightly backup brings back; the erase sheet still exports straight away.
+   the import sheet says what a Bluemoon backup brings back; the erase sheet still exports straight away.
    NODE_PATH=$(npm root -g) node tests/export.test.js */
 const assert=require('assert'),http=require('http'),fs=require('fs'),path=require('path');
 const {chromium}=require('playwright'); const root=path.join(__dirname,'..');
@@ -16,14 +16,14 @@ const ok=m=>console.log('ok  '+m); const H=3600000,D=86400000;
  {const {ctx,p,errs}=await open('en',fasts);
   await p.click('#me [data-act=exportsheet]'); await p.waitForSelector('#sheet.open [data-act=exportcsv]');
   let t=await p.textContent('#sheet'); assert(/Spreadsheet \(CSV\)/.test(t)&&/Backup file \(JSON\)/.test(t),'both choices are named'); assert(/start, end and goal/.test(t)&&/not restored/.test(t),'says what a restore brings back'); assert(/health answers and weight/.test(t),'says the backup holds health answers and weight');
-  const [dl]=await Promise.all([p.waitForEvent('download'),p.click('#sheet [data-act=exportcsv]')]); assert(/^lightly-fasts-\d{4}-\d\d-\d\d\.csv$/.test(dl.suggestedFilename()),'CSV file name: '+dl.suggestedFilename());
+  const [dl]=await Promise.all([p.waitForEvent('download'),p.click('#sheet [data-act=exportcsv]')]); assert(/^bluemoon-fasts-\d{4}-\d\d-\d\d\.csv$/.test(dl.suggestedFilename()),'CSV file name: '+dl.suggestedFilename());
   const csv=await read(dl); const lines=csv.replace('﻿','').trim().split('\r\n'); assert.strictEqual(lines[0],'start,end,duration_hours,goal_hours,reached_goal,plan_name,felt'); assert.strictEqual(lines.length,4,'a line for each of the three fasts'); assert(/,17\.00,16,yes,16,$/.test(lines[1]),'a line: '+lines[1]); assert(!/weight|"kg"|age/i.test(csv),'no weight or health data in the spreadsheet');
   await p.waitForTimeout(500); assert(!(await p.$('#sheet.open')),'the sheet closes after saving');
   await p.click('#me [data-act=exportsheet]'); await p.waitForSelector('#sheet.open [data-act=exportbk]');
   const [dj]=await Promise.all([p.waitForEvent('download'),p.click('#sheet [data-act=exportbk]')]); assert(/\.json$/.test(dj.suggestedFilename())); const j=JSON.parse(await read(dj)); assert.strictEqual(j.fasts.length,3,'the backup holds the fasts'); assert(j.body,'and the saved body info, as the sheet warns');
   await p.waitForTimeout(500);
-  /* import sheet says what a Lightly backup restores */
-  await p.click('#me [data-act=import]'); await p.waitForSelector('#sheet.open'); t=await p.textContent('#sheet'); assert(/Lightly backup/.test(t)&&/not restored/.test(t),'the import sheet explains a backup restore'); await p.click('#sheet [data-act=close]'); await p.waitForTimeout(400);
+  /* import sheet says what a Bluemoon backup restores */
+  await p.click('#me [data-act=import]'); await p.waitForSelector('#sheet.open'); t=await p.textContent('#sheet'); assert(/Bluemoon backup/.test(t)&&/not restored/.test(t),'the import sheet explains a backup restore'); await p.click('#sheet [data-act=close]'); await p.waitForTimeout(400);
   /* erase sheet: still exports straight away and stays open */
   await p.click('#me [data-act=erase]'); await p.waitForSelector('#sheet.open [data-act=export]'); const [de]=await Promise.all([p.waitForEvent('download'),p.click('#sheet [data-act=export]')]); assert(/\.json$/.test(de.suggestedFilename())); await p.waitForTimeout(600); assert(await p.$('#sheet.open'),'the erase sheet stays open after "Export my fasts first"');
   assert.deepStrictEqual(errs,[]); await ctx.close(); ok('EN: sheet with CSV and backup, restore note on import, erase sheet unchanged'); }

@@ -60,10 +60,10 @@ const srv=http.createServer((q,r)=>{let f=path.join(root,decodeURIComponent(q.ur
   await q.evaluate(()=>document.getElementById('obph').scrollIntoView({block:'center'}));await q.waitForTimeout(500);
   const bb=await q.locator('#obph').boundingBox(),cx=bb.x+bb.width/2,cy=bb.y+bb.height*.6;
   const cstep=()=>q.evaluate(()=>{const s=document.querySelectorAll('#obStage .ob-step');return s.length+':'+(s[s.length-1].querySelector('h4')||{}).textContent;});
-  await swipe(q,bb.x+20,cy,bb.x+bb.width-20,cy);assert.match(await cstep(),/^1:Lightly/,'welcome: nothing to go back to');
+  await swipe(q,bb.x+20,cy,bb.x+bb.width-20,cy);assert.match(await cstep(),/^1:Bluemoon/,'welcome: nothing to go back to');
   await q.click('#obStage [data-next]');await q.waitForTimeout(900);const second=await cstep();assert.match(second,/^1:What brings you to fasting/);
   await swipe(q,cx+120,cy,cx-120,cy);assert.strictEqual(await cstep(),second,'forward swipe does nothing');
-  await swipe(q,bb.x+20,cy,bb.x+bb.width-20,cy);assert.match(await cstep(),/^1:Lightly/,'swipe right goes back to the welcome');
+  await swipe(q,bb.x+20,cy,bb.x+bb.width-20,cy);assert.match(await cstep(),/^1:Bluemoon/,'swipe right goes back to the welcome');
   ok('concept page: swipe right goes back, forward does nothing');
   await c.close();}
 

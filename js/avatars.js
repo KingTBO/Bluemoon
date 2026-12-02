@@ -1,4 +1,4 @@
-/* Lightly profile pictures.
+/* Bluemoon profile pictures.
    DESIGNERS: the default pictures are placeholders and live in ONE place, the LIST below. To replace one, give its entry a `src`
    (a square PNG, SVG or JPEG, 256 px or larger, for example 'avatars/crescent.png'; the app crops it to a circle) and it is used
    instead of the drawing. To add, remove or rename one, edit the list: the picker, the default and the tests follow it. Keep each

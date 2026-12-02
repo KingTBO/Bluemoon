@@ -20,7 +20,7 @@ p2=I.plan({source:'x',items:[{start:now+H,end:now+9*H},{start:now-200*H,end:now-
 r=I.parse('Start,End,Goal\n"2026-09-01 20:00","2026-09-02 12:00",16\n2026-09-02T20:00:00Z,2026-09-03T08:00:00Z,\n');assert.strictEqual(r.items.length,2);
 p=I.plan(r,[],null,[],now);assert.strictEqual(p.add.length,2);assert.strictEqual(p.add[1].goalH,12);
 r=I.parse('started_at;ended_at\n2026-09-01T20:00:00Z;2026-09-02T12:00:00Z');assert.strictEqual(r.items.length,1);
-// Lightly's own backup restores
+// Bluemoon's own backup restores
 r=I.parse(JSON.stringify({fasts:[{id:'q',start:now-20*H,end:now-4*H,goalH:16}]}));assert.strictEqual(r.source,'Lightly');assert.strictEqual(I.plan(r,[],null,[],now).add.length,1);
 // garbage
 assert.strictEqual(I.parse('').error,'empty');assert.strictEqual(I.parse('{oops').error,'json');assert.strictEqual(I.parse('{"a":1}').error,'format');assert.strictEqual(I.parse('hello,world\n1,2').error,'format');
@@ -51,7 +51,7 @@ const makeZip=(f,o)=>{const u=makeZip0(f,o);return u.buffer.slice(u.byteOffset,u
     assert.strictEqual((await I.fromZip(fx(n),'')).error,'password',n+' empty password');
     z=await I.fromZip(fx(n),'lightly-test');assert.strictEqual(z.source,'Zero',n);assert.strictEqual(z.items.length,2,n);
   }
-  /* export to a spreadsheet (audit S4): one line per finished fast, local times, opens in Excel (BOM), and Lightly reads its own CSV back */
+  /* export to a spreadsheet (audit S4): one line per finished fast, local times, opens in Excel (BOM), and Bluemoon reads its own CSV back */
   {const T=(y,m,d,h,mi)=>new Date(y,m,d,h,mi).getTime();
    const fasts=[{id:'2',start:T(2026,10,9,20,0),end:T(2026,10,10,11,30),goalH:16,plan:'16',feel:'ok'},{id:'1',start:T(2026,10,7,21,0),end:T(2026,10,8,9,0),goalH:16,plan:'custom'},{id:'3',start:T(2026,10,3,8,0),end:T(2026,10,4,10,0),goalH:24,plan:'24',feel:'hard'},{id:'x',start:5,end:0,goalH:16},{id:'y',start:T(2026,10,1,8,0),end:T(2026,10,2,8,0),goalH:0,plan:'a,"b"',feel:'great'}];
    const out=I.toCsv(fasts), lines=out.split('\r\n');
@@ -64,7 +64,7 @@ const makeZip=(f,o)=>{const u=makeZip0(f,o);return u.buffer.slice(u.byteOffset,u
    assert.strictEqual(lines[3],'2026-11-07 21:00,2026-11-08 09:00,12.00,16,no,custom,','12 h of a 16 h goal: not reached');
    assert.strictEqual(lines[4],'2026-11-09 20:00,2026-11-10 11:30,15.50,16,no,16,okay','15.5 h of a 16 h goal: not reached');
    assert.deepStrictEqual(I.toCsv([]).replace('\uFEFF','').trim(),'start,end,duration_hours,goal_hours,reached_goal,plan_name,felt','an empty list is just the header');
-   const back=I.parse(out); assert.strictEqual(back.source,'import');assert.strictEqual(back.items.length,4,'Lightly reads its own spreadsheet back');
+   const back=I.parse(out); assert.strictEqual(back.source,'import');assert.strictEqual(back.items.length,4,'Bluemoon reads its own spreadsheet back');
    assert.deepStrictEqual(back.items.map(x=>x.feel).sort(),['hard','ok',null,null].sort(),'how each fast felt comes back from the spreadsheet');
    {const bk=I.parse(JSON.stringify({app:'Lightly',fasts:fasts.slice(0,3)})); assert.strictEqual(bk.source,'Lightly'); assert.deepStrictEqual(bk.items.map(x=>x.feel),['ok',undefined,'hard'],'the backup file keeps it'); const pl=I.plan(bk,[],null,[],T(2026,11,1,0,0)); assert.deepStrictEqual(pl.add.map(x=>x.feel||null).sort(),['hard','ok',null].sort(),'and a restore puts it back on the fasts');}
    const b3=back.items.filter(x=>x.start===T(2026,10,3,8,0))[0]; assert.ok(b3&&b3.end===T(2026,10,4,10,0)&&b3.goalH===24,'start, end and goal come back exactly (the duration column is not mistaken for the goal)');

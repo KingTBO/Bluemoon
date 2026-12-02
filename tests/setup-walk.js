@@ -1,5 +1,5 @@
 /* Walk the setup the way a person does. Order since v0.124.0 (Tengbo 2026-11-22):
-   Welcome, What brings you to fasting?, Lightly moves with your real sky (location), Pick your plan (with New to fasting / I've fasted before),
+   Welcome, What brings you to fasting?, Bluemoon moves with your real sky (location), Pick your plan (with New to fasting / I've fasted before),
    Is any of this true for you? (health), Your starting point (only for Lose weight), Used another fasting app? (only for I've fasted before), You're set.
    usage: const walk=require('./setup-walk.js'); await walk.toPlan(q,{why:['lose'],fasted:'first'}); await walk.toSafety(q,...) */
 const nx=async(q,w)=>{await q.click('#ob .ob-step.on [data-act=obnext]');await q.waitForTimeout(w||650);};

@@ -91,7 +91,7 @@ const srv=http.createServer((q,r)=>{let f=path.join(root,decodeURIComponent(q.ur
   await cn();assert.match(await q.textContent('#obStage'),/Does any of this apply to you/,'then the health check');
   await q.click('#obStage .ob-step:last-child .ob-opt[data-v=none]');await q.waitForTimeout(300);await cn();assert.match(await q.textContent('#obStage'),/Used another fasting app\?/,'people who fasted before get the import step last (v0.127.0)');assert.match(await q.textContent('#obStage .ci-big'),/^0/);
   await q.click('#obStage .ob-step:last-child [data-impd]');await q.waitForTimeout(700);assert.match(await q.textContent('#obStage'),/Your fasts came with you/);assert.match(await q.textContent('#obStage .ci-big'),/1,468/);
-  await cn();assert.match(await q.textContent('#obStage'),/Open Lightly/,'then the last screen');
+  await cn();assert.match(await q.textContent('#obStage'),/Open Bluemoon/,'then the last screen');
   ok('concept page: same plan step (the New to fasting switch, 16:8 open, 18:6 and 20:4 with a note, custom, start time)');await c.close();}
 
  // 7. during setup the strips behind the status bar and home indicator match the setup screen (they showed the Today sky around it), in light and dark
