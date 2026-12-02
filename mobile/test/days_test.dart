@@ -68,6 +68,9 @@ Future<void> showMonthOf(WidgetTester t, String day) async {
   for (var i = 0; i < 4 && k('day-$day').evaluate().isEmpty; i++) {
     final cur = monthIdx(DateTime.now()) - i;
     if (cur <= want) break;
+    // the page may have scrolled the arrow off the top (an open day, an edit sheet): bring it back first
+    await t.ensureVisible(k('calPrev'));
+    await t.pump();
     await t.tap(k('calPrev'));
     await step(t, 800);
   }
