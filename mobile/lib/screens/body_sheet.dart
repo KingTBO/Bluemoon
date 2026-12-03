@@ -289,19 +289,21 @@ class _NowSheetState extends State<_NowSheet> with SingleTickerProviderStateMixi
               ),
             ),
             const SizedBox(height: 6),
-            Row(children: [
-              Expanded(
-                child: Text(
+            // The two ends of the bar: side by side while they fit, one under the other when the right one grows
+            // ("Next about tomorrow 00:00" late in the evening), so neither is ever cut off.
+            SizedBox(
+              width: double.infinity,
+              child: Wrap(key: const ValueKey('bodyBarEnds'), alignment: WrapAlignment.spaceBetween, spacing: 8, runSpacing: 2, children: [
+                Text(
                   l('${durTxt(elH - b.from, false)} in this stage', '此阶段已 ${durTxt(elH - b.from, true)}'),
                   style: TextStyle(fontSize: 13, height: 1.3, color: pal.label2, fontFeatures: const [FontFeature.tabularFigures()]),
                 ),
-              ),
-              const SizedBox(width: 8),
-              Text(
-                toGoal ? l('Goal ${when(goalMs)}', '目标 ${when(goalMs)}') : l('Next about ${when(endMs)}', '下一阶段约 ${when(endMs)}'),
-                style: TextStyle(fontSize: 13, height: 1.3, color: pal.label2, fontFeatures: const [FontFeature.tabularFigures()]),
-              ),
-            ]),
+                Text(
+                  toGoal ? l('Goal ${when(goalMs)}', '目标 ${when(goalMs)}') : l('Next about ${when(endMs)}', '下一阶段约 ${when(endMs)}'),
+                  style: TextStyle(fontSize: 13, height: 1.3, color: pal.label2, fontFeatures: const [FontFeature.tabularFigures()]),
+                ),
+              ]),
+            ),
           ],
         ]),
       );

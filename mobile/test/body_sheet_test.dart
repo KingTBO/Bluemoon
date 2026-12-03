@@ -22,7 +22,7 @@ Future<void> settle(WidgetTester t, [int ms = 1200]) async {
 Finder k(String key) => find.byKey(ValueKey(key));
 
 /// Today during a fast that began [inH] hours ago with a goal of [goalH].
-Future<Store> fasting(WidgetTester t, double inH, {double goalH = 16, bool zh = false, bool care = false, bool reduce = false, String? plan, bool lit = false, int wait = 1000}) async {
+Future<Store> fasting(WidgetTester t, double inH, {double goalH = 16, bool zh = false, bool care = false, bool reduce = false, String? plan, bool lit = false, int wait = 1000, Size size = const Size(412, 915)}) async {
   final now = DateTime.now().millisecondsSinceEpoch;
   SharedPreferences.setMockInitialValues({
     'lightly:v1': jsonEncode({
@@ -37,7 +37,7 @@ Future<Store> fasting(WidgetTester t, double inH, {double goalH = 16, bool zh = 
   deviceZoneName = 'Europe/Oslo';
   final s = Store();
   await s.load();
-  await t.binding.setSurfaceSize(const Size(412, 915));
+  await t.binding.setSurfaceSize(size);
   t.platformDispatcher.accessibilityFeaturesTestValue = FakeAccessibilityFeatures(disableAnimations: reduce);
   addTearDown(t.platformDispatcher.clearAccessibilityFeaturesTestValue);
   await t.pumpWidget(App(store: s));
@@ -201,6 +201,21 @@ void main() {
     await t.pump();
     await t.pump(const Duration(milliseconds: 60));
     expect(FuelPainter.lastNow, closeTo(.5, .01));
+  });
+
+  // The build of 2026-12-03 ran at 19:46 UTC, when "Next about tomorrow 00:00" was 36 points too wide for its row.
+  testWidgets('the two labels under the stage bar go one under the other when they do not fit side by side', (t) async {
+    await fasting(t, 8, size: const Size(320, 860)); // a narrow phone: too narrow for both at any hour
+    await t.tap(find.text('using stored sugar'));
+    await settle(t, 1500);
+    final ends = find.descendant(of: k('bodyBarEnds'), matching: find.byType(Text));
+    expect(ends, findsNWidgets(2));
+    final a = t.getRect(ends.first), b = t.getRect(ends.last), box = t.getRect(k('bodyBarEnds'));
+    expect(b.top, greaterThanOrEqualTo(a.bottom), reason: 'the second label sits under the first');
+    expect(a.left, box.left);
+    expect(b.left, box.left);
+    expect(b.right, lessThanOrEqualTo(box.right + .01), reason: 'nothing runs past the edge');
+    expect(t.takeException(), isNull);
   });
 
   testWidgets('中文', (t) async {
