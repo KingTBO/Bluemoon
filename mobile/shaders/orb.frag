@@ -4,7 +4,8 @@
 // uK goes from 0 (Today's look: the light fills as a wedge from 12 o'clock) to 1 (the close-up: the light is a real phase,
 // coming from uL, and every slope near its edge is lit or in shade).
 // uSk is 1 when the sun's surface is the real Sun, from NASA's whole-Sun map (tool/bake_sun.py) in uSun, and 0 when that
-// picture could not be read: the sun is then drawn here, from nothing.
+// picture could not be read: the sun is then drawn here, from nothing. uSun is grey, the Sun's brightness; its gold is
+// given here.
 #version 460 core
 #include <flutter/runtime_effect.glsl>
 
@@ -57,7 +58,7 @@ void main(){
  mat3 M=rX(uTilt.y)*rY(uTilt.x);vec3 o=M*n,Lo=M*L;
  float lon=atan(o.x,o.z)+uLib.x,lat=asin(clamp(o.y,-1.,1.))+uLib.y;vec2 tc=vec2(lon/6.2831853+.5,lat/3.14159265+.5);
  vec2 st=vec2(fract(tc.x),clamp(tc.y,0.,1.));
- vec3 c=texture(uAlb,st).rgb;vec2 g=texture(uRel,st).rg-.5;vec3 sn=texture(uSun,st).rgb;
+ vec3 c=texture(uAlb,st).rgb;vec2 g=texture(uRel,st).rg-.5;float sb=texture(uSun,st).r;
  vec3 E=normalize(vec3(o.z,0.,-o.x)+vec3(0.,0.,.0001));vec3 N=cross(o,E);
  vec3 np=normalize(o-1.6*(g.x*E+g.y*N));
  float l0=dot(o,Lo),lp=dot(np,Lo);
@@ -82,7 +83,15 @@ void main(){
   float gr=uSk<1.?fbm(o*4.+vec3(0.,0.,uTime*.04)):.5;
   sun=mix(vec3(1.,.46,.05),vec3(1.,.95,.76),pow(z,.5));sun*=.975+.05*gr;sun=mix(sun,vec3(1.,.99,.9),.16*smoothstep(.55,1.,z));
   // the real Sun: dimmer and redder toward its rim, as the Sun is
-  if(uSk>0.){float lb=pow(z,.45);sun=mix(sun,sn*(.64+.36*lb)+vec3(.10,.02,0.)*(1.-lb),uSk);}
+  if(uSk>0.){
+   // NASA's map has 4096 points round the whole Sun, and the close-up shows it at more than twice that. A fine grain,
+   // fixed to the surface, stands in for what the map cannot hold, so the large Sun is not soft. It is too fine for the
+   // small sun and is left out there
+   float fine=uK*smoothstep(.004,.0014,px);
+   if(fine>0.)sb=clamp(sb+fine*.16*(fbm(o*64.)-.47),0.,1.);
+   vec3 sn=sb<.5?mix(vec3(.93,.40,.04),vec3(1.,.74,.28),sb*2.):mix(vec3(1.,.74,.28),vec3(1.,.97,.84),sb*2.-1.);
+   float lb=pow(z,.45);sun=mix(sun,sn*(.64+.36*lb)+vec3(.10,.02,0.)*(1.-lb),uSk);
+  }
  }
  vec3 ball=mix(sun,moon,mm);
  vec3 un=mix(mix(vec3(.30,.31,.33),c*vec3(.42,.5,.7),mm),mix(vec3(.9),c*vec3(.62,.72,1.),mm),uNight);
