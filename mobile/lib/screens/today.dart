@@ -374,7 +374,7 @@ class TodayState extends State<TodayScreen> with SingleTickerProviderStateMixin 
     final orbLabel = '${_l('Fast progress: ', '断食进度：')}${(tgtP * 100).round()}%';
     // the moon's close-up keeps the time in view: the stage of the night, how far in, and Today's own count
     MoonInfo? mi;
-    if ((mode == 'fast' || mode == 'eat') && !brk && !chd && bigText == null && sk.moon >= .99) {
+    if ((mode == 'fast' || mode == 'eat') && !brk && !chd && bigText == null && sk.moon > .01) {
       final inTxt = el < 1 ? _l('${(el * 60).floor()} m in', '已 ${(el * 60).floor()} 分钟') : _l('${el.floor()} h in', '已 ${el.floor()} 小时');
       mi = MoonInfo(
         pill: mode == 'fast' ? '$skyName · $inTxt · ${(math.min(el / goal, 1.0) * 100).floor()}%' : '$skyName · ${_l('Eating window', '进食窗口')}',

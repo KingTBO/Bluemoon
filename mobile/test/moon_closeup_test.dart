@@ -4,6 +4,7 @@ import 'package:fasting_app/ui/l10n.dart';
 import 'package:fasting_app/ui/moon_closeup.dart';
 import 'package:fasting_app/ui/orb.dart';
 import 'package:fasting_app/ui/sky.dart';
+import 'package:fasting_app/ui/today_parts.dart' show Glass;
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -14,7 +15,17 @@ const info = MoonInfo(pill: 'Night · 5 h in · 31%', cap: 'Time left', time: '1
 const infoZh = MoonInfo(pill: '夜晚 · 已 5 小时 · 31%', cap: '还剩', time: '10:59:38', spoken: '10 小时 59 分');
 
 /// Today's moon alone on a night sky, where Today puts it, with the close-up's words in [say].
-Future<ValueNotifier<MoonInfo?>> moon(WidgetTester t, {Size size = const Size(393, 852), bool zh = false, bool reduce = false, double p = .31, bool wane = false, MoonInfo? say = info}) async {
+Future<ValueNotifier<MoonInfo?>> moon(
+  WidgetTester t, {
+  Size size = const Size(393, 852),
+  bool zh = false,
+  bool reduce = false,
+  double p = .31,
+  bool wane = false,
+  MoonInfo? say = info,
+  double amt = 1,
+  SkyTheme sky = SkyTheme.night,
+}) async {
   MoonCloseUp.reset();
   Orb.flat = false;
   await t.binding.setSurfaceSize(size);
@@ -31,10 +42,10 @@ Future<ValueNotifier<MoonInfo?>> moon(WidgetTester t, {Size size = const Size(39
         data: MediaQueryData(size: size, padding: const EdgeInsets.only(top: 59, bottom: 34), disableAnimations: reduce),
         child: CupertinoApp(
           home: SkyScope(
-            c: SkyTheme.night,
+            c: sky,
             child: Align(
               alignment: const Alignment(0, -.55),
-              child: Orb(key: const ValueKey('orb'), p: p, wane: wane, moon: 1, night: true, full: false, boost: 0, label: 'Fast progress: 31%', closeUp: n),
+              child: Orb(key: const ValueKey('orb'), p: p, wane: wane, moon: amt, night: sky.dark, full: false, boost: 0, label: 'Fast progress: 31%', closeUp: n),
             ),
           ),
         ),
@@ -152,7 +163,11 @@ void main() {
     expect(disc().r, closeTo(r, .01), reason: 'the moon itself stays where it is');
     await t.pump(const Duration(milliseconds: 400));
     expect(wordsShown(t), 1);
-    expect(t.widget<AnimatedOpacity>(find.ancestor(of: k('moonHint'), matching: find.byType(AnimatedOpacity))).opacity, 0, reason: 'the hint goes once the Moon was turned');
+    expect(
+      t.widget<AnimatedOpacity>(find.ancestor(of: k('moonHint'), matching: find.byType(AnimatedOpacity))).opacity,
+      0,
+      reason: 'the hint goes once the Moon was turned',
+    );
 
     // far past the limit of one radian: it still follows, less and less
     var before = MoonCloseUp.lastTurn.dx;
@@ -242,7 +257,9 @@ void main() {
         }
       }
       // on the way there, the size grows by the same factor in equal steps and the centre keeps pace with it
-      final a = moonDisc(.25, const Offset(200, 250), 80, size, .3, false), b = moonDisc(.5, const Offset(200, 250), 80, size, .3, false), c = moonDisc(.75, const Offset(200, 250), 80, size, .3, false);
+      final a = moonDisc(.25, const Offset(200, 250), 80, size, .3, false),
+          b = moonDisc(.5, const Offset(200, 250), 80, size, .3, false),
+          c = moonDisc(.75, const Offset(200, 250), 80, size, .3, false);
       expect(b.r / a.r, closeTo(c.r / b.r, .0001));
       expect(moonDisc(0, const Offset(200, 250), 80, size, .3, false).c, const Offset(200, 250));
     }
@@ -277,17 +294,49 @@ void main() {
     }
   }
 
-  testWidgets('on Today the moon opens only for a moon during a fast, and says the time Today says', (t) async {
+  // Tengbo, 2026-12-03 at sunrise in Oslo: "why can't I tap the moon anymore?" It opens until the disc is all sun
+  testWidgets('the moon opens while any of it is left at sunrise, in the dark with white words, and not once it is all sun', (t) async {
+    for (final amt in [.6, .05]) {
+      await moon(t, amt: amt, sky: SkyTheme.dawn);
+      expect(t.getSemantics(k('orb')).hint, 'Opens the moon large', reason: 'moon $amt');
+      await t.tap(k('orb'));
+      await t.pump();
+      for (var i = 0; i < 90; i++) {
+        await t.pump(const Duration(milliseconds: 16));
+      }
+      expect(k('moonCloseUp'), findsOneWidget, reason: 'moon $amt');
+      expect(disc().r, closeTo(393, 1));
+      expect(t.widget<Text>(k('moonTime')).style!.color, const Color(0xFFFFFFFF), reason: 'Today is light at dawn; the close-up is not');
+      expect(t.widget<Glass>(k('moonPill')).color, SkyTheme.first.glass);
+      await t.tap(k('moonClose'));
+      // the sun's surface never rests, so this counts frames
+      for (var i = 0; i < 120; i++) {
+        await t.pump(const Duration(milliseconds: 16));
+      }
+      expect(k('moonCloseUp'), findsNothing);
+    }
+    await moon(t, amt: 0, sky: SkyTheme.morning);
+    expect(t.getSemantics(k('orb')).hint, isEmpty);
+    await t.tap(k('orb'));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 300));
+    expect(k('moonCloseUp'), findsNothing, reason: 'the sun does not open');
+  });
+
+  testWidgets('on Today the moon opens only while some moon is left during a fast, and says the time Today says', (t) async {
     final now = DateTime.now().millisecondsSinceEpoch;
-    await openMe(t, extra: {
-      'cur': {'start': now - 5 * 3600000, 'goalH': 16, 'plan': '16'},
-    });
+    await openMe(
+      t,
+      extra: {
+        'cur': {'start': now - 5 * 3600000, 'goalH': 16, 'plan': '16'},
+      },
+    );
     await t.tap(k('tab0'));
     await step(t, 1200);
     final orb = t.widget<Orb>(k('orb'));
     final say = orb.closeUp!.value;
-    if (orb.moon >= .99) {
-      // the moon is up as this runs
+    if (orb.moon > .01) {
+      // some of the moon is up as this runs
       expect(say, isNotNull);
       expect(say!.pill, endsWith(' · 5 h in · 31%'));
       expect(say.cap, 'Time left');

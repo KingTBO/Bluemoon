@@ -281,7 +281,9 @@ class _MoonCloseUpState extends State<MoonCloseUp> with TickerProviderStateMixin
     }
     _measure();
     final top = math.max(mq.padding.top, 14.0) + 4, bottom = math.max(mq.padding.bottom, 16.0) + 20;
-    final ink = c.ink, ink2 = c.ink2;
+    // at first light and at dusk Today is a light screen with dark words; the close-up is always the dark, so its words
+    // and glass are the night's whatever the sky
+    final ink = c.dark ? c.ink : SkyTheme.first.ink, ink2 = c.dark ? c.ink2 : SkyTheme.first.ink2, glass = c.dark ? c.glass : SkyTheme.first.glass;
     // the words come in once the moon is most of the way there, and are the first to go
     final words = AnimatedBuilder(
       animation: _z,
@@ -320,7 +322,7 @@ class _MoonCloseUpState extends State<MoonCloseUp> with TickerProviderStateMixin
                     container: true,
                     child: Glass(
                       key: const ValueKey('moonPill'),
-                      color: c.glass,
+                      color: glass,
                       radius: BorderRadius.circular(999),
                       child: Container(
                         constraints: const BoxConstraints(minHeight: 44),
@@ -354,7 +356,7 @@ class _MoonCloseUpState extends State<MoonCloseUp> with TickerProviderStateMixin
                       _go(0);
                     },
                     child: Glass(
-                      color: c.glass,
+                      color: glass,
                       radius: BorderRadius.circular(999),
                       child: SizedBox(
                         width: 44,
@@ -487,14 +489,19 @@ class _MoonPainter extends CustomPainter {
     MoonCloseUp.lastTurn = Offset(ax, ay);
     final area = Offset.zero & size;
     // the night closes over Today early, in the first third of the way, so Today's words are never read through the
-    // growing moon; it is deeper than Today's own night, so the Moon is the brightest thing there
+    // growing moon; it is deeper than Today's own night, so the Moon is the brightest thing there. A light sky (the
+    // moon is still there for 20 minutes after sunrise and before sunset) is taken down to dusk, keeping its colour
     final veil = Curves.easeOut.transform((z / .35).clamp(0.0, 1.0));
     // and the light turns from Today's wedge into a real phase while the moon is still on its way
     final u = ((z - .08) / .54).clamp(0.0, 1.0), light = u * u * (3 - 2 * u);
     const deep = Color(0xFF02030A);
     canvas.drawRect(
       area,
-      Paint()..shader = ui.Gradient.linear(Offset.zero, Offset(0, size.height), [Color.lerp(sky.sky, deep, .45)!.withValues(alpha: veil), Color.lerp(sky.sky2, deep, .3)!.withValues(alpha: veil)]),
+      Paint()
+        ..shader = ui.Gradient.linear(Offset.zero, Offset(0, size.height), [
+          Color.lerp(sky.sky, deep, sky.dark ? .45 : .74)!.withValues(alpha: veil),
+          Color.lerp(sky.sky2, deep, sky.dark ? .3 : .62)!.withValues(alpha: veil),
+        ]),
     );
     final sh = s._shader, a = orb.assets;
     if (sh == null || a == null) return;
@@ -511,7 +518,8 @@ class _MoonPainter extends CustomPainter {
       wane: w.wane,
       moon: w.moon,
       night: orb.night,
-      glow: orb.glow,
+      // the sun's glow is a soft ring round the small disc; round a disc as wide as the screen it would be a second edge
+      glow: orb.glow * (1 - light),
       halo: orb.halo,
       tiltX: orb.tiltX * math.pi / 180 * 1.6 * (1 - k) + ax,
       tiltY: orb.tiltY * math.pi / 180 * 1.6 * (1 - k) + ay,

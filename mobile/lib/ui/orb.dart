@@ -61,7 +61,7 @@ class Orb extends StatefulWidget {
   final double size;
   final String label;
   final bool direct; // the caller animates p itself (setup's moon), so it is drawn as given
-  /// What the close-up shows beside the moon. Null, or holding null: a tap opens nothing (no fast, or the sun is up).
+  /// What the close-up shows beside the moon. Null, or holding null: a tap opens nothing (no fast, or the disc is all sun).
   final ValueListenable<MoonInfo?>? closeUp;
   /// Me, 3D moon and sun off: the flat disc everywhere.
   static bool flat = false;
@@ -231,7 +231,7 @@ class OrbState extends State<Orb> with SingleTickerProviderStateMixin {
 
   void _up() => tgtX = tgtY = 0;
 
-  bool get _opens => widget.closeUp?.value != null && _assets != null && !Orb.flat && widget.moon >= .99;
+  bool get _opens => widget.closeUp?.value != null && _assets != null && !Orb.flat && widget.moon > .01;
 
   void _open() {
     if (!_opens || _away) return;
