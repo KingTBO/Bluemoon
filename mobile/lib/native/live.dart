@@ -15,7 +15,8 @@ import '../state/store.dart';
 ///
 /// Only a running fast is shown, never the eating window or a rest day. The phone counts the time itself; the disc (a wedge
 /// like Today's flat disc) and moon or sun move when the app or the phone's background refresh updates them. Nothing leaves
-/// the phone: no plan name, weight, streak or friends, only the start, the goal, the language and the next sunrises and sunsets.
+/// the phone: no plan name, weight, streak or friends, only the start, the goal, the language, the next sunrises and sunsets,
+/// and where the stage signs of "Your body now" sit on the line.
 /// End fast opens Today (`<app id>://today`), where ending stays a hold.
 class LiveFast {
   static const _ch = MethodChannel('app.fasting/live');
@@ -48,14 +49,23 @@ class LiveFast {
     final c = s.cur;
     if (c == null || !s.liveOn) return null;
     final zh = _zh(s);
+    // "Your body now" outside the app (Tengbo, 2026-12-03): where the stage signs sit on the line, and when the flame
+    // lights. As in the app: none in Care mode or for a Ramadan fast, and no flame on a plan of 12 hours or less.
+    final signs = !s.care && c.planId != 'ramadan';
     return {
       'start': c.start,
       'goal': c.start + (c.goalH * H).round(),
       'goalH': c.goalH,
       'lang': zh ? 'zh' : 'en',
       'sky': skyTurns(s.place, now),
+      if (signs) 'marks': marks(c.goalH),
+      if (signs && c.goalH > flameFromH) 'flame': c.start + (flameFromH * H).round(),
     };
   }
+
+  /// Where on the line (0 to 1) the three signs sit: the calm waves at 4 hours, the sugar ring at 8, the flame at 12.
+  /// -1 for a stage this plan never reaches (nothing beyond the plan is shown).
+  static List<double> marks(double goalH) => [for (var i = 1; i <= 3; i++) body[i].from < goalH ? body[i].from / goalH : -1.0];
 
   static bool _zh(Store s) => s.lang == null ? WidgetsBinding.instance.platformDispatcher.locale.languageCode == 'zh' : s.lang == 'zh';
 
@@ -101,7 +111,7 @@ class LiveFast {
         return;
       }
       _shown = p['start'] as int;
-      final key = '${p['start']} ${p['goal']} ${p['lang']} ${s.place.toJson()}';
+      final key = '${p['start']} ${p['goal']} ${p['lang']} ${p['flame']} ${p['marks']} ${s.place.toJson()}';
       _keepTicking();
       if (key == _sent && !fresh) return;
       _sent = key;

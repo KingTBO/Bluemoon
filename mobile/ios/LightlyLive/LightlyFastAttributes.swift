@@ -20,6 +20,16 @@ struct LightlyFastAttributes: ActivityAttributes {
     var near: Bool?
     /// the sun (not the moon) will be up at the goal: the disc waiting at the end of the line
     var goalSun: Bool?
+    /// "Your body now" outside the app (Tengbo, 2026-12-03). The flame was lit at this update: 12 hours in, when fat
+    /// burning speeds up. Nil where there is no flame: a plan of 12 hours or less, Care mode, a Ramadan fast.
+    var lit: Bool?
+    /// What the one moment the phone redraws by itself (when this content goes stale) stands for, added up: 1 the flame
+    /// lights, 2 the last 4 hours begin, 4 the goal is reached. Nil in content from before 0.141.0, which went stale
+    /// when the last 4 hours began or at the goal.
+    var next: Int?
+    /// where the stage signs sit on the line, 0 to 1: the calm waves (4 h), the sugar ring (8 h), the flame (12 h);
+    /// -1 for one this plan never reaches. Nil: no signs.
+    var marks: [Double]?
   }
 
   var start: Date

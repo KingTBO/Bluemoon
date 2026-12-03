@@ -178,12 +178,13 @@ void main() {
   });
 
   testWidgets('the times read the way people say them', (t) async {
-    await eating(t);
+    final s = await eating(t);
     await tipGoesQuiet(t);
     await t.tap(k('lastLine'));
     await settle(t, 900);
     final w = t.widget<Text>(k('lastWhen')).data!;
     expect(w, contains(' to '));
-    expect(w, contains(clockMs(DateTime.now().millisecondsSinceEpoch - (2.5 * H).round())));
+    // the fast's own end, not "now minus 2.5 hours": the minute can turn while the tip goes quiet
+    expect(w, contains(clockMs(s.lastFast!.end!)));
   });
 }

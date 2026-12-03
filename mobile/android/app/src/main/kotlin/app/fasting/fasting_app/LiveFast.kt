@@ -46,6 +46,10 @@ import java.util.Locale
  * wakes it (about every 15 minutes, when the last 4 hours begin, and at the goal). At the goal it changes to "Goal
  * reached" and counts up, without a sound (pick 3A: the goal is shown once, then quiet).
  * End fast opens Today (<app id>://today), where ending stays a hold. Only the start, the goal and the language are kept.
+ * "Your body now" comes along (Tengbo's pick "B", 3 Dec 2026): in the opened notification the stage signs sit under
+ * the line (calm waves at 4 hours, the sugar ring at 8, the flame at 12), and from 12 hours until the goal the top line
+ * says "Fat burning" (Tengbo's words for this small place) and the flame under the line is lit. No flame on a plan of
+ * 12 hours or less, and neither flame nor signs in Care mode or for a Ramadan fast: the app sends none then.
  */
 object LiveFast {
     private const val CHANNEL = "live_fast"
@@ -92,7 +96,14 @@ object LiveFast {
 
     // the saved fast
 
-    private class Fast(val start: Long, val goal: Long, val goalH: Double, val zh: Boolean, val sky: List<Pair<Long, Boolean>>)
+    /**
+     * [flame]: when the flame lights (12 hours in), 0 where there is none. [marks]: where the stage signs sit on the
+     * line, 0 to 1 (-1: not on this plan), empty where there are none.
+     */
+    private class Fast(
+        val start: Long, val goal: Long, val goalH: Double, val zh: Boolean, val sky: List<Pair<Long, Boolean>>,
+        val flame: Long, val marks: List<Double>,
+    )
 
     private fun prefs(ctx: Context) = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
@@ -108,6 +119,8 @@ object LiveFast {
             .put("goalH", (a["goalH"] as? Number)?.toDouble() ?: 16.0)
             .put("lang", a["lang"] as? String ?: "en")
             .put("sky", sky)
+            .put("flame", (a["flame"] as? Number)?.toLong() ?: 0L)
+            .put("marks", JSONArray().apply { (a["marks"] as? List<*>)?.forEach { put(((it as? Number)?.toDouble()) ?: -1.0) } })
         prefs(ctx).edit().putString("fast", o.toString()).apply()
     }
 
@@ -117,7 +130,9 @@ object LiveFast {
             val o = JSONObject(s)
             val arr = o.getJSONArray("sky")
             val sky = (0 until arr.length()).map { arr.getJSONArray(it).let { p -> p.getLong(0) to (p.getInt(1) == 1) } }
-            Fast(o.getLong("start"), o.getLong("goal"), o.getDouble("goalH"), o.getString("lang") == "zh", sky)
+            // a fast saved by a build before 0.141.0 has neither
+            val marks = o.optJSONArray("marks")?.let { m -> (0 until m.length()).map { m.optDouble(it, -1.0) } } ?: emptyList()
+            Fast(o.getLong("start"), o.getLong("goal"), o.getDouble("goalH"), o.getString("lang") == "zh", sky, o.optLong("flame", 0L), marks)
         } catch (e: Exception) {
             null
         }
@@ -202,6 +217,9 @@ object LiveFast {
         val ball = Icon.createWithResource(ctx, if (sun) R.drawable.live_sun_3d else R.drawable.live_moon_3d)
         val accent = if (sun) Color.rgb(0xF2, 0xA2, 0x1F) else Color.rgb(0xCF, 0xC3, 0xA6)
         val zh = f.zh
+        // the flame of "Your body now": lit from 12 hours until the goal
+        val lit = !reached && f.flame > 0 && now >= f.flame
+        val burning = l(zh, "Fat burning", "燃脂中")
 
         // far from the goal nothing counts; in the last 4 hours the countdown to the goal; after it the time fasted, counting up
         fun timer(b: Notification.Builder) = if (far) b.setShowWhen(false).setUsesChronometer(false) else b.setShowWhen(true).setUsesChronometer(true).apply {
@@ -261,15 +279,17 @@ object LiveFast {
             val ballRes = if (sun) R.drawable.live_sun_3d else R.drawable.live_moon_3d
             // about as wide as the notification's content, so the picture is hardly scaled; the layout fits it to the real width
             val wide = (ctx.resources.configuration.screenWidthDp - 64).coerceIn(240, 420)
-            val said = if (reached) l(zh, "Goal reached, ${hm(f.goal)}. Started ${hm(f.start)}.", "目标达成，${hm(f.goal)}。${hm(f.start)} 开始。")
+            val said = (if (lit) l(zh, "$burning. ", "$burning。") else "") +
+                if (reached) l(zh, "Goal reached, ${hm(f.goal)}. Started ${hm(f.start)}.", "目标达成，${hm(f.goal)}。${hm(f.start)} 开始。")
                 else l(zh, "Goal at ${hm(f.goal)}. Started ${hm(f.start)}.", "目标 ${hm(f.goal)}。${hm(f.start)} 开始。")
-            fun views(layout: Int, width: Int, rise: Int) = RemoteViews(ctx.packageName, layout).apply {
-                setImageViewBitmap(R.id.live_curve, curve(ctx, width, rise, p / MAX.toFloat(), night, ballRes))
+            // the signs only in the opened notification (the closed one has no room under its line), and only until the goal
+            fun views(layout: Int, width: Int, rise: Int, marks: List<Double>? = null) = RemoteViews(ctx.packageName, layout).apply {
+                setImageViewBitmap(R.id.live_curve, curve(ctx, width, rise, p / MAX.toFloat(), night, ballRes, marks, lit))
                 setTextViewText(R.id.live_start, hm(f.start))
                 setTextViewText(R.id.live_goal, hm(f.goal))
                 setContentDescription(R.id.live_root, said)
             }
-            val big = views(R.layout.live_curve_big, wide, 14).apply {
+            val big = views(R.layout.live_curve_big, wide, 14, f.marks.takeIf { !reached && it.isNotEmpty() }).apply {
                 setTextViewText(R.id.live_start_label, l(zh, "Started", "开始"))
                 setTextViewText(R.id.live_goal_label, l(zh, "Goal", "目标"))
             }
@@ -279,7 +299,7 @@ object LiveFast {
                 .setCustomBigContentView(big)
                 // the moon or sun is on the line; beside it, it would only take the line's room
                 .setLargeIcon(null as Icon?)
-            if (reached) b.setSubText(l(zh, "Goal reached", "目标达成"))
+            if (reached) b.setSubText(l(zh, "Goal reached", "目标达成")) else if (lit) b.setSubText(burning)
         }
         nm.notify(ID, b.build())
     }
@@ -288,18 +308,22 @@ object LiveFast {
      * Lightly's own curved line, as a picture (a notification can't draw): both ends low, the middle lifted by [riseDp],
      * a dot at each end, lit as far as the fast has got ([p], 0 to 1), with the moon or sun riding the lit end.
      * A curve like this moves evenly from left to right, so "lit up to the ball" is a straight cut at the ball.
+     * With [marks] (0 to 1 along the line, -1 for none) the stage signs of "Your body now" hang under it, clear of the
+     * ball: the calm waves, the sugar ring and the flame, which is filled once [flameLit] and an outline before.
      */
-    private fun curve(ctx: Context, widthDp: Int, riseDp: Int, p: Float, night: Boolean, ballRes: Int): Bitmap {
+    private fun curve(ctx: Context, widthDp: Int, riseDp: Int, p: Float, night: Boolean, ballRes: Int, marks: List<Double>? = null, flameLit: Boolean = false): Bitmap {
         val d = ctx.resources.displayMetrics.density
         val r = 10 * d // the ball
         val w = widthDp * d
-        val h = (riseDp + 2) * d + 2 * r
+        // room under the line for the signs, beyond the ball's own
+        val below = if (marks != null) 14 * d else 0f
+        val h = (riseDp + 2) * d + 2 * r + below
         val bmp = Bitmap.createBitmap(Math.round(w), Math.round(h), Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
         // the ends leave room for the ball, which rests on them at the start and at the goal
         val x0 = r
         val x1 = w - r
-        val y = h - r - d
+        val y = h - r - d - below
         val t = p.coerceIn(0f, 1f)
         val bx = x0 + (x1 - x0) * t
         val by = y - 4 * riseDp * d * t * (1 - t)
@@ -330,7 +354,91 @@ object LiveFast {
             setBounds(Math.round(bx - r), Math.round(by - r), Math.round(bx + r), Math.round(by + r))
             draw(c)
         }
+        marks?.take(3)?.forEachIndexed { i, m ->
+            if (m <= 0 || m >= 1) return@forEachIndexed
+            val s = m.toFloat()
+            val sx = x0 + (x1 - x0) * s
+            // far enough under the line that the ball passes above them
+            val sy = y - 4 * riseDp * d * s * (1 - s) + 21 * d
+            val ink = if (night) Color.argb(0x8C, 0xF4, 0xEF, 0xE2) else Color.argb(0x73, 0x1C, 0x1C, 0x1E)
+            if (i == 2 && flameLit) {
+                val size = 16 * d
+                val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(0xF2, 0x8A, 0x1B) }
+                sign(c, sx, sy, size) { drawPath(flameSign(), fill) }
+                fill.color = Color.rgb(0xFF, 0xD8, 0x4A)
+                sign(c, sx, sy, size) { drawPath(flameHeart(), fill) }
+            } else {
+                val size = 13 * d
+                val pen = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    style = Paint.Style.STROKE
+                    strokeCap = Paint.Cap.ROUND
+                    strokeJoin = Paint.Join.ROUND
+                    // 1.35 dp on the screen: the sign is drawn in its own 24 by 24 box
+                    strokeWidth = 1.35f * d * 24 / size
+                    color = ink
+                }
+                val (main, soft) = when (i) {
+                    0 -> wavesSign() to null
+                    1 -> sugarSign(false) to sugarSign(true)
+                    else -> flameSign() to flameHeart()
+                }
+                sign(c, sx, sy, size) { drawPath(main, pen) }
+                if (soft != null) {
+                    pen.alpha = Math.round(Color.alpha(ink) * .55f)
+                    sign(c, sx, sy, size) { drawPath(soft, pen) }
+                }
+            }
+        }
         return bmp
+    }
+
+    // The stage signs of "Your body now": the same drawings as the app's (lib/ui/body_signs.dart), in a 24 by 24 box.
+
+    /** Draws in a 24 by 24 box that is [size] across on the picture, centred on ([cx], [cy]). */
+    private fun sign(c: Canvas, cx: Float, cy: Float, size: Float, draw: Canvas.() -> Unit) {
+        c.save()
+        c.translate(cx - size / 2, cy - size / 2)
+        c.scale(size / 24, size / 24)
+        c.draw()
+        c.restore()
+    }
+
+    /** Two calm waves. */
+    private fun wavesSign() = Path().apply {
+        for (dy in listOf(0f, 6f)) {
+            moveTo(3f, 9f + dy)
+            cubicTo(6f, 6f + dy, 8f, 6f + dy, 11f, 9f + dy)
+            cubicTo(14f, 12f + dy, 16f, 12f + dy, 21f, 9f + dy)
+        }
+    }
+
+    /** The six-sided ring of a sugar, and the smaller ring inside it. */
+    private fun sugarSign(inner: Boolean) = Path().apply {
+        val pts = if (inner) floatArrayOf(12f, 8.5f, 15.5f, 10.5f, 15.5f, 14.5f, 12f, 16.5f, 8.5f, 14.5f, 8.5f, 10.5f)
+            else floatArrayOf(12f, 3f, 19.5f, 7.5f, 19.5f, 16.5f, 12f, 21f, 4.5f, 16.5f, 4.5f, 7.5f)
+        moveTo(pts[0], pts[1])
+        for (k in 2 until pts.size step 2) lineTo(pts[k], pts[k + 1])
+        close()
+    }
+
+    private fun flameSign() = Path().apply {
+        moveTo(12f, 21f)
+        cubicTo(8.4f, 21f, 5.5f, 18.3f, 5.5f, 14.7f)
+        cubicTo(5.5f, 12.1f, 7.1f, 10.4f, 8.5f, 8.5f)
+        cubicTo(9.8f, 6.6f, 10.8f, 5f, 11f, 3f)
+        cubicTo(14f, 4.8f, 17.5f, 8.6f, 18.5f, 12.5f)
+        cubicTo(19.4f, 16.8f, 16.2f, 21f, 12f, 21f)
+        close()
+    }
+
+    /** The flame's heart. */
+    private fun flameHeart() = Path().apply {
+        moveTo(12f, 21f)
+        cubicTo(10.3f, 21f, 9f, 19.7f, 9f, 18f)
+        cubicTo(9f, 16.4f, 10.2f, 15.4f, 12f, 13f)
+        cubicTo(13.8f, 15.4f, 15f, 16.4f, 15f, 18f)
+        cubicTo(15f, 19.7f, 13.7f, 21f, 12f, 21f)
+        close()
     }
 
     /** The fast ended and was kept: how long it was, for 15 minutes, then it goes by itself. */
@@ -371,17 +479,18 @@ object LiveFast {
     private fun cancelAlarm(ctx: Context) = (ctx.getSystemService(Context.ALARM_SERVICE) as AlarmManager).cancel(alarm(ctx))
 
     /**
-     * At the goal (as close as Android allows without the exact-alarm permission), when its last 4 hours begin, else in
-     * 15 minutes; 30 after the goal.
+     * At the goal and when the flame lights (as close as Android allows without the exact-alarm permission), when the
+     * last 4 hours begin, else in 15 minutes; 30 after the goal.
      */
     private fun schedule(ctx: Context, f: Fast) {
         val am = ctx.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         val now = System.currentTimeMillis()
         val pi = alarm(ctx)
-        if (f.goal > now && f.goal - now <= 15 * 60 * 1000L) {
-            // the goal moment: the countdown turns into "Goal reached"
-            if (Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms()) am.setExactAndAllowWhileIdle(AlarmManager.RTC, f.goal, pi)
-            else am.setWindow(AlarmManager.RTC, f.goal, 60 * 1000L, pi)
+        // the next moment that should show on time: the flame lighting, or the goal (the countdown turns into "Goal reached")
+        val moment = listOf(f.flame, f.goal).filter { it > now }.minOrNull()
+        if (moment != null && moment - now <= 15 * 60 * 1000L) {
+            if (Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms()) am.setExactAndAllowWhileIdle(AlarmManager.RTC, moment, pi)
+            else am.setWindow(AlarmManager.RTC, moment, 60 * 1000L, pi)
         } else {
             var next = now + if (f.goal > now) 15 * 60 * 1000L else 30 * 60 * 1000L
             val near = f.goal - NEAR

@@ -11,6 +11,11 @@ import WidgetKit
 /// last 4 hours it counts down and the time left turns yellow; at the goal the disc is full with a thin ring and the
 /// time fasted counts up quietly.
 /// End fast opens Today, where ending stays a hold (pick 2A); the goal is shown once (3A).
+/// "Your body now" comes along (Tengbo's pick "B", 3 Dec 2026): the stage signs sit under the line (calm waves at 4
+/// hours, the sugar ring at 8, the flame at 12), and from 12 hours "Fasting" gives way to the flame and "Fat burning"
+/// (Tengbo's words for this small place; the app keeps "Fat burning speeds up"), and the small island shows the flame
+/// beside its time. Until the goal only: after it everything is as before. No flame on a plan of 12 hours or less, and
+/// neither flame nor signs in Care mode or for a Ramadan fast (the app sends none then).
 struct LightlyLiveActivity: Widget {
   var body: some WidgetConfiguration {
     ActivityConfiguration(for: LightlyFastAttributes.self) { context in
@@ -22,6 +27,7 @@ struct LightlyLiveActivity: Widget {
       let a = context.attributes, s = context.state
       let ph = Phase(s, stale: context.isStale)
       let done = ph == .done
+      let lit = !done && Live.lit(s, stale: context.isStale)
       let t = Words(a.lang)
       let loc = Live.locale(a.lang)
       return DynamicIsland {
@@ -29,10 +35,7 @@ struct LightlyLiveActivity: Widget {
           HStack(spacing: 7) {
             Disc(p: done ? 1 : s.progress, sun: s.sun, unlit: Live.unlitIsland, ring: done)
               .frame(width: 20, height: 20)
-            Text(t.fasting)
-              .font(.system(size: 13, weight: .medium))
-              .foregroundStyle(Live.dim)
-              .lineLimit(1)
+            TitleWords(lit: lit, t: t, flame: 16, fire: Live.fire, quiet: Live.dim)
           }
           .padding(.leading, 6)
         }
@@ -51,9 +54,14 @@ struct LightlyLiveActivity: Widget {
           // cut whether the phone pins the rows to the top or centres them. 38 pt is under the app's 44 pt rule for a
           // button; the island has no more room, and Apple's own island buttons are this size.
           VStack(spacing: 4) {
-            HStack(alignment: .center, spacing: 12) {
+            // with the signs under it the line sits level with the two times, and the signs with their names: the row
+            // is as tall as before (the times and names are taller than the line and its signs)
+            let marks = done ? nil : s.marks
+            HStack(alignment: marks == nil ? .center : .top, spacing: 12) {
               RouteEnd(time: Live.hm(a.start), label: t.started, trailing: false)
-              Route(a: a, full: done, line: Live.cream, unlit: Live.unlitIsland, rise: 13)
+              Route(a: a, full: done, line: Live.cream, unlit: Live.unlitIsland, rise: 13,
+                    marks: marks, lit: lit, sign: Live.cream.opacity(0.55))
+                .padding(.top, marks == nil ? 0 : 4)
               RouteEnd(time: Live.hm(a.goal), label: t.goal, trailing: true)
             }
             HStack(spacing: 12) {
@@ -82,18 +90,26 @@ struct LightlyLiveActivity: Widget {
           .frame(width: 23, height: 23)
       } compactTrailing: {
         // far from the goal: the goal time, nothing ticking. Near it: the countdown, in yellow. After it: time fasted.
-        Group {
+        // From 12 hours the flame stands before the time. The countdown carries a minus and drops its seconds while
+        // hours are left ("−3:57"; Tengbo found a bare "3:57" beside the flame unclear), which also keeps the two
+        // together in the island's small room. That needs iOS 18; older iPhones keep the plain countdown, and no
+        // flame beside it (the two would not fit).
+        HStack(spacing: 4) {
+          if lit, ph == .far || Live.shortCountdown { FlameIcon(size: 15) }
           if ph == .far {
             Text(Live.hm(a.goal))
+          } else if ph == .near {
+            Live.left(a)
           } else {
-            Live.big(a, done: done)
+            Live.big(a, done: true)
+              .multilineTextAlignment(.trailing)
+              .frame(maxWidth: 64)
           }
         }
         .font(.system(size: 15, weight: .semibold))
         .monospacedDigit()
+        .lineLimit(1)
         .foregroundStyle(ph == .near ? Live.sunYellow : Live.cream)
-        .multilineTextAlignment(.trailing)
-        .frame(maxWidth: 64)
       } minimal: {
         Disc(p: done ? 1 : s.progress, sun: s.sun, unlit: Live.unlitIsland, ring: done)
           .frame(width: 23, height: 23)
@@ -105,15 +121,18 @@ struct LightlyLiveActivity: Widget {
 }
 
 /// Where the fast is on its way. The phone changes the picture by itself only once (when the content goes stale), so the
-/// app sets that moment to the start of the last 4 hours while the goal is far, and to the goal once it is near.
+/// app sets that moment to the next thing that changes the picture (the flame lighting, the start of the last 4 hours,
+/// the goal) and says in the content which of them it is (`next`).
 enum Phase {
   case far, near, done
 
   init(_ s: LightlyFastAttributes.ContentState, stale: Bool) {
     let near = s.near ?? true // content from before this design went stale at the goal
-    if s.reached || s.ended != nil || (near && stale) {
+    // content from before 0.141.0 names no moment: it went stale when the last 4 hours began, then at the goal
+    let next = s.next ?? (near ? 4 : 2)
+    if s.reached || s.ended != nil || (stale && next & 4 != 0) {
       self = .done
-    } else if near || stale {
+    } else if near || (stale && next & 2 != 0) {
       self = .near
     } else {
       self = .far
@@ -132,15 +151,14 @@ struct LockView: View {
     let t = Words(a.lang)
     let ph = Phase(s, stale: stale)
     let done = ph == .done
+    let lit = !done && Live.lit(s, stale: stale)
     let dark = scheme == .dark
     let unlit = dark ? Live.unlitIsland : Color(red: 0xE3 / 255, green: 0xDE / 255, blue: 0xD2 / 255)
     VStack(alignment: .leading, spacing: 0) {
       HStack(spacing: 7) {
         Disc(p: done ? 1 : s.progress, sun: s.sun, unlit: unlit, ring: done)
           .frame(width: 18, height: 18)
-        Text(t.fasting)
-          .font(.system(size: 13, weight: .medium))
-          .foregroundStyle(.secondary)
+        TitleWords(lit: lit, t: t, flame: 15, fire: dark ? Live.fire : Live.fireInk, quiet: Color.secondary)
         Spacer(minLength: 8)
         Text(t.hours(a.goalH))
           .font(.system(size: 13, weight: .medium))
@@ -152,7 +170,8 @@ struct LockView: View {
         .lineLimit(1)
         .minimumScaleFactor(0.7)
         .padding(.top, 6)
-      Route(a: a, full: done, line: dark ? Live.cream : Color.primary, unlit: unlit, rise: 16)
+      Route(a: a, full: done, line: dark ? Live.cream : Color.primary, unlit: unlit, rise: 16,
+            marks: done ? nil : s.marks, lit: lit, sign: dark ? Live.cream.opacity(0.55) : Color.primary.opacity(0.45))
         .padding(.top, 8)
       HStack(alignment: .firstTextBaseline, spacing: 5) {
         Text(Live.hm(a.start)).font(.system(size: 15, weight: .semibold))
@@ -166,6 +185,35 @@ struct LockView: View {
       .padding(.top, 4)
     }
     .padding(14)
+  }
+}
+
+/// The small words beside the disc: "Fasting", and from 12 hours until the goal the flame and "Fat burning".
+struct TitleWords: View {
+  let lit: Bool
+  let t: Words
+  /// how tall the flame is
+  let flame: CGFloat
+  let fire: Color
+  let quiet: Color
+
+  var body: some View {
+    if lit {
+      HStack(spacing: 5) {
+        FlameIcon(size: flame)
+        Text(t.burning)
+          .font(.system(size: 13, weight: .semibold))
+          .foregroundStyle(fire)
+          .lineLimit(1)
+          // the opened island has little room beside the camera on a small iPhone
+          .minimumScaleFactor(0.8)
+      }
+    } else {
+      Text(t.fasting)
+        .font(.system(size: 13, weight: .medium))
+        .foregroundStyle(quiet)
+        .lineLimit(1)
+    }
   }
 }
 
@@ -222,9 +270,18 @@ struct Route: View {
   let unlit: Color
   /// how far the middle of the line lifts above its ends
   let rise: CGFloat
+  /// where the stage signs sit under the line, 0 to 1 along it (the calm waves, the sugar ring, the flame; -1: not on
+  /// this plan); nil for a line without signs
+  var marks: [Double]? = nil
+  /// the flame is lit (12 hours in): its sign is the filled flame, before that an outline like the other signs
+  var lit = false
+  var sign: Color = .secondary
 
   private let dot: CGFloat = 8
   private let row: CGFloat = 4
+  /// the signs hang this far under the line (to their middle), and the line keeps this much room under it for them
+  private let drop: CGFloat = 15
+  private let room: CGFloat = 14
 
   var body: some View {
     let curve = ArcLine(inset: dot / 2).stroke(style: StrokeStyle(lineWidth: 4, lineCap: .round))
@@ -259,6 +316,110 @@ struct Route: View {
       .frame(height: height, alignment: .bottom)
     }
     .frame(height: height)
+    .overlay {
+      if let marks {
+        GeometryReader { g in
+          // the same curve as ArcLine: it runs evenly from left to right, so a mark's place along it is its x
+          let yb = height - dot / 2, lift = height - dot
+          ForEach(Array(marks.prefix(3).enumerated()), id: \.offset) { i, m in
+            let s = CGFloat(m)
+            if s > 0, s < 1 {
+              mark(i)
+                .position(x: dot / 2 + (g.size.width - dot) * s, y: yb - 4 * lift * s * (1 - s) + drop)
+            }
+          }
+        }
+        // the words beside the disc say it; the small signs are a picture
+        .accessibilityHidden(true)
+      }
+    }
+    .padding(.bottom, marks == nil ? 0 : room)
+  }
+
+  @ViewBuilder private func mark(_ i: Int) -> some View {
+    let pen = StrokeStyle(lineWidth: 1.35, lineCap: .round, lineJoin: .round)
+    switch i {
+    case 0:
+      SignShape(kind: .waves).stroke(sign, style: pen).frame(width: 13, height: 13)
+    case 1:
+      ZStack {
+        SignShape(kind: .sugar).stroke(sign, style: pen)
+        SignShape(kind: .sugarIn).stroke(sign.opacity(0.55), style: pen)
+      }
+      .frame(width: 13, height: 13)
+    default:
+      if lit {
+        FlameIcon(size: 16)
+      } else {
+        ZStack {
+          SignShape(kind: .flame).stroke(sign, style: pen)
+          SignShape(kind: .flameIn).stroke(sign.opacity(0.55), style: pen)
+        }
+        .frame(width: 13, height: 13)
+      }
+    }
+  }
+}
+
+/// The stage signs of "Your body now", the same drawings as the app's (lib/ui/body_signs.dart), in a 24 by 24 box that
+/// is fitted to the frame's height and centred in its width.
+struct SignShape: Shape {
+  enum Kind { case waves, sugar, sugarIn, flame, flameIn }
+  let kind: Kind
+
+  func path(in r: CGRect) -> Path {
+    var p = Path()
+    func pt(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: x, y: y) }
+    func ring(_ a: [CGPoint]) {
+      p.move(to: a[0])
+      for q in a.dropFirst() { p.addLine(to: q) }
+      p.closeSubpath()
+    }
+    switch kind {
+    case .waves:
+      // two calm waves
+      for dy in [CGFloat(0), 6] {
+        p.move(to: pt(3, 9 + dy))
+        p.addCurve(to: pt(11, 9 + dy), control1: pt(6, 6 + dy), control2: pt(8, 6 + dy))
+        p.addCurve(to: pt(21, 9 + dy), control1: pt(14, 12 + dy), control2: pt(16, 12 + dy))
+      }
+    case .sugar:
+      // the six-sided ring of a sugar
+      ring([pt(12, 3), pt(19.5, 7.5), pt(19.5, 16.5), pt(12, 21), pt(4.5, 16.5), pt(4.5, 7.5)])
+    case .sugarIn:
+      ring([pt(12, 8.5), pt(15.5, 10.5), pt(15.5, 14.5), pt(12, 16.5), pt(8.5, 14.5), pt(8.5, 10.5)])
+    case .flame:
+      p.move(to: pt(12, 21))
+      p.addCurve(to: pt(5.5, 14.7), control1: pt(8.4, 21), control2: pt(5.5, 18.3))
+      p.addCurve(to: pt(8.5, 8.5), control1: pt(5.5, 12.1), control2: pt(7.1, 10.4))
+      p.addCurve(to: pt(11, 3), control1: pt(9.8, 6.6), control2: pt(10.8, 5))
+      p.addCurve(to: pt(18.5, 12.5), control1: pt(14, 4.8), control2: pt(17.5, 8.6))
+      p.addCurve(to: pt(12, 21), control1: pt(19.4, 16.8), control2: pt(16.2, 21))
+      p.closeSubpath()
+    case .flameIn:
+      // the flame's heart
+      p.move(to: pt(12, 21))
+      p.addCurve(to: pt(9, 18), control1: pt(10.3, 21), control2: pt(9, 19.7))
+      p.addCurve(to: pt(12, 13), control1: pt(9, 16.4), control2: pt(10.2, 15.4))
+      p.addCurve(to: pt(15, 18), control1: pt(13.8, 15.4), control2: pt(15, 16.4))
+      p.addCurve(to: pt(12, 21), control1: pt(15, 19.7), control2: pt(13.7, 21))
+      p.closeSubpath()
+    }
+    let k = r.height / 24
+    return p.applying(CGAffineTransform(a: k, b: 0, c: 0, d: k, tx: r.midX - 12 * k, ty: r.minY))
+  }
+}
+
+/// The lit flame of "Your body now": orange with a yellow heart, `size` tall and three quarters as wide.
+struct FlameIcon: View {
+  let size: CGFloat
+
+  var body: some View {
+    ZStack {
+      SignShape(kind: .flame).fill(Live.flame)
+      SignShape(kind: .flameIn).fill(Live.flameHeart)
+    }
+    .frame(width: size * 0.75, height: size)
   }
 }
 
@@ -327,6 +488,19 @@ enum Live {
   static let sunYellow = Color(red: 1, green: 0xD0 / 255, blue: 0x45 / 255)
   static let amber = Color(red: 0x8A / 255, green: 0x5A / 255, blue: 0)
   static let dim = Color(white: 0.92).opacity(0.6)
+  /// the flame of "Your body now" and its heart (as in lib/ui/body_signs.dart), and its words: a warm orange on the
+  /// black island and a dark Lock Screen, a deep one on a light Lock Screen
+  static let flame = Color(red: 0xF2 / 255, green: 0x8A / 255, blue: 0x1B / 255)
+  static let flameHeart = Color(red: 1, green: 0xD8 / 255, blue: 0x4A / 255)
+  static let fire = Color(red: 1, green: 0xB0 / 255, blue: 0x4A / 255)
+  static let fireInk = Color(red: 0xB8 / 255, green: 0x56 / 255, blue: 0)
+
+  /// The flame is lit: it was at the last update, or the phone is redrawing at the moment it lights. Never once the
+  /// fast has reached its goal or ended, and never where the app sent no flame (`lit` is nil then).
+  static func lit(_ s: LightlyFastAttributes.ContentState, stale: Bool) -> Bool {
+    guard let lit = s.lit, !s.reached, s.ended == nil else { return false }
+    return lit || (stale && (s.next ?? 0) & 1 != 0)
+  }
 
   /// The app's own language for the phone's time words ("in 3 hours", "3小时后"), whatever the phone is set to.
   static func locale(_ lang: String) -> Locale { Locale(identifier: lang == "zh" ? "zh-Hans" : "en") }
@@ -343,6 +517,30 @@ enum Live {
       Text(a.start, style: .timer)
     } else {
       Text(timerInterval: a.start...a.goal, countsDown: true)
+    }
+  }
+
+  /// iOS 18 can count down without seconds while hours are left, which the small island's countdown needs.
+  static var shortCountdown: Bool {
+    if #available(iOS 18.0, *) { return true }
+    return false
+  }
+
+  /// The small island's countdown in the last 4 hours: "−3:57" (hours and minutes, then minutes and seconds in the
+  /// last hour), the minus saying it is time left. Older iPhones keep the plain countdown with its seconds.
+  @ViewBuilder static func left(_ a: LightlyFastAttributes) -> some View {
+    if #available(iOS 18.0, *) {
+      if a.goal > a.start {
+        HStack(spacing: 0) {
+          Text(verbatim: "\u{2212}")
+          Text(.currentDate, format: SystemFormatStyle.Timer(countingDownIn: a.start..<a.goal, showsHours: true, maxFieldCount: 2))
+        }
+        .frame(maxWidth: 58)
+      } else {
+        Live.big(a, done: false).multilineTextAlignment(.trailing).frame(maxWidth: 64)
+      }
+    } else {
+      Live.big(a, done: false).multilineTextAlignment(.trailing).frame(maxWidth: 64)
     }
   }
 
@@ -389,6 +587,8 @@ struct Words {
   var end: String { l("End fast", "结束断食") }
   var fasted: String { l("Fasted", "已断食") }
   var fasting: String { l("Fasting", "断食中") }
+  /// from 12 hours, beside the flame: short for the app's "Fat burning speeds up" (Tengbo's pick "B · Fat burning")
+  var burning: String { l("Fat burning", "燃脂中") }
   var started: String { l("Started", "开始") }
   var ended: String { l("Ended", "结束") }
   /// before the phone's "in 3 hours" in English, after its "3小时后" in Chinese

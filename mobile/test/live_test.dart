@@ -13,13 +13,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 const oslo = Place('here', lat: 59.91, lon: 10.75, zone: 'Europe/Oslo');
 const tromso = Place('pick', lat: 69.65, lon: 18.96, zone: 'Europe/Oslo');
 
-Future<Store> store({Map<String, dynamic>? cur, bool live = true}) async {
+Future<Store> store({Map<String, dynamic>? cur, bool live = true, bool care = false}) async {
   SharedPreferences.setMockInitialValues({
     'lightly:v1': jsonEncode({
       'v': 1,
       'onboarded': true,
       'lang': 'zh',
-      'profile': {'fastedBefore': true, 'safety': false},
+      'profile': {'fastedBefore': true, 'safety': care},
       'planId': '16',
       'place': {'key': 'here', 'lat': 59.91, 'lon': 10.75, 'zone': 'Europe/Oslo'},
       'cur': cur,
@@ -45,11 +45,27 @@ void main() {
   test('a running fast: its start, its goal, the language and the sky, nothing else', () async {
     final s = await store(cur: {'start': now - 3 * H, 'goalH': 16.5});
     final p = LiveFast.payload(s, now)!;
-    expect(p.keys.toSet(), {'start', 'goal', 'goalH', 'lang', 'sky'});
+    expect(p.keys.toSet(), {'start', 'goal', 'goalH', 'lang', 'sky', 'marks', 'flame'});
+    expect(p['flame'], now - 3 * H + 12 * H, reason: 'the flame lights 12 hours in');
+    expect(p['marks'], [4 / 16.5, 8 / 16.5, 12 / 16.5]);
     expect(p['start'], now - 3 * H);
     expect(p['goal'], now - 3 * H + (16.5 * H).round());
     expect(p['goalH'], 16.5);
     expect(p['lang'], 'zh');
+  });
+
+  test('the stage signs: only inside the plan; no flame on 12 hours or less; none in Care mode or for a Ramadan fast', () async {
+    expect(LiveFast.marks(16), [.25, .5, .75]);
+    expect(LiveFast.marks(12), [4 / 12, 8 / 12, -1]);
+    expect(LiveFast.marks(6), [4 / 6, -1, -1]);
+    expect(LiveFast.marks(36), [4 / 36, 8 / 36, 12 / 36]);
+    final short = LiveFast.payload(await store(cur: {'start': now - 3 * H, 'goalH': 12}), now)!;
+    expect(short.containsKey('flame'), isFalse);
+    expect(short['marks'], [4 / 12, 8 / 12, -1]);
+    final ram = LiveFast.payload(await store(cur: {'start': now - 3 * H, 'goalH': 16, 'planId': 'ramadan'}), now)!;
+    expect(ram.keys.toSet(), {'start', 'goal', 'goalH', 'lang', 'sky'});
+    final care = LiveFast.payload(await store(cur: {'start': now - 3 * H, 'goalH': 16}, care: true), now)!;
+    expect(care.keys.toSet(), {'start', 'goal', 'goalH', 'lang', 'sky'});
   });
 
   test('the sky: a sunrise then a sunset each day, a day back to three ahead, in order', () {

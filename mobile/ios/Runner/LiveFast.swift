@@ -14,6 +14,9 @@ struct LightlyFastAttributes: ActivityAttributes {
     var ended: Date?
     var near: Bool?
     var goalSun: Bool?
+    var lit: Bool?
+    var next: Int?
+    var marks: [Double]?
   }
 
   var start: Date
@@ -122,6 +125,10 @@ final class LiveFast: NSObject, FlutterPlugin {
     let goalH: Double
     let lang: String
     let sky: [[Double]]
+    /// when the flame of "Your body now" lights (12 hours in); nil on a plan that never reaches it, in Care mode, in Ramadan
+    let flame: Date?
+    /// where the stage signs sit on the line, 0 to 1 (-1: not on this plan); empty where there are none
+    let marks: [Double]
   }
 
   private static func ms(_ v: Any?) -> Date? {
@@ -134,7 +141,8 @@ final class LiveFast: NSObject, FlutterPlugin {
           let start = ms(d["start"]), let goal = ms(d["goal"]) else { return nil }
     let sky = (d["sky"] as? [[NSNumber]] ?? []).map { $0.map(\.doubleValue) }
     return Fast(start: start, goal: goal, goalH: (d["goalH"] as? NSNumber)?.doubleValue ?? 16,
-                lang: d["lang"] as? String ?? "en", sky: sky)
+                lang: d["lang"] as? String ?? "en", sky: sky, flame: ms(d["flame"]),
+                marks: (d["marks"] as? [NSNumber] ?? []).map(\.doubleValue))
   }
 
   /// Sun between the last sunrise and the next sunset, from the turns the app sent (polar day or night: the one marker).
@@ -149,16 +157,25 @@ final class LiveFast: NSObject, FlutterPlugin {
   private static func state(_ f: Fast, at now: Date) -> LightlyFastAttributes.ContentState {
     let total = f.goal.timeIntervalSince(f.start)
     let p = total > 0 ? now.timeIntervalSince(f.start) / total : 1
+    // what the phone's one redraw of its own will stand for (two moments can fall together: on a 16 hour plan the flame
+    // lights as the last 4 hours begin)
+    var next = 0
+    if let d = staleDate(f, at: now) {
+      func at(_ x: Date?) -> Bool { x.map { abs($0.timeIntervalSince(d)) < 1 } ?? false }
+      if at(f.flame) { next |= 1 }
+      if at(f.goal.addingTimeInterval(-nearSpan)) { next |= 2 }
+      if at(f.goal) { next |= 4 }
+    }
     return .init(progress: min(max(p, 0), 1), sun: sun(f, at: now), reached: now >= f.goal, ended: nil,
-                 near: f.goal.timeIntervalSince(now) <= nearSpan, goalSun: sun(f, at: f.goal))
+                 near: f.goal.timeIntervalSince(now) <= nearSpan, goalSun: sun(f, at: f.goal),
+                 lit: f.flame.map { now >= $0 }, next: next, marks: f.marks.isEmpty ? nil : f.marks)
   }
 
-  /// When iPhone should redraw by itself (it does so once, when the content goes stale): at the start of the last 4 hours
-  /// while the goal is far, at the goal once it is near.
+  /// When iPhone should redraw by itself (it does so once, when the content goes stale): at the next of the moment the
+  /// flame lights (12 hours in), the start of the last 4 hours, and the goal. The content says which (`next`).
   private static func staleDate(_ f: Fast, at now: Date) -> Date? {
     guard f.goal > now else { return nil }
-    let near = f.goal.addingTimeInterval(-nearSpan)
-    return near > now ? near : f.goal
+    return ([f.flame, f.goal.addingTimeInterval(-nearSpan), f.goal] as [Date?]).compactMap { $0 }.filter { $0 > now }.min()
   }
 
   private static var began: [String: Double] {
@@ -262,7 +279,8 @@ final class LiveFast: NSObject, FlutterPlugin {
     began = [:]
   }
 
-  /// Asks iPhone to wake the app again: at the goal, when its last 4 hours begin, or in 15 minutes, whichever is sooner.
+  /// Asks iPhone to wake the app again: at the goal, when its last 4 hours begin, when the flame lights, or in 15 minutes,
+  /// whichever is sooner.
   /// iPhone decides when it really runs.
   static func scheduleRefresh() {
     guard #available(iOS 16.2, *), let f = saved else { return }
@@ -273,6 +291,8 @@ final class LiveFast: NSObject, FlutterPlugin {
     let near = f.goal.addingTimeInterval(-nearSpan)
     var next = f.goal > now ? min(f.goal, now.addingTimeInterval(15 * 60)) : now.addingTimeInterval(30 * 60)
     if near > now { next = min(next, near) }
+    // and when the flame lights
+    if let flame = f.flame, flame > now { next = min(next, flame) }
     let r = BGAppRefreshTaskRequest(identifier: refreshTask)
     r.earliestBeginDate = next
     BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: refreshTask)
