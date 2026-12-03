@@ -239,6 +239,8 @@ void main() {
     expect(opened?.queryParameters['redirect_to'], 'app.bluemoon.fasting://auth');
     final v = s.prefs!.getString('lightly:pkce')!;
     expect(opened?.queryParameters['code_challenge'], Cloud.challenge(v));
+    // Google shows its list of accounts every time, so a wrong account picked once is never picked again silently
+    expect(opened?.queryParameters['prompt'], 'select_account');
 
     fake.google = false;
     opened = null;

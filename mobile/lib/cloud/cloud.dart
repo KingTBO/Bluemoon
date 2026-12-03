@@ -212,9 +212,12 @@ class Cloud extends ChangeNotifier {
   }
 
   // ---------- Google: Google's page in an in-app browser, then back through the link ----------
+  // Google is always asked for its list of accounts (prompt=select_account, which Supabase hands on to Google). Without
+  // it Google signs in with whichever account the phone's browser used last and never asks, so someone who picked the
+  // wrong account once could not get to the right one (Tengbo's friend, 2026-12-03).
   Uri oauthUrl(String provider, String verifier) => Uri.parse(
     '${CloudCfg.url}/auth/v1/authorize?provider=$provider&redirect_to=${Uri.encodeComponent(CloudCfg.redirect)}'
-    '&code_challenge=${challenge(verifier)}&code_challenge_method=s256',
+    '&code_challenge=${challenge(verifier)}&code_challenge_method=s256${provider == 'google' ? '&prompt=select_account' : ''}',
   );
 
   /// Opens the provider's page. Returns false when it couldn't (switched off in Supabase, or no browser).

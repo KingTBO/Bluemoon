@@ -4,6 +4,10 @@ Bluemoon (轻伴), formerly Lightly. Every change that reaches GitHub gets a ver
 
 Categories: **feature**, **fix**, **design**, **copy**, **docs**, **performance**, **chore**. Version numbers are `0.MINOR.PATCH` until the first public launch: a feature or visible design change bumps MINOR, a fix, copy, docs or chore change bumps PATCH. Versions up to 0.19.2 were assigned afterwards from the commit history, so they are approximate; each has a git tag and a labelled issue.
 
+## 0.142.2
+- **fix** Native: signing in with Google now always shows Google's list of accounts. Tengbo, 2026-12-03: a friend signed in with the wrong Google account, deleted that Bluemoon account, tried Google again and was signed straight back in with the wrong one, with no way to choose. Google's page runs in the phone's browser, which remembers the last account, and we never asked it to show the list. Now we do (`prompt=select_account`), on Android and iPhone. The web app is not changed here.
+- Tested: unit and widget tests (546); the Google test now also checks that the list is asked for. Not tried against Google itself from here (the build machine cannot reach the sign-in server), so it needs one try on a phone.
+
 ## 0.142.1
 - **fix** Native: in "Your body now", the two small labels under the open stage's bar ("2 h 30 m in this stage" and "Next about tomorrow 00:00") no longer fight for one line. Late in the evening, when the next stage falls on the next day, the right label grew and squeezed the left one; on the widest test layout it ran 36 points past the edge, which stopped the Android build of v0.142.0 (it ran at 19:46 UTC; the iPhone build went out as 84). The labels now sit side by side while both fit and one under the other when they do not, in English and 中文.
 - Tested: unit and widget tests (546), with a new one for the two labels on a narrow phone, and the whole "Your body now" file also run in UTC at the hour that failed; real screens of the sheet by day (one line) and late in the evening (two lines), in English and in 中文 on a small phone.

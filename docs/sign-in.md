@@ -26,6 +26,10 @@ the link can do nothing with it.
 
 Google needs nothing new: the Google provider the web app uses also serves the phone.
 
+Google is always asked for its list of accounts (`prompt=select_account` on the authorize link, v0.142.2). Google's page
+runs in the phone's browser, which remembers the last account; without the list it signed in with that one and never
+asked, so a wrong account picked once kept coming back, also after the Bluemoon account made with it was deleted.
+
 ## Later
 
 - Apple on Android would need a Services ID, a key and a secret that expires every six months. Most Android users have no
