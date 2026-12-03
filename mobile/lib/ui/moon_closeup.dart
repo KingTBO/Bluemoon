@@ -43,7 +43,8 @@ class MoonInfo {
 
 /// The moon, large: a tap on Today's moon grows it past the edges of the screen (Tengbo picked this on 2026-12-02, after
 /// Apple's Astronomy wallpaper). The light is a real phase here, and a drag turns the Moon under the finger.
-/// By day it is the Sun (since 0.136.0): the real one, from NASA's whole-Sun map, all of it lit, turned the same way.
+/// By day it is the Sun (since 0.136.0): NASA's whole-Sun map, as on Today (since 0.137.0), all of it lit here, turned the
+/// same way.
 /// Today's own moon steps aside while this one is up, so there is only ever one.
 class MoonCloseUp extends StatefulWidget {
   final OrbState orb;
@@ -94,7 +95,7 @@ class MoonCloseUp extends StatefulWidget {
   @visibleForTesting
   static Offset lastTurn = Offset.zero;
 
-  /// How much of the real Sun's surface was last painted over the sun Today draws (0 to 1), for tests.
+  /// 1 when the Sun was last painted from the fine map, 0 when from the small one Today uses, for tests.
   @visibleForTesting
   static double lastSun = 0;
 
@@ -157,10 +158,9 @@ class _MoonCloseUpState extends State<MoonCloseUp> with TickerProviderStateMixin
 
   ui.FragmentShader? _shader;
   ({ui.Image albedo, ui.Image relief})? _fine;
-  // the real Sun's surface, read when there is any sun in the disc; it comes in softly over the sun Today draws
+  // the Sun's surface three times finer than Today's, read when there is any sun in the disc
   ui.Image? _sun;
   bool _sunAsked = false;
-  late final AnimationController _sunIn = AnimationController(vsync: this, duration: const Duration(milliseconds: 260));
   final _loaded = ValueNotifier(0);
   late MoonInfo _info = widget.info.value!;
   double _to = 1, _rawX = 0, _rawY = 0;
@@ -197,12 +197,7 @@ class _MoonCloseUpState extends State<MoonCloseUp> with TickerProviderStateMixin
         return;
       }
       _sun = im;
-      if (im == null) return;
-      if (_reduce) {
-        _sunIn.value = 1;
-      } else {
-        _sunIn.forward();
-      }
+      _loaded.value++;
     });
   }
 
@@ -459,7 +454,6 @@ class _MoonCloseUpState extends State<MoonCloseUp> with TickerProviderStateMixin
     _ax.dispose();
     _ay.dispose();
     _fade.dispose();
-    _sunIn.dispose();
     _loaded.dispose();
     _shader?.dispose();
     _sun?.dispose();
@@ -664,7 +658,7 @@ class _MoonCloseUpState extends State<MoonCloseUp> with TickerProviderStateMixin
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
-                    RepaintBoundary(child: CustomPaint(painter: _MoonPainter(this, Listenable.merge([_z, _ax, _ay, _loaded, _sunIn, widget.orb.frame])))),
+                    RepaintBoundary(child: CustomPaint(painter: _MoonPainter(this, Listenable.merge([_z, _ax, _ay, _loaded, widget.orb.frame])))),
                     words,
                   ],
                 ),
@@ -711,7 +705,8 @@ class _MoonPainter extends CustomPainter {
     final sh = s._shader, a = orb.assets;
     if (sh == null || a == null) return;
     final side = d.r * 236 / 84, fine = k > .12 ? s._fine : null;
-    MoonCloseUp.lastSun = s._sun == null ? 0 : light * s._sunIn.value;
+    final sun = (k > .12 ? s._sun : null) ?? a.sun;
+    MoonCloseUp.lastSun = sun != null && sun == s._sun ? 1 : 0;
     paintOrb(
       canvas,
       area,
@@ -733,8 +728,8 @@ class _MoonPainter extends CustomPainter {
       ly: orb.ly,
       t: 0,
       k: light,
-      sun: s._sun,
-      sk: MoonCloseUp.lastSun,
+      sun: sun,
+      sk: 1,
     );
   }
 

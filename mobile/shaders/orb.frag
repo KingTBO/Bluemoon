@@ -3,8 +3,8 @@
 // uAlb (colour) and uRel (slopes: red toward east, green toward north, .5 is flat). Row 0 of both is the south pole.
 // uK goes from 0 (Today's look: the light fills as a wedge from 12 o'clock) to 1 (the close-up: the light is a real phase,
 // coming from uL, and every slope near its edge is lit or in shade).
-// uSk is 0 for Today's sun (drawn here, from nothing) and 1 for the close-up's: the real Sun, all of it lit, from NASA's
-// whole-Sun map (tool/bake_sun.py) in uSun.
+// uSk is 1 when the sun's surface is the real Sun, from NASA's whole-Sun map (tool/bake_sun.py) in uSun, and 0 when that
+// picture could not be read: the sun is then drawn here, from nothing.
 #version 460 core
 #include <flutter/runtime_effect.glsl>
 
@@ -48,7 +48,7 @@ void main(){
  float edge=1.-smoothstep(1.-px*1.5,1.,r);
  float fall=exp(-max(r-1.,0.)*5.2)*smoothstep(1.43,1.02,r);
  // against the close-up's dark the sun's glow is a deeper orange: Today's pale gold would turn to khaki over night blue
- vec3 gc=mix(mix(vec3(1.,.74,.30),vec3(1.,.55,.13),uSk),vec3(.86,.90,1.),uMoon);float ga=mix(uGlow*.5,uHalo*.42,uMoon)*fall*(1.-edge);
+ vec3 gc=mix(mix(vec3(1.,.74,.30),vec3(1.,.55,.13),uK),vec3(.86,.90,1.),uMoon);float ga=mix(uGlow*.5,uHalo*.42,uMoon)*fall*(1.-edge);
  if(edge<=0.){fragColor=vec4(gc*ga,ga);return;}
  float z=sqrt(max(1.-r*r,0.));vec3 n=vec3(q,z);
  float aa=fract(atan(q.x,q.y)/6.2831853+1.);if(uSw<0.)aa=1.-aa;float ws=clamp(((1.-uMoon)*1.22-aa)/.22,0.,1.);ws=ws*ws*(3.-2.*ws);float mm=uSw==0.?uMoon:1.-ws;
@@ -78,7 +78,7 @@ void main(){
  }
  vec3 sun=vec3(0.);
  if(mm<.999){
-  // Today's sun flickers a little; the real Sun covers it whole, so the flicker is not worked out under it
+  // the sun drawn from nothing flickers a little; the real Sun covers it whole, so the flicker is not worked out under it
   float gr=uSk<1.?fbm(o*4.+vec3(0.,0.,uTime*.04)):.5;
   sun=mix(vec3(1.,.46,.05),vec3(1.,.95,.76),pow(z,.5));sun*=.975+.05*gr;sun=mix(sun,vec3(1.,.99,.9),.16*smoothstep(.55,1.,z));
   // the real Sun: dimmer and redder toward its rim, as the Sun is

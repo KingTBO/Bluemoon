@@ -33,6 +33,7 @@ Future<ValueNotifier<MoonInfo?>> moon(
   // the shader and the Moon's surface are read from the bundle for real; without them a tap opens nothing
   final a = await t.runAsync(OrbAssets.load);
   expect(a, isNotNull, reason: 'the moon shader and NASA\'s map load from the bundle');
+  expect(a!.sun, isNotNull, reason: 'and NASA\'s map of the Sun, which Today\'s small sun is drawn from');
   final n = ValueNotifier<MoonInfo?>(say);
   addTearDown(n.dispose);
   await t.pumpWidget(
@@ -496,7 +497,7 @@ void main() {
       await t.pump();
       expect(k('moonCloseUp'), findsOneWidget);
       expect((disc().c - home.center).distance, lessThan(.5), reason: 'the first frame: the large sun is exactly where Today\'s sun is');
-      expect(MoonCloseUp.lastSun, 0, reason: 'and it is Today\'s own sun, so nothing jumps');
+      expect(MoonCloseUp.lastSun, 0, reason: 'and it is drawn from the small map Today uses, so nothing jumps');
       // NASA's map of the Sun is read from the bundle for real
       for (var i = 0; i < 40 && MoonCloseUp.lastSun < 1; i++) {
         await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
@@ -507,7 +508,7 @@ void main() {
       for (var i = 0; i < 90; i++) {
         await t.pump(const Duration(milliseconds: 16));
       }
-      expect(MoonCloseUp.lastSun, 1, reason: 'the real Sun\'s surface has come in');
+      expect(MoonCloseUp.lastSun, 1, reason: 'the fine map of the Sun has taken over');
       expect(disc().r, closeTo(393, 1));
       expect(disc().c.dx - disc().r, inInclusiveRange(-80, 0), reason: 'the rim curves down the left, just past the edge at its middle');
       expect(disc().c.dy, closeTo(852 * .44, 1));
@@ -555,7 +556,7 @@ void main() {
     expect(disc().r, closeTo(393, 1), reason: 'past ${MoonCloseUp.commit}: it carried on to the close-up');
   });
 
-  testWidgets('Reduce Motion: the sun fades in large where it is, already the real Sun', (t) async {
+  testWidgets('Reduce Motion: the sun fades in large where it is', (t) async {
     await moon(t, amt: 0, sky: SkyTheme.day, p: .87, reduce: true);
     await t.tap(k('orb'));
     await t.pump();
@@ -566,7 +567,7 @@ void main() {
       await t.pump(const Duration(milliseconds: 16));
       await t.pump(const Duration(milliseconds: 16));
     }
-    expect(MoonCloseUp.lastSun, 1, reason: 'no soft coming in either: it is there in one step');
+    expect(MoonCloseUp.lastSun, 1, reason: 'the fine map is read');
   });
 
   testWidgets('on Today the close-up opens during a fast by night and by day, and says the time Today says', (t) async {

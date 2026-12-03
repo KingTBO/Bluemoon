@@ -7,7 +7,9 @@ light). NASA made it for pictures, not for science. Download one frame of the 40
 
     python3 tool/bake_sun.py solarSphere304A.0000.jpg
 
-It writes assets/sun_hi.jpg (3072 x 1536; row 0 is the south pole), read only while the close-up is open by day.
+It writes, into assets/ (row 0 of both pictures is the south pole):
+  sun.jpg     1024 x 512   for the small sun on Today
+  sun_hi.jpg  3072 x 1536  the same for the close-up, read only while it is open by day
 NASA's frame is coloured red, as ultraviolet pictures of the Sun usually are; here its brightness is kept and the colour
 is the gold of the app's own sun, so the small sun on Today and the large one are the same sun.
 Needs numpy and Pillow.
@@ -19,7 +21,6 @@ import numpy as np
 from PIL import Image
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'assets')
-W = 3072
 # the side that faces us in the close-up before anyone turns it: a quarter turn on from the middle of NASA's frame,
 # where two bright active regions sit a little above and below the equator
 FACE = .699
@@ -29,16 +30,18 @@ DARK, MID, BRIGHT = np.array([.93, .40, .04]), np.array([1., .74, .28]), np.arra
 def main():
     if len(sys.argv) != 2:
         sys.exit(__doc__)
-    src = Image.open(sys.argv[1]).convert('RGB').resize((W, W // 2), Image.LANCZOS)
-    # the green channel carries the detail in NASA's red colouring
-    t = np.asarray(src, dtype=np.float64)[..., 1] / 255
-    lo, hi = np.percentile(t, 2), np.percentile(t, 99.7)
-    t = (np.clip((t - lo) / (hi - lo), 0, 1) ** .8)[..., None]
-    rgb = np.where(t < .5, DARK + (MID - DARK) * (t / .5), MID + (BRIGHT - MID) * ((t - .5) / .5))
-    rgb = np.roll(rgb, int(round((.5 - FACE) * W)), axis=1)
-    f = os.path.join(OUT, 'sun_hi.jpg')
-    Image.fromarray((rgb[::-1] * 255 + .5).astype(np.uint8), 'RGB').save(f, quality=80, subsampling=1, optimize=True)
-    print('sun_hi.jpg', (W, W // 2), os.path.getsize(f) // 1024, 'KB')
+    src = Image.open(sys.argv[1]).convert('RGB')
+    # the green channel carries the detail in NASA's red colouring; the same stretch for both sizes
+    full = np.asarray(src, dtype=np.float64)[..., 1] / 255
+    lo, hi = np.percentile(full, 2), np.percentile(full, 99.7)
+    for name, w, q in [('sun.jpg', 1024, 86), ('sun_hi.jpg', 3072, 80)]:
+        t = np.asarray(src.resize((w, w // 2), Image.LANCZOS), dtype=np.float64)[..., 1] / 255
+        t = (np.clip((t - lo) / (hi - lo), 0, 1) ** .8)[..., None]
+        rgb = np.where(t < .5, DARK + (MID - DARK) * (t / .5), MID + (BRIGHT - MID) * ((t - .5) / .5))
+        rgb = np.roll(rgb, int(round((.5 - FACE) * w)), axis=1)
+        f = os.path.join(OUT, name)
+        Image.fromarray((rgb[::-1] * 255 + .5).astype(np.uint8), 'RGB').save(f, quality=q, subsampling=1, optimize=True)
+        print(name, (w, w // 2), os.path.getsize(f) // 1024, 'KB')
 
 
 if __name__ == '__main__':

@@ -11,12 +11,15 @@ import 'l10n.dart';
 import 'moon_closeup.dart';
 import 'sky.dart';
 
-/// The shader and the Moon's surface (NASA's map, tool/bake_moon.py), loaded once. Null when this phone can't run it:
-/// the flat disc is drawn instead.
+/// The shader and the Moon's and the Sun's surfaces (NASA's maps, tool/bake_moon.py and tool/bake_sun.py), loaded once.
+/// Null when this phone can't run it: the flat disc is drawn instead.
 class OrbAssets {
   final ui.FragmentProgram program;
   final ui.Image albedo, relief;
-  OrbAssets(this.program, this.albedo, this.relief);
+
+  /// Null if the Sun's map could not be read: the shader then draws a sun of its own.
+  final ui.Image? sun;
+  OrbAssets(this.program, this.albedo, this.relief, this.sun);
 
   static Future<ui.Image> _img(String a) async {
     final d = await rootBundle.load(a);
@@ -35,8 +38,7 @@ class OrbAssets {
     }
   }
 
-  /// The Sun's surface (NASA's whole-Sun map, tool/bake_sun.py), for the close-up by day. Loaded and disposed of the
-  /// same way.
+  /// The Sun's surface three times finer, for the close-up by day. Loaded and disposed of the same way.
   static Future<ui.Image?> sunFine() async {
     try {
       return await _img('assets/sun_hi.jpg');
@@ -50,7 +52,12 @@ class OrbAssets {
   static Future<OrbAssets?> _load() async {
     try {
       final p = await ui.FragmentProgram.fromAsset('shaders/orb.frag');
-      return OrbAssets(p, await _img('assets/moon_albedo.jpg'), await _img('assets/moon_relief.jpg'));
+      final a = await _img('assets/moon_albedo.jpg'), r = await _img('assets/moon_relief.jpg');
+      ui.Image? s;
+      try {
+        s = await _img('assets/sun.jpg');
+      } catch (_) {}
+      return OrbAssets(p, a, r, s);
     } catch (_) {
       return null;
     }
@@ -94,7 +101,8 @@ class Orb extends StatefulWidget {
 
 /// One frame of the ball, drawn by the shader into the square of [side] at [org] (the ball itself is 84/118 of it).
 /// [k] is 0 for Today's look and 1 for the close-up's real moonlight; [tiltX] and [tiltY] are in radians.
-/// [sun] is the real Sun's surface and [sk] how much of it shows (0: Today's own sun, 1: the close-up's).
+/// [sun] is the Sun's surface and [sk] how much of it shows (1 wherever the map was read; 0 leaves the sun the shader
+/// draws by itself).
 void paintOrb(
   Canvas canvas,
   Rect area,
@@ -230,7 +238,8 @@ class OrbState extends State<Orb> with SingleTickerProviderStateMixin {
       boost.toStringAsFixed(3),
       lx.toStringAsFixed(3),
       ly.toStringAsFixed(3),
-      reduce ? 0 : (widget.moon < .99 ? (t * 10).floor() : 0),
+      // only the sun the shader draws by itself flickers; NASA's Sun is a picture and rests like the Moon
+      reduce || _assets?.sun != null ? 0 : (widget.moon < .99 ? (t * 10).floor() : 0),
       _assets != null && !Orb.flat,
     ].join();
     if (k == _key) return;
@@ -330,6 +339,8 @@ class _OrbPainter extends CustomPainter {
       lx: s.lx,
       ly: s.ly,
       t: s.lx == 0 && s.ly == 0 ? 0 : s.t,
+      sun: a.sun,
+      sk: 1,
     );
   }
 
