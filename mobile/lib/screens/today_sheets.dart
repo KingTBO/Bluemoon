@@ -422,6 +422,12 @@ void nowSheet(BuildContext context, Store s) {
   showSheet(context, (c) => _NowSheet(s: s));
 }
 
+/// The same sheet under a finger: Today's swipe up pulls it up. Null where a tap would open nothing.
+SheetPull? pullNowSheet(BuildContext context, Store s) {
+  if (s.cur == null || s.care) return null;
+  return SheetPull.start(context, (c) => _NowSheet(s: s));
+}
+
 class _NowSheet extends StatefulWidget {
   final Store s;
   const _NowSheet({required this.s});

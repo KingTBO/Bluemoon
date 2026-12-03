@@ -1,6 +1,7 @@
 import 'dart:ui' as ui;
 
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/physics.dart';
 
 import '../native/haptics.dart';
 import 'icons.dart';
@@ -11,11 +12,115 @@ import 'theme.dart';
 Future<T?> showSheet<T>(BuildContext context, WidgetBuilder builder) =>
     Navigator.of(context, rootNavigator: true).push<T>(SheetRoute<T>(builder: (c) => _SheetFrame(child: Builder(builder: builder))));
 
+/// A sheet that a finger pulls up from the bottom (Today's swipe up): it rises as far as the finger has gone, and when
+/// the finger lets go it carries on at the finger's speed, or falls back if it was let go early.
+///
+/// While the finger is down the sheet is drawn above the pages without being a page of its own: opening a page takes
+/// every finger off the screen (Flutter's Navigator cancels them), which would end the pull as it began. When the
+/// finger lets go, the same sheet, in the same place, becomes an ordinary [SheetRoute] and finishes opening as one.
+class SheetPull {
+  SheetPull._(this._nav, this._builder) : _f = AnimationController.unbounded(vsync: _nav, value: 0);
+  final NavigatorState _nav;
+  final WidgetBuilder _builder;
+  final AnimationController _f; // how far up, 0 to 1
+  final _frame = GlobalKey();
+  OverlayEntry? _entry;
+  bool _done = false;
+  double _up = 0;
+
+  /// The spring a sheet opens with by itself (Flutter's popup spring), so a pulled sheet lands like any other.
+  static const _spring = SpringDescription(mass: 1, stiffness: 522.35, damping: 45.7099552);
+  static const _scrim = Color(0x3D000000);
+
+  static SheetPull? start(BuildContext context, WidgetBuilder builder) {
+    final nav = Navigator.of(context, rootNavigator: true), over = nav.overlay;
+    if (over == null) return null;
+    final p = SheetPull._(nav, builder);
+    p._entry = OverlayEntry(builder: p._build);
+    over.insert(p._entry!);
+    return p;
+  }
+
+  Widget _sheet() => _SheetFrame(key: _frame, child: Builder(builder: _builder));
+
+  // the route's own picture: its scrim darkening and blurring with the sheet, and the sheet rising from the bottom
+  Widget _build(BuildContext context) => AnimatedBuilder(
+        animation: _f,
+        child: CupertinoUserInterfaceLevel(data: CupertinoUserInterfaceLevelData.elevated, child: _sheet()),
+        builder: (context, child) {
+          final t = _f.value.clamp(0.0, 1.0);
+          Widget scrim = ColoredBox(color: _scrim.withValues(alpha: _scrim.a * Curves.ease.transform(t)), child: const SizedBox.expand());
+          if (t >= .02) scrim = BackdropFilter(filter: ui.ImageFilter.blur(sigmaX: 4 * t, sigmaY: 4 * t), child: scrim);
+          return Stack(
+            children: [
+              Positioned.fill(child: IgnorePointer(child: scrim)),
+              Align(
+                alignment: Alignment.bottomCenter,
+                child: FractionalTranslation(translation: Offset(0, 1 - t), child: child),
+              ),
+            ],
+          );
+        },
+      );
+
+  double? get _laid {
+    final h = _frame.currentContext?.size?.height;
+    return h != null && h > 0 ? h : null;
+  }
+
+  double get _height => _laid ?? MediaQuery.sizeOf(_nav.context).height * .6;
+
+  /// The finger is now [up] points above where it started.
+  void move(double up) {
+    if (_done) return;
+    _up = up;
+    final h = _laid;
+    if (h == null) {
+      // its first frame: how tall it is is not known yet, so it waits below the edge and takes its place on the next
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!_done && _entry != null) move(_up);
+      });
+      WidgetsBinding.instance.scheduleFrame();
+      return;
+    }
+    _f.value = (up / h).clamp(0.0, 1.0);
+  }
+
+  /// The finger let go, moving up at [vy] points a second.
+  void end(double vy) {
+    if (_done) return;
+    _done = true;
+    final h = _height, at = _f.value.clamp(0.0, 1.0);
+    // a flick counts for where it was heading: it glides on for a tenth of its speed
+    if (_up + vy * .1 >= 90 || at >= .5) {
+      final route = SheetRoute<void>(builder: (c) => _sheet());
+      _nav.push(route);
+      _close();
+      final c = route.rise;
+      if (c == null) return;
+      c.value = at.clamp(.001, 1.0);
+      c.animateWith(SpringSimulation(_spring, c.value, 1, vy / h, tolerance: const Tolerance(velocity: .03), snapToEnd: true));
+    } else {
+      _f.animateWith(SpringSimulation(_spring, at, 0, vy / h, tolerance: const Tolerance(velocity: .03), snapToEnd: true)).whenCompleteOrCancel(_close);
+    }
+  }
+
+  void _close() {
+    _entry?.remove();
+    _entry = null;
+    // after this frame: the picture above still listens to it until it is gone
+    WidgetsBinding.instance.addPostFrameCallback((_) => _f.dispose());
+  }
+}
+
 /// The sheet's route. Its scrim blurs and darkens with the sheet, both ways, like the web app's .scrim (blur 0 to 4 px
 /// as it fades in). Flutter's own popup keeps a full blur until the sheet has gone, so closing one (Appearance) showed
 /// a blurred screen that snapped sharp at the end.
 class SheetRoute<T> extends CupertinoModalPopupRoute<T> {
   SheetRoute({required super.builder}) : super(barrierColor: const Color(0x3D000000));
+
+  /// How far the sheet is up, 0 to 1: a sheet that was pulled up by a finger ([SheetPull]) carries on from where it is.
+  AnimationController? get rise => controller;
 
   @override
   Widget buildModalBarrier() {
@@ -78,7 +183,7 @@ Future<T?> showFloat<T>(BuildContext context, WidgetBuilder builder) => showGene
 
 class _SheetFrame extends StatelessWidget {
   final Widget child;
-  const _SheetFrame({required this.child});
+  const _SheetFrame({super.key, required this.child});
   @override
   Widget build(BuildContext context) {
     final p = Palette.of(context), mq = MediaQuery.of(context);
@@ -87,6 +192,7 @@ class _SheetFrame extends StatelessWidget {
       child: ConstrainedBox(
         constraints: BoxConstraints(maxHeight: mq.size.height * .92),
         child: Container(
+          key: const ValueKey('sheetFrame'),
           width: double.infinity,
           decoration: BoxDecoration(color: p.bg, borderRadius: const BorderRadius.vertical(top: Radius.circular(34))),
           child: DefaultTextStyle(

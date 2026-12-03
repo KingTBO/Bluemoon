@@ -294,6 +294,159 @@ void main() {
     }
   }
 
+  // Tengbo, 2026-12-03: "instead of tap on the moon, users pull to increase the full size of the moon"
+  testWidgets('a finger pulls the moon out by its lower edge: the edge goes as far as the finger, and letting go decides', (t) async {
+    await moon(t);
+    final orb = t.state<OrbState>(k('orb'));
+    double edge() => disc().c.dy + disc().r;
+
+    // a short pull, let go early: it goes back into its place
+    expect(orb.pullOpen(), isTrue);
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 16));
+    expect(k('moonCloseUp'), findsOneWidget);
+    final e0 = edge(), r0 = disc().r;
+    expect(orbShown(t), isFalse, reason: 'one moon only');
+    var last = r0;
+    for (var dy = 10.0; dy <= 100; dy += 10) {
+      MoonCloseUp.pull(dy);
+      await t.pump(const Duration(milliseconds: 16));
+      expect(edge() - e0, closeTo(dy, .5), reason: 'pulled $dy: the lower edge is under the finger');
+      expect(disc().r, greaterThan(last), reason: 'pulled $dy: it grows');
+      last = disc().r;
+    }
+    MoonCloseUp.release(0);
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 16));
+    expect(disc().r, lessThan(last), reason: 'let go before ${MoonCloseUp.commit}: on its way back');
+    expect(disc().r, greaterThan(last - 30), reason: 'from where it was, with no jump');
+    await step(t, 900);
+    expect(k('moonCloseUp'), findsNothing);
+    expect(orbShown(t), isTrue);
+
+    // a long pull: all the way under the finger, then it carries on by itself
+    expect(orb.pullOpen(), isTrue);
+    await t.pump();
+    for (var dy = 20.0; dy <= 200; dy += 20) {
+      MoonCloseUp.pull(dy);
+      await t.pump(const Duration(milliseconds: 16));
+      expect(edge() - e0, closeTo(dy, .5), reason: 'pulled $dy');
+    }
+    final at = disc().r;
+    MoonCloseUp.release(600);
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 16));
+    expect(disc().r, greaterThan(at), reason: 'it carries on at the finger\'s speed');
+    expect(disc().r, lessThan(at + 40), reason: 'with no jump');
+    await step(t, 1200);
+    expect(disc().r, closeTo(393, .5));
+    expect(wordsShown(t), 1);
+    // the finger can go further than the moon can grow
+    await t.tap(k('moonClose'));
+    await step(t, 900);
+    expect(orb.pullOpen(), isTrue);
+    await t.pump();
+    MoonCloseUp.pull(900);
+    await t.pump(const Duration(milliseconds: 16));
+    expect(disc().r, closeTo(393, .5), reason: 'never larger than the close-up');
+    MoonCloseUp.pull(-50);
+    await t.pump(const Duration(milliseconds: 16));
+    expect(disc().r, closeTo(r0, .5), reason: 'and never smaller than Today\'s moon');
+    MoonCloseUp.release(0);
+    await step(t, 600);
+    expect(k('moonCloseUp'), findsNothing);
+
+    // a quick flick counts for where it was heading
+    expect(orb.pullOpen(), isTrue);
+    await t.pump();
+    MoonCloseUp.pull(40);
+    await t.pump(const Duration(milliseconds: 16));
+    MoonCloseUp.release(1500);
+    await step(t, 1200);
+    expect(disc().r, closeTo(393, .5));
+    await t.tap(k('moonClose'));
+    await step(t, 900);
+
+    // and a finger that let go before the first frame is not lost
+    expect(orb.pullOpen(), isTrue);
+    MoonCloseUp.pull(30);
+    MoonCloseUp.release(0);
+    await step(t, 900);
+    expect(k('moonCloseUp'), findsNothing);
+    expect(orbShown(t), isTrue);
+  });
+
+  testWidgets('in the close-up a swipe up sends the moon back under the finger; sideways and down still turn the Moon', (t) async {
+    await moon(t);
+    await t.tap(k('orb'));
+    await step(t, 1200);
+    double edge() => disc().c.dy + disc().r;
+    final e1 = edge();
+
+    // a short swipe up, let go early: it stays
+    var g = await t.startGesture(const Offset(200, 600));
+    await g.moveBy(const Offset(0, -40)); // recognised within these
+    await t.pump(const Duration(milliseconds: 16));
+    final e = edge();
+    for (var i = 1; i <= 6; i++) {
+      await g.moveBy(const Offset(2, -10));
+      await t.pump(const Duration(milliseconds: 16));
+      expect(edge() - e, closeTo(-10.0 * i, .5), reason: 'move $i: the lower edge goes up with the finger');
+    }
+    expect(MoonCloseUp.lastTurn, Offset.zero, reason: 'the Moon is not turned by it');
+    await g.up();
+    await step(t, 900);
+    expect(k('moonCloseUp'), findsOneWidget);
+    expect(edge(), closeTo(e1, .5), reason: 'back in the close-up');
+
+    // down turns the Moon and closes nothing
+    g = await t.startGesture(const Offset(200, 300));
+    await g.moveBy(const Offset(0, 40));
+    for (var i = 0; i < 6; i++) {
+      await g.moveBy(const Offset(0, 10));
+      await t.pump(const Duration(milliseconds: 16));
+    }
+    expect(disc().r, closeTo(393, .5));
+    expect(MoonCloseUp.lastTurn.dy, isNot(0));
+    await g.up();
+    await step(t, 900);
+    expect(k('moonCloseUp'), findsOneWidget);
+
+    // a long swipe up: back to Today
+    g = await t.startGesture(const Offset(200, 700));
+    await g.moveBy(const Offset(0, -40));
+    for (var i = 0; i < 20; i++) {
+      await g.moveBy(const Offset(0, -10));
+      await t.pump(const Duration(milliseconds: 16));
+    }
+    final mid = disc().r;
+    expect(mid, lessThan(393));
+    await g.up();
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 16));
+    expect(disc().r, lessThan(mid + .5), reason: 'it goes on shrinking from where the finger left it');
+    await step(t, 900);
+    expect(k('moonCloseUp'), findsNothing);
+    expect(orbShown(t), isTrue);
+  });
+
+  testWidgets('Reduce Motion: a clear swipe up closes the close-up, and nothing moves under the finger', (t) async {
+    await moon(t, reduce: true);
+    await t.tap(k('orb'));
+    await step(t, 600);
+    final g = await t.startGesture(const Offset(200, 600));
+    await g.moveBy(const Offset(0, -40));
+    for (var i = 0; i < 8; i++) {
+      await g.moveBy(const Offset(0, -10));
+      await t.pump(const Duration(milliseconds: 16));
+      expect(disc().r, closeTo(393, .5));
+    }
+    await g.up();
+    await step(t, 600);
+    expect(k('moonCloseUp'), findsNothing);
+    expect(orbShown(t), isTrue);
+  });
+
   // Tengbo, 2026-12-03 at sunrise in Oslo: "why can't I tap the moon anymore?" It opens until the disc is all sun
   testWidgets('the moon opens while any of it is left at sunrise, in the dark with white words, and not once it is all sun', (t) async {
     for (final amt in [.6, .05]) {

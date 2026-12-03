@@ -239,6 +239,19 @@ class OrbState extends State<Orb> with SingleTickerProviderStateMixin {
     MoonCloseUp.open(context, this, widget.closeUp!);
   }
 
+  /// Whether the close-up can open now: for a pull down on Today, which starts beside the moon as well as on it.
+  bool get opens => _opens && !_away;
+
+  /// Opens the close-up as a tap does (Reduce Motion: a clear swipe down).
+  void open() => _open();
+
+  /// A finger pulls the moon out: it opens small and follows [MoonCloseUp.pull] until [MoonCloseUp.release].
+  bool pullOpen() {
+    if (!opens) return false;
+    _up();
+    return MoonCloseUp.open(context, this, widget.closeUp!, pulled: true);
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = SkyScope.of(context);

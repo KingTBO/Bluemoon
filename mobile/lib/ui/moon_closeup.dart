@@ -46,9 +46,42 @@ class MoonCloseUp extends StatefulWidget {
   final OrbState orb;
   final ValueListenable<MoonInfo?> info;
   final SkyTheme sky;
-  const MoonCloseUp._(this.orb, this.info, this.sky);
+
+  /// A finger on Today is pulling the moon out ([pull], [release]): it opens with the moon still in its place and
+  /// goes where the finger takes it, with no spring until the finger lets go.
+  final bool pulled;
+  const MoonCloseUp._(this.orb, this.info, this.sky, this.pulled, {super.key});
 
   static bool _up = false;
+  static _MoonCloseUpState? _live;
+  // While a finger pulls the moon out, the close-up is drawn above the pages without being a page of its own: opening
+  // a page takes every finger off the screen (Flutter's Navigator cancels them), which would end the pull as it began.
+  // When the finger lets go and the moon carries on, this same close-up becomes the page a tap would have opened.
+  static OverlayEntry? _entry;
+  static final _same = GlobalKey();
+  // what the finger did before the close-up's first frame
+  static double _pendDy = 0;
+  static double? _pendRel;
+
+  /// How far a finger travels before letting go carries the moon on (down, from Today) or sends it back (up, from the
+  /// close-up). A quick flick counts for more than it travelled.
+  static const commit = 140.0;
+
+  /// The finger that pulled the moon out is now [dy] below where it started.
+  static void pull(double dy) {
+    _pendDy = dy;
+    _live?._pullTo(dy);
+  }
+
+  /// That finger let go, moving down at [vy] points a second.
+  static void release(double vy) {
+    final s = _live;
+    if (s != null) {
+      s._pullEnd(vy);
+    } else if (_up) {
+      _pendRel = vy;
+    }
+  }
 
   /// The disc as it was last painted, for tests.
   @visibleForTesting
@@ -64,19 +97,37 @@ class MoonCloseUp extends StatefulWidget {
   static void reset() {
     _turned = false;
     _up = false;
+    _live = null;
+    _entry?.remove();
+    _entry = null;
+    _pendDy = 0;
+    _pendRel = null;
     lastDisc = null;
     lastTurn = Offset.zero;
   }
 
-  static void open(BuildContext context, OrbState orb, ValueListenable<MoonInfo?> info) {
-    if (_up || info.value == null) return;
+  static bool open(BuildContext context, OrbState orb, ValueListenable<MoonInfo?> info, {bool pulled = false}) {
+    if (_up || info.value == null) return false;
     final sky = context.getInheritedWidgetOfExactType<SkyScope>()?.c ?? SkyTheme.night;
     _up = true;
-    Navigator.of(
-      context,
-      rootNavigator: true,
-    ).push(PageRouteBuilder<void>(opaque: false, transitionDuration: Duration.zero, reverseTransitionDuration: Duration.zero, pageBuilder: (_, _, _) => MoonCloseUp._(orb, info, sky)));
+    _pendDy = 0;
+    _pendRel = null;
+    final nav = Navigator.of(context, rootNavigator: true), over = nav.overlay;
+    if (pulled && over != null) {
+      _entry = OverlayEntry(builder: (_) => MoonCloseUp._(orb, info, sky, true, key: _same));
+      over.insert(_entry!);
+    } else {
+      nav.push(_page(orb, info, sky, false));
+    }
+    return true;
   }
+
+  static Route<void> _page(OrbState orb, ValueListenable<MoonInfo?> info, SkyTheme sky, bool pulled) => PageRouteBuilder<void>(
+    opaque: false,
+    transitionDuration: Duration.zero,
+    reverseTransitionDuration: Duration.zero,
+    pageBuilder: (_, _, _) => MoonCloseUp._(orb, info, sky, pulled, key: pulled ? _same : null),
+  );
 
   @override
   State<MoonCloseUp> createState() => _MoonCloseUpState();
@@ -101,6 +152,10 @@ class _MoonCloseUpState extends State<MoonCloseUp> with TickerProviderStateMixin
   double _to = 1, _rawX = 0, _rawY = 0;
   bool _reduce = false, _started = false, _gone = false, _dragging = false;
   Rect _from = Rect.zero;
+  // a finger has the moon's size: pulling it out from Today, or pushing it back from the close-up
+  bool _pulling = false, _closing = false, _past = false;
+  double _pullBase = 0, _pullDy = 0;
+  Offset _down = Offset.zero;
 
   @override
   void initState() {
@@ -116,6 +171,7 @@ class _MoonCloseUpState extends State<MoonCloseUp> with TickerProviderStateMixin
       _loaded.value++;
     });
     widget.info.addListener(_onInfo);
+    MoonCloseUp._live = this;
   }
 
   @override
@@ -128,6 +184,18 @@ class _MoonCloseUpState extends State<MoonCloseUp> with TickerProviderStateMixin
     if (_reduce) {
       _z.value = 1;
       _fade.forward().whenComplete(() => _hideOrb(true));
+    } else if (widget.pulled) {
+      _fade.value = 1;
+      _pulling = true;
+      _closing = _past = false;
+      _pullBase = _edge(0);
+      _z.value = _zFor(_pullBase + MoonCloseUp._pendDy);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _hideOrb(true);
+        // the finger was quicker than the first frame
+        final v = MoonCloseUp._pendRel;
+        if (v != null && mounted) _pullEnd(v);
+      });
     } else {
       _fade.value = 1;
       _z.animateWith(SpringSimulation(_open, 0, 1, 0, tolerance: _tol)).whenCompleteOrCancel(() => _rest(1));
@@ -156,11 +224,76 @@ class _MoonCloseUpState extends State<MoonCloseUp> with TickerProviderStateMixin
     }
   }
 
+  // the room the close-up is drawn in: its own once it is laid out, the app's before that
+  Size get _screen {
+    for (final c in [context, Navigator.of(context, rootNavigator: true).context]) {
+      final b = c.findRenderObject();
+      if (b is RenderBox && b.attached && b.hasSize) return b.size;
+    }
+    return MediaQuery.sizeOf(context);
+  }
+
+  // The finger holds the moon by its lower edge: the edge moves as far as the finger does, so the moon grows under it.
+  double _edge(double z) {
+    final d = moonDisc(z.clamp(0.0, 1.0), _from.center, _from.width * 84 / 236, _screen, widget.orb.shownP, widget.orb.widget.wane);
+    return d.c.dy + d.r;
+  }
+
+  double _zFor(double edge) {
+    final a = _edge(0), b = _edge(1);
+    // a screen too small for the moon to grow on: the way is 300 points long
+    if (b - a < 1) return ((edge - a) / 300).clamp(0.0, 1.0);
+    if (edge <= a) return 0;
+    if (edge >= b) return 1;
+    var lo = 0.0, hi = 1.0;
+    for (var i = 0; i < 22; i++) {
+      final m = (lo + hi) / 2;
+      if (_edge(m) < edge) {
+        lo = m;
+      } else {
+        hi = m;
+      }
+    }
+    return (lo + hi) / 2;
+  }
+
+  void _pullTo(double dy) {
+    if (!_pulling || _gone || !mounted) return;
+    _pullDy = dy;
+    if (_reduce) return;
+    // one soft tick where letting go changes what happens
+    final past = _closing ? dy <= -MoonCloseUp.commit : dy >= MoonCloseUp.commit;
+    if (past != _past) {
+      _past = past;
+      Haptics.play('light');
+    }
+    _z.value = _zFor(_pullBase + dy);
+  }
+
+  void _pullEnd(double vy) {
+    if (!_pulling || _gone || !mounted) return;
+    _pulling = false;
+    MoonCloseUp._pendRel = null;
+    if (_reduce) {
+      // nothing moved with the finger: a clear swipe up closes
+      if (_closing && _pullDy <= -48) _go(0);
+      return;
+    }
+    // where the finger was heading counts, not only where it was: a flick glides on for a tenth of its speed
+    final reach = _pullDy + vy * .1, e = _pullBase + _pullDy;
+    final to = _closing ? (reach <= -MoonCloseUp.commit ? 0.0 : 1.0) : (reach >= MoonCloseUp.commit ? 1.0 : 0.0);
+    // and the spring starts at the finger's speed, so there is no seam where it lets go
+    final vz = (_zFor(e + 1) - _zFor(e - 1)) / 2 * vy;
+    _go(to, vz);
+  }
+
   /// To the close-up (1) or back to Today (0), from wherever it is and as fast as it is moving.
-  void _go(double to) {
+  void _go(double to, [double? speed]) {
     if (_gone || !mounted) return;
     if (_to == to && (_z.isAnimating || _fade.isAnimating)) return;
     _to = to;
+    _pulling = false;
+    if (to == 1) _page();
     if (to == 0) {
       _dragging = false;
       _spin(_ax, 0, 0);
@@ -176,13 +309,23 @@ class _MoonCloseUpState extends State<MoonCloseUp> with TickerProviderStateMixin
       setState(() {});
       return;
     }
-    _z.animateWith(SpringSimulation(to == 0 ? _shut : _open, _z.value, to, _z.velocity, tolerance: _tol)).whenCompleteOrCancel(() => _rest(to));
+    _z.animateWith(SpringSimulation(to == 0 ? _shut : _open, _z.value, to, speed ?? _z.velocity, tolerance: _tol)).whenCompleteOrCancel(() => _rest(to));
     setState(() {});
+  }
+
+  // the finger has let go and the moon is going to the close-up: from here on it is a page, with the system's back
+  // gesture and a screen reader's own, like the one a tap opens. The same close-up moves over; nothing is drawn anew.
+  void _page() {
+    final e = MoonCloseUp._entry;
+    if (e == null) return;
+    MoonCloseUp._entry = null;
+    Navigator.of(context, rootNavigator: true).push(MoonCloseUp._page(widget.orb, widget.info, widget.sky, true));
+    e.remove();
   }
 
   // a spring stops a hair short of its end: put it exactly there, and leave once it is back on Today
   void _rest(double to) {
-    if (!mounted || _gone || _to != to || _z.isAnimating) return;
+    if (!mounted || _gone || _to != to || _z.isAnimating || _pulling) return;
     _z.value = to;
     if (to == 0) _leave();
   }
@@ -192,6 +335,12 @@ class _MoonCloseUpState extends State<MoonCloseUp> with TickerProviderStateMixin
     _gone = true;
     _hideOrb(false);
     MoonCloseUp._up = false;
+    final e = MoonCloseUp._entry;
+    if (e != null) {
+      MoonCloseUp._entry = null;
+      e.remove();
+      return;
+    }
     final r = ModalRoute.of(context);
     if (r != null) Navigator.of(context).removeRoute(r);
   }
@@ -214,10 +363,22 @@ class _MoonCloseUpState extends State<MoonCloseUp> with TickerProviderStateMixin
     return raw.sign * (max + over * d * c / (d + c * over));
   }
 
-  double get _radius => moonDisc(_z.value, _from.center, _from.width * 84 / 236, MediaQuery.sizeOf(context), widget.orb.shownP, widget.orb.widget.wane).r;
+  double get _radius => moonDisc(_z.value, _from.center, _from.width * 84 / 236, _screen, widget.orb.shownP, widget.orb.widget.wane).r;
 
   void _panStart(DragStartDetails d) {
-    if (_to == 0) return;
+    if (_to == 0 || _pulling) return;
+    // up sends the moon back the way it came, with the finger; any other way turns the Moon
+    final m = d.globalPosition - _down;
+    if (m.dy < 0 && m.dy.abs() > m.dx.abs()) {
+      _pulling = _closing = true;
+      _past = false;
+      _pullDy = 0;
+      if (!_reduce) {
+        _z.stop();
+        _pullBase = _edge(_z.value);
+      }
+      return;
+    }
     _dragging = true;
     _ax.stop();
     _ay.stop();
@@ -227,6 +388,7 @@ class _MoonCloseUpState extends State<MoonCloseUp> with TickerProviderStateMixin
   }
 
   void _panMove(DragUpdateDetails d) {
+    if (_pulling && _closing) return _pullTo(_pullDy + d.delta.dy);
     if (!_dragging) return;
     // the surface stays under the finger: a finger's width across the disc is that angle on the ball
     final r = math.max(_radius, 1.0);
@@ -237,6 +399,7 @@ class _MoonCloseUpState extends State<MoonCloseUp> with TickerProviderStateMixin
   }
 
   void _panEnd(DragEndDetails d) {
+    if (_pulling && _closing) return _pullEnd(d.velocity.pixelsPerSecond.dy);
     if (!_dragging) return;
     _dragging = false;
     final r = math.max(_radius, 1.0), v = d.velocity.pixelsPerSecond;
@@ -250,6 +413,7 @@ class _MoonCloseUpState extends State<MoonCloseUp> with TickerProviderStateMixin
   @override
   void dispose() {
     widget.info.removeListener(_onInfo);
+    if (MoonCloseUp._live == this) MoonCloseUp._live = null;
     if (!_gone) {
       MoonCloseUp._up = false;
       // the route was taken away from outside: give Today its moon back
@@ -444,25 +608,28 @@ class _MoonCloseUpState extends State<MoonCloseUp> with TickerProviderStateMixin
           onDismiss: () => _go(0),
           child: FadeTransition(
             opacity: _fade,
-            child: GestureDetector(
-              key: const ValueKey('moonCloseUp'),
-              behavior: HitTestBehavior.opaque,
-              // a screen reader closes with the Close button or its own back gesture, not by tapping the picture
-              excludeFromSemantics: true,
-              onTap: () {
-                Haptics.play('light');
-                _go(_to == 0 ? 1 : 0);
-              },
-              onPanStart: _panStart,
-              onPanUpdate: _panMove,
-              onPanEnd: _panEnd,
-              onPanCancel: () => _panEnd(DragEndDetails()),
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  RepaintBoundary(child: CustomPaint(painter: _MoonPainter(this, Listenable.merge([_z, _ax, _ay, _loaded, widget.orb.frame])))),
-                  words,
-                ],
+            child: Listener(
+              onPointerDown: (e) => _down = e.position,
+              child: GestureDetector(
+                key: const ValueKey('moonCloseUp'),
+                behavior: HitTestBehavior.opaque,
+                // a screen reader closes with the Close button or its own back gesture, not by tapping the picture
+                excludeFromSemantics: true,
+                onTap: () {
+                  Haptics.play('light');
+                  _go(_to == 0 ? 1 : 0);
+                },
+                onPanStart: _panStart,
+                onPanUpdate: _panMove,
+                onPanEnd: _panEnd,
+                onPanCancel: () => _panEnd(DragEndDetails()),
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    RepaintBoundary(child: CustomPaint(painter: _MoonPainter(this, Listenable.merge([_z, _ax, _ay, _loaded, widget.orb.frame])))),
+                    words,
+                  ],
+                ),
               ),
             ),
           ),

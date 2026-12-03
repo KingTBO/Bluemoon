@@ -12,6 +12,7 @@ import '../ui/icons.dart';
 import '../ui/l10n.dart';
 import '../ui/moon_closeup.dart';
 import '../ui/orb.dart';
+import '../ui/sheet.dart';
 import '../ui/sky.dart';
 import '../ui/theme.dart';
 import '../ui/today_parts.dart';
@@ -217,6 +218,65 @@ class TodayState extends State<TodayScreen> with SingleTickerProviderStateMixin 
   }
 
   // ---------- the screen ----------
+  // Today answers a finger both ways (Tengbo, 2026-12-03: "people swipe up, down, left and right"). Down pulls the moon
+  // out of its place and it grows under the finger; up pulls the "What is happening now" sheet from the bottom. Today
+  // does not scroll, so nothing else wants these. Sideways is the tabs (screens/home.dart).
+  // 0 not decided yet, 1 the moon, 2 the sheet, 3 and 4 the same with Reduce Motion (nothing follows the finger: a clear
+  // swipe opens it at the end), -1 nothing to open.
+  int _vMode = 0;
+  double _vDy = 0;
+  SheetPull? _vSheet;
+
+  OrbState? get _orb {
+    OrbState? st;
+    TodayScreen.orbSpot.currentContext?.visitChildElements((e) {
+      if (e is StatefulElement && e.state is OrbState) st = e.state as OrbState;
+    });
+    return st;
+  }
+
+  void _vStart(DragStartDetails d) {
+    _vMode = 0;
+    _vDy = 0;
+    _vSheet = null;
+  }
+
+  void _vMove(DragUpdateDetails d) {
+    _vDy += d.delta.dy;
+    if (_vMode == 0 && _vDy != 0) {
+      final reduce = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+      if (_vDy > 0) {
+        final orb = _orb;
+        _vMode = orb == null || !orb.opens ? -1 : (reduce ? 3 : (orb.pullOpen() ? 1 : -1));
+      } else if (s.cur == null || s.care) {
+        _vMode = -1;
+      } else if (reduce) {
+        _vMode = 4;
+      } else {
+        _vSheet = pullNowSheet(context, s);
+        _vMode = _vSheet == null ? -1 : 2;
+      }
+    }
+    if (_vMode == 1) MoonCloseUp.pull(_vDy);
+    if (_vMode == 2) _vSheet?.move(-_vDy);
+  }
+
+  void _vEnd(double v) {
+    switch (_vMode) {
+      case 1:
+        MoonCloseUp.release(v);
+      case 2:
+        _vSheet?.end(-v);
+      case 3:
+        if (_vDy >= 48) _orb?.open();
+      case 4:
+        if (_vDy <= -48) nowSheet(context, s);
+    }
+    _vMode = 0;
+    _vDy = 0;
+    _vSheet = null;
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = SkyScope.of(context), zh = _zh, t = now;
@@ -409,7 +469,16 @@ class TodayState extends State<TodayScreen> with SingleTickerProviderStateMixin 
             final ds = ((box.maxHeight - fixed) / 236).clamp(.4, 1.0);
             final discSize = 236 * ds;
             final discTop = top + 48 + (offBar ? 52 : 0) + 6;
-            return Stack(
+            return GestureDetector(
+              key: const ValueKey('todayPull'),
+              behavior: HitTestBehavior.translucent,
+              // the moon's button and the "Your body now" line already say what these open
+              excludeFromSemantics: true,
+              onVerticalDragStart: _vStart,
+              onVerticalDragUpdate: _vMove,
+              onVerticalDragEnd: (d) => _vEnd(d.primaryVelocity ?? 0),
+              onVerticalDragCancel: () => _vEnd(0),
+              child: Stack(
               children: [
                 // the sky: the top colour, fading into the bottom colour from 14% down
                 Positioned.fill(
@@ -478,6 +547,7 @@ class TodayState extends State<TodayScreen> with SingleTickerProviderStateMixin 
                   ),
                 ),
               ],
+              ),
             );
           },
         ),
