@@ -1,12 +1,14 @@
 // The eating window has no countdown (Tengbo, 2026-12-03: "a clock countdown during the eating window feels quite
-// pressure"; picked "A · Clock time, moon drains"). Today's large number is when the next fast starts, a clock time
-// that stands still, and how long that is sits small beside "Next fast", in hours and minutes, never seconds.
+// pressure"; picked "B · Clock time, moon rests"). Today's large number is when the next fast starts, a clock time
+// that stands still, and how long that is sits small beside "Next fast", in hours and minutes, never seconds. The moon
+// or sun rests too: it stays as full as the last fast made it and does not drain as the window passes.
 import 'dart:convert';
 
 import 'package:fasting_app/core/core.dart';
 import 'package:fasting_app/main.dart';
 import 'package:fasting_app/state/store.dart';
 import 'package:fasting_app/ui/fmt.dart';
+import 'package:fasting_app/ui/orb.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -19,8 +21,8 @@ Future<void> settle(WidgetTester t, [int ms = 1200]) async {
 
 Finder k(String key) => find.byKey(ValueKey(key));
 
-/// Today in the eating window: a 16 hour fast that ended [agoH] hours ago (so 8 hours to eat).
-Future<Store> eating(WidgetTester t, {double agoH = 2.5, bool zh = false}) async {
+/// Today in the eating window: a fast of [fastH] hours with a goal of 16 that ended [agoH] hours ago (so 8 hours to eat).
+Future<Store> eating(WidgetTester t, {double agoH = 2.5, bool zh = false, double fastH = 16}) async {
   final now = DateTime.now().millisecondsSinceEpoch, end = now - (agoH * H).round();
   SharedPreferences.setMockInitialValues({
     'lightly:v1': jsonEncode({
@@ -28,7 +30,7 @@ Future<Store> eating(WidgetTester t, {double agoH = 2.5, bool zh = false}) async
       'onboarded': true,
       if (zh) 'lang': 'zh',
       'fasts': [
-        {'id': 'a', 'start': end - 16 * H, 'end': end, 'goalH': 16, 'plan': '16'},
+        {'id': 'a', 'start': end - (fastH * H).round(), 'end': end, 'goalH': 16, 'plan': '16'},
       ],
     }),
   });
@@ -70,6 +72,27 @@ void main() {
     expect(t.widget<Text>(k('readK')).data, '下次断食');
     expect(find.textContaining('5 小时 30 分后'), findsOneWidget);
     expect(find.textContaining('进食窗口还剩'), findsNothing);
+  });
+
+  testWidgets('the moon rests: it stays full after a finished fast, early and late in the window', (t) async {
+    await eating(t);
+    var orb = t.widget<Orb>(k('orb'));
+    expect(orb.p, 1.0);
+    expect(orb.wane, isFalse, reason: 'no light is taken away on Today');
+    expect(orb.full, isFalse, reason: 'the glow of the goal belongs to the fast');
+    expect(find.bySemanticsLabel('Last fast: 100%'), findsOneWidget);
+    await eating(t, agoH: 7.2);
+    orb = t.widget<Orb>(k('orb'));
+    expect(orb.p, 1.0);
+    expect(orb.wane, isFalse);
+  });
+
+  testWidgets('after a fast that ended early the moon keeps the part it reached', (t) async {
+    await eating(t, fastH: 10, agoH: 1);
+    expect(t.widget<Orb>(k('orb')).p, closeTo(10 / 16, .001));
+    expect(find.bySemanticsLabel('Last fast: 63%'), findsOneWidget);
+    await eating(t, fastH: 10, agoH: 6.5);
+    expect(t.widget<Orb>(k('orb')).p, closeTo(10 / 16, .001));
   });
 
   testWidgets('a running fast keeps its countdown, seconds and all', (t) async {

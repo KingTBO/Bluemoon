@@ -302,7 +302,10 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
     final goal = cur != null ? cur.goalH : (mode == 'eat' ? le!.goalH : p.fast.toDouble());
     final eatLen = le != null ? Store.eatH(le) : 0.0, eatEl = mode == 'eat' ? (t - le!.end!) / H : 0.0;
     final el = cur != null ? (t - cur.start) / H : 0.0;
-    double tgtP = mode == 'fast' ? discFill(el, goal) : (mode == 'eat' ? 1 - math.min(eatEl / eatLen, 1.0) : 0.0);
+    // In the eating window the moon rests (Tengbo, 2026-12-03, picked "B · Clock time, moon rests"): it stays as full as
+    // the last fast made it, a full moon after a goal reached and a part moon after an early end, and no longer drains
+    // as the window passes. Nothing on Today runs out there; the dot on the line still shows the time.
+    double tgtP = mode == 'fast' ? discFill(el, goal) : (mode == 'eat' ? discFill(hours(le!), le.goalH) : 0.0);
     final eh = _endHold;
     if (eh != null) {
       if (t < eh.until) {
@@ -396,7 +399,7 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
       showNow = !s.care && cur!.planId != 'ramadan';
     } else {
       // The eating window has no countdown (Tengbo, 2026-12-03: "a clock countdown during the eating window feels quite
-      // pressure"; picked "A · Clock time, moon drains"). The large number is when the next fast starts, a clock time
+      // pressure"; picked "B · Clock time, moon rests"). The large number is when the next fast starts, a clock time
       // that stands still; how long that is sits small beside the words, in hours and minutes, never seconds.
       k = _l('Next fast', '下次断食');
       bigSec = math.max(0, ((eatLen - eatEl) * 3600).ceil());
@@ -471,7 +474,7 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
     final night = sk.sky.id == 'night' || sk.sky.id == 'first' || sk.sky.id == 'evening';
     final w = mq.size.width;
     final bigSize = math.min(80.0, w * .165) * (mq.size.height <= 700 ? 64 / 80 : 1);
-    final orbLabel = '${_l('Fast progress: ', '断食进度：')}${(tgtP * 100).round()}%';
+    final orbLabel = '${mode == 'eat' ? _l('Last fast: ', '上次断食：') : _l('Fast progress: ', '断食进度：')}${(tgtP * 100).round()}%';
     // the close-up of the moon or the sun keeps the time in view: the stage of the sky, how far in, and Today's own count
     MoonInfo? mi;
     if ((mode == 'fast' || mode == 'eat') && !brk && !chd && bigText == null) {
@@ -550,7 +553,8 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
                             key: const ValueKey('orb'),
                             size: discSize,
                             p: tgtP,
-                            wane: mode == 'eat',
+                            // the light lies as the fast left it: nothing wanes on Today
+                            wane: false,
                             moon: sk.moon,
                             night: night,
                             full: mode == 'fast' && el >= goal,

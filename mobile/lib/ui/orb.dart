@@ -70,7 +70,7 @@ class OrbAssets {
 /// With [closeUp], a tap on the moon or the sun opens it large (ui/moon_closeup.dart).
 class Orb extends StatefulWidget {
   final double p; // 0..1, where the fast is
-  final bool wane; // the eating window: the light is taken away
+  final bool wane; // the light is taken away from the left; unused since v0.142.0, where the moon rests in the eating window
   final double moon; // 1 moon, 0 sun
   final bool night; // night, first light, evening: the unlit part is a brighter ghost
   final bool full; // past the goal: the glow stays up
