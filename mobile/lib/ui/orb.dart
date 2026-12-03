@@ -35,6 +35,16 @@ class OrbAssets {
     }
   }
 
+  /// The Sun's surface (NASA's whole-Sun map, tool/bake_sun.py), for the close-up by day. Loaded and disposed of the
+  /// same way.
+  static Future<ui.Image?> sunFine() async {
+    try {
+      return await _img('assets/sun_hi.jpg');
+    } catch (_) {
+      return null;
+    }
+  }
+
   static Future<OrbAssets?>? _f;
   static Future<OrbAssets?> load() => _f ??= _load();
   static Future<OrbAssets?> _load() async {
@@ -50,7 +60,7 @@ class OrbAssets {
 /// The moon and the sun of Today (the web app's js/sphere.js and drawDisc): a lit ball whose light fills as a wedge from
 /// 12 o'clock, counter-clockwise, during a fast, and is taken away the same way through the eating window.
 /// It turns from moon to sun with the real sunrise and sunset, tilts toward a finger, and blooms at the goal.
-/// With [closeUp], a tap on the moon opens it large (ui/moon_closeup.dart).
+/// With [closeUp], a tap on the moon or the sun opens it large (ui/moon_closeup.dart).
 class Orb extends StatefulWidget {
   final double p; // 0..1, where the fast is
   final bool wane; // the eating window: the light is taken away
@@ -61,7 +71,7 @@ class Orb extends StatefulWidget {
   final double size;
   final String label;
   final bool direct; // the caller animates p itself (setup's moon), so it is drawn as given
-  /// What the close-up shows beside the moon. Null, or holding null: a tap opens nothing (no fast, or the disc is all sun).
+  /// What the close-up shows beside the moon or the sun. Null, or holding null: a tap opens nothing (no fast).
   final ValueListenable<MoonInfo?>? closeUp;
   /// Me, 3D moon and sun off: the flat disc everywhere.
   static bool flat = false;
@@ -84,6 +94,7 @@ class Orb extends StatefulWidget {
 
 /// One frame of the ball, drawn by the shader into the square of [side] at [org] (the ball itself is 84/118 of it).
 /// [k] is 0 for Today's look and 1 for the close-up's real moonlight; [tiltX] and [tiltY] are in radians.
+/// [sun] is the real Sun's surface and [sk] how much of it shows (0: Today's own sun, 1: the close-up's).
 void paintOrb(
   Canvas canvas,
   Rect area,
@@ -104,6 +115,8 @@ void paintOrb(
   required double ly,
   required double t,
   double k = 0,
+  ui.Image? sun,
+  double sk = 0,
 }) {
   // the close-up's light: a real phase. None of the ball is lit at p = 0 and all of it at 1; a growing moon is lit from
   // the right, as it is seen from the north, and the light is taken away to the left
@@ -118,12 +131,15 @@ void paintOrb(
     tiltX, tiltY, lx, ly, // uTilt uLib
     p, wane ? -1 : 1, moon, t, night, 1, glow, halo, 0, k, // uP uW uMoon uTime uNight uAlpha uGlow uHalo uSw uK
     x, y, z, // uL
+    sun == null ? 0 : sk, // uSk
   ];
   for (var i = 0; i < v.length; i++) {
     sh.setFloat(i, v[i]);
   }
   sh.setImageSampler(0, albedo);
   sh.setImageSampler(1, relief);
+  // every picture the shader names must be given: without the Sun's, the Moon's stands in and is not looked at
+  sh.setImageSampler(2, sun ?? albedo);
   canvas.drawRect(area, Paint()..shader = sh);
 }
 
@@ -231,7 +247,7 @@ class OrbState extends State<Orb> with SingleTickerProviderStateMixin {
 
   void _up() => tgtX = tgtY = 0;
 
-  bool get _opens => widget.closeUp?.value != null && _assets != null && !Orb.flat && widget.moon > .01;
+  bool get _opens => widget.closeUp?.value != null && _assets != null && !Orb.flat;
 
   void _open() {
     if (!_opens || _away) return;
@@ -260,7 +276,7 @@ class OrbState extends State<Orb> with SingleTickerProviderStateMixin {
       label: widget.label,
       image: true,
       button: opens,
-      hint: opens ? L(context, 'Opens the moon large', '放大看月亮') : null,
+      hint: opens ? (widget.moon >= .5 ? L(context, 'Opens the moon large', '放大看月亮') : L(context, 'Opens the sun large', '放大看太阳')) : null,
       onTap: opens ? _open : null,
       child: Listener(
         onPointerDown: (e) {

@@ -30,10 +30,12 @@ class MoonInfo {
 /// Where the moon's disc is, [z] of the way from its place on Today ([c0], radius [r0]) to the close-up.
 /// The size grows by the same factor in each equal step, and the centre moves with the size, so the moon grows out of
 /// one point instead of sliding first and growing after. In the close-up the disc is as wide as twice the screen and
-/// the edge of the light, where the fast has reached, lies near the middle of the screen.
-({Offset c, double r}) moonDisc(double z, Offset c0, double r0, Size screen, double p, bool wane) {
+/// the edge of the light, where the fast has reached, lies near the middle of the screen. The sun ([moon] 0) has no
+/// such edge: it sits a little to the right, so its own rim curves down the left of the screen.
+({Offset c, double r}) moonDisc(double z, Offset c0, double r0, Size screen, double p, bool wane, [double moon = 1]) {
   final r1 = math.min(screen.width, screen.height * .5);
-  final c1 = Offset(screen.width / 2 - (wane ? -1 : 1) * (1 - 2 * p.clamp(0.0, 1.0)) * r1 * .8, screen.height * .44);
+  final off = ui.lerpDouble(.36, -(wane ? -1 : 1) * (1 - 2 * p.clamp(0.0, 1.0)) * .8, moon.clamp(0.0, 1.0))!;
+  final c1 = Offset(screen.width / 2 + off * r1, screen.height * .44);
   if (r1 <= r0) return (c: c0, r: r0);
   final r = r0 * math.pow(r1 / r0, z).toDouble(), e = (r - r0) / (r1 - r0);
   return (c: c0 + (c1 - c0) * e, r: r);
@@ -41,6 +43,7 @@ class MoonInfo {
 
 /// The moon, large: a tap on Today's moon grows it past the edges of the screen (Tengbo picked this on 2026-12-02, after
 /// Apple's Astronomy wallpaper). The light is a real phase here, and a drag turns the Moon under the finger.
+/// By day it is the Sun (since 0.136.0): the real one, from NASA's whole-Sun map, all of it lit, turned the same way.
 /// Today's own moon steps aside while this one is up, so there is only ever one.
 class MoonCloseUp extends StatefulWidget {
   final OrbState orb;
@@ -91,6 +94,10 @@ class MoonCloseUp extends StatefulWidget {
   @visibleForTesting
   static Offset lastTurn = Offset.zero;
 
+  /// How much of the real Sun's surface was last painted over the sun Today draws (0 to 1), for tests.
+  @visibleForTesting
+  static double lastSun = 0;
+
   /// The hint goes once someone has turned the moon, until the app starts again.
   static bool _turned = false;
   @visibleForTesting
@@ -104,6 +111,7 @@ class MoonCloseUp extends StatefulWidget {
     _pendRel = null;
     lastDisc = null;
     lastTurn = Offset.zero;
+    lastSun = 0;
   }
 
   static bool open(BuildContext context, OrbState orb, ValueListenable<MoonInfo?> info, {bool pulled = false}) {
@@ -143,10 +151,16 @@ class _MoonCloseUpState extends State<MoonCloseUp> with TickerProviderStateMixin
   static final _open = SpringDescription.withDampingRatio(mass: 1, stiffness: 170, ratio: 1);
   static final _shut = SpringDescription.withDampingRatio(mass: 1, stiffness: 230, ratio: 1);
   static final _turn = SpringDescription.withDampingRatio(mass: 1, stiffness: 120, ratio: 1);
-  static const _maxX = 1.0, _maxY = .55;
+  static const _maxX = 1.0;
+  // north and south the Sun turns less far than the Moon: near its poles NASA's map is filled in, not seen
+  double get _maxY => ui.lerpDouble(.4, .55, widget.orb.widget.moon.clamp(0.0, 1.0))!;
 
   ui.FragmentShader? _shader;
   ({ui.Image albedo, ui.Image relief})? _fine;
+  // the real Sun's surface, read when there is any sun in the disc; it comes in softly over the sun Today draws
+  ui.Image? _sun;
+  bool _sunAsked = false;
+  late final AnimationController _sunIn = AnimationController(vsync: this, duration: const Duration(milliseconds: 260));
   final _loaded = ValueNotifier(0);
   late MoonInfo _info = widget.info.value!;
   double _to = 1, _rawX = 0, _rawY = 0;
@@ -174,10 +188,29 @@ class _MoonCloseUpState extends State<MoonCloseUp> with TickerProviderStateMixin
     MoonCloseUp._live = this;
   }
 
+  void _askSun() {
+    if (_sunAsked || widget.orb.widget.moon >= .999) return;
+    _sunAsked = true;
+    OrbAssets.sunFine().then((im) {
+      if (!mounted) {
+        im?.dispose();
+        return;
+      }
+      _sun = im;
+      if (im == null) return;
+      if (_reduce) {
+        _sunIn.value = 1;
+      } else {
+        _sunIn.forward();
+      }
+    });
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     _reduce = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    _askSun();
     if (_started) return;
     _started = true;
     _measure();
@@ -235,7 +268,7 @@ class _MoonCloseUpState extends State<MoonCloseUp> with TickerProviderStateMixin
 
   // The finger holds the moon by its lower edge: the edge moves as far as the finger does, so the moon grows under it.
   double _edge(double z) {
-    final d = moonDisc(z.clamp(0.0, 1.0), _from.center, _from.width * 84 / 236, _screen, widget.orb.shownP, widget.orb.widget.wane);
+    final d = moonDisc(z.clamp(0.0, 1.0), _from.center, _from.width * 84 / 236, _screen, widget.orb.shownP, widget.orb.widget.wane, widget.orb.widget.moon);
     return d.c.dy + d.r;
   }
 
@@ -363,7 +396,7 @@ class _MoonCloseUpState extends State<MoonCloseUp> with TickerProviderStateMixin
     return raw.sign * (max + over * d * c / (d + c * over));
   }
 
-  double get _radius => moonDisc(_z.value, _from.center, _from.width * 84 / 236, _screen, widget.orb.shownP, widget.orb.widget.wane).r;
+  double get _radius => moonDisc(_z.value, _from.center, _from.width * 84 / 236, _screen, widget.orb.shownP, widget.orb.widget.wane, widget.orb.widget.moon).r;
 
   void _panStart(DragStartDetails d) {
     if (_to == 0 || _pulling) return;
@@ -426,8 +459,10 @@ class _MoonCloseUpState extends State<MoonCloseUp> with TickerProviderStateMixin
     _ax.dispose();
     _ay.dispose();
     _fade.dispose();
+    _sunIn.dispose();
     _loaded.dispose();
     _shader?.dispose();
+    _sun?.dispose();
     _fine?.albedo.dispose();
     _fine?.relief.dispose();
     super.dispose();
@@ -444,6 +479,9 @@ class _MoonCloseUpState extends State<MoonCloseUp> with TickerProviderStateMixin
       return const SizedBox.shrink();
     }
     _measure();
+    // sunrise came while the close-up was open
+    _askSun();
+    final sunny = widget.orb.widget.moon < .5;
     final top = math.max(mq.padding.top, 14.0) + 4, bottom = math.max(mq.padding.bottom, 16.0) + 20;
     // at first light and at dusk Today is a light screen with dark words; the close-up is always the dark, so its words
     // and glass are the night's whatever the sky
@@ -573,7 +611,7 @@ class _MoonCloseUpState extends State<MoonCloseUp> with TickerProviderStateMixin
                     opacity: MoonCloseUp._turned ? 0 : 1,
                     duration: Duration(milliseconds: _reduce ? 1 : 300),
                     child: Text(
-                      zh ? '拖动月亮，转着看' : 'Drag to turn the Moon',
+                      sunny ? (zh ? '拖动太阳，转着看' : 'Drag to turn the Sun') : (zh ? '拖动月亮，转着看' : 'Drag to turn the Moon'),
                       key: const ValueKey('moonHint'),
                       textAlign: TextAlign.center,
                       style: TextStyle(fontSize: 13, color: ink2, height: 1.3, letterSpacing: -.08),
@@ -604,7 +642,7 @@ class _MoonCloseUpState extends State<MoonCloseUp> with TickerProviderStateMixin
           scopesRoute: true,
           namesRoute: true,
           explicitChildNodes: true,
-          label: zh ? '月亮特写' : 'The moon, close up',
+          label: sunny ? (zh ? '太阳特写' : 'The sun, close up') : (zh ? '月亮特写' : 'The moon, close up'),
           onDismiss: () => _go(0),
           child: FadeTransition(
             opacity: _fade,
@@ -626,7 +664,7 @@ class _MoonCloseUpState extends State<MoonCloseUp> with TickerProviderStateMixin
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
-                    RepaintBoundary(child: CustomPaint(painter: _MoonPainter(this, Listenable.merge([_z, _ax, _ay, _loaded, widget.orb.frame])))),
+                    RepaintBoundary(child: CustomPaint(painter: _MoonPainter(this, Listenable.merge([_z, _ax, _ay, _loaded, _sunIn, widget.orb.frame])))),
                     words,
                   ],
                 ),
@@ -649,7 +687,7 @@ class _MoonPainter extends CustomPainter {
     if (!orb.mounted) return;
     final w = orb.widget, sky = s.widget.sky, z = s._z.value, k = z.clamp(0.0, 1.0), from = s._from;
     final p = orb.shownP.clamp(0.0, 1.0);
-    final d = moonDisc(z, from.center, from.width * 84 / 236, size, p, w.wane);
+    final d = moonDisc(z, from.center, from.width * 84 / 236, size, p, w.wane, w.moon);
     MoonCloseUp.lastDisc = d;
     // on the way back the turn eases out with the size, so the moon lands facing as Today shows it
     final ax = s._ax.value * k, ay = s._ay.value * k;
@@ -673,6 +711,7 @@ class _MoonPainter extends CustomPainter {
     final sh = s._shader, a = orb.assets;
     if (sh == null || a == null) return;
     final side = d.r * 236 / 84, fine = k > .12 ? s._fine : null;
+    MoonCloseUp.lastSun = s._sun == null ? 0 : light * s._sunIn.value;
     paintOrb(
       canvas,
       area,
@@ -685,8 +724,8 @@ class _MoonPainter extends CustomPainter {
       wane: w.wane,
       moon: w.moon,
       night: orb.night,
-      // the sun's glow is a soft ring round the small disc; round a disc as wide as the screen it would be a second edge
-      glow: orb.glow * (1 - light),
+      // Today's glow says how far the fast is; round the large Sun it is simply the Sun's own, and the Moon has none
+      glow: ui.lerpDouble(orb.glow, (1 - w.moon) * .8, light)!,
       halo: orb.halo,
       tiltX: orb.tiltX * math.pi / 180 * 1.6 * (1 - k) + ax,
       tiltY: orb.tiltY * math.pi / 180 * 1.6 * (1 - k) + ay,
@@ -694,6 +733,8 @@ class _MoonPainter extends CustomPainter {
       ly: orb.ly,
       t: 0,
       k: light,
+      sun: s._sun,
+      sk: MoonCloseUp.lastSun,
     );
   }
 

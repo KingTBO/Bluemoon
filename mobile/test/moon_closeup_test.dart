@@ -262,6 +262,13 @@ void main() {
           c = moonDisc(.75, const Offset(200, 250), 80, size, .3, false);
       expect(b.r / a.r, closeTo(c.r / b.r, .0001));
       expect(moonDisc(0, const Offset(200, 250), 80, size, .3, false).c, const Offset(200, 250));
+      // the sun has no edge of light to show: it sits to the right whatever the fast, so its rim curves down the left
+      for (final p in [0.0, .3, 1.0]) {
+        final s = moonDisc(1, const Offset(200, 250), 80, size, p, false, 0);
+        expect(s.c.dx, closeTo(size.width / 2 + .36 * s.r, .01));
+        expect(s.c.dx - s.r, inInclusiveRange(-size.width * .2, size.width * .1), reason: '$size: the sun\'s rim at its middle');
+        expect(s.c.dx + s.r, greaterThan(size.width), reason: 'and it fills the right of the screen');
+      }
     }
   });
 
@@ -448,10 +455,10 @@ void main() {
   });
 
   // Tengbo, 2026-12-03 at sunrise in Oslo: "why can't I tap the moon anymore?" It opens until the disc is all sun
-  testWidgets('the moon opens while any of it is left at sunrise, in the dark with white words, and not once it is all sun', (t) async {
+  testWidgets('the moon opens while any of it is left at sunrise, in the dark with white words', (t) async {
     for (final amt in [.6, .05]) {
       await moon(t, amt: amt, sky: SkyTheme.dawn);
-      expect(t.getSemantics(k('orb')).hint, 'Opens the moon large', reason: 'moon $amt');
+      expect(t.getSemantics(k('orb')).hint, amt > .5 ? 'Opens the moon large' : 'Opens the sun large', reason: 'moon $amt');
       await t.tap(k('orb'));
       await t.pump();
       for (var i = 0; i < 90; i++) {
@@ -468,15 +475,101 @@ void main() {
       }
       expect(k('moonCloseUp'), findsNothing);
     }
-    await moon(t, amt: 0, sky: SkyTheme.morning);
-    expect(t.getSemantics(k('orb')).hint, isEmpty);
-    await t.tap(k('orb'));
-    await t.pump();
-    await t.pump(const Duration(milliseconds: 300));
-    expect(k('moonCloseUp'), findsNothing, reason: 'the sun does not open');
   });
 
-  testWidgets('on Today the moon opens only while some moon is left during a fast, and says the time Today says', (t) async {
+  // Tengbo, 2026-12-03: "Where is the sun close up?" By day the same tap and the same pull open the Sun
+  for (final zh in [false, true]) {
+    testWidgets('by day the sun opens large: the real Sun, all of it lit, with its rim down the left${zh ? ', 中文' : ''}', (t) async {
+      await moon(
+        t,
+        amt: 0,
+        sky: SkyTheme.day,
+        p: .87,
+        zh: zh,
+        say: zh
+            ? const MoonInfo(pill: '白天 · 已 14 小时 · 87%', cap: '还剩', time: '1:59:38', spoken: '1 小时 59 分')
+            : const MoonInfo(pill: 'Day · 14 h in · 87%', cap: 'Time left', time: '1:59:38', spoken: '1 hour 59 minutes'),
+      );
+      expect(t.getSemantics(k('orb')).hint, zh ? '放大看太阳' : 'Opens the sun large');
+      final home = t.getRect(k('orb'));
+      await t.tap(k('orb'));
+      await t.pump();
+      expect(k('moonCloseUp'), findsOneWidget);
+      expect((disc().c - home.center).distance, lessThan(.5), reason: 'the first frame: the large sun is exactly where Today\'s sun is');
+      expect(MoonCloseUp.lastSun, 0, reason: 'and it is Today\'s own sun, so nothing jumps');
+      // NASA's map of the Sun is read from the bundle for real
+      for (var i = 0; i < 40 && MoonCloseUp.lastSun < 1; i++) {
+        await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+        for (var j = 0; j < 30; j++) {
+          await t.pump(const Duration(milliseconds: 16));
+        }
+      }
+      for (var i = 0; i < 90; i++) {
+        await t.pump(const Duration(milliseconds: 16));
+      }
+      expect(MoonCloseUp.lastSun, 1, reason: 'the real Sun\'s surface has come in');
+      expect(disc().r, closeTo(393, 1));
+      expect(disc().c.dx - disc().r, inInclusiveRange(-80, 0), reason: 'the rim curves down the left, just past the edge at its middle');
+      expect(disc().c.dy, closeTo(852 * .44, 1));
+      expect(t.widget<Text>(k('moonHint')).data, zh ? '拖动太阳，转着看' : 'Drag to turn the Sun');
+      expect(t.getSemantics(k('moonCloseUp')).label, isNot(contains('moon')));
+      expect(find.bySemanticsLabel(zh ? '太阳特写' : 'The sun, close up'), findsOneWidget);
+      expect(t.widget<Text>(k('moonTime')).style!.color, const Color(0xFFFFFFFF), reason: 'Today is light by day; the close-up is not');
+      expect(t.takeException(), isNull);
+
+      // it turns under the finger like the Moon, and a swipe up sends it back
+      await t.drag(k('moonCloseUp'), const Offset(-120, 0));
+      await t.pump();
+      expect(MoonCloseUp.lastTurn.dx, greaterThan(.2));
+      final g = await t.startGesture(const Offset(200, 700));
+      await g.moveBy(const Offset(0, -40));
+      for (var i = 0; i < 20; i++) {
+        await g.moveBy(const Offset(0, -10));
+        await t.pump(const Duration(milliseconds: 16));
+      }
+      await g.up();
+      for (var i = 0; i < 120; i++) {
+        await t.pump(const Duration(milliseconds: 16));
+      }
+      expect(k('moonCloseUp'), findsNothing);
+      expect(orbShown(t), isTrue, reason: 'Today has its sun back');
+    });
+  }
+
+  testWidgets('by day a finger pulls the sun out by its lower edge, as it does the moon', (t) async {
+    await moon(t, amt: 0, sky: SkyTheme.day, p: .87);
+    final orb = t.state<OrbState>(k('orb'));
+    expect(orb.pullOpen(), isTrue);
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 16));
+    final e0 = disc().c.dy + disc().r;
+    for (var i = 1; i <= 16; i++) {
+      MoonCloseUp.pull(10.0 * i);
+      await t.pump(const Duration(milliseconds: 16));
+      expect(disc().c.dy + disc().r - e0, closeTo(10.0 * i, .6), reason: 'move $i');
+    }
+    MoonCloseUp.release(0);
+    for (var i = 0; i < 120; i++) {
+      await t.pump(const Duration(milliseconds: 16));
+    }
+    expect(disc().r, closeTo(393, 1), reason: 'past ${MoonCloseUp.commit}: it carried on to the close-up');
+  });
+
+  testWidgets('Reduce Motion: the sun fades in large where it is, already the real Sun', (t) async {
+    await moon(t, amt: 0, sky: SkyTheme.day, p: .87, reduce: true);
+    await t.tap(k('orb'));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 16));
+    expect(disc().r, closeTo(393, 1), reason: 'nothing grows');
+    for (var i = 0; i < 40 && MoonCloseUp.lastSun < 1; i++) {
+      await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await t.pump(const Duration(milliseconds: 16));
+      await t.pump(const Duration(milliseconds: 16));
+    }
+    expect(MoonCloseUp.lastSun, 1, reason: 'no soft coming in either: it is there in one step');
+  });
+
+  testWidgets('on Today the close-up opens during a fast by night and by day, and says the time Today says', (t) async {
     final now = DateTime.now().millisecondsSinceEpoch;
     await openMe(
       t,
@@ -488,14 +581,11 @@ void main() {
     await step(t, 1200);
     final orb = t.widget<Orb>(k('orb'));
     final say = orb.closeUp!.value;
-    if (orb.moon > .01) {
-      // some of the moon is up as this runs
-      expect(say, isNotNull);
-      expect(say!.pill, endsWith(' · 5 h in · 31%'));
-      expect(say.cap, 'Time left');
-      expect(RegExp(r'^1[01]:\d\d:\d\d$').hasMatch(say.time), isTrue, reason: say.time);
-    } else {
-      expect(say, isNull, reason: 'by day there is no moon to open');
-    }
+    // moon or sun, whichever is up as this runs
+    expect(orb.moon, inInclusiveRange(0, 1));
+    expect(say, isNotNull);
+    expect(say!.pill, endsWith(' · 5 h in · 31%'));
+    expect(say.cap, 'Time left');
+    expect(RegExp(r'^1[01]:\d\d:\d\d$').hasMatch(say.time), isTrue, reason: say.time);
   });
 }

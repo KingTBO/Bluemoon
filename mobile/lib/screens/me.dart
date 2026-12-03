@@ -228,8 +228,9 @@ class _MeScreenState extends State<MeScreen> {
                   padding: const EdgeInsets.fromLTRB(32, 0, 32, 16),
                   child: Text(
                     '${zh ? Brand.nameZh : Brand.nameEn} · ${defaultTargetPlatform == TargetPlatform.iOS ? l('iPhone app', 'iPhone 版') : l('Android app', '安卓版')} · v$appVersion · ${l('saved on this device', '保存在本机')}\n'
-                    // NASA asks for this credit for its map of the Moon (svs.gsfc.nasa.gov/4720), which Today's moon is drawn from
-                    '${l('Moon surface: NASA’s Scientific Visualization Studio', '月面图：NASA 科学可视化工作室')}',
+                    // NASA asks for this credit for its maps of the Moon (svs.gsfc.nasa.gov/4720) and the Sun (svs.gsfc.nasa.gov/3851),
+                    // which Today's moon and the close-up's sun are drawn from
+                    '${l('Moon and Sun surfaces: NASA’s Scientific Visualization Studio', '月面与日面图：NASA 科学可视化工作室')}',
                     textAlign: TextAlign.center,
                     style: TextStyle(fontSize: 13, height: 1.35, color: pal.label2, letterSpacing: .07),
                   ),

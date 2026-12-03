@@ -3,6 +3,8 @@
 // uAlb (colour) and uRel (slopes: red toward east, green toward north, .5 is flat). Row 0 of both is the south pole.
 // uK goes from 0 (Today's look: the light fills as a wedge from 12 o'clock) to 1 (the close-up: the light is a real phase,
 // coming from uL, and every slope near its edge is lit or in shade).
+// uSk is 0 for Today's sun (drawn here, from nothing) and 1 for the close-up's: the real Sun, all of it lit, from NASA's
+// whole-Sun map (tool/bake_sun.py) in uSun.
 #version 460 core
 #include <flutter/runtime_effect.glsl>
 
@@ -23,8 +25,10 @@ uniform float uHalo;
 uniform float uSw;
 uniform float uK;
 uniform vec3 uL;
+uniform float uSk;
 uniform sampler2D uAlb;
 uniform sampler2D uRel;
+uniform sampler2D uSun;
 
 out vec4 fragColor;
 
@@ -43,7 +47,8 @@ void main(){
  float R=84./118.;vec2 q=uv/R;float r=length(q);float px=2./(uRes.x*R);
  float edge=1.-smoothstep(1.-px*1.5,1.,r);
  float fall=exp(-max(r-1.,0.)*5.2)*smoothstep(1.43,1.02,r);
- vec3 gc=mix(vec3(1.,.74,.30),vec3(.86,.90,1.),uMoon);float ga=mix(uGlow*.5,uHalo*.42,uMoon)*fall*(1.-edge);
+ // against the close-up's dark the sun's glow is a deeper orange: Today's pale gold would turn to khaki over night blue
+ vec3 gc=mix(mix(vec3(1.,.74,.30),vec3(1.,.55,.13),uSk),vec3(.86,.90,1.),uMoon);float ga=mix(uGlow*.5,uHalo*.42,uMoon)*fall*(1.-edge);
  if(edge<=0.){fragColor=vec4(gc*ga,ga);return;}
  float z=sqrt(max(1.-r*r,0.));vec3 n=vec3(q,z);
  float aa=fract(atan(q.x,q.y)/6.2831853+1.);if(uSw<0.)aa=1.-aa;float ws=clamp(((1.-uMoon)*1.22-aa)/.22,0.,1.);ws=ws*ws*(3.-2.*ws);float mm=uSw==0.?uMoon:1.-ws;
@@ -52,7 +57,7 @@ void main(){
  mat3 M=rX(uTilt.y)*rY(uTilt.x);vec3 o=M*n,Lo=M*L;
  float lon=atan(o.x,o.z)+uLib.x,lat=asin(clamp(o.y,-1.,1.))+uLib.y;vec2 tc=vec2(lon/6.2831853+.5,lat/3.14159265+.5);
  vec2 st=vec2(fract(tc.x),clamp(tc.y,0.,1.));
- vec3 c=texture(uAlb,st).rgb;vec2 g=texture(uRel,st).rg-.5;
+ vec3 c=texture(uAlb,st).rgb;vec2 g=texture(uRel,st).rg-.5;vec3 sn=texture(uSun,st).rgb;
  vec3 E=normalize(vec3(o.z,0.,-o.x)+vec3(0.,0.,.0001));vec3 N=cross(o,E);
  vec3 np=normalize(o-1.6*(g.x*E+g.y*N));
  float l0=dot(o,Lo),lp=dot(np,Lo);
@@ -68,12 +73,16 @@ void main(){
   float m0=dot(n,uL),mu=clamp(dot(np,Lq),0.,1.),v1=clamp(dot(np,V),0.,1.);
   float day=.25*mu+.75*min(2.*mu/(mu+v1+.0001),1.6);
   vec3 real=c*day*smoothstep(-.02,.07,m0)*1.1*vec3(1.,.985,.955)*(1.-.1*pow(1.-z,2.5));
-  moon=mix(moon,real,uK);lit=mix(lit,smoothstep(-.02,.3,m0),uK);
+  // the Sun has no phase: as much of the ball as is sun is lit all over
+  moon=mix(moon,real,uK);lit=mix(lit,mix(1.,smoothstep(-.02,.3,m0),mm),uK);
  }
  vec3 sun=vec3(0.);
  if(mm<.999){
-  float gr=fbm(o*4.+vec3(0.,0.,uTime*.04));
+  // Today's sun flickers a little; the real Sun covers it whole, so the flicker is not worked out under it
+  float gr=uSk<1.?fbm(o*4.+vec3(0.,0.,uTime*.04)):.5;
   sun=mix(vec3(1.,.46,.05),vec3(1.,.95,.76),pow(z,.5));sun*=.975+.05*gr;sun=mix(sun,vec3(1.,.99,.9),.16*smoothstep(.55,1.,z));
+  // the real Sun: dimmer and redder toward its rim, as the Sun is
+  if(uSk>0.){float lb=pow(z,.45);sun=mix(sun,sn*(.64+.36*lb)+vec3(.10,.02,0.)*(1.-lb),uSk);}
  }
  vec3 ball=mix(sun,moon,mm);
  vec3 un=mix(mix(vec3(.30,.31,.33),c*vec3(.42,.5,.7),mm),mix(vec3(.9),c*vec3(.62,.72,1.),mm),uNight);
