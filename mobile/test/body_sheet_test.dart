@@ -21,6 +21,13 @@ Future<void> settle(WidgetTester t, [int ms = 1200]) async {
 
 Finder k(String key) => find.byKey(ValueKey(key));
 
+/// A time as the sheet says it: the clock alone today, with its day on another one ("tomorrow 00:17", "Last night
+/// 23:10"). Every clock time a test reads goes through this, so the tests hold at any hour of the day.
+String when(int ms, {bool zh = false, bool cap = false}) {
+  final now = DateTime.now().millisecondsSinceEpoch;
+  return dayKey(ms) == dayKey(now) ? clockMs(ms) : nearTxt(ms, now, zh, cap: cap);
+}
+
 /// Today during a fast that began [inH] hours ago with a goal of [goalH].
 Future<Store> fasting(WidgetTester t, double inH, {double goalH = 16, bool zh = false, bool care = false, bool reduce = false, String? plan, bool lit = false, int wait = 1000, Size size = const Size(412, 915)}) async {
   final now = DateTime.now().millisecondsSinceEpoch;
@@ -127,28 +134,25 @@ void main() {
   testWidgets('the sheet: the stage now with since when, the fuel picture, then the stages on the person’s own clock', (t) async {
     final s = await fasting(t, 6);
     final start = s.cur!.start;
-    // a stage on another day than today carries its day ("tomorrow 01:29"), as the sheet says it: the test runs at any hour
-    final today = DateTime.now().millisecondsSinceEpoch;
-    String when(int ms) => dayKey(ms) == dayKey(today) ? clockMs(ms) : nearTxt(ms, today, false);
     expect(k('bodyUp'), findsOneWidget, reason: 'the line’s arrow points up: it is the handle of the sheet');
     await t.tap(find.text('settling'));
     await settle(t);
     expect(find.text('Your body now'), findsOneWidget);
     expect(t.widget<Text>(k('bodyStage')).data, 'Settling');
-    expect(find.text('Since about ${clockMs(start + 4 * H)}'), findsOneWidget);
+    expect(find.text('Since about ${when(start + 4 * H)}'), findsOneWidget);
     expect(k('fuelPicture'), findsOneWidget);
     for (final w in ['Last meal', 'Fat', 'Stages of this fast', 'Digesting', 'Stored sugar', 'About ${when(start + 8 * H)}', 'About ${when(start + 12 * H)}', 'Fat burning speeds up']) {
       expect(find.text(w), findsOneWidget, reason: w);
     }
     expect(find.text('Sugar'), findsOneWidget);
-    expect(find.text('${clockMs(start + 4 * H)} · Now'), findsOneWidget);
+    expect(find.text('${when(start + 4 * H, cap: true)} · Now'), findsOneWidget);
     expect(find.text('New fuel'), findsNothing, reason: 'it begins after the 16-hour goal');
     expect(find.textContaining('%'), findsNothing, reason: 'no numbers are read off the picture');
     // the stage the body is in is open, with how far into it and what comes next
     expect(k('bodyText1'), findsOneWidget);
     expect(k('bodyBar'), findsOneWidget);
     expect(find.text('2 h in this stage'), findsOneWidget);
-    expect(find.text('Next about ${clockMs(start + 8 * H)}'), findsOneWidget);
+    expect(find.text('Next about ${when(start + 8 * H)}'), findsOneWidget);
     // another stage opens instead, with what a person may notice where a source says
     await t.ensureVisible(find.text('Stored sugar'));
     await t.tap(find.text('Stored sugar'));
@@ -165,7 +169,7 @@ void main() {
     await t.tap(find.text('fat burning speeds up'));
     await settle(t);
     expect(t.widget<Text>(k('bodyStage')).data, 'Fat burning speeds up');
-    expect(find.text('Goal ${clockMs(s.cur!.start + 16 * H)}'), findsOneWidget);
+    expect(find.text('Goal ${when(s.cur!.start + 16 * H)}'), findsOneWidget);
     expect(find.textContaining('Next about'), findsNothing);
     final bar = t.widget<FractionallySizedBox>(find.descendant(of: k('bodyBar'), matching: find.byType(FractionallySizedBox)));
     expect(bar.widthFactor, closeTo(1.5 / 4, .01));
@@ -222,7 +226,7 @@ void main() {
     final s = await fasting(t, 6, zh: true);
     await t.tap(find.text('回落平稳'));
     await settle(t);
-    for (final w in ['身体此刻', '这次断食的阶段', '上一餐', '脂肪', '约 ${clockMs(s.cur!.start + 4 * H)} 开始', '${clockMs(s.cur!.start + 4 * H)} · 现在', '此阶段已 2 小时']) {
+    for (final w in ['身体此刻', '这次断食的阶段', '上一餐', '脂肪', '约 ${when(s.cur!.start + 4 * H, zh: true)} 开始', '${when(s.cur!.start + 4 * H, zh: true, cap: true)} · 现在', '此阶段已 2 小时']) {
       expect(find.text(w), findsOneWidget, reason: w);
     }
   });
