@@ -127,6 +127,9 @@ void main() {
   testWidgets('the sheet: the stage now with since when, the fuel picture, then the stages on the person’s own clock', (t) async {
     final s = await fasting(t, 6);
     final start = s.cur!.start;
+    // a stage on another day than today carries its day ("tomorrow 01:29"), as the sheet says it: the test runs at any hour
+    final today = DateTime.now().millisecondsSinceEpoch;
+    String when(int ms) => dayKey(ms) == dayKey(today) ? clockMs(ms) : nearTxt(ms, today, false);
     expect(k('bodyUp'), findsOneWidget, reason: 'the line’s arrow points up: it is the handle of the sheet');
     await t.tap(find.text('settling'));
     await settle(t);
@@ -134,7 +137,7 @@ void main() {
     expect(t.widget<Text>(k('bodyStage')).data, 'Settling');
     expect(find.text('Since about ${clockMs(start + 4 * H)}'), findsOneWidget);
     expect(k('fuelPicture'), findsOneWidget);
-    for (final w in ['Last meal', 'Fat', 'Stages of this fast', 'Digesting', 'Stored sugar', 'About ${clockMs(start + 8 * H)}', 'About ${clockMs(start + 12 * H)}', 'Fat burning speeds up']) {
+    for (final w in ['Last meal', 'Fat', 'Stages of this fast', 'Digesting', 'Stored sugar', 'About ${when(start + 8 * H)}', 'About ${when(start + 12 * H)}', 'Fat burning speeds up']) {
       expect(find.text(w), findsOneWidget, reason: w);
     }
     expect(find.text('Sugar'), findsOneWidget);

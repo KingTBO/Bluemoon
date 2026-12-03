@@ -30,11 +30,16 @@ class MoonInfo {
 /// Where the moon's disc is, [z] of the way from its place on Today ([c0], radius [r0]) to the close-up.
 /// The size grows by the same factor in each equal step, and the centre moves with the size, so the moon grows out of
 /// one point instead of sliding first and growing after. In the close-up the disc is as wide as twice the screen and
-/// the edge of the light, where the fast has reached, lies near the middle of the screen. The sun ([moon] 0) has no
-/// such edge: it sits a little to the right, so its own rim curves down the left of the screen.
+/// the light fills the screen as far as the moon is lit: a moon that is 70% lit shows 70% light. Under half lit it
+/// shows as much light as there is, up to half the screen (a thin moon's whole lit band, out to its rim). Until 0.142.0
+/// the edge of the light always lay near the middle, and half the screen was shadow however full the moon was (Tengbo,
+/// 2026-12-03: "the fade ... is a bit too much"). The sun ([moon] 0) has no such edge: it sits a little to the right,
+/// so its own rim curves down the left of the screen.
 ({Offset c, double r}) moonDisc(double z, Offset c0, double r0, Size screen, double p, bool wane, [double moon = 1]) {
   final r1 = math.min(screen.width, screen.height * .5);
-  final off = ui.lerpDouble(.36, -(wane ? -1 : 1) * (1 - 2 * p.clamp(0.0, 1.0)) * .8, moon.clamp(0.0, 1.0))!;
+  // how much of the width the light takes; the lit band is 2p radii wide where the disc is widest
+  final q = p.clamp(0.0, 1.0), share = q > .5 ? q : math.min(2 * q, .5);
+  final off = ui.lerpDouble(.36, (wane ? -1 : 1) * (2 * q - share - .5), moon.clamp(0.0, 1.0))!;
   final c1 = Offset(screen.width / 2 + off * r1, screen.height * .44);
   if (r1 <= r0) return (c: c0, r: r0);
   final r = r0 * math.pow(r1 / r0, z).toDouble(), e = (r - r0) / (r1 - r0);

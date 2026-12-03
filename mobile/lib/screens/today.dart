@@ -322,6 +322,8 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
     // the readout
     String k = '', alt = '';
     String? bigText;
+    // the eating window's large number: a clock time in place of the seconds that count
+    String? clock;
     int bigSec = 0;
     var set = false, greet = false;
     ({String txt, bool quiet}) tip = (txt: '', quiet: true);
@@ -393,9 +395,15 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
       act = _holding ? _l('Keep holding…', '继续按住…') : _l('Hold to end fast', '按住结束断食');
       showNow = !s.care && cur!.planId != 'ramadan';
     } else {
-      k = _l('Eating window left', '进食窗口还剩');
+      // The eating window has no countdown (Tengbo, 2026-12-03: "a clock countdown during the eating window feels quite
+      // pressure"; picked "A · Clock time, moon drains"). The large number is when the next fast starts, a clock time
+      // that stands still; how long that is sits small beside the words, in hours and minutes, never seconds.
+      k = _l('Next fast', '下次断食');
       bigSec = math.max(0, ((eatLen - eatEl) * 3600).ceil());
-      if (lastSheetFast(s) != null) lastLine = durTxt(hours(le!), zh);
+      final leftM = (bigSec / 60).ceil();
+      alt = _l('in ${hmTxt(leftM, false)}', '${hmTxt(leftM, true)}后');
+      clock = clockMs(le!.end! + (eatLen * H).round());
+      if (lastSheetFast(s) != null) lastLine = durTxt(hours(le), zh);
       tip = bday ? bdayTip() : _tip(_l('Your next fast can start whenever you’re ready.', '下一次断食可以在你准备好时开始。'));
     }
     final ending = mode == 'fast' && !brk && !chd;
@@ -470,9 +478,9 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
       final inTxt = el < 1 ? _l('${(el * 60).floor()} m in', '已 ${(el * 60).floor()} 分钟') : _l('${el.floor()} h in', '已 ${el.floor()} 小时');
       mi = MoonInfo(
         pill: mode == 'fast' ? '$skyName · $inTxt · ${(math.min(el / goal, 1.0) * 100).floor()}%' : '$skyName · ${_l('Eating window', '进食窗口')}',
-        cap: k,
-        time: hms(bigSec),
-        spoken: _spoken(bigSec),
+        cap: clock != null ? '$k · $alt' : k,
+        time: clock ?? hms(bigSec),
+        spoken: clock ?? _spoken(bigSec),
       );
     }
     if (_moonInfo.value != mi) {
@@ -553,7 +561,7 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
                         ),
                       ),
                       const Spacer(flex: 2),
-                      _read(c, k, alt, bigText, bigSec, set, greet, bigSize, tip, showNow && tip.quiet, el, cur, last: tip.quiet ? lastLine : null),
+                      _read(c, k, alt, bigText, bigSec, set, greet, bigSize, tip, showNow && tip.quiet, el, cur, last: tip.quiet ? lastLine : null, clock: clock),
                       _track(
                         c,
                         n,
@@ -726,7 +734,7 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
     );
   }
 
-  Widget _read(SkyTheme c, String k, String alt, String? bigText, int bigSec, bool set, bool greet, double bigSize, ({String txt, bool quiet}) tip, bool nowBtn, double el, CurFast? cur, {String? last}) {
+  Widget _read(SkyTheme c, String k, String alt, String? bigText, int bigSec, bool set, bool greet, double bigSize, ({String txt, bool quiet}) tip, bool nowBtn, double el, CurFast? cur, {String? last, String? clock}) {
     final kStyle = TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: c.ink2, height: 1.3, letterSpacing: .15);
     final digits = TextStyle(
       fontSize: bigSize,
@@ -748,9 +756,9 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
         ),
       );
     } else {
-      final str = hms(bigSec);
+      final str = clock ?? hms(bigSec);
       big = Semantics(
-        label: _spoken(bigSec),
+        label: clock ?? _spoken(bigSec),
         excludeSemantics: true,
         child: FittedBox(
           key: const ValueKey('digits'),

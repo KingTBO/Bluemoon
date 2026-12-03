@@ -245,7 +245,7 @@ void main() {
     expect(orbShown(t), isTrue);
   });
 
-  test('the edge of the light, where the fast has reached, lies in the middle part of the screen', () {
+  test('the light fills the screen as far as the moon is lit; a thin moon shows all the light it has, up to half', () {
     for (final size in const [Size(360, 640), Size(393, 852), Size(430, 932), Size(820, 1180)]) {
       for (final wane in [false, true]) {
         for (var p = 0.0; p <= 1.0; p += .05) {
@@ -253,7 +253,12 @@ void main() {
           expect(d.r, closeTo(size.width < size.height * .5 ? size.width : size.height * .5, .01));
           // the light's edge crosses the disc's middle line at (1 - 2p) radii toward the lit side
           final edge = d.c.dx + (wane ? -1 : 1) * (1 - 2 * p) * d.r;
-          expect(edge, inInclusiveRange(size.width * .3, size.width * .7), reason: '$size p=$p wane=$wane: the edge of the light at $edge');
+          // the light lies to the right during a fast, to the left in the eating window
+          final lit = (wane ? edge : size.width - edge) / d.r, share = p > .5 ? p : (2 * p < .5 ? 2 * p : .5);
+          expect(lit, closeTo(size.width / d.r / 2 + share - .5, .0001), reason: '$size p=$p wane=$wane: the light takes $lit of the width');
+          if (d.r == size.width && p >= .5) expect(lit, closeTo(p, .0001), reason: 'on a phone, a moon $p lit shows $p light');
+          // and a thin moon's lit band is all on the screen, out to its rim
+          if (d.r == size.width && p <= .25) expect(lit, closeTo(2 * p, .0001));
           expect(d.c.dy, closeTo(size.height * .44, .01));
         }
       }

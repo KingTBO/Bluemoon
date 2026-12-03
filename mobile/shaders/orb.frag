@@ -73,9 +73,11 @@ void main(){
   vec3 Lq=M*uL,V=M*vec3(0.,0.,1.);
   float m0=dot(n,uL),mu=clamp(dot(np,Lq),0.,1.),v1=clamp(dot(np,V),0.,1.);
   float day=.25*mu+.75*min(2.*mu/(mu+v1+.0001),1.6);
-  vec3 real=c*day*smoothstep(-.02,.07,m0)*1.1*vec3(1.,.985,.955)*(1.-.1*pow(1.-z,2.5));
+  // lifted a little toward the edge of the light, where the close-up looks: true moonlight is dimmest just there, and
+  // the screen read as faded
+  vec3 real=c*pow(day,.72)*smoothstep(-.02,.07,m0)*1.1*vec3(1.,.985,.955)*(1.-.1*pow(1.-z,2.5));
   // the Sun has no phase: as much of the ball as is sun is lit all over
-  moon=mix(moon,real,uK);lit=mix(lit,mix(1.,smoothstep(-.02,.3,m0),mm),uK);
+  moon=mix(moon,real,uK);lit=mix(lit,mix(1.,smoothstep(-.02,.12,m0),mm),uK);
  }
  vec3 sun=vec3(0.);
  if(mm<.999){
