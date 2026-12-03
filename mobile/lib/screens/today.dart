@@ -18,6 +18,7 @@ import '../ui/sky.dart';
 import '../ui/theme.dart';
 import '../ui/today_parts.dart';
 import '../ui/toast.dart';
+import 'last_fast_sheet.dart';
 import 'me_sheets.dart';
 import 'today_sheets.dart';
 import '../ui/platform_look.dart';
@@ -259,12 +260,13 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
       if (_vDy > 0) {
         final orb = _orb;
         _vMode = orb == null || !orb.opens ? -1 : (reduce ? 3 : (orb.pullOpen() ? 1 : -1));
-      } else if (s.cur == null || s.care) {
+      } else if (s.cur == null ? lastSheetFast(s) == null : s.care) {
+        // during a fast "Your body now"; once it is over, "Your last fast" (Tengbo, 2026-12-03)
         _vMode = -1;
       } else if (reduce) {
         _vMode = 4;
       } else {
-        _vSheet = pullNowSheet(context, s);
+        _vSheet = s.cur == null ? pullLastSheet(context, s) : pullNowSheet(context, s);
         _vMode = _vSheet == null ? -1 : 2;
       }
     }
@@ -281,7 +283,7 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
       case 3:
         if (_vDy >= 48) _orb?.open();
       case 4:
-        if (_vDy <= -48) nowSheet(context, s);
+        if (_vDy <= -48) s.cur == null ? lastFastSheet(context, s) : nowSheet(context, s);
     }
     _vMode = 0;
     _vDy = 0;
@@ -325,6 +327,7 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
     ({String txt, bool quiet}) tip = (txt: '', quiet: true);
     var act = _l('Start fast', '开始断食');
     var showNow = false;
+    String? lastLine; // the eating window's "Last fast" line, where "Your body now" sits during a fast
     // a birthday is a free day (it keeps the streak, like a break day); Today only greets, quietly, when no fast is running
     final bday = s.birthday(t);
     bdayTip() => _tip(s.care ? _l('Enjoy your day.', '好好享受这一天。') : _l('Today is a free day. Your streak is safe.', '今天是自由日，连续记录不会断。'), always: true);
@@ -392,6 +395,7 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
     } else {
       k = _l('Eating window left', '进食窗口还剩');
       bigSec = math.max(0, ((eatLen - eatEl) * 3600).ceil());
+      if (lastSheetFast(s) != null) lastLine = durTxt(hours(le!), zh);
       tip = bday ? bdayTip() : _tip(_l('Your next fast can start whenever you’re ready.', '下一次断食可以在你准备好时开始。'));
     }
     final ending = mode == 'fast' && !brk && !chd;
@@ -549,7 +553,7 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
                         ),
                       ),
                       const Spacer(flex: 2),
-                      _read(c, k, alt, bigText, bigSec, set, greet, bigSize, tip, showNow && tip.quiet, el, cur),
+                      _read(c, k, alt, bigText, bigSec, set, greet, bigSize, tip, showNow && tip.quiet, el, cur, last: tip.quiet ? lastLine : null),
                       _track(
                         c,
                         n,
@@ -722,7 +726,7 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
     );
   }
 
-  Widget _read(SkyTheme c, String k, String alt, String? bigText, int bigSec, bool set, bool greet, double bigSize, ({String txt, bool quiet}) tip, bool nowBtn, double el, CurFast? cur) {
+  Widget _read(SkyTheme c, String k, String alt, String? bigText, int bigSec, bool set, bool greet, double bigSize, ({String txt, bool quiet}) tip, bool nowBtn, double el, CurFast? cur, {String? last}) {
     final kStyle = TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: c.ink2, height: 1.3, letterSpacing: .15);
     final digits = TextStyle(
       fontSize: bigSize,
@@ -861,6 +865,28 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
                           ),
                           const SizedBox(width: 5),
                           LineIcon(LineIcon.chevUp, key: const ValueKey('bodyUp'), size: 12, box: 14, stroke: 2, color: c.ink2),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              if (last != null)
+                Positioned(
+                  top: -6,
+                  child: GestureDetector(
+                    key: const ValueKey('lastLine'),
+                    onTap: () => lastFastSheet(context, s),
+                    child: Container(
+                      constraints: const BoxConstraints(minHeight: 44),
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      alignment: Alignment.center,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(_l('Last fast: ', '上次断食：'), style: TextStyle(fontSize: 15, color: c.ink2)),
+                          Text(last, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: c.ink, fontFeatures: const [FontFeature.tabularFigures()])),
+                          const SizedBox(width: 5),
+                          LineIcon(LineIcon.chevUp, key: const ValueKey('lastUp'), size: 12, box: 14, stroke: 2, color: c.ink2),
                         ],
                       ),
                     ),
