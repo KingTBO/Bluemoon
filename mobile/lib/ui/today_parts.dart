@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/widgets.dart';
 
+import 'body_signs.dart';
 import 'sky.dart';
 import 'platform_look.dart';
 
@@ -55,7 +56,23 @@ class TrackPainter extends CustomPainter {
   final double? evtT; // where the sunrise or sunset falls, 0..1
   final String evtLabel;
   final double fontScale;
-  TrackPainter({required this.c, required this.n, required this.t, required this.lineOn, this.evtT, this.evtLabel = '', this.fontScale = 1});
+
+  /// The stages of the fast, where each begins on the curve (core's stageMarks): a small sign under the curve, the one
+  /// the body is in now on a lit disc. Empty where "Your body now" is not offered.
+  final List<({String id, double t, int state})> signs;
+  TrackPainter({required this.c, required this.n, required this.t, required this.lineOn, this.evtT, this.evtLabel = '', this.fontScale = 1, this.signs = const []});
+
+  /// The lit disc: the warm orange of "Your body now", a little brighter on a dark sky.
+  static const litDay = Color(0xFFF28A1B), litNight = Color(0xFFFF9F0A), onLit = Color(0xFF1C1C1E);
+
+  /// The centre of a sign, in the 342 x 64 box: 19 under its point on the curve, clear of the marker for now. Near the
+  /// ends the curve comes down to the Start and Finish words, so there the sign keeps above them and steps inward instead.
+  static Offset signAt(double t) {
+    final q = pt(t), room = 55 - q.dy;
+    if (room >= 19) return Offset(q.dx, q.dy + 19);
+    final dy = math.max(room, 8.0), dx = math.sqrt(19 * 19 - dy * dy);
+    return Offset(q.dx + (t < .5 ? dx : -dx), q.dy + dy);
+  }
 
   static Offset pt(double t) => Offset(8 + 326 * t, 52 - 96 * t * (1 - t));
   static final List<double> _lut = () {
@@ -92,6 +109,17 @@ class TrackPainter extends CustomPainter {
       final q = pt(i / n);
       canvas.drawCircle(q, i == n ? 4.5 : (n > 24 ? 2 : 2.6), Paint()..color = i - 1 < done ? c.ink : c.rim);
     }
+    for (final g in signs) {
+      final at = signAt(g.t);
+      if (g.state == 2) {
+        final lit = c.dark ? litNight : litDay;
+        canvas.drawCircle(at, 14, Paint()..color = lit.withValues(alpha: .24));
+        canvas.drawCircle(at, 10.5, Paint()..color = lit);
+        paintStageSign(canvas, g.id, at, 14, onLit, stroke: 2);
+      } else {
+        paintStageSign(canvas, g.id, at, 16, c.ink.withValues(alpha: g.state == 1 ? .72 : .4));
+      }
+    }
     final et = evtT;
     if (et != null) {
       final q = pt(et);
@@ -110,13 +138,21 @@ class TrackPainter extends CustomPainter {
     }
   }
 
+  static bool _same(List<({String id, double t, int state})> a, List<({String id, double t, int state})> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
+
   double _len(double t) {
     final f = t * 64, i = math.min(f.floor(), 63);
     return _lut[i] + (_lut[i + 1] - _lut[i]) * (f - i);
   }
 
   @override
-  bool shouldRepaint(TrackPainter o) => o.c != c || o.n != n || o.t != t || o.lineOn != lineOn || o.evtT != evtT || o.evtLabel != evtLabel;
+  bool shouldRepaint(TrackPainter o) => o.c != c || o.n != n || o.t != t || o.lineOn != lineOn || o.evtT != evtT || o.evtLabel != evtLabel || !_same(o.signs, signs);
 }
 
 /// Frosted glass: the pills, the streak card, the tab bar and the end button (backdrop blur, like the web app).

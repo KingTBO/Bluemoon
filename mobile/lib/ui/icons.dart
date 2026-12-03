@@ -21,6 +21,7 @@ class LineIcon extends StatelessWidget {
   static const edit = 'M4 20h4L19 9l-4-4L4 16z|M13.5 6.5l4 4';
   static const chevDown = 'M1.5 1.5 6 6l4.5-4.5'; // box 12 x 8
   static const chev = 'M1.5 1.5 7 7l-5.5 5.5'; // box 8 x 14
+  static const chevUp = 'M1.5 9.25 7 3.75l5.5 5.5'; // box 14, centred: the handle of a sheet that comes up
   static const check = 'M5 12.5l4.5 4.5L19 7.5';
   static const near = 'M21 3 3 10.4l7.7 2.9 2.9 7.7z'; // the arrow that marks where you are, as in a weather app
   static const close = 'M7 7l10 10M17 7 7 17';

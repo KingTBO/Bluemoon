@@ -85,7 +85,7 @@ void main() {
     expect(find.text('settling'), findsOneWidget);
     await t.tap(find.text('settling'));
     await settle(t);
-    expect(find.text('What is happening now'), findsOneWidget);
+    expect(find.text('Your body now'), findsOneWidget);
   });
 
   testWidgets('中文', (t) async {

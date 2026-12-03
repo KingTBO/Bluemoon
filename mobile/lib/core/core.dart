@@ -8,4 +8,5 @@ export 'plans.dart';
 export 'unlocks.dart';
 export 'days.dart';
 export 'sun.dart';
+export 'fuel.dart';
 export 'search.dart';

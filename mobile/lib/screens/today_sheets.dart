@@ -15,17 +15,9 @@ import '../ui/wheel.dart';
 import 'account.dart';
 import 'today.dart';
 
-int _now() => DateTime.now().millisecondsSinceEpoch;
+export 'body_sheet.dart' show nowTx, nowSheet, pullNowSheet;
 
-/// What is happening in the body (the web app's NOWTX): n = name, s = the words after "Your body now:", t = the explanation.
-const nowTx = <String, ({List<String> n, List<String> s, List<String> t})>{
-  'digest': (n: ['Digesting', '消化中'], s: ['digesting', '消化中'], t: ['Your body is still running on your last meal. Blood sugar and insulin go up, then start to come down.', '身体还在用上一餐的能量。血糖和胰岛素先升高，然后开始回落。']),
-  'settle': (n: ['Settling', '回落平稳'], s: ['settling', '回落平稳'], t: ['Digestion winds down. Blood sugar and insulin drift back to their resting levels.', '消化逐渐结束，血糖和胰岛素回到平时的水平。']),
-  'sugar': (n: ['Stored sugar', '动用储存的糖'], s: ['using stored sugar', '动用储存的糖'], t: ['With no food coming in, your liver releases the sugar it stored (glycogen) to keep your blood sugar steady.', '没有食物进来，肝脏放出储存的糖（糖原），让血糖保持平稳。']),
-  'switch': (n: ['Switching fuel', '切换燃料'], s: ['switching fuel', '切换燃料'], t: ['The liver’s store runs low, so your body turns more to fat and starts making ketones. When this happens differs: usually somewhere between 12 and 36 hours, depending on your last meal and how active you are.', '肝脏储存的糖变少，身体开始更多地用脂肪，并产生酮体。具体时间因人而异，通常在 12 到 36 小时之间，取决于上一餐和活动量。']),
-  'fat': (n: ['New fuel', '新燃料'], s: ['running on the new fuel', '用上新燃料'], t: ['Fat is now the main fuel and ketones keep rising. Hunger tends to come in waves and pass.', '脂肪成为主要燃料，酮体继续上升。饥饿感往往一阵一阵，会过去。']),
-  'long': (n: ['Long fast', '长时间断食'], s: ['a long fast', '长时间断食'], t: ['Ketones now supply more of your brain’s energy, and your body makes the sugar it still needs. Drink water, add a pinch of salt if you feel faint, and stop if you feel unwell.', '酮体为大脑提供更多能量，身体也会自己制造仍然需要的糖。多喝水，头晕时加一点点盐，不舒服就停下。']),
-};
+int _now() => DateTime.now().millisecondsSinceEpoch;
 
 /// Swap the open sheet for another (the web app replaces the sheet's content).
 void _swap(BuildContext c, void Function() open) {
@@ -413,74 +405,6 @@ void skySheet(BuildContext context, Store s) {
       ]),
     ]);
   });
-}
-
-// ---------- what is happening now ----------
-void nowSheet(BuildContext context, Store s) {
-  final cur = s.cur;
-  if (cur == null || s.care) return;
-  showSheet(context, (c) => _NowSheet(s: s));
-}
-
-/// The same sheet under a finger: Today's swipe up pulls it up. Null where a tap would open nothing.
-SheetPull? pullNowSheet(BuildContext context, Store s) {
-  if (s.cur == null || s.care) return null;
-  return SheetPull.start(context, (c) => _NowSheet(s: s));
-}
-
-class _NowSheet extends StatefulWidget {
-  final Store s;
-  const _NowSheet({required this.s});
-  @override
-  State<_NowSheet> createState() => _NowSheetState();
-}
-
-class _NowSheetState extends State<_NowSheet> {
-  int? _open;
-  @override
-  Widget build(BuildContext context) {
-    final zh = Lang.of(context), pal = Palette.of(context), z = zh ? 1 : 0;
-    String l(String en, String zz) => zh ? zz : en;
-    final cur = widget.s.cur;
-    if (cur == null) return const SizedBox.shrink();
-    final elH = (_now() - cur.start) / H, now = bodyStage(elH), n = bodyShown(elH, cur.goalH), open = _open ?? now;
-    String hours(BodyStage b) => b.to == null ? l('${b.from} hours and beyond', '${b.from} 小时以上') : l('${b.from} to ${b.to} hours', '${b.from} 至 ${b.to} 小时');
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      SheetHead(l('What is happening now', '身体此刻在做什么'), lede: l('A rough guide to a fast, stage by stage. Bodies differ, so take the hours loosely.', '断食各阶段的大致情况。每个人不一样，时间仅供参考。')),
-      Group(children: [
-        for (var i = 0; i < n; i++)
-          Pressable(
-            onTap: () => setState(() => _open = open == i ? -1 : i),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
-              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Container(
-                  width: 16,
-                  height: 16,
-                  margin: const EdgeInsets.only(top: 3, right: 12),
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: i <= now ? pal.tint : null,
-                    border: Border.all(color: i <= now ? pal.tint : pal.label3, width: 1.5),
-                    boxShadow: i == now ? [BoxShadow(color: pal.tint.withValues(alpha: .28), spreadRadius: 4)] : null,
-                  ),
-                ),
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(nowTx[body[i].id]!.n[z], style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: i <= now ? pal.label : pal.label2)),
-                    Text((i == now ? l('Now · ', '现在 · ') : '') + hours(body[i]), style: TextStyle(fontSize: 13, color: pal.label2)),
-                    if (open == i) Padding(padding: const EdgeInsets.only(top: 6, bottom: 4), child: Text(nowTx[body[i].id]!.t[z], style: TextStyle(fontSize: 15, height: 1.45, color: pal.label))),
-                  ]),
-                ),
-                AnimatedRotation(turns: open == i ? -.25 : .25, duration: const Duration(milliseconds: 250), child: LineIcon(LineIcon.chev, size: 12, box: 14, stroke: 2, color: pal.label3)),
-              ]),
-            ),
-          ),
-      ]),
-      Note(l('You may have read that cell clean-up (autophagy) starts at a set hour. That comes from animal studies. In people the timing has not been measured, so it is not on this list.', '你可能听说过细胞自噬会在某个小时开始。这来自动物研究，在人体中还没有测出具体时间，所以这里没有列出。'), size: 13),
-      Note(l('General information, not medical advice. Sources: Anton et al., Obesity, 2018; Cahill, Annu. Rev. Nutr., 2006; Bagherniya et al., Ageing Res. Rev., 2018.', '仅为一般知识，不是医疗建议。来源：Anton et al., Obesity, 2018；Cahill, Annu. Rev. Nutr., 2006；Bagherniya et al., Ageing Res. Rev., 2018。'), size: 13),
-    ]);
-  }
 }
 
 // ---------- cheat days and breaks ----------

@@ -538,6 +538,7 @@ class TodayState extends State<TodayScreen> with SingleTickerProviderStateMixin 
                         edA,
                         mode,
                         brk || chd,
+                        showNow ? stageMarks(el, goal) : const [],
                       ),
                       if (streakOn) _streak(c, st, cm, dots, offA != null, sf.isEmpty),
                       const Spacer(flex: 6),
@@ -821,7 +822,7 @@ class TodayState extends State<TodayScreen> with SingleTickerProviderStateMixin 
                             style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: c.ink),
                           ),
                           const SizedBox(width: 5),
-                          LineIcon(LineIcon.chev, size: 12, box: 14, stroke: 2, color: c.ink2),
+                          LineIcon(LineIcon.chevUp, key: const ValueKey('bodyUp'), size: 12, box: 14, stroke: 2, color: c.ink2),
                         ],
                       ),
                     ),
@@ -839,7 +840,7 @@ class TodayState extends State<TodayScreen> with SingleTickerProviderStateMixin 
     return _zh ? '$h 小时 $m 分' : '$h ${h == 1 ? 'hour' : 'hours'} $m ${m == 1 ? 'minute' : 'minutes'}';
   }
 
-  Widget _track(SkyTheme c, int n, double tt, bool lineOn, double? evtT, String evtLabel, String capA, String capB, bool gA, bool gB, String tmA, String tmB, bool edA, String mode, bool hide) {
+  Widget _track(SkyTheme c, int n, double tt, bool lineOn, double? evtT, String evtLabel, String capA, String capB, bool gA, bool gB, String tmA, String tmB, bool edA, String mode, bool hide, List<({String id, double t, int state})> signs) {
     final cap = TextStyle(fontSize: _zh ? 12 : 11, fontWeight: FontWeight.w600, height: 1.2, letterSpacing: _zh ? .24 : .77, color: c.ink2);
     final tm = TextStyle(fontSize: 18, fontWeight: FontWeight.w600, height: 1.2, letterSpacing: -.18, color: c.ink, fontFeatures: const [FontFeature.tabularFigures()]);
     // Both ends sit exactly on the 16 pt margin, like the button and the cards. Letter spacing also lands after the
@@ -885,7 +886,7 @@ class TodayState extends State<TodayScreen> with SingleTickerProviderStateMixin 
             LayoutBuilder(
               builder: (context, b) => CustomPaint(
                 size: Size(b.maxWidth, 64 * b.maxWidth / 342),
-                painter: TrackPainter(c: c, n: n, t: tt, lineOn: lineOn, evtT: evtT, evtLabel: evtLabel, fontScale: 342 / b.maxWidth),
+                painter: TrackPainter(c: c, n: n, t: tt, lineOn: lineOn, evtT: evtT, evtLabel: evtLabel, fontScale: 342 / b.maxWidth, signs: signs),
               ),
             ),
             const SizedBox(height: 2),

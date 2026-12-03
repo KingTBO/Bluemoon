@@ -59,7 +59,7 @@ Future<Store> today(WidgetTester t, {bool care = false, bool fasting = true}) as
 
 ({Offset c, double r}) disc() => MoonCloseUp.lastDisc!;
 double edge() => disc().c.dy + disc().r;
-final sheetTitle = find.text('What is happening now');
+final sheetTitle = find.text('Your body now');
 
 void main() {
   testWidgets('a pull down on Today takes the moon out under the finger, and a swipe up in the close-up puts it back', (t) async {
