@@ -42,8 +42,8 @@ const nowTx = <String, ({List<String> n, List<String> s, List<String> t, List<St
     m: ['Hunger often comes around your usual mealtimes, then eases.', '饥饿感常在平时吃饭的时间出现，过一会儿会减轻。'],
   ),
   'switch': (
-    n: ['Switching fuel', '切换燃料'],
-    s: ['switching fuel', '切换燃料'],
+    n: ['Fat burning speeds up', '脂肪燃烧加快'],
+    s: ['fat burning speeds up', '脂肪燃烧加快'],
     t: [
       'Fat release speeds up in this stretch, so more of your energy comes from fat. Your liver still holds a good part of its sugar, and ketones are only starting to rise. The timing differs with your last meal and how active you are.',
       '这一段脂肪释放加快，更多的能量来自脂肪。肝脏里储存的糖还剩不少，酮体才刚开始上升。具体时间因上一餐和活动量而不同。',
@@ -219,6 +219,7 @@ class _NowSheetState extends State<_NowSheet> with SingleTickerProviderStateMixi
                   nowTxt: l('Now', '现在'),
                   ticks: ticks,
                   ts: cs,
+                  flame: flameAt(elH, cur.goalH) != null,
                 ),
               ),
             ),
@@ -400,7 +401,9 @@ class FuelPainter extends CustomPainter {
   final Color ink, ink2, knob;
   final String nowTxt;
   final List<({double h, String txt, String cap})> ticks;
-  FuelPainter({required this.span, required this.nowH, required this.reveal, required this.fc, required this.ink, required this.ink2, required this.knob, required this.nowTxt, required this.ticks, this.ts = 1});
+  /// The flame sits on the dot for now once fat burning has sped up (flameAt), like the flame beside Today's line.
+  final bool flame;
+  FuelPainter({required this.span, required this.nowH, required this.reveal, required this.fc, required this.ink, required this.ink2, required this.knob, required this.nowTxt, required this.ticks, this.ts = 1, this.flame = false});
 
   static const plotH = 118.0;
   static double _top(double ts) => 15 * ts + 7;
@@ -452,15 +455,17 @@ class FuelPainter extends CustomPainter {
       ..strokeCap = StrokeCap.round;
     canvas.drawLine(Offset(nx, top - 4), Offset(nx, bottom), line);
     final ky = bottom - fuelAt(nowAt).fat * plotH;
-    canvas.drawCircle(Offset(nx, ky), 5, Paint()..color = knob);
+    final kr = flame ? 10.0 : 5.0;
+    canvas.drawCircle(Offset(nx, ky), kr, Paint()..color = knob);
     canvas.drawCircle(
       Offset(nx, ky),
-      5,
+      kr,
       Paint()
         ..color = ink
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1.5,
     );
+    if (flame) paintFlame(canvas, Offset(nx, ky), 13);
     TextPainter tp(String s, Color c, FontWeight fw, double fs) => TextPainter(
           text: TextSpan(text: s, style: TextStyle(fontSize: fs * ts, height: 1.2, fontWeight: fw, color: c, fontFeatures: const [FontFeature.tabularFigures()])),
           textDirection: TextDirection.ltr,
@@ -481,5 +486,5 @@ class FuelPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(FuelPainter o) => o.span != span || o.nowH != nowH || o.reveal != reveal || o.fc.dark != fc.dark || o.ink != ink || o.nowTxt != nowTxt || o.ts != ts || o.ticks.length != ticks.length;
+  bool shouldRepaint(FuelPainter o) => o.span != span || o.nowH != nowH || o.reveal != reveal || o.fc.dark != fc.dark || o.ink != ink || o.nowTxt != nowTxt || o.ts != ts || o.flame != flame || o.ticks.length != ticks.length;
 }

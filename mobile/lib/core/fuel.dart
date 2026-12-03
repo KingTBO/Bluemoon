@@ -44,3 +44,16 @@ List<({String id, double t, int state})> stageMarks(double elapsedH, double goal
       if (body[i].from < goalH) (id: body[i].id, t: body[i].from / goalH, state: i == now ? 2 : (i < now ? 1 : 0)),
   ];
 }
+
+/// The hour the flame lights on Today: fat burning speeds up most between 12 and 24 hours (Klein et al., Am. J.
+/// Physiol., 1993), so this is where "Your body now" says so. It is not the hour fat burning starts (it never stops).
+const flameFromH = 12.0;
+
+/// How far the flame on Today has grown, 0 when it lights at [flameFromH] to 1 at the goal (or at 24 hours, whichever
+/// comes first); null while it is not lit: before 12 hours, and on a plan of 12 hours or less, which never reaches it.
+/// It never grows past the goal, so a longer fast than planned earns nothing more.
+double? flameAt(double elapsedH, double goalH) {
+  if (goalH <= flameFromH || elapsedH < flameFromH) return null;
+  final full = math.min(goalH, 24.0);
+  return ((elapsedH - flameFromH) / (full - flameFromH)).clamp(0.0, 1.0);
+}

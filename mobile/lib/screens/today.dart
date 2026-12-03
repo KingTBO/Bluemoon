@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import '../core/core.dart';
 import '../native/haptics.dart';
 import '../state/store.dart';
+import '../ui/body_signs.dart';
 import '../ui/fmt.dart';
 import '../ui/icons.dart';
 import '../ui/l10n.dart';
@@ -45,7 +46,7 @@ class TodayScreen extends StatefulWidget {
   State<TodayScreen> createState() => TodayState();
 }
 
-class TodayState extends State<TodayScreen> with SingleTickerProviderStateMixin {
+class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
   Timer? _tick;
   late final AnimationController _hold = AnimationController(vsync: this, duration: const Duration(milliseconds: 1200))
     ..addStatusListener((st) {
@@ -64,6 +65,15 @@ class TodayState extends State<TodayScreen> with SingleTickerProviderStateMixin 
   int _tipUntil = 0, _tipHr = -1, _lastHour = -1, _boost = 0;
   ({double p, int until})? _endHold;
   bool _firstTick = true;
+
+  // The 12-hour moment: the flame beside "Your body now" lights once per fast (Tengbo picked it from pictures,
+  // 2026-12-03). At rest the controller sits at 1 (the flame simply there); the moment runs it from 0.
+  late final AnimationController _kindle = AnimationController(vsync: this, duration: const Duration(milliseconds: 1100), value: 1);
+  bool _kindleFrom0 = false;
+  double get _kv => _kindleFrom0 ? 0 : _kindle.value;
+  // it grows from a spark to a little past its size, settles back, and a warm light swells once and fades
+  static double _kScale(double v) => v < .45 ? 1.25 * Curves.easeOutCubic.transform(v / .45) : 1.25 - .25 * Curves.easeInOut.transform((v - .45) / .55);
+  static double _kGlow(double v) => v <= 0 || v >= 1 ? 0 : math.sin(math.pi * v);
   // what the moon's close-up says; null when a tap on the moon opens nothing (no fast or eating window, a break, the sun)
   final _moonInfo = ValueNotifier<MoonInfo?>(null);
 
@@ -89,6 +99,7 @@ class TodayState extends State<TodayScreen> with SingleTickerProviderStateMixin 
   void dispose() {
     _tick?.cancel();
     _hold.dispose();
+    _kindle.dispose();
     _moonInfo.dispose();
     super.dispose();
   }
@@ -420,6 +431,23 @@ class TodayState extends State<TodayScreen> with SingleTickerProviderStateMixin 
         if (!_firstTick || el - goal < .02) {
           Haptics.play('success');
           _boost++;
+        }
+      }
+      // the flame lights: once per fast, when fat burning speeds up (12 hours), never on a plan that does not reach it,
+      // and never past the goal (a fast first opened after its goal only marks it, quietly)
+      if (showNow && flameAt(el, goal) != null && !cur!.lit) {
+        cur.lit = true;
+        s.save(quiet: true);
+        if (el < goal) {
+          Haptics.play('light');
+          if (!MediaQuery.of(context).disableAnimations) {
+            _kindleFrom0 = true;
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (!mounted) return;
+              _kindleFrom0 = false;
+              _kindle.forward(from: 0);
+            });
+          }
         }
       }
     } else {
@@ -760,6 +788,7 @@ class TodayState extends State<TodayScreen> with SingleTickerProviderStateMixin 
       }
     }
     final bodyNow = cur != null ? body[bodyStage(el)].id : 'digest';
+    final flame = nowBtn && cur != null ? flameAt(el, cur.goalH) : null;
     return Padding(
       padding: const EdgeInsets.fromLTRB(24, 4, 24, 0),
       child: Column(
@@ -817,6 +846,15 @@ class TodayState extends State<TodayScreen> with SingleTickerProviderStateMixin 
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Text(_l('Your body now: ', '身体此刻：'), style: TextStyle(fontSize: 15, color: c.ink2)),
+                          if (flame != null) ...[
+                            ExcludeSemantics(
+                              child: AnimatedBuilder(
+                                animation: _kindle,
+                                builder: (context, _) => Flame(key: const ValueKey('bodyFlame'), size: 18 + 4 * flame, scale: _kScale(_kv), glow: _kGlow(_kv)),
+                              ),
+                            ),
+                            const SizedBox(width: 4),
+                          ],
                           Text(
                             nowTx[bodyNow]!.s[_zh ? 1 : 0],
                             style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: c.ink),
@@ -884,9 +922,22 @@ class TodayState extends State<TodayScreen> with SingleTickerProviderStateMixin 
         child: Column(
           children: [
             LayoutBuilder(
-              builder: (context, b) => CustomPaint(
-                size: Size(b.maxWidth, 64 * b.maxWidth / 342),
-                painter: TrackPainter(c: c, n: n, t: tt, lineOn: lineOn, evtT: evtT, evtLabel: evtLabel, fontScale: 342 / b.maxWidth, signs: signs),
+              builder: (context, b) => AnimatedBuilder(
+                animation: _kindle,
+                builder: (context, _) => CustomPaint(
+                  size: Size(b.maxWidth, 64 * b.maxWidth / 342),
+                  painter: TrackPainter(
+                    c: c,
+                    n: n,
+                    t: tt,
+                    lineOn: lineOn,
+                    evtT: evtT,
+                    evtLabel: evtLabel,
+                    fontScale: 342 / b.maxWidth,
+                    signs: signs,
+                    glow: signs.any((g) => g.id == 'switch' && g.state == 2) ? _kGlow(_kv) : 0,
+                  ),
+                ),
               ),
             ),
             const SizedBox(height: 2),

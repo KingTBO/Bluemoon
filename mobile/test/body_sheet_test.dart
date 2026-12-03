@@ -6,6 +6,7 @@ import 'package:fasting_app/core/core.dart';
 import 'package:fasting_app/main.dart';
 import 'package:fasting_app/screens/body_sheet.dart';
 import 'package:fasting_app/state/store.dart';
+import 'package:fasting_app/ui/body_signs.dart';
 import 'package:fasting_app/ui/fmt.dart';
 import 'package:fasting_app/ui/today_parts.dart';
 import 'package:flutter/cupertino.dart';
@@ -21,7 +22,7 @@ Future<void> settle(WidgetTester t, [int ms = 1200]) async {
 Finder k(String key) => find.byKey(ValueKey(key));
 
 /// Today during a fast that began [inH] hours ago with a goal of [goalH].
-Future<Store> fasting(WidgetTester t, double inH, {double goalH = 16, bool zh = false, bool care = false, bool reduce = false, String? plan}) async {
+Future<Store> fasting(WidgetTester t, double inH, {double goalH = 16, bool zh = false, bool care = false, bool reduce = false, String? plan, bool lit = false, int wait = 1000}) async {
   final now = DateTime.now().millisecondsSinceEpoch;
   SharedPreferences.setMockInitialValues({
     'lightly:v1': jsonEncode({
@@ -29,7 +30,7 @@ Future<Store> fasting(WidgetTester t, double inH, {double goalH = 16, bool zh = 
       'onboarded': true,
       if (zh) 'lang': 'zh',
       if (care) 'profile': {'fastedBefore': true, 'safety': true},
-      'cur': {'start': now - (inH * H).round(), 'goalH': goalH, 'planId': plan ?? '${goalH.round()}', 'nudged': true},
+      'cur': {'start': now - (inH * H).round(), 'goalH': goalH, 'planId': plan ?? '${goalH.round()}', 'nudged': true, if (lit) 'lit': true},
       'fasts': <Object>[],
     }),
   });
@@ -40,7 +41,7 @@ Future<Store> fasting(WidgetTester t, double inH, {double goalH = 16, bool zh = 
   t.platformDispatcher.accessibilityFeaturesTestValue = FakeAccessibilityFeatures(disableAnimations: reduce);
   addTearDown(t.platformDispatcher.clearAccessibilityFeaturesTestValue);
   await t.pumpWidget(App(store: s));
-  await settle(t, 1000);
+  await settle(t, wait);
   return s;
 }
 
@@ -111,6 +112,16 @@ void main() {
       // in the middle of the curve it is straight under its point
       expect(TrackPainter.signAt(.5).dx, TrackPainter.pt(.5).dx);
     });
+    test('the flame lights at 12 hours, grows to the goal (or a day), and never on a plan that does not reach it', () {
+      expect(flameAt(11.9, 16), isNull);
+      expect(flameAt(12, 16), 0);
+      expect(flameAt(14, 16), closeTo(.5, 1e-9));
+      expect(flameAt(16, 16), 1);
+      expect(flameAt(20, 16), 1, reason: 'nothing more past the goal');
+      expect(flameAt(18, 36), closeTo(.5, 1e-9), reason: 'full at a day on a long plan');
+      expect(flameAt(13, 12), isNull, reason: 'a 12-hour plan never reaches it');
+      expect(flameAt(12.5, 13), .5);
+    });
   });
 
   testWidgets('the sheet: the stage now with since when, the fuel picture, then the stages on the person’s own clock', (t) async {
@@ -123,7 +134,7 @@ void main() {
     expect(t.widget<Text>(k('bodyStage')).data, 'Settling');
     expect(find.text('Since about ${clockMs(start + 4 * H)}'), findsOneWidget);
     expect(k('fuelPicture'), findsOneWidget);
-    for (final w in ['Last meal', 'Fat', 'Stages of this fast', 'Digesting', 'Stored sugar', 'About ${clockMs(start + 8 * H)}', 'About ${clockMs(start + 12 * H)}', 'Switching fuel']) {
+    for (final w in ['Last meal', 'Fat', 'Stages of this fast', 'Digesting', 'Stored sugar', 'About ${clockMs(start + 8 * H)}', 'About ${clockMs(start + 12 * H)}', 'Fat burning speeds up']) {
       expect(find.text(w), findsOneWidget, reason: w);
     }
     expect(find.text('Sugar'), findsOneWidget);
@@ -148,9 +159,9 @@ void main() {
 
   testWidgets('a stage that the goal cuts short counts up to the goal, not past it', (t) async {
     final s = await fasting(t, 13.5);
-    await t.tap(find.text('switching fuel'));
+    await t.tap(find.text('fat burning speeds up'));
     await settle(t);
-    expect(t.widget<Text>(k('bodyStage')).data, 'Switching fuel');
+    expect(t.widget<Text>(k('bodyStage')).data, 'Fat burning speeds up');
     expect(find.text('Goal ${clockMs(s.cur!.start + 16 * H)}'), findsOneWidget);
     expect(find.textContaining('Next about'), findsNothing);
     final bar = t.widget<FractionallySizedBox>(find.descendant(of: k('bodyBar'), matching: find.byType(FractionallySizedBox)));
@@ -209,5 +220,62 @@ void main() {
     expect(k('bodyUp'), findsNothing);
     await fasting(t, 6, goalH: 14, plan: 'ramadan');
     expect(track(t).signs, isEmpty);
+  });
+
+  testWidgets('the 12-hour moment: the flame lights once, with a warm light that fades; it is simply there after', (t) async {
+    final s = await fasting(t, 13.3, wait: 0);
+    await t.pump(const Duration(milliseconds: 100));
+    await t.pump(const Duration(milliseconds: 400));
+    expect(k('bodyFlame'), findsOneWidget);
+    expect(track(t).glow, greaterThan(.5), reason: 'the light around the lit disc swells');
+    expect(t.widget<Flame>(k('bodyFlame')).glow, greaterThan(.5));
+    expect(s.cur!.lit, isTrue);
+    final saved = jsonDecode((await SharedPreferences.getInstance()).getString('lightly:v1')!) as Map;
+    expect((saved['cur'] as Map)['lit'], isTrue, reason: 'once per fast, also after the app closes');
+    await settle(t, 1200);
+    expect(track(t).glow, 0);
+    expect(t.widget<Flame>(k('bodyFlame')).scale, 1);
+    expect(find.text('fat burning speeds up'), findsOneWidget);
+
+    // opened again later in the same fast: no second moment
+    await fasting(t, 14, lit: true, wait: 0);
+    await t.pump(const Duration(milliseconds: 100));
+    await t.pump(const Duration(milliseconds: 400));
+    expect(track(t).glow, 0);
+    expect(t.widget<Flame>(k('bodyFlame')).scale, 1);
+  });
+
+  testWidgets('with Reduce Motion the flame is simply there; no flame before 12 hours, on a 12-hour plan, in Care mode or past the goal', (t) async {
+    final s = await fasting(t, 13.3, reduce: true, wait: 0);
+    await t.pump(const Duration(milliseconds: 100));
+    await t.pump(const Duration(milliseconds: 400));
+    expect(track(t).glow, 0);
+    expect(t.widget<Flame>(k('bodyFlame')).scale, 1);
+    expect(s.cur!.lit, isTrue);
+
+    await fasting(t, 11.5);
+    expect(k('bodyFlame'), findsNothing);
+    await fasting(t, 12.5, goalH: 12, plan: '12');
+    expect(k('bodyFlame'), findsNothing);
+    await fasting(t, 13.3, care: true);
+    expect(k('bodyFlame'), findsNothing);
+    final late = await fasting(t, 17, wait: 0);
+    await t.pump(const Duration(milliseconds: 500));
+    expect(k('bodyFlame'), findsNothing, reason: 'past the goal Today’s line gives way to the tip');
+    expect(track(t).glow, 0, reason: 'no moment after the goal');
+    expect(late.cur!.lit, isTrue);
+  });
+
+  testWidgets('the flame sits on the fuel picture’s dot for now once lit', (t) async {
+    await fasting(t, 13.3);
+    await t.tap(find.text('fat burning speeds up'));
+    await settle(t);
+    expect(t.widget<CustomPaint>(k('fuelPicture')).painter, isA<FuelPainter>().having((p) => p.flame, 'flame', isTrue));
+    await t.tap(find.bySemanticsLabel('Close'));
+    await settle(t);
+    await fasting(t, 9);
+    await t.tap(find.text('using stored sugar'));
+    await settle(t);
+    expect((t.widget<CustomPaint>(k('fuelPicture')).painter as FuelPainter).flame, isFalse);
   });
 }

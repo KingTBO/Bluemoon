@@ -60,7 +60,10 @@ class TrackPainter extends CustomPainter {
   /// The stages of the fast, where each begins on the curve (core's stageMarks): a small sign under the curve, the one
   /// the body is in now on a lit disc. Empty where "Your body now" is not offered.
   final List<({String id, double t, int state})> signs;
-  TrackPainter({required this.c, required this.n, required this.t, required this.lineOn, this.evtT, this.evtLabel = '', this.fontScale = 1, this.signs = const []});
+
+  /// The warm light around the lit disc while the flame lights at 12 hours (0..1, 0 the rest of the time).
+  final double glow;
+  TrackPainter({required this.c, required this.n, required this.t, required this.lineOn, this.evtT, this.evtLabel = '', this.fontScale = 1, this.signs = const [], this.glow = 0});
 
   /// The lit disc: the warm orange of "Your body now", a little brighter on a dark sky.
   static const litDay = Color(0xFFF28A1B), litNight = Color(0xFFFF9F0A), onLit = Color(0xFF1C1C1E);
@@ -113,6 +116,10 @@ class TrackPainter extends CustomPainter {
       final at = signAt(g.t);
       if (g.state == 2) {
         final lit = c.dark ? litNight : litDay;
+        if (glow > 0) {
+          final r = 14 + 18 * glow;
+          canvas.drawCircle(at, r, Paint()..shader = RadialGradient(colors: [const Color(0xFFFFAA3C).withValues(alpha: .55 * glow), const Color(0x00FFAA3C)]).createShader(Rect.fromCircle(center: at, radius: r)));
+        }
         canvas.drawCircle(at, 14, Paint()..color = lit.withValues(alpha: .24));
         canvas.drawCircle(at, 10.5, Paint()..color = lit);
         paintStageSign(canvas, g.id, at, 14, onLit, stroke: 2);
@@ -152,7 +159,7 @@ class TrackPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(TrackPainter o) => o.c != c || o.n != n || o.t != t || o.lineOn != lineOn || o.evtT != evtT || o.evtLabel != evtLabel || !_same(o.signs, signs);
+  bool shouldRepaint(TrackPainter o) => o.c != c || o.n != n || o.t != t || o.lineOn != lineOn || o.evtT != evtT || o.evtLabel != evtLabel || o.glow != glow || !_same(o.signs, signs);
 }
 
 /// Frosted glass: the pills, the streak card, the tab bar and the end button (backdrop blur, like the web app).

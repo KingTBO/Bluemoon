@@ -15,15 +15,19 @@ class CurFast {
   double goalH;
   String planId;
   bool reached, nudged;
-  CurFast({required this.start, required this.goalH, required this.planId, this.reached = false, this.nudged = false});
+
+  /// The flame on Today has lit for this fast (the 12-hour moment plays once per fast).
+  bool lit;
+  CurFast({required this.start, required this.goalH, required this.planId, this.reached = false, this.nudged = false, this.lit = false});
   factory CurFast.fromJson(Map<String, dynamic> j) => CurFast(
         start: (j['start'] as num).toInt(),
         goalH: (j['goalH'] as num?)?.toDouble() ?? 16,
         planId: j['planId'] as String? ?? '16',
         reached: j['reached'] == true,
         nudged: j['nudged'] == true,
+        lit: j['lit'] == true,
       );
-  Map<String, dynamic> toJson() => {'start': start, 'goalH': goalH, 'planId': planId, 'reached': reached, if (nudged) 'nudged': true};
+  Map<String, dynamic> toJson() => {'start': start, 'goalH': goalH, 'planId': planId, 'reached': reached, if (nudged) 'nudged': true, if (lit) 'lit': true};
 }
 
 /// Everything the app remembers, kept on the phone, in the same shape as the web app's localStorage key lightly:v1
