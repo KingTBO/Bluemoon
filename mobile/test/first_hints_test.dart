@@ -111,6 +111,31 @@ void main() {
     }
   });
 
+  testWidgets('the Start glow flashes twice, then goes (it is only there to be noticed)', (t) async {
+    final s = await fresh(t);
+    expect(k('hintGlow'), findsOneWidget);
+    await step(t, 2000);
+    expect(k('hintGlow'), findsNothing, reason: 'two flashes and a fade, about 2.7 s');
+    expect(s.hintsDone, isEmpty, reason: 'Start is still the step; only the ring went');
+    expect(k('hintUp'), findsNothing);
+    // back on Today from another tab: it flashes once more
+    await t.tap(k('tab1'));
+    await step(t, 800);
+    await t.tap(k('tab0'));
+    await step(t, 1200);
+    expect(k('hintGlow'), findsOneWidget, reason: 'Today came back');
+    await step(t, 2000);
+    expect(k('hintGlow'), findsNothing);
+  });
+
+  testWidgets('a still ring (Care, Reduce Motion) stays 3 s, then goes', (t) async {
+    await fresh(t, care: true);
+    await step(t, 1800);
+    expect(k('hintGlow'), findsOneWidget, reason: 'still there after the flashing one would have gone');
+    await step(t, 1400);
+    expect(k('hintGlow'), findsNothing);
+  });
+
   testWidgets('someone who has fasted (a backup, an update) never sees them', (t) async {
     final now = DateTime.now().millisecondsSinceEpoch;
     final s = await today(t, fasting: false, extra: {

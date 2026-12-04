@@ -12,34 +12,58 @@ import 'today_parts.dart';
 // hints, one at a time: Start fast glows, then a label to pull up "Your body now", then a label to pull the moon (or the
 // sun) down, then a tip under the plan and a tip under the sky pill. Which one shows, and when, is Today's business
 // (screens/today.dart, Store.hintNext); these are only the looks. Motion plays a few times and rests; with Reduce
-// Motion nothing moves, and Care mode gets the still ring.
+// Motion nothing moves, and Care mode gets the still ring. The ring flashes and goes (0.151.0).
 
 /// The ring around Start fast (Tengbo picked "C · Sky ink", 2026-12-04): a crisp 2 pt line in the sky's own text colour
-/// ([ink]: near-black by day, white at night), a clear gap outside the yellow button, and a soft light outside the line
-/// that breathes three times, then stays lit. The yellow ring it replaced was 1.1 : 1 against the button and the day
-/// sky; the ink is over 11 : 1 against both. [calm] (Care mode, Reduce Motion) is the line alone, still.
+/// ([ink]: near-black by day, white at night), a clear gap outside the yellow button, and a soft light outside the line.
+/// Since 0.151.0 it only flashes for awareness and then goes (Tengbo, 2026-12-04: "too long time just fixed over there.
+/// It shall be flashing a bit then it's gone"): a short wait while Today settles (after setup the sun is still flying
+/// into the disc), then the ring lights up and goes out twice, about 3 seconds in all. It flashes again each time
+/// Today comes back (another tab, the app reopened) while Start fast is still the hint. [calm] (Care mode, Reduce
+/// Motion): the line alone, still, for 3 seconds, then it fades.
 class HintGlow extends StatefulWidget {
   final Widget child;
   final bool on, calm;
   final Color ink;
   const HintGlow({super.key, required this.child, required this.on, required this.ink, this.calm = false});
+
+  static const leadMs = 700, pulses = 2, pulseMs = 1100, holdMs = 3000, fadeMs = 500;
   @override
   State<HintGlow> createState() => _HintGlowState();
 }
 
-class _HintGlowState extends State<HintGlow> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 2400));
-  int _loops = 0;
-  bool _ran = false;
+class _HintGlowState extends State<HintGlow> with SingleTickerProviderStateMixin, WidgetsBindingObserver {
+  // preserve: Reduce Motion would otherwise cut the still line's 3 s to a blink
+  late final AnimationController _c = AnimationController(vsync: this, animationBehavior: AnimationBehavior.preserve);
+  bool _gone = false, _shown = true;
+
+  /// how long the ring is there after the lead: the flashes, or the still line and its fade
+  int get _showMs => widget.calm ? HintGlow.holdMs + HintGlow.fadeMs : HintGlow.pulses * HintGlow.pulseMs;
+  int get _allMs => HintGlow.leadMs + _showMs;
 
   @override
   void initState() {
     super.initState();
     _c.addStatusListener((st) {
-      if (st != AnimationStatus.completed || !mounted) return;
-      if (++_loops < 3) _c.forward(from: 0);
+      if (st == AnimationStatus.completed && mounted) setState(() => _gone = true);
     });
+    WidgetsBinding.instance.addObserver(this);
     _go();
+  }
+
+  // Today back on screen (a swipe from another tab): flash again
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final shown = TickerMode.valuesOf(context).enabled;
+    if (shown && !_shown) _go();
+    _shown = shown;
+  }
+
+  // the app opened again
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState st) {
+    if (st == AppLifecycleState.resumed && _shown) _go();
   }
 
   @override
@@ -49,14 +73,15 @@ class _HintGlowState extends State<HintGlow> with SingleTickerProviderStateMixin
   }
 
   void _go() {
-    if (!widget.on || widget.calm || _ran) return;
-    _ran = true;
-    _loops = 0;
+    if (!widget.on) return;
+    _gone = false;
+    _c.duration = Duration(milliseconds: _allMs);
     _c.forward(from: 0);
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _c.dispose();
     super.dispose();
   }
@@ -66,13 +91,16 @@ class _HintGlowState extends State<HintGlow> with SingleTickerProviderStateMixin
     return AnimatedBuilder(
       animation: _c,
       builder: (context, child) {
-        // while it breathes: from a faint glow to full and back; at rest it stays lit, a little below full
-        final breathing = _c.isAnimating;
-        final o = breathing ? .35 + .65 * math.sin(math.pi * _c.value) : .75;
+        final ms = _c.value * _allMs - HintGlow.leadMs;
+        // the flashes: the ring lights up and goes out, twice (a sine bump each, so it starts and ends at nothing);
+        // the still ring stays, then fades
+        final o = widget.calm ? 1.0 : (ms <= 0 ? 0.0 : math.sin(math.pi * ((ms / HintGlow.pulseMs) % 1)));
+        final hold = _showMs - HintGlow.fadeMs;
+        final fade = !widget.calm ? o : (ms <= 0 ? 0.0 : ms <= hold ? 1.0 : (1 - (ms - hold) / HintGlow.fadeMs).clamp(0.0, 1.0));
         return Stack(
           clipBehavior: Clip.none,
           children: [
-            if (widget.on)
+            if (widget.on && !_gone)
               Positioned(
                 key: const ValueKey('hintGlow'),
                 // 8 pt outside the button (which sits 16 pt in from the edge): a 6 pt gap of sky, then the line
@@ -81,12 +109,15 @@ class _HintGlowState extends State<HintGlow> with SingleTickerProviderStateMixin
                 top: -8,
                 bottom: -8,
                 child: IgnorePointer(
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(999),
-                      border: Border.all(color: widget.ink, width: 2),
-                      // white light at night; by day a faint shadow of the same ink, since a light glow vanishes on a pale sky
-                      boxShadow: widget.calm ? null : [BoxShadow(color: widget.ink.withValues(alpha: (widget.ink.computeLuminance() > .5 ? .5 : .18) * o), blurRadius: 14)],
+                  child: Opacity(
+                    opacity: fade,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(color: widget.ink, width: 2),
+                        // white light at night; by day a faint shadow of the same ink, since a light glow vanishes on a pale sky
+                        boxShadow: widget.calm ? null : [BoxShadow(color: widget.ink.withValues(alpha: (widget.ink.computeLuminance() > .5 ? .5 : .18) * o), blurRadius: 14)],
+                      ),
                     ),
                   ),
                 ),

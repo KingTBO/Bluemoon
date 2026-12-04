@@ -65,7 +65,7 @@ struct LightlyLiveActivity: Widget {
               RouteEnd(time: Live.hm(a.goal), label: t.goal, trailing: true)
             }
             HStack(spacing: 12) {
-              Headline(a: a, s: s, phase: ph, t: t, accent: Live.sunYellow)
+              Headline(a: a, s: s, phase: ph, t: t, accent: Live.sunYellow, won: Live.green)
                 .font(.system(size: 19, weight: .semibold))
                 .foregroundStyle(.white)
                 .lineLimit(1)
@@ -106,7 +106,9 @@ struct LightlyLiveActivity: Widget {
         .font(.system(size: 15, weight: .semibold))
         .monospacedDigit()
         .lineLimit(1)
-        .foregroundStyle(ph == .near ? Live.sunYellow : Live.cream)
+        // past the goal the time fasted counts up in green, so it reads apart from the goal time before it (Tengbo,
+        // 2026-12-04: "after the goal reached, then timer color shall be green, to make a difference")
+        .foregroundStyle(ph == .near ? Live.sunYellow : done && s.ended == nil ? Live.green : Live.cream)
       } minimal: {
         Disc(p: done ? 1 : s.progress, sun: s.sun, unlit: Live.unlitIsland, ring: done)
           .frame(width: 23, height: 23)
@@ -162,7 +164,7 @@ struct LockView: View {
           .monospacedDigit()
           .foregroundStyle(.secondary)
       }
-      Headline(a: a, s: s, phase: ph, t: t, accent: dark ? Live.sunYellow : Live.amber)
+      Headline(a: a, s: s, phase: ph, t: t, accent: dark ? Live.sunYellow : Live.amber, won: dark ? Live.green : Live.greenInk)
         .font(.system(size: 22, weight: .semibold))
         .lineLimit(1)
         .minimumScaleFactor(0.7)
@@ -221,12 +223,14 @@ struct Headline: View {
   let phase: Phase
   let t: Words
   let accent: Color
+  /// "Goal reached" is green, like the time that counts up past the goal in the small island
+  let won: Color
 
   var body: some View {
     if let e = s.ended {
       Text(t.fastedFor(e.timeIntervalSince(a.start))).monospacedDigit()
     } else if phase == .done {
-      Text(t.reached)
+      Text(t.reached).foregroundStyle(won)
     } else {
       Live.goalIn(a, t: t, accent: phase == .near ? accent : nil)
     }
@@ -484,6 +488,9 @@ enum Live {
   /// the countdown's colour: the sun's yellow on the black island and a dark Lock Screen, a deep amber on a light one
   static let sunYellow = Color(red: 1, green: 0xD0 / 255, blue: 0x45 / 255)
   static let amber = Color(red: 0x8A / 255, green: 0x5A / 255, blue: 0)
+  /// past the goal: the system green on the black island and a dark Lock Screen, its darker text green on a light one
+  static let green = Color(red: 0x30 / 255, green: 0xD1 / 255, blue: 0x58 / 255)
+  static let greenInk = Color(red: 0x24 / 255, green: 0x8A / 255, blue: 0x3D / 255)
   static let dim = Color(white: 0.92).opacity(0.6)
   /// the flame of "Your body now" and its heart (as in lib/ui/body_signs.dart), and its words: a warm orange on the
   /// black island and a dark Lock Screen, a deep one on a light Lock Screen
@@ -517,19 +524,20 @@ enum Live {
     }
   }
 
-  /// "Goal in 3 hours", counting by itself; the time left takes `accent` once the goal is near. On iOS 18 the phone
-  /// words it ("in 9 hours", "in 45 minutes", and "5 minutes ago" if the goal passes before the app can say "Goal
-  /// reached"); older iPhones say "5 hr, 12 min" while the goal is far and count down in digits when it is near.
+  /// "Goal in 3 hours" / "目标 3小时后", counting by itself; the time left takes `accent` once the goal is near. On iOS
+  /// 18 the phone words it ("in 9 hours", "in 45 minutes", and "5 minutes ago" if the goal passes before the app can
+  /// say "Goal reached"); older iPhones say "5 hr, 12 min" while the goal is far and count down in digits when it is
+  /// near. The word always comes first: the phone keeps room for the longest wording the time could take, so a word
+  /// after it stood apart behind a gap ("3小时后      达成目标", Tengbo, 2026-12-04, 0.151.0).
   @ViewBuilder static func goalIn(_ a: LightlyFastAttributes, t: Words, accent: Color?) -> some View {
     HStack(alignment: .firstTextBaseline, spacing: 0) {
       if #available(iOS 18.0, *) {
-        if !t.zh { Text(t.goalWord) }
+        Text(t.goalWord)
         if let accent {
           Text(.currentDate, format: .reference(to: a.goal)).foregroundStyle(accent)
         } else {
           Text(.currentDate, format: .reference(to: a.goal))
         }
-        if t.zh { Text(t.goalWord) }
       } else {
         Text(t.goalInDigits)
         if let accent {
@@ -564,8 +572,8 @@ struct Words {
   var burning: String { l("Fat burning", "燃脂中") }
   var started: String { l("Started", "开始") }
   var ended: String { l("Ended", "结束") }
-  /// before the phone's "in 3 hours" in English, after its "3小时后" in Chinese
-  var goalWord: String { l("Goal ", "达成目标") }
+  /// before the phone's "in 3 hours" / "3小时后"
+  var goalWord: String { l("Goal ", "目标 ") }
   var goalInDigits: String { l("Goal in ", "距目标 ") }
   func fastedFor(_ secs: TimeInterval) -> String { l("Fasted \(duration(secs))", "已断食 \(duration(secs))") }
   func hours(_ h: Double) -> String {
