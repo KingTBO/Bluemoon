@@ -16,6 +16,10 @@
 	<true/>
 	<key>com.apple.developer.healthkit.access</key>
 	<array/>
+	<!-- Cheer notifications through Apple's push service (lib/native/push.dart, docs/push.md). Xcode sets "production"
+	     when it signs a TestFlight or App Store build -->
+	<key>aps-environment</key>
+	<string>development</string>
 	<key>com.apple.developer.applesignin</key>
 	<array>
 		<string>Default</string>

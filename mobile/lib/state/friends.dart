@@ -480,7 +480,7 @@ class Friends extends ChangeNotifier {
   Future<void> remove(String gid, String uid) => cl.rpc('remove_member', {'p_gid': gid, 'p_uid': uid});
   Future<void> report(String gid, String uid) => cl.rpc('report_member', {'p_gid': gid, 'p_uid': uid});
 
-  /// A silent Cheer, one per friend per day; the toast can take it back.
+  /// A Cheer, one per friend per day; the toast can take it back. Since 0.149.0 it also reaches the friend's phone.
   Future<void> cheer(FrRow x) async {
     final v = view!;
     x['cheered_by_me'] = true;
@@ -490,6 +490,8 @@ class Friends extends ChangeNotifier {
     _say();
     try {
       await cl.rpc('send_cheer', {'p_gid': v.id, 'p_to': x['user_id'], 'p_day': v.wk.days[6]});
+      // the friend's lock screen (supabase/functions/cheer-push): it waits until Undo has passed, then sends once
+      cl.token().then((t) => cl.call('/functions/v1/cheer-push', method: 'POST', token: t, body: {'gid': v.id, 'to': to, 'day': v.wk.days[6]})).catchError((_) => null);
     } catch (e) {
       x['cheered_by_me'] = false;
       v.wk.ch?.remove(mine);

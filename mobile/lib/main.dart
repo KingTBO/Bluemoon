@@ -5,6 +5,7 @@ import 'brand/brand.g.dart';
 import 'native/device.dart';
 import 'native/health.dart';
 import 'native/live.dart';
+import 'native/push.dart';
 import 'screens/home.dart';
 import 'state/store.dart';
 import 'ui/l10n.dart';
@@ -35,6 +36,8 @@ Future<void> main() async {
   LiveFast.attach(store);
   // Apple Health / Health Connect: weight from a scale, sleep and resting heart rate during fasts (only what Me turned on)
   HealthLink.i.attach(store);
+  // Cheer notifications from friends (docs/push.md): nothing is asked here; Friends asks the first time a group shows
+  Push.i.attach(store);
 }
 
 class App extends StatelessWidget {

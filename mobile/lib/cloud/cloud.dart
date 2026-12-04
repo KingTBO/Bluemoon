@@ -20,6 +20,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../native/push.dart';
 import '../state/store.dart';
 import 'merge.dart';
 
@@ -338,7 +339,12 @@ class Cloud extends ChangeNotifier {
     err = '';
     store.name = null;
     store.save();
-    if (a != null) call('/auth/v1/logout', method: 'POST', token: a.access).catchError((_) => null);
+    if (a != null) {
+      // first this phone stops getting that account's cheers (lib/native/push.dart), then the session ends on the server
+      Push.i
+          .signingOut((t) => call('/rest/v1/rpc/drop_push_token', method: 'POST', token: a.access, body: {'p_token': t}))
+          .whenComplete(() => call('/auth/v1/logout', method: 'POST', token: a.access).catchError((_) => null));
+    }
   }
 
   /// The server checks the person's own token and deletes the account, the backup and the profile picture

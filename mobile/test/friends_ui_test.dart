@@ -251,6 +251,9 @@ void main() {
     expect(k('frSel'), findsOneWidget);
     await tapK(t, 'frSelCheer', 600);
     expect(fake.to('send_cheer').single['p_to'], 'u2');
+    // 0.149.0: and the notification on Maya's phone, which the server sends only once Undo has passed
+    final push = fake.to('/functions/v1/cheer-push').single;
+    expect([push['gid'], push['to'], push['day']], ['g1', 'u2', fake.to('send_cheer').single['p_day']]);
     expect(find.text('Cheered Maya'), findsOneWidget);
     await tapK(t, 'toastUndo', 600);
     expect(fake.to('withdraw_cheer').single['p_to'], 'u2');
