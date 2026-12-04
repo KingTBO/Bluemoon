@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../brand/brand.g.dart';
 import '../core/core.dart';
+import '../core/friends.dart' show frBase;
 import '../native/haptics.dart';
 import '../native/health.dart';
 import '../native/push.dart';
@@ -632,7 +633,7 @@ class _TapState extends State<_Tap> {
 }
 
 /// Opens the public Privacy Policy or Terms of Use page (the same addresses as in Google Play) in the browser.
-Future<void> openPage(String page, bool zh) => launchUrl(Uri.parse('https://lightly-fasting-app.tengbo-zhuang.workers.dev/$page/?lang=${zh ? 'zh' : 'en'}'), mode: LaunchMode.externalApplication);
+Future<void> openPage(String page, bool zh) => launchUrl(Uri.parse('$frBase$page/?lang=${zh ? 'zh' : 'en'}'), mode: LaunchMode.externalApplication);
 
 /// The four-colour Google "G" (the web app's GICON), 24 x 24.
 /// Google's "G", on every Continue with Google button.

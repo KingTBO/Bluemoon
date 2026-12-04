@@ -190,7 +190,7 @@ void main() {
     FrShare.share = (text) async => shared = text;
     await t.tap(k('frShare').last); // the sheet's (the page behind it has its own)
     await step(t, 300);
-    expect(shared, 'Fast with me on Bluemoon: “Oslo fasters” https://lightly-fasting-app.tengbo-zhuang.workers.dev/join/?join=K7QM4XD9');
+    expect(shared, 'Fast with me on Bluemoon: “Oslo fasters” https://bluemoonfast.com/join/?join=K7QM4XD9');
     Navigator.of(t.element(k('frShare').last)).pop();
     await step(t, 1000);
     // the group that is just you: its invite is right on the page
@@ -251,7 +251,7 @@ void main() {
     expect(k('frSel'), findsOneWidget);
     await tapK(t, 'frSelCheer', 600);
     expect(fake.to('send_cheer').single['p_to'], 'u2');
-    // 0.146.0: and the notification on Maya's phone, which the server sends only once Undo has passed
+    // 0.148.0: and the notification on Maya's phone, which the server sends only once Undo has passed
     final push = fake.to('/functions/v1/cheer-push').single;
     expect([push['gid'], push['to'], push['day']], ['g1', 'u2', fake.to('send_cheer').single['p_day']]);
     expect(find.text('Cheered Maya'), findsOneWidget);
@@ -823,7 +823,7 @@ void main() {
     final link = Uri.parse('$frJoinBase?join=K7QM4XD9');
 
     test('invite links point at the join page, which the app claims', () {
-      expect(joinLink(frJoinBase, 'k7qm 4xd9'), 'https://lightly-fasting-app.tengbo-zhuang.workers.dev/join/?join=K7QM4XD9');
+      expect(joinLink(frJoinBase, 'k7qm 4xd9'), 'https://bluemoonfast.com/join/?join=K7QM4XD9');
       expect(link.host, frHost);
     });
 
@@ -842,6 +842,18 @@ void main() {
     testWidgets('the invite page’s Open in Bluemoon link is taken', (t) async {
       final s = await openFriends(t, fake: FakeFriends());
       s.friends.takeLink(Uri.parse('app.bluemoon.fasting://join?join=K7QM4XD9'));
+      await step(t, 800);
+      expect(s.friends.joinCode, 'K7QM4XD9');
+      await settle(t);
+    });
+
+    testWidgets('a link from before bluemoonfast.com (workers.dev) or with www is still taken', (t) async {
+      final s = await openFriends(t, fake: FakeFriends());
+      s.friends.takeLink(Uri.parse('https://lightly-fasting-app.tengbo-zhuang.workers.dev/join/?join=K7QM4XD9'));
+      await step(t, 800);
+      expect(s.friends.joinCode, 'K7QM4XD9');
+      s.friends.joinCode = '';
+      s.friends.takeLink(Uri.parse('https://www.bluemoonfast.com/join/?join=K7QM4XD9'));
       await step(t, 800);
       expect(s.friends.joinCode, 'K7QM4XD9');
       await settle(t);
@@ -904,7 +916,7 @@ void main() {
     await openFriends(t, fake: FakeFriends(groups: [FakeFriends.g('g1', 'Morning crew', 6)]), prefs: {'lightly:friends': jsonEncode({'tip': 1})});
     await tapK(t, 'frInvite', 1200);
     await tapK(t, 'frCopy', 300);
-    expect(copied.single, 'https://lightly-fasting-app.tengbo-zhuang.workers.dev/join/?join=K7QM4XD9');
+    expect(copied.single, 'https://bluemoonfast.com/join/?join=K7QM4XD9');
     expect(find.text('Copied'), findsOneWidget);
     await step(t, 1800);
     expect(find.text('Copy'), findsOneWidget);

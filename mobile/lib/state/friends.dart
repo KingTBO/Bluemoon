@@ -405,7 +405,7 @@ class Friends extends ChangeNotifier {
   /// An invite: the web link (`https://<the web app>/join/?join=CODE`, opened by the phone's own camera or a message), or
   /// the invite page's Open in Bluemoon button (`<app id>://join?join=CODE`), for browsers that don't hand links to apps.
   void takeLink(Uri u) {
-    if (u.host != frHost && !(u.scheme == Brand.appId && u.host == 'join')) return;
+    if (!frHosts.contains(u.host) && !(u.scheme == Brand.appId && u.host == 'join')) return;
     final c = codeFromText(u.toString());
     if (c.isEmpty) return;
     if (!enabled) return; // Friends isn't there for this person (the web app's pending)
@@ -480,7 +480,7 @@ class Friends extends ChangeNotifier {
   Future<void> remove(String gid, String uid) => cl.rpc('remove_member', {'p_gid': gid, 'p_uid': uid});
   Future<void> report(String gid, String uid) => cl.rpc('report_member', {'p_gid': gid, 'p_uid': uid});
 
-  /// A Cheer, one per friend per day; the toast can take it back. Since 0.146.0 it also reaches the friend's phone.
+  /// A Cheer, one per friend per day; the toast can take it back. Since 0.148.0 it also reaches the friend's phone.
   Future<void> cheer(FrRow x) async {
     final v = view!;
     x['cheered_by_me'] = true;

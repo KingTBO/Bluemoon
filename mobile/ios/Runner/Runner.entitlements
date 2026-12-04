@@ -7,6 +7,8 @@
 	     .well-known/apple-app-site-association, which names this app (lib/state/friends.dart, takeLink) -->
 	<key>com.apple.developer.associated-domains</key>
 	<array>
+		<string>applinks:bluemoonfast.com</string>
+		<string>applinks:www.bluemoonfast.com</string>
 		<string>applinks:lightly-fasting-app.tengbo-zhuang.workers.dev</string>
 	</array>
 	<!-- Me, Apple Health (lib/native/health.dart): weight from a scale, sleep and resting heart rate during fasts -->

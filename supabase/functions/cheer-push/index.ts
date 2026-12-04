@@ -1,4 +1,4 @@
-// Bluemoon: the notification for a Cheer ("Maya is cheering for you ✨", the group's name under it), 0.146.0.
+// Bluemoon: the notification for a Cheer ("Maya is cheering for you ✨", the group's name under it), 0.148.0.
 // The app calls this right after a cheer was saved (rpc send_cheer), with the sender's own access token and
 // { gid, to, day }. The token is checked here. The notification waits until the app's Undo has passed (5.6 s), then goes
 // out only if the cheer is still there, only once per sender, friend and day (cheer_pushes), and only to the friend's

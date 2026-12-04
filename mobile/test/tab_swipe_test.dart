@@ -197,6 +197,105 @@ void main() {
     await settle(t);
   });
 
+  testWidgets('Friends with two groups: inside a group a swipe right goes back to the cards first, then turns the tab', (t) async {
+    // Tengbo, 2026-12-04: with more than one group, a swipe right in a group goes back to the group list; only from
+    // there does the next swipe change tabs
+    final fake = FakeFriends(groups: [FakeFriends.g('g1', 'Morning crew', 6), FakeFriends.g('g2', 'Family', 3, 'member')]);
+    final s = await openFriends(t, fake: fake, prefs: {'lightly:friends': jsonEncode({'tip': 1})});
+    await t.tap(k('frCard-g1'));
+    await step(t, 1500);
+    expect(s.friends.view?.id, 'g1');
+    final group = find.byWidgetPredicate((w) => w.runtimeType.toString() == '_GroupPage');
+    double gx() => t.getRect(group).left;
+    final y = t.getCenter(k('frSky')).dy;
+
+    // from the left edge: the group follows the finger to the right, the cards come in beneath, the tab stays
+    final (g, seen) = await drag(t, Offset(6, y), 10, 20, gx);
+    final moving = seen.skipWhile((x) => x == 0).toList();
+    expect(moving.length, greaterThanOrEqualTo(16), reason: 'the group moves with the finger on almost every frame');
+    for (var i = 1; i < moving.length; i++) {
+      expect(moving[i]! - moving[i - 1]!, closeTo(10, .01), reason: 'one to one with the finger, frame $i');
+    }
+    expect(k('frCard-g2'), findsOneWidget, reason: 'the cards show beneath the group');
+    expect(left(t, FriendsScreen), 0);
+    expect(left(t, DaysScreen), isNull, reason: 'no tab comes in');
+    await g.up();
+    await step(t, 900);
+    expect(s.friends.view, isNull, reason: 'back on the cards');
+    expect(group, findsNothing);
+    expect(left(t, FriendsScreen), 0);
+    expect(left(t, DaysScreen), isNull);
+
+    // now the same swipe turns the tab
+    final (g2, _) = await drag(t, Offset(6, y), 10, 30, () => null);
+    expect(left(t, DaysScreen), isNotNull, reason: 'from the cards the swipe brings Days in');
+    await g2.up();
+    await step(t, 900);
+    expect(left(t, DaysScreen), 0);
+    await settle(t);
+  });
+
+  testWidgets('Friends with two groups: a short pull springs the group back; past the first day goes back; left stays', (t) async {
+    final fake = FakeFriends(groups: [FakeFriends.g('g1', 'Morning crew', 6), FakeFriends.g('g2', 'Family', 3, 'member')]);
+    final s = await openFriends(t, fake: fake, prefs: {'lightly:friends': jsonEncode({'tip': 1})});
+    await t.tap(k('frCard-g1'));
+    await step(t, 1500);
+    final group = find.byWidgetPredicate((w) => w.runtimeType.toString() == '_GroupPage');
+    final sky = t.getCenter(k('frSky'));
+
+    // a short slow pull from the edge: the group comes back
+    final (g, _) = await drag(t, Offset(6, sky.dy), 4, 20, () => null);
+    await t.pump(const Duration(milliseconds: 300));
+    await g.up();
+    await step(t, 900);
+    expect(s.friends.view?.id, 'g1');
+    expect(t.getRect(group).left, 0);
+    expect(left(t, DaysScreen), isNull);
+
+    // to the left on today the group just gives a little: Me does not come in
+    final (g2, seen2) = await drag(t, sky, -10, 24, () => left(t, MeScreen));
+    expect(seen2.every((x) => x == null), isTrue, reason: 'Me never shows from inside a group');
+    await g2.up();
+    await step(t, 900);
+    expect(s.friends.view?.id, 'g1');
+    expect(s.friends.view!.wk.day, 6);
+    expect(left(t, FriendsScreen), 0);
+
+    // mid-screen to the right is still the day before
+    final (g3, _) = await drag(t, sky, 10, 24, () => null);
+    await g3.up();
+    await step(t, 1200);
+    expect(s.friends.view!.wk.day, 5);
+
+    // on the first day a swipe right has no earlier day: it goes back to the cards
+    await t.tap(k('frDay0'));
+    await step(t, 900);
+    final (g4, _) = await drag(t, sky, 10, 30, () => null);
+    await g4.up();
+    await step(t, 900);
+    expect(s.friends.view, isNull);
+    expect(left(t, DaysScreen), isNull);
+    expect(left(t, FriendsScreen), 0);
+    await settle(t);
+  });
+
+  testWidgets('Friends with two groups and Reduce Motion: nothing slides, a clear swipe right goes back to the cards', (t) async {
+    t.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(t.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    final fake = FakeFriends(groups: [FakeFriends.g('g1', 'Morning crew', 6), FakeFriends.g('g2', 'Family', 3, 'member')]);
+    final s = await openFriends(t, fake: fake, prefs: {'lightly:friends': jsonEncode({'tip': 1})});
+    await t.tap(k('frCard-g1'));
+    await step(t, 1500);
+    final group = find.byWidgetPredicate((w) => w.runtimeType.toString() == '_GroupPage');
+    final (g, seen) = await drag(t, Offset(6, t.getCenter(k('frSky')).dy), 10, 20, () => t.getRect(group).left);
+    expect(seen.every((x) => x == 0), isTrue, reason: 'the group stays still under the finger');
+    await g.up();
+    await t.pump();
+    expect(s.friends.view, isNull);
+    expect(left(t, DaysScreen), isNull);
+    await settle(t);
+  });
+
   testWidgets('Days: the calendar turns its months first; on this month a swipe left goes on to the next tab', (t) async {
     await openDays(t);
     final grid = t.getCenter(k('calGrid'));

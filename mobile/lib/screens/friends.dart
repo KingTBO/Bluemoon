@@ -7,6 +7,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/physics.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 
@@ -95,6 +96,7 @@ class _FriendsScreenState extends State<FriendsScreen> with TickerProviderStateM
     s.cloud.removeListener(_changed);
     _t?.cancel();
     _grow.dispose();
+    _pop.dispose();
     _scroll.dispose();
     super.dispose();
   }
@@ -214,6 +216,80 @@ class _FriendsScreenState extends State<FriendsScreen> with TickerProviderStateM
 
   FrView? _closed; // the group being closed, drawn shrinking onto its card
 
+  // ---------- swiping back from a group to its cards (Tengbo, 2026-12-04) ----------
+  // With two or more groups a group lies on top of its cards, like a page on iPhone. A swipe right from the screen's edge
+  // (or past the first of the seven days) takes the group off to the right under the finger, the cards showing beneath;
+  // letting go lands on one spring, back on the cards or back on the group. Inside a group a swipe never turns the tab:
+  // that happens from the cards. The group page sends these drags here in place of the tabs (lib/ui/tab_swipe.dart).
+  late final AnimationController _pop = AnimationController.unbounded(vsync: this);
+  bool _popping = false; // a finger holds the group
+  double _popRaw = 0; // how far the finger has pulled the group, in points
+  double _popW = 0; // the tab's width: how far the group goes to be gone
+  static final _popSpring = SpringDescription.withDampingRatio(mass: 1, stiffness: 260, ratio: 1);
+
+  void _popStart() {
+    if (f.view == null || !mounted) return;
+    _popping = true;
+    _popW = context.size?.width ?? 0;
+    _pop.stop();
+    _popRaw = _pop.value * _popW;
+    if (_from != null) {
+      // still growing out of its card: it is full size from here on
+      _grow.stop();
+      _from = null;
+    }
+    setState(() {});
+  }
+
+  void _popMove(double dx) {
+    if (!_popping || !mounted) return;
+    _popRaw += dx;
+    if (MediaQuery.of(context).disableAnimations || _popW <= 0) return; // Reduce Motion: nothing follows the finger
+    _pop.value = (_popRaw / _popW).clamp(0.0, 1.0);
+  }
+
+  void _popEnd(double vx) {
+    if (!_popping || !mounted) return;
+    _popping = false;
+    if (f.view == null) {
+      _pop.value = 0;
+      return;
+    }
+    if (MediaQuery.of(context).disableAnimations || _popW <= 0) {
+      // Reduce Motion: a clear swipe right goes back to the cards at once
+      if (_popRaw > 60 || (vx > 450 && _popRaw > 12)) _leave();
+      return;
+    }
+    // where the group would come to rest by itself (Apple's scroll deceleration): past the middle, it goes
+    final p = _pop.value, rest = p + (vx / 1000 * .998 / (1 - .998)) / _popW;
+    final go = rest > .5 && vx > -200;
+    if (p == 0 && !go) {
+      setState(() {});
+      return;
+    }
+    _pop
+        .animateWith(SpringSimulation(_popSpring, p, go ? 1 : 0, vx / _popW, tolerance: const Tolerance(distance: .0005, velocity: .005)))
+        .whenCompleteOrCancel(() {
+      if (!mounted || _popping || _pop.isAnimating) return;
+      if (go) {
+        _leave();
+      } else {
+        setState(() => _pop.value = 0);
+      }
+    });
+  }
+
+  /// The group has gone off to the right: the cards it lay on are the tab again.
+  void _leave() {
+    Haptics.play('light');
+    f.keepWeek();
+    f.view = null;
+    _pop.value = 0;
+    if (_scroll.hasClients) _scroll.jumpTo(0);
+    setState(() {});
+    f.refresh();
+  }
+
   @override
   Widget build(BuildContext context) {
     final pal = Palette.of(context), mq = MediaQuery.of(context), zh = Lang.of(context);
@@ -243,7 +319,8 @@ class _FriendsScreenState extends State<FriendsScreen> with TickerProviderStateM
     if (!f.signedIn) {
       content = _empty(context, signedOut: true);
     } else if (page) {
-      content = _GroupPage(key: ValueKey('frPage-${f.view!.id}'), s: s, t0: _t0, onBack: multi ? _close : null);
+      final group = _GroupPage(key: ValueKey('frPage-${f.view!.id}'), s: s, t0: _t0, onBack: multi ? _close : null);
+      content = multi ? TabSwipe(start: _popStart, move: _popMove, end: _popEnd, child: group) : group;
     } else if (f.groups.isEmpty) {
       content = _empty(context, signedOut: false);
     } else {
@@ -303,6 +380,31 @@ class _FriendsScreenState extends State<FriendsScreen> with TickerProviderStateM
           },
         );
       });
+    }
+    // a group on top of its cards follows a finger off to the right, the cards coming in beneath it
+    if (multi && page && _from == null) {
+      final pageW = body, w = _popW;
+      body = AnimatedBuilder(
+        animation: _pop,
+        builder: (context, _) {
+          final p = _pop.value.clamp(0.0, 1.0);
+          return Stack(children: [
+            if (p > 0) ...[
+              Positioned.fill(child: IgnorePointer(child: Transform.translate(offset: Offset(-w * .3 * (1 - p), 0), child: _cardsBehind(context, scroller)))),
+              Positioned.fill(child: IgnorePointer(child: ColoredBox(color: const Color(0xFF000000).withValues(alpha: (pal.dark ? .3 : .1) * (1 - p))))),
+            ],
+            Positioned.fill(
+              child: Transform.translate(
+                offset: Offset(w * p, 0),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(color: pal.bg, boxShadow: p > 0 ? [BoxShadow(color: const Color(0xFF000000).withValues(alpha: .18 * (1 - p)), blurRadius: 18)] : null),
+                  child: pageW,
+                ),
+              ),
+            ),
+          ]);
+        },
+      );
     }
     return PopScope(
       canPop: !(widget.visible && multi && page),
@@ -674,8 +776,13 @@ class _GroupPageState extends State<_GroupPage> with TickerProviderStateMixin {
   // the tab instead: one that starts at the screen's edge, and one that pulls past today or past the first day.
   bool _hand = false;
 
-  void _dragStart(DragStartDetails d, double width) {
-    _track = !(_downX < 20 || _downX > width - 20); // a swipe from the screen's edge is for changing tabs
+  // With two or more groups the drags it hands on go back to the cards instead (see _FriendsScreenState._popStart), and
+  // only the ones to the right: past today a swipe left just gives a little, as the group's last page.
+  bool get _pushed => widget.onBack != null;
+
+  void _dragStart(DragStartDetails d, double width, bool created) {
+    // a swipe from the screen's edge changes tabs, or with two or more groups, from the left edge goes back to the cards
+    _track = !created && !(_downX < 20 || (!_pushed && _downX > width - 20));
     _hand = false;
     if (!_track) {
       final ts = TabSwipe.of(context);
@@ -703,7 +810,7 @@ class _GroupPageState extends State<_GroupPage> with TickerProviderStateMixin {
     if (!_live) {
       if (mx.abs() < 10) return;
       final ts = TabSwipe.of(context), day = v.wk.day;
-      if (ts != null && ((mx > 0 && day <= 0) || (mx < 0 && day >= 6))) {
+      if (ts != null && ((mx > 0 && day <= 0) || (mx < 0 && day >= 6 && !_pushed))) {
         // past the last day on this side: the tabs take the finger from where it is
         _hand = true;
         ts.start();
@@ -829,10 +936,10 @@ class _GroupPageState extends State<_GroupPage> with TickerProviderStateMixin {
       );
       final swipe = GestureDetector(
         behavior: HitTestBehavior.translucent,
-        onHorizontalDragStart: created ? null : (d) => _dragStart(d, width),
-        onHorizontalDragUpdate: created ? null : (d) => _dragUpdate(d, width),
-        onHorizontalDragEnd: created ? null : _dragEnd,
-        onHorizontalDragCancel: created
+        onHorizontalDragStart: created && !_pushed ? null : (d) => _dragStart(d, width, created),
+        onHorizontalDragUpdate: created && !_pushed ? null : (d) => _dragUpdate(d, width),
+        onHorizontalDragEnd: created && !_pushed ? null : _dragEnd,
+        onHorizontalDragCancel: created && !_pushed
             ? null
             : () {
                 if (_hand) {

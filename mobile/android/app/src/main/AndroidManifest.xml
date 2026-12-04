@@ -62,6 +62,8 @@
                 <action android:name="android.intent.action.VIEW"/>
                 <category android:name="android.intent.category.DEFAULT"/>
                 <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="https" android:host="bluemoonfast.com" android:pathPrefix="/join"/>
+                <data android:scheme="https" android:host="www.bluemoonfast.com" android:pathPrefix="/join"/>
                 <data android:scheme="https" android:host="lightly-fasting-app.tengbo-zhuang.workers.dev" android:pathPrefix="/join"/>
             </intent-filter>
             <!-- Health Connect's "why does Bluemoon ask" link opens the app (Me has the Privacy Policy) -->

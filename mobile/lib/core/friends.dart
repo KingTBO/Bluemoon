@@ -117,12 +117,16 @@ String formatCode(String? s) {
   return c.length == 8 ? '${c.substring(0, 4)} ${c.substring(4)}' : c;
 }
 
-/// The web app's own address: an invite link opens it (or this app, once links open the app).
-const frBase = 'https://lightly-fasting-app.tengbo-zhuang.workers.dev/';
+/// The web app's own address (bluemoonfast.com since 0.130.5; the older workers.dev address still serves the same site):
+/// an invite link opens it, or this app when it is installed.
+const frBase = 'https://bluemoonfast.com/';
 /// Where invite links point: a page that hands the invite on to the web app. A phone with the Bluemoon app opens the app
 /// for it instead (Android App Links and iPhone Universal Links; the site's .well-known/ files say this app may).
 const frJoinBase = '${frBase}join/';
-const frHost = 'lightly-fasting-app.tengbo-zhuang.workers.dev';
+const frHost = 'bluemoonfast.com';
+/// Every address an invite link may come from: the site's own, its www, and the old workers.dev address that links shared
+/// before 0.130.5 carry (AndroidManifest.xml and Runner.entitlements list the same hosts).
+const frHosts = {frHost, 'www.bluemoonfast.com', 'lightly-fasting-app.tengbo-zhuang.workers.dev'};
 String joinLink(String base, String code) => '${base.replaceAll(RegExp(r'[?#].*$'), '')}?join=${normalizeCode(code)}';
 String codeFromSearch(String? search) {
   final m = RegExp(r'[?&]join=([^&#]*)').firstMatch(search ?? '');
