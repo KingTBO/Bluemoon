@@ -1,0 +1,74 @@
+# Cheer notifications (push)
+
+Since 0.146.0 a Cheer also reaches the friend's lock screen: **"Maya cheered you on"** with the group's name under it
+(中文: **"Maya为你加油"**). Nothing else is ever sent this way: no hours, no weight, no reminders yet.
+
+## How it works
+
+1. The app asks for permission to notify the first time the person is in a group (Friends), never on Today. Me has a
+   switch, **Cheers from friends**, to turn them off on that phone.
+2. Signed in, with permission, the app gives Supabase this phone's Firebase token and language (`save_push_token`,
+   `supabase/push.sql`). Signing out removes it (`drop_push_token`); deleting the account removes every one.
+3. After a Cheer is saved, the app calls the Edge Function **`cheer-push`** (`supabase/functions/cheer-push`). It waits
+   6.5 s (the Undo toast stays 5.6 s), checks the cheer is still there, sends at most one notification per sender,
+   friend and day (`cheer_pushes`), and sends it through **Firebase Cloud Messaging** to the friend's phones (Android
+   directly, iPhone through Apple's push service with the APNs key stored in Firebase).
+4. Tapping the notification opens Friends on that group, where the cheer flies in as usual.
+
+**No service account key.** The Google Cloud organisation blocks those keys. `cheer-push` signs a 5-minute token with its
+own key (`PUSH_SIGNING_KEY`, an Edge Function secret), Google trusts that key through the workload identity pool `push`
+(provider `supabase`, its public half uploaded, issuer `https://bluemoonfast.com/push`, only subject `cheer-push`), and
+the token is traded for a one-hour access token of the service account `bluemoon-push@lightly-516017`, which may only send
+Cloud Messaging messages. Same idea as the Play upload from GitHub ([android-app.md](android-app.md)).
+
+Mainland China: Android phones there have no Google services, so no notifications there (separate China track later).
+
+## One-time setup (Tengbo)
+
+### 1. Firebase, in the existing Google Cloud project
+
+1. Open https://console.firebase.google.com, **Create a Firebase project**, and at the bottom choose **Add Firebase to a
+   Google Cloud project**. Pick **lightly-516017** (the one the Play upload uses).
+2. Google Analytics: **off** (the app has no analytics). Plan: Spark (free) is enough; Cloud Messaging is free.
+3. Project overview, **Add app, Android**: package name `app.bluemoon.fasting`, nickname `Bluemoon`. Download
+   `google-services.json` and skip the other steps.
+4. **Add app, Apple (iOS)**: bundle ID `app.bluemoon.fasting`, nickname `Bluemoon`, App Store ID can stay empty.
+   Download `GoogleService-Info.plist` and skip the other steps.
+5. Send both files in the thread. Neither is secret (they only name the project); the app reads them.
+
+### 2. Apple push key
+
+1. https://developer.apple.com/account/resources/authkeys/list, **+**. Name `Bluemoon push`, tick **Apple Push
+   Notifications service (APNs)**, Configure: environment **Sandbox & Production**, key restriction **Team Scoped**. Continue,
+   Register, **Download** the `.p8` file (Apple lets you download it only once) and note the **Key ID**.
+2. Firebase console, gear, **Project settings, Cloud Messaging**, Apple app configuration, **APNs Authentication Key,
+   Upload**: the `.p8`, its Key ID and the Team ID (top right on developer.apple.com, also the GitHub secret
+   `APPLE_TEAM_ID`).
+3. Certificates, Identifiers & Profiles, **Identifiers, `app.bluemoon.fasting`**: tick **Push Notifications** and Save.
+   (The TestFlight build would normally tick it by itself; ticking it first avoids one failed build.)
+4. Keep the `.p8` in your password manager. It is not needed anywhere else.
+
+### 3. Google trusts Supabase (no key file): run the script once on the Mac
+
+In Terminal (the script is `mobile/tool/push_setup.sh`, also in the project files as `cheer/push/push_setup.sh`):
+
+```
+bash ~/Downloads/push_setup.sh
+```
+
+It turns on the needed APIs, makes the pool `push`, the provider `supabase` and the account `bluemoon-push`, and puts a new
+private key on the clipboard (it is saved nowhere else).
+
+### 4. Supabase
+
+1. **SQL Editor**: paste `supabase/push.sql` (also in the project files as `cheer/push.sql`) and press Run.
+2. **Edge Functions, Secrets, Add new secret**: name `PUSH_SIGNING_KEY`, value: paste from the clipboard (step 3).
+3. The function `cheer-push` is deployed from the thread (or: `supabase functions deploy cheer-push --no-verify-jwt`).
+
+## Checking it
+
+- Supabase, Edge Functions, `cheer-push`, Logs: each cheer logs `cheer-push sent 1/1`, `withdrawn` (Undo),
+  `already_sent`, `no_phones` (the friend has no phone with notifications on) or an error from Google.
+- `sts 400 ... invalid_grant`: the secret does not match the uploaded key (run the script again and paste again).
+  `iamcredentials 403`: the `workloadIdentityUser` binding is missing. `fcm 403`: the Cloud Messaging role or API.
+  `fcm 401 THIRD_PARTY_AUTH_ERROR` for an iPhone: the APNs key in Firebase.

@@ -70,6 +70,7 @@
     <li>how many days in a row you have reached your own goal (from two days on);</li>
     <li>a Cheer: another member can send you one on a day you are fasting or reached your goal. Within the group, members see who cheered whom that day (your row names who cheered you, and a tiny star shows by each person who got a cheer); people outside the group never see it. Cheers are never counted for others or ranked, and the sky starts plain again each day.</li>
   </ul>
+  <p><b>Cheer notifications (phone apps).</b> If you allow notifications, a friend’s Cheer also shows on your phone as “Maya cheered you on” with the group’s name, nothing else. For this we store, with your account, a token that Google Firebase Cloud Messaging gives your phone, the app’s language and whether you turned these notifications off in Me. The notification passes through Google Firebase Cloud Messaging, and on iPhone also through Apple’s push service. You can turn it off in Me (“Cheers from friends”) or in your phone’s settings. Signing out removes the token for that phone; deleting your account removes all of them.</p>
   <p>Friends see how many days in a row you have reached your own goal (from two days on; not in Care mode or Ramadan mode, and not in a group where your sharing is off). Friends never see hours fasted, start or end times, your location, your weight, any health answer, or why you are resting. Your phone updates this status while the app is open (about once a minute when it changes). In each group you can turn sharing off (the group then sees you as resting) or leave. The group owner can remove people, and anyone can report a member. An invite is a link, code or QR that expires after 7 days; a group holds up to 10 people and you can be in 3 groups. If you leave a group, your status and Cheers in it are deleted. If you delete your account, they are deleted everywhere.</p>
 
   <h2>4. Health-related information</h2>
@@ -90,6 +91,7 @@
   <ul>
     <li><b>Supabase</b> stores the account and the backup and sends the sign-in email. Our project runs in Ireland (Amazon Web Services, eu-west-1).</li>
     <li><b>Google</b>, only if you choose “Continue with Google”. The app also loads your Google profile photo from Google’s servers. Google’s own privacy policy applies to your Google account.</li>
+    <li><b>Google Firebase Cloud Messaging</b>, and on iPhone <b>Apple Push Notification service</b>, deliver Cheer notifications if you allow them (only a friend’s name and the group’s name, and your phone’s notification token).</li>
     <li><b>Cloudflare</b> hosts the Bluemoon web app and these pages. Cloudflare receives your IP address when you open them.</li>
   </ul>
   <p>We do not sell your personal data, we do not share it for advertising, and we do not give it to anyone else unless the law requires it.</p>
@@ -180,6 +182,7 @@
     <li>你连续达成自己目标的天数（从两天起）；</li>
     <li>“加油”：在你断食或达成目标的那天，其他成员可以给你加油。小组里的成员能看到当天谁给谁加了油（你的那一行会写出是谁为你加油，收到加油的人旁边会出现一颗小星星）；小组以外的人看不到。加油不会给别人计数，也不排名，星空每天重新开始。</li>
   </ul>
+  <p><b>加油通知（手机应用）。</b>如果你允许通知，朋友的加油也会以“Maya为你加油”和小组名字的形式出现在你的手机上，不含其他内容。为此我们会随你的账号保存 Google Firebase Cloud Messaging 分配给你手机的令牌、应用语言，以及你是否在“我的”里关闭了这类通知。通知经由 Google Firebase Cloud Messaging 发送，在 iPhone 上还会经过 Apple 的推送服务。你可以在“我的”（“好友加油通知”）或手机设置里关闭。退出登录会删除这部手机的令牌；删除账号会删除全部令牌。</p>
   <p>朋友能看到你连续达成自己目标的天数（从两天起；关怀模式和斋月模式下不显示，在你关闭了分享的小组里也不显示）。朋友看不到你断食了多久、开始或结束的时间、你的位置、体重、任何健康回答，也看不到你为什么在休息。应用打开时，手机会更新这个状态（有变化时大约每分钟一次）。在每个小组里，你都可以关闭分享（小组会看到你在休息）或退出。群主可以移出成员，任何人都可以举报成员。邀请是一个 7 天后过期的链接、邀请码或二维码；一个小组最多 10 人，你最多可加入 3 个小组。退出小组后，你在该小组的状态和“加油”会被删除；删除账号后，它们会在所有地方被删除。</p>
 
   <h2>4. 健康相关信息</h2>
@@ -200,6 +203,7 @@
   <ul>
     <li><b>Supabase</b> 存储账号和备份，并发送登录邮件。我们的项目运行在爱尔兰（Amazon Web Services，eu-west-1）。</li>
     <li><b>Google</b>，仅当你选择“用 Google 继续”时。应用还会从 Google 的服务器加载你的 Google 头像。你的 Google 账号适用 Google 自己的隐私政策。</li>
+    <li><b>Google Firebase Cloud Messaging</b>，以及 iPhone 上的 <b>Apple 推送通知服务</b>，在你允许时发送加油通知（只含朋友的名字、小组名字和你手机的通知令牌）。</li>
     <li><b>Cloudflare</b> 托管轻伴网页应用和这些页面。你打开它们时，Cloudflare 会收到你的 IP 地址。</li>
   </ul>
   <p>我们不出售你的个人信息，不为广告而分享，除非法律要求，也不会提供给其他人。</p>

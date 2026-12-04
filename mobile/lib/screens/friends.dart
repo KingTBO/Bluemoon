@@ -13,6 +13,7 @@ import 'package:flutter/services.dart';
 import '../core/friends.dart';
 import '../core/zodiac.dart';
 import '../native/haptics.dart';
+import '../native/push.dart';
 import '../state/friends.dart';
 import '../state/store.dart';
 import '../ui/avatars.dart';
@@ -224,6 +225,8 @@ class _FriendsScreenState extends State<FriendsScreen> with TickerProviderStateM
     }
     if (!f.signedIn) f.view = null;
     final page = f.view != null;
+    // the first time a group is on screen on this phone, the system asks once about notifications (cheers); never on Today
+    if (page && widget.visible && !Push.i.asked && Push.i.ready) WidgetsBinding.instance.addPostFrameCallback((_) => Push.i.askOnce());
     Widget scroller(Widget child, {Key? key, ScrollController? ctl, double cut = 0}) => LayoutBuilder(
       builder: (context, box) => SingleChildScrollView(
         key: key,

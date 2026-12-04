@@ -103,6 +103,8 @@
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>fetch</string>
+		<!-- Cheer notifications (Firebase Cloud Messaging asks for it to deliver its token and messages reliably) -->
+		<string>remote-notification</string>
 	</array>
 </dict>
 </plist>

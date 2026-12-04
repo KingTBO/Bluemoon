@@ -8,6 +8,7 @@ import '../brand/brand.g.dart';
 import '../core/core.dart';
 import '../native/haptics.dart';
 import '../native/health.dart';
+import '../native/push.dart';
 import '../state/store.dart';
 import '../ui/icons.dart';
 import '../ui/l10n.dart';
@@ -52,6 +53,7 @@ class MeIcon {
   static const fork = 'M7 3v6a2 2 0 0 0 4 0V3M9 9v12M16 21V3c-2 1-3 4-3 8h3';
   static const person = 'c 12 9 3.6|M5 20a7 7 0 0 1 14 0';
   static const island = 'M6 8.5h12a3.5 3.5 0 0 1 0 7H6a3.5 3.5 0 0 1 0-7ZM8 12h.01';
+  static const bell = 'M6.5 16.5V11a5.5 5.5 0 0 1 11 0v5.5l1.5 1.8H5ZM10 20.3a2.2 2.2 0 0 0 4 0';
 }
 
 /// A coloured rounded square with a line icon (the web app's .mi): 30 pt, 9 pt corners, an 18 pt icon.
@@ -169,6 +171,25 @@ class _MeScreenState extends State<MeScreen> {
                   // (2026-12-02, where the curved line also left the status bar); only an iPhone without an island says where
                   sub: androidLook || hasIsland(mq) ? null : l('On the Lock Screen', '显示在锁屏'),
                 ),
+                // Cheer notifications on this phone (lib/native/push.dart), once Firebase is set up and only signed in, since
+                // cheers need an account. Off in the phone's settings: the switch shows off and says where (iPhone opens them)
+                if (Push.i.ready && s.cloud.signedIn && s.friends.enabled)
+                  _sw(
+                    pal,
+                    'push',
+                    MeIcon.bell,
+                    'navy',
+                    l('Cheers from friends', '好友加油通知'),
+                    Push.i.on && Push.i.perm == 'granted',
+                    (v) {
+                      if (v && Push.i.perm == 'denied') {
+                        if (!androidLook) launchUrl(Uri.parse('app-settings:'));
+                        return;
+                      }
+                      Push.i.setOn(v);
+                    },
+                    sub: Push.i.perm == 'denied' ? l('Off in the phone\'s Settings', '已在手机设置中关闭') : null,
+                  ),
                 _sw(pal, 'd3', MeIcon.moon, 'navy', l('3D moon and sun', '3D 月亮和太阳'), s.d3 && _orbOk != false, _orbOk == false ? null : (v) => s.set(() => s.d3 = v)),
                 // Apple Health / Health Connect (lib/native/health.dart): hidden on phones without it (mainland China Android...)
                 if (HealthLink.i.status != 'none')
