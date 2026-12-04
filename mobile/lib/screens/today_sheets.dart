@@ -37,6 +37,7 @@ String _zhProgress(String l) => l
 bool _moreOpen = false;
 
 void planSheet(BuildContext context, Store s, TodayState today) {
+  s.hintDo('plan');
   showSheet(context, (c) => _PlanSheet(s: s, today: today));
 }
 
@@ -394,6 +395,7 @@ class _LongSafetyState extends State<_LongSafety> {
 
 // ---------- moon and sun ----------
 void skySheet(BuildContext context, Store s) {
+  s.hintDo('sky');
   showSheet(context, (c) {
     final zh = Lang.of(c), now = _now(), sk = SkyNow.of(s, now), pol = sk.sun.polar != null;
     String l(String en, String z) => zh ? z : en;

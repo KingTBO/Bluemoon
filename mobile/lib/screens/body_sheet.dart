@@ -70,12 +70,14 @@ const nowTx = <String, ({List<String> n, List<String> s, List<String> t, List<St
 void nowSheet(BuildContext context, Store s) {
   final cur = s.cur;
   if (cur == null || s.care) return;
+  s.hintDo('body');
   showSheet(context, (c) => _NowSheet(s: s));
 }
 
 /// The same sheet under a finger: Today's swipe up pulls it up. Null where a tap would open nothing.
 SheetPull? pullNowSheet(BuildContext context, Store s) {
   if (s.cur == null || s.care) return null;
+  s.hintDo('body');
   return SheetPull.start(context, (c) => _NowSheet(s: s));
 }
 
