@@ -797,10 +797,14 @@ extension _Steps on SetupState {
     final day = skyOn && finSun, night = skyOn && !finSun;
     final ink = day ? _Ink.sky(pal) : (night && nightInk ? _Ink.night(pal) : _Ink.plain(pal));
     final btnInk = day ? _Ink.sky(pal) : _Ink.plain(pal);
-    final bs = _bigSlot(mq.size.height);
+    // the moon rests exactly where Today's disc is (measured behind setup), so Open Bluemoon hands it over without a
+    // jump; the body starts under the 56 pt header. Before Today has been measured, the usual big slot.
+    final to = todayOrb, top = math.max(mq.padding.top, 14) + 56;
+    final bs = to == null ? _bigSlot(mq.size.height) : to.width, drop = to == null ? 0.0 : math.max(0.0, to.top - top);
     final body = <Widget>[
+      SizedBox(height: drop),
       _Slot(slotKey(k), bs),
-      SizedBox(height: bs == 236 ? 20 : 12),
+      SizedBox(height: bs >= 220 ? 20 : 12),
       AnimatedDefaultTextStyle(
         duration: const Duration(milliseconds: 500),
         style: TextStyle(fontSize: 30, fontWeight: FontWeight.w700, height: 1.15, letterSpacing: zh ? 0 : -.6, color: ink.label),

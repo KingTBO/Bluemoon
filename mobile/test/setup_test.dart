@@ -7,6 +7,7 @@ import 'package:fasting_app/core/core.dart';
 import 'package:fasting_app/main.dart';
 import 'package:fasting_app/screens/import_sheets.dart';
 import 'package:fasting_app/screens/setup.dart';
+import 'package:fasting_app/screens/today.dart';
 import 'package:fasting_app/state/store.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -335,5 +336,37 @@ void main() {
         await step(t, 2500);
       });
     }
+  }
+
+  // Tengbo, 2026-12-04: the moon on You're set "was not perfectly aligned with today tab one, it needs to be moved down
+  // a bit". It now rests on Today's disc (measured behind setup), so Open Bluemoon hands it over without a jump.
+  for (final sz in const [Size(393, 852), Size(412, 915), Size(430, 932)]) {
+    testWidgets('You\'re set rests its moon exactly where Today\'s disc is ($sz)', (t) async {
+      t.view.physicalSize = sz;
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      await fresh(t, size: sz);
+      await tapCta(t, 'Get started');
+      await t.tap(find.byKey(const ValueKey('why-lose')));
+      await step(t, 600);
+      await tapCta(t, 'Continue');
+      await step(t, 3500);
+      await tapCta(t, 'Not now');
+      await tapCta(t, 'Continue');
+      await t.tap(find.byKey(const ValueKey('safe-none')));
+      await step(t, 600);
+      await tapCta(t, 'Continue');
+      while (setup(t).flow[setup(t).step] != 'summary') {
+        await tapCta(t, 'Skip');
+      }
+      await step(t, 4000);
+      final m = setup(t).moonRect;
+      final disc = TodayScreen.orbSpot.currentContext!.findRenderObject() as RenderBox;
+      final d = disc.localToGlobal(Offset.zero) & disc.size;
+      near(m.left, d.left, '$sz moon left');
+      near(m.top, d.top, '$sz moon top');
+      near(m.width, d.width, '$sz moon size');
+      audit(t, sz, '$sz');
+    });
   }
 }

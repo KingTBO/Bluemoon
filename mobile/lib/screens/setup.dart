@@ -120,6 +120,10 @@ class SetupState extends State<SetupScreen> with TickerProviderStateMixin {
   late final Ticker _ticker = createTicker(_onTick);
   late final AnimationController mv = AnimationController(vsync: this, duration: const Duration(milliseconds: 950));
   Rect? _from, _to;
+  /// Today's disc, measured behind setup (Today is already there under it), so You're set can rest its moon exactly
+  /// where Today's will be: Open Bluemoon then hands over without a jump (Tengbo, 2026-12-04: "not perfectly aligned
+  /// with today tab one, it needs to be moved down a bit").
+  Rect? todayOrb;
   String kind = 'wel'; // wel, head, fin
   double p = 0, moonV = 1;
   int boost = 0;
@@ -328,6 +332,14 @@ class SetupState extends State<SetupScreen> with TickerProviderStateMixin {
     SchedulerBinding.instance.addPostFrameCallback((_) {
       if (!mounted || leaving) return;
       final i = target ?? step, k = flow[i];
+      final disc = TodayScreen.orbSpot.currentContext?.findRenderObject() as RenderBox?;
+      if (disc != null && disc.attached && disc.hasSize) {
+        final r = disc.localToGlobal(Offset.zero) & disc.size;
+        if (todayOrb == null || (r.top - todayOrb!.top).abs() > .5 || (r.width - todayOrb!.width).abs() > .5) {
+          todayOrb = r;
+          if (k == 'summary') return refresh(() => _moveMoon(now: now, target: target));
+        }
+      }
       final nk = k == 'welcome' ? 'wel' : (k == 'summary' ? 'fin' : 'head');
       final slot = _slotKeys[k]?.currentContext?.findRenderObject() as RenderBox?;
       final page = _pageKeys[k]?.currentContext?.findRenderObject() as RenderBox?;
