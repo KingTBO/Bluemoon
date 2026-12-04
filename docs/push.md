@@ -1,12 +1,14 @@
-# Cheer notifications (push)
+# Notifications (Cheers by push, your own fast on the phone)
 
-Since 0.149.0 a Cheer also reaches the friend's lock screen: **"Maya is cheering for you ✨"** with the group's name under it
-(中文: **"Maya 在为你加油 ✨"**). Nothing else is ever sent this way: no hours, no weight, no reminders yet.
+Since 0.149.0 a Cheer also reaches the friend's lock screen: **"Maya is cheering for you now! ✨"** with the group's name under it
+(中文: **"Maya 正在为你加油！✨"**; Tengbo's words since 2026-12-05, editable in `notification_copy`). Nothing else is ever sent this way: no hours, no weight. Since 0.154.0 the phone also
+makes three notifications about your own fast by itself (see "Your own fast" below), and Tengbo edits the words of every
+notification in a Supabase table (see "Changing the words"). The whole plan: https://claude.ai/artifact/Xui4Zap624745izRNPgV2M
 
 ## How it works
 
-1. The app asks for permission to notify the first time the person is in a group (Friends), never on Today. Me has a
-   switch, **Cheers from friends**, to turn them off on that phone.
+1. The app asks for permission to notify the first time the person is in a group (Friends), never on Today. Me,
+   **Notifications**, has a switch, **Cheers**, to turn them off on that phone.
 2. Signed in, with permission, the app gives Supabase this phone's Firebase token and language (`save_push_token`,
    `supabase/push.sql`). Signing out removes it (`drop_push_token`); deleting the account removes every one.
 3. After a Cheer is saved, the app calls the Edge Function **`cheer-push`** (`supabase/functions/cheer-push`). It waits
@@ -22,6 +24,37 @@ the token is traded for a one-hour access token of the service account `bluemoon
 Cloud Messaging messages. Same idea as the Play upload from GitHub ([android-app.md](android-app.md)).
 
 Mainland China: Android phones there have no Google services, so no notifications there (separate China track later).
+
+## Your own fast (made on the phone, 0.154.0)
+
+`mobile/lib/native/notify.dart` schedules these on the phone with flutter_local_notifications. Nothing is sent anywhere.
+
+| Switch in Me, Notifications | When | Default |
+|---|---|---|
+| Goal reached | the moment the running fast reaches its goal | on |
+| Long fast check-in | 4 hours past the goal (at 24 hours for someone who hasn't unlocked 24 hour fasts); not in Care mode for now | on |
+| Time to start | every day at the usual start time (Me), the next 7 days; never during a fast or in Ramadan mode | off |
+
+- Quiet 22:00 to 07:00 on the phone's clock: Goal reached still comes on time but without sound; the check-in waits for 07:00.
+- The system is asked once, when the first fast starts (never at launch, never as a popup on Today). On Android, with
+  Goal reached on, it then asks once for **Alarms & reminders** (exact alarms) so Goal reached is on time; without it the
+  phone may deliver it some minutes late.
+- Nothing pops up while the app is open (it shows in the notification list only). Tapping one opens Today.
+- Everything is planned again whenever the fast changes and when the app comes back (`Notify.plan`), so an ended fast
+  takes its notifications with it.
+
+## Changing the words (Tengbo)
+
+Run `supabase/notification_copy.sql` once in Supabase > SQL Editor. Then Supabase > **Table Editor** >
+**notification_copy**: one row per notification and language (`key`, `lang`), with `title` and `body`. Double-click a
+cell, type, press Enter.
+
+- Words in `{braces}` are filled in: `{name}`, `{group}` (cheer), `{hours}` (goal, check, check_care), `{plan}`, `{time}`
+  (start). The `note` column says which a row can use.
+- Cheers use new words at once (`cheer-push` reads the table on every send). The phone reads the table when the app opens
+  and keeps the last words, so a change reaches a phone the next time Bluemoon is opened.
+- Untick `active`, or empty the title, and that row falls back to the words built into the app.
+- Keys: `cheer`, `goal`, `check`, `start`. (`check_care` is kept for later; Care mode gets no check-in for now.)
 
 ## One-time setup (Tengbo)
 
@@ -43,7 +76,9 @@ Mainland China: Android phones there have no Google services, so no notification
    Register, **Download** the `.p8` file (Apple lets you download it only once) and note the **Key ID**.
 2. Firebase console, gear, **Project settings, Cloud Messaging**, Apple app configuration, **APNs Authentication Key,
    Upload**: the `.p8`, its Key ID and the Team ID (top right on developer.apple.com, also the GitHub secret
-   `APPLE_TEAM_ID`).
+   `APPLE_TEAM_ID`). Firebase has TWO slots, development and production: upload the same `.p8` into **both**.
+   TestFlight and App Store builds use the production one; with only the development key every iPhone cheer fails
+   with `fcm 401 Invalid APNs credential` (found in the first test, 4 Dec).
 3. Certificates, Identifiers & Profiles, **Identifiers, `app.bluemoon.fasting`**: tick **Push Notifications** and Save.
    (The TestFlight build would normally tick it by itself; ticking it first avoids one failed build.)
 4. Keep the `.p8` in your password manager. It is not needed anywhere else.
@@ -71,4 +106,6 @@ private key on the clipboard (it is saved nowhere else).
   `already_sent`, `no_phones` (the friend has no phone with notifications on) or an error from Google.
 - `sts 400 ... invalid_grant`: the secret does not match the uploaded key (run the script again and paste again).
   `iamcredentials 403`: the `workloadIdentityUser` binding is missing. `fcm 403`: the Cloud Messaging role or API.
-  `fcm 401 THIRD_PARTY_AUTH_ERROR` for an iPhone: the APNs key in Firebase.
+  `fcm 401 THIRD_PARTY_AUTH_ERROR` / "Invalid APNs credential" for an iPhone: the APNs key in Firebase (missing from the
+  production slot, Key ID or Team ID typed wrong, a key made for Sandbox only, or a revoked key). Upload it again under Project settings, Cloud Messaging.
+  A cheer that reached no phone does not count as sent, so a cheer later the same day tries again.

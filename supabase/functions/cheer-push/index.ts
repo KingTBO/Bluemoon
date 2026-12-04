@@ -1,4 +1,5 @@
-// Bluemoon: the notification for a Cheer ("Maya is cheering for you ✨", the group's name under it), 0.149.0.
+// Bluemoon: the notification for a Cheer ("Maya is cheering for you now! ✨", the group's name under it), 0.149.0; the words
+// come from the table notification_copy (key 'cheer', Tengbo edits them in the Table Editor) since 0.154.0.
 // The app calls this right after a cheer was saved (rpc send_cheer), with the sender's own access token and
 // { gid, to, day }. The token is checked here. The notification waits until the app's Undo has passed (5.6 s), then goes
 // out only if the cheer is still there, only once per sender, friend and day (cheer_pushes), and only to the friend's
@@ -76,9 +77,25 @@ async function googleToken(): Promise<string> {
 }
 
 // ---------- the words (the friend's own language) ----------
-export function words(lang: string, name: string, group: string) {
-  // Tengbo picked "is cheering for you" with the star (2026-12-04)
-  return lang === 'zh' ? { title: `${name} 在为你加油 ✨`, body: group } : { title: `${name} is cheering for you ✨`, body: group };
+// Tengbo's own from notification_copy (supabase/notification_copy.sql) when the row is there, active and has a title;
+// otherwise the built-in words. {name} and {group} are filled in.
+type Copy = Record<string, { title: string; body: string }>;
+export function words(lang: string, name: string, group: string, copy: Copy = {}) {
+  const own = copy[lang === 'zh' ? 'zh' : 'en'];
+  // Tengbo's own words (2026-12-05): "{name} is cheering for you now! ✨"
+  const t = own?.title?.trim() ? own : lang === 'zh' ? { title: '{name} 正在为你加油！✨', body: '{group}' } : { title: '{name} is cheering for you now! ✨', body: '{group}' };
+  const fill = (x: string) => x.replace(/\{(name|group)\}/g, (_, k) => (k === 'name' ? name : group));
+  return { title: fill(t.title), body: fill(t.body ?? '') };
+}
+
+// deno-lint-ignore no-explicit-any
+async function cheerCopy(admin: any): Promise<Copy> {
+  try {
+    const { data } = await admin.from('notification_copy').select('lang, title, body').eq('key', 'cheer').eq('active', true);
+    return Object.fromEntries((data ?? []).map((r: { lang: string; title: string; body: string }) => [r.lang, { title: r.title, body: r.body }]));
+  } catch (_) {
+    return {}; // the table isn't there yet: the built-in words
+  }
 }
 
 // ---------- one cheer ----------
@@ -103,10 +120,10 @@ async function send(admin: any, from: string, gid: string, to: string, day: stri
   const name = prof?.display_name ?? '', gname = group?.name ?? '';
   if (!name) return 'no_name';
 
-  const token = await googleToken();
+  const [token, copy] = await Promise.all([googleToken(), cheerCopy(admin)]);
   let sent = 0;
   for (const p of phones) {
-    const w = words(p.lang, name, gname);
+    const w = words(p.lang, name, gname, copy);
     const r = await fetch(`https://fcm.googleapis.com/v1/projects/${PROJECT}/messages:send`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
@@ -129,6 +146,8 @@ async function send(admin: any, from: string, gid: string, to: string, day: stri
       console.error('fcm', r.status, err.slice(0, 500));
     }
   }
+  // nothing reached a phone (e.g. Apple's key in Firebase was wrong): forget the mark, so a cheer later today can try again
+  if (!sent) await admin.from('cheer_pushes').delete().eq('group_id', gid).eq('from_user', from).eq('to_user', to).eq('day', day);
   return `sent ${sent}/${phones.length}`;
 }
 

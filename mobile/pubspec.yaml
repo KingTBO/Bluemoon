@@ -2,7 +2,7 @@ name: fasting_app
 description: "The Bluemoon (轻伴) app for Android and iPhone, written in Flutter. The name lives in design/brand.json."
 publish_to: 'none'
 # Same number as the web app (js/version.js): 0.MINOR.PATCH+build, build = MINOR*1000 + PATCH. test/version_test.dart checks it.
-version: 0.153.0+153000
+version: 0.154.0+154000
 
 environment:
   sdk: ^3.13.7
@@ -43,6 +43,9 @@ dependencies:
   # push service, on iPhone. Only the phone's push token and language go to Supabase (docs/push.md); no analytics
   firebase_core: 5.2.0
   firebase_messaging: 17.1.0
+  # Phone-made notifications (Goal reached, Long fast check-in, Time to start), scheduled on the phone, 0.154.0
+  # (lib/native/notify.dart, docs/push.md). Nothing is sent anywhere.
+  flutter_local_notifications: 23.0.4
 
 dev_dependencies:
   flutter_test:

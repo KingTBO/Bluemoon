@@ -5,6 +5,7 @@ import 'brand/brand.g.dart';
 import 'native/device.dart';
 import 'native/health.dart';
 import 'native/live.dart';
+import 'native/notify.dart';
 import 'native/push.dart';
 import 'screens/home.dart';
 import 'state/store.dart';
@@ -38,6 +39,7 @@ Future<void> main() async {
   HealthLink.i.attach(store);
   // Cheer notifications from friends (docs/push.md): nothing is asked here; Friends asks the first time a group shows
   Push.i.attach(store);
+  Notify.i.attach(store);
 }
 
 class App extends StatelessWidget {

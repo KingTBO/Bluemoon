@@ -35,7 +35,7 @@ class _HealthSheet extends StatelessWidget {
       listenable: Listenable.merge([s, HealthLink.i]),
       builder: (c, _) {
         final link = HealthLink.i, care = s.care, name = healthName(zh);
-        Widget sw(String k, String title, String sub, {bool off = false}) => _SwitchRow(
+        Widget sw(String k, String title, String sub, {bool off = false}) => SwitchRow(
               key: ValueKey('hl-$k'),
               title: title,
               sub: sub,
@@ -77,11 +77,11 @@ class _HealthSheet extends StatelessWidget {
 }
 
 /// A row with a title, a grey line under it and a switch (the 51 x 31 iOS switch, also on Android: Apple's look everywhere).
-class _SwitchRow extends StatelessWidget {
+class SwitchRow extends StatelessWidget {
   final String title, sub;
   final bool on;
   final ValueChanged<bool>? onChanged;
-  const _SwitchRow({super.key, required this.title, required this.sub, required this.on, required this.onChanged});
+  const SwitchRow({super.key, required this.title, required this.sub, required this.on, required this.onChanged});
   @override
   Widget build(BuildContext context) {
     final pal = Palette.of(context);
