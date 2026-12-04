@@ -39,7 +39,7 @@ dependencies:
   # model on Android, so it works without Google's services). Nothing is recorded or sent; the camera starts only on tap
   mobile_scanner: 7.5.0
   health: 14.0.0
-  # Friends, Cheer notifications ("Maya cheered you on", 0.146.0): Firebase Cloud Messaging on Android and, through Apple's
+  # Friends, Cheer notifications ("Maya is cheering for you 🌙", 0.146.0): Firebase Cloud Messaging on Android and, through Apple's
   # push service, on iPhone. Only the phone's push token and language go to Supabase (docs/push.md); no analytics
   firebase_core: 5.2.0
   firebase_messaging: 17.1.0

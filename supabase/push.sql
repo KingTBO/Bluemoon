@@ -1,4 +1,4 @@
--- Bluemoon 0.146.0: Cheer notifications ("Maya cheered you on"), Tengbo, 2026-12-04.
+-- Bluemoon 0.146.0: Cheer notifications ("Maya is cheering for you 🌙"), Tengbo, 2026-12-04.
 -- Paste all of this into Supabase > SQL Editor and press Run. It only ADDS two tables and two functions; nothing is
 -- dropped and no existing data is touched. Safe to run twice. The app works without it (no notifications) until it runs.
 --

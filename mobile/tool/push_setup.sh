@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # One-time setup for Cheer notifications, on a Mac with gcloud or in Google Cloud Shell (shell.cloud.google.com, which
-# has gcloud and is already signed in), ("Maya cheered you on"), with NO service account key anywhere
+# has gcloud and is already signed in), ("Maya is cheering for you 🌙"), with NO service account key anywhere
 # (the Google Cloud organisation blocks those keys). Run it once, after the Firebase project bluemoon-fasting was made
 # (docs/push.md, step 1):
 #
