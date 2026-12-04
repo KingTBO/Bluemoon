@@ -15,16 +15,24 @@ import 'package:flutter/scheduler.dart';
 import '../native/haptics.dart';
 import '../ui/theme.dart';
 
-/// One star to fly: from a friend's star (or the top of the sky) to someone's star.
+/// One star to fly: from a friend's star (or the top of the sky) to someone's star. A cheer you send carries [tap], the middle
+/// of the Cheer button you pressed (on the screen), and flies from there (0.152.0).
 class FrFly {
   final String? from;
   final String to;
-  const FrFly(this.from, this.to);
+  final Offset? tap;
+  const FrFly(this.from, this.to, {this.tap});
 }
 
 /// The flights waiting for the sky (a cheer can be sent from a sheet, or arrive before the sky is drawn).
 class FrFx extends ChangeNotifier {
   final List<FrFly> _q = [];
+
+  /// A star just landed (whose star, and a count so the same person can bounce twice): their star bounces.
+  final landed = ValueNotifier<(String, int)?>(null);
+  int _n = 0;
+  void land(String uid) => landed.value = (uid, ++_n);
+
   void send(FrFly f) {
     _q.add(f);
     notifyListeners();
@@ -97,7 +105,11 @@ class CheerGlints extends CustomPainter {
   bool shouldRepaint(CheerGlints o) => o.n.toString() != n.toString() || o.at.length != at.length;
 }
 
-/// A: the shooting stars. Each flies along a soft arc in 0.7 seconds, one after another, and lands with a ring and a tick.
+/// A: the shooting stars (0.152.0, "Cheer that you can't miss", Tengbo's testers: "really easy to be missed"). A cheer you send
+/// leaves the Cheer button you pressed and flies up the screen to their star (if their star is out of sight, the page first glides
+/// just enough to show it); cheers you got fly from each friend's star to yours. The flight takes 0.95 seconds, one after another,
+/// and lands with C: their star bounces, a soft gold flash, a ring and eight tiny stars, all gone 0.8 seconds later. The stars are
+/// drawn above the page (an overlay), so a flight from the list is not cut off at the sky's edge.
 class CheerFlights extends StatefulWidget {
   final FrFx fx;
   final Map<String, Offset> at;
@@ -108,14 +120,17 @@ class CheerFlights extends StatefulWidget {
 }
 
 class _CheerFlightsState extends State<CheerFlights> with SingleTickerProviderStateMixin {
-  static const fly = 700, land = 420, gap = 160;
+  static const fly = 950, land = 800, gap = 160, glide = 340;
   final List<FrFly> _q = [];
   FrFly? _on;
+  OverlayEntry? _entry;
   late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: fly + land))
     ..addStatusListener((s) {
       if (s == AnimationStatus.completed) _next(after: gap);
     });
   bool _landed = false;
+  // where the sky sat on the screen when the flight began: a button's spot moves with the page by as much as the sky does
+  Offset _sky0 = Offset.zero;
 
   @override
   void initState() {
@@ -145,6 +160,8 @@ class _CheerFlightsState extends State<CheerFlights> with SingleTickerProviderSt
   @override
   void dispose() {
     widget.fx.removeListener(_pull);
+    _entry?.remove();
+    _entry = null;
     _c.dispose();
     super.dispose();
   }
@@ -155,7 +172,7 @@ class _CheerFlightsState extends State<CheerFlights> with SingleTickerProviderSt
     final still = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
     final got = widget.fx.take();
     if (still) {
-      // Reduce Motion: nothing flies; one tick says a cheer arrived or went
+      // Reduce Motion: nothing flies or bounces; one tick says a cheer arrived or went
       if (got.isNotEmpty) Haptics.play('light');
       return;
     }
@@ -163,41 +180,84 @@ class _CheerFlightsState extends State<CheerFlights> with SingleTickerProviderSt
     if (_on == null) _next();
   }
 
+  RenderBox? get _box {
+    final r = context.findRenderObject();
+    return r is RenderBox && r.attached && r.hasSize ? r : null;
+  }
+
+  /// A point of the sky (its own 358-point board) on the screen.
+  Offset? _g(Offset p) => _box?.localToGlobal(p);
+
   void _next({int after = 0}) {
     if (!mounted) return;
+    _entry?.remove();
+    _entry = null;
     setState(() => _on = null);
     if (_q.isEmpty) return;
-    Future<void>.delayed(Duration(milliseconds: after), () {
+    Future<void>.delayed(Duration(milliseconds: after), () async {
       if (!mounted || _q.isEmpty || _on != null) return;
+      final f = _q.removeAt(0);
+      // measured before the glide, so the button's spot moves with the page through it
+      _sky0 = _g(Offset.zero) ?? Offset.zero;
+      if (f.tap != null) await _show(f.to);
+      if (!mounted) return;
+      final o = Overlay.maybeOf(context, rootOverlay: true);
+      if (o == null) return;
       setState(() {
-        _on = _q.removeAt(0);
+        _on = f;
         _landed = false;
       });
+      final dark = Palette.of(context).dark;
+      _entry = OverlayEntry(
+        builder: (_) => IgnorePointer(
+          child: AnimatedBuilder(
+            animation: _c,
+            builder: (c, _) {
+              final e = _ends(f);
+              if (e == null) return const SizedBox.shrink();
+              return CustomPaint(key: const ValueKey('frCheerFlight'), size: Size.infinite, painter: _Flight(e.$1, e.$2, _c.value, dark));
+            },
+          ),
+        ),
+      );
+      o.insert(_entry!);
       _c.forward(from: 0);
     });
   }
 
+  /// Where this flight starts and lands on the screen, worked out on every frame (the page can move under it).
+  (Offset, Offset)? _ends(FrFly f) {
+    final to = widget.at[f.to], b = to == null ? null : _g(to);
+    if (b == null) return null;
+    if (f.tap != null) return (f.tap! + ((_g(Offset.zero) ?? _sky0) - _sky0), b);
+    final from = f.from != null ? widget.at[f.from!] : null;
+    return (_g(from ?? Offset(to!.dx + 70, widget.top)) ?? b, b);
+  }
+
+  /// Their star out of sight (scrolled up under the top, or below the tab bar): the page glides just enough to show it.
+  Future<void> _show(String uid) async {
+    final to = widget.at[uid], p = to == null ? null : _g(to), pos = Scrollable.maybeOf(context, axis: Axis.vertical)?.position;
+    if (p == null || pos == null) return;
+    final mq = MediaQuery.of(context), top = mq.padding.top + 96, bottom = mq.size.height - mq.padding.bottom - 120;
+    final d = p.dy < top ? p.dy - top : (p.dy > bottom ? p.dy - bottom : 0.0);
+    if (d == 0) return;
+    final want = (pos.pixels + d).clamp(pos.minScrollExtent, pos.maxScrollExtent);
+    if ((want - pos.pixels).abs() < 1) return;
+    await pos.animateTo(want, duration: const Duration(milliseconds: glide), curve: const Cubic(.32, .72, 0, 1));
+  }
+
   void _tick() {
-    if (!_landed && _c.value >= fly / (fly + land)) {
+    final f = _on;
+    if (!_landed && f != null && _c.value >= _Flight.split) {
       _landed = true;
-      Haptics.play('light');
+      widget.fx.land(f.to);
+      Haptics.play(f.tap != null ? 'medium' : 'light');
     }
   }
 
+  // the flights themselves are drawn above the page; this keeps the sky's place for them
   @override
-  Widget build(BuildContext context) {
-    final f = _on;
-    if (f == null) return const SizedBox.shrink();
-    final to = widget.at[f.to];
-    if (to == null) return const SizedBox.shrink();
-    final from = (f.from != null ? widget.at[f.from!] : null) ?? Offset(to.dx + 70, widget.top);
-    return IgnorePointer(
-      child: AnimatedBuilder(
-        animation: _c,
-        builder: (c, _) => CustomPaint(size: Size.infinite, painter: _Flight(from, to, _c.value, Palette.of(context).dark)),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => const SizedBox.expand();
 }
 
 class _Flight extends CustomPainter {
@@ -208,7 +268,7 @@ class _Flight extends CustomPainter {
 
   static const split = _CheerFlightsState.fly / (_CheerFlightsState.fly + _CheerFlightsState.land);
 
-  // the arc bows up and away from the line between the two stars
+  // the arc bows up and away from the line between the start and their star
   Offset _at(double u) {
     final k = bend(a, b);
     final v = 1 - u;
@@ -217,11 +277,11 @@ class _Flight extends CustomPainter {
 
   @override
   void paint(Canvas c, Size s) {
-    // lift off from the star's rim, not its middle
     if (t < split) {
       final u = Curves.easeInOutCubic.transform(t / split);
-      const steps = 14;
-      final tail = math.max(0.0, u - .28);
+      // a long tail, brighter and wider towards the head
+      const steps = 22;
+      final tail = math.max(0.0, u - .42);
       for (var i = 0; i < steps; i++) {
         final u0 = tail + (u - tail) * i / steps, u1 = tail + (u - tail) * (i + 1) / steps;
         c.drawLine(
@@ -229,31 +289,100 @@ class _Flight extends CustomPainter {
           _at(u1),
           Paint()
             ..color = frGold.withValues(alpha: .9 * (i + 1) / steps)
-            ..strokeWidth = 1 + 2.6 * (i + 1) / steps
+            ..strokeWidth = 1.4 + 4.2 * (i + 1) / steps
             ..strokeCap = StrokeCap.round,
         );
       }
+      // stardust falling off the tail
+      for (var j = 1; j <= 7; j++) {
+        final uu = u - j * .075;
+        if (uu <= 0) break;
+        final p = _at(uu), f = 1 - j / 8;
+        c.drawPath(sparkle(p + Offset(math.sin(j * 2.1) * 7, j * 2.2), 2.6 * f + .8), Paint()..color = const Color(0xFFFFE680).withValues(alpha: .9 * f));
+      }
       final h = _at(u);
-      c.drawCircle(h, 11, Paint()
-        ..color = frGold.withValues(alpha: .55)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6));
-      c.drawPath(sparkle(h, 8), Paint()..color = const Color(0xFFFFE680));
-      c.drawCircle(h, 2.2, Paint()..color = const Color(0xFFFFFFFF));
+      c.drawCircle(h, 15, Paint()
+        ..color = frGold.withValues(alpha: .6)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 9));
+      c.drawPath(sparkle(h, 12), Paint()..color = const Color(0xFFFFE680));
+      c.drawCircle(h, 3, Paint()..color = const Color(0xFFFFFFFF));
     } else {
-      // landed: a ring opens from their star and fades
-      final u = Curves.easeOutCubic.transform((t - split) / (1 - split));
-      c.drawCircle(b, 22 + 18 * u, Paint()
+      // C: landed. A soft flash behind their star, a ring that opens, and eight tiny stars thrown out; all gone together
+      final u = (t - split) / (1 - split), e = Curves.easeOutCubic.transform(u);
+      c.drawCircle(b, 60, Paint()
+        ..shader = RadialGradient(colors: [const Color(0xFFFFD640).withValues(alpha: .55 * (1 - e)), const Color(0x00FFD640)]).createShader(Rect.fromCircle(center: b, radius: 60)));
+      c.drawCircle(b, 24 + 34 * e, Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.4 * (1 - u) + .5
-        ..color = frGold.withValues(alpha: (1 - u) * (dark ? .9 : .8)));
-      c.drawCircle(b, 24, Paint()
-        ..color = frGold.withValues(alpha: (1 - u) * .35)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8));
+        ..strokeWidth = 3 * (1 - u) + .6
+        ..color = frGold.withValues(alpha: (1 - u) * .95));
+      final edge = Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = .8
+        ..color = const Color(0xFFD68C00).withValues(alpha: .7 * (1 - u));
+      for (var i = 0; i < 8; i++) {
+        final an = -math.pi / 2 + i * math.pi / 4 + .2, d = 28 + 32 * e, r = (i.isOdd ? 4.2 : 6.0) * (1 - .5 * u);
+        final p = sparkle(b + Offset(math.cos(an) * d, math.sin(an) * d), r);
+        c.drawPath(p, Paint()
+          ..color = (i.isOdd ? const Color(0xFFFFD65A) : frGold).withValues(alpha: 1 - u)
+          ..maskFilter = const MaskFilter.blur(BlurStyle.solid, 2));
+        // a fine darker edge keeps them clear on the pale day sky
+        if (!dark) c.drawPath(p, edge);
+      }
     }
   }
 
   @override
-  bool shouldRepaint(_Flight o) => o.t != t;
+  bool shouldRepaint(_Flight o) => o.t != t || o.a != a || o.b != b;
+}
+
+/// C: their star bounces when a cheer lands on it (a quick spring, 0.8 seconds). Still with Reduce Motion.
+class CheerBump extends StatefulWidget {
+  final FrFx? fx;
+  final String uid;
+  final Widget child;
+  const CheerBump({super.key, required this.fx, required this.uid, required this.child});
+  @override
+  State<CheerBump> createState() => _CheerBumpState();
+}
+
+class _CheerBumpState extends State<CheerBump> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 800));
+
+  @override
+  void initState() {
+    super.initState();
+    widget.fx?.landed.addListener(_hit);
+  }
+
+  @override
+  void didUpdateWidget(CheerBump o) {
+    super.didUpdateWidget(o);
+    if (o.fx != widget.fx) {
+      o.fx?.landed.removeListener(_hit);
+      widget.fx?.landed.addListener(_hit);
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.fx?.landed.removeListener(_hit);
+    _c.dispose();
+    super.dispose();
+  }
+
+  void _hit() {
+    if (widget.fx?.landed.value?.$1 == widget.uid && !(MediaQuery.maybeDisableAnimationsOf(context) ?? false)) _c.forward(from: 0);
+  }
+
+  /// Up to about 1.2 and back, settling with one small rebound.
+  static double scale(double t) => t <= 0 || t >= 1 ? 1 : 1 + .24 * math.exp(-6 * t * .8) * math.sin(t * .8 * math.pi * 2.6);
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: _c,
+    child: widget.child,
+    builder: (c, child) => Transform.scale(scale: scale(_c.value), child: child),
+  );
 }
 
 /// A: the Cheer button. A tap sends the cheer; held, a gold ring runs round it first (the same hold that ends a fast),
@@ -261,7 +390,8 @@ class _Flight extends CustomPainter {
 class CheerButton extends StatefulWidget {
   final String label;
   final bool done, big;
-  final VoidCallback? onCheer;
+  /// Gets the middle of the button on the screen, where the star sets off from (0.152.0).
+  final ValueChanged<Offset?>? onCheer;
   const CheerButton({super.key, required this.label, required this.done, this.big = false, this.onCheer});
   @override
   State<CheerButton> createState() => _CheerButtonState();
@@ -285,7 +415,8 @@ class _CheerButtonState extends State<CheerButton> with SingleTickerProviderStat
   void _go() {
     if (_sent || !_live) return;
     _sent = true;
-    widget.onCheer!();
+    final r = context.findRenderObject();
+    widget.onCheer!(r is RenderBox && r.hasSize ? r.localToGlobal(r.size.center(Offset.zero)) : null);
     _ring.value = 0;
   }
 

@@ -8,8 +8,9 @@ class Toast {
   static OverlayEntry? _e;
   static Timer? _t;
 
-  /// With [onUndo], an Undo button sits at its end and it stays 5.6 seconds (the web app's has-undo toast).
-  static void show(BuildContext context, String msg, {VoidCallback? onUndo, String undo = 'Undo'}) {
+  /// With [onUndo], an Undo button sits at its end and it stays 5.6 seconds (the web app's has-undo toast). [stay] shortens
+  /// that, for a toast that came late and must still leave on time (Cheer's Undo has to end before the friend's notification).
+  static void show(BuildContext context, String msg, {VoidCallback? onUndo, String undo = 'Undo', int? stay}) {
     // from a sheet that has just closed, the context can be the navigator itself, which sits above its overlay
     final nav = context is StatefulElement && context.state is NavigatorState ? context.state as NavigatorState : null;
     final o = Overlay.maybeOf(context, rootOverlay: true) ?? nav?.overlay;
@@ -64,7 +65,7 @@ class Toast {
     );
     _e = e;
     o.insert(e);
-    _t = Timer(Duration(milliseconds: onUndo == null ? 3400 : 5600), () {
+    _t = Timer(Duration(milliseconds: stay ?? (onUndo == null ? 3400 : 5600)), () {
       if (_e == e) {
         e.remove();
         _e = null;

@@ -253,10 +253,12 @@ class _FrSkyState extends State<FrSky> with SingleTickerProviderStateMixin {
           Positioned(
             left: s.at[0] - 26,
             top: s.at[1] - 26,
-            child: _Star(s: s, ink: ink, on: w.sel == s.uid, onTap: w.card || w.onStar == null ? null : () => w.onStar!(s.uid)),
+            child: CheerBump(fx: w.fx, uid: s.uid, child: _Star(s: s, ink: ink, on: w.sel == s.uid, onTap: w.card || w.onStar == null ? null : () => w.onStar!(s.uid))),
           ),
-        if (w.glints.isNotEmpty) Positioned.fill(child: IgnorePointer(child: CustomPaint(key: const ValueKey('frCheerGlints'), painter: CheerGlints(at, w.glints)))),
-        if (w.fx != null) Positioned.fill(child: CheerFlights(key: const ValueKey('frCheerFlights'), fx: w.fx!, at: at, top: 8.0 - w.up)),
+        // keyed where they sit in the stack: the day's first cheer adds the tiny stars, and before 0.152.0 that took the flights'
+        // place, so they were built anew and the star that was about to fly was lost
+        if (w.glints.isNotEmpty) Positioned.fill(key: const ValueKey('frGlintsAt'), child: IgnorePointer(child: CustomPaint(key: const ValueKey('frCheerGlints'), painter: CheerGlints(at, w.glints)))),
+        if (w.fx != null) Positioned.fill(key: const ValueKey('frFlightsAt'), child: CheerFlights(key: const ValueKey('frCheerFlights'), fx: w.fx!, at: at, top: 8.0 - w.up)),
         // the sign's name: on a group's own sky it opens the year's twelve skies (the chevron says it can be tapped)
         Positioned(
           left: 8,
