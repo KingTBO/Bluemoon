@@ -17,6 +17,7 @@ struct LightlyFastAttributes: ActivityAttributes {
     var lit: Bool?
     var next: Int?
     var marks: [Double]?
+    var hour: Bool?
   }
 
   var start: Date
@@ -41,6 +42,8 @@ final class LiveFast: NSObject, FlutterPlugin {
   private static let restartAfter: TimeInterval = 3600
   /// The last stretch before the goal, when the words count down (before it they say "Goal at 11:00").
   private static let nearSpan: TimeInterval = 4 * 3600
+  /// the last hour: the small island counts down in minutes and seconds
+  private static let hourSpan: TimeInterval = 3600
   private static var opened: NSObjectProtocol?
   /// One update at a time: the app opening, Flutter's own call and a tick can arrive together, and two at once would each
   /// start a new Live Activity.
@@ -165,17 +168,22 @@ final class LiveFast: NSObject, FlutterPlugin {
       if at(f.flame) { next |= 1 }
       if at(f.goal.addingTimeInterval(-nearSpan)) { next |= 2 }
       if at(f.goal) { next |= 4 }
+      if at(f.goal.addingTimeInterval(-hourSpan)) { next |= 8 }
     }
     return .init(progress: min(max(p, 0), 1), sun: sun(f, at: now), reached: now >= f.goal, ended: nil,
                  near: f.goal.timeIntervalSince(now) <= nearSpan, goalSun: sun(f, at: f.goal),
-                 lit: f.flame.map { now >= $0 }, next: next, marks: f.marks.isEmpty ? nil : f.marks)
+                 lit: f.flame.map { now >= $0 }, next: next, marks: f.marks.isEmpty ? nil : f.marks,
+                 hour: f.goal.timeIntervalSince(now) <= hourSpan)
   }
 
   /// When iPhone should redraw by itself (it does so once, when the content goes stale): at the next of the moment the
-  /// flame lights (12 hours in), the start of the last 4 hours, and the goal. The content says which (`next`).
+  /// flame lights (12 hours in), the start of the last 4 hours, the start of the last hour, and the goal. The content says
+  /// which (`next`). From the last hour on, the goal waits for the app or its background refresh (Tengbo chose "switch
+  /// by itself" over a server, 2026-12-04): until then the small island's countdown runs on past 0:00.
   private static func staleDate(_ f: Fast, at now: Date) -> Date? {
     guard f.goal > now else { return nil }
-    return ([f.flame, f.goal.addingTimeInterval(-nearSpan), f.goal] as [Date?]).compactMap { $0 }.filter { $0 > now }.min()
+    return ([f.flame, f.goal.addingTimeInterval(-nearSpan), f.goal.addingTimeInterval(-hourSpan), f.goal] as [Date?])
+      .compactMap { $0 }.filter { $0 > now }.min()
   }
 
   private static var began: [String: Double] {
@@ -291,6 +299,9 @@ final class LiveFast: NSObject, FlutterPlugin {
     let near = f.goal.addingTimeInterval(-nearSpan)
     var next = f.goal > now ? min(f.goal, now.addingTimeInterval(15 * 60)) : now.addingTimeInterval(30 * 60)
     if near > now { next = min(next, near) }
+    // and when the last hour begins, so the goal can then be set as the next redraw
+    let hour = f.goal.addingTimeInterval(-hourSpan)
+    if hour > now { next = min(next, hour) }
     // and when the flame lights
     if let flame = f.flame, flame > now { next = min(next, flame) }
     let r = BGAppRefreshTaskRequest(identifier: refreshTask)

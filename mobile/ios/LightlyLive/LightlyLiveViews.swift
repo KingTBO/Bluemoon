@@ -86,17 +86,22 @@ struct LightlyLiveActivity: Widget {
           .environment(\.locale, loc)
         }
       } compactLeading: {
-        Disc(p: done ? 1 : s.progress, sun: s.sun, unlit: Live.unlitIsland, ring: done)
-          .frame(width: 23, height: 23)
+        RingDisc(a: a, s: s, phase: ph)
       } compactTrailing: {
-        // Before the goal: the goal time, nothing ticking, in yellow once the goal is near. After it: time fasted. From
-        // 12 hours the flame stands before the time. (0.144.0, Tengbo picked "A · Flame and goal time" on 2026-12-04: the
-        // short countdown of 0.141.0 came out on a phone as "−3 ho…", iOS writing the time out in words, and the island
-        // cannot tick hours and minutes without seconds. The countdown stays on the Lock Screen and in the opened island.)
+        // Before the goal: the goal time, nothing ticking, in yellow once the goal is near. In the last hour: minutes and
+        // seconds counting down (0.153.0, Tengbo, 2026-12-04: "within an hour, we can do the countdown with mins and
+        // secs"). After the goal: time fasted. From 12 hours the flame stands before the time. (0.144.0, Tengbo picked
+        // "A · Flame and goal time": the short countdown of 0.141.0 came out on a phone as "−3 ho…", iOS writing hours out
+        // in words. Under an hour the plain timer style has no hours to write, so it stays "47:12".)
         HStack(spacing: 4) {
-          if lit, ph == .far || ph == .near { FlameIcon(size: 15) }
+          if lit, ph != .done { FlameIcon(size: 15) }
           if ph == .far || ph == .near {
             Text(Live.hm(a.goal))
+          } else if ph == .hour {
+            // counts down to the goal and, should the app not get to update it there, on past it
+            Text(a.goal, style: .timer)
+              .multilineTextAlignment(.trailing)
+              .frame(maxWidth: 52)
           } else {
             Live.big(a, done: true)
               .multilineTextAlignment(.trailing)
@@ -108,10 +113,9 @@ struct LightlyLiveActivity: Widget {
         .lineLimit(1)
         // past the goal the time fasted counts up in green, so it reads apart from the goal time before it (Tengbo,
         // 2026-12-04: "after the goal reached, then timer color shall be green, to make a difference")
-        .foregroundStyle(ph == .near ? Live.sunYellow : done && s.ended == nil ? Live.green : Live.cream)
+        .foregroundStyle(ph == .near || ph == .hour ? Live.sunYellow : done && s.ended == nil ? Live.green : Live.cream)
       } minimal: {
-        Disc(p: done ? 1 : s.progress, sun: s.sun, unlit: Live.unlitIsland, ring: done)
-          .frame(width: 23, height: 23)
+        RingDisc(a: a, s: s, phase: ph)
       }
       .widgetURL(Live.todayURL)
       .keylineTint(Live.cream)
@@ -121,9 +125,9 @@ struct LightlyLiveActivity: Widget {
 
 /// Where the fast is on its way. The phone changes the picture by itself only once (when the content goes stale), so the
 /// app sets that moment to the next thing that changes the picture (the flame lighting, the start of the last 4 hours,
-/// the goal) and says in the content which of them it is (`next`).
+/// the last hour, the goal) and says in the content which of them it is (`next`).
 enum Phase {
-  case far, near, done
+  case far, near, hour, done
 
   init(_ s: LightlyFastAttributes.ContentState, stale: Bool) {
     let near = s.near ?? true // content from before this design went stale at the goal
@@ -131,6 +135,8 @@ enum Phase {
     let next = s.next ?? (near ? 4 : 2)
     if s.reached || s.ended != nil || (stale && next & 4 != 0) {
       self = .done
+    } else if s.hour == true || (stale && next & 8 != 0) {
+      self = .hour
     } else if near || (stale && next & 2 != 0) {
       self = .near
     } else {
@@ -232,7 +238,7 @@ struct Headline: View {
     } else if phase == .done {
       Text(t.reached).foregroundStyle(won)
     } else {
-      Live.goalIn(a, t: t, accent: phase == .near ? accent : nil)
+      Live.goalIn(a, t: t, accent: phase == .near || phase == .hour ? accent : nil)
     }
   }
 }
@@ -463,6 +469,36 @@ struct Disc: View {
       }
     }
     .padding(ring ? 2.5 : 0)
+  }
+}
+
+/// The small island's moon in a ring that fills by itself, counter-clockwise from 12 like the moon on Today (Tengbo picked
+/// "A · Ring", 2026-12-04, wanting progress at a glance beside the goal time): cream, yellow in the last 4 hours, full and
+/// green once the goal is reached. iPhone moves only its own progress ring, which fills clockwise, so it is mirrored. The
+/// disc inside keeps the wedge of the last update.
+struct RingDisc: View {
+  let a: LightlyFastAttributes
+  let s: LightlyFastAttributes.ContentState
+  let phase: Phase
+
+  var body: some View {
+    let done = phase == .done
+    let tint = done ? (s.ended == nil ? Live.green : Live.cream) : phase == .far ? Live.cream : Live.sunYellow
+    ZStack {
+      Group {
+        if done || a.goal <= a.start {
+          ProgressView(value: 1)
+        } else {
+          ProgressView(timerInterval: a.start...a.goal, countsDown: false, label: { EmptyView() }, currentValueLabel: { EmptyView() })
+        }
+      }
+      .progressViewStyle(.circular)
+      .tint(tint)
+      .scaleEffect(x: -1, y: 1)
+      Disc(p: done ? 1 : s.progress, sun: s.sun, unlit: Live.unlitIsland)
+        .padding(5)
+    }
+    .frame(width: 27, height: 27)
   }
 }
 

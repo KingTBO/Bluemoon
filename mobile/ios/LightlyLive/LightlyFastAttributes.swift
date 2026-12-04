@@ -24,12 +24,15 @@ struct LightlyFastAttributes: ActivityAttributes {
     /// burning speeds up. Nil where there is no flame: a plan of 12 hours or less, Care mode, a Ramadan fast.
     var lit: Bool?
     /// What the one moment the phone redraws by itself (when this content goes stale) stands for, added up: 1 the flame
-    /// lights, 2 the last 4 hours begin, 4 the goal is reached. Nil in content from before 0.141.0, which went stale
+    /// lights, 2 the last 4 hours begin, 4 the goal is reached, 8 the last hour begins (since 0.153.0). Nil in content from before 0.141.0, which went stale
     /// when the last 4 hours began or at the goal.
     var next: Int?
     /// where the stage signs sit on the line, 0 to 1: the calm waves (4 h), the sugar ring (8 h), the flame (12 h);
     /// -1 for one this plan never reaches. Nil: no signs.
     var marks: [Double]?
+    /// the last hour before the goal had begun at this update: the small island counts down in minutes and seconds.
+    /// Nil in content from before 0.153.0.
+    var hour: Bool?
   }
 
   var start: Date
