@@ -1,7 +1,7 @@
 # Cheer notifications (push)
 
-Since 0.146.0 a Cheer also reaches the friend's lock screen: **"Maya is cheering for you 🌙"** with the group's name under it
-(中文: **"Maya 在为你加油 🌙"**). Nothing else is ever sent this way: no hours, no weight, no reminders yet.
+Since 0.146.0 a Cheer also reaches the friend's lock screen: **"Maya is cheering for you"** with the group's name under it
+(中文: **"Maya 在为你加油"**). Nothing else is ever sent this way: no hours, no weight, no reminders yet.
 
 ## How it works
 
