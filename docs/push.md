@@ -71,4 +71,6 @@ private key on the clipboard (it is saved nowhere else).
   `already_sent`, `no_phones` (the friend has no phone with notifications on) or an error from Google.
 - `sts 400 ... invalid_grant`: the secret does not match the uploaded key (run the script again and paste again).
   `iamcredentials 403`: the `workloadIdentityUser` binding is missing. `fcm 403`: the Cloud Messaging role or API.
-  `fcm 401 THIRD_PARTY_AUTH_ERROR` for an iPhone: the APNs key in Firebase.
+  `fcm 401 THIRD_PARTY_AUTH_ERROR` / "Invalid APNs credential" for an iPhone: the APNs key in Firebase (Key ID or Team ID
+  typed wrong, a key made for Sandbox only, or a revoked key). Upload it again under Project settings, Cloud Messaging.
+  A cheer that reached no phone does not count as sent, so a cheer later the same day tries again.

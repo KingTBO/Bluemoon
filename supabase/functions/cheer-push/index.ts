@@ -129,6 +129,8 @@ async function send(admin: any, from: string, gid: string, to: string, day: stri
       console.error('fcm', r.status, err.slice(0, 500));
     }
   }
+  // nothing reached a phone (e.g. Apple's key in Firebase was wrong): forget the mark, so a cheer later today can try again
+  if (!sent) await admin.from('cheer_pushes').delete().eq('group_id', gid).eq('from_user', from).eq('to_user', to).eq('day', day);
   return `sent ${sent}/${phones.length}`;
 }
 
