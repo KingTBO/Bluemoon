@@ -32,7 +32,7 @@ Mainland China: Android phones there have no Google services, so no notification
 | Switch in Me, Notifications | When | Default |
 |---|---|---|
 | Goal reached | the moment the running fast reaches its goal | on |
-| Long fast check-in | 4 hours past the goal (at 24 hours for someone who hasn't unlocked 24 hour fasts); gentler words in Care mode | on |
+| Long fast check-in | 4 hours past the goal (at 24 hours for someone who hasn't unlocked 24 hour fasts); not in Care mode for now | on |
 | Time to start | every day at the usual start time (Me), the next 7 days; never during a fast or in Ramadan mode | off |
 
 - Quiet 22:00 to 07:00 on the phone's clock: Goal reached still comes on time but without sound; the check-in waits for 07:00.
@@ -54,7 +54,7 @@ cell, type, press Enter.
 - Cheers use new words at once (`cheer-push` reads the table on every send). The phone reads the table when the app opens
   and keeps the last words, so a change reaches a phone the next time Bluemoon is opened.
 - Untick `active`, or empty the title, and that row falls back to the words built into the app.
-- Keys: `cheer`, `goal`, `check`, `check_care` (Care mode), `start`.
+- Keys: `cheer`, `goal`, `check`, `start`. (`check_care` is kept for later; Care mode gets no check-in for now.)
 
 ## One-time setup (Tengbo)
 

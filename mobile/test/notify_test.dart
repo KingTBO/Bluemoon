@@ -1,7 +1,7 @@
 // Phone-made notifications (lib/native/notify.dart, docs/push.md): Goal reached, Long fast check-in, Time to start.
 // What should be waiting on the phone is worked out by Notify.want (pure), and attach/plan hand it to a pretend phone.
 // Rules from Tengbo (2026-12-04): goal on time, check-in 4 hours past the goal (at 24 hours for someone who hasn't
-// unlocked longer fasts), quiet 22:00 to 07:00, gentler words in Care mode, Time to start off by default and never during
+// unlocked longer fasts), quiet 22:00 to 07:00, no check-in in Care mode, Time to start off by default and never during
 // a fast or in Ramadan mode, and Tengbo's own words from notification_copy win over the built-in ones.
 import 'dart:convert';
 
@@ -96,11 +96,9 @@ void main() {
     expect(Notify.want(s, Notify.i, at(0, 13), false)[1].at, at(1, 14), reason: 'unlocked: 4 hours past the goal');
   });
 
-  test('Care mode: the check-in asks gently and says how long', () async {
+  test('Care mode: Goal reached only, no check-in for now (Tengbo, 2026-12-05)', () async {
     final s = await store(extra: {...fast(at(0, 12), 16), 'profile': {'fastedBefore': true, 'safety': true}});
-    final c = Notify.want(s, Notify.i, at(0, 13), false).firstWhere((x) => x.id == Notify.idCheck);
-    expect(c.title, 'Time to eat something?');
-    expect(c.body, "You've been fasting for 20 hours.");
+    expect(Notify.want(s, Notify.i, at(0, 13), false).map((x) => x.id), [Notify.idGoal]);
   });
 
   test('a goal already passed is not planned again; switches off mean nothing waits', () async {
@@ -117,7 +115,7 @@ void main() {
     final w = Notify.want(s, Notify.i, at(0, 9), false);
     expect(w.map((x) => x.at), [for (var d = 0; d < 7; d++) at(d, 20)]);
     expect(w.map((x) => x.id), [for (var i = 0; i < 7; i++) Notify.idStart + i]);
-    expect(w[0].title, 'Time to start your 18:6');
+    expect(w[0].title, 'Ready for your 18:6? 🌙');
     expect(Notify.want(s, Notify.i, at(0, 21), false).first.at, at(1, 20), reason: "today's time has passed");
 
     final f = await store(extra: {'prefs': {'usualStart': '20:00'}, ...fast(at(0, 19), 16)});

@@ -40,9 +40,9 @@ insert into public.notification_copy (key, lang, title, body, note) values
   ('goal', 'en', 'Congratulations! You just managed to fast {hours} hours 🎉', 'Time to enjoy your meal!', 'Your fast reaches its goal. {hours} = the goal. On the phone.'),
   ('goal', 'zh', '恭喜！你刚刚完成了 {hours} 小时断食 🎉', '好好享受这一餐吧！', '断食达到目标。{hours} = 目标小时数。手机本地。'),
   ('check', 'en', 'Hey, still fasting? 👋', 'It''s been 4 hours past your goal. Time to listen to your body.', 'Still fasting 4 hours past the goal. {hours} = hours so far. On the phone.'),
-  ('check', 'zh', '嘿，还在断食吗？👋', '已经超过目标 4 小时了，听听身体怎么说吧。', '超过目标 4 小时仍在断食。{hours} = 已断食小时数。手机本地。'),
-  ('check_care', 'en', 'Time to eat something?', 'You''ve been fasting for {hours} hours.', 'The same check-in in Care mode, gentler. {hours} = hours so far.'),
-  ('check_care', 'zh', '该吃点东西了吗？', '你已经断食 {hours} 小时了。', '关怀模式下的同一提醒，更温和。{hours} = 已断食小时数。'),
-  ('start', 'en', 'Time to start your {plan}', 'Tap to start the timer.', 'Daily at the usual start time (off unless switched on). {plan} = 16:8 etc, {time} = the time.'),
-  ('start', 'zh', '该开始 {plan} 了', '点一下开始计时。', '每天通常开始时间（默认关闭）。{plan} = 16:8 等，{time} = 时间。')
+  ('check', 'zh', '嘿，还在断食吗？👋', '已经超过目标四个小时了，别硬撑哦', '超过目标 4 小时仍在断食。{hours} = 已断食小时数。手机本地。'),
+  ('check_care', 'en', 'Time to eat something?', 'You''ve been fasting for {hours} hours.', 'NOT USED for now: no check-in in Care mode (Tengbo, 2026-12-05). {hours} = hours so far.'),
+  ('check_care', 'zh', '该吃点东西了吗？', '你已经断食 {hours} 小时了。', '暂不使用：关怀模式下不发提醒（2026-12-05）。{hours} = 已断食小时数。'),
+  ('start', 'en', 'Ready for your {plan}? 🌙', 'Finish your last bite and tap to start.', 'Daily at the usual start time (off unless switched on). {plan} = 16:8 etc, {time} = the time.'),
+  ('start', 'zh', '准备好开始 {plan} 了吗？🌙', '吃完最后一口，点一下开始吧。', '每天通常开始时间（默认关闭）。{plan} = 16:8 等，{time} = 时间。')
 on conflict (key, lang) do nothing;

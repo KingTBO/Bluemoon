@@ -130,7 +130,8 @@ class Notify extends ChangeNotifier {
       if (n.isOn('goal') && goal > now) {
         out.add(Planned(idGoal, goal, n.words('goal', zh, {'hours': hrs(c.goalH)}), quiet: quietAt(goal)));
       }
-      if (n.isOn('check')) {
+      // no check-in in Care mode for now (Tengbo, 2026-12-05: "I will not do notification at the care mode yet")
+      if (n.isOn('check') && !s.care) {
         // 4 hours past the goal (Tengbo, 2026-12-04), or at 24 hours for someone who hasn't unlocked longer fasts
         var h = c.goalH + 4;
         if (h > 24 && c.goalH < 24 && s.unlocked[24] == null) h = 24;
@@ -138,7 +139,7 @@ class Notify extends ChangeNotifier {
         if (quietAt(at)) at = morning(at); // not urgent: waits for 07:00
         if (at > now) {
           final hh = hrs((at - c.start) / H);
-          out.add(Planned(idCheck, at, s.care ? n.words('check_care', zh, {'hours': hh}) : n.words('check', zh, {'hours': hh})));
+          out.add(Planned(idCheck, at, n.words('check', zh, {'hours': hh})));
         }
       }
     }
@@ -206,15 +207,15 @@ class Notify extends ChangeNotifier {
     },
     'check': {
       'en': ['Hey, still fasting? 👋', "It's been 4 hours past your goal. Time to listen to your body."],
-      'zh': ['嘿，还在断食吗？👋', '已经超过目标 4 小时了，听听身体怎么说吧。'],
+      'zh': ['嘿，还在断食吗？👋', '已经超过目标四个小时了，别硬撑哦'],
     },
     'check_care': {
       'en': ['Time to eat something?', "You've been fasting for {hours} hours."],
       'zh': ['该吃点东西了吗？', '你已经断食 {hours} 小时了。'],
     },
     'start': {
-      'en': ['Time to start your {plan}', 'Tap to start the timer.'],
-      'zh': ['该开始 {plan} 了', '点一下开始计时。'],
+      'en': ['Ready for your {plan}? 🌙', 'Finish your last bite and tap to start.'],
+      'zh': ['准备好开始 {plan} 了吗？🌙', '吃完最后一口，点一下开始吧。'],
     },
   };
 
