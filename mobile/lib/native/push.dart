@@ -10,7 +10,7 @@ import 'package:flutter/widgets.dart';
 import '../state/store.dart';
 import 'firebase_cfg.dart';
 
-/// Cheer notifications, "Maya is cheering for you" (0.146.0, docs/push.md). Firebase Cloud Messaging carries them on Android
+/// Cheer notifications, "Maya is cheering for you ✨" (0.146.0, docs/push.md). Firebase Cloud Messaging carries them on Android
 /// and, through Apple's push service, on iPhone. This phone's token and language go to Supabase (save_push_token) only
 /// while signed in, with permission, and with Me's "Cheers from friends" on; signing out takes it back
 /// (drop_push_token). A notification that arrives while the app is open shows nothing by itself (no popup on Today):
