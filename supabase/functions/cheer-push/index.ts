@@ -1,4 +1,4 @@
-// Bluemoon: the notification for a Cheer ("Maya is cheering for you ✨", the group's name under it), 0.149.0; the words
+// Bluemoon: the notification for a Cheer ("Maya is cheering for you now! ✨", the group's name under it), 0.149.0; the words
 // come from the table notification_copy (key 'cheer', Tengbo edits them in the Table Editor) since 0.154.0.
 // The app calls this right after a cheer was saved (rpc send_cheer), with the sender's own access token and
 // { gid, to, day }. The token is checked here. The notification waits until the app's Undo has passed (5.6 s), then goes
