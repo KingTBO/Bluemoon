@@ -476,7 +476,10 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
     final bigSize = math.min(80.0, w * .165) * (mq.size.height <= 700 ? 64 / 80 : 1);
     final orbLabel = '${mode == 'eat' ? _l('Last fast: ', '上次断食：') : _l('Fast progress: ', '断食进度：')}${(tgtP * 100).round()}%';
     // the close-up of the moon or the sun keeps the time in view: the stage of the sky, how far in, and Today's own count
-    MoonInfo? mi;
+    // It opens whenever Today shows a moon or a sun, also with no fast running (Tengbo, 2026-12-04: people whose eating
+    // window is over, and people who have never fasted, "shall be allowed to drop by with the moon in bigger scale").
+    // The words are Today's own: the plan waiting, or the day off.
+    final MoonInfo mi;
     if ((mode == 'fast' || mode == 'eat') && !brk && !chd && bigText == null) {
       final inTxt = el < 1 ? _l('${(el * 60).floor()} m in', '已 ${(el * 60).floor()} 分钟') : _l('${el.floor()} h in', '已 ${el.floor()} 小时');
       mi = MoonInfo(
@@ -485,6 +488,8 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
         time: clock ?? hms(bigSec),
         spoken: clock ?? _spoken(bigSec),
       );
+    } else {
+      mi = MoonInfo(pill: skyName, cap: bigText != null || alt.isEmpty ? k : '$k · $alt', time: bigText ?? hms(bigSec), spoken: bigText ?? _spoken(bigSec));
     }
     if (_moonInfo.value != mi) {
       WidgetsBinding.instance.addPostFrameCallback((_) {

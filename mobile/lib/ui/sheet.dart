@@ -1,6 +1,9 @@
+import 'dart:async';
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/physics.dart';
 
 import '../native/haptics.dart';
@@ -181,9 +184,119 @@ Future<T?> showFloat<T>(BuildContext context, WidgetBuilder builder) => showGene
       },
     );
 
-class _SheetFrame extends StatelessWidget {
+/// The sheet itself. A finger can draw it down by its handle, its title or anything in it (Tengbo, 2026-12-04: "I can
+/// swipe up but I can't swipe down"): once what is in the sheet is at its top, a drag down moves the whole sheet with
+/// the finger, and letting go either sends it away or lets it spring back.
+///
+/// It listens to its own scroll view, so the scroll view stays the one that takes the finger: a wheel or a row of
+/// pages inside the sheet still wins its own drags, and a sheet scrolled down scrolls back to its top first.
+class _SheetFrame extends StatefulWidget {
   final Widget child;
   const _SheetFrame({super.key, required this.child});
+  @override
+  State<_SheetFrame> createState() => _SheetFrameState();
+}
+
+class _SheetFrameState extends State<_SheetFrame> {
+  final _sc = ScrollController();
+  ModalRoute<Object?>? _route;
+  bool _grab = false; // this finger has the sheet, not what is in it
+  int? _ptr;
+  VelocityTracker? _vt;
+  double _acc = 0; // Reduce Motion: how far down the finger has drawn at the top, with nothing moving under it
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _route = ModalRoute.of(context); // null while a finger is still pulling the sheet up (SheetPull): nothing to close yet
+  }
+
+  @override
+  void dispose() {
+    _sc.dispose();
+    super.dispose();
+  }
+
+  /// How far up the sheet is, 0 to 1, when it is a page that can be closed.
+  AnimationController? get _rise {
+    final r = _route;
+    return r is SheetRoute && r.isActive ? r.rise : null;
+  }
+
+  double get _h => context.size?.height ?? 0;
+
+  /// The finger moved [d] points down (up when negative) with the sheet in its hand.
+  void _move(double d) {
+    final c = _rise, h = _h;
+    if (c == null || h <= 0) return;
+    final down = ((1 - c.value) * h + d).clamp(0.0, h);
+    c.value = (1 - down / h).clamp(.001, 1.0); // setting it also stops a spring that was still running
+  }
+
+  bool _onScroll(ScrollNotification n) {
+    if (n.depth != 0 || _ptr == null) return false;
+    final c = _rise;
+    if (c == null) return false;
+    if (MediaQuery.maybeDisableAnimationsOf(context) ?? false) {
+      // Reduce Motion: nothing follows the finger; a clear swipe down closes the sheet when the finger lets go
+      if (n is OverscrollNotification && n.dragDetails != null && n.overscroll < 0) {
+        _grab = true;
+        _acc -= n.overscroll;
+      } else if (n is ScrollUpdateNotification && n.dragDetails != null && _grab) {
+        _acc -= n.scrollDelta ?? 0;
+      }
+      return false;
+    }
+    if (n is OverscrollNotification && n.dragDetails != null && n.overscroll < 0) {
+      // at its top and still drawn down: the sheet goes with the finger
+      _grab = true;
+      _move(-n.overscroll);
+    } else if (n is ScrollUpdateNotification && n.dragDetails != null && _grab && (n.scrollDelta ?? 0) > 0 && c.value < 1) {
+      // the finger comes back up: the sheet returns first, and only then does what is in it scroll
+      final h = _h, take = math.min(n.scrollDelta!, (1 - c.value) * h);
+      _move(-take);
+      if (_sc.hasClients) _sc.position.correctBy(-take);
+    }
+    return false;
+  }
+
+  void _down(PointerDownEvent e) {
+    if (_ptr != null) return;
+    _ptr = e.pointer;
+    _grab = false;
+    _acc = 0;
+    _vt = VelocityTracker.withKind(e.kind)..addPosition(e.timeStamp, e.position);
+  }
+
+  void _up(PointerEvent e, {bool cancelled = false}) {
+    if (e.pointer != _ptr) return;
+    final vy = cancelled ? 0.0 : (_vt?.getVelocity().pixelsPerSecond.dy ?? 0.0);
+    _ptr = null;
+    _vt = null;
+    if (!_grab) return;
+    _grab = false;
+    final c = _rise, r = _route, h = _h;
+    if (c != null && r != null && !cancelled && _acc >= 48 && r.isCurrent && (MediaQuery.maybeDisableAnimationsOf(context) ?? false)) {
+      r.navigator?.pop();
+      return;
+    }
+    if (c == null || r == null || h <= 0 || c.value >= 1) return;
+    final down = (1 - c.value) * h;
+    const tol = Tolerance(velocity: .03);
+    // a flick counts for where it was heading (a tenth of its speed); a finger on its way back up keeps the sheet
+    if (vy > -80 && down + vy * .1 >= math.min(150.0, h * .35) && r.isCurrent) {
+      r.navigator?.pop();
+      // the page closes from where the finger left it, at the finger's speed
+      c.animateBackWith(SpringSimulation(SheetPull._spring, c.value, 0, -vy / h, tolerance: tol, snapToEnd: true));
+    } else {
+      c.animateWith(SpringSimulation(SheetPull._spring, c.value, 1, -vy / h, tolerance: tol, snapToEnd: true));
+    }
+    // what is in the sheet does not glide on by itself after the finger had the sheet
+    scheduleMicrotask(() {
+      if (mounted && _sc.hasClients) _sc.jumpTo(_sc.offset);
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = Palette.of(context), mq = MediaQuery.of(context);
@@ -197,28 +310,62 @@ class _SheetFrame extends StatelessWidget {
           decoration: BoxDecoration(color: p.bg, borderRadius: const BorderRadius.vertical(top: Radius.circular(34))),
           child: DefaultTextStyle(
             style: TextStyle(fontSize: 17, height: 1.3, color: p.label, letterSpacing: -.2),
-            child: SingleChildScrollView(
-              padding: EdgeInsets.fromLTRB(0, 8, 0, 24 + mq.padding.bottom),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Center(
-                    child: Container(
-                      width: 36,
-                      height: 5,
-                      margin: const EdgeInsets.only(bottom: 12),
-                      decoration: BoxDecoration(color: p.label3, borderRadius: BorderRadius.circular(3)),
-                    ),
+            child: Listener(
+              onPointerDown: _down,
+              onPointerMove: (e) {
+                if (e.pointer == _ptr) _vt?.addPosition(e.timeStamp, e.position);
+              },
+              onPointerUp: _up,
+              onPointerCancel: (e) => _up(e, cancelled: true),
+              child: NotificationListener<ScrollNotification>(
+                onNotification: _onScroll,
+                child: SingleChildScrollView(
+                  controller: _sc,
+                  physics: const _SheetPhysics(),
+                  padding: EdgeInsets.fromLTRB(0, 8, 0, 24 + mq.padding.bottom),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Center(
+                        child: Container(
+                          width: 36,
+                          height: 5,
+                          margin: const EdgeInsets.only(bottom: 12),
+                          decoration: BoxDecoration(color: p.label3, borderRadius: BorderRadius.circular(3)),
+                        ),
+                      ),
+                      widget.child,
+                    ],
                   ),
-                  child,
-                ],
+                ),
               ),
             ),
           ),
         ),
       ),
     );
+  }
+}
+
+/// How a sheet's own content scrolls: as everywhere else, except that it never goes past its top (there the sheet
+/// itself moves with the finger), it always takes a finger, also when everything fits, and a sheet with nothing to
+/// scroll does not bounce at its bottom either.
+class _SheetPhysics extends ScrollPhysics {
+  const _SheetPhysics({super.parent});
+  @override
+  _SheetPhysics applyTo(ScrollPhysics? ancestor) => _SheetPhysics(parent: buildParent(ancestor));
+  @override
+  bool shouldAcceptUserOffset(ScrollMetrics position) => true;
+  @override
+  double applyBoundaryConditions(ScrollMetrics position, double value) {
+    if (value < position.pixels && position.pixels <= position.minScrollExtent) return value - position.pixels;
+    if (value < position.minScrollExtent && position.minScrollExtent < position.pixels) return value - position.minScrollExtent;
+    if (position.maxScrollExtent <= position.minScrollExtent) {
+      if (position.pixels >= position.maxScrollExtent && value > position.pixels) return value - position.pixels;
+      if (value > position.maxScrollExtent) return value - position.maxScrollExtent;
+    }
+    return super.applyBoundaryConditions(position, value);
   }
 }
 

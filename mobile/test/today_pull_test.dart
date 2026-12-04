@@ -1,6 +1,7 @@
 // Today answers a finger up and down (Tengbo, 2026-12-03: "people swipe up, down, left and right ... instead of tap on
 // the moon, users pull to increase the full size of the moon"). Down pulls the moon out of its place, up pulls the
 // "What is happening now" sheet from the bottom, and both follow the finger.
+import 'package:fasting_app/core/core.dart';
 import 'package:fasting_app/screens/days.dart';
 import 'package:fasting_app/screens/today.dart';
 import 'package:fasting_app/state/store.dart';
@@ -36,7 +37,7 @@ Map<String, dynamic> nightPlace() {
   return {'key': 'pick', 'en': 'Night town', 'zh': '夜城', 'lat': 0.0, 'lon': z.$3, 'zone': z.$1};
 }
 
-Future<Store> today(WidgetTester t, {bool care = false, bool fasting = true}) async {
+Future<Store> today(WidgetTester t, {bool care = false, bool fasting = true, Map<String, dynamic> extra = const {}}) async {
   MoonCloseUp.reset();
   Orb.flat = false;
   await t.runAsync(OrbAssets.load);
@@ -47,7 +48,8 @@ Future<Store> today(WidgetTester t, {bool care = false, bool fasting = true}) as
     extra: {
       'place': nightPlace(),
       'cur': fasting ? {'start': now - 5 * 3600000, 'goalH': 16, 'plan': '16'} : null,
-      if (care) 'care': true,
+      if (care) 'profile': {'fastedBefore': true, 'safety': true},
+      ...extra,
     },
   );
   await t.tap(k('tab0'));
@@ -157,16 +159,81 @@ void main() {
     expect(sheetTitle, findsNothing);
   });
 
-  testWidgets('nothing to open: no fast, or Care mode, and a swipe up or a pull down does nothing', (t) async {
+  // Tengbo, 2026-12-04: people whose eating window is over, and people who have never fasted, "shall be allowed to drop
+  // by with the moon in bigger scale". The moon opens whenever Today shows one, with Today's own words beside it.
+  String words(String key) => (find.byKey(ValueKey(key)).evaluate().single.widget is Text
+          ? find.byKey(ValueKey(key))
+          : find.descendant(of: find.byKey(ValueKey(key)), matching: find.byType(Text)))
+      .evaluate()
+      .map((e) => (e.widget as Text).data)
+      .join();
+
+  Future<void> pullDown(WidgetTester t) async {
+    final g = await t.startGesture(const Offset(60, 330));
+    var ms = 0;
+    await g.moveBy(const Offset(0, 30), timeStamp: Duration(milliseconds: ms += 16));
+    await t.pump();
+    for (var i = 0; i < 17; i++) {
+      await g.moveBy(const Offset(0, 10), timeStamp: Duration(milliseconds: ms += 16));
+      await t.pump(const Duration(milliseconds: 16));
+    }
+    await g.up(timeStamp: Duration(milliseconds: ms + 16));
+    await step(t, 1200);
+  }
+
+  Future<void> close(WidgetTester t) async {
+    await t.tap(k('moonClose'));
+    await step(t, 900);
+    expect(k('moonCloseUp'), findsNothing);
+  }
+
+  testWidgets('with no fast running the moon still comes out large, pulled or tapped, with the plan that is waiting', (t) async {
     await today(t, fasting: false);
-    for (final dy in [-160.0, 160.0]) {
-      final g = await t.startGesture(const Offset(200, 480));
-      await g.moveBy(Offset(0, dy.sign * 30));
-      await g.moveBy(Offset(0, dy));
+    expect(t.widget<Orb>(k('orb')).p, 0, reason: 'the eating window is over: the moon waits unlit');
+    await pullDown(t);
+    expect(disc().r, closeTo(393, .5), reason: 'all the way to the close-up');
+    expect(words('moonPill'), 'Night');
+    expect(words('moonCap'), 'Ready · 18-hour plan');
+    expect(words('moonTime'), '18:00:00');
+    await close(t);
+    await t.tap(k('orb'));
+    await step(t, 1200);
+    expect(disc().r, closeTo(393, .5));
+    await close(t);
+    expect(find.byType(TodayScreen), findsOneWidget);
+  });
+
+  testWidgets('before a first fast, and on a cheat day, the moon comes out too', (t) async {
+    await today(t, fasting: false, extra: {'fasts': <Object>[]});
+    await pullDown(t);
+    expect(disc().r, closeTo(393, .5));
+    expect(words('moonCap'), 'First fast · 18-hour plan');
+    expect(words('moonTime'), '18:00:00');
+    await close(t);
+
+    await today(t, fasting: false, extra: {
+      'flex': {'bank': 2, 'used': [dayKey(DateTime.now().millisecondsSinceEpoch)]},
+    });
+    await pullDown(t);
+    expect(disc().r, closeTo(393, .5));
+    expect(words('moonCap'), 'Cheat day');
+    expect(words('moonTime'), 'Day off');
+    await close(t);
+  });
+
+  testWidgets('a swipe up has nothing to open with no fast behind you, or in Care mode', (t) async {
+    await today(t, fasting: false, extra: {'fasts': <Object>[]});
+    for (final care in [false, true]) {
+      if (care) await today(t, care: true);
+      final g = await t.startGesture(const Offset(200, 560));
+      await g.moveBy(const Offset(0, -30));
+      await t.pump();
+      await g.moveBy(const Offset(0, -160));
       await t.pump(const Duration(milliseconds: 16));
       await g.up();
       await step(t, 600);
       expect(sheetTitle, findsNothing);
+      expect(find.text('Your last fast'), findsNothing);
       expect(k('moonCloseUp'), findsNothing);
     }
     expect(find.byType(TodayScreen), findsOneWidget);
