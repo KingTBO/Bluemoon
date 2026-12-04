@@ -20,6 +20,7 @@ import '../ui/sheet.dart';
 import '../ui/theme.dart';
 import '../ui/wheel.dart';
 import 'days.dart' show numTxt;
+import 'friends_sheets.dart' show frSignInSheet;
 import 'import_sheets.dart';
 import 'today.dart';
 
@@ -133,6 +134,40 @@ class SetupState extends State<SetupScreen> with TickerProviderStateMixin {
   bool leaving = false;
   double fade = 1;
 
+  // ---------- Sign in from the welcome (0.145.0, Tengbo, 2026-12-04, picked "A · Line under the button") ----------
+  // Someone who already has an account signs in; the backup comes back and already says setup is done, so setup fades
+  // away onto Today. An account with no backup yet: setup carries on, signed in.
+  bool _restoring = false, _waiting = false;
+  int _syncAt = 0;
+
+  void signIn() {
+    Haptics.play('light');
+    _waiting = true;
+    _syncAt = s.cloud.at;
+    frSignInSheet(context, s, back: true);
+  }
+
+  void _cloudChanged() {
+    if (!mounted || _restoring || leaving) return;
+    if (s.onboarded) {
+      _waiting = false;
+      _restoring = true;
+      setState(() {});
+      s.cloud.say.value = ('Welcome back.', '欢迎回来。');
+      Future.delayed(Duration(milliseconds: reduce ? 0 : 450), () {
+        if (mounted) widget.onGone();
+      });
+      return;
+    }
+    final c = s.cloud;
+    if (!_waiting || !c.signedIn || c.busy || (c.at == _syncAt && c.err.isEmpty)) return;
+    _waiting = false;
+    c.say.value = c.err.isEmpty
+        ? ('Nothing saved on this account yet. Let’s set up.', '这个账号还没有备份，我们来设置吧。')
+        : ('Signed in. Your backup didn’t load yet; it will try again.', '已登录。备份暂时没能载入，稍后会再试。');
+    setState(() {});
+  }
+
   bool get reduce => MediaQuery.maybeDisableAnimationsOf(context) ?? false;
   List<String> get flow => ob.flow();
   String get key => flow[step];
@@ -158,10 +193,14 @@ class SetupState extends State<SetupScreen> with TickerProviderStateMixin {
     });
     _ticker.start();
     _moveMoon(now: true);
+    s.addListener(_cloudChanged);
+    s.cloud.addListener(_cloudChanged);
   }
 
   @override
   void dispose() {
+    s.removeListener(_cloudChanged);
+    s.cloud.removeListener(_cloudChanged);
     _ticker.dispose();
     nav.dispose();
     mv.dispose();
@@ -482,6 +521,7 @@ class SetupState extends State<SetupScreen> with TickerProviderStateMixin {
       body = {'age': ob.ageNow, 'kg': (ob.kg * 10).round() / 10, 'unit': ob.unit, 'at': DateTime.now().millisecondsSinceEpoch, if (g != null) 'goal': (ob.goal! * 10).round() / 10};
     }
     final from = _now();
+    leaving = true; // before the store says setup is done, so the welcome's sign-in path doesn't take it for a backup
     s.finishSetup(why: ob.why, fastedBefore: ob.before, safe: ob.safe, plan: ob.plan, customH: ch, start: ob.start, body: body, bday: ob.bday == null || ob.skip ? null : _ymd(ob.bday!)); // a skipped starting point keeps nothing
     setState(() => leaving = true);
     // the sun flies into the disc on Today, then this layer fades and Today's own disc takes over
@@ -545,7 +585,10 @@ class SetupState extends State<SetupScreen> with TickerProviderStateMixin {
             ]),
           ),
         );
-    return PopScope(
+    return AnimatedOpacity(
+      opacity: _restoring ? 0 : 1,
+      duration: Duration(milliseconds: reduce ? 0 : 400),
+      child: IgnorePointer(ignoring: _restoring, child: PopScope(
       canPop: step == 0,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) back();
@@ -584,7 +627,7 @@ class SetupState extends State<SetupScreen> with TickerProviderStateMixin {
           ]);
         },
       ),
-    );
+    )));
   }
 
   Widget _moonLayer() => AnimatedBuilder(

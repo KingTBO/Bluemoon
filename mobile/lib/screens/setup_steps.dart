@@ -129,7 +129,11 @@ extension _Steps on SetupState {
           const Spacer(flex: 4),
           _InvitePill(store: s),
         ];
-        cta = [_Btn(l('Get started', '开始'), ink: ink, onTap: next)];
+        cta = [
+          _Btn(l('Get started', '开始'), ink: ink, onTap: next),
+          // for people who already have an account: sign in and their backup brings them straight to Today
+          if (!s.cloud.signedIn) _SignInLine(ink: ink, zh: zh, onTap: signIn),
+        ];
       case 'why':
         // Ramadan comes last, so the first answers read as an everyday fasting app (Tengbo, 2026-11-29)
         const w = [('lose', _miScale, 'green', 'Lose weight', '减重'), ('snack', _miFork, 'orange', 'Stop eating late at night', '戒掉夜宵'), ('balance', _miHeart, 'pink', 'Feel better day to day', '每天感觉更好'), ('ramadan', _miMoon, 'navy', 'Ramadan', '斋月')];
@@ -1050,6 +1054,38 @@ class _Swap extends StatelessWidget {
 }
 
 /// The big buttons at the foot: the main one, or a quiet text one under it.
+/// "Already have an account? Sign in" under Get started on the welcome (0.145.0).
+class _SignInLine extends StatelessWidget {
+  final _Ink ink;
+  final bool zh;
+  final VoidCallback onTap;
+  const _SignInLine({required this.ink, required this.zh, required this.onTap});
+  @override
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        label: zh ? '已有账号？登录' : 'Already have an account? Sign in',
+        excludeSemantics: true,
+        child: Pressable(
+          key: const ValueKey('obSignIn'),
+          scale: 1,
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 44),
+            child: Center(
+              child: Text.rich(
+                TextSpan(children: [
+                  TextSpan(text: zh ? '已有账号？' : 'Already have an account? '),
+                  TextSpan(text: zh ? '登录' : 'Sign in', style: TextStyle(fontWeight: FontWeight.w600, color: ink.label)),
+                ]),
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 15, height: 1.3, color: ink.label2),
+              ),
+            ),
+          ),
+        ),
+      );
+}
+
 class _Btn extends StatelessWidget {
   final String label;
   final VoidCallback? onTap;
