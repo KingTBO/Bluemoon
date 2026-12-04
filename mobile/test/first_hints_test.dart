@@ -37,9 +37,13 @@ void main() {
     }
     // the glow sits just outside the button, inside the screen
     final b = t.getRect(k('act')), g = t.getRect(k('hintGlow'));
-    expect(g.left, b.left - 5);
-    expect(g.right, b.right + 5);
+    expect(g.left, b.left - 8, reason: 'a clear gap: 6 pt of sky, then the 2 pt line');
+    expect(g.right, b.right + 8);
     expect(g.left, greaterThan(0));
+    // the line is the sky's text colour, not the button's yellow (yellow on yellow could not be seen)
+    final ring = t.widget<DecoratedBox>(find.descendant(of: k('hintGlow'), matching: find.byType(DecoratedBox)).first);
+    expect((ring.decoration as BoxDecoration).border!.top.color, isNot(const Color(0xFFFFD60A)));
+    expect((ring.decoration as BoxDecoration).border!.top.width, 2);
 
     await t.tap(k('act'));
     await step(t, 600);

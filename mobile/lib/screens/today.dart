@@ -640,7 +640,7 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
                         ),
                         const SizedBox(height: 4),
                       ],
-                      HintGlow(on: hint == 'start', calm: calmGlow, child: _actButton(c, act, ending, brk || chd)),
+                      HintGlow(on: hint == 'start', calm: calmGlow, ink: c.ink, child: _actButton(c, act, ending, brk || chd)),
                     ],
                   ),
                 ),
@@ -784,14 +784,16 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
                   child: Container(
                     constraints: const BoxConstraints(minHeight: 44),
                     padding: const EdgeInsets.fromLTRB(11, 0, 12, 0),
-                    child: Row(
+                    child: LayoutBuilder(
+                      builder: (context, box) => Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         SkyGlyph(moon: moonNow, rim: c.rim, glow: true),
                         const SizedBox(width: 8),
-                        // the stage name never takes the room the times need (a second Flexible would split the space in half)
+                        // the stage name never takes the room the times need (a second Flexible would split the space in half),
+                        // and on a narrow phone it gives way too: 71 pt is the glyph, the dot, the info icon and the gaps
                         ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 120),
+                          constraints: BoxConstraints(maxWidth: math.max(0, math.min(120, box.maxWidth - 71))),
                           child: Text(
                             skyName,
                             maxLines: 1,
@@ -817,6 +819,7 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
                         const SizedBox(width: 6),
                         LineIcon(LineIcon.info, size: 16, stroke: 1.8, color: c.ink2),
                       ],
+                    ),
                     ),
                   ),
                 ),

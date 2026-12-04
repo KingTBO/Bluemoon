@@ -14,12 +14,15 @@ import 'today_parts.dart';
 // (screens/today.dart, Store.hintNext); these are only the looks. Motion plays a few times and rests; with Reduce
 // Motion nothing moves, and Care mode gets the still ring.
 
-/// The gold light around Start fast: a ring a little outside the button and a soft glow that breathes three times,
-/// then stays lit. [calm] (Care mode, Reduce Motion) is the ring alone, thinner and still.
+/// The ring around Start fast (Tengbo picked "C · Sky ink", 2026-12-04): a crisp 2 pt line in the sky's own text colour
+/// ([ink]: near-black by day, white at night), a clear gap outside the yellow button, and a soft light outside the line
+/// that breathes three times, then stays lit. The yellow ring it replaced was 1.1 : 1 against the button and the day
+/// sky; the ink is over 11 : 1 against both. [calm] (Care mode, Reduce Motion) is the line alone, still.
 class HintGlow extends StatefulWidget {
   final Widget child;
   final bool on, calm;
-  const HintGlow({super.key, required this.child, required this.on, this.calm = false});
+  final Color ink;
+  const HintGlow({super.key, required this.child, required this.on, required this.ink, this.calm = false});
   @override
   State<HintGlow> createState() => _HintGlowState();
 }
@@ -72,16 +75,18 @@ class _HintGlowState extends State<HintGlow> with SingleTickerProviderStateMixin
             if (widget.on)
               Positioned(
                 key: const ValueKey('hintGlow'),
-                left: 11,
-                right: 11,
-                top: -5,
-                bottom: -5,
+                // 8 pt outside the button (which sits 16 pt in from the edge): a 6 pt gap of sky, then the line
+                left: 8,
+                right: 8,
+                top: -8,
+                bottom: -8,
                 child: IgnorePointer(
                   child: DecoratedBox(
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(999),
-                      border: Border.all(color: widget.calm ? const Color(0xE6FFCC00) : const Color(0xFFFFD60A), width: widget.calm ? 2 : 2.5),
-                      boxShadow: widget.calm ? null : [BoxShadow(color: Color.fromRGBO(255, 200, 0, .55 * o), blurRadius: 22, spreadRadius: 7)],
+                      border: Border.all(color: widget.ink, width: 2),
+                      // white light at night; by day a faint shadow of the same ink, since a light glow vanishes on a pale sky
+                      boxShadow: widget.calm ? null : [BoxShadow(color: widget.ink.withValues(alpha: (widget.ink.computeLuminance() > .5 ? .5 : .18) * o), blurRadius: 14)],
                     ),
                   ),
                 ),
