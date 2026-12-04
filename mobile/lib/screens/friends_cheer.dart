@@ -2,8 +2,8 @@
 // /mnt/project-files/fasting-app/cheer/cheer-fun-ideas.png):
 //   A  hold Cheer (or tap it) and a shooting star flies from your star to theirs; cheers you got since you last looked fly
 //      from each friend's star to yours when the group opens
-//   C  every cheer today leaves a tiny star by the person it went to, and a gold line joins two friends where one cheered
-//      the other; the sky starts plain again each day
+//   C  every cheer today leaves a tiny star by the person it went to; the sky starts plain again each day (the gold line
+//      between two friends shows only while the star flies, since 0.145.0)
 //   D  someone who cheered you today has a Cheer back button
 // Who cheered whom comes from group_cheers in supabase/friends.sql. Without it (an older database) the sky stays plain
 // and your row keeps its count. Nothing here is ever a number, a ranking, or about the body.
@@ -64,44 +64,8 @@ Offset bend(Offset a, Offset b) {
   return m + n * math.min(70, len * .35);
 }
 
-/// The gold line between two friends: the same arc as the flight, a little flatter.
-Path arc(Offset a, Offset b) {
-  final k = (a + b) / 2 + (bend(a, b) - (a + b) / 2) * .5;
-  return Path()
-    ..moveTo(a.dx, a.dy)
-    ..quadraticBezierTo(k.dx, k.dy, b.dx, b.dy);
-}
-
-/// C: the gold lines between friends who cheered each other today, under the stars.
-class CheerLinks extends CustomPainter {
-  final Map<String, Offset> at;
-  final List<(String, String)> links;
-  final bool dark;
-  CheerLinks(this.at, this.links, this.dark);
-  @override
-  void paint(Canvas c, Size s) {
-    final glow = Paint()
-      ..color = frGold.withValues(alpha: dark ? .35 : .28)
-      ..strokeWidth = 7
-      ..strokeCap = StrokeCap.round
-      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4);
-    final line = Paint()
-      ..color = frGold.withValues(alpha: dark ? .95 : .85)
-      ..strokeWidth = 2.4
-      ..strokeCap = StrokeCap.round;
-    for (final (a, b) in links) {
-      final p = at[a], q = at[b];
-      if (p == null || q == null) continue;
-      // the arc the shooting star flew, so a line never runs straight through a third star
-      final path = arc(p, q);
-      c.drawPath(path, glow..style = PaintingStyle.stroke);
-      c.drawPath(path, line..style = PaintingStyle.stroke);
-    }
-  }
-
-  @override
-  bool shouldRepaint(CheerLinks o) => o.links.length != links.length || o.dark != dark || o.at.length != at.length;
-}
+// (0.144.0 also left a gold line in the sky between friends who cheered each other; Tengbo, 2026-12-04: "no need to
+// keep that line there. It makes the UI messy afterwards". Since 0.145.0 the line is only the shooting star in flight.)
 
 /// The places round a star where its tiny stars sit: above it and to the sides, away from the name below.
 const _glintAt = [(-130.0, 33.0, 4.2), (-62.0, 35.0, 3.8), (-96.0, 41.0, 3.0), (-160.0, 31.0, 3.0)];

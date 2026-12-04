@@ -154,10 +154,15 @@ class _Row extends StatelessWidget {
 }
 
 // ---------- Sign in ----------
-void frSignInSheet(BuildContext context, Store s) => showSheet(context, (c) {
+/// Apple, Google or email. From Friends it says only Friends needs an account; from the welcome screen ([back]) it says
+/// the backup comes back (0.145.0).
+void frSignInSheet(BuildContext context, Store s, {bool back = false}) => showSheet(context, (c) {
   final pal = Palette.of(c);
   return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-    SheetHead(_l(c, 'Sign in', '登录'), lede: _l(c, 'Only Friends needs an account.', '只有朋友功能需要账号。')),
+    SheetHead(
+      _l(c, 'Sign in', '登录'),
+      lede: back ? _l(c, 'Your fasts and settings come back from your backup.', '你的断食记录和设置会从备份中恢复。') : _l(c, 'Only Friends needs an account.', '只有朋友功能需要账号。'),
+    ),
     Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [

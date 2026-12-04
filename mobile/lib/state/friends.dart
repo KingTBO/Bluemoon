@@ -267,17 +267,6 @@ class Friends extends ChangeNotifier {
   /// Today's cheers in the open group (none when the database cannot say who sent them).
   List<FrRow> get cheersToday => view?.wk.ch ?? const [];
 
-  /// C: who cheered whom today, each pair once.
-  List<(String, String)> cheerLinks() {
-    final out = <(String, String)>[], have = <String>{};
-    for (final c in cheersToday) {
-      final a = c['from_user'] as String? ?? '', b = c['to_user'] as String? ?? '';
-      final k = ([a, b]..sort()).join('|');
-      if (a.isNotEmpty && b.isNotEmpty && have.add(k)) out.add((a, b));
-    }
-    return out;
-  }
-
   /// C: how many cheers each person got today (the sky shows a few tiny stars, never the number).
   Map<String, int> cheerGlints() {
     final n = <String, int>{};

@@ -982,7 +982,6 @@ class _GroupPageState extends State<_GroupPage> with TickerProviderStateMixin {
             setState(() => v.sel = v.sel == u ? null : u);
           },
           onSeat: () => frInviteSheet(context, widget.s, v.id, v.name),
-          links: v.wk.day == 6 ? f.cheerLinks() : const [],
           glints: v.wk.day == 6 ? f.cheerGlints() : const {},
           fx: f.fx,
         ),
