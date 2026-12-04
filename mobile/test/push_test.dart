@@ -1,6 +1,6 @@
 // Cheer notifications on the phone (lib/native/push.dart, docs/push.md), against a pretend Firebase and a pretend Supabase:
 // nothing happens until Firebase is set up; signed in with permission the phone's token and language reach Supabase once;
-// the language follows the app; the system is asked once, from Friends; Me's switch; signing out takes the token back
+// the language follows the app; the system is asked once, from Friends; Me's Notifications page; signing out takes the token back
 // before the session ends; a tapped notification opens Friends on that group. The real delivery is checked on phones.
 import 'dart:async';
 import 'dart:convert';
@@ -194,8 +194,9 @@ void main() {
     expect(calls.map((c) => c.$1), contains('/rest/v1/rpc/my_groups'));
   });
 
-  testWidgets('Me: "Cheers from friends" only signed in, on by default; off in the phone\'s settings says so', (t) async {
+  testWidgets('Me, Notifications: Cheers only signed in, on by default; off in the phone\'s settings says so', (t) async {
     Future<Store> me({required bool signed, String perm = 'granted'}) async {
+      await t.pumpWidget(const SizedBox()); // a fresh app, without the sheet left open
       Push.i.reset();
       SharedPreferences.setMockInitialValues({'lightly:v1': seeded(), if (signed) 'lightly:auth': jsonEncode(_auth)});
       deviceZoneName = 'Europe/Oslo';
@@ -209,22 +210,30 @@ void main() {
       await step(t, 600);
       await t.tap(k('tab3'));
       await step(t, 800);
+      await t.ensureVisible(k('me-notify'));
+      await step(t, 300);
       return s;
     }
 
+    CupertinoSwitch cheer(WidgetTester t) => t.widget<CupertinoSwitch>(find.descendant(of: k('nt-cheer'), matching: find.byType(CupertinoSwitch)));
+
     await me(signed: false);
-    expect(k('sw-push'), findsNothing, reason: 'cheers need an account');
+    await tapK(t, 'me-notify');
+    expect(k('nt-cheer'), findsNothing, reason: 'cheers need an account');
     await me(signed: true);
-    await t.ensureVisible(k('sw-push'));
-    expect(find.text('Cheers from friends'), findsOneWidget);
-    expect(t.widget<CupertinoSwitch>(k('sw-push')).value, isTrue);
-    await tapK(t, 'sw-push', 400);
+    expect(find.descendant(of: k('me-notify'), matching: find.text('On')), findsOneWidget);
+    await tapK(t, 'me-notify');
+    expect(find.text('Cheers'), findsOneWidget);
+    expect(cheer(t).value, isTrue);
+    await t.tap(find.descendant(of: k('nt-cheer'), matching: find.byType(CupertinoSwitch)));
+    await step(t, 400);
     expect(Push.i.on, isFalse);
-    expect(t.widget<CupertinoSwitch>(k('sw-push')).value, isFalse);
+    expect(cheer(t).value, isFalse);
     await me(signed: true, perm: 'denied');
-    await t.ensureVisible(k('sw-push'));
-    expect(t.widget<CupertinoSwitch>(k('sw-push')).value, isFalse);
-    expect(find.text("Off in the phone's Settings"), findsOneWidget);
+    expect(find.descendant(of: k('me-notify'), matching: find.text('Off')), findsOneWidget);
+    await tapK(t, 'me-notify');
+    expect(cheer(t).value, isFalse);
+    expect(find.text("Notifications are off for Bluemoon in the phone's Settings."), findsOneWidget);
     await t.pumpWidget(const SizedBox());
     await step(t, 1000);
   });

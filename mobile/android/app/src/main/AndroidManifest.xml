@@ -9,6 +9,10 @@
          starts; the Me tab's "Show in status bar" switch turns it off. Android 16 can promote it to a Live Update. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS"/>
+    <!-- Goal reached on the minute and the other phone-made notifications (lib/native/notify.dart): exact alarms are asked
+         for once, when the first fast starts; boot completed puts them back after a restart -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
     <!-- Me, Health Connect (lib/native/health.dart): each is asked only when its switch is turned on. Weight from a scale
          (and the weight typed into Bluemoon, saved back), sleep and resting heart rate during fasts. Read on the phone only. -->
     <uses-permission android:name="android.permission.health.READ_WEIGHT"/>
@@ -86,6 +90,15 @@
         </activity-alias>
         <!-- Moves the running fast's bar and moon or sun while the app sleeps (LiveFast.kt) -->
         <receiver android:name=".LiveTick" android:exported="false"/>
+        <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver"/>
+        <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationBootReceiver">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED"/>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+                <action android:name="android.intent.action.QUICKBOOT_POWERON"/>
+                <action android:name="com.htc.intent.action.QUICKBOOT_POWERON"/>
+            </intent-filter>
+        </receiver>
         <!-- Cheer notifications (lib/native/push.dart): the spark icon in gold, on the channel "cheers" -->
         <meta-data android:name="com.google.firebase.messaging.default_notification_icon" android:resource="@drawable/ic_cheer"/>
         <meta-data android:name="com.google.firebase.messaging.default_notification_color" android:resource="@color/cheer_gold"/>

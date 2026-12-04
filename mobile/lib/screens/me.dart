@@ -9,6 +9,7 @@ import '../core/core.dart';
 import '../core/friends.dart' show frBase;
 import '../native/haptics.dart';
 import '../native/health.dart';
+import '../native/notify.dart';
 import '../native/push.dart';
 import '../state/store.dart';
 import '../ui/icons.dart';
@@ -24,6 +25,7 @@ import 'avatar_sheets.dart';
 import 'health_sheet.dart';
 import 'import_sheets.dart';
 import 'me_sheets.dart';
+import 'notify_sheet.dart';
 import 'phone_check.dart';
 import 'today_sheets.dart';
 import '../ui/platform_look.dart';
@@ -111,7 +113,7 @@ class _MeScreenState extends State<MeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return ListenableBuilder(listenable: Listenable.merge([s, s.cloud, HealthLink.i]), builder: (context, _) => _build(context));
+    return ListenableBuilder(listenable: Listenable.merge([s, s.cloud, HealthLink.i, Notify.i]), builder: (context, _) => _build(context));
   }
 
   Widget _build(BuildContext context) {
@@ -172,25 +174,10 @@ class _MeScreenState extends State<MeScreen> {
                   // (2026-12-02, where the curved line also left the status bar); only an iPhone without an island says where
                   sub: androidLook || hasIsland(mq) ? null : l('On the Lock Screen', '显示在锁屏'),
                 ),
-                // Cheer notifications on this phone (lib/native/push.dart), once Firebase is set up and only signed in, since
-                // cheers need an account. Off in the phone's settings: the switch shows off and says where (iPhone opens them)
-                if (Push.i.ready && s.cloud.signedIn && s.friends.enabled)
-                  _sw(
-                    pal,
-                    'push',
-                    MeIcon.bell,
-                    'navy',
-                    l('Cheers from friends', '好友加油通知'),
-                    Push.i.on && Push.i.perm == 'granted',
-                    (v) {
-                      if (v && Push.i.perm == 'denied') {
-                        if (!androidLook) launchUrl(Uri.parse('app-settings:'));
-                        return;
-                      }
-                      Push.i.setOn(v);
-                    },
-                    sub: Push.i.perm == 'denied' ? l('Off in the phone\'s Settings', '已在手机设置中关闭') : null,
-                  ),
+                // Notifications (0.152.0): one row that opens a switch per kind (notify_sheet.dart); replaces the single
+                // "Cheers from friends" switch. Only on phones where notifications can be set up
+                if (Notify.i.ready || Push.i.ready)
+                  _row(pal, 'notify', MeIcon.bell, 'navy', l('Notifications', '通知'), value: notifyValue(s, zh), onTap: () => notifySheet(context, s)),
                 _sw(pal, 'd3', MeIcon.moon, 'navy', l('3D moon and sun', '3D 月亮和太阳'), s.d3 && _orbOk != false, _orbOk == false ? null : (v) => s.set(() => s.d3 = v)),
                 // Apple Health / Health Connect (lib/native/health.dart): hidden on phones without it (mainland China Android...)
                 if (HealthLink.i.status != 'none')
