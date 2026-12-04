@@ -5,6 +5,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
+import 'dart:ui' show Offset;
 
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -481,12 +482,12 @@ class Friends extends ChangeNotifier {
   Future<void> report(String gid, String uid) => cl.rpc('report_member', {'p_gid': gid, 'p_uid': uid});
 
   /// A Cheer, one per friend per day; the toast can take it back. Since 0.149.0 it also reaches the friend's phone.
-  Future<void> cheer(FrRow x) async {
+  Future<void> cheer(FrRow x, {Offset? from}) async {
     final v = view!;
     x['cheered_by_me'] = true;
     final to = x['user_id'] as String? ?? '', mine = {'from_user': uid, 'to_user': to, 'at': DateTime.fromMillisecondsSinceEpoch(clock()).toUtc().toIso8601String()};
     v.wk.ch?.add(mine);
-    fx.send(FrFly(uid, to));
+    fx.send(FrFly(uid, to, tap: from));
     _say();
     try {
       await cl.rpc('send_cheer', {'p_gid': v.id, 'p_to': x['user_id'], 'p_day': v.wk.days[6]});
