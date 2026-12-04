@@ -201,12 +201,12 @@ class Notify extends ChangeNotifier {
   /// Built-in words; Tengbo's own from notification_copy win when the app has read them. {braces} are filled in.
   static const builtIn = <String, Map<String, List<String>>>{
     'goal': {
-      'en': ['Goal reached: {hours} hours', 'End your fast whenever you like.'],
-      'zh': ['达成目标：{hours} 小时', '随时可以结束断食。'],
+      'en': ['Congratulations! You just managed to fast {hours} hours 🎉', 'Time to enjoy your meal!'],
+      'zh': ['恭喜！你刚刚完成了 {hours} 小时断食 🎉', '好好享受这一餐吧！'],
     },
     'check': {
-      'en': ['Still fasting?', 'You passed your goal 4 hours ago.'],
-      'zh': ['还在断食吗？', '你已超过目标 4 小时。'],
+      'en': ['Hey, still fasting? 👋', "It's been 4 hours past your goal. Time to listen to your body."],
+      'zh': ['嘿，还在断食吗？👋', '已经超过目标 4 小时了，听听身体怎么说吧。'],
     },
     'check_care': {
       'en': ['Time to eat something?', "You've been fasting for {hours} hours."],

@@ -1,7 +1,7 @@
 # Notifications (Cheers by push, your own fast on the phone)
 
-Since 0.149.0 a Cheer also reaches the friend's lock screen: **"Maya is cheering for you ✨"** with the group's name under it
-(中文: **"Maya 在为你加油 ✨"**). Nothing else is ever sent this way: no hours, no weight. Since 0.154.0 the phone also
+Since 0.149.0 a Cheer also reaches the friend's lock screen: **"Maya is cheering for you now! ✨"** with the group's name under it
+(中文: **"Maya 正在为你加油！✨"**; Tengbo's words since 2026-12-05, editable in `notification_copy`). Nothing else is ever sent this way: no hours, no weight. Since 0.154.0 the phone also
 makes three notifications about your own fast by itself (see "Your own fast" below), and Tengbo edits the words of every
 notification in a Supabase table (see "Changing the words"). The whole plan: https://claude.ai/artifact/Xui4Zap624745izRNPgV2M
 

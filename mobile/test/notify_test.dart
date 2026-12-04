@@ -72,11 +72,11 @@ void main() {
     final w = Notify.want(s, Notify.i, at(0, 9), false);
     expect(w.map((x) => x.id), [Notify.idGoal, Notify.idCheck]);
     expect(w[0].at, at(1, 0));
-    expect(w[0].title, 'Goal reached: 16 hours');
-    expect(w[0].body, 'End your fast whenever you like.');
+    expect(w[0].title, 'Congratulations! You just managed to fast 16 hours 🎉');
+    expect(w[0].body, 'Time to enjoy your meal!');
     expect(w[0].quiet, isTrue, reason: 'midnight is inside 22:00 to 07:00');
     expect(w[1].at, at(1, 7), reason: '04:00 is quiet, so the check-in waits for the morning');
-    expect(w[1].title, 'Still fasting?');
+    expect(w[1].title, 'Hey, still fasting? 👋');
   });
 
   test('started at 18:00: goal at 10:00 with sound, the check-in 4 hours later at 14:00', () async {
@@ -84,9 +84,9 @@ void main() {
     final w = Notify.want(s, Notify.i, at(0, 19), true);
     expect(w[0].at, at(1, 10));
     expect(w[0].quiet, isFalse);
-    expect(w[0].title, '达成目标：16 小时');
+    expect(w[0].title, '恭喜！你刚刚完成了 16 小时断食 🎉');
     expect(w[1].at, at(1, 14));
-    expect(w[1].title, '还在断食吗？');
+    expect(w[1].title, '嘿，还在断食吗？👋');
   });
 
   test('a 22 hour goal without 24 hours unlocked: the check-in comes at 24 hours, not 26', () async {
@@ -136,7 +136,7 @@ void main() {
     final w = Notify.want(s, Notify.i, at(0, 19), false);
     expect(w[0].title, 'You did it: 16 h');
     expect(w[0].body, 'Nice one.');
-    expect(w[1].title, 'Still fasting?');
+    expect(w[1].title, 'Hey, still fasting? 👋');
   });
 
   test('the first fast asks once; on Android also for exact alarms once; plan schedules Goal reached exact', () async {

@@ -82,8 +82,8 @@ async function googleToken(): Promise<string> {
 type Copy = Record<string, { title: string; body: string }>;
 export function words(lang: string, name: string, group: string, copy: Copy = {}) {
   const own = copy[lang === 'zh' ? 'zh' : 'en'];
-  // Tengbo picked "is cheering for you" with the star (2026-12-04)
-  const t = own?.title?.trim() ? own : lang === 'zh' ? { title: '{name} 在为你加油 ✨', body: '{group}' } : { title: '{name} is cheering for you ✨', body: '{group}' };
+  // Tengbo's own words (2026-12-05): "{name} is cheering for you now! ✨"
+  const t = own?.title?.trim() ? own : lang === 'zh' ? { title: '{name} 正在为你加油！✨', body: '{group}' } : { title: '{name} is cheering for you now! ✨', body: '{group}' };
   const fill = (x: string) => x.replace(/\{(name|group)\}/g, (_, k) => (k === 'name' ? name : group));
   return { title: fill(t.title), body: fill(t.body ?? '') };
 }
