@@ -6,13 +6,13 @@
 //
 // Google: no service account key exists (the organisation blocks them). This function signs a 5-minute token with
 // PUSH_SIGNING_KEY (an Edge Function secret; its public half is uploaded to the workload identity pool "push" by
-// mobile/tool/push_setup.sh), trades it at Google's STS, acts as bluemoon-push@lightly-516017 for an hour, and sends
+// mobile/tool/push_setup.sh), trades it at Google's STS, acts as bluemoon-push@bluemoon-fasting for an hour, and sends
 // through Firebase Cloud Messaging (Android and, through Apple's push key in Firebase, iPhone). docs/push.md.
 // Deploy: supabase functions deploy cheer-push --no-verify-jwt   (the token is verified below)
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
-const PROJECT = 'lightly-516017';
-const PROVIDER = '//iam.googleapis.com/projects/514880360823/locations/global/workloadIdentityPools/push/providers/supabase';
+const PROJECT = 'bluemoon-fasting';
+const PROVIDER = '//iam.googleapis.com/projects/192911569284/locations/global/workloadIdentityPools/push/providers/supabase';
 const SERVICE_ACCOUNT = `bluemoon-push@${PROJECT}.iam.gserviceaccount.com`;
 const ISSUER = 'https://bluemoonfast.com/push', AUDIENCE = 'bluemoon-push', SUBJECT = 'cheer-push', KID = 'push-1';
 const UNDO_MS = 6500; // the app's Undo toast stays 5.6 s

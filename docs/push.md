@@ -18,23 +18,23 @@ Since 0.146.0 a Cheer also reaches the friend's lock screen: **"Maya cheered you
 **No service account key.** The Google Cloud organisation blocks those keys. `cheer-push` signs a 5-minute token with its
 own key (`PUSH_SIGNING_KEY`, an Edge Function secret), Google trusts that key through the workload identity pool `push`
 (provider `supabase`, its public half uploaded, issuer `https://bluemoonfast.com/push`, only subject `cheer-push`), and
-the token is traded for a one-hour access token of the service account `bluemoon-push@lightly-516017`, which may only send
+the token is traded for a one-hour access token of the service account `bluemoon-push@bluemoon-fasting`, which may only send
 Cloud Messaging messages. Same idea as the Play upload from GitHub ([android-app.md](android-app.md)).
 
 Mainland China: Android phones there have no Google services, so no notifications there (separate China track later).
 
 ## One-time setup (Tengbo)
 
-### 1. Firebase, in the existing Google Cloud project
+### 1. Firebase
 
-1. Open https://console.firebase.google.com, **Create a Firebase project**, and at the bottom choose **Add Firebase to a
-   Google Cloud project**. Pick **lightly-516017** (the one the Play upload uses).
-2. Google Analytics: **off** (the app has no analytics). Plan: Spark (free) is enough; Cloud Messaging is free.
+1. Done 4 Dec 2026: the Firebase project **bluemoon-fasting** (project number 192911569284), plan Spark (free; Cloud
+   Messaging is free). Google Analytics stays unused (the app has no analytics).
 3. Project overview, **Add app, Android**: package name `app.bluemoon.fasting`, nickname `Bluemoon`. Download
    `google-services.json` and skip the other steps.
 4. **Add app, Apple (iOS)**: bundle ID `app.bluemoon.fasting`, nickname `Bluemoon`, App Store ID can stay empty.
    Download `GoogleService-Info.plist` and skip the other steps.
-5. Send both files in the thread. Neither is secret (they only name the project); the app reads them.
+5. Neither file is secret (they only name the project). Their values are in `mobile/lib/native/firebase_cfg.dart` and
+   `mobile/android/app/src/main/res/values/firebase.xml`; the files themselves are not needed in the repo.
 
 ### 2. Apple push key
 

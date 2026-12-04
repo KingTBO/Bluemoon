@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # One-time setup on Tengbo's Mac for Cheer notifications ("Maya cheered you on"), with NO service account key anywhere
-# (the Google Cloud organisation blocks those keys). Run it once, after Firebase was added to the Google Cloud project
-# lightly-516017 (docs/push.md, step 1):
+# (the Google Cloud organisation blocks those keys). Run it once, after the Firebase project bluemoon-fasting was made
+# (docs/push.md, step 1):
 #
 #   bash mobile/tool/push_setup.sh
 #
-# What it does, in the project lightly-516017:
+# What it does, in the project bluemoon-fasting:
 #  1. makes a new signing key pair on this Mac (RSA 2048). The private half only goes to the clipboard, for one paste into
 #     Supabase (Edge Function secret PUSH_SIGNING_KEY); it is never written anywhere else and is deleted at the end.
 #  2. a workload identity pool "push" with a provider "supabase" that trusts ONLY tokens signed by that key (the public
@@ -17,8 +17,8 @@
 # makes a NEW key pair and replaces the uploaded one (paste the new secret into Supabase again).
 set -euo pipefail
 
-P=lightly-516017
-N=514880360823
+P=bluemoon-fasting
+N=192911569284
 POOL=push
 PROV=supabase
 SA=bluemoon-push
