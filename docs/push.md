@@ -50,7 +50,7 @@ Mainland China: Android phones there have no Google services, so no notification
 
 ### 3. Google trusts Supabase (no key file): run the script once on the Mac
 
-In Terminal (the script is `mobile/tool/push_setup.sh`, also in the project files as `cheer/push/push_setup.sh`):
+In Google Cloud Shell (https://shell.cloud.google.com, signed in with the Firebase account; it has gcloud) or Terminal on a Mac with gcloud (the script is `mobile/tool/push_setup.sh`, also in the project files as `cheer/push/push_setup.sh`):
 
 ```
 bash ~/Downloads/push_setup.sh

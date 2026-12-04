@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# One-time setup on Tengbo's Mac for Cheer notifications ("Maya cheered you on"), with NO service account key anywhere
+# One-time setup for Cheer notifications, on a Mac with gcloud or in Google Cloud Shell (shell.cloud.google.com, which
+# has gcloud and is already signed in), ("Maya cheered you on"), with NO service account key anywhere
 # (the Google Cloud organisation blocks those keys). Run it once, after the Firebase project bluemoon-fasting was made
 # (docs/push.md, step 1):
 #
@@ -90,10 +91,18 @@ gcloud iam service-accounts add-iam-policy-binding "$email" --project "$P" --rol
 
 echo "6/6  The private key for Supabase..."
 # one line (base64 of the key file), so it pastes cleanly into Supabase's secret field
-base64 < "$dir/key.pem" | tr -d '\n' | pbcopy
+line="$(base64 < "$dir/key.pem" | tr -d '\n')"
 echo
-echo "Done. The private key is now on your clipboard (it is not saved anywhere on this Mac)."
+if command -v pbcopy >/dev/null 2>&1; then
+  printf '%s' "$line" | pbcopy
+  echo "Done. The private key is now on your clipboard (it is not saved anywhere on this Mac)."
+else
+  # Google Cloud Shell (in the browser) has no clipboard command: show it once, to select and copy
+  echo "Done. Copy the private key: the ONE long line between the two lines of dashes (it is saved nowhere)."
+  echo "----------------------------------------------------------------"
+  echo "$line"
+  echo "----------------------------------------------------------------"
+fi
 echo "Paste it in Supabase: Dashboard > Edge Functions > Secrets > Add new secret"
 echo "   Name:  PUSH_SIGNING_KEY"
 echo "   Value: (paste)"
-echo "Then copy something else, so the key leaves the clipboard."
