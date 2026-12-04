@@ -282,11 +282,10 @@ void main() {
       expect(word('u2', 'Cheer back'), findsOneWidget);
       expect(word('u3', 'Cheer back'), findsOneWidget);
       expect(find.bySemanticsLabel('Cheer Maya back'), findsOneWidget);
-      // C: a gold line for each pair, tiny stars by whoever got one; never a number
-      expect(s.friends.cheerLinks(), [('u2', 'u1'), ('u3', 'u1'), ('u6', 'u3')]);
+      // C: tiny stars by whoever got one; never a number, and no lines left in the sky (Tengbo: "It makes the UI messy")
       expect(s.friends.cheerGlints(), {'u1': 2, 'u3': 1});
-      expect(k('frCheerLinks'), findsOneWidget);
       expect(k('frCheerGlints'), findsOneWidget);
+      expect(k('frCheerLinks'), findsNothing);
       // A: the two cheers to you flew in, and are marked as seen so they don't fly again
       expect(s.friends.seen['g1'], DateTime.parse(fake.cheers![1]['at'] as String).millisecondsSinceEpoch);
       expect(flight(), findsOneWidget, reason: 'they fly in when the group comes into view, not while another tab shows');
@@ -296,7 +295,6 @@ void main() {
       await tapK(t, 'frTipX', 600);
       await tapK(t, 'frDay5', 900);
       expect(s.friends.view!.wk.day, 5);
-      expect(k('frCheerLinks'), findsNothing);
       expect(k('frCheerGlints'), findsNothing);
       await settle(t);
     });
@@ -317,11 +315,12 @@ void main() {
       await step(t, 200);
       expect(fake.to('send_cheer').length, 1, reason: 'letting go does not send it twice');
       expect(word('u3', 'Cheered'), findsOneWidget);
-      // the star flies from yours to theirs, and the line is drawn
+      // the star flies from yours to theirs, and leaves no line behind
       expect(flight(), findsOneWidget);
       expect(s.friends.cheersToday.where((c) => c['from_user'] == 'u1' && c['to_user'] == 'u3'), hasLength(1));
-      expect(s.friends.cheerLinks(), hasLength(3), reason: 'Arjun had cheered you: one line joins the two of you');
       await step(t, 3000);
+      expect(flight(), findsNothing);
+      expect(k('frCheerLinks'), findsNothing);
       // a quick tap
       await tapK(t, 'frCheer-u2', 300);
       expect(fake.to('send_cheer').last['p_to'], 'u2');

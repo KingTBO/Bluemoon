@@ -76,9 +76,7 @@ class FrSky extends StatefulWidget {
   /// A group's own sky: a tap on the sign's name opens the skies of the year.
   final VoidCallback? onSign;
 
-  /// Today's cheers (0.144.0): gold lines between friends where one cheered the other, a few tiny stars by each person
-  /// cheered, and the shooting stars to fly.
-  final List<(String, String)> links;
+  /// Today's cheers (0.144.0): a few tiny stars by each person cheered, and the shooting stars to fly.
   final Map<String, int> glints;
   final FrFx? fx;
   const FrSky({
@@ -103,7 +101,6 @@ class FrSky extends StatefulWidget {
     this.look,
     this.onLook,
     this.onSign,
-    this.links = const [],
     this.glints = const {},
     this.fx,
   });
@@ -226,7 +223,6 @@ class _FrSkyState extends State<FrSky> with SingleTickerProviderStateMixin {
             ),
           ),
         ),
-        if (w.links.isNotEmpty) Positioned.fill(child: IgnorePointer(child: CustomPaint(key: const ValueKey('frCheerLinks'), painter: CheerLinks(at, w.links, ink.dark)))),
         if (w.art != null && !w.card)
           Positioned.fill(
             child: Semantics(
