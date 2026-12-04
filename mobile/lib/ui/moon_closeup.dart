@@ -120,8 +120,12 @@ class MoonCloseUp extends StatefulWidget {
     lastSun = 0;
   }
 
+  /// Told whenever the close-up opens (Today marks its first-time hint for the pull down as done).
+  static VoidCallback? onOpen;
+
   static bool open(BuildContext context, OrbState orb, ValueListenable<MoonInfo?> info, {bool pulled = false}) {
     if (_up || info.value == null) return false;
+    onOpen?.call();
     final sky = context.getInheritedWidgetOfExactType<SkyScope>()?.c ?? SkyTheme.night;
     _up = true;
     _pendDy = 0;

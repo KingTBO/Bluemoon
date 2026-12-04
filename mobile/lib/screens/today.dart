@@ -2,12 +2,14 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart' show mapEquals;
 import 'package:flutter/services.dart';
 
 import '../core/core.dart';
 import '../native/haptics.dart';
 import '../state/store.dart';
 import '../ui/body_signs.dart';
+import '../ui/first_hints.dart';
 import '../ui/fmt.dart';
 import '../ui/icons.dart';
 import '../ui/l10n.dart';
@@ -78,6 +80,13 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
   // what the moon's close-up says; null when a tap on the moon opens nothing (no fast or eating window, a break, the sun)
   final _moonInfo = ValueNotifier<MoonInfo?>(null);
 
+  // First-time hints (ui/first_hints.dart): whether step 2 still waits for Start's toast to go, and where
+  // the things they point at were drawn on the last frame, in Today's own coordinates.
+  bool _upWait = false, _orbOpens = false;
+  Timer? _upTimer;
+  final _stackKey = GlobalKey(debugLabel: 'todayStack'), _planKey = GlobalKey(debugLabel: 'planChip'), _upKey = GlobalKey(debugLabel: 'upHint');
+  Map<String, Rect> _rects = const {};
+
   Store get s => widget.store;
   int get now => DateTime.now().millisecondsSinceEpoch;
 
@@ -94,6 +103,7 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
     }
 
     schedule();
+    MoonCloseUp.onOpen = () => s.hintDo('pull');
   }
 
   @override
@@ -102,6 +112,8 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
     _hold.dispose();
     _kindle.dispose();
     _moonInfo.dispose();
+    MoonCloseUp.onOpen = null;
+    _upTimer?.cancel();
     super.dispose();
   }
 
@@ -159,6 +171,12 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
   void beginFast(Plan p) {
     final t = now;
     if (s.offNow(t) != null) return;
+    s.hintDo('start');
+    _upWait = true;
+    _upTimer?.cancel();
+    _upTimer = Timer(const Duration(milliseconds: 3600), () {
+      if (mounted) setState(() => _upWait = false);
+    });
     s.start(p, t);
     Haptics.play('medium');
     _lastHour = -1;
@@ -498,6 +516,22 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
     }
     final offBar = offA != null || chd;
 
+    // first-time hints: one at a time, each until it is done, the next on the next visit (Tengbo picked A, 2026-12-04)
+    final hint = _hintNow(mode, brk || chd || offBar, showNow);
+    final reduceM = mq.disableAnimations, calmGlow = s.care || reduceM;
+    final upShow = !_upWait; // step 2 waits for "Fast started" at the top to go
+    final navBottom = math.max(mq.padding.top, 14.0) + 48;
+    final discR = _rects['disc'], planR = _rects['plan'], upR = _rects['up'];
+    final planTipW = math.min(244.0, w - 32), skyTipW = math.min(290.0, w - 32);
+    final city = placeName(s.place, zh);
+    final skyTipT = sun.polar != null ? city : '${_l('Sunrise', '日出')} ${clockH(sun.rise)} · ${_l('Sunset', '日落')} ${clockH(sun.set)}';
+    final skyTipM = city.isEmpty
+        ? _l('Your moon and sun follow this sky.', '月亮和太阳跟着这片天空走。')
+        : _l('Today in $city. Your moon and sun follow this sky.', '$city今天的天空，月亮和太阳跟着它走。');
+    if (hint == 'pull' || hint == 'plan' || hint == 'body') {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _measure());
+    }
+
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle(
         statusBarColor: const Color(0x00000000),
@@ -513,7 +547,7 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
           builder: (context, box) {
             final top = math.max(mq.padding.top, 14.0), bottom = tabBarRoom(mq) + 12;
             final trackW = w - 32, trackH = 64 * trackW / 342;
-            final fixed = top + 48 + (offBar ? 52 : 0) + 6 + 4 + 20 + bigSize + 6 + 48 + 12 + trackH + 48 + (streakOn ? (streakOpen ? 70 : 60) : 0) + 14 + 54 + bottom;
+            final fixed = top + 48 + (offBar ? 52 : 0) + 6 + 4 + 20 + bigSize + 6 + 48 + 12 + trackH + 48 + (streakOn ? (streakOpen ? 70 : 60) : 0) + 14 + (hint == 'body' ? 48 : 0) + 54 + bottom;
             final ds = ((box.maxHeight - fixed) / 236).clamp(.4, 1.0);
             final discSize = 236 * ds;
             final discTop = top + 48 + (offBar ? 52 : 0) + 6;
@@ -527,6 +561,7 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
               onVerticalDragEnd: (d) => _vEnd(d.primaryVelocity ?? 0),
               onVerticalDragCancel: () => _vEnd(0),
               child: Stack(
+              key: _stackKey,
               children: [
                 // the sky: the top colour, fading into the bottom colour from 14% down
                 Positioned.fill(
@@ -592,10 +627,77 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
                       if (streakOn) _streak(c, st, cm, dots, offA != null, sf.isEmpty),
                       const Spacer(flex: 6),
                       ConstrainedBox(constraints: const BoxConstraints(minHeight: 14)),
-                      _actButton(c, act, ending, brk || chd),
+                      // step 2: "See how your body is doing", in room of its own above the button (the disc gives way on small phones)
+                      if (hint == 'body') ...[
+                        SizedBox(
+                          key: _upKey,
+                          height: 44,
+                          child: AnimatedOpacity(
+                            opacity: upShow ? 1 : 0,
+                            duration: Duration(milliseconds: reduceM ? 0 : 450),
+                            child: PullLabel(key: const ValueKey('hintUp'), c: c, up: true, text: _l('See how your body is doing', '上拉看身体状况'), onTap: () => nowSheet(context, s)),
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                      ],
+                      HintGlow(on: hint == 'start', calm: calmGlow, child: _actButton(c, act, ending, brk || chd)),
                     ],
                   ),
                 ),
+                // step 3: pull the moon (or the sun) down
+                if (hint == 'pull') ...[
+                  if (!reduceM && discR != null)
+                    Positioned.fill(
+                      child: PullDemo(key: const ValueKey('demoDown'), up: false, night: c.dark, from: Offset(w / 2, navBottom + 8 + 44 + 2), to: Offset(w / 2, discR.top + discR.height * .42), disc: discR),
+                    ),
+                  Positioned(
+                    left: 16,
+                    right: 16,
+                    top: navBottom + 8,
+                    child: Center(
+                      child: PullLabel(
+                        key: const ValueKey('hintDown'),
+                        c: c,
+                        up: false,
+                        text: moonNow ? _l('Pull down for the moon', '下拉看月亮') : _l('Pull down for the sun', '下拉看太阳'),
+                        onTap: () => _orb?.open(),
+                      ),
+                    ),
+                  ),
+                ],
+                if (hint == 'body' && upShow && !reduceM && upR != null)
+                  Positioned.fill(child: PullDemo(key: const ValueKey('demoUp'), up: true, night: c.dark, from: Offset(w / 2, upR.top + 6), to: Offset(w / 2, upR.top - 96))),
+                // steps 4 and 5: Apple's tip under the plan, then under the sky pill
+                if (hint == 'plan')
+                  Positioned(
+                    right: 16,
+                    top: navBottom + 4,
+                    width: planTipW,
+                    child: HintTip(
+                      key: const ValueKey('hintPlan'),
+                      c: c,
+                      title: _l('Your plan', '你的计划'),
+                      message: _l('Tap here to change the hours any time.', '随时点这里调整时长。'),
+                      arrowX: planR != null ? planR.center.dx - (w - 16 - planTipW) : planTipW - 31,
+                      onTap: () => planSheet(context, s, this),
+                      onClose: () => setState(() => s.hintDo('plan')),
+                    ),
+                  ),
+                if (hint == 'sky')
+                  Positioned(
+                    left: 16,
+                    top: navBottom + 4,
+                    width: skyTipW,
+                    child: HintTip(
+                      key: const ValueKey('hintSky'),
+                      c: c,
+                      title: skyTipT,
+                      message: skyTipM,
+                      arrowX: 22,
+                      onTap: () => skySheet(context, s),
+                      onClose: () => setState(() => s.hintDo('sky')),
+                    ),
+                  ),
               ],
               ),
             );
@@ -603,6 +705,63 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
         ),
       ),
     );
+  }
+
+  /// Which first-time hint shows now, if any. Decides once, on the first look after setup, whether this person gets
+  /// them at all (someone with no fasts), and turns them off if fasts arrive before the first Start (a backup, an import).
+  String? _hintNow(String mode, bool rest, bool showNow) {
+    if (!s.onboarded) return null;
+    if (s.hintsOn == null) {
+      s.hintsOn = s.fasts.isEmpty && s.cur == null;
+      s.save(quiet: true);
+    } else if (s.hintsOn == true && !s.hintsDone.contains('start') && (s.fasts.isNotEmpty || s.cur != null)) {
+      s.hintsOn = false;
+      s.save(quiet: true);
+    }
+    if (s.hintsOn != true || rest) return null;
+    for (final id in Store.hintOrder) {
+      if (s.hintsDone.contains(id)) continue;
+      switch (id) {
+        case 'start':
+          return mode == 'idle' && s.cur == null ? id : null;
+        case 'body':
+          // right after Start, in the same visit; Care mode has no "Your body now", and with no fast it waits for one
+          if (s.care) {
+            s.hintDo(id);
+            continue;
+          }
+          if (showNow) return id;
+          continue;
+        default:
+          if (s.visitAt <= s.hintsAt) return null; // the next one waits for the next visit
+          if (id == 'pull' && !_orbOpens) {
+            // the moon's own state can't be read while Today is built: look once it is drawn
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              final o = _orb?.opens ?? false;
+              if (mounted && o != _orbOpens) setState(() => _orbOpens = o);
+            });
+            return null;
+          }
+          return id;
+      }
+    }
+    return null;
+  }
+
+  /// Where the moon, the plan and step 2's label were drawn, for the hints that point at them.
+  void _measure() {
+    if (!mounted) return;
+    final st = _stackKey.currentContext?.findRenderObject() as RenderBox?;
+    if (st == null || !st.hasSize) return;
+    Rect? r(BuildContext? cx) {
+      final b = cx?.findRenderObject() as RenderBox?;
+      if (b == null || !b.attached || !b.hasSize) return null;
+      return b.localToGlobal(Offset.zero, ancestor: st) & b.size;
+    }
+
+    final d = r(TodayScreen.orbSpot.currentContext), p = r(_planKey.currentContext), u = r(_upKey.currentContext);
+    final m = <String, Rect>{'disc': ?d, 'plan': ?p, 'up': ?u};
+    if (!mapEquals(m, _rects)) setState(() => _rects = m);
   }
 
   Widget _nav(SkyTheme c, bool moonNow, String skyName, String skyTxt, String chip, bool zh) {
@@ -625,14 +784,15 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
                   child: Container(
                     constraints: const BoxConstraints(minHeight: 44),
                     padding: const EdgeInsets.fromLTRB(11, 0, 12, 0),
-                    child: Row(
+                    // on a narrow phone the name gives way too, so the glyph, dot and info icon (71 pt) always fit
+                    child: LayoutBuilder(builder: (context, box) => Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         SkyGlyph(moon: moonNow, rim: c.rim, glow: true),
                         const SizedBox(width: 8),
                         // the stage name never takes the room the times need (a second Flexible would split the space in half)
                         ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 120),
+                          constraints: BoxConstraints(maxWidth: math.max(0.0, math.min(120.0, box.maxWidth - 71))),
                           child: Text(
                             skyName,
                             maxLines: 1,
@@ -658,7 +818,7 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
                         const SizedBox(width: 6),
                         LineIcon(LineIcon.info, size: 16, stroke: 1.8, color: c.ink2),
                       ],
-                    ),
+                    )),
                   ),
                 ),
               ),
@@ -674,7 +834,9 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
                 Haptics.play('light');
                 planSheet(context, s, this);
               },
-              child: Glass(
+              child: KeyedSubtree(
+                key: _planKey,
+                child: Glass(
                 key: const ValueKey('navPlan'),
                 color: c.glass,
                 radius: BorderRadius.circular(999),
@@ -693,6 +855,7 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
                     ],
                   ),
                 ),
+              ),
               ),
             ),
           ),

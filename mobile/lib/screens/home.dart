@@ -166,7 +166,11 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, SingleTickerPr
   // last style is forgotten with a placeholder iOS ignores, and the next frame sends the screen's real style again.
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) _restyle();
+    if (state == AppLifecycleState.resumed) {
+      // a new visit: Today's next first-time hint may show now
+      widget.store.visitAt = DateTime.now().millisecondsSinceEpoch;
+      _restyle();
+    }
   }
 
   @override

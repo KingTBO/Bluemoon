@@ -66,6 +66,24 @@ class Store extends ChangeNotifier {
   Map<int, int> unlocked = {};
   int? startedAt;
   bool haptics = true;
+
+  /// First-time hints on Today (since 0.147.0; Tengbo picked them from pictures, 2026-12-04). [hintsOn] is decided once,
+  /// on Today's first look after setup: on for someone with no fasts, off for everyone else (a restored backup, an
+  /// update on a phone that already fasted). [hintsDone] are the hints done, in [hintOrder]; [hintsAt] when the last
+  /// one was done, so the next waits for the next visit ([visitAt]: when the app last opened or came back, not saved).
+  bool? hintsOn;
+  List<String> hintsDone = [];
+  int hintsAt = 0;
+  int visitAt = 0;
+  static const hintOrder = ['start', 'body', 'pull', 'plan', 'sky'];
+
+  /// Marks a hint done (shown or not: someone who finds the moon's pull on their own never needs its hint).
+  void hintDo(String id) {
+    if (hintsOn != true || hintsDone.contains(id)) return;
+    hintsDone = [...hintsDone, id];
+    hintsAt = DateTime.now().millisecondsSinceEpoch;
+    save(quiet: true);
+  }
   /// Me, "Dynamic Island" or "Live Activity" (iPhone) / "Live update" (Android): the running fast as a Live Activity or Live Update
   /// (lib/native/live.dart). On unless turned off.
   bool liveOn = true;
@@ -107,6 +125,7 @@ class Store extends ChangeNotifier {
       }
     }
     startedAt ??= DateTime.now().millisecondsSinceEpoch;
+    visitAt = DateTime.now().millisecondsSinceEpoch;
     Haptics.enabled = haptics;
     await cloud.load(_prefs!);
     friends.load(_prefs!);
@@ -133,6 +152,10 @@ class Store extends ChangeNotifier {
     unwell = (j['unwell'] as num?)?.toInt();
     unlocked = {for (final e in ((j['unlocked'] as Map?) ?? const {}).entries) int.parse('${e.key}'): (e.value as num).toInt()};
     startedAt = (j['startedAt'] as num?)?.toInt();
+    final hi = j['hints'] is Map ? (j['hints'] as Map) : null;
+    hintsOn = hi?['on'] as bool?;
+    hintsDone = [for (final h in (hi?['done'] as List? ?? const [])) '$h'];
+    hintsAt = (hi?['at'] as num?)?.toInt() ?? 0;
     final p = (j['prefs'] as Map<String, dynamic>?) ?? const {};
     haptics = p['haptics'] != false;
     liveOn = p['live'] != false;
@@ -214,6 +237,7 @@ class Store extends ChangeNotifier {
         'unwell': unwell,
         'unlocked': {for (final e in unlocked.entries) '${e.key}': e.value},
         'startedAt': startedAt,
+        'hints': hintsOn == null ? null : {'on': hintsOn, 'done': hintsDone, 'at': hintsAt},
         'prefs': {...p, 'haptics': haptics, if (!liveOn) 'live': false, if (health.values.any((v) => v)) 'health': {for (final e in health.entries) if (e.value) e.key: true}, 'showElapsed': showElapsed, if (usualStart != null) 'usualStart': usualStart, if (!d3) 'd3': false, if (backupAsked) 'backupAsked': true},
         'mod': mod,
         'del': del,

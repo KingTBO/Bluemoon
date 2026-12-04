@@ -1,0 +1,201 @@
+// First-time hints on Today (Tengbo picked "A · Apple-style tips" from pictures, 2026-12-04): someone new meets five
+// hints, one at a time, each until it is done and never again: Start fast glows; right after Start a label to pull up
+// "Your body now"; on the next visit a label to pull the moon down; then a tip under the plan; then a tip under the
+// sky pill with the day's sunrise and sunset. Care mode and Reduce Motion get the still version.
+import 'package:fasting_app/state/store.dart';
+import 'package:fasting_app/ui/first_hints.dart';
+import 'package:fasting_app/ui/today_parts.dart' show Glass;
+import 'package:flutter/cupertino.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'me_test.dart' show k, step;
+import 'today_pull_test.dart' show today;
+
+/// Someone new: set up, no fasts yet.
+Future<Store> fresh(WidgetTester t, {bool care = false, Map<String, dynamic> extra = const {}}) =>
+    today(t, fasting: false, care: care, extra: {'fasts': [], ...extra});
+
+/// A new visit: the app came back (or opened again) after the last hint was done.
+Future<void> visit(WidgetTester t, Store s) async {
+  s.visitAt = s.hintsAt + 1;
+  await step(t, 1200);
+}
+
+Future<void> closeSheets(WidgetTester t) async {
+  final nav = t.state<NavigatorState>(find.byType(Navigator).first);
+  nav.popUntil((r) => r.isFirst);
+  await step(t, 1200);
+}
+
+void main() {
+  testWidgets('someone new: Start glows, then the pull up, then one hint per visit, each until done, and never again', (t) async {
+    final s = await fresh(t);
+    expect(s.hintsOn, true, reason: 'no fasts: hints are on');
+    expect(k('hintGlow'), findsOneWidget, reason: 'step 1: Start fast glows');
+    for (final h in ['hintUp', 'hintDown', 'hintPlan', 'hintSky']) {
+      expect(k(h), findsNothing, reason: 'one hint at a time ($h)');
+    }
+    // the glow sits just outside the button, inside the screen
+    final b = t.getRect(k('act')), g = t.getRect(k('hintGlow'));
+    expect(g.left, b.left - 5);
+    expect(g.right, b.right + 5);
+    expect(g.left, greaterThan(0));
+
+    await t.tap(k('act'));
+    await step(t, 600);
+    expect(s.cur, isNotNull);
+    expect(s.hintsDone, ['start']);
+    expect(k('hintGlow'), findsNothing);
+    expect(k('hintUp'), findsOneWidget, reason: 'step 2 comes right after Start, in the same visit');
+    expect(t.widget<AnimatedOpacity>(find.ancestor(of: k('hintUp'), matching: find.byType(AnimatedOpacity)).first).opacity, 0, reason: 'it waits for "Fast started" at the top to go');
+    await step(t, 4200);
+    expect(t.widget<AnimatedOpacity>(find.ancestor(of: k('hintUp'), matching: find.byType(AnimatedOpacity)).first).opacity, 1);
+    expect(find.text('See how your body is doing'), findsOneWidget);
+    expect(k('pullDemo'), findsOneWidget, reason: 'the dot shows the way up');
+    // the label sits above the button with room of its own, centred, and does not cover the streak card
+    final up = t.getRect(find.descendant(of: k('hintUp'), matching: find.byType(Glass)));
+    expect((up.center.dx - 393 / 2).abs(), lessThan(.5));
+    expect(up.bottom, lessThanOrEqualTo(t.getRect(k('act')).top));
+
+    // a tap on the label does what the pull does
+    await t.tap(k('hintUp'));
+    await step(t, 1200);
+    expect(find.text('Your body now'), findsWidgets);
+    expect(s.hintsDone, ['start', 'body']);
+    await closeSheets(t);
+    expect(k('hintUp'), findsNothing);
+    expect(k('hintDown'), findsNothing, reason: 'step 3 waits for the next visit');
+
+    await visit(t, s);
+    expect(k('hintDown'), findsOneWidget, reason: 'step 3 on the next visit');
+    expect(find.text('Pull down for the moon'), findsOneWidget, reason: 'it is night where this Today is');
+    final dn = t.getRect(find.descendant(of: k('hintDown'), matching: find.byType(Glass)));
+    expect((dn.center.dx - 393 / 2).abs(), lessThan(.5));
+    expect(dn.top, greaterThan(t.getRect(k('navPlan')).bottom), reason: 'under the nav');
+    await t.tap(k('hintDown'));
+    await step(t, 1600);
+    expect(k('moonCloseUp'), findsOneWidget, reason: 'a tap on the label opens the moon');
+    expect(s.hintsDone, ['start', 'body', 'pull']);
+    await closeSheets(t);
+    expect(k('hintPlan'), findsNothing);
+
+    await visit(t, s);
+    expect(k('hintPlan'), findsOneWidget, reason: 'step 4: the plan');
+    final tip = t.getRect(k('hintPlan')), chip = t.getRect(k('navPlan'));
+    expect(tip.right, 393 - 16, reason: '16 pt from the edge, like the plan');
+    expect(tip.top, greaterThan(chip.bottom));
+    await t.tap(k('hintClose'));
+    await step(t, 600);
+    expect(k('hintPlan'), findsNothing, reason: 'the cross closes it for good');
+    expect(s.hintsDone.last, 'plan');
+    expect(k('hintSky'), findsNothing);
+
+    await visit(t, s);
+    expect(k('hintSky'), findsOneWidget, reason: 'step 5: the sky pill');
+    expect(t.getRect(k('hintSky')).left, 16);
+    expect(find.textContaining('Sunrise '), findsWidgets);
+    expect(find.textContaining('Today in Night town.'), findsOneWidget, reason: 'the city by name');
+    await t.tap(k('hintSky'));
+    await step(t, 1200);
+    expect(find.text('Moon and sun'), findsOneWidget, reason: 'a tap on the tip opens the sky sheet');
+    expect(s.hintsDone, Store.hintOrder);
+    await closeSheets(t);
+
+    await visit(t, s);
+    for (final h in ['hintGlow', 'hintUp', 'hintDown', 'hintPlan', 'hintSky']) {
+      expect(k(h), findsNothing, reason: 'all done: Today is as it always was ($h)');
+    }
+  });
+
+  testWidgets('someone who has fasted (a backup, an update) never sees them', (t) async {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final s = await today(t, fasting: false, extra: {
+      'fasts': [
+        {'id': 'a', 'start': now - 30 * 3600000, 'end': now - 14 * 3600000, 'goalH': 16, 'plan': '16'},
+      ],
+    });
+    expect(s.hintsOn, false);
+    expect(k('hintGlow'), findsNothing);
+    await visit(t, s);
+    expect(k('hintPlan'), findsNothing);
+  });
+
+  testWidgets('fasts arriving before the first Start (a backup restored) turn them off', (t) async {
+    final s = await fresh(t);
+    expect(k('hintGlow'), findsOneWidget);
+    final now = DateTime.now().millisecondsSinceEpoch;
+    s.applyJson({...s.toJson(), 'fasts': [
+      {'id': 'a', 'start': now - 30 * 3600000, 'end': now - 14 * 3600000, 'goalH': 16, 'plan': '16'},
+    ]});
+    await step(t, 1200);
+    expect(s.hintsOn, false);
+    expect(k('hintGlow'), findsNothing);
+  });
+
+  testWidgets('pulling the moon down on one\'s own skips its hint', (t) async {
+    final s = await fresh(t);
+    await t.tap(k('act'));
+    await step(t, 4600);
+    await t.tap(k('hintUp'));
+    await step(t, 1200);
+    await closeSheets(t);
+    // before the next visit, the person finds the moon by themselves
+    await t.tap(k('orb'));
+    await step(t, 1600);
+    expect(k('moonCloseUp'), findsOneWidget);
+    await closeSheets(t);
+    expect(s.hintsDone, ['start', 'body', 'pull']);
+    await visit(t, s);
+    expect(k('hintDown'), findsNothing);
+    expect(k('hintPlan'), findsOneWidget, reason: 'the next one instead');
+  });
+
+  testWidgets('Care mode: a still ring, and no pull up (Care has no "Your body now")', (t) async {
+    final s = await fresh(t, care: true);
+    final ring = t.widget<HintGlow>(find.ancestor(of: k('hintGlow'), matching: find.byType(HintGlow)));
+    expect(ring.calm, true);
+    await t.tap(k('act'));
+    await step(t, 4600);
+    expect(k('hintUp'), findsNothing);
+    expect(s.hintsDone, ['start', 'body']);
+    await visit(t, s);
+    expect(k('hintDown'), findsOneWidget, reason: 'the moon is there in Care mode too');
+  });
+
+  testWidgets('Reduce Motion (whole app): the label stays, no dot, no light, the glow is still', (t) async {
+    t.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(t.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    final s = await fresh(t);
+    expect(t.widget<HintGlow>(find.ancestor(of: k('hintGlow'), matching: find.byType(HintGlow))).calm, true);
+    await t.tap(k('act'));
+    await step(t, 600);
+    expect(t.widget<AnimatedOpacity>(find.ancestor(of: k('hintUp'), matching: find.byType(AnimatedOpacity)).first).opacity, 0);
+    await step(t, 3200);
+    expect(k('hintUp'), findsOneWidget);
+    expect(k('pullDemo'), findsNothing);
+    await t.tap(k('hintUp'));
+    await step(t, 1200);
+    await closeSheets(t);
+    await visit(t, s);
+    expect(k('hintDown'), findsOneWidget);
+    expect(k('pullDemo'), findsNothing);
+  });
+
+  testWidgets('中文', (t) async {
+    final s = await fresh(t, extra: {'lang': 'zh'});
+    await t.tap(k('act'));
+    await step(t, 4600);
+    expect(find.text('上拉看身体状况'), findsOneWidget);
+    s.hintsDone = ['start', 'body'];
+    await visit(t, s);
+    expect(find.text('下拉看月亮'), findsOneWidget);
+    s.hintsDone = ['start', 'body', 'pull'];
+    await visit(t, s);
+    expect(find.text('你的计划'), findsOneWidget);
+    expect(find.text('随时点这里调整时长。'), findsOneWidget);
+    s.hintsDone = ['start', 'body', 'pull', 'plan'];
+    await visit(t, s);
+    expect(find.textContaining('日出 '), findsWidgets);
+    expect(find.text('夜城今天的天空，月亮和太阳跟着它走。'), findsOneWidget);
+  });
+}
