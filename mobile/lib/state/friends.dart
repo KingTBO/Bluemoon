@@ -480,7 +480,7 @@ class Friends extends ChangeNotifier {
   Future<void> remove(String gid, String uid) => cl.rpc('remove_member', {'p_gid': gid, 'p_uid': uid});
   Future<void> report(String gid, String uid) => cl.rpc('report_member', {'p_gid': gid, 'p_uid': uid});
 
-  /// A Cheer, one per friend per day; the toast can take it back. Since 0.148.0 it also reaches the friend's phone.
+  /// A Cheer, one per friend per day; the toast can take it back. Since 0.149.0 it also reaches the friend's phone.
   Future<void> cheer(FrRow x) async {
     final v = view!;
     x['cheered_by_me'] = true;
