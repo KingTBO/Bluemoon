@@ -43,7 +43,9 @@ Mainland China: Android phones there have no Google services, so no notification
    Register, **Download** the `.p8` file (Apple lets you download it only once) and note the **Key ID**.
 2. Firebase console, gear, **Project settings, Cloud Messaging**, Apple app configuration, **APNs Authentication Key,
    Upload**: the `.p8`, its Key ID and the Team ID (top right on developer.apple.com, also the GitHub secret
-   `APPLE_TEAM_ID`).
+   `APPLE_TEAM_ID`). Firebase has TWO slots, development and production: upload the same `.p8` into **both**.
+   TestFlight and App Store builds use the production one; with only the development key every iPhone cheer fails
+   with `fcm 401 Invalid APNs credential` (found in the first test, 4 Dec).
 3. Certificates, Identifiers & Profiles, **Identifiers, `app.bluemoon.fasting`**: tick **Push Notifications** and Save.
    (The TestFlight build would normally tick it by itself; ticking it first avoids one failed build.)
 4. Keep the `.p8` in your password manager. It is not needed anywhere else.
@@ -71,6 +73,6 @@ private key on the clipboard (it is saved nowhere else).
   `already_sent`, `no_phones` (the friend has no phone with notifications on) or an error from Google.
 - `sts 400 ... invalid_grant`: the secret does not match the uploaded key (run the script again and paste again).
   `iamcredentials 403`: the `workloadIdentityUser` binding is missing. `fcm 403`: the Cloud Messaging role or API.
-  `fcm 401 THIRD_PARTY_AUTH_ERROR` / "Invalid APNs credential" for an iPhone: the APNs key in Firebase (Key ID or Team ID
-  typed wrong, a key made for Sandbox only, or a revoked key). Upload it again under Project settings, Cloud Messaging.
+  `fcm 401 THIRD_PARTY_AUTH_ERROR` / "Invalid APNs credential" for an iPhone: the APNs key in Firebase (missing from the
+  production slot, Key ID or Team ID typed wrong, a key made for Sandbox only, or a revoked key). Upload it again under Project settings, Cloud Messaging.
   A cheer that reached no phone does not count as sent, so a cheer later the same day tries again.
