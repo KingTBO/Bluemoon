@@ -24,6 +24,7 @@ import '../ui/theme.dart';
 import '../ui/toast.dart';
 import 'days.dart' show Balanced;
 import 'friends_sheets.dart';
+import 'friends_cheer.dart';
 import 'friends_sky.dart';
 import '../ui/tab_swipe.dart';
 
@@ -981,6 +982,9 @@ class _GroupPageState extends State<_GroupPage> with TickerProviderStateMixin {
             setState(() => v.sel = v.sel == u ? null : u);
           },
           onSeat: () => frInviteSheet(context, widget.s, v.id, v.name),
+          links: v.wk.day == 6 ? f.cheerLinks() : const [],
+          glints: v.wk.day == 6 ? f.cheerGlints() : const {},
+          fx: f.fx,
         ),
       ),
     );
@@ -1168,7 +1172,10 @@ class FrName extends StatelessWidget {
   final FrRow x;
   final String sub;
   final double size, subSize;
-  const FrName({super.key, required this.x, required this.sub, this.size = 16, this.subSize = 13});
+
+  /// Who cheered you today ("✦ from Maya"), in gold after the status (0.144.0).
+  final String? from;
+  const FrName({super.key, required this.x, required this.sub, this.size = 16, this.subSize = 13, this.from});
   @override
   Widget build(BuildContext context) {
     final pal = Palette.of(context), zh = Lang.of(context);
@@ -1183,7 +1190,23 @@ class FrName extends StatelessWidget {
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
       ),
-      if (sub.isNotEmpty) Text(sub, style: TextStyle(fontSize: subSize, height: 1.3, color: pal.label2, letterSpacing: -.1)),
+      if (sub.isNotEmpty)
+        Text(
+          sub,
+          style: TextStyle(fontSize: subSize, height: 1.3, color: pal.label2, letterSpacing: -.1),
+        ),
+      // on its own line, so a long list of names never breaks the status (中文 wrapped mid-word after it)
+      if (from != null)
+        Padding(
+          padding: const EdgeInsets.only(top: 2),
+          child: Text(
+            from!,
+            key: const ValueKey('frCheeredBy'),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(fontSize: subSize, height: 1.3, fontWeight: FontWeight.w600, color: pal.dark ? const Color(0xFFFFD45E) : const Color(0xFF9A6200), letterSpacing: -.1),
+          ),
+        ),
     ]);
   }
 }
@@ -1196,11 +1219,18 @@ class _PersonRow extends StatelessWidget {
   const _PersonRow({required this.s, required this.x, required this.day});
   @override
   Widget build(BuildContext context) {
-    final pal = Palette.of(context), zh = Lang.of(context), f = s.friends, uid = x['user_id'] as String? ?? '';
+    final zh = Lang.of(context), f = s.friends, uid = x['user_id'] as String? ?? '';
     var sub = frRowText(x, zh);
     final cr = (x['cheers_received'] as num?)?.toInt() ?? 0;
-    if (x['is_me'] == true && cr > 0) sub += ' · ${zh ? '$cr 次加油' : '$cr ${cr == 1 ? 'cheer' : 'cheers'}'}';
-    final done = x['cheered_by_me'] == true;
+    // your own row names who cheered you today (0.144.0); an older database only says how many
+    final who = x['is_me'] == true && day == 6 ? f.cheerersOfMe() : null;
+    String? from;
+    if (who != null && who.isNotEmpty) {
+      from = frCheeredBy(who, zh);
+    } else if (who == null && x['is_me'] == true && cr > 0) {
+      sub += ' · ${zh ? '$cr 次加油' : '$cr ${cr == 1 ? 'cheer' : 'cheers'}'}';
+    }
+    final done = x['cheered_by_me'] == true, back = !done && f.cheeredMe(uid);
     final d = frDisc(x);
     return Padding(
       padding: const EdgeInsets.only(right: 16),
@@ -1220,7 +1250,7 @@ class _PersonRow extends StatelessWidget {
                 child: Row(children: [
                   Crowned(on: frCrown(x), size: 38, child: SkyAvatar(x['avatar'] as String?, uid: uid, size: 38)),
                   const SizedBox(width: 12),
-                  Expanded(child: FrName(x: x, sub: sub)),
+                  Expanded(child: FrName(x: x, sub: sub, from: from)),
                 ]),
               ),
             ),
@@ -1231,23 +1261,13 @@ class _PersonRow extends StatelessWidget {
           Semantics(
             button: true,
             selected: done,
-            label: done ? (zh ? '已给${x['display_name']}加油' : 'Cheered ${x['display_name']}') : (zh ? '给${x['display_name']}加油' : 'Cheer ${x['display_name']}'),
+            label: done ? (zh ? '已给${x['display_name']}加油' : 'Cheered ${x['display_name']}') : frCheerSaid(x['display_name'] as String? ?? '', back, zh),
             excludeSemantics: true,
-            child: GestureDetector(
+            child: CheerButton(
               key: ValueKey('frCheer-$uid'),
-              behavior: HitTestBehavior.opaque,
-              onTap: () => frCheer(context, s, x),
-              child: Container(
-                constraints: const BoxConstraints(minHeight: 44),
-                padding: const EdgeInsets.symmetric(horizontal: 2),
-                alignment: Alignment.center,
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 250),
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                  decoration: BoxDecoration(color: done ? Color.alphaBlend(pal.tint.withValues(alpha: .38), pal.card) : pal.fill, borderRadius: BorderRadius.circular(999)),
-                  child: Text(done ? (zh ? '已加油' : 'Cheered') : (zh ? '加油' : 'Cheer'), style: TextStyle(fontSize: 13, height: 1, fontWeight: FontWeight.w600, color: done ? pal.label : pal.label2)),
-                ),
-              ),
+              label: done ? (zh ? '已加油' : 'Cheered') : frCheerWord(back, zh),
+              done: done,
+              onCheer: () => frCheer(context, s, x),
             ),
           ),
         ],
@@ -1266,6 +1286,7 @@ class _SelCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final pal = Palette.of(context), zh = Lang.of(context), uid = x['user_id'] as String? ?? '', done = x['cheered_by_me'] == true;
+    final back = !done && s.friends.cheeredMe(uid);
     return Container(
       key: const ValueKey('frSel'),
       margin: const EdgeInsets.fromLTRB(16, 0, 16, 12),
@@ -1293,17 +1314,13 @@ class _SelCard extends StatelessWidget {
             button: true,
             selected: done,
             excludeSemantics: true,
-            label: done ? (zh ? '已加油' : 'Cheered') : (zh ? '加油' : 'Cheer'),
-            child: GestureDetector(
+            label: done ? (zh ? '已加油' : 'Cheered') : frCheerSaid(x['display_name'] as String? ?? '', back, zh),
+            child: CheerButton(
               key: const ValueKey('frSelCheer'),
-              onTap: done ? null : () => frCheer(context, s, x),
-              child: Container(
-                height: 44,
-                padding: const EdgeInsets.symmetric(horizontal: 22),
-                alignment: Alignment.center,
-                decoration: BoxDecoration(color: done ? Color.alphaBlend(pal.tint.withValues(alpha: .38), pal.card) : pal.tint, borderRadius: BorderRadius.circular(999)),
-                child: Text(done ? (zh ? '已加油' : 'Cheered') : (zh ? '加油' : 'Cheer'), style: TextStyle(fontSize: 15, height: 1, fontWeight: FontWeight.w600, color: done ? pal.label : pal.onTint)),
-              ),
+              big: true,
+              label: done ? (zh ? '已加油' : 'Cheered') : frCheerWord(back, zh),
+              done: done,
+              onCheer: () => frCheer(context, s, x),
             ),
           ),
         ],

@@ -149,6 +149,7 @@ do $$ declare g uuid := (select gid from t_g); ok boolean; begin
   ok := false; begin perform * from public.group_roster(g); exception when others then ok := sqlerrm = 'not_member'; end; assert ok, 'non-member: group_roster';
   ok := false; begin perform * from public.current_invite(g); exception when others then ok := sqlerrm = 'not_member'; end; assert ok, 'non-member: current_invite';
   ok := false; begin perform public.send_cheer(g, 'a0000000-0000-0000-0000-00000000000a', current_date); exception when others then ok := sqlerrm = 'not_member'; end; assert ok, 'non-member: send_cheer';
+  ok := false; begin perform * from public.group_cheers(g, current_date, current_date); exception when others then ok := sqlerrm = 'not_member'; end; assert ok, 'non-member: group_cheers';
   ok := false; begin perform public.report_member(g, 'a0000000-0000-0000-0000-00000000000a', 'x'); exception when others then ok := sqlerrm = 'not_member'; end; assert ok, 'non-member: report_member';
   ok := false; begin perform public.create_invite(g); exception when others then ok := true; end; assert ok, 'non-member: create_invite';
   ok := false; begin perform public.remove_member(g, 'b0000000-0000-0000-0000-00000000000b'); exception when others then ok := true; end; assert ok, 'non-member: remove_member';
@@ -383,8 +384,12 @@ do $$ declare g uuid := (select gid from t_g); ok boolean; begin
   assert (select cheered_by_me from public.group_board(g, current_date, current_date) where display_name = 'Ben'), 'my cheer shows';
 end $$;
 :as_b
-do $$ declare g uuid := (select gid from t_g); begin
-  assert (select cheers_received from public.group_board(g, current_date, current_date) where is_me) = 1, 'B sees one small sun (a count, not who)';
+do $$ declare g uuid := (select gid from t_g); ok boolean; begin
+  assert (select cheers_received from public.group_board(g, current_date, current_date) where is_me) = 1, 'B sees one small sun (a count)';
+  assert (select count(*) from public.group_cheers(g, current_date, current_date)) = 1, 'group_cheers: one cheer today';
+  assert (select from_user = 'a0000000-0000-0000-0000-00000000000a' and to_user = 'b0000000-0000-0000-0000-00000000000b' from public.group_cheers(g, current_date, current_date)), 'group_cheers: from A to B (0.144.0: cheers are named in the group)';
+  assert (select count(*) from public.group_cheers(g, current_date, current_date - 1)) = 0, 'group_cheers: nothing yesterday';
+  ok := false; begin perform * from public.group_cheers(g, current_date, current_date - 7); exception when others then ok := sqlerrm = 'bad_day'; end; assert ok, 'group_cheers: a week back at most';
   assert (select cheers_received from public.group_board(g, current_date, current_date) where display_name = 'Ana') = 0, 'B cannot see how many cheers A got';
 end $$;
 :as_a

@@ -15,6 +15,7 @@ import '../ui/icons.dart';
 import '../ui/l10n.dart';
 import '../ui/sheet.dart' show Pressable;
 import '../ui/theme.dart';
+import 'friends_cheer.dart';
 
 /// The sky's own colours (the web app's --fsky, --fseat ... on .fr-sky), light and dark.
 class SkyInk {
@@ -74,6 +75,12 @@ class FrSky extends StatefulWidget {
 
   /// A group's own sky: a tap on the sign's name opens the skies of the year.
   final VoidCallback? onSign;
+
+  /// Today's cheers (0.144.0): gold lines between friends where one cheered the other, a few tiny stars by each person
+  /// cheered, and the shooting stars to fly.
+  final List<(String, String)> links;
+  final Map<String, int> glints;
+  final FrFx? fx;
   const FrSky({
     super.key,
     required this.h,
@@ -96,6 +103,9 @@ class FrSky extends StatefulWidget {
     this.look,
     this.onLook,
     this.onSign,
+    this.links = const [],
+    this.glints = const {},
+    this.fx,
   });
   @override
   State<FrSky> createState() => _FrSkyState();
@@ -146,6 +156,7 @@ class _FrSkyState extends State<FrSky> with SingleTickerProviderStateMixin {
   Widget build(BuildContext context) {
     final ink = SkyInk.of(context), w = widget, still = MediaQuery.of(context).disableAnimations;
     final lk = look == 'auto' && still ? 'lines' : look;
+    final at = {for (final s in w.stars) s.uid: Offset(s.at[0].toDouble(), s.at[1].toDouble())};
     final inner = SizedBox(
       width: 358,
       height: w.h,
@@ -215,6 +226,7 @@ class _FrSkyState extends State<FrSky> with SingleTickerProviderStateMixin {
             ),
           ),
         ),
+        if (w.links.isNotEmpty) Positioned.fill(child: IgnorePointer(child: CustomPaint(key: const ValueKey('frCheerLinks'), painter: CheerLinks(at, w.links, ink.dark)))),
         if (w.art != null && !w.card)
           Positioned.fill(
             child: Semantics(
@@ -247,6 +259,8 @@ class _FrSkyState extends State<FrSky> with SingleTickerProviderStateMixin {
             top: s.at[1] - 26,
             child: _Star(s: s, ink: ink, on: w.sel == s.uid, onTap: w.card || w.onStar == null ? null : () => w.onStar!(s.uid)),
           ),
+        if (w.glints.isNotEmpty) Positioned.fill(child: IgnorePointer(child: CustomPaint(key: const ValueKey('frCheerGlints'), painter: CheerGlints(at, w.glints)))),
+        if (w.fx != null) Positioned.fill(child: CheerFlights(key: const ValueKey('frCheerFlights'), fx: w.fx!, at: at, top: 8.0 - w.up)),
         // the sign's name: on a group's own sky it opens the year's twelve skies (the chevron says it can be tapped)
         Positioned(
           left: 8,

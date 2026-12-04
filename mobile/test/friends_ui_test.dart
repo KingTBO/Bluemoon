@@ -11,6 +11,7 @@ import 'package:fasting_app/cloud/cloud.dart';
 import 'package:fasting_app/core/core.dart';
 import 'package:fasting_app/core/friends.dart';
 import 'package:fasting_app/main.dart';
+import 'package:fasting_app/screens/friends_cheer.dart';
 import 'package:fasting_app/screens/friends_sheets.dart';
 import 'package:fasting_app/state/store.dart';
 import 'package:fasting_app/core/zodiac.dart';
@@ -46,7 +47,13 @@ class FakeFriends {
 
   /// A database from before 0.132.0: its publish_me does not take the days in a row.
   final bool old;
-  FakeFriends({this.profile = true, List<Map<String, dynamic>>? groups, this.size = 6, this.more = const {}, this.old = false}) : groups = groups ?? [];
+
+  /// Today's cheers, who to whom (0.144.0's group_cheers); null is a database without group_cheers.
+  final List<Map<String, dynamic>>? cheers;
+  FakeFriends({this.profile = true, List<Map<String, dynamic>>? groups, this.size = 6, this.more = const {}, this.old = false, this.cheers}) : groups = groups ?? [];
+
+  /// A cheer [from] one person [to] another, [min] minutes ago.
+  static Map<String, dynamic> ch(String from, String to, int min) => {'from_user': from, 'to_user': to, 'at': DateTime.now().toUtc().subtract(Duration(minutes: min)).toIso8601String()};
 
   static Map<String, dynamic> g(String id, String name, int n, [String role = 'owner']) => {'group_id': id, 'name': name, 'role': role, 'member_count': n, 'fasting': 2, 'reached': 1, 'resting': 1};
 
@@ -85,6 +92,8 @@ class FakeFriends {
         return j(groups);
       case 'group_board':
         return j(board(a['p_gid'] as String, a['p_day'] as String, a['p_today'] as String));
+      case 'group_cheers' when cheers != null:
+        return j(a['p_day'] == a['p_today'] ? cheers : []);
       case 'group_roster':
         return j([for (final x in board(a['p_gid'] as String, a['p_today'] ?? dayKey(DateTime.now().millisecondsSinceEpoch), dayKey(DateTime.now().millisecondsSinceEpoch))) {'user_id': x['user_id'], 'display_name': x['display_name'], 'avatar': x['avatar'], 'role': x['is_me'] == true ? 'owner' : 'member', 'is_me': x['is_me'], 'sharing': true}]);
       case 'current_invite':
@@ -254,6 +263,107 @@ void main() {
     Navigator.of(t.element(k('frWho'))).pop();
     await step(t, 800);
     await settle(t);
+  });
+
+  // Tengbo, 4 Dec 2026: "when users press the cheer button, nothing happens"; picked "A + C + D" from
+  // /mnt/project-files/fasting-app/cheer/cheer-fun-ideas.png.
+  group('cheers you can see', () {
+    FakeFriends cheerful() => FakeFriends(groups: [FakeFriends.g('g1', 'Morning crew', 6)], cheers: [FakeFriends.ch('u2', 'u1', 50), FakeFriends.ch('u3', 'u1', 20), FakeFriends.ch('u6', 'u3', 10)]);
+    Finder flight() => find.descendant(of: k('frCheerFlights'), matching: find.byType(CustomPaint));
+    Finder word(String uid, String w) => find.descendant(of: k('frCheer-$uid'), matching: find.text(w));
+
+    testWidgets('your row names who cheered you, they get Cheer back, and the sky has gold lines and tiny stars', (t) async {
+      final fake = cheerful();
+      final s = await openFriends(t, fake: fake);
+      expect(fake.to('group_cheers').single, {'p_gid': 'g1', 'p_today': s.friends.today(), 'p_day': s.friends.today()});
+      expect(find.text('✦ from Maya and Arjun'), findsOneWidget, reason: 'oldest first');
+      expect(find.text('Fasting · 16h'), findsOneWidget, reason: 'the names take the place of the count');
+      expect(find.textContaining('2 cheers'), findsNothing);
+      expect(word('u2', 'Cheer back'), findsOneWidget);
+      expect(word('u3', 'Cheer back'), findsOneWidget);
+      expect(find.bySemanticsLabel('Cheer Maya back'), findsOneWidget);
+      // C: a gold line for each pair, tiny stars by whoever got one; never a number
+      expect(s.friends.cheerLinks(), [('u2', 'u1'), ('u3', 'u1'), ('u6', 'u3')]);
+      expect(s.friends.cheerGlints(), {'u1': 2, 'u3': 1});
+      expect(k('frCheerLinks'), findsOneWidget);
+      expect(k('frCheerGlints'), findsOneWidget);
+      // A: the two cheers to you flew in, and are marked as seen so they don't fly again
+      expect(s.friends.seen['g1'], DateTime.parse(fake.cheers![1]['at'] as String).millisecondsSinceEpoch);
+      expect(flight(), findsOneWidget, reason: 'they fly in when the group comes into view, not while another tab shows');
+      await step(t, 3000);
+      expect(flight(), findsNothing, reason: 'the flights are over');
+      // another day: plain sky
+      await tapK(t, 'frTipX', 600);
+      await tapK(t, 'frDay5', 900);
+      expect(s.friends.view!.wk.day, 5);
+      expect(k('frCheerLinks'), findsNothing);
+      expect(k('frCheerGlints'), findsNothing);
+      await settle(t);
+    });
+
+    testWidgets('held, a gold ring runs round Cheer and the cheer goes when it closes; a tap sends it at once', (t) async {
+      final fake = cheerful();
+      final s = await openFriends(t, fake: fake);
+      await step(t, 3000);
+      await tapK(t, 'frTipX', 600);
+      await t.ensureVisible(k('frCheer-u3'));
+      await t.pump();
+      final g = await t.startGesture(t.getCenter(k('frCheer-u3')));
+      await step(t, 400);
+      expect(fake.to('send_cheer'), isEmpty, reason: 'not yet: the ring is half way');
+      await step(t, 400);
+      expect(fake.to('send_cheer').single['p_to'], 'u3');
+      await g.up();
+      await step(t, 200);
+      expect(fake.to('send_cheer').length, 1, reason: 'letting go does not send it twice');
+      expect(word('u3', 'Cheered'), findsOneWidget);
+      // the star flies from yours to theirs, and the line is drawn
+      expect(flight(), findsOneWidget);
+      expect(s.friends.cheersToday.where((c) => c['from_user'] == 'u1' && c['to_user'] == 'u3'), hasLength(1));
+      expect(s.friends.cheerLinks(), hasLength(3), reason: 'Arjun had cheered you: one line joins the two of you');
+      await step(t, 3000);
+      // a quick tap
+      await tapK(t, 'frCheer-u2', 300);
+      expect(fake.to('send_cheer').last['p_to'], 'u2');
+      expect(word('u2', 'Cheered'), findsOneWidget);
+      expect(s.friends.cheerGlints()['u2'], 1);
+      await step(t, 6000);
+      await settle(t);
+    });
+
+    testWidgets('Reduce Motion: no ring and nothing flies; a tap still cheers', (t) async {
+      t.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(t.platformDispatcher.clearAccessibilityFeaturesTestValue);
+      final fake = cheerful();
+      await openFriends(t, fake: fake);
+      await t.pump(const Duration(milliseconds: 50));
+      expect(flight(), findsNothing);
+      await tapK(t, 'frTipX', 600);
+      await t.ensureVisible(k('frCheer-u3'));
+      await t.pump();
+      final g = await t.startGesture(t.getCenter(k('frCheer-u3')));
+      await t.pump(const Duration(milliseconds: 900));
+      expect(fake.to('send_cheer'), isEmpty, reason: 'no ring to close');
+      await g.up();
+      await step(t, 300);
+      expect(fake.to('send_cheer').single['p_to'], 'u3');
+      expect(flight(), findsNothing);
+      await step(t, 6000);
+      await settle(t);
+    });
+
+    testWidgets('中文: names and 回个加油', (t) async {
+      await openFriends(t, fake: cheerful(), lang: 'zh');
+      expect(find.text('✦ Maya、Arjun 为你加油'), findsOneWidget);
+      expect(word('u2', '回个加油'), findsOneWidget);
+      await settle(t);
+    });
+
+    test('the line under your name: one, two, or more friends', () {
+      expect(frCheeredBy(['Maya'], false), '✦ from Maya');
+      expect(frCheeredBy(['Maya', 'Arjun', 'Lena', 'Sam'], false), '✦ from Maya, Arjun and 2 more');
+      expect(frCheeredBy(['Maya', 'Arjun', 'Lena', 'Sam'], true), '✦ Maya、Arjun 等 4 人为你加油');
+    });
   });
 
   // Tengbo, 2 Dec 2026: a friend past the goal who goes on looked exactly like one who ended hours ago, and whoever

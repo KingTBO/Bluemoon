@@ -24,6 +24,7 @@ import '../ui/theme.dart';
 import '../ui/toast.dart';
 import 'account.dart';
 import 'friends.dart';
+import 'friends_cheer.dart';
 import 'friends_sky.dart';
 import 'me.dart' show GoogleG, Chev;
 import 'me_sheets.dart' show ctrHead;
@@ -914,7 +915,7 @@ class _Who extends StatelessWidget {
         ),
       if (f.cheerable(today))
         Btn(
-          done ? (zh ? '已加油' : 'Cheered') : (zh ? '给${x['display_name']}加油' : 'Cheer ${x['display_name']}'),
+          done ? (zh ? '已加油' : 'Cheered') : frCheerSaid(x['display_name'] as String? ?? '', f.cheeredMe(uid), zh),
           key: const ValueKey('frWhoCheer'),
           sec: done,
           onTap: done ? null : () => frCheer(context, s, today),

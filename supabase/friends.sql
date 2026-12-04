@@ -517,6 +517,25 @@ begin
   insert into public.reports (group_id, reported_user, reporter, reason) values (p_gid, p_uid, me, left(p_reason, 200));
 end $$;
 
+-- Who cheered whom in the group on a day (0.144.0, Tengbo, 2026-12-04, "A + C + D"): the sky draws a gold line between two
+-- friends when one cheered the other, a small star by each person cheered, "from Maya" by your own star, and a Cheer back
+-- button. This makes cheers named inside the group (until 0.143 a person only saw how many they got). Members only; the
+-- day must be today or one of the six days before. Only cheers between people still in the group come back.
+create or replace function public.group_cheers(p_gid uuid, p_today date, p_day date)
+returns table(from_user uuid, to_user uuid, at timestamptz)
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  if not friends_private.is_member(p_gid) then raise exception 'not_member' using errcode = '42501'; end if;
+  if not friends_private.day_ok(p_today) or p_day is null or p_day > p_today or p_day < p_today - 6 then raise exception 'bad_day'; end if;
+  return query
+  select c.from_user, c.to_user, c.created_at
+  from public.cheers c
+  where c.group_id = p_gid and c.day = p_day
+    and exists (select 1 from public.group_members m where m.group_id = p_gid and m.user_id = c.from_user)
+    and exists (select 1 from public.group_members m where m.group_id = p_gid and m.user_id = c.to_user)
+  order by c.created_at, c.from_user, c.to_user;
+end $$;
+
 -- ---------- who may call what ----------
 -- Supabase lets anon and authenticated run every new function, so take that back and give it out one by one.
 do $$
@@ -526,7 +545,7 @@ begin
            where p.pronamespace = 'public'::regnamespace
              and p.proname in ('upsert_profile','create_group','current_invite','create_invite','invite_preview','join_group','leave_group',
                                'remove_member','rename_group','set_sharing','publish_me','my_groups','group_roster','group_board',
-                               'send_cheer','withdraw_cheer','report_member')
+                               'send_cheer','withdraw_cheer','report_member','group_cheers')
   loop
     execute format('revoke all on function %s from public, anon, authenticated', f.sig);
     execute format('grant execute on function %s to authenticated', f.sig);

@@ -4,6 +4,7 @@
 // the export file. Only Friends needs an account; nothing about it ever appears on Today, Days or Me.
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -13,6 +14,7 @@ import '../cloud/cloud.dart';
 import '../core/core.dart';
 import '../core/friends.dart';
 import '../core/zodiac.dart';
+import '../screens/friends_cheer.dart' show FrFx, FrFly;
 import 'store.dart';
 
 typedef FrRow = Map<String, dynamic>;
@@ -24,6 +26,10 @@ class FrWeek {
   List<List<FrRow>?> b;
   int day = 6;
   String err = '';
+
+  /// Today's cheers in the group, oldest first ({from_user, to_user, at}); null until read, or when the database is older
+  /// than 0.144.0 (then only the count in your own row shows). Not kept on the phone.
+  List<FrRow>? ch;
   FrWeek(this.today, [List<List<FrRow>?>? b]) : days = weekDays(today), b = b ?? List.filled(7, null);
   Map<String, dynamic> toJson() => {'today': today, 'days': days, 'b': b};
   static FrWeek? fromJson(Object? j) {
@@ -64,6 +70,12 @@ class Friends extends ChangeNotifier {
   int tip = 0; // the one-time "More groups" tip was shown
   bool tipOn = false;
 
+  /// The newest cheer to you that has flown in, per group (milliseconds), so a cheer flies to your star once.
+  Map<String, int> seen = {};
+
+  /// The shooting stars waiting for the sky.
+  final fx = FrFx();
+
   FrView? view;
   bool loading = false;
   ({Map<String, dynamic>? last, int at, bool busy}) _pub = (last: null, at: 0, busy: false);
@@ -90,13 +102,14 @@ class Friends extends ChangeNotifier {
         joinCode = j['joinCode'] as String? ?? '';
         uid = j['uid'] as String? ?? '';
         tip = (j['tip'] as num?)?.toInt() ?? 0;
+        seen = {for (final e in ((j['seen'] as Map?) ?? const {}).entries) e.key as String: (e.value as num).toInt()};
         wk = {for (final e in ((j['wk'] as Map?) ?? const {}).entries) e.key as String: ?FrWeek.fromJson(e.value)};
       }
     } catch (_) {}
   }
 
   void save() {
-    s.prefs?.setString(_k, jsonEncode({'groups': groups, 'profile': profile, 'at': at, 'err': err, 'joinCode': joinCode, 'uid': uid, 'wk': wk, 'tip': tip}));
+    s.prefs?.setString(_k, jsonEncode({'groups': groups, 'profile': profile, 'at': at, 'err': err, 'joinCode': joinCode, 'uid': uid, 'wk': wk, 'tip': tip, 'seen': seen}));
   }
 
   void _say() => notifyListeners();
@@ -109,6 +122,8 @@ class Friends extends ChangeNotifier {
     err = '';
     uid = '';
     wk = {};
+    seen = {};
+    fx.clear();
     view = null;
     save();
     _say();
@@ -198,11 +213,14 @@ class Friends extends ChangeNotifier {
     final idx = [for (var i = 0; i < 7; i++) if (all || i == 6 || (i == w.day && w.b[i] == null)) i];
     final before = jsonEncode([w.b, w.err]);
     v.busy = true;
+    final chBefore = jsonEncode(w.ch);
     try {
+      final cheers = idx.contains(6) ? _cheers(v.id, t) : null;
       final rs = await Future.wait(idx.map((i) async => (i, _rows(await cl.rpc('group_board', {'p_gid': v.id, 'p_today': t, 'p_day': w.days[i]})))));
       for (final (i, r) in rs) {
         w.b[i] = r;
       }
+      if (cheers != null) w.ch = await cheers;
       w.err = '';
     } catch (e) {
       w.err = frErrorKey(e);
@@ -216,8 +234,74 @@ class Friends extends ChangeNotifier {
       refresh();
       return;
     }
-    if (before != jsonEncode([w.b, w.err])) _say();
+    _arrivals(v);
+    if (before != jsonEncode([w.b, w.err]) || chBefore != jsonEncode(w.ch)) _say();
     ensureInvite();
+  }
+
+  /// Today's cheers in a group, or null when the database cannot say who sent them yet (older than 0.144.0).
+  Future<List<FrRow>?> _cheers(String gid, String t) async {
+    try {
+      return _rows(await cl.rpc('group_cheers', {'p_gid': gid, 'p_today': t, 'p_day': t}));
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static int _ms(FrRow c) => DateTime.tryParse(c['at'] as String? ?? '')?.millisecondsSinceEpoch ?? 0;
+
+  /// Cheers to you since you last looked fly from each friend's star to yours, oldest first.
+  void _arrivals(FrView v) {
+    final ch = v.wk.ch;
+    if (ch == null || uid.isEmpty) return;
+    final last = seen[v.id] ?? 0;
+    final fresh = [for (final c in ch) if (c['to_user'] == uid && c['from_user'] != uid && _ms(c) > last) c];
+    if (fresh.isEmpty) return;
+    for (final c in fresh) {
+      fx.send(FrFly(c['from_user'] as String?, uid));
+    }
+    seen[v.id] = fresh.map(_ms).reduce(math.max);
+    save();
+  }
+
+  /// Today's cheers in the open group (none when the database cannot say who sent them).
+  List<FrRow> get cheersToday => view?.wk.ch ?? const [];
+
+  /// C: who cheered whom today, each pair once.
+  List<(String, String)> cheerLinks() {
+    final out = <(String, String)>[], have = <String>{};
+    for (final c in cheersToday) {
+      final a = c['from_user'] as String? ?? '', b = c['to_user'] as String? ?? '';
+      final k = ([a, b]..sort()).join('|');
+      if (a.isNotEmpty && b.isNotEmpty && have.add(k)) out.add((a, b));
+    }
+    return out;
+  }
+
+  /// C: how many cheers each person got today (the sky shows a few tiny stars, never the number).
+  Map<String, int> cheerGlints() {
+    final n = <String, int>{};
+    for (final c in cheersToday) {
+      final b = c['to_user'] as String? ?? '';
+      if (b.isNotEmpty) n[b] = (n[b] ?? 0) + 1;
+    }
+    return n;
+  }
+
+  /// D: they cheered you today.
+  bool cheeredMe(String from) => cheersToday.any((c) => c['from_user'] == from && c['to_user'] == uid);
+
+  /// The names of the friends who cheered you today, oldest first; null when the database cannot say.
+  List<String>? cheerersOfMe() {
+    final v = view, ch = v?.wk.ch;
+    if (v == null || ch == null) return null;
+    final names = <String>[];
+    for (final c in ch) {
+      if (c['to_user'] != uid) continue;
+      final n = rowOf(c['from_user'] as String? ?? '', 6)?['display_name'] as String?;
+      if (n != null && !names.contains(n)) names.add(n);
+    }
+    return names;
   }
 
   /// Set when the open group turned out to be gone ("You're not in this group any more."); the screen says so once.
@@ -411,11 +495,15 @@ class Friends extends ChangeNotifier {
   Future<void> cheer(FrRow x) async {
     final v = view!;
     x['cheered_by_me'] = true;
+    final to = x['user_id'] as String? ?? '', mine = {'from_user': uid, 'to_user': to, 'at': DateTime.fromMillisecondsSinceEpoch(clock()).toUtc().toIso8601String()};
+    v.wk.ch?.add(mine);
+    fx.send(FrFly(uid, to));
     _say();
     try {
       await cl.rpc('send_cheer', {'p_gid': v.id, 'p_to': x['user_id'], 'p_day': v.wk.days[6]});
     } catch (e) {
       x['cheered_by_me'] = false;
+      v.wk.ch?.remove(mine);
       _say();
       rethrow;
     }
@@ -423,6 +511,7 @@ class Friends extends ChangeNotifier {
 
   void unCheer(FrView v, FrRow x) {
     x['cheered_by_me'] = false;
+    v.wk.ch?.removeWhere((c) => c['from_user'] == uid && c['to_user'] == x['user_id']);
     _say();
     cl.rpc('withdraw_cheer', {'p_gid': v.id, 'p_to': x['user_id'], 'p_day': v.wk.days[6]}).catchError((_) => null);
   }

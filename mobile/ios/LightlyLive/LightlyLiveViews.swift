@@ -89,17 +89,14 @@ struct LightlyLiveActivity: Widget {
         Disc(p: done ? 1 : s.progress, sun: s.sun, unlit: Live.unlitIsland, ring: done)
           .frame(width: 23, height: 23)
       } compactTrailing: {
-        // far from the goal: the goal time, nothing ticking. Near it: the countdown, in yellow. After it: time fasted.
-        // From 12 hours the flame stands before the time. The countdown carries a minus and drops its seconds while
-        // hours are left ("−3:57"; Tengbo found a bare "3:57" beside the flame unclear), which also keeps the two
-        // together in the island's small room. That needs iOS 18; older iPhones keep the plain countdown, and no
-        // flame beside it (the two would not fit).
+        // Before the goal: the goal time, nothing ticking, in yellow once the goal is near. After it: time fasted. From
+        // 12 hours the flame stands before the time. (0.144.0, Tengbo picked "A · Flame and goal time" on 2026-12-04: the
+        // short countdown of 0.141.0 came out on a phone as "−3 ho…", iOS writing the time out in words, and the island
+        // cannot tick hours and minutes without seconds. The countdown stays on the Lock Screen and in the opened island.)
         HStack(spacing: 4) {
-          if lit, ph == .far || Live.shortCountdown { FlameIcon(size: 15) }
-          if ph == .far {
+          if lit, ph == .far || ph == .near { FlameIcon(size: 15) }
+          if ph == .far || ph == .near {
             Text(Live.hm(a.goal))
-          } else if ph == .near {
-            Live.left(a)
           } else {
             Live.big(a, done: true)
               .multilineTextAlignment(.trailing)
@@ -517,30 +514,6 @@ enum Live {
       Text(a.start, style: .timer)
     } else {
       Text(timerInterval: a.start...a.goal, countsDown: true)
-    }
-  }
-
-  /// iOS 18 can count down without seconds while hours are left, which the small island's countdown needs.
-  static var shortCountdown: Bool {
-    if #available(iOS 18.0, *) { return true }
-    return false
-  }
-
-  /// The small island's countdown in the last 4 hours: "−3:57" (hours and minutes, then minutes and seconds in the
-  /// last hour), the minus saying it is time left. Older iPhones keep the plain countdown with its seconds.
-  @ViewBuilder static func left(_ a: LightlyFastAttributes) -> some View {
-    if #available(iOS 18.0, *) {
-      if a.goal > a.start {
-        HStack(spacing: 0) {
-          Text(verbatim: "\u{2212}")
-          Text(.currentDate, format: SystemFormatStyle.Timer(countingDownIn: a.start..<a.goal, showsHours: true, maxFieldCount: 2))
-        }
-        .frame(maxWidth: 58)
-      } else {
-        Live.big(a, done: false).multilineTextAlignment(.trailing).frame(maxWidth: 64)
-      }
-    } else {
-      Live.big(a, done: false).multilineTextAlignment(.trailing).frame(maxWidth: 64)
     }
   }
 
