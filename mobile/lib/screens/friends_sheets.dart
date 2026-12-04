@@ -984,15 +984,29 @@ class _ConfirmState extends State<_Confirm> {
 }
 
 /// A silent Cheer, one per friend per day; the toast can take it back.
-Future<void> frCheer(BuildContext context, Store s, FrRow x) async {
+/// [from]: where on the screen the Cheer button was, so the star sets off from your finger. The "Cheered" toast waits until the
+/// star has landed (0.152.0: it used to drop over the sky at the same moment) and leaves when it always did.
+Future<void> frCheer(BuildContext context, Store s, FrRow x, {Offset? from}) async {
   final f = s.friends, v = f.view, zh = Lang.of(context), nav = _nav(context);
   if (v == null || x['cheered_by_me'] == true || !f.cheerable(x)) return;
   Haptics.play('light');
   final name = x['display_name'] as String? ?? '';
   try {
-    await f.cheer(x);
-    if (nav.mounted) {
-      Toast.show(nav.context, zh ? '已给$name加油' : 'Cheered $name', undo: zh ? '撤销' : 'Undo', onUndo: () {
+    final late = from != null && !(MediaQuery.maybeDisableAnimationsOf(context) ?? false);
+    final t0 = DateTime.now().millisecondsSinceEpoch, to = x['user_id'] as String? ?? '', landed = Completer<void>();
+    void hit() {
+      if (f.fx.landed.value?.$1 == to && !landed.isCompleted) landed.complete();
+    }
+    if (late) f.fx.landed.addListener(hit);
+    try {
+      await f.cheer(x, from: from);
+      if (late) await Future.any([landed.future, Future<void>.delayed(const Duration(milliseconds: frToastWait))]);
+    } finally {
+      f.fx.landed.removeListener(hit);
+    }
+    final waited = late ? math.min(frToastWait, DateTime.now().millisecondsSinceEpoch - t0) : 0;
+    if (nav.mounted && x['cheered_by_me'] == true) {
+      Toast.show(nav.context, zh ? '已给$name加油' : 'Cheered $name', stay: 5600 - waited, undo: zh ? '撤销' : 'Undo', onUndo: () {
         Haptics.play('light');
         f.unCheer(v, x);
       });
@@ -1001,6 +1015,10 @@ Future<void> frCheer(BuildContext context, Store s, FrRow x) async {
     if (nav.mounted) Toast.show(nav.context, frErrorText(frErrorKey(e), zh));
   }
 }
+
+/// The longest the toast waits after a Cheer from a button: it shows as the star lands on their star (0.95 s, or about 1.3 s when
+/// the page first glides to show it), and never later than this, so Undo still ends in time.
+const frToastWait = 1800;
 
 // ---------- the group's settings ----------
 void frSettingsSheet(BuildContext context, Store s) {

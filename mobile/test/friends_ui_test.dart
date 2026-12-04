@@ -251,6 +251,8 @@ void main() {
     expect(k('frSel'), findsOneWidget);
     await tapK(t, 'frSelCheer', 600);
     expect(fake.to('send_cheer').single['p_to'], 'u2');
+    expect(find.text('Cheered Maya'), findsNothing, reason: '0.152.0: the toast waits until the star has landed, off the sky');
+    await step(t, 900);
     // 0.149.0: and the notification on Maya's phone, which the server sends only once Undo has passed
     final push = fake.to('/functions/v1/cheer-push').single;
     expect([push['gid'], push['to'], push['day']], ['g1', 'u2', fake.to('send_cheer').single['p_day']]);
@@ -272,7 +274,7 @@ void main() {
   // /mnt/project-files/fasting-app/cheer/cheer-fun-ideas.png.
   group('cheers you can see', () {
     FakeFriends cheerful() => FakeFriends(groups: [FakeFriends.g('g1', 'Morning crew', 6)], cheers: [FakeFriends.ch('u2', 'u1', 50), FakeFriends.ch('u3', 'u1', 20), FakeFriends.ch('u6', 'u3', 10)]);
-    Finder flight() => find.descendant(of: k('frCheerFlights'), matching: find.byType(CustomPaint));
+    Finder flight() => k('frCheerFlight'); // drawn above the page since 0.152.0
     Finder word(String uid, String w) => find.descendant(of: k('frCheer-$uid'), matching: find.text(w));
 
     testWidgets('your row names who cheered you, they get Cheer back, and the sky has gold lines and tiny stars', (t) async {
@@ -318,8 +320,16 @@ void main() {
       await step(t, 200);
       expect(fake.to('send_cheer').length, 1, reason: 'letting go does not send it twice');
       expect(word('u3', 'Cheered'), findsOneWidget);
-      // the star flies from yours to theirs, and leaves no line behind
+      // 0.152.0: Arjun's star was scrolled up out of sight, so the page glides just enough to show it, then the star flies from
+      // the button to theirs, and leaves no line behind
+      await step(t, 400);
+      expect(t.getCenter(k('frStar-u3')).dy, greaterThan(90));
       expect(flight(), findsOneWidget);
+      // C: when it lands, Arjun's star bounces (and settles again)
+      double bump() => t.widget<Transform>(find.ancestor(of: k('frStar-u3'), matching: find.byType(Transform)).first).transform.getMaxScaleOnAxis();
+      expect(bump(), 1);
+      await step(t, 1000);
+      expect(bump(), greaterThan(1.05));
       expect(s.friends.cheersToday.where((c) => c['from_user'] == 'u1' && c['to_user'] == 'u3'), hasLength(1));
       await step(t, 3000);
       expect(flight(), findsNothing);
@@ -328,6 +338,44 @@ void main() {
       await tapK(t, 'frCheer-u2', 300);
       expect(fake.to('send_cheer').last['p_to'], 'u2');
       expect(word('u2', 'Cheered'), findsOneWidget);
+      expect(s.friends.cheerGlints()['u2'], 1);
+      await step(t, 6000);
+      await settle(t);
+    });
+
+    // 0.152.0, testers: "the animation of sending the cheer is really easy to be missed". The day's first cheer in a group adds
+    // the tiny stars to the sky, and that used to rebuild the flights and drop the star before it flew.
+    testWidgets('the day’s first cheer flies from the button you pressed, and the toast waits until it lands', (t) async {
+      final fake = FakeFriends(groups: [FakeFriends.g('g1', 'Morning crew', 6)], cheers: []);
+      final s = await openFriends(t, fake: fake);
+      await step(t, 600);
+      await tapK(t, 'frTipX', 600);
+      expect(k('frCheerGlints'), findsNothing, reason: 'no cheers yet today');
+      await t.ensureVisible(k('frCheer-u2'));
+      await t.pump();
+      final from = t.getCenter(k('frCheer-u2'));
+      final st0 = t.state(k('frCheerFlights'));
+      await t.tap(k('frCheer-u2'));
+      await step(t, 100);
+      expect(identical(t.state(k('frCheerFlights')), st0), isTrue, reason: 'the same flights, not built anew');
+      await step(t, 500);
+      expect(fake.to('send_cheer').single['p_to'], 'u2');
+      expect(k('frCheerGlints'), findsOneWidget, reason: 'the tiny star by Maya');
+      expect(flight(), findsOneWidget, reason: 'the star is still on its way');
+      expect(find.text('Cheered Maya'), findsNothing, reason: 'the toast waits for the landing');
+      // it sets off from the button, where it is now (the page glided, and the button with it), and lands on Maya's star
+      final p = t.widget<CustomPaint>(flight()).painter as dynamic;
+      final a = p.a as Offset, btn = t.getCenter(k('frCheer-u2'));
+      expect((a.dy - btn.dy).abs(), lessThan(1));
+      expect((a.dx - btn.dx).abs(), lessThan(16), reason: 'the middle of the button as it was pressed (“Cheered” is a little wider)');
+      expect(((p.b as Offset) - t.getCenter(k('frStar-u2'))).distance, lessThan(2));
+      expect(t.getCenter(k('frCheer-u2')).dy, greaterThan(from.dy), reason: 'the glide moved the page down');
+      // Maya's star was scrolled up out of sight, so the page glided to show it first
+      expect(t.getCenter(k('frStar-u2')).dy, greaterThan(90));
+      await step(t, 1100);
+      expect(find.text('Cheered Maya'), findsOneWidget);
+      await step(t, 2000);
+      expect(flight(), findsNothing);
       expect(s.friends.cheerGlints()['u2'], 1);
       await step(t, 6000);
       await settle(t);
