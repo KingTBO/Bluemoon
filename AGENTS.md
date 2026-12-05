@@ -93,6 +93,10 @@ How much to test is set by the size of the change (RELEASING.md, step 5):
 
 7. **Team change log.** Each contributor (and their agent) adds every merged change to the Notion page [Team change log](https://app.notion.com/p/40b24bd28b8d81e39691c9baaf823107) under their own name (Tengbo or Varun), in the matching category, newest first: version plus one plain sentence, for example `v0.49.1 Updated timer sound to the stock Android click`. Never write in another person's section. If you cannot reach Notion, say so in the pull request so the owner can add it.
 
+## iPhone test builds: one build for everyone (Tengbo, 2026-12-05)
+
+Internal and external TestFlight testers always test the same build. Do not merge or push anything into the native branch (`claude/project-thread-k4bkq4`) while the last iPhone build is waiting for TestFlight App Review: no direct pushes to that branch; open a pull request into it and merge only when its **TestFlight gate** check is green (re-run the check once Apple approves). Every merge uploads a build that goes to external testers by itself (`docs/android-app.md`). The TestFlight version is pinned in `mobile/ios_testflight_version`; change it only when Tengbo asks.
+
 ## Design rules
 
 - **Apple's look on every platform.** Follow Apple's Human Interface Guidelines for visual style, motion and typography, on Android and the web as well as iOS. No Material styling. Apple celebrates with restraint (one object, real material, a ring closing), not colour washes, rays or gold gradients.
