@@ -367,7 +367,7 @@ extension _Steps on SetupState {
           Padding(
             padding: EdgeInsets.fromLTRB(16, math.max(mq.padding.top, 14), 16, 20 + mq.padding.bottom),
             child: DefaultTextStyle(
-              style: TextStyle(fontSize: 17, color: ink.label, letterSpacing: -.2),
+              style: TextStyle(fontFamily: kFont, fontSize: 17, color: ink.label, letterSpacing: -.2),
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 _top(i, k, ink, n, zh),
                 Expanded(
@@ -807,7 +807,7 @@ extension _Steps on SetupState {
       SizedBox(height: bs >= 220 ? 20 : 12),
       AnimatedDefaultTextStyle(
         duration: const Duration(milliseconds: 500),
-        style: TextStyle(fontSize: 30, fontWeight: FontWeight.w700, height: 1.15, letterSpacing: zh ? 0 : -.6, color: ink.label),
+        style: TextStyle(fontFamily: kFont, fontSize: 30, fontWeight: FontWeight.w700, height: 1.15, letterSpacing: zh ? 0 : -.6, color: ink.label),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(8, 18, 8, 0),
           child: first.length == 1
@@ -817,13 +817,13 @@ extension _Steps on SetupState {
       ),
       AnimatedDefaultTextStyle(
         duration: const Duration(milliseconds: 500),
-        style: TextStyle(fontSize: 15, height: 1.4, color: ink.label2),
+        style: TextStyle(fontFamily: kFont, fontSize: 15, height: 1.4, color: ink.label2),
         child: Padding(padding: const EdgeInsets.fromLTRB(8, 12, 8, 0), child: Text(firsts, textAlign: TextAlign.center)),
       ),
       if (rk)
         AnimatedDefaultTextStyle(
           duration: const Duration(milliseconds: 500),
-          style: TextStyle(fontSize: 13, height: 1.35, color: ink.label2),
+          style: TextStyle(fontFamily: kFont, fontSize: 13, height: 1.35, color: ink.label2),
           child: Padding(
             padding: const EdgeInsets.fromLTRB(4, 10, 4, 0),
             child: Text(zh ? '关怀模式已开启，从 ${planLabel(pl)} 开始。' : 'Care mode is on. You start at ${planLabel(pl)}.', textAlign: TextAlign.center),

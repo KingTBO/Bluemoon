@@ -471,7 +471,7 @@ class FuelPainter extends CustomPainter {
     );
     if (flame) paintFlame(canvas, Offset(nx, ky), 13);
     TextPainter tp(String s, Color c, FontWeight fw, double fs) => TextPainter(
-          text: TextSpan(text: s, style: TextStyle(fontSize: fs * ts, height: 1.2, fontWeight: fw, color: c, fontFeatures: const [FontFeature.tabularFigures()])),
+          text: TextSpan(text: s, style: TextStyle(fontFamily: kFont, fontSize: fs * ts, height: 1.2, fontWeight: fw, color: c, fontFeatures: const [FontFeature.tabularFigures()])),
           textDirection: TextDirection.ltr,
         )..layout();
     final np = tp(nowTxt, ink, FontWeight.w600, 12);

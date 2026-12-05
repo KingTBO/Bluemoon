@@ -2,7 +2,7 @@ name: fasting_app
 description: "The Bluemoon (轻伴) app for Android and iPhone, written in Flutter. The name lives in design/brand.json."
 publish_to: 'none'
 # Same number as the web app (js/version.js): 0.MINOR.PATCH+build, build = MINOR*1000 + PATCH. test/version_test.dart checks it.
-version: 0.156.0+156000
+version: 0.157.0+157000
 
 environment:
   sdk: ^3.13.7
@@ -69,3 +69,15 @@ flutter:
     - assets/sun_hi.jpg
     # Friends: the month's star-sign figures, engraved by Sidney Hall (Urania's Mirror, 1825, public domain), as in the web app's img/sky
     - assets/sky/
+    - assets/fonts/OFL.txt
+  # the app's typeface, Instrument Sans (SIL Open Font License 1.1, assets/fonts/OFL.txt; Tengbo, 5 Dec 2026)
+  fonts:
+    - family: Instrument Sans
+      fonts:
+        - asset: assets/fonts/InstrumentSans-Regular.ttf
+        - asset: assets/fonts/InstrumentSans-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/InstrumentSans-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/InstrumentSans-Bold.ttf
+          weight: 700

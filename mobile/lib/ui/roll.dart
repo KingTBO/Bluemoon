@@ -29,7 +29,8 @@ class RollState extends State<Roll> with SingleTickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) {
-    final st = widget.style, h = st.fontSize! * st.height!;
+    // measured with the same font the Text below draws in (a TextPainter reads no default text style)
+    final st = DefaultTextStyle.of(context).style.merge(widget.style), h = st.fontSize! * st.height!;
     final tp = TextPainter(text: TextSpan(text: '0', style: st), textDirection: TextDirection.ltr)..layout();
     final dw = tp.width;
     final digits = widget.text.split('');
