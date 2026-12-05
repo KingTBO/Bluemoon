@@ -1,0 +1,71 @@
+name: fasting_app
+description: "The Bluemoon (轻伴) app for Android and iPhone, written in Flutter. The name lives in design/brand.json."
+publish_to: 'none'
+# Same number as the web app (js/version.js): 0.MINOR.PATCH+build, build = MINOR*1000 + PATCH. test/version_test.dart checks it.
+version: 0.155.1+155001
+
+environment:
+  sdk: ^3.13.7
+
+dependencies:
+  flutter:
+    sdk: flutter
+  shared_preferences: 2.5.6
+  # the icon font for CupertinoIcons (the empty project template leaves it out, so icons showed as a box)
+  cupertino_icons: 1.0.9
+  # the clock of a city in another time zone (its sunrise and sunset), like the web app's Intl time zones
+  timezone: 0.11.2
+  # setup's "Use my location": one rough fix for the sunrise and sunset (city level, rounded like the web app), never kept
+  # anywhere but the phone. Android uses its own location service, so it also works on phones without Google's (mainland China)
+  geolocator: 14.1.2
+  # Me, About: opens the Privacy Policy and Terms of Use (the public pages also entered in Google Play) in the phone's browser
+  url_launcher: 6.3.3
+  # signing in and the backup (lib/cloud/cloud.dart), straight against Supabase like js/cloud.js, with no Supabase SDK:
+  # the REST calls (already in the app through other packages; now named)
+  http: 1.6.0
+  # the hash of the secret a sign-in link is checked against (PKCE), and of Apple's nonce
+  crypto: 3.0.8
+  # catches the way back from an email sign-in link or Google's page (app.bluemoon.fasting://auth)
+  app_links: 7.2.2
+  # Sign in with Apple on the iPhone: Apple's own sheet (Apple asks for it in an app that offers Google)
+  sign_in_with_apple: 8.2.0
+  # Me, Import from another app: the phone's own file picker for Zero's zip, a Bluemoon or Lightly backup or a CSV (read on the phone, never uploaded)
+  file_picker: 13.4.1
+  # opens Zero's zip, also when it has a password (ZipCrypto or AES), like the web app's zip.js
+  archive: 4.7.1
+  # Friends, Share link: the phone's own share sheet for a group's invite link (Messages, WhatsApp, WeChat...)
+  share_plus: 13.3.1
+  # Friends, Scan QR code: the camera reads a friend's invite QR on the phone (Apple's Vision on iPhone, ML Kit's bundled
+  # model on Android, so it works without Google's services). Nothing is recorded or sent; the camera starts only on tap
+  mobile_scanner: 7.5.0
+  health: 14.0.0
+  # Friends, Cheer notifications ("Maya is cheering for you ✨", 0.149.0): Firebase Cloud Messaging on Android and, through Apple's
+  # push service, on iPhone. Only the phone's push token and language go to Supabase (docs/push.md); no analytics
+  firebase_core: 5.2.0
+  firebase_messaging: 17.1.0
+  # Phone-made notifications (Goal reached, Long fast check-in, Time to start), scheduled on the phone, 0.154.0
+  # (lib/native/notify.dart, docs/push.md). Nothing is sent anywhere.
+  flutter_local_notifications: 23.0.4
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+  flutter_launcher_icons: 0.14.4
+
+flutter:
+  # No Material look anywhere: the app is drawn with Apple's look (Cupertino widgets).
+  uses-material-design: false
+  # the moon and sun on Today (the web app's shader), and the Moon's and the Sun's surfaces from NASA's maps, baked by
+  # tool/bake_moon.py and tool/bake_sun.py
+  shaders:
+    - shaders/orb.frag
+  assets:
+    - assets/moon_albedo.jpg
+    - assets/moon_albedo_hi.jpg
+    - assets/moon_relief.jpg
+    - assets/moon_relief_hi.jpg
+    - assets/sun.jpg
+    - assets/sun_hi.jpg
+    # Friends: the month's star-sign figures, engraved by Sidney Hall (Urania's Mirror, 1825, public domain), as in the web app's img/sky
+    - assets/sky/

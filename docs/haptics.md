@@ -24,3 +24,5 @@ Use the system haptic path, not the ringer-gated one:
 - **Verify on real phones** (a Pixel and one Samsung or Xiaomi): ringer on, vibrate only, silent, and Do Not Disturb. The wheel ticks, a goal reached and the hold-to-end button must buzz in all four unless the switch is off.
 
 - The `warn` pattern (three pulses) also fires when a person who has fasted before chooses 24 h or 36 h and the amber "Done a 24-hour fast before?" sheet opens (v0.98.0). It follows the Vibration switch like everything else.
+
+**Native iPhone app** (`mobile/ios/Runner/AppDelegate.swift`): the system haptics (UISelectionFeedbackGenerator, UIImpactFeedbackGenerator, UINotificationFeedbackGenerator) play with the ring/silent switch on silent, like the keyboard. Only the app's Vibration switch and Settings > Sounds & Haptics > System Haptics turn them off.

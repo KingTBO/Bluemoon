@@ -149,6 +149,7 @@ do $$ declare g uuid := (select gid from t_g); ok boolean; begin
   ok := false; begin perform * from public.group_roster(g); exception when others then ok := sqlerrm = 'not_member'; end; assert ok, 'non-member: group_roster';
   ok := false; begin perform * from public.current_invite(g); exception when others then ok := sqlerrm = 'not_member'; end; assert ok, 'non-member: current_invite';
   ok := false; begin perform public.send_cheer(g, 'a0000000-0000-0000-0000-00000000000a', current_date); exception when others then ok := sqlerrm = 'not_member'; end; assert ok, 'non-member: send_cheer';
+  ok := false; begin perform * from public.group_cheers(g, current_date, current_date); exception when others then ok := sqlerrm = 'not_member'; end; assert ok, 'non-member: group_cheers';
   ok := false; begin perform public.report_member(g, 'a0000000-0000-0000-0000-00000000000a', 'x'); exception when others then ok := sqlerrm = 'not_member'; end; assert ok, 'non-member: report_member';
   ok := false; begin perform public.create_invite(g); exception when others then ok := true; end; assert ok, 'non-member: create_invite';
   ok := false; begin perform public.remove_member(g, 'b0000000-0000-0000-0000-00000000000b'); exception when others then ok := true; end; assert ok, 'non-member: remove_member';
@@ -200,12 +201,16 @@ select public.set_sharing((select gid from t_g), false);
 do $$ declare g uuid := (select gid from t_g); r record; begin
   select * into r from public.group_board(g, current_date, current_date) where is_me;
   assert r.status = 'fasting' and r.goal_hours = 16 and abs(r.progress - 0.5) < 0.01, 'A is half way on a 16 h plan';
+  assert r.still_fasting and not r.goal_reached, 'A: the fast is running, the goal is not reached';
   select * into r from public.group_board(g, current_date, current_date) where display_name = 'Ben';
   assert r.status = 'reached' and r.progress = 1, 'B is past the goal: reached, the disc stops at full (no overtime)';
+  assert r.still_fasting and r.goal_reached, 'B: past the goal and still going';
   select * into r from public.group_board(g, current_date, current_date) where display_name = 'Cai';
   assert r.status = 'resting' and r.progress is null and r.goal_hours is null, 'sharing off: resting and nothing else';
+  assert not r.still_fasting and not r.goal_reached, 'sharing off: neither answer is given away';
   select * into r from public.group_board(g, current_date, current_date) where display_name = 'Dee';
   assert r.status = 'none' and r.progress is null, 'nothing published: not fasting';
+  assert not r.still_fasting and not r.goal_reached, 'nothing published: both are no';
   -- you first, then in the order people joined; never by progress
   assert (select array_agg(display_name order by ord) from (select display_name, row_number() over () as ord from public.group_board(g, current_date, current_date)) q) = array['Ana','Ben','Cai','Dee'], 'order: me, then join order';
   -- the roster shows my own sharing switch and nobody else's
@@ -216,7 +221,9 @@ end $$;
 -- the board never carries a time or a duration: no timestamp, date or interval column in what it returns
 do $$ declare res text := pg_get_function_result('public.group_board(uuid,date,date)'::regprocedure); begin
   assert res !~* 'timestamp|time zone|interval| time', 'group_board returns no time columns: ' || res;
-  assert res !~* 'weight|streak|lat|lon|place', 'no weight, streak or place columns';
+  -- 0.132.0: a streak column is allowed (Tengbo's decision, 2 Dec 2026: friends see days in a row); nothing else changed
+  assert res !~* 'weight|lat|lon|place', 'no weight or place columns';
+  assert (select count(*) from regexp_matches(res, 'streak', 'g')) = 1, 'one streak column, a plain count: ' || res;
 end $$;
 -- the summary counts for the list screen
 do $$ declare r record; begin
@@ -251,6 +258,7 @@ select public.publish_me('idle', null, null, jsonb_build_array(
 do $$ declare g uuid := (select gid from t_g); r record; begin
   select * into r from public.group_board(g, current_date, current_date - 1) where display_name = 'Dee';
   assert r.status = 'reached' and r.progress = 1 and r.goal_hours = 16, 'yesterday: reached goal';
+  assert r.goal_reached and not r.still_fasting, 'yesterday: the goal was reached, and a past day is never still running';
   select * into r from public.group_board(g, current_date, current_date - 2) where display_name = 'Dee';
   assert r.status = 'fasted' and abs(r.progress - 0.62) < 0.001 and r.goal_hours = 18, 'two days ago: fasted, 62% of an 18 h plan';
   select * into r from public.group_board(g, current_date, current_date - 3) where display_name = 'Dee';
@@ -269,7 +277,86 @@ do $$ begin assert (select status from public.group_board((select gid from t_g),
 :as_d
 select public.publish_me('idle', null, null, jsonb_build_array(jsonb_build_object('day', current_date, 'outcome', 'fast', 'progress', 0.5, 'goal_hours', 16)));
 :as_a
-do $$ begin assert (select status from public.group_board((select gid from t_g), current_date, current_date) where display_name = 'Dee') = 'fasted', 'ended early today: fasted'; end $$;
+do $$ declare r record; begin
+  select * into r from public.group_board((select gid from t_g), current_date, current_date) where display_name = 'Dee';
+  assert r.status = 'fasted' and not r.still_fasting and not r.goal_reached, 'ended early today: fasted, not running, no goal';
+end $$;
+-- reached the goal and ended today: reached, but no longer running (the app says "Finished")
+:as_d
+select public.publish_me('idle', null, null, jsonb_build_array(jsonb_build_object('day', current_date, 'outcome', 'fast', 'progress', 1, 'goal_hours', 16)));
+:as_a
+do $$ declare r record; begin
+  select * into r from public.group_board((select gid from t_g), current_date, current_date) where display_name = 'Dee';
+  assert r.status = 'reached' and not r.still_fasting and r.goal_reached, 'reached and ended today: ' || r::text;
+end $$;
+-- the next fast began later the same day: fasting again, and the reached goal still counts for today
+:as_d
+select public.publish_me('fasting', now() - interval '1 hour', 16, jsonb_build_array(jsonb_build_object('day', current_date, 'outcome', 'fast', 'progress', 1, 'goal_hours', 16)));
+:as_a
+do $$ declare r record; begin
+  select * into r from public.group_board((select gid from t_g), current_date, current_date) where display_name = 'Dee';
+  assert r.status = 'fasting' and r.progress < 0.1 and r.still_fasting and r.goal_reached, 'a new fast after a reached goal: ' || r::text;
+end $$;
+
+-- ===== days in a row (0.132.0) =====
+-- D's phone sends 5 with today's rows: the group sees 5, on today's board only
+:as_d
+select public.publish_me('fasting', now() - interval '1 hour', 16, jsonb_build_array(jsonb_build_object('day', current_date, 'outcome', 'fast', 'progress', 1, 'goal_hours', 16)), false, 5);
+:as_a
+do $$ declare g uuid := (select gid from t_g); r record; begin
+  select * into r from public.group_board(g, current_date, current_date) where display_name = 'Dee';
+  assert r.streak = 5 and r.status = 'fasting', 'the streak the phone sent: ' || r::text;
+  select * into r from public.group_board(g, current_date, current_date - 1) where display_name = 'Dee';
+  assert r.streak = 0, 'a past day shows no streak';
+  select * into r from public.group_board(g, current_date, current_date) where is_me;
+  assert r.streak = 0, 'A never sent one';
+  assert (select array_agg(display_name order by ord) from (select display_name, row_number() over () as ord from public.group_board(g, current_date, current_date)) q) = array['Ana','Ben','Cai','Dee'], 'never ordered by streak';
+end $$;
+-- a phone that does not send it (the web app, an older build) leaves the number alone
+:as_d
+select public.publish_me('fasting', now() - interval '1 hour', 16, jsonb_build_array(jsonb_build_object('day', current_date, 'outcome', 'fast', 'progress', 1, 'goal_hours', 16)));
+:as_a
+do $$ begin
+  assert (select streak from public.group_board((select gid from t_g), current_date, current_date) where display_name = 'Dee') = 5, 'kept when not sent';
+end $$;
+-- sharing off: no streak for that group
+:as_d
+select public.set_sharing((select gid from t_g), false);
+:as_a
+do $$ begin
+  assert (select streak from public.group_board((select gid from t_g), current_date, current_date) where display_name = 'Dee') = 0, 'sharing off hides the streak';
+end $$;
+:as_d
+select public.set_sharing((select gid from t_g), true);
+-- one day is not a streak, and bad numbers are refused
+select public.publish_me('fasting', now() - interval '1 hour', 16, jsonb_build_array(jsonb_build_object('day', current_date, 'outcome', 'fast', 'progress', 1, 'goal_hours', 16)), false, 1);
+do $$ declare ok boolean; begin
+  ok := false; begin perform public.publish_me('idle', null, null, '[]', false, -1); exception when others then ok := sqlerrm = 'bad_payload'; end; assert ok, 'a negative streak';
+  ok := false; begin perform public.publish_me('idle', null, null, '[]', false, 10000); exception when others then ok := sqlerrm = 'bad_payload'; end; assert ok, 'a streak over 9999';
+end $$;
+:as_a
+do $$ begin
+  assert (select streak from public.group_board((select gid from t_g), current_date, current_date) where display_name = 'Dee') = 0, 'one day in a row is not shown';
+end $$;
+-- a count from yesterday still stands (today is not over); one from the day before has ended or is resting
+:as_d
+select public.publish_me('fasting', now() - interval '1 hour', 16, jsonb_build_array(jsonb_build_object('day', current_date, 'outcome', 'fast', 'progress', 1, 'goal_hours', 16)), false, 9);
+:as_admin
+update public.my_status set streak_day = current_date - 1 where user_id = 'd0000000-0000-0000-0000-00000000000d';
+:as_a
+do $$ begin
+  assert (select streak from public.group_board((select gid from t_g), current_date, current_date) where display_name = 'Dee') = 9, 'counted yesterday: still shown';
+end $$;
+:as_admin
+update public.my_status set streak_day = current_date - 2 where user_id = 'd0000000-0000-0000-0000-00000000000d';
+:as_a
+do $$ begin
+  assert (select streak from public.group_board((select gid from t_g), current_date, current_date) where display_name = 'Dee') = 0, 'counted two days ago: not shown';
+end $$;
+:as_admin
+do $$ begin
+  assert (select count(*) from pg_proc where proname = 'publish_me' and pronamespace = 'public'::regnamespace) = 1, 'one publish_me only, so a request never matches two';
+end $$;
 
 -- a sacred fast shows its progress but never its length
 :as_d
@@ -297,8 +384,12 @@ do $$ declare g uuid := (select gid from t_g); ok boolean; begin
   assert (select cheered_by_me from public.group_board(g, current_date, current_date) where display_name = 'Ben'), 'my cheer shows';
 end $$;
 :as_b
-do $$ declare g uuid := (select gid from t_g); begin
-  assert (select cheers_received from public.group_board(g, current_date, current_date) where is_me) = 1, 'B sees one small sun (a count, not who)';
+do $$ declare g uuid := (select gid from t_g); ok boolean; begin
+  assert (select cheers_received from public.group_board(g, current_date, current_date) where is_me) = 1, 'B sees one small sun (a count)';
+  assert (select count(*) from public.group_cheers(g, current_date, current_date)) = 1, 'group_cheers: one cheer today';
+  assert (select from_user = 'a0000000-0000-0000-0000-00000000000a' and to_user = 'b0000000-0000-0000-0000-00000000000b' from public.group_cheers(g, current_date, current_date)), 'group_cheers: from A to B (0.144.0: cheers are named in the group)';
+  assert (select count(*) from public.group_cheers(g, current_date, current_date - 1)) = 0, 'group_cheers: nothing yesterday';
+  ok := false; begin perform * from public.group_cheers(g, current_date, current_date - 7); exception when others then ok := sqlerrm = 'bad_day'; end; assert ok, 'group_cheers: a week back at most';
   assert (select cheers_received from public.group_board(g, current_date, current_date) where display_name = 'Ana') = 0, 'B cannot see how many cheers A got';
 end $$;
 :as_a

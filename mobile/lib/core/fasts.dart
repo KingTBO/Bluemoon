@@ -1,0 +1,138 @@
+// A fast and the small rules around it (js/core.js, sections "fasts" and "Care mode").
+import 'dart:math' as math;
+
+import 'dates.dart';
+
+class Fast {
+  final String? id;
+  final int start;
+  final int? end;
+  final double goalH;
+  final String? plan;
+  final String? feel;
+  /// Anything else the web app keeps on a fast (an import's source, say), kept as it is so a backup loses nothing.
+  final Map<String, dynamic>? more;
+  const Fast({this.id, required this.start, this.end, required this.goalH, this.plan, this.feel, this.more});
+
+  static const _known = {'id', 'start', 'end', 'goalH', 'plan', 'feel'};
+  factory Fast.fromJson(Map<String, dynamic> j) {
+    final more = {for (final e in j.entries) if (!_known.contains(e.key)) e.key: e.value};
+    return Fast(
+      id: j['id']?.toString(),
+      start: (j['start'] as num).toInt(),
+      end: j['end'] == null ? null : (j['end'] as num).toInt(),
+      goalH: (j['goalH'] as num?)?.toDouble() ?? 16,
+      plan: j['plan'] as String?,
+      feel: j['feel'] as String?,
+      more: more.isEmpty ? null : more,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+    ...?more,
+    if (id != null) 'id': id,
+    'start': start,
+    if (end != null) 'end': end,
+    'goalH': goalH,
+    if (plan != null) 'plan': plan,
+    if (feel != null) 'feel': feel,
+  };
+
+  bool get ended => end != null && end != 0;
+
+  /// The same fast with some fields changed (a feel answer, edited times).
+  Fast copyWith({int? start, int? end, String? feel}) =>
+      Fast(id: id, start: start ?? this.start, end: end ?? this.end, goalH: goalH, plan: plan, feel: feel ?? this.feel, more: more);
+
+  /// The same fast with its feel answer set or cleared.
+  Fast withFeel(String? feel) => Fast(id: id, start: start, end: end, goalH: goalH, plan: plan, feel: feel, more: more);
+}
+
+/// Hours a fast lasted (NaN while it runs, as in JavaScript).
+double hours(Fast f) => f.end == null ? double.nan : (f.end! - f.start) / H;
+
+/// Done = lasted at least its goal, with one minute of grace.
+bool isDone(Fast f) => hours(f) + 1e-6 >= f.goalH - 0.0167;
+
+/// How a fast felt: one optional tap at its end. It only describes; nothing rewards or reads it for a rule, and it is never shared.
+const feels = ['easy', 'ok', 'hard'];
+String? feelOf(Fast? f) => f != null && feels.contains(f.feel) ? f.feel : null;
+
+Map<String, int> feelCount(Iterable<Fast> list) {
+  final o = {'easy': 0, 'ok': 0, 'hard': 0, 'n': 0};
+  for (final f in list) {
+    final k = feelOf(f);
+    if (k != null) {
+      o[k] = o[k]! + 1;
+      o['n'] = o['n']! + 1;
+    }
+  }
+  return o;
+}
+
+/// What setup learned about the person. safety is true while Care mode is on.
+class Profile {
+  final bool fastedBefore;
+  final bool safety;
+  const Profile({this.fastedBefore = false, this.safety = false});
+  factory Profile.fromJson(Map<String, dynamic> j) => Profile(fastedBefore: j['fastedBefore'] == true, safety: j['safety'] == true);
+}
+
+/// Care mode: a health answer (pregnant or breastfeeding, diabetes medication, eating disorder) caps plans at 16:8 and
+/// custom at 16 h, never offers 24 h or 36 h, and has no streaks, cheat days or Ramadan mode.
+const careKeys = ['preg', 'diab', 'ed'];
+const careWait = 14 * D;
+const careUndoMs = D; // the web app's CARE_UNDO
+bool careOn(Profile? p) => p != null && p.safety;
+
+/// How long Custom can go. Everyone starts from 10 hours (customMin).
+int customMax(Profile? profile, List<Fast> fasts) {
+  final care = careOn(profile);
+  if (!care && profile != null && profile.fastedBefore) return 23;
+  final done = fasts.where((f) => f.ended && isDone(f));
+  final earned = done.where((f) => f.goalH >= 13 && hours(f) >= 13 - 0.02).length >= 3;
+  return care ? (earned ? 16 : 13) : (earned ? 23 : 16);
+}
+
+String careEase(String key) => key == 'preg'
+    ? 'now'
+    : key == 'ed'
+    ? 'never'
+    : 'wait';
+
+/// Weight units: kg, lb, and 斤 (jin, half a kilo).
+const wUnit = {'kg': 1.0, 'lb': 2.20462, 'jin': 2.0};
+double kgTo(double kg, String u) => kg * (wUnit[u] ?? 1);
+double toKg(double v, String u) => v / (wUnit[u] ?? 1);
+
+/// Age now, from About you ({age, at, ageAt?, bday?}). With a birthday ('MM-DD') it goes up on the birthday; without one,
+/// once a year on the day the age was given (Tengbo, 2026-11-30). 29 February counts on 28 February in other years.
+int bodyAge(Map<String, dynamic> b, DateTime now) {
+  final age = (b['age'] as num?)?.toInt() ?? 0;
+  final t0 = DateTime.fromMillisecondsSinceEpoch(((b['ageAt'] ?? b['at']) as num?)?.toInt() ?? now.millisecondsSinceEpoch);
+  DateTime on(int y, int m, int d) => DateTime(y, m, math.min(d, DateTime(y, m + 1, 0).day));
+  final bd = b['bday'] as String?;
+  final p = bd?.split('-');
+  if (p != null && p.length == 2) {
+    final m = int.tryParse(p[0]) ?? 1, d = int.tryParse(p[1]) ?? 1;
+    final born = t0.year - age - (t0.isBefore(on(t0.year, m, d)) ? 1 : 0);
+    return math.max(age, now.year - born - (now.isBefore(on(now.year, m, d)) ? 1 : 0));
+  }
+  var n = now.year - t0.year;
+  if (now.isBefore(on(now.year, t0.month, t0.day))) n--;
+  return age + math.max(0, n);
+}
+
+/// Age now from a birthday with its year ('YYYY-MM-DD'). 29 February counts on 28 February in other years.
+int ageOn(String ymd, DateTime now) {
+  final p = ymd.split('-');
+  final y = int.parse(p[0]), m = int.parse(p[1]), d = int.parse(p[2]);
+  final bd = DateTime(now.year, m, math.min(d, DateTime(now.year, m + 1, 0).day));
+  return now.year - y - (now.isBefore(bd) ? 1 : 0);
+}
+
+/// The optional weight is only for adults with numbers that can be right. No BMI cut-off on purpose.
+bool weightFit({required num? age, required num? kg, num? cm}) {
+  if (age == null || kg == null) return false;
+  return kg >= 30 && kg <= 250 && (cm == null || (cm >= 120 && cm <= 220)) && age >= 18;
+}
