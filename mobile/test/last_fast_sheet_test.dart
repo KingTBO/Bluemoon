@@ -95,6 +95,20 @@ void main() {
     expect(find.textContaining('calor'), findsNothing);
   });
 
+  testWidgets('every stage shown was passed, so each looks done (gold ring and sign), not grey', (t) async {
+    await eating(t);
+    await tipGoesQuiet(t);
+    await t.tap(k('lastLine'));
+    await settle(t, 900);
+    for (var i = 0; i < 3; i++) {
+      final box = t.widget<Container>(find.descendant(of: k('lastStage$i'), matching: find.byType(Container)).first);
+      final d = box.decoration as BoxDecoration;
+      expect(d.border, isNotNull, reason: 'stage $i has the done ring');
+      expect(t.widget<StageSign>(find.descendant(of: k('lastStage$i'), matching: find.byType(StageSign))).color, const Color(0xFF7A5C00), reason: 'stage $i in done gold');
+    }
+    expect(find.descendant(of: k('lastStage3'), matching: find.byType(Flame)), findsOneWidget, reason: 'the flame keeps its orange');
+  });
+
   testWidgets('a swipe up after the fast pulls the summary up, and the feel answer is saved', (t) async {
     final s = await eating(t, feel: 'ok');
     final g = await t.startGesture(const Offset(206, 600));

@@ -286,7 +286,11 @@ void main() {
     for (var i = 4; i < 30; i++) {
       final d = dayKey(now0 - i * D);
       if (!d.startsWith(today.substring(0, 7))) break;
-      if (dayStatus(d, s.fasts, s.flex.used, offKeys(s.off)) == 'none') {
+      // the new fast ends at noon that day: skip a day where a logged fast (one ending after midnight, early in the
+      // morning) already covers that time, or the sheet will not save an overlap
+      final noon = keyToMs(d) + 12 * H, from = noon - s.plan.fast * H;
+      final clash = s.fasts.any((f) => f.start < noon && (f.end ?? now0) > from);
+      if (!clash && dayStatus(d, s.fasts, s.flex.used, offKeys(s.off)) == 'none') {
         empty = d;
         break;
       }

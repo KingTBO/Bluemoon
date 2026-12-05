@@ -144,10 +144,13 @@ void paintOrb(
   for (var i = 0; i < v.length; i++) {
     sh.setFloat(i, v[i]);
   }
-  sh.setImageSampler(0, albedo);
-  sh.setImageSampler(1, relief);
+  // smoothly between the map's points: Flutter's default takes the nearest point, and the close-up shows the map at about
+  // twice its size on a phone, so the Moon came out in small squares and read as blurry (Tengbo's screenshot, 2026-12-05)
+  const fq = FilterQuality.low;
+  sh.setImageSampler(0, albedo, filterQuality: fq);
+  sh.setImageSampler(1, relief, filterQuality: fq);
   // every picture the shader names must be given: without the Sun's, the Moon's stands in and is not looked at
-  sh.setImageSampler(2, sun ?? albedo);
+  sh.setImageSampler(2, sun ?? albedo, filterQuality: fq);
   canvas.drawRect(area, Paint()..shader = sh);
 }
 

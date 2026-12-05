@@ -131,13 +131,19 @@ class _LastSheetState extends State<_LastSheet> {
     final passed = stagesPassed(f), spell = flameSpell(f);
     Widget stage(int i) {
       final id = body[i].id, hot = id == 'switch';
+      // every stage here was passed, so each wears the "done" look of "Your body now" (gold ring, gold sign); grey ones
+      // read as not reached (Tengbo, 2026-12-05). The flame keeps its own orange.
       return Column(key: ValueKey('lastStage$i'), children: [
         Container(
           width: 40,
           height: 40,
           alignment: Alignment.center,
-          decoration: BoxDecoration(color: hot ? fc.fat.withValues(alpha: pal.dark ? .2 : .14) : pal.fill, shape: BoxShape.circle),
-          child: hot ? const Flame(size: 22, box: 24) : StageSign(id, size: 20, color: pal.label),
+          decoration: BoxDecoration(
+            color: hot ? fc.fat.withValues(alpha: pal.dark ? .2 : .14) : (pal.dark ? pal.tint.withValues(alpha: .16) : const Color(0xFFFFF7D1)),
+            border: hot ? null : Border.all(color: pal.tint, width: 1.5),
+            shape: BoxShape.circle,
+          ),
+          child: hot ? const Flame(size: 22, box: 24) : StageSign(id, size: 20, color: pal.dark ? pal.tint : const Color(0xFF7A5C00)),
         ),
         const SizedBox(height: 6),
         // the time first, so the times stay in line when a name takes two lines

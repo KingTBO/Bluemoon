@@ -10,7 +10,7 @@ It writes, into assets/ (row 0 of every picture is the south pole, the middle co
   moon_albedo.jpg     1024 x 512   the surface's colour, for the small moon on Today
   moon_relief.jpg     1024 x 512   the surface's slopes (red = toward east, green = toward north; 128 is flat, 255 is a slope of 0.5)
   moon_albedo_hi.jpg  4096 x 2048  the same for the close-up, loaded only while it is open
-  moon_relief_hi.jpg  2048 x 1024
+  moon_relief_hi.jpg  4096 x 2048  (2048 until 0.155.0: the close-up's craters were soft)
 Needs numpy and Pillow.
 """
 import os
@@ -55,7 +55,7 @@ def main():
         ('moon_albedo.jpg', albedo(col, 1024), 90),
         ('moon_relief.jpg', relief(dem, 1024), 93),
         ('moon_albedo_hi.jpg', albedo(col, 4096), 82),
-        ('moon_relief_hi.jpg', relief(dem, 2048), 92),
+        ('moon_relief_hi.jpg', relief(dem, 4096), 90),
     ]:
         f = os.path.join(OUT, name)
         im.save(f, quality=q, subsampling=0, optimize=True)
