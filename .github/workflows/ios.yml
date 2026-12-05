@@ -64,7 +64,11 @@ jobs:
       group: ios-signing
       cancel-in-progress: false
     timeout-minutes: 60
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    # only the native app's own branch uploads (Tengbo, 2026-12-05: "the internal group and external group shall always
+    # have the same build to test"); a feature branch is built above but reaches TestFlight only once merged
+    if: >-
+      (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) &&
+      (github.head_ref || github.ref_name) == (vars.TESTFLIGHT_EXTERNAL_BRANCH || 'claude/project-thread-k4bkq4')
     defaults:
       run:
         working-directory: mobile
