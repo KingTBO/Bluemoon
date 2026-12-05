@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../brand/brand.g.dart';
 import '../core/core.dart';
+import '../core/edition.dart';
 import '../core/friends.dart' show frBase;
 import '../native/haptics.dart';
 import '../native/health.dart';
@@ -27,6 +28,7 @@ import 'import_sheets.dart';
 import 'me_sheets.dart';
 import 'notify_sheet.dart';
 import 'phone_check.dart';
+import 'phone_sign_in.dart';
 import 'today_sheets.dart';
 import '../ui/platform_look.dart';
 
@@ -377,19 +379,34 @@ class _MeScreenState extends State<MeScreen> {
                   ),
                   const SizedBox(height: 10),
                 ],
-                google,
-                const SizedBox(height: 10),
-                SignInButton(
-                  key: const ValueKey('email'),
-                  label: l('Continue with email', '用邮箱继续'),
-                  bg: pal.fill,
-                  fg: pal.label,
-                  weight: FontWeight.w500,
-                  onTap: () {
-                    Haptics.play('light');
-                    emailSheet(context, s);
-                  },
-                ),
+                // the China edition: a phone number instead of Google and email (lib/screens/phone_sign_in.dart)
+                if (isChina)
+                  SignInButton(
+                    key: const ValueKey('phone'),
+                    label: l('Continue with phone number', '用手机号继续'),
+                    bg: pal.fill,
+                    fg: pal.label,
+                    weight: FontWeight.w500,
+                    onTap: () {
+                      Haptics.play('light');
+                      phoneSignInSheet(context, s, lede: ('Signing in only backs up your fasts and opens Friends.', '登录只用来备份记录和使用朋友功能。'));
+                    },
+                  )
+                else ...[
+                  google,
+                  const SizedBox(height: 10),
+                  SignInButton(
+                    key: const ValueKey('email'),
+                    label: l('Continue with email', '用邮箱继续'),
+                    bg: pal.fill,
+                    fg: pal.label,
+                    weight: FontWeight.w500,
+                    onTap: () {
+                      Haptics.play('light');
+                      emailSheet(context, s);
+                    },
+                  ),
+                ],
               ],
             ),
           ),

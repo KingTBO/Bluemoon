@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:sign_in_with_apple/sign_in_with_apple.dart' show AppleLogoPainter;
 
 import '../cloud/cloud.dart';
+import '../core/edition.dart';
 import '../native/haptics.dart';
 import '../state/store.dart';
 import '../ui/l10n.dart';
@@ -340,7 +341,10 @@ class _NameState extends State<_Name> {
             ),
           ],
         ),
-        if ((a?.email ?? '').isNotEmpty) Note(l('Signed in as ${a?.email}', '登录账号：${a?.email}'), size: 13),
+        if ((a?.email ?? '').isNotEmpty)
+          Note(l('Signed in as ${a?.email}', '登录账号：${a?.email}'), size: 13)
+        else if ((a?.phone ?? '').isNotEmpty)
+          Note(l('Signed in as ${cnPhoneMasked(a!.phone)}', '登录账号：${cnPhoneMasked(a.phone)}'), size: 13),
         Btn(l('Save', '保存'), onTap: _save),
       ],
     );

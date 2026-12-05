@@ -7,6 +7,8 @@
 //   app.bluemoon.fasting://auth?code=... (the app's own link, see AndroidManifest.xml and Info.plist).
 // - Google: the same, through Google's page in an in-app browser.
 // - Apple (iPhone only): Apple's own sheet gives an identity token, which Supabase swaps for a session.
+// - Phone (the China edition, lib/core/edition.dart): Supabase texts a 6-digit code; the code typed in the app is swapped
+//   for a session. No link comes back, so nothing can be caught on the way.
 // The code in the link is useless without the secret this phone kept (PKCE), so another app that catches the link gets nothing.
 import 'dart:async';
 import 'dart:convert';
@@ -20,14 +22,28 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../core/edition.dart';
 import '../native/push.dart';
 import '../state/store.dart';
 import 'merge.dart';
 
 /// Public by design, like js/config.js: Row Level Security (supabase/schema.sql) protects every row. Never the service_role key.
+/// The China edition talks to its own Supabase in mainland China (Alibaba Cloud RDS Supabase), given at build time with
+/// `--dart-define=CN_CLOUD_URL=... --dart-define=CN_CLOUD_KEY=...` (its publishable key, public like this one). Until that
+/// project exists both are empty and the China edition has no sign-in: everything else works signed out.
 class CloudCfg {
-  static const url = 'https://eqvdxzbnumuudkqfkyyb.supabase.co';
-  static const key = 'sb_publishable_yU0hHRP2SZy_bVtlrMGJVg_i_8wB-b2';
+  static const _url = 'https://eqvdxzbnumuudkqfkyyb.supabase.co';
+  static const _key = 'sb_publishable_yU0hHRP2SZy_bVtlrMGJVg_i_8wB-b2';
+  static const _cnUrl = String.fromEnvironment('CN_CLOUD_URL');
+  static const _cnKey = String.fromEnvironment('CN_CLOUD_KEY');
+  static String get url => isChina ? (cnForTests?.$1 ?? _cnUrl) : _url;
+  static String get key => isChina ? (cnForTests?.$2 ?? _cnKey) : _key;
+
+  /// Tests only: a China server, as if given at build time.
+  static (String, String)? cnForTests;
+
+  /// Is there a server to sign in to? Always for the global edition; for the China edition once its project exists.
+  static bool get ready => url.isNotEmpty && key.isNotEmpty;
 
   /// Where a sign-in comes back to. Supabase must list it under Authentication, URL Configuration, Redirect URLs.
   static const redirect = 'app.bluemoon.fasting://auth';
@@ -38,7 +54,9 @@ class Auth {
   final String access, refresh, email, uid;
   final int exp; // seconds since 1970
   final String? photo, name;
-  const Auth({required this.access, required this.refresh, required this.exp, this.email = '', this.uid = '', this.photo, this.name});
+  /// A phone account's number as Supabase keeps it (8613800138000); empty for Apple, Google and email accounts.
+  final String phone;
+  const Auth({required this.access, required this.refresh, required this.exp, this.email = '', this.uid = '', this.photo, this.name, this.phone = ''});
 
   factory Auth.fromJson(Map<String, dynamic> j) => Auth(
     access: j['access'] as String,
@@ -48,8 +66,9 @@ class Auth {
     uid: j['uid'] as String? ?? '',
     photo: j['photo'] as String?,
     name: j['name'] as String?,
+    phone: j['phone'] as String? ?? '',
   );
-  Map<String, dynamic> toJson() => {'access': access, 'refresh': refresh, 'exp': exp, 'email': email, 'uid': uid, 'photo': photo, 'name': name};
+  Map<String, dynamic> toJson() => {'access': access, 'refresh': refresh, 'exp': exp, 'email': email, 'uid': uid, 'photo': photo, 'name': name, 'phone': phone};
 
   /// From Supabase's session answer (the web app's toAuth).
   factory Auth.fromSession(Map<String, dynamic> r) {
@@ -62,6 +81,7 @@ class Auth {
       uid: u?['id'] as String? ?? '',
       photo: photoOf(u),
       name: nameOf(u),
+      phone: u?['phone'] as String? ?? '',
     );
   }
 
@@ -247,6 +267,35 @@ class Cloud extends ChangeNotifier {
     _setAuth(given.isEmpty || (a.name ?? '').isNotEmpty ? a : Auth.fromJson({...a.toJson(), 'name': given}));
     await sync(silent: true);
     return a;
+  }
+
+  // ---------- Phone (China edition): a 6-digit code by text, typed back into the app ----------
+  // Supabase makes the code and hands it to Alibaba Cloud's texts (its Aliyun SMS provider, or the Send SMS hook), so the
+  // app never sees or keeps it. Numbers are +86 only (cnPhone in lib/core/edition.dart).
+  /// Asks for a code. [phone] is +86 and 11 digits. Supabase lets the same number ask again only after a wait (60 s by
+  /// default): that comes back as a CloudError with status 429, which [phoneSay] words.
+  Future<void> sendPhoneCode(String phone) async {
+    await call('/auth/v1/otp', method: 'POST', body: {'phone': phone, 'create_user': true, 'channel': 'sms'});
+  }
+
+  /// Swaps the typed code for a session. A wrong or expired code is a CloudError (403), worded by [phoneSay].
+  Future<Auth> verifyPhoneCode(String phone, String code) async {
+    final r = await call('/auth/v1/verify', method: 'POST', body: {'type': 'sms', 'phone': phone, 'token': code});
+    final a = Auth.fromSession((r as Map).cast());
+    _setAuth(a);
+    _say('Signed in.', '已登录。');
+    await sync(silent: true);
+    return a;
+  }
+
+  /// What to say when asking for or checking a code went wrong.
+  static Say phoneSay(CloudError e) {
+    if (e.message == 'offline') return ('No connection. Try again in a moment.', '没有网络，请稍后再试。');
+    if (e.status == 429) return ('Wait a minute before asking for another code.', '请稍等一分钟再获取验证码。');
+    if (e.status == 403 || e.status == 401 || e.message.contains('expired')) {
+      return ('That code is wrong or has expired. Check it, or ask for a new one.', '验证码不对或已过期，请检查或重新获取。');
+    }
+    return ('Couldn’t send the code. Try again in a moment.', '验证码没有发出，请稍后再试。');
   }
 
   // ---------- the way back: app.bluemoon.fasting://auth?code=... ----------
