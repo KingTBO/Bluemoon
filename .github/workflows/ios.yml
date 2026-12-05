@@ -91,10 +91,12 @@ jobs:
           flutter-version: 3.47.9
           channel: stable
           cache: true
-      # "marketing" is the version TestFlight shows. It is the app's version unless the repository variable
-      # IOS_TESTFLIGHT_VERSION is set: then every upload shares that one version (a TestFlight "train") and only the build
+      # "marketing" is the version TestFlight shows: the one in mobile/ios_testflight_version (or the repository variable
+      # IOS_TESTFLIGHT_VERSION, which wins), so every upload shares that version (a TestFlight "train") and only the build
       # number goes up. Apple fully reviews the first build of each version for external testers; later builds of an
-      # approved version usually pass in minutes. The app itself (Me) still shows its real version from version.dart.
+      # approved version usually pass in minutes. Tengbo picked this on 2026-12-05 and says when the version changes:
+      # then edit that file. With the file empty or gone it falls back to the app's version (a new one every build).
+      # The app itself (Me) and What to Test still show the real version from version.dart / js/version.js.
       - name: Version
         if: steps.ok.outputs.go == 'true'
         id: v
@@ -103,6 +105,7 @@ jobs:
         run: |
           v="$(sed -E "s/.*'([0-9.]+)'.*/\1/" ../js/version.js)"
           echo "version=$v" >> "$GITHUB_OUTPUT"
+          [ -n "$TRAIN" ] || TRAIN="$(tr -d '[:space:]' < ios_testflight_version 2>/dev/null || true)"
           echo "marketing=${TRAIN:-$v}" >> "$GITHUB_OUTPUT"
       - name: The App Store Connect key
         if: steps.ok.outputs.go == 'true'
