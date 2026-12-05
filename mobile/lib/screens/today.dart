@@ -83,6 +83,9 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
   // First-time hints (ui/first_hints.dart): whether step 2 still waits for Start's toast to go, and where
   // the things they point at were drawn on the last frame, in Today's own coordinates.
   bool _upWait = false, _orbOpens = false;
+  /// The first open: the words above Start fast keep their room for the rest of that visit, so nothing moves when
+  /// they fade; after Start, "See how your body is doing" takes the same room.
+  int? _wordsVisit; // the visit they were shown in; the room goes on the next one
   Timer? _upTimer;
   final _stackKey = GlobalKey(debugLabel: 'todayStack'), _planKey = GlobalKey(debugLabel: 'planChip'), _upKey = GlobalKey(debugLabel: 'upHint');
   Map<String, Rect> _rects = const {};
@@ -520,6 +523,9 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
     final hint = _hintNow(mode, brk || chd || offBar, showNow);
     final reduceM = mq.disableAnimations, calmGlow = s.care || reduceM;
     final upShow = !_upWait; // step 2 waits for "Fast started" at the top to go
+    final glowOn = hint == 'start' && !s.glowSeen;
+    if (glowOn) _wordsVisit ??= s.visitAt;
+    final words = hint == 'start' && _wordsVisit == s.visitAt;
     final navBottom = math.max(mq.padding.top, 14.0) + 48;
     final discR = _rects['disc'], planR = _rects['plan'], upR = _rects['up'];
     final planTipW = math.min(244.0, w - 32), skyTipW = math.min(290.0, w - 32);
@@ -547,7 +553,7 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
           builder: (context, box) {
             final top = math.max(mq.padding.top, 14.0), bottom = tabBarRoom(mq) + 12;
             final trackW = w - 32, trackH = 64 * trackW / 342;
-            final fixed = top + 48 + (offBar ? 52 : 0) + 6 + 4 + 20 + bigSize + 6 + 48 + 12 + trackH + 48 + (streakOn ? (streakOpen ? 70 : 60) : 0) + 14 + (hint == 'body' ? 48 : 0) + 54 + bottom;
+            final fixed = top + 48 + (offBar ? 52 : 0) + 6 + 4 + 20 + bigSize + 6 + 48 + 12 + trackH + 48 + (streakOn ? (streakOpen ? 70 : 60) : 0) + 14 + (hint == 'body' || words ? 48 : 0) + 54 + bottom;
             final ds = ((box.maxHeight - fixed) / 236).clamp(.4, 1.0);
             final discSize = 236 * ds;
             final discTop = top + 48 + (offBar ? 52 : 0) + 6;
@@ -628,6 +634,18 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
                       const Spacer(flex: 6),
                       ConstrainedBox(constraints: const BoxConstraints(minHeight: 14)),
                       // step 2: "See how your body is doing", in room of its own above the button (the disc gives way on small phones)
+                      // the first open: what Start fast is for, while the ring flashes (Tengbo, 2026-12-05)
+                      if (words) ...[
+                        SizedBox(
+                          height: 40,
+                          child: AnimatedOpacity(
+                            opacity: glowOn ? 1 : 0,
+                            duration: Duration(milliseconds: reduceM ? 0 : 600),
+                            child: HintWords(key: const ValueKey('hintWords'), c: c, text: _l('Your healthier life starts here', '更健康的生活，从这里开始')),
+                          ),
+                        ),
+                        const SizedBox(height: 8), // clear of the ring, which sits 8 pt outside the button
+                      ],
                       if (hint == 'body') ...[
                         SizedBox(
                           key: _upKey,
@@ -640,7 +658,15 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
                         ),
                         const SizedBox(height: 4),
                       ],
-                      HintGlow(on: hint == 'start', calm: calmGlow, ink: c.ink, child: _actButton(c, act, ending, brk || chd)),
+                      HintGlow(
+                        on: glowOn,
+                        calm: calmGlow,
+                        ink: c.ink,
+                        onDone: () => setState(() {
+                          s.glowSeen = true;
+                          s.save(quiet: true);
+                        }),
+                        child: _actButton(c, act, ending, brk || chd)),
                     ],
                   ),
                 ),
