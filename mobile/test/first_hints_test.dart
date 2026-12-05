@@ -111,21 +111,48 @@ void main() {
     }
   });
 
-  testWidgets('the Start glow flashes twice, then goes (it is only there to be noticed)', (t) async {
+  testWidgets('the Start glow flashes twice on the first open, then never again (Tengbo, 2026-12-05)', (t) async {
     final s = await fresh(t);
     expect(k('hintGlow'), findsOneWidget);
+    expect(find.text('Your healthier life starts here'), findsOneWidget, reason: 'what Start fast is for, while it flashes');
+    final words = t.getRect(find.descendant(of: k('hintWords'), matching: find.byType(Glass)));
+    expect((words.center.dx - 393 / 2).abs(), lessThan(.5));
+    expect(words.bottom, lessThanOrEqualTo(t.getRect(k('act')).top - 12), reason: 'clear of the ring, which sits 8 pt out');
+    final disc = t.getRect(k('orb'));
     await step(t, 2000);
     expect(k('hintGlow'), findsNothing, reason: 'two flashes and a fade, about 2.7 s');
+    expect(t.widget<AnimatedOpacity>(find.ancestor(of: k('hintWords'), matching: find.byType(AnimatedOpacity)).first).opacity, 0, reason: 'the words go with it');
+    expect(t.getRect(k('orb')), disc, reason: 'nothing moves when they go');
     expect(s.hintsDone, isEmpty, reason: 'Start is still the step; only the ring went');
+    expect(s.glowSeen, isTrue);
+    expect(s.toJson()['hints']['glow'], isTrue, reason: 'kept, so a new launch does not flash it either');
     expect(k('hintUp'), findsNothing);
-    // back on Today from another tab: it flashes once more
+    // back on Today from another tab, or a new visit: no more flashing
     await t.tap(k('tab1'));
     await step(t, 800);
     await t.tap(k('tab0'));
     await step(t, 1200);
-    expect(k('hintGlow'), findsOneWidget, reason: 'Today came back');
-    await step(t, 2000);
+    expect(k('hintGlow'), findsNothing, reason: 'once is enough');
+    await visit(t, s);
     expect(k('hintGlow'), findsNothing);
+    expect(find.text('Your healthier life starts here'), findsNothing);
+    // the steps after it carry on as before
+    await t.tap(k('act'));
+    await step(t, 4600);
+    expect(k('hintUp'), findsOneWidget);
+  });
+
+  testWidgets('leaving Today before the flashes end: it flashes again when Today comes back', (t) async {
+    final s = await fresh(t);
+    await step(t, 300);
+    await t.tap(k('tab1'));
+    await step(t, 800);
+    expect(s.glowSeen, isFalse);
+    await t.tap(k('tab0'));
+    await step(t, 600);
+    expect(k('hintGlow'), findsOneWidget);
+    await step(t, 2600);
+    expect(s.glowSeen, isTrue);
   });
 
   testWidgets('a still ring (Care, Reduce Motion) stays 3 s, then goes', (t) async {
@@ -212,6 +239,7 @@ void main() {
 
   testWidgets('中文', (t) async {
     final s = await fresh(t, extra: {'lang': 'zh'});
+    expect(find.text('更健康的生活，从这里开始'), findsOneWidget);
     await t.tap(k('act'));
     await step(t, 4600);
     expect(find.text('上拉看身体状况'), findsOneWidget);
