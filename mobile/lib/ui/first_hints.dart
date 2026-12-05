@@ -18,14 +18,16 @@ import 'today_parts.dart';
 /// ([ink]: near-black by day, white at night), a clear gap outside the yellow button, and a soft light outside the line.
 /// Since 0.151.0 it only flashes for awareness and then goes (Tengbo, 2026-12-04: "too long time just fixed over there.
 /// It shall be flashing a bit then it's gone"): a short wait while Today settles (after setup the sun is still flying
-/// into the disc), then the ring lights up and goes out twice, about 3 seconds in all. It flashes again each time
-/// Today comes back (another tab, the app reopened) while Start fast is still the hint. [calm] (Care mode, Reduce
-/// Motion): the line alone, still, for 3 seconds, then it fades.
+/// into the disc), then the ring lights up and goes out twice, about 3 seconds in all. Since 0.156.0 that happens on
+/// the first open only and never again (Tengbo, 2026-12-05): [onDone] tells Today it has been seen. If the person
+/// leaves Today before it is over, it flashes again when Today comes back. [calm] (Care mode, Reduce Motion): the line
+/// alone, still, for 3 seconds, then it fades.
 class HintGlow extends StatefulWidget {
   final Widget child;
   final bool on, calm;
   final Color ink;
-  const HintGlow({super.key, required this.child, required this.on, required this.ink, this.calm = false});
+  final VoidCallback? onDone;
+  const HintGlow({super.key, required this.child, required this.on, required this.ink, this.calm = false, this.onDone});
 
   static const leadMs = 700, pulses = 2, pulseMs = 1100, holdMs = 3000, fadeMs = 500;
   @override
@@ -45,7 +47,9 @@ class _HintGlowState extends State<HintGlow> with SingleTickerProviderStateMixin
   void initState() {
     super.initState();
     _c.addStatusListener((st) {
-      if (st == AnimationStatus.completed && mounted) setState(() => _gone = true);
+      if (st != AnimationStatus.completed || !mounted) return;
+      setState(() => _gone = true);
+      widget.onDone?.call();
     });
     WidgetsBinding.instance.addObserver(this);
     _go();
@@ -187,6 +191,39 @@ class PullLabel extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The words over Start fast on the very first open, while its ring flashes: the same glass as the pull labels, with
+/// nothing to tap. They fade with the ring.
+class HintWords extends StatelessWidget {
+  final SkyTheme c;
+  final String text;
+  const HintWords({super.key, required this.c, required this.text});
+
+  @override
+  Widget build(BuildContext context) => Center(
+        child: Glass(
+          color: c.glass,
+          radius: BorderRadius.circular(999),
+          saturate: 1.8,
+          edge: c.ink.withValues(alpha: .08),
+          child: SizedBox(
+            height: 30,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 13),
+              child: Center(
+                widthFactor: 1,
+                child: Text(
+                  text,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: c.ink, letterSpacing: -.15, height: 1.2),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
 }
 
 /// What a pull looks like, drawn over Today while its label shows: a soft light from the edge the finger starts at,

@@ -75,6 +75,9 @@ class Store extends ChangeNotifier {
   List<String> hintsDone = [];
   int hintsAt = 0;
   int visitAt = 0;
+  /// The Start fast ring has flashed (Tengbo, 2026-12-05: "flashing on it a couple times on the first time they open
+  /// their app ... no need to make it again"): it flashes on the first open only, never again, Start tapped or not.
+  bool glowSeen = false;
   static const hintOrder = ['start', 'body', 'pull', 'plan', 'sky'];
 
   /// Marks a hint done (shown or not: someone who finds the moon's pull on their own never needs its hint).
@@ -156,6 +159,7 @@ class Store extends ChangeNotifier {
     hintsOn = hi?['on'] as bool?;
     hintsDone = [for (final h in (hi?['done'] as List? ?? const [])) '$h'];
     hintsAt = (hi?['at'] as num?)?.toInt() ?? 0;
+    glowSeen = hi?['glow'] == true;
     final p = (j['prefs'] as Map<String, dynamic>?) ?? const {};
     haptics = p['haptics'] != false;
     liveOn = p['live'] != false;
@@ -237,7 +241,7 @@ class Store extends ChangeNotifier {
         'unwell': unwell,
         'unlocked': {for (final e in unlocked.entries) '${e.key}': e.value},
         'startedAt': startedAt,
-        'hints': hintsOn == null ? null : {'on': hintsOn, 'done': hintsDone, 'at': hintsAt},
+        'hints': hintsOn == null ? null : {'on': hintsOn, 'done': hintsDone, 'at': hintsAt, if (glowSeen) 'glow': true},
         'prefs': {...p, 'haptics': haptics, if (!liveOn) 'live': false, if (health.values.any((v) => v)) 'health': {for (final e in health.entries) if (e.value) e.key: true}, 'showElapsed': showElapsed, if (usualStart != null) 'usualStart': usualStart, if (!d3) 'd3': false, if (backupAsked) 'backupAsked': true},
         'mod': mod,
         'del': del,
