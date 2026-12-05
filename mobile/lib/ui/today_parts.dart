@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 import 'body_signs.dart';
 import 'sky.dart';
 import 'platform_look.dart';
+import 'theme.dart';
 
 /// The web app's stars: 70 dots from the same seeded sequence, in a 390 x 420 box at the top of the screen,
 /// fading out below 270 px and kept off the disc.
@@ -132,7 +133,7 @@ class TrackPainter extends CustomPainter {
       final q = pt(et);
       canvas.drawLine(Offset(q.dx, q.dy - 14), Offset(q.dx, q.dy - 6), stroke(c.ink2, 1.5));
       final tp = TextPainter(
-        text: TextSpan(text: evtLabel, style: TextStyle(fontSize: 10.5 * fontScale, fontWeight: FontWeight.w600, color: c.ink2)),
+        text: TextSpan(text: evtLabel, style: TextStyle(fontFamily: kFont, fontSize: 10.5 * fontScale, fontWeight: FontWeight.w600, color: c.ink2)),
         textDirection: TextDirection.ltr,
       )..layout();
       final x = q.dx.clamp(34.0, 308.0);

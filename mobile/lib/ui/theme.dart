@@ -2,6 +2,13 @@ import 'package:flutter/cupertino.dart';
 
 import '../brand/brand.g.dart';
 
+/// The app's typeface (Tengbo, 5 Dec 2026): Instrument Sans (SIL Open Font License, assets/fonts/), bundled in four
+/// weights, Regular 400 to Bold 700. It has no lighter weight, so w300 draws as Regular. It has no Chinese either: 中文
+/// falls back to the phone's own font (PingFang on iPhone, Noto Sans CJK on Android), as do symbols it lacks (✓).
+/// The app-wide default comes from the Cupertino theme in main.dart; every DefaultTextStyle that replaces it and every
+/// TextPainter (which reads no default) names it again.
+const kFont = 'Instrument Sans';
+
 /// The colours of the current appearance (light or dark), from the design tokens (design/tokens.json).
 class Palette {
   final bool dark;

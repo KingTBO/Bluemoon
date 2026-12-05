@@ -296,7 +296,7 @@ class DaysState extends State<DaysScreen> with TickerProviderStateMixin {
         physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
         padding: EdgeInsets.fromLTRB(0, math.max(mq.padding.top + 10, 24), 0, 104 + mq.padding.bottom),
         child: DefaultTextStyle(
-          style: TextStyle(fontSize: 17, color: pal.label, letterSpacing: -.2),
+          style: TextStyle(fontFamily: kFont, fontSize: 17, color: pal.label, letterSpacing: -.2),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             if (first1) _firstUse(pal, zh, l) else _totals(pal, zh, l),
             _calendar(pal, zh, l, first1),
@@ -1235,7 +1235,7 @@ class _AvgPainter extends CustomPainter {
     final ymax = math.max(20, (mx * 1.12 / 4).ceil() * 4).toDouble();
     double y(double v) => top + pH - pH * v / ymax;
     TextPainter tp(String t, double fs, FontWeight w, Color c) => TextPainter(
-          text: TextSpan(text: t, style: TextStyle(fontSize: fs, fontWeight: w, color: c, fontFeatures: const [FontFeature.tabularFigures()])),
+          text: TextSpan(text: t, style: TextStyle(fontFamily: kFont, fontSize: fs, fontWeight: w, color: c, fontFeatures: const [FontFeature.tabularFigures()])),
           textDirection: TextDirection.ltr,
         )..layout();
     void text(String t, double x, double yy, {bool on = false, bool clear = false}) {

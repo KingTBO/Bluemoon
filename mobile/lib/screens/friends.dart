@@ -311,7 +311,7 @@ class _FriendsScreenState extends State<FriendsScreen> with TickerProviderStateM
         padding: EdgeInsets.fromLTRB(0, top, 0, bottom - cut),
         child: ConstrainedBox(
           constraints: BoxConstraints(minHeight: math.max(0, box.maxHeight - top - bottom + cut)),
-          child: DefaultTextStyle(style: TextStyle(fontSize: 17, color: pal.label, letterSpacing: -.2), child: child),
+          child: DefaultTextStyle(style: TextStyle(fontFamily: kFont, fontSize: 17, color: pal.label, letterSpacing: -.2), child: child),
         ),
       ),
     );

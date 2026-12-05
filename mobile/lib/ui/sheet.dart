@@ -163,7 +163,7 @@ Future<T?> showFloat<T>(BuildContext context, WidgetBuilder builder) => showGene
                   boxShadow: const [BoxShadow(color: Color(0x47000000), blurRadius: 64, offset: Offset(0, 24))],
                 ),
                 child: DefaultTextStyle(
-                  style: TextStyle(fontSize: 17, height: 1.3, color: p.label, letterSpacing: -.2),
+                  style: TextStyle(fontFamily: kFont, fontSize: 17, height: 1.3, color: p.label, letterSpacing: -.2),
                   child: SingleChildScrollView(padding: const EdgeInsets.fromLTRB(0, 22, 0, 16), child: Builder(builder: builder)),
                 ),
               ),
@@ -309,7 +309,7 @@ class _SheetFrameState extends State<_SheetFrame> {
           width: double.infinity,
           decoration: BoxDecoration(color: p.bg, borderRadius: const BorderRadius.vertical(top: Radius.circular(34))),
           child: DefaultTextStyle(
-            style: TextStyle(fontSize: 17, height: 1.3, color: p.label, letterSpacing: -.2),
+            style: TextStyle(fontFamily: kFont, fontSize: 17, height: 1.3, color: p.label, letterSpacing: -.2),
             child: Listener(
               onPointerDown: _down,
               onPointerMove: (e) {

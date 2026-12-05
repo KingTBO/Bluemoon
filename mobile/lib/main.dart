@@ -1,4 +1,5 @@
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart' show LicenseEntryWithLineBreaks, LicenseRegistry;
 import 'package:flutter/services.dart';
 
 import 'brand/brand.g.dart';
@@ -11,9 +12,14 @@ import 'screens/home.dart';
 import 'state/store.dart';
 import 'ui/l10n.dart';
 import 'ui/orb.dart';
+import 'ui/theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Instrument Sans's licence (SIL OFL 1.1) travels with the app
+  LicenseRegistry.addLicense(() async* {
+    yield LicenseEntryWithLineBreaks(['Instrument Sans'], await rootBundle.loadString('assets/fonts/OFL.txt'));
+  });
   // draw under the status bar and the navigation bar, so the sky reaches the edges (no navy strip at the bottom)
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   SystemChrome.setSystemUIOverlayStyle(
@@ -46,6 +52,27 @@ class App extends StatelessWidget {
   final Store store;
   const App({super.key, required this.store});
 
+  /// Apple's look, drawn in the app's typeface (ui/theme.dart kFont): every Cupertino text style keeps its size and
+  /// colour and only changes the font.
+  static final theme = () {
+    final t = const CupertinoTextThemeData(primaryColor: DarkColors.tint);
+    TextStyle f(TextStyle s) => s.copyWith(fontFamily: kFont);
+    return CupertinoThemeData(
+      primaryColor: DarkColors.tint,
+      textTheme: t.copyWith(
+        textStyle: f(t.textStyle),
+        actionTextStyle: f(t.actionTextStyle),
+        actionSmallTextStyle: f(t.actionSmallTextStyle),
+        tabLabelTextStyle: f(t.tabLabelTextStyle),
+        navTitleTextStyle: f(t.navTitleTextStyle),
+        navLargeTitleTextStyle: f(t.navLargeTitleTextStyle),
+        navActionTextStyle: f(t.navActionTextStyle),
+        pickerTextStyle: f(t.pickerTextStyle),
+        dateTimePickerTextStyle: f(t.dateTimePickerTextStyle),
+      ),
+    );
+  }();
+
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
@@ -59,7 +86,7 @@ class App extends StatelessWidget {
           child: CupertinoApp(
             title: zh ? Brand.nameZh : Brand.nameEn,
             debugShowCheckedModeBanner: false,
-            theme: const CupertinoThemeData(primaryColor: DarkColors.tint),
+            theme: theme,
             // Me, Appearance: Light or Dark sets the brightness every screen reads; Auto keeps the phone's. The app is always
             // wrapped in the same MediaQuery: returning the bare child for Auto changed the tree's shape, so a switch to or
             // from Auto rebuilt every screen from scratch (the moon reloaded and showed blurry first, Tengbo 27 Nov 2026).

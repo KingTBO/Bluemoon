@@ -542,7 +542,7 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
         systemNavigationBarIconBrightness: c.dark ? Brightness.light : Brightness.dark,
       ),
       child: DefaultTextStyle(
-        style: TextStyle(color: c.ink, fontSize: 17, letterSpacing: -.37, height: 1.3),
+        style: TextStyle(fontFamily: kFont, color: c.ink, fontSize: 17, letterSpacing: -.37, height: 1.3),
         child: LayoutBuilder(
           builder: (context, box) {
             final top = math.max(mq.padding.top, 14.0), bottom = tabBarRoom(mq) + 12;
@@ -911,6 +911,7 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
   Widget _read(SkyTheme c, String k, String alt, String? bigText, int bigSec, bool set, bool greet, double bigSize, ({String txt, bool quiet}) tip, bool nowBtn, double el, CurFast? cur, {String? last, String? clock}) {
     final kStyle = TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: c.ink2, height: 1.3, letterSpacing: .15);
     final digits = TextStyle(
+      fontFamily: kFont,
       fontSize: bigSize,
       fontWeight: FontWeight.w300,
       height: 1,

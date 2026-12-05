@@ -128,7 +128,7 @@ class _MeScreenState extends State<MeScreen> {
         physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
         padding: EdgeInsets.fromLTRB(0, math.max(mq.padding.top + 10, 24), 0, 104 + mq.padding.bottom),
         child: DefaultTextStyle(
-          style: TextStyle(fontSize: 17, color: pal.label, letterSpacing: -.2),
+          style: TextStyle(fontFamily: kFont, fontSize: 17, color: pal.label, letterSpacing: -.2),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
