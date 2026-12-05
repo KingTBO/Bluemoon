@@ -55,6 +55,9 @@ jobs:
   testflight:
     needs: build
     runs-on: macos-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      marketing: ${{ steps.v.outputs.marketing }}
     # one signing job at a time across every branch: each run removes the API-made development certificates before and
     # after it archives, so two at once took each other's certificate ("Your team has no current certificates", run 37)
     concurrency:
@@ -88,10 +91,22 @@ jobs:
           flutter-version: 3.47.9
           channel: stable
           cache: true
+      # "marketing" is the version TestFlight shows: the one in mobile/ios_testflight_version (or the repository variable
+      # IOS_TESTFLIGHT_VERSION, which wins), so every upload shares that version (a TestFlight "train") and only the build
+      # number goes up. Apple fully reviews the first build of each version for external testers; later builds of an
+      # approved version usually pass in minutes. Tengbo picked this on 2026-12-05 and says when the version changes:
+      # then edit that file. With the file empty or gone it falls back to the app's version (a new one every build).
+      # The app itself (Me) and What to Test still show the real version from version.dart / js/version.js.
       - name: Version
         if: steps.ok.outputs.go == 'true'
         id: v
-        run: echo "version=$(sed -E "s/.*'([0-9.]+)'.*/\1/" ../js/version.js)" >> "$GITHUB_OUTPUT"
+        env:
+          TRAIN: ${{ vars.IOS_TESTFLIGHT_VERSION }}
+        run: |
+          v="$(sed -E "s/.*'([0-9.]+)'.*/\1/" ../js/version.js)"
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          [ -n "$TRAIN" ] || TRAIN="$(tr -d '[:space:]' < ios_testflight_version 2>/dev/null || true)"
+          echo "marketing=${TRAIN:-$v}" >> "$GITHUB_OUTPUT"
       - name: The App Store Connect key
         if: steps.ok.outputs.go == 'true'
         run: |
@@ -108,7 +123,7 @@ jobs:
         if: steps.ok.outputs.go == 'true'
         run: |
           flutter pub get
-          flutter build ios --release --no-codesign --build-name "${{ steps.v.outputs.version }}" --build-number "${{ github.run_number }}"
+          flutter build ios --release --no-codesign --build-name "${{ steps.v.outputs.marketing }}" --build-number "${{ github.run_number }}"
       - name: Archive and sign
         if: steps.ok.outputs.go == 'true'
         run: |
@@ -138,7 +153,7 @@ jobs:
             -allowProvisioningUpdates \
             -authenticationKeyPath "$RUNNER_TEMP/asc/AuthKey_$ASC_KEY_ID.p8" \
             -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID"
-          echo "::notice::Uploaded ${{ steps.v.outputs.version }} (${{ github.run_number }}) to TestFlight. Apple takes 5 to 30 minutes to process it."
+          echo "::notice::Uploaded ${{ steps.v.outputs.version }} as ${{ steps.v.outputs.marketing }} (${{ github.run_number }}) to TestFlight. Apple takes 5 to 30 minutes to process it."
       - name: Remove this run's development certificate
         if: always() && steps.ok.outputs.go == 'true'
         continue-on-error: true
@@ -146,4 +161,41 @@ jobs:
       - name: Remove the key
         if: always()
         working-directory: .
+        run: rm -rf "$RUNNER_TEMP/asc"
+
+  # Sends the build to the external testers once Apple has processed it: What to Test from CHANGELOG.md, added to the
+  # external group, submitted for TestFlight review, and older builds still waiting for review expired so the newest one
+  # is the one Apple looks at (mobile/tool/testflight_external.mjs). Only builds of the native app's own branch go out
+  # (repository variable TESTFLIGHT_EXTERNAL_BRANCH, default the branch of PR 339); feature branches stay internal.
+  # It waits on a Linux runner, so no Mac is held while Apple processes. A newer push cancels it, and the newer build goes.
+  # Repository variables, all optional: TESTFLIGHT_GROUP (the external group's name, needed only if there are several),
+  # TESTFLIGHT_EXPIRE_SUPERSEDED=false (leave older waiting builds alone), IOS_TESTFLIGHT_VERSION (see "Version" above).
+  external:
+    needs: testflight
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    if: >-
+      needs.testflight.outputs.marketing != '' &&
+      (github.head_ref || github.ref_name) == (vars.TESTFLIGHT_EXTERNAL_BRANCH || 'claude/project-thread-k4bkq4')
+    env:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+      TESTFLIGHT_GROUP: ${{ vars.TESTFLIGHT_GROUP }}
+      EXPIRE_SUPERSEDED: ${{ vars.TESTFLIGHT_EXPIRE_SUPERSEDED }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Send to external testers
+        run: |
+          mkdir -p "$RUNNER_TEMP/asc"
+          printf '%s' "$ASC_PRIVATE_KEY" > "$RUNNER_TEMP/asc/AuthKey_$ASC_KEY_ID.p8"
+          chmod 600 "$RUNNER_TEMP/asc/AuthKey_$ASC_KEY_ID.p8"
+          bundle="$(jq -r .appId mobile/design/brand.json)"
+          node mobile/tool/testflight_external.mjs "$RUNNER_TEMP/asc/AuthKey_$ASC_KEY_ID.p8" "$bundle" \
+            "${{ needs.testflight.outputs.marketing }}" "${{ github.run_number }}" "${{ needs.testflight.outputs.version }}"
+      - name: Remove the key
+        if: always()
         run: rm -rf "$RUNNER_TEMP/asc"
