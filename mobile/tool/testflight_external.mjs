@@ -83,6 +83,14 @@ function firstSentence(s) {
   if (out.length > 220) out = `${out.slice(0, 217).replace(/\s+\S*$/, '')}…`;
   return out;
 }
+// A line about the China edition 轻伴 alone never reaches Bluemoon's testers: the two apps are kept apart (Tengbo,
+// 2026-12-06: "轻伴的update写在了bluemoon上面 我们需要把这两个完全区分开来"). Such a line starts with 轻伴 or
+// names the China edition in its first sentence (the one testers see), unless that sentence names Bluemoon too, as a
+// change to both does ("... in both Bluemoon and 轻伴"). Rule in CHANGELOG.md, top.
+export const cnOnly = (s) => {
+  const f = firstSentence(plain(s));
+  return (/^轻伴/.test(f) || /China edition/i.test(f)) && !/Bluemoon/.test(f);
+};
 export function whatToTest(changelog, from, to, build) {
   const sections = [];
   let cur = null;
@@ -90,7 +98,7 @@ export function whatToTest(changelog, from, to, build) {
     const h = line.match(/^## (\d+\.\d+\.\d+)\s*$/);
     if (h) { cur = { v: h[1], items: [] }; sections.push(cur); continue; }
     const it = cur && line.match(/^- \*\*([a-z]+)\*\*\s+(.*)$/);
-    if (it && SHOWN.includes(it[1]) && !/^(Server|Tests?|CI|Web app)\b/.test(it[2])) cur.items.push(`• ${it[1][0].toUpperCase()}${it[1].slice(1)}: ${firstSentence(plain(it[2]))}`);
+    if (it && SHOWN.includes(it[1]) && !/^(Server|Tests?|CI|Web app)\b/.test(it[2]) && !cnOnly(it[2])) cur.items.push(`• ${it[1][0].toUpperCase()}${it[1].slice(1)}: ${firstSentence(plain(it[2]))}`);
   }
   const picked = sections.filter((s) => cmp(s.v, to) <= 0 && (from ? cmp(s.v, from) > 0 : s.v === to) && s.items.length);
   let text = `Bluemoon ${to} (${build})\n`;

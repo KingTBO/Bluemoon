@@ -326,7 +326,10 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
     // In the eating window the moon rests (Tengbo, 2026-12-03, picked "B · Clock time, moon rests"): it stays as full as
     // the last fast made it, a full moon after a goal reached and a part moon after an early end, and no longer drains
     // as the window passes. Nothing on Today runs out there; the dot on the line still shows the time.
-    double tgtP = mode == 'fast' ? discFill(el, goal) : (mode == 'eat' ? discFill(hours(le!), le.goalH) : 0.0);
+    // With no fast and no eating window (never fasted yet, the window over, a break or a cheat day) the moon and the sun
+    // show as they are, whole and lit, as in Bluemoon's setup that hands its full moon to this disc (Tengbo, 2026-12-06:
+    // "太阳和月亮该是什么样 就是什么样"). A new fast takes the light back to 12 o'clock and fills it again.
+    double tgtP = mode == 'fast' ? discFill(el, goal) : (mode == 'eat' ? discFill(hours(le!), le.goalH) : 1.0);
     final eh = _endHold;
     if (eh != null) {
       if (t < eh.until) {
@@ -495,7 +498,9 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
     final night = sk.sky.id == 'night' || sk.sky.id == 'first' || sk.sky.id == 'evening';
     final w = mq.size.width;
     final bigSize = math.min(80.0, w * .165) * (mq.size.height <= 700 ? 64 / 80 : 1);
-    final orbLabel = '${mode == 'eat' ? _l('Last fast: ', '上次断食：') : _l('Fast progress: ', '断食进度：')}${(tgtP * 100).round()}%';
+    final orbLabel = mode == 'idle'
+        ? (sk.moon >= .5 ? _l('The moon', '月亮') : _l('The sun', '太阳'))
+        : '${mode == 'eat' ? _l('Last fast: ', '上次断食：') : _l('Fast progress: ', '断食进度：')}${(tgtP * 100).round()}%';
     // the close-up of the moon or the sun keeps the time in view: the stage of the sky, how far in, and Today's own count
     // It opens whenever Today shows a moon or a sun, also with no fast running (Tengbo, 2026-12-04: people whose eating
     // window is over, and people who have never fasted, "shall be allowed to drop by with the moon in bigger scale").

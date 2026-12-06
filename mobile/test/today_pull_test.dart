@@ -189,7 +189,7 @@ void main() {
 
   testWidgets('with no fast running the moon still comes out large, pulled or tapped, with the plan that is waiting', (t) async {
     await today(t, fasting: false);
-    expect(t.widget<Orb>(k('orb')).p, 0, reason: 'the eating window is over: the moon waits unlit');
+    expect(t.widget<Orb>(k('orb')).p, 1, reason: 'the eating window is over: the moon shows whole, as it is (Tengbo, 2026-12-06)');
     await pullDown(t);
     expect(disc().r, closeTo(393, .5), reason: 'all the way to the close-up');
     expect(words('moonPill'), 'Night');
