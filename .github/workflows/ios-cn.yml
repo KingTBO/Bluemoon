@@ -126,6 +126,20 @@ jobs:
             -authenticationKeyPath "$RUNNER_TEMP/asc/AuthKey_$ASC_KEY_ID.p8" \
             -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID"
           echo "::notice::Uploaded 轻伴 ${{ steps.v.outputs.version }} (${{ github.run_number }}) to TestFlight. Apple takes 5 to 30 minutes to process it."
+      # APP备案 (China's app filing) asks for the iPhone app's Bundle ID and its signing certificate's public key and
+      # fingerprints. The build is signed by Apple's cloud-managed distribution certificate, which no one holds as a
+      # file, so export the same archive once more as an .ipa and read them off the signed app. Never fails the upload.
+      - name: Certificate facts for the filing (备案)
+        if: steps.ok.outputs.go == 'true'
+        continue-on-error: true
+        run: |
+          sed 's#<string>upload</string>#<string>export</string>#' "$RUNNER_TEMP/export.plist" > "$RUNNER_TEMP/export-ipa.plist"
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/Runner.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/export-ipa.plist" -exportPath "$RUNNER_TEMP/ipa" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$RUNNER_TEMP/asc/AuthKey_$ASC_KEY_ID.p8" \
+            -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" >/dev/null
+          bash tool/cert_info.sh "$(ls "$RUNNER_TEMP"/ipa/*.ipa | head -1)" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Remove this run's development certificate
         if: always() && steps.ok.outputs.go == 'true'
         continue-on-error: true

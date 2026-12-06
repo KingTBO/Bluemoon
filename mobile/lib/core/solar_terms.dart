@@ -92,12 +92,15 @@ class TermDay {
   SolarTerm get next => solarTerms[(i + 1) % 24];
 }
 
-/// "2026-12-06" (or now) -> that day's term.
+/// "2026-12-06" (or today on this phone) -> that day's term. Without a day it takes the phone's own date, the day
+/// Friends shows, so the sky's ink and the term on the page agree (they did not between midnight in Beijing and
+/// midnight where the phone is).
 TermDay termOfDay([String? day]) {
   final m = day == null ? null : RegExp(r'^(\d{4})-(\d{2})-(\d{2})').firstMatch(day);
   final DateTime d;
   if (m == null) {
-    d = _bjDay(DateTime.now());
+    final n = DateTime.now();
+    d = DateTime.utc(n.year, n.month, n.day);
   } else {
     d = DateTime.utc(int.parse(m[1]!), int.parse(m[2]!), int.parse(m[3]!));
   }
