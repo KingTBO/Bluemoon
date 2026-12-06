@@ -144,7 +144,8 @@ class MoonCloseUp extends StatefulWidget {
     opaque: false,
     transitionDuration: Duration.zero,
     reverseTransitionDuration: Duration.zero,
-    pageBuilder: (_, _, _) => MoonCloseUp._(orb, info, sky, pulled, key: pulled ? _same : null),
+    // the same key as the one drawn above the pages, so the close-up can move between the two without being drawn anew
+    pageBuilder: (_, _, _) => MoonCloseUp._(orb, info, sky, pulled, key: _same),
   );
 
   @override
@@ -332,6 +333,7 @@ class _MoonCloseUpState extends State<MoonCloseUp> with TickerProviderStateMixin
     _pulling = false;
     if (to == 1) _page();
     if (to == 0) {
+      _unpage();
       _dragging = false;
       _spin(_ax, 0, 0);
       _spin(_ay, 0, 0);
@@ -358,6 +360,21 @@ class _MoonCloseUpState extends State<MoonCloseUp> with TickerProviderStateMixin
     MoonCloseUp._entry = null;
     Navigator.of(context, rootNavigator: true).push(MoonCloseUp._page(widget.orb, widget.info, widget.sky, true));
     e.remove();
+  }
+
+  // On the way back Today takes the finger again at once. Tengbo, 2026-12-06: "when it goes back, and I was pressing
+  // on the other area of the UI, it still shows the moon in full size". A page holds every touch until it is gone (its
+  // barrier), and a tap on the close-up turned it round, so a tap on Today while the moon shrank opened it again. Now
+  // the page gives way to the same close-up drawn above the pages, which lets every touch through to Today.
+  void _unpage() {
+    if (MoonCloseUp._entry != null) return;
+    final r = ModalRoute.of(context), nav = Navigator.of(context, rootNavigator: true), over = nav.overlay;
+    if (r == null || over == null) return;
+    final w = widget;
+    final e = OverlayEntry(builder: (_) => MoonCloseUp._(w.orb, w.info, w.sky, w.pulled, key: MoonCloseUp._same));
+    MoonCloseUp._entry = e;
+    over.insert(e);
+    nav.removeRoute(r);
   }
 
   // a spring stops a hair short of its end: put it exactly there, and leave once it is back on Today
@@ -510,7 +527,12 @@ class _MoonCloseUpState extends State<MoonCloseUp> with TickerProviderStateMixin
             child: const IgnorePointer(
               child: DecoratedBox(
                 decoration: BoxDecoration(
-                  gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0x00060918), Color(0xB3060918), Color(0xD9060918)], stops: [0, .55, 1]),
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [Color(0x00060918), Color(0xB3060918), Color(0xD9060918)],
+                    stops: [0, .55, 1],
+                  ),
                 ),
               ),
             ),
@@ -540,7 +562,14 @@ class _MoonCloseUpState extends State<MoonCloseUp> with TickerProviderStateMixin
                             _info.pill,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: ink, height: 1.2, letterSpacing: -.1, fontFeatures: const [FontFeature.tabularFigures()]),
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w500,
+                              color: ink,
+                              height: 1.2,
+                              letterSpacing: -.1,
+                              fontFeatures: const [FontFeature.tabularFigures()],
+                            ),
                           ),
                         ),
                       ),
@@ -602,7 +631,14 @@ class _MoonCloseUpState extends State<MoonCloseUp> with TickerProviderStateMixin
                             _info.time,
                             key: const ValueKey('moonTime'),
                             maxLines: 1,
-                            style: TextStyle(fontSize: 44, fontWeight: FontWeight.w300, color: ink, height: 1, letterSpacing: -1.4, fontFeatures: const [FontFeature.tabularFigures()]),
+                            style: TextStyle(
+                              fontSize: 44,
+                              fontWeight: FontWeight.w300,
+                              color: ink,
+                              height: 1,
+                              letterSpacing: -1.4,
+                              fontFeatures: const [FontFeature.tabularFigures()],
+                            ),
                           ),
                         ),
                       ],
@@ -649,27 +685,31 @@ class _MoonCloseUpState extends State<MoonCloseUp> with TickerProviderStateMixin
           onDismiss: () => _go(0),
           child: FadeTransition(
             opacity: _fade,
-            child: Listener(
-              onPointerDown: (e) => _down = e.position,
-              child: GestureDetector(
-                key: const ValueKey('moonCloseUp'),
-                behavior: HitTestBehavior.opaque,
-                // a screen reader closes with the Close button or its own back gesture, not by tapping the picture
-                excludeFromSemantics: true,
-                onTap: () {
-                  Haptics.play('light');
-                  _go(_to == 0 ? 1 : 0);
-                },
-                onPanStart: _panStart,
-                onPanUpdate: _panMove,
-                onPanEnd: _panEnd,
-                onPanCancel: () => _panEnd(DragEndDetails()),
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    RepaintBoundary(child: CustomPaint(painter: _MoonPainter(this, Listenable.merge([_z, _ax, _ay, _loaded, widget.orb.frame])))),
-                    words,
-                  ],
+            // going back, it takes no touch: Today under it has them (see _unpage)
+            child: IgnorePointer(
+              ignoring: _to == 0,
+              child: Listener(
+                onPointerDown: (e) => _down = e.position,
+                child: GestureDetector(
+                  key: const ValueKey('moonCloseUp'),
+                  behavior: HitTestBehavior.opaque,
+                  // a screen reader closes with the Close button or its own back gesture, not by tapping the picture
+                  excludeFromSemantics: true,
+                  onTap: () {
+                    Haptics.play('light');
+                    _go(_to == 0 ? 1 : 0);
+                  },
+                  onPanStart: _panStart,
+                  onPanUpdate: _panMove,
+                  onPanEnd: _panEnd,
+                  onPanCancel: () => _panEnd(DragEndDetails()),
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      RepaintBoundary(child: CustomPaint(painter: _MoonPainter(this, Listenable.merge([_z, _ax, _ay, _loaded, widget.orb.frame])))),
+                      words,
+                    ],
+                  ),
                 ),
               ),
             ),

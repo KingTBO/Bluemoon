@@ -116,6 +116,58 @@ void main() {
     expect(disc().r, closeTo(393, .5));
   });
 
+  testWidgets('while the moon goes back Today takes the finger at once: a tap there never opens it again', (t) async {
+    // Tengbo, 2026-12-06 (a screen recording): "when it goes back, and I was pressing on the other area of the UI, it
+    // still shows the moon in full size". A tap on Today while the moon shrank landed on the close-up and turned it round.
+    await today(t);
+    final r0 = t.getRect(k('orb')).width * 84 / 236;
+    // pulled out, then sent back with a swipe up
+    final g = await t.startGesture(const Offset(60, 330));
+    await g.moveBy(const Offset(0, 30));
+    for (var i = 0; i < 20; i++) {
+      await g.moveBy(const Offset(0, 10));
+      await t.pump(const Duration(milliseconds: 16));
+    }
+    await g.up();
+    await step(t, 1200);
+    expect(disc().r, closeTo(393, .5));
+    final g2 = await t.startGesture(const Offset(200, 700));
+    await g2.moveBy(const Offset(0, -40));
+    for (var i = 0; i < 20; i++) {
+      await g2.moveBy(const Offset(0, -10));
+      await t.pump(const Duration(milliseconds: 16));
+    }
+    await g2.up();
+    await t.pump(const Duration(milliseconds: 16));
+    await t.pump(const Duration(milliseconds: 16));
+    expect(k('moonCloseUp'), findsOneWidget, reason: 'still on its way back');
+    // a tap on the sky, where the close-up still is
+    await t.tapAt(const Offset(200, 560));
+    var last = disc().r;
+    for (var i = 0; i < 60 && k('moonCloseUp').evaluate().isNotEmpty; i++) {
+      await t.pump(const Duration(milliseconds: 16));
+      if (k('moonCloseUp').evaluate().isEmpty) break;
+      expect(disc().r, lessThanOrEqualTo(last + .01), reason: 'frame $i: the tap did not turn it round, it only shrinks');
+      last = disc().r;
+    }
+    await step(t, 300);
+    expect(k('moonCloseUp'), findsNothing, reason: 'back on Today');
+    expect(last, closeTo(r0, 2));
+
+    // tapped open, closed with its button, and a tab tapped on the way back: the tab opens
+    await t.tap(k('orb'));
+    await step(t, 1200);
+    expect(disc().r, closeTo(393, .5));
+    await t.tap(k('moonClose'));
+    await t.pump(const Duration(milliseconds: 16));
+    await t.pump(const Duration(milliseconds: 16));
+    expect(k('moonCloseUp'), findsOneWidget, reason: 'still on its way back');
+    await t.tap(k('tab1'));
+    await step(t, 1200);
+    expect(k('moonCloseUp'), findsNothing);
+    expect(find.byType(DaysScreen), findsOneWidget, reason: 'the tap reached the tab bar under the shrinking moon');
+  });
+
   testWidgets('a swipe up on Today pulls the body sheet up under the finger; a short one lets it fall back', (t) async {
     await today(t);
     double top() => t.getTopLeft(find.byKey(const ValueKey('sheetFrame'))).dy;
