@@ -22,6 +22,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../brand/brand.g.dart';
 import '../core/edition.dart';
 import '../native/push.dart';
 import '../state/store.dart';
@@ -45,8 +46,9 @@ class CloudCfg {
   /// Is there a server to sign in to? Always for the global edition; for the China edition once its project exists.
   static bool get ready => url.isNotEmpty && key.isNotEmpty;
 
-  /// Where a sign-in comes back to. Supabase must list it under Authentication, URL Configuration, Redirect URLs.
-  static const redirect = 'app.bluemoon.fasting://auth';
+  /// Where a sign-in comes back to: the app's own link (app.bluemoon.fasting://auth, in the China edition
+  /// app.bluemoon.fasting.cn://auth). Supabase must list it under Authentication, URL Configuration, Redirect URLs.
+  static const redirect = '${Brand.appId}://auth';
 }
 
 /// A signed-in session (the web app's lightly:auth).

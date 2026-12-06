@@ -56,11 +56,12 @@ Owner steps once the China project exists (the filing holder's Alibaba Cloud acc
    with SMS rights, sign name, template code), OTP length 6, expiry 300 s. A person can start with Alibaba's own
    signature and template (`GOTRUE_SMS_ALIYUN_IS_TEST=true`, 号码认证 · 短信认证); our own 【轻伴】 signature needs a company.
    The key is pasted there by the owner, never in a chat or a file.
-2. Apple provider with the China edition's own app id as Client ID (once it has one).
+2. Apple provider with the China edition's own app id `app.bluemoon.fasting.cn` as Client ID.
 3. Run `supabase/schema.sql`, `friends.sql`, `push.sql`, `notification_copy.sql` and `trend.sql` there, as on the global project.
 
-Not yet in the China edition: its own app id and store listing, leaving Firebase out (Cheers need Apple's push direct
-on iPhone and the phone makers' push on Android), and the China privacy policy.
+Since 0.159.0 the China edition is its own app (`app.bluemoon.fasting.cn`, 轻伴) with its own TestFlight build and no
+Firebase: `docs/china-edition.md`. Not yet: China push (Apple's push direct on iPhone, the phone makers' push on Android)
+and the China privacy policy.
 
 ## Later
 

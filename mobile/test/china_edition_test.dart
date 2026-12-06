@@ -2,9 +2,11 @@
 // is, mainland numbers, a phone sign-in against a pretend Supabase, and the sign-in sheet Tengbo picked (A, the number
 // in the sheet: lib/screens/phone_sign_in.dart).
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:fasting_app/cloud/cloud.dart';
 import 'package:fasting_app/core/edition.dart';
+import 'package:fasting_app/native/firebase_cfg.dart';
 import 'package:fasting_app/state/store.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart';
@@ -36,6 +38,27 @@ void main() {
     expect(CloudCfg.url, isNot(contains('eqvdxzbnumuudkqfkyyb')));
     expect(CloudCfg.key, isNot(startsWith('sb_publishable_yU0h')));
     expect(CloudCfg.ready, isFalse);
+  });
+
+  test('the China edition has no Firebase (Google is blocked in mainland China), so no Cheer notifications for now', () {
+    expect(FirebaseCfg.ok, isTrue);
+    editionOverride = Edition.china;
+    expect(FirebaseCfg.ok, isFalse);
+  });
+
+  // .github/workflows/ios-cn.yml makes the China edition with `dart run tool/apply_brand.dart --edition cn` on its
+  // runner only: the repo must always hold the global app, or a plain build would come out as 轻伴 for China.
+  test('the China edition is its own app id, and the repo keeps the global app', () {
+    final brand = jsonDecode(File('design/brand.json').readAsStringSync()) as Map<String, dynamic>;
+    final cn = brand['editions']['cn'] as Map<String, dynamic>;
+    expect(cn['appId'], 'app.bluemoon.fasting.cn');
+    expect(cn['name'], {'en': '轻伴', 'zh': '轻伴'});
+    expect(CloudCfg.redirect, '${brand['appId']}://auth');
+    final pbx = File('ios/Runner.xcodeproj/project.pbxproj').readAsStringSync();
+    expect(pbx, contains('PRODUCT_BUNDLE_IDENTIFIER = ${brand['appId']};'));
+    expect(pbx, isNot(contains('fasting.cn')));
+    expect(File('ios/Runner/Info.plist').readAsStringSync(), isNot(contains('fasting.cn')));
+    expect(File('android/app/build.gradle.kts').readAsStringSync(), contains('applicationId = "${brand['appId']}"'));
   });
 
   test('mainland mobile numbers, however they are typed', () {
