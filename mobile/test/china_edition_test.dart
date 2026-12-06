@@ -161,7 +161,26 @@ void main() {
       debugDefaultTargetPlatformOverride = null;
     });
 
-    testWidgets('agree, number, code: signed in at the sixth digit, and the sheet closes', (t) async {
+    // Tengbo, 2026-12-06: "the Chinese one no need to include the English language"
+    testWidgets('the China edition is 中文 only: no Language row, and English can never be chosen', (t) async {
+      final lang = find.byKey(const ValueKey('me-lang'), skipOffstage: false);
+      editionOverride = Edition.global;
+      final (g, _) = await open(t);
+      expect(lang, findsOneWidget);
+      g.setLang('en');
+      expect(g.lang, 'en');
+      await t.pumpWidget(const SizedBox());
+
+      editionOverride = Edition.china;
+      final (s, _) = await open(t);
+      expect(lang, findsNothing);
+      expect(find.text('我的', skipOffstage: false), findsWidgets);
+      expect(find.text('Sign in', skipOffstage: false), findsNothing);
+      s.setLang('en');
+      expect(s.lang, 'zh', reason: 'an old backup or a stray call cannot turn the China edition English');
+    });
+
+    testWidgets('agree, number, code: signed in at the sixth digit, and the sheet closes (in 中文, the only language)', (t) async {
       final (s, fake) = await open(t);
       await t.tap(k('phone'));
       await step(t, 600);
@@ -174,7 +193,7 @@ void main() {
       expect(find.text('138 0013 8000'), findsOneWidget, reason: 'grouped 3-4-4 while typed');
       await t.tap(k('phSend'));
       await step(t, 300);
-      expect(find.text('Tick the box to agree to the Terms and the Privacy Policy first.'), findsOneWidget);
+      expect(find.text('请先勾选同意《用户协议》和《隐私政策》。'), findsOneWidget);
       expect(fake.to('/auth/v1/otp'), isEmpty);
 
       await t.tap(k('phAgree'));
@@ -183,7 +202,7 @@ void main() {
       await t.enterText(k('phIn'), '1280013800');
       await t.tap(k('phSend'));
       await step(t, 300);
-      expect(find.text('Enter an 11-digit mainland China mobile number.'), findsOneWidget);
+      expect(find.text('请输入 11 位中国大陆手机号。'), findsOneWidget);
       expect(fake.to('/auth/v1/otp'), isEmpty);
 
       await t.enterText(k('phIn'), '+86 138 0013 8000');
@@ -193,7 +212,7 @@ void main() {
       expect(fake.to('/auth/v1/otp').single.url.host, 'cn.example.com', reason: 'the China server, never the global one');
       expect(k('phCodeStep'), findsOneWidget);
       expect(find.textContaining('+86 138 0013 8000', findRichText: true), findsOneWidget);
-      expect(find.text('Send again in 60 s'), findsOneWidget);
+      expect(find.text('60 秒后可重新发送'), findsOneWidget);
 
       await t.enterText(k('phCode'), '48291');
       await step(t, 200);
@@ -203,7 +222,7 @@ void main() {
       expect(jsonDecode(fake.to('/auth/v1/verify').single.body), {'type': 'sms', 'phone': '+8613800138000', 'token': '482913'});
       expect(s.cloud.signedIn, isTrue);
       expect(k('phCodeStep'), findsNothing, reason: 'the sheet closes once signed in');
-      expect(find.text('Signed in.'), findsOneWidget);
+      expect(find.text('已登录。'), findsOneWidget);
       await step(t, 5000);
     });
 

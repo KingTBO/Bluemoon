@@ -10,6 +10,7 @@ Bluemoon; China work must not change it.
 | App id (iPhone and Android) | `app.bluemoon.fasting` | `app.bluemoon.fasting.cn` |
 | Live Activity extension | `app.bluemoon.fasting.LightlyLive` | `app.bluemoon.fasting.cn.LightlyLive` (registered by the first build) |
 | Name under the icon | Bluemoon (中文: 轻伴) | 轻伴 in every language |
+| Language | English and 中文 (Me, Language) | 中文 only (Tengbo, 2026-12-06): no Language row, the phone's prompts in 中文 too (`Store.lang`, brand.json `zhOnly`) |
 | App's own link | `app.bluemoon.fasting://` | `app.bluemoon.fasting.cn://` |
 | Sign-in | Apple, Google, email link | phone number (+86) and Apple on iPhone (`docs/sign-in.md`) |
 | Server | Supabase in Ireland | its own Supabase in mainland China (Alibaba Cloud RDS Supabase), not made yet |

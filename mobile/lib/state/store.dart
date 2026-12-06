@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../cloud/cloud.dart';
 import '../core/core.dart';
+import '../core/edition.dart';
 import '../native/haptics.dart';
 import 'friends.dart';
 
@@ -53,7 +54,11 @@ class Store extends ChangeNotifier {
   /// The profile picture chosen in Me, saved as the web app saves it: {t:'icon', id} | {t:'google'} | {t:'photo', d}; null = the default.
   Map<String, dynamic>? avatar;
 
-  String? lang; // 'en' or 'zh'; null follows the phone
+  String? _lang; // 'en' or 'zh'; null follows the phone
+  /// The app's language: 'en' or 'zh', null follows the phone. The China edition is 中文 only (Tengbo, 2026-12-06: "the
+  /// Chinese one no need to include the English language"), whatever the phone or an old backup says.
+  String? get lang => isChina ? 'zh' : _lang;
+  set lang(String? v) => _lang = v;
   Profile profile = const Profile();
   String planId = '16';
   int customH = 16;

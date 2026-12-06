@@ -151,7 +151,8 @@ class _MeScreenState extends State<MeScreen> {
               ]),
               _gh(pal, l('App', '应用')),
               _group(pal, key: const ValueKey('grpApp'), [
-                _row(pal, 'lang', MeIcon.globe, 'navy', l('Language', '语言'), value: s.lang == null ? l('Same as phone', '跟随手机') : (zh ? '中文' : 'English'), onTap: () => choiceSheet(context, s, 'lang')),
+                // the China edition is 中文 only, so it has no Language row
+                if (!isChina) _row(pal, 'lang', MeIcon.globe, 'navy', l('Language', '语言'), value: s.lang == null ? l('Same as phone', '跟随手机') : (zh ? '中文' : 'English'), onTap: () => choiceSheet(context, s, 'lang')),
                 _row(pal, 'theme', MeIcon.half, 'navy', l('Appearance', '外观'), value: themeLabel(s.theme, zh), onTap: () => choiceSheet(context, s, 'theme')),
                 _sw(pal, 'haptics', MeIcon.vib, 'navy', l('Vibration', '振动'), s.haptics, (v) {
                   s.setHaptics(v);
