@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../brand/brand.g.dart';
 import '../core/core.dart';
+import '../core/edition.dart';
 import '../core/friends.dart' show frBase;
 import '../native/haptics.dart';
 import '../native/health.dart';
@@ -27,6 +28,7 @@ import 'import_sheets.dart';
 import 'me_sheets.dart';
 import 'notify_sheet.dart';
 import 'phone_check.dart';
+import 'phone_sign_in.dart';
 import 'today_sheets.dart';
 import '../ui/platform_look.dart';
 
@@ -149,7 +151,8 @@ class _MeScreenState extends State<MeScreen> {
               ]),
               _gh(pal, l('App', '应用')),
               _group(pal, key: const ValueKey('grpApp'), [
-                _row(pal, 'lang', MeIcon.globe, 'navy', l('Language', '语言'), value: s.lang == null ? l('Same as phone', '跟随手机') : (zh ? '中文' : 'English'), onTap: () => choiceSheet(context, s, 'lang')),
+                // the China edition is 中文 only, so it has no Language row
+                if (!isChina) _row(pal, 'lang', MeIcon.globe, 'navy', l('Language', '语言'), value: s.lang == null ? l('Same as phone', '跟随手机') : (zh ? '中文' : 'English'), onTap: () => choiceSheet(context, s, 'lang')),
                 _row(pal, 'theme', MeIcon.half, 'navy', l('Appearance', '外观'), value: themeLabel(s.theme, zh), onTap: () => choiceSheet(context, s, 'theme')),
                 _sw(pal, 'haptics', MeIcon.vib, 'navy', l('Vibration', '振动'), s.haptics, (v) {
                   s.setHaptics(v);
@@ -203,7 +206,8 @@ class _MeScreenState extends State<MeScreen> {
                 _row(pal, 'place', MeIcon.sun, 'grey', l('Location', '位置'), value: placeName(s.place, zh), onTap: () => placeSheet(context, s)),
                 // About you: the starting point, and the birthday for anyone who skipped it in setup (given once, then left alone)
                 if (s.body != null || s.bday == null) _row(pal, 'bodyinfo', MeIcon.lock, 'grey', l('About you', '关于你'), value: s.body != null ? l('Saved', '已保存') : l('Add birthday', '添加生日'), onTap: () => bodySheet(context, s)),
-                _row(pal, 'import', impD, 'grey', l('Import from another app', '从其他应用导入'), onTap: () => importSheet(context, s)),
+                // no Import in the China edition: no app sold in mainland China exports its fasts
+                if (!isChina) _row(pal, 'import', impD, 'grey', l('Import from another app', '从其他应用导入'), onTap: () => importSheet(context, s)),
                 _row(pal, 'export', expD, 'grey', l('Export my fasts', '导出我的记录'), onTap: () => exportSheet(context, s)),
                 _row(pal, 'erase', MeIcon.trash, 'red', l('Erase everything', '清除所有数据'), red: true, chev: false, onTap: () => eraseSheet(context, s)),
                 if (s.cloud.signedIn) _row(pal, 'delacct', userxD, 'red', l('Delete account', '删除账号'), red: true, chev: false, onTap: () => deleteAccountSheet(context, s)),
@@ -377,19 +381,34 @@ class _MeScreenState extends State<MeScreen> {
                   ),
                   const SizedBox(height: 10),
                 ],
-                google,
-                const SizedBox(height: 10),
-                SignInButton(
-                  key: const ValueKey('email'),
-                  label: l('Continue with email', '用邮箱继续'),
-                  bg: pal.fill,
-                  fg: pal.label,
-                  weight: FontWeight.w500,
-                  onTap: () {
-                    Haptics.play('light');
-                    emailSheet(context, s);
-                  },
-                ),
+                // the China edition: a phone number instead of Google and email (lib/screens/phone_sign_in.dart)
+                if (isChina)
+                  SignInButton(
+                    key: const ValueKey('phone'),
+                    label: l('Continue with phone number', '用手机号继续'),
+                    bg: pal.fill,
+                    fg: pal.label,
+                    weight: FontWeight.w500,
+                    onTap: () {
+                      Haptics.play('light');
+                      phoneSignInSheet(context, s, lede: ('Signing in only backs up your fasts and opens Friends.', '登录只用来备份记录和使用朋友功能。'));
+                    },
+                  )
+                else ...[
+                  google,
+                  const SizedBox(height: 10),
+                  SignInButton(
+                    key: const ValueKey('email'),
+                    label: l('Continue with email', '用邮箱继续'),
+                    bg: pal.fill,
+                    fg: pal.label,
+                    weight: FontWeight.w500,
+                    onTap: () {
+                      Haptics.play('light');
+                      emailSheet(context, s);
+                    },
+                  ),
+                ],
               ],
             ),
           ),

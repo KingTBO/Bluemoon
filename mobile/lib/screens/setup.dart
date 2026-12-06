@@ -7,6 +7,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
 import '../core/core.dart';
+import '../core/edition.dart';
 import '../native/haptics.dart';
 import '../native/location.dart';
 import '../state/friends.dart';
@@ -21,6 +22,7 @@ import '../ui/theme.dart';
 import '../ui/wheel.dart';
 import 'days.dart' show numTxt;
 import 'friends_sheets.dart' show frSignInSheet;
+import 'phone_sign_in.dart' show phoneSignInSheet;
 import 'import_sheets.dart';
 import 'today.dart';
 
@@ -68,7 +70,7 @@ class SetupAnswers {
 
   /// welcome, why, sky, plan, safety, then the starting point (birthday and weights) only for "Lose weight" (never in Care mode), then for people who
   /// have fasted before their past fasts from another app (the last question, so tired people can skip it), then You're set
-  List<String> flow() => ['welcome', 'why', 'sky', 'plan', 'safety', if (has('lose') && !risky && !skip) 'body', if (before) 'import', 'summary'];
+  List<String> flow() => ['welcome', 'why', 'sky', 'plan', 'safety', if (has('lose') && !risky && !skip) 'body', if (before && !isChina) 'import', 'summary'];
 
   /// setup has no fasts yet: 23 h for people who have fasted before, 16 h for first-timers, 13 h in Care mode
   int cMax() => customMax(Profile(fastedBefore: before, safety: risky), const []);
@@ -148,12 +150,16 @@ class SetupState extends State<SetupScreen> with TickerProviderStateMixin {
     Haptics.play('light');
     _waiting = true;
     _syncAt = s.cloud.at;
-    frSignInSheet(context, s, back: true);
+    if (s.cloud.mustSignIn) {
+      phoneSignInSheet(context, s, lede: ('New here? A few short questions come next. Been here before? You go straight back to your fasts.', '新用户登录后回答几个小问题；老用户直接回到你的记录。'));
+    } else {
+      frSignInSheet(context, s, back: true);
+    }
   }
 
   void _cloudChanged() {
     if (!mounted || _restoring || leaving) return;
-    if (s.onboarded) {
+    if (s.onboarded && !s.cloud.mustSignIn) {
       _waiting = false;
       _restoring = true;
       setState(() {});
@@ -170,6 +176,8 @@ class SetupState extends State<SetupScreen> with TickerProviderStateMixin {
         ? ('Nothing saved on this account yet. Let’s set up.', '这个账号还没有备份，我们来设置吧。')
         : ('Signed in. Your backup didn’t load yet; it will try again.', '已登录。备份暂时没能载入，稍后会再试。');
     setState(() {});
+    // the China edition: signed in at the gate, a new person goes on to the questions by themselves
+    if (isChina && step == 0) next();
   }
 
   bool get reduce => MediaQuery.maybeDisableAnimationsOf(context) ?? false;
