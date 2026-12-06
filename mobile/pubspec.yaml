@@ -2,7 +2,7 @@ name: fasting_app
 description: "The Bluemoon (轻伴) app for Android and iPhone, written in Flutter. The name lives in design/brand.json."
 publish_to: 'none'
 # Same number as the web app (js/version.js): 0.MINOR.PATCH+build, build = MINOR*1000 + PATCH. test/version_test.dart checks it.
-version: 0.159.0+159000
+version: 0.161.0+161000
 
 environment:
   sdk: ^3.13.7
@@ -70,6 +70,8 @@ flutter:
     # Friends: the month's star-sign figures, engraved by Sidney Hall (Urania's Mirror, 1825, public domain), as in the web app's img/sky
     - assets/sky/
     - assets/fonts/OFL.txt
+    - assets/fonts/OFL-MaShanZheng.txt
+    - assets/fonts/OFL-NotoSerifSC.txt
   # the app's typeface, Instrument Sans (SIL Open Font License 1.1, assets/fonts/OFL.txt; Tengbo, 5 Dec 2026)
   fonts:
     - family: Instrument Sans
@@ -80,4 +82,15 @@ flutter:
         - asset: assets/fonts/InstrumentSans-SemiBold.ttf
           weight: 600
         - asset: assets/fonts/InstrumentSans-Bold.ttf
+          weight: 700
+    # 轻伴's Friends sky under the 24 solar terms: Ma Shan Zheng (brush) and Noto Serif SC (宋体), cut down to the characters
+    # the terms use (lib/core/solar_terms.dart, lib/screens/friends_sky_cn.dart; SIL OFL 1.1; run tool/cn_fonts.sh after
+    # changing any of their words)
+    - family: QingbanBrush
+      fonts:
+        - asset: assets/fonts/QingbanBrush.ttf
+    - family: QingbanSong
+      fonts:
+        - asset: assets/fonts/QingbanSong-400.ttf
+        - asset: assets/fonts/QingbanSong-700.ttf
           weight: 700

@@ -14,6 +14,8 @@ import '../brand/brand.g.dart';
 import '../cloud/cloud.dart';
 import '../core/core.dart';
 import '../core/friends.dart';
+import '../core/edition.dart';
+import '../core/solar_terms.dart';
 import '../core/zodiac.dart';
 import '../screens/friends_cheer.dart' show FrFx, FrFly;
 import 'store.dart';
@@ -373,7 +375,7 @@ class Friends extends ChangeNotifier {
   /// Every minute while the app is open, and when it comes back: share, and read again when Friends is on screen.
   void tick({required bool shown, required bool sheet}) {
     if (!enabled || !signedIn) return;
-    if (view != null && view!.sign != null && signAt(today()).k != view!.sign) _say();
+    if (view != null && view!.sign != null && (isChina ? termOfDay(today()).term.k : signAt(today()).k) != view!.sign) _say();
     publish();
     if (shown && !sheet) view != null ? loadBoard(false) : refresh();
   }
