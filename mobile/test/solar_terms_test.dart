@@ -192,6 +192,46 @@ void main() {
       await settle(t);
     });
 
+    testWidgets('China: the ring is a dial that turns under the finger and rests on a term', (t) async {
+      editionOverride = Edition.china;
+      CloudCfg.cnForTests = ('https://cn.example.com', 'sb_publishable_cn');
+      final now = termOfDay();
+      int back(int n) => (now.i + n + 48) % 24;
+      await openFriends(t, fake: FakeFriends(groups: [FakeFriends.g('g1', '晨练小队', 6)]), lang: 'zh');
+      await step(t, 1500);
+      await t.tap(k('frSign'));
+      await step(t, 1200);
+      expect(k('termPointer'), findsOneWidget);
+      final box = t.getRect(k('termRing')), c = box.center, r = box.width * .38;
+      // the right side of the ring drawn down: the dial turns clockwise and the term two before sits under the pointer
+      var g = await t.startGesture(c + Offset(r, 0));
+      for (var i = 0; i < 12; i++) {
+        await g.moveBy(const Offset(0, 5));
+        await t.pump(const Duration(milliseconds: 16));
+      }
+      await t.pump(const Duration(milliseconds: 400)); // a still finger: no flick
+      await g.up();
+      await step(t, 900);
+      expect(k('termRing'), findsOneWidget, reason: 'turning the dial never pulls the sheet down');
+      expect(k('termCard-${solarTerms[back(-2)].k}'), findsOneWidget);
+      // and back up the other way, a quarter of the ring past where it was: one after where it started
+      g = await t.startGesture(c + Offset(r, 0));
+      for (var i = 0; i < 24; i++) {
+        await g.moveBy(const Offset(0, -5));
+        await t.pump(const Duration(milliseconds: 16));
+      }
+      await t.pump(const Duration(milliseconds: 400));
+      await g.up();
+      await step(t, 900);
+      expect(k('termCard-${solarTerms[back(1)].k}'), findsOneWidget);
+      // a tap still goes straight to a term, the short way round
+      await t.tap(k('term-${solarTerms[now.i].k}'));
+      await step(t, 900);
+      expect(k('termCard-${now.term.k}'), findsOneWidget);
+      expect(find.text('此刻'), findsOneWidget);
+      await settle(t);
+    });
+
     testWidgets('Bluemoon keeps the star signs', (t) async {
       await openFriends(t, fake: FakeFriends(groups: [FakeFriends.g('g1', 'Morning crew', 6)]));
       await step(t, 1500);

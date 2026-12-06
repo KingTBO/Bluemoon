@@ -31,6 +31,7 @@ import 'friends_sheets.dart';
 import 'friends_cheer.dart';
 import 'friends_sky.dart';
 import 'friends_sky_cn.dart';
+import '../core/qr.dart';
 import '../ui/tab_swipe.dart';
 
 const _dow = [['S', '日'], ['M', '一'], ['T', '二'], ['W', '三'], ['T', '四'], ['F', '五'], ['S', '六']];
@@ -1444,7 +1445,8 @@ class _SelCard extends StatelessWidget {
   }
 }
 
-/// A group that is just you: the invite is right on the page.
+/// A group that is just you: the invite is right on the page, its QR code on the left and the code on the right (Tengbo
+/// picked B, 6 Dec 2026), so a friend beside you can scan it without another tap.
 class _InviteInline extends StatelessWidget {
   final Store s;
   final FrView v;
@@ -1453,26 +1455,53 @@ class _InviteInline extends StatelessWidget {
   Widget build(BuildContext context) {
     final pal = Palette.of(context), zh = Lang.of(context), inv = v.inv;
     String l(String en, String z) => zh ? z : en;
+    final label = Text(l('Invite code', '邀请码'), textAlign: inv == null ? TextAlign.center : TextAlign.left, style: TextStyle(fontSize: 13, height: 1.3, fontWeight: FontWeight.w500, color: pal.label2));
+    Widget code(double fs, TextAlign a) => Text(inv == null ? '…' : formatCode(inv['code'] as String?), key: const ValueKey('frInvCode'), textAlign: a, style: TextStyle(fontSize: fs, height: 1.25, fontWeight: FontWeight.w700, letterSpacing: fs * .14, color: pal.label, fontFeatures: const [FontFeature.tabularFigures()]));
+    final List<Widget> kids;
+    if (inv == null) {
+      kids = [label, Padding(padding: const EdgeInsets.only(top: 2), child: code(30, TextAlign.center))];
+    } else {
+      final link = joinLink(frJoinBase, inv['code'] as String? ?? '');
+      kids = [
+        Row(children: [
+          Semantics(
+            image: true,
+            label: l('QR code for the invite', '邀请二维码'),
+            child: Container(
+              key: const ValueKey('frInvQr'),
+              width: 124,
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(color: const Color(0xFFFFFFFF), borderRadius: BorderRadius.circular(12), border: Border.all(color: pal.separator)),
+              child: AspectRatio(aspectRatio: 1, child: CustomPaint(painter: QrPainter(qrMatrix(link)))),
+            ),
+          ),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              label,
+              const SizedBox(height: 2),
+              FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: code(26, TextAlign.left)),
+              const SizedBox(height: 6),
+              Text(l('Friends can scan it to join.', '朋友扫一扫就能加入。'), style: TextStyle(fontSize: 13, height: 1.35, color: pal.label2)),
+            ]),
+          ),
+        ]),
+        const SizedBox(height: 16),
+        InviteButtons(s: s, link: link, name: v.name, pad: false),
+        Padding(
+          padding: const EdgeInsets.only(top: 16, bottom: 4),
+          // the web app's .note outside a sheet: the page's own 17 pt text
+          child: Text(l('Valid for 7 days. Share it only with people you know.', '7 天内有效，请只发给你认识的人。'), textAlign: TextAlign.center, style: TextStyle(fontSize: 17, height: 1.47, letterSpacing: -.37, color: pal.label)),
+        ),
+      ];
+    }
     return Container(
       key: const ValueKey('frInv2'),
       margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
       decoration: BoxDecoration(color: pal.card, borderRadius: BorderRadius.circular(22)),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text(l('Invite code', '邀请码'), textAlign: TextAlign.center, style: TextStyle(fontSize: 13, height: 1.3, fontWeight: FontWeight.w500, color: pal.label2)),
-        Padding(
-          padding: EdgeInsets.fromLTRB(0, 2, 0, inv == null ? 0 : 14),
-          child: Text(inv == null ? '…' : formatCode(inv['code'] as String?), key: const ValueKey('frInvCode'), textAlign: TextAlign.center, style: TextStyle(fontSize: 30, height: 1.25, fontWeight: FontWeight.w700, letterSpacing: 4.2, color: pal.label, fontFeatures: const [FontFeature.tabularFigures()])),
-        ),
-        if (inv != null) ...[
-          InviteButtons(s: s, link: joinLink(frJoinBase, inv['code'] as String? ?? ''), name: v.name, pad: false),
-          Padding(
-            padding: const EdgeInsets.only(top: 16, bottom: 4),
-            // the web app's .note outside a sheet: the page's own 17 pt text
-            child: Text(l('Valid for 7 days. Share it only with people you know.', '7 天内有效，请只发给你认识的人。'), textAlign: TextAlign.center, style: TextStyle(fontSize: 17, height: 1.47, letterSpacing: -.37, color: pal.label)),
-          ),
-        ],
-      ]),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: kids),
     );
   }
 }
+
