@@ -17,7 +17,31 @@ Bluemoon; China work must not change it.
 | Import from other apps | yes | none (no app sold in mainland China exports its fasts; Zero is not there; checked 2026-12-06) |
 | Ramadan mode, prayer times, Qibla | yes | none (religious content online needs a licence in mainland China; `Store.ramOn`) |
 | Cheer notifications | Firebase | off for now (Google is blocked in mainland China; later Apple's push direct and the phone makers' push) |
+| Friends sky | the month's western star sign (engraved figures) | the 24 solar terms (二十四节气) on 宣纸 paper (Tengbo, 2026-12-06, look "A+C"): see below |
 | Store | every country but mainland China | mainland China only |
+
+## Friends under the 24 solar terms
+
+Tengbo, 2026-12-06: "朋友这个功能 在国外…设计星座对吧 但是在国内 可以是中国的24节气！" and "要有中国元素的特色设计 要体现出东方的艺术美学
+还有就是要有中国本土特色". He picked look "A+C" from pictures (all 24: /mnt/project-files/fasting-app/china/solar-terms-all-24.png).
+
+- **Which term:** `lib/core/solar_terms.dart` works out the sun's apparent longitude (Meeus, low accuracy, within about a
+  quarter of an hour of the published moments; a term that begins within minutes of midnight could land on the
+  neighbouring day). A term starts every 15° from 立春 at 315°, by Beijing time; a day belongs to the term in force at its
+  end, as calendars count it. Each term has its three pentads (七十二候, one every 5°) with a plain gloss; the five that
+  are ancient beliefs (鹰化为鸠, 田鼠化为鴽, 腐草为萤, 雀入大水为蛤, 雉入大水为蜃) say 古人以为…. Nothing about luck, fate or 宜忌.
+- **Which mansion:** the 宿 the sun passes through in that term, from the mansions' determinative stars (Stellarium's
+  Chinese sky culture). Each term has its own, 24 of the 28 (虚, 觜, 角 and 心 are too narrow to fill a term; 小雪 is 房).
+  The ten places on the panel follow the mansion's real pattern, opened up so six names fit beside the term's column
+  (`test/solar_terms_test.dart` checks they never overlap); friends take them in join order and the mansion's lines join
+  them, dotted where a place is open.
+- **The look:** paper in the season's tint (春 green, 夏 warm, 秋 ochre, 冬 grey; a dark paper at night), the term's name
+  in vertical brush script with a 節氣 seal, its dates in Chinese numerals, the pentad's line in vertical 宋体 with its
+  gloss, a faint dotted 黄道, the mansion's name and a 二十四节气 › chip that opens the year's ring of 24
+  (`lib/screens/friends_sky_cn.dart`). Group cards show the term's name as their pill.
+- **Fonts:** Ma Shan Zheng (brush) and Noto Serif SC (宋体), SIL OFL 1.1, cut down to the characters used
+  (`assets/fonts/Qingban*.ttf`, about 300 KB together). After changing any word in those two files run
+  `tool/cn_fonts.sh` with the full fonts; the test fails if a character is missing.
 
 ## How a China build is made
 

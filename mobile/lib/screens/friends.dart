@@ -11,7 +11,9 @@ import 'package:flutter/physics.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 
+import '../core/edition.dart';
 import '../core/friends.dart';
+import '../core/solar_terms.dart';
 import '../core/zodiac.dart';
 import '../native/haptics.dart';
 import '../native/push.dart';
@@ -28,6 +30,7 @@ import 'days.dart' show Balanced;
 import 'friends_sheets.dart';
 import 'friends_cheer.dart';
 import 'friends_sky.dart';
+import 'friends_sky_cn.dart';
 import '../ui/tab_swipe.dart';
 
 const _dow = [['S', '日'], ['M', '一'], ['T', '二'], ['W', '三'], ['T', '四'], ['F', '五'], ['S', '六']];
@@ -585,7 +588,7 @@ class _FriendsScreenState extends State<FriendsScreen> with TickerProviderStateM
       sub: sub,
       card: true,
       bigCap: true,
-      topRight: SkyPill(zh ? '${sg.zh}星空' : '${sg.en} sky'),
+      topRight: SkyPill(isChina ? termOfDay(f.today()).term.zh : zh ? '${sg.zh}星空' : '${sg.en} sky'),
       bottomRight: Container(
         width: 32,
         height: 32,
@@ -1067,8 +1070,10 @@ class _GroupPageState extends State<_GroupPage> with TickerProviderStateMixin {
 
   Widget _sky(BuildContext context, List<FrRow> rows, bool created) {
     final zh = Lang.of(context), sg = signAt(f.today()), lay = signLayout(sg, created ? 24 : 0);
-    v.sign = sg.k;
-    final people = f.ordered(rows, v), pts = lay.slots, nn = math.min(people.length, pts.length);
+    // 轻伴: the solar term's paper sky in place of the star sign (Tengbo, 6 Dec 2026)
+    final cn = isChina ? CnSky.of(termOfDay(f.today()), created ? 24 : 0) : null;
+    v.sign = cn?.term.k ?? sg.k;
+    final people = f.ordered(rows, v), pts = cn?.slots ?? lay.slots, nn = math.min(people.length, pts.length);
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
       child: Center(
@@ -1078,15 +1083,16 @@ class _GroupPageState extends State<_GroupPage> with TickerProviderStateMixin {
           up: created ? 24 : 0,
           stars: [for (var i = 0; i < nn; i++) _star(people[i], pts[i])],
           seats: pts.sublist(nn, 10),
-          art: lay.fig ? lay.art : null,
+          art: cn == null && lay.fig ? lay.art : null,
           artByHeight: created,
+          cn: cn,
           title: signName(sg, zh),
           sub: signCaption(sg, zh),
           sel: v.sel,
           t0: widget.t0,
           look: v.look,
           onLook: (x) => setState(() => v.look = x),
-          onSign: () => frSkiesSheet(context, [for (final x in people.take(10)) _star(x, const [0, 0])], sg),
+          onSign: () => cn != null ? frTermsSheet(context, cn.day) : frSkiesSheet(context, [for (final x in people.take(10)) _star(x, const [0, 0])], sg),
           onStar: (u) {
             Haptics.play('select');
             setState(() => v.sel = v.sel == u ? null : u);

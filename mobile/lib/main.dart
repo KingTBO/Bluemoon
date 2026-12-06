@@ -19,6 +19,8 @@ Future<void> main() async {
   // Instrument Sans's licence (SIL OFL 1.1) travels with the app
   LicenseRegistry.addLicense(() async* {
     yield LicenseEntryWithLineBreaks(['Instrument Sans'], await rootBundle.loadString('assets/fonts/OFL.txt'));
+    yield LicenseEntryWithLineBreaks(['Ma Shan Zheng'], await rootBundle.loadString('assets/fonts/OFL-MaShanZheng.txt'));
+    yield LicenseEntryWithLineBreaks(['Noto Serif SC'], await rootBundle.loadString('assets/fonts/OFL-NotoSerifSC.txt'));
   });
   // draw under the status bar and the navigation bar, so the sky reaches the edges (no navy strip at the bottom)
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
