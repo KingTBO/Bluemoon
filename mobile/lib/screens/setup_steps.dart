@@ -136,7 +136,8 @@ extension _Steps on SetupState {
         ];
       case 'why':
         // Ramadan comes last, so the first answers read as an everyday fasting app (Tengbo, 2026-11-29)
-        const w = [('lose', _miScale, 'green', 'Lose weight', '减重'), ('snack', _miFork, 'orange', 'Stop eating late at night', '戒掉夜宵'), ('balance', _miHeart, 'pink', 'Feel better day to day', '每天感觉更好'), ('ramadan', _miMoon, 'navy', 'Ramadan', '斋月')];
+        // and the China edition has no Ramadan at all (Store.ramOn)
+        final w = [('lose', _miScale, 'green', 'Lose weight', '减重'), ('snack', _miFork, 'orange', 'Stop eating late at night', '戒掉夜宵'), ('balance', _miHeart, 'pink', 'Feel better day to day', '每天感觉更好'), if (!isChina) ('ramadan', _miMoon, 'navy', 'Ramadan', '斋月')];
         final say = {
               'ramadan': l('Ramadan mode will be ready, dawn to sunset.', '斋月模式会准备好，从黎明到日落。'),
               'lose': l('Later, two quick questions about where you start.', '稍后两个小问题，关于你的起点。'),

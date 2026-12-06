@@ -15,7 +15,9 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'account_test.dart' show FakeSupabase, open;
+import 'days_test.dart' show openDays;
 import 'me_test.dart' show seeded, step, k;
+import 'setup_test.dart' as setup show fresh, setup, tapCta;
 
 void main() {
   tearDown(() {
@@ -299,6 +301,40 @@ void main() {
       }
       expect(t.takeException(), isNull);
       await step(t, 3000);
+    });
+  });
+
+  // Tengbo, 2026-12-06: Import "won't work, cause zero and the other apps are not available in China", and Ramadan "I dont
+  // think we need that for the Chinese version"
+  group('no Import and no Ramadan in the China edition', () {
+    testWidgets('setup has no Ramadan answer and no Import step, even for people who fasted before', (t) async {
+      editionOverride = Edition.china;
+      await setup.fresh(t);
+      await setup.tapCta(t, '开始');
+      expect(find.byKey(const ValueKey('why-lose')), findsOneWidget);
+      expect(find.byKey(const ValueKey('why-ramadan')), findsNothing);
+      final st = setup.setup(t);
+      st.ob.why = ['ramadan', 'lose'];
+      st.ob.fasted = 'before';
+      expect(st.ob.flow(), isNot(contains('import')));
+      editionOverride = null;
+      expect(st.ob.flow(), contains('import'), reason: 'the global app keeps it');
+    });
+
+    testWidgets('Me and Days offer no Import, and Ramadan mode stays off', (t) async {
+      editionOverride = Edition.china;
+      final (s, _) = await open(t);
+      expect(find.byKey(const ValueKey('me-import'), skipOffstage: false), findsNothing);
+      expect(find.byKey(const ValueKey('me-export'), skipOffstage: false), findsOneWidget, reason: 'export stays: it is the person\'s own data');
+      s.ramOn = true;
+      expect(s.ramOn, isFalse);
+      expect(s.impTipOn(DateTime.now().millisecondsSinceEpoch), isFalse);
+      await t.pumpWidget(const SizedBox());
+      await openDays(t, fasts: []);
+      expect(find.byKey(const ValueKey('daysImport')), findsNothing);
+      editionOverride = null;
+      s.ramOn = true;
+      expect(s.ramOn, isTrue, reason: 'the global app keeps Ramadan mode');
     });
   });
 }

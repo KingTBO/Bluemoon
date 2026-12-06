@@ -206,7 +206,8 @@ class _MeScreenState extends State<MeScreen> {
                 _row(pal, 'place', MeIcon.sun, 'grey', l('Location', '位置'), value: placeName(s.place, zh), onTap: () => placeSheet(context, s)),
                 // About you: the starting point, and the birthday for anyone who skipped it in setup (given once, then left alone)
                 if (s.body != null || s.bday == null) _row(pal, 'bodyinfo', MeIcon.lock, 'grey', l('About you', '关于你'), value: s.body != null ? l('Saved', '已保存') : l('Add birthday', '添加生日'), onTap: () => bodySheet(context, s)),
-                _row(pal, 'import', impD, 'grey', l('Import from another app', '从其他应用导入'), onTap: () => importSheet(context, s)),
+                // no Import in the China edition: no app sold in mainland China exports its fasts
+                if (!isChina) _row(pal, 'import', impD, 'grey', l('Import from another app', '从其他应用导入'), onTap: () => importSheet(context, s)),
                 _row(pal, 'export', expD, 'grey', l('Export my fasts', '导出我的记录'), onTap: () => exportSheet(context, s)),
                 _row(pal, 'erase', MeIcon.trash, 'red', l('Erase everything', '清除所有数据'), red: true, chev: false, onTap: () => eraseSheet(context, s)),
                 if (s.cloud.signedIn) _row(pal, 'delacct', userxD, 'red', l('Delete account', '删除账号'), red: true, chev: false, onTap: () => deleteAccountSheet(context, s)),

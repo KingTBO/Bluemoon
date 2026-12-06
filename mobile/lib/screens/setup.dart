@@ -7,6 +7,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
 import '../core/core.dart';
+import '../core/edition.dart';
 import '../native/haptics.dart';
 import '../native/location.dart';
 import '../state/friends.dart';
@@ -68,7 +69,7 @@ class SetupAnswers {
 
   /// welcome, why, sky, plan, safety, then the starting point (birthday and weights) only for "Lose weight" (never in Care mode), then for people who
   /// have fasted before their past fasts from another app (the last question, so tired people can skip it), then You're set
-  List<String> flow() => ['welcome', 'why', 'sky', 'plan', 'safety', if (has('lose') && !risky && !skip) 'body', if (before) 'import', 'summary'];
+  List<String> flow() => ['welcome', 'why', 'sky', 'plan', 'safety', if (has('lose') && !risky && !skip) 'body', if (before && !isChina) 'import', 'summary'];
 
   /// setup has no fasts yet: 23 h for people who have fasted before, 16 h for first-timers, 13 h in Care mode
   int cMax() => customMax(Profile(fastedBefore: before, safety: risky), const []);

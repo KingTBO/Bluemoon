@@ -14,6 +14,8 @@ Bluemoon; China work must not change it.
 | App's own link | `app.bluemoon.fasting://` | `app.bluemoon.fasting.cn://` |
 | Sign-in | Apple, Google, email link | phone number (+86) and Apple on iPhone (`docs/sign-in.md`) |
 | Server | Supabase in Ireland | its own Supabase in mainland China (Alibaba Cloud RDS Supabase), not made yet |
+| Import from other apps | yes | none (no app sold in mainland China exports its fasts; Zero is not there; checked 2026-12-06) |
+| Ramadan mode, prayer times, Qibla | yes | none (religious content online needs a licence in mainland China; `Store.ramOn`) |
 | Cheer notifications | Firebase | off for now (Google is blocked in mainland China; later Apple's push direct and the phone makers' push) |
 | Store | every country but mainland China | mainland China only |
 
