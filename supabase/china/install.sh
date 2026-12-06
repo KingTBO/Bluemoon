@@ -23,8 +23,9 @@ NO_SYSTEMD=${NO_SYSTEMD:-} # tests: start the services by hand
 say() { printf '\n== %s\n' "$*"; }
 
 fetch() { # url file: GitHub can be slow or blocked from mainland China, so try two mirrors after it
-  for pre in "" "https://ghfast.top/" "https://gh-proxy.com/"; do
-    if curl -fL --retry 2 --connect-timeout 15 --max-time 900 -o "$2" "$pre$1"; then return 0; fi
+  # Mirrors first (github.com often crawls from China); a download slower than 20 KB/s for 30 s is dropped.
+  for pre in "https://ghfast.top/" "https://gh-proxy.com/" ""; do
+    if curl -fL --retry 1 --connect-timeout 15 --speed-limit 20000 --speed-time 30 --max-time 600 -o "$2" "$pre$1"; then return 0; fi
     echo "  (could not download from ${pre:-github.com}, trying another way)"
   done
   echo "Download failed: $1"; exit 1
@@ -271,10 +272,10 @@ curl -fs http://127.0.0.1:9999/health >/dev/null || { echo "Supabase Auth did no
 
 say "6/7 The app's tables (from the Bluemoon repo, branch $BRANCH)"
 if [ -z "${SQL_DIR:-}" ]; then
-  T=$(mktemp -d)
-  fetch "https://codeload.github.com/KingTBO/Bluemoon/tar.gz/refs/heads/$BRANCH" $T/repo.tgz
-  tar -xzf $T/repo.tgz -C $T --wildcards '*/supabase/*.sql'
-  SQL_DIR=$(dirname "$(find $T -name schema.sql -path '*supabase*' | head -1)")
+  SQL_DIR=$(mktemp -d) # just the five files, not the whole repo
+  for f in schema friends push notification_copy trend; do
+    fetch "https://raw.githubusercontent.com/KingTBO/Bluemoon/$BRANCH/supabase/$f.sql" $SQL_DIR/$f.sql
+  done
 fi
 cp "$SQL_DIR"/*.sql $OPT/sql/; chmod 644 $OPT/sql/*.sql
 for f in schema friends push notification_copy trend; do
