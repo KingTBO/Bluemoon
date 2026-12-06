@@ -9,9 +9,11 @@ else
   unzip -q "$1" -d "$T"
   APP=$(ls -d "$T"/Payload/*.app | head -1)
   BID=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist")
-  (cd "$T" && codesign -d --extract-certificates "$APP" 2>/dev/null)   # cert0 = the signing certificate
+  # --extract-certificates=<prefix> writes <prefix>0 (the signing certificate), <prefix>1, ... into the current folder
+  (cd "$T" && codesign -d --extract-certificates=cert "$APP" 2>/dev/null)
 fi
 C="$T/cert0"
+[ -s "$C" ] || { echo "Could not read the signing certificate from the app."; ls "$T" >&2; exit 1; }
 fp() { openssl x509 -inform DER -in "$C" -noout -fingerprint "-$1" | sed 's/.*=//; s/://g'; }
 echo "## 备案 (APP filing): iPhone certificate facts"
 echo
