@@ -11,14 +11,14 @@ import '../ui/theme.dart';
 import 'health_sheet.dart' show SwitchRow;
 
 /// Me, Notifications (0.154.0): one switch per kind, for this phone. Your fast: Goal reached, Long fast check-in, Time to
-/// start (lib/native/notify.dart); Friends: Cheers (lib/native/push.dart). Plan: https://claude.ai/artifact/Xui4Zap624745izRNPgV2M
+/// start, Breaks (0.163.0; lib/native/notify.dart); Friends: Cheers (lib/native/push.dart). Plan: https://claude.ai/artifact/Xui4Zap624745izRNPgV2M
 void notifySheet(BuildContext context, Store s) => showSheet(context, (c) => _NotifySheet(s: s));
 
 /// The value Me shows beside "Notifications".
 String notifyValue(Store s, bool zh) {
   if (Push.i.perm == 'denied') return zh ? '关闭' : 'Off';
   final n = Notify.i, friends = Push.i.ready && s.cloud.signedIn && s.friends.enabled;
-  final any = (n.ready && (n.isOn('goal') || n.isOn('check') || n.isOn('start'))) || (friends && Push.i.on);
+  final any = (n.ready && (n.isOn('goal') || n.isOn('check') || n.isOn('start') || n.isOn('breaks'))) || (friends && Push.i.on);
   return any ? (zh ? '已开启' : 'On') : (zh ? '关闭' : 'Off');
 }
 
@@ -62,6 +62,7 @@ class _NotifySheet extends StatelessWidget {
                 sw('goal', l('Goal reached', '达成目标'), l('When your fast reaches its goal', '断食达到目标时')),
                 sw('check', l('Long fast check-in', '长时间断食提醒'), l('If you\'re still fasting 4 hours past your goal', '超过目标 4 小时仍在断食时')),
                 sw('start', l('Time to start', '开始提醒'), us == null ? l('Set your usual start time in Me first', '请先在“我的”里设置通常开始时间') : l('Every day at $us', '每天 $us'), off: us == null),
+                sw('breaks', l('Breaks', '休息'), l('When you\'re unwell, and when a break ends', '身体不适时，以及休息结束时')),
               ]),
             ],
             if (friends) ...[
