@@ -1,0 +1,76 @@
+# CLAUDE.md
+
+Claude Code reads this file on its own when it opens the repository. It is the starting point for **every** Claude working on Bluemoon, whoever's account it runs in, and for other coding agents too. It says what matters right now. The full rule book is [AGENTS.md](AGENTS.md), and how two people with two Claudes share this repository is [docs/working-together.md](docs/working-together.md). Both are imported at the bottom of this page, so Claude Code reads them as well.
+
+If a rule here and an older line in AGENTS.md disagree, this page is newer. Fix AGENTS.md in the same pull request.
+
+## The product in one minute
+
+- **Bluemoon** in English, **轻伴** in Chinese (it was called Lightly until 2026-12-02, so you will still see that name in old code, data keys and history; leave the data keys alone). The English store name is "Bluemoon: Fasting Sky".
+- A fasting timer that follows the sky. Today shows a moon at night and a sun by day, by the phone's local sunrise and sunset. The disc fills as the fast goes on and is full at the goal. Pull down or tap it for a close-up of the real Moon or Sun (NASA maps).
+- Four tabs: **Today**, **Days** (history and calendar), **Friends**, **Me** (settings, account, Care).
+- **Fasting alone is the main experience.** Friends (small groups under a star-sign sky, with Cheers) is a small, optional extra.
+- For English and Chinese speakers. Every word people can see exists in both languages.
+- **Owner: Tengbo** (GitHub `KingTBO`). Product and design calls are Tengbo's. For anything people will see, show pictures of two or three options and let Tengbo pick before building it for real.
+
+## Where the work happens
+
+- **Native app only.** The app is Flutter in `mobile/`, for Android and iPhone (Android first, iPhone right behind). The web app at the repository root (`index.html`, `js/`, `css/`) is **frozen** (Tengbo, 2026-12-04). Don't add features or fixes there, and don't port native features back to it.
+- **Branches:**
+  - `claude/project-thread-k4bkq4` is the **native app branch**. All app work merges here, always through a pull request.
+  - `main` is the **website** at https://bluemoonfast.com (product page, privacy, terms, invite pages). Cloudflare deploys it on every merge. Don't change it unless Tengbo asks.
+  - Pull request #339 (native branch into `main`) stays open on purpose: it is what makes the Android and iPhone builds run. Don't merge or close it.
+- **Start every task from the latest native branch, on a new branch of your own:**
+  `git fetch origin && git switch -c <your-branch> origin/claude/project-thread-k4bkq4`
+- **Test builds:** every merge into the native branch is built for Android and iPhone and uploaded on its own: TestFlight (internal and external testers) and Google Play internal testing.
+- **Services** (no keys in the repository, ever; the Supabase anon key in the config is public by design):
+  - **Supabase**: sign-in (Apple, Google, email link), backup, Friends, and the `notification_copy` table, where Tengbo edits the words of every notification in the Table Editor. For a database change, write a `.sql` file under `supabase/` and hand it to Tengbo to run. Don't change the live database on your own.
+  - **Firebase**: push notifications only (Cheers from friends). See `docs/push.md`.
+  - **Brevo**: sends the sign-in emails only.
+- Every feature must also work for someone who is not signed in (except the China edition, which requires a phone sign-in, see below).
+- **China edition** (Tengbo, 2026-12-05): 轻伴 for mainland China is a separate edition of the same code, built with `--dart-define=EDITION=cn` (`mobile/lib/core/edition.dart`). It signs in with a phone number (+86, 6-digit text code) and Apple on iPhone, never Google, email or WeChat, and talks only to its own Supabase in mainland China (`CN_CLOUD_URL`, `CN_CLOUD_KEY`). It is its own app, `app.bluemoon.fasting.cn`, named 轻伴, in 中文 only (no English, Tengbo 2026-12-06), opens only signed in (`Cloud.mustSignIn`), with no Import, no Ramadan mode and no Firebase, and its Friends sky follows the 24 solar terms (二十四节气) on paper instead of the star signs (Tengbo, 2026-12-06); `.github/workflows/ios-cn.yml` builds it for its own TestFlight using `dart run tool/apply_brand.dart --edition cn` on the runner only (never commit that result). A plain build is the global Bluemoon and must not change because of China work. Keep the two apart for testers too (Tengbo, 2026-12-06): a CHANGELOG line about 轻伴 alone starts with "轻伴 (China edition):" so Bluemoon's TestFlight notes leave it out (rule at the top of CHANGELOG.md). Details: `docs/china-edition.md`, `docs/sign-in.md`.
+
+## Product rules (not up for trade-off)
+
+- **No AI of any kind** in the app, ever. **No ads.**
+- **No popups on Today.** Hints go in Days or Me. The one exception is the five first-time hints for someone who has never fasted (`mobile/lib/ui/first_hints.dart`).
+- **Never share weight**, and never push anyone past their own plan. No streak-at-risk or come-back nudges.
+- **Care mode** (for people whose health answers call for it): plans stop at 16:8, 24 h and 36 h fasts are locked, and streaks, cheat days, Ramadan mode, stages and the flame are hidden.
+- **Long fasts stay gated**: first-timers unlock 24 h and 36 h step by step, and people who have fasted before get a warning. Don't loosen this.
+- **Ramadan mode is free**, calm, and never acts as a religious authority.
+- **Location is a city name only**, kept on the phone. There is no precise-location option.
+- **Paid extras later, not now:** food logging, water, the monthly report and the weight check-in may only ever come as an optional premium. The 5:2 plan is parked.
+- **Removed on purpose, don't bring back** without asking: Share a picture, the solo "Your sky" card, birds or anything else moving across the day sky.
+- **Words:** short, say each thing once, kind (ending early is never red). Write Bluemoon / 轻伴 in new copy.
+
+## Design rules
+
+- **Apple's look on both platforms** (Human Interface Guidelines: type, motion, materials), never Material. One exception is the tab bar: iPhone uses Apple's real tab bar (Liquid Glass on iOS 26+) without shrinking on scroll; Android has a fixed bottom bar with labels and no glass.
+- **Font:** Instrument Sans, bundled. Chinese uses the phone's own font.
+- **Check every screen before you show it:** 16 pt side margins, tap targets of at least 44 pt, things centred with their labels, no clipped text, on 360, 412 and 430 pt wide phones, in English and 中文, light and dark, with Reduce Motion. The layout tests in `mobile/test/` (for example `alignment_test.dart`) do part of this. Add new blocks to them.
+
+## Release rules (every change, no exceptions)
+
+1. **Version number** `0.MINOR.PATCH`. A feature or visible design change bumps MINOR; a fix, copy, docs or chore change bumps PATCH. Change it in all four places: `mobile/pubspec.yaml` (`version: 0.158.0+158000`, the number after `+` is MINOR × 1000 + PATCH), `mobile/lib/ui/version.dart`, `js/version.js`, and the `V` name in `sw.js` (one up). `mobile/test/version_test.dart` checks they match.
+2. **Pick a free number.** Before you bump, fetch the native branch and look at the open pull requests into it. Another person or Claude may already have taken the next number. If two pull requests end up with the same number, whoever merges second renumbers.
+3. **CHANGELOG.md**: a new `## 0.x.y` entry at the top. Each line starts with its category in bold (**feature**, **fix**, **design**, **copy**, **docs**, **performance**, **chore**), says in plain words what people will see and why (quote the ask), and ends with a `- Tested:` line.
+4. **Commit message** starts with the type and version: `fix: line up the In season badge (v0.28.1)`.
+5. **Pull request into `claude/project-thread-k4bkq4`.** Never push straight to that branch. Give it a `type: …` label and an `area: …` label, and describe in plain words what changed, why, and what was tested. A GitHub issue per change, linked from the pull request, is preferred.
+6. **Merge only on green.** Every check must pass, including **TestFlight gate**, which stays red while the last iPhone build is waiting for Apple's TestFlight review. Wait, re-run it after Apple approves, then merge. Never merge over a red check. Don't change `mobile/ios_testflight_version` unless Tengbo asks. **Each person merges their own pull requests** (Tengbo, 2026-12-06): the teammate (Varun) and his Claude merge his once every check is green, and Tengbo's Claude leaves them to him unless Tengbo asks for that one.
+7. **Team change log** in Notion: after merging, add one line (version plus one sentence) under your own name. Ask Tengbo to share the page if you can't open it.
+
+## Testing
+
+- From `mobile/`: `TZ=Europe/Oslo flutter test` and `flutter analyze`. CI runs the tests in Oslo time.
+- Run the tests for the screens you touched. Save the whole suite for big changes.
+- Some tests depend on the date or hour (near midnight, the start of a month). To try a test file at another hour without waiting, run it under `TZ=Etc/GMT-3` and similar (the sign is flipped: `GMT-3` means UTC+3). Run single files in other zones; a whole-suite run in another zone shows false failures.
+- Never skip, delete or loosen a test to get green.
+
+## Things that have bitten before
+
+- **No builds after a push?** The builds run through pull request #339. If `main` has drifted and conflicts with the native branch, no builds start. Merge `main` into the native branch (keep `main`'s privacy and terms text), through a pull request.
+- **Version clashes** between pull requests that were open at the same time (see release rule 2).
+- **Secrets:** never paste a key or token into a chat, an issue or a file. If one leaks, tell Tengbo so it can be revoked.
+
+@AGENTS.md
+@docs/working-together.md

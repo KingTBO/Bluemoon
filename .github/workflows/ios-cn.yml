@@ -1,0 +1,136 @@
+# The China edition 轻伴 for iPhone (docs/china-edition.md): the same Flutter code built as its own app,
+# app.bluemoon.fasting.cn (its own App Store Connect record, mainland China only), uploaded to that app's TestFlight.
+#  - `dart run tool/apply_brand.dart --edition cn` swaps the bundle id, the name under the icon (轻伴 in every language)
+#    and the app's own link to the China ones on the runner only; the repo always holds the global app.
+#  - `--dart-define=EDITION=cn` turns on the China edition in the code (lib/core/edition.dart): phone number sign-in
+#    (and Apple), no Google, no email link, no Firebase (Cheer notifications stay off until China push is built).
+#  - The China server (Alibaba Cloud RDS Supabase) comes from the repository variables CN_CLOUD_URL and CN_CLOUD_KEY
+#    (its URL and publishable key, public like the global ones). Until they are set the build has no sign-in;
+#    everything else works signed out.
+# Uploads run for the native app's own branch (like the global app), and for a pull request with the label
+# "china-testflight", so a China change can be tried on a phone before it merges. The Apple secrets are the same
+# four as the global app's (.github/workflows/ios.yml). Only the internal testers of 轻伴 get these builds.
+name: iPhone app (China edition)
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled]
+    paths: ['mobile/**', 'js/version.js', '.github/workflows/ios-cn.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+# A pull request gets one run per label added; a run for any label other than china-testflight does nothing, so it
+# gets a group of its own: in the shared group it cancelled the real upload (PR 369 and 371, 2026-12-06).
+concurrency:
+  group: ios-cn-${{ github.ref }}${{ github.event.action == 'labeled' && github.event.label.name != 'china-testflight' && format('-{0}', github.run_id) || '' }}
+  cancel-in-progress: true
+jobs:
+  testflight:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    # the same signing queue as the global app: each run removes the API-made development certificates (ios.yml)
+    concurrency:
+      group: ios-signing
+      cancel-in-progress: false
+    if: >-
+      (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) &&
+      (github.event.action != 'labeled' || github.event.label.name == 'china-testflight') &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.head_ref || github.ref_name) == (vars.TESTFLIGHT_EXTERNAL_BRANCH || 'claude/project-thread-k4bkq4') ||
+       contains(github.event.pull_request.labels.*.name, 'china-testflight'))
+    defaults:
+      run:
+        working-directory: mobile
+    env:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+    steps:
+      - name: Are the Apple secrets there?
+        id: ok
+        working-directory: .
+        run: |
+          if [ -n "$ASC_KEY_ID" ] && [ -n "$ASC_ISSUER_ID" ] && [ -n "$ASC_PRIVATE_KEY" ] && [ -n "$APPLE_TEAM_ID" ]; then
+            echo "go=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::China TestFlight upload skipped: the Apple secrets are not set (docs/android-app.md)."
+          fi
+      - uses: actions/checkout@v4
+        if: steps.ok.outputs.go == 'true'
+      - uses: subosito/flutter-action@v2
+        if: steps.ok.outputs.go == 'true'
+        with:
+          flutter-version: 3.47.9
+          channel: stable
+          cache: true
+      # the app's own version (js/version.js) is the TestFlight version too: 轻伴 has no external testers yet, so it
+      # needs no single-version train like the global app (mobile/ios_testflight_version is the global app's only)
+      - name: Version
+        if: steps.ok.outputs.go == 'true'
+        id: v
+        run: echo "version=$(sed -E "s/.*'([0-9.]+)'.*/\1/" ../js/version.js)" >> "$GITHUB_OUTPUT"
+      - name: Make it the China edition (on this runner only)
+        if: steps.ok.outputs.go == 'true'
+        run: |
+          flutter pub get
+          dart run tool/apply_brand.dart --edition cn
+          grep -q 'PRODUCT_BUNDLE_IDENTIFIER = app.bluemoon.fasting.cn;' ios/Runner.xcodeproj/project.pbxproj
+      - name: The App Store Connect key
+        if: steps.ok.outputs.go == 'true'
+        run: |
+          mkdir -p "$RUNNER_TEMP/asc"
+          printf '%s' "$ASC_PRIVATE_KEY" > "$RUNNER_TEMP/asc/AuthKey_$ASC_KEY_ID.p8"
+          chmod 600 "$RUNNER_TEMP/asc/AuthKey_$ASC_KEY_ID.p8"
+      - name: Free a certificate place
+        if: steps.ok.outputs.go == 'true'
+        continue-on-error: true
+        run: node tool/asc_dev_certs.mjs "$RUNNER_TEMP/asc/AuthKey_$ASC_KEY_ID.p8"
+      - name: Build
+        if: steps.ok.outputs.go == 'true'
+        env:
+          CN_CLOUD_URL: ${{ vars.CN_CLOUD_URL }}
+          CN_CLOUD_KEY: ${{ vars.CN_CLOUD_KEY }}
+        run: |
+          [ -n "$CN_CLOUD_URL" ] || echo "::notice::No China server yet (repository variables CN_CLOUD_URL, CN_CLOUD_KEY): this build has no sign-in."
+          flutter build ios --release --no-codesign --build-name "${{ steps.v.outputs.version }}" --build-number "${{ github.run_number }}" \
+            --dart-define=EDITION=cn --dart-define=CN_CLOUD_URL="$CN_CLOUD_URL" --dart-define=CN_CLOUD_KEY="$CN_CLOUD_KEY"
+      # automatic signing also registers the Live Activity extension's id (app.bluemoon.fasting.cn.LightlyLive) the
+      # first time, through the same key
+      - name: Archive and sign
+        if: steps.ok.outputs.go == 'true'
+        run: |
+          xcodebuild -workspace ios/Runner.xcworkspace -scheme Runner -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/Runner.xcarchive" archive \
+            DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CODE_SIGN_STYLE=Automatic \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$RUNNER_TEMP/asc/AuthKey_$ASC_KEY_ID.p8" \
+            -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+      - name: Upload to TestFlight (轻伴)
+        if: steps.ok.outputs.go == 'true'
+        run: |
+          cat > "$RUNNER_TEMP/export.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>teamID</key><string>$APPLE_TEAM_ID</string>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+            <key>uploadSymbols</key><true/>
+          </dict></plist>
+          PLIST
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/Runner.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/export.plist" -exportPath "$RUNNER_TEMP/out" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$RUNNER_TEMP/asc/AuthKey_$ASC_KEY_ID.p8" \
+            -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+          echo "::notice::Uploaded 轻伴 ${{ steps.v.outputs.version }} (${{ github.run_number }}) to TestFlight. Apple takes 5 to 30 minutes to process it."
+      - name: Remove this run's development certificate
+        if: always() && steps.ok.outputs.go == 'true'
+        continue-on-error: true
+        run: node tool/asc_dev_certs.mjs "$RUNNER_TEMP/asc/AuthKey_$ASC_KEY_ID.p8"
+      - name: Remove the key
+        if: always()
+        working-directory: .
+        run: rm -rf "$RUNNER_TEMP/asc"

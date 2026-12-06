@@ -61,6 +61,12 @@ create table if not exists public.my_status (
   updated_at timestamptz not null default now()
 );
 
+-- Days in a row (0.132.0; Tengbo, 2 Dec 2026: friends see each other's streak). The phone counts it by the same rule as
+-- Today (a day counts when the person reaches their own goal; a cheat day or time off keeps it without adding to it) and
+-- sends the number with the local day it was counted on. Care mode and Ramadan mode have no streak and send 0.
+alter table public.my_status add column if not exists streak int not null default 0 check (streak between 0 and 9999);
+alter table public.my_status add column if not exists streak_day date;
+
 -- One row per local calendar day, the day the fast ENDED (like the Days tab).
 create table if not exists public.my_days (
   user_id uuid not null references auth.users(id) on delete cascade,
@@ -169,6 +175,14 @@ language sql immutable set search_path = '' as $$
   select upper(regexp_replace(coalesce(p_code, ''), '[\s-]', '', 'g'));
 $$;
 
+-- Is this person's fast running right now? A stale 'fasting' does not count: the phone has not reported for goal + 6 hours.
+create or replace function friends_private.fasting_now(s public.my_status) returns boolean
+language plpgsql stable set search_path = '' as $$
+begin
+  return coalesce(s.state = 'fasting' and s.started_at is not null and s.goal_hours > 0
+    and now() - s.updated_at <= (s.goal_hours + 6) * interval '1 hour', false);
+end $$;
+
 -- What one person shows to the group on one day. This is the whole privacy rule in one place:
 --   sharing off          -> resting (nothing else)
 --   today, resting       -> resting
@@ -183,8 +197,7 @@ begin
   if not coalesce(p_sharing, false) then o_status := 'resting'; return; end if;
   if p_day = p_today then
     if s.state = 'resting' then o_status := 'resting'; return; end if;
-    if s.state = 'fasting' and s.started_at is not null and s.goal_hours > 0
-       and now() - s.updated_at <= (s.goal_hours + 6) * interval '1 hour' then
+    if friends_private.fasting_now(s) then
       o_progress := greatest(0, least(1, extract(epoch from (now() - s.started_at)) / 3600 / s.goal_hours))::real;
       o_goal := case when s.sacred then null else s.goal_hours end;
       if o_progress >= 1 - 1.0 / (60 * s.goal_hours) then o_progress := 1; o_status := 'reached'; else o_status := 'fasting'; end if;
@@ -356,11 +369,15 @@ end $$;
 
 -- One call from the phone: the live state plus up to 8 stored days. Everything is validated; a bad shape is refused.
 -- p_days: [{"day":"2026-11-06","outcome":"fast|rest|none","progress":0..1,"goal_hours":16,"sacred":false}, ...]
-create or replace function public.publish_me(p_state text, p_started_at timestamptz, p_goal_hours numeric, p_days jsonb default '[]', p_sacred boolean default false)
+-- p_streak came with 0.132.0. A phone that does not send it (the web app, an older build) leaves the stored number alone.
+-- One more argument makes a second function unless the old one goes first, and a request could then match both.
+drop function if exists public.publish_me(text, timestamptz, numeric, jsonb, boolean);
+create or replace function public.publish_me(p_state text, p_started_at timestamptz, p_goal_hours numeric, p_days jsonb default '[]', p_sacred boolean default false, p_streak int default null)
 returns void
 language plpgsql security definer set search_path = '' as $$
 declare me uuid := friends_private.me(); d jsonb; started timestamptz;
 begin
+  if p_streak is not null and (p_streak < 0 or p_streak > 9999) then raise exception 'bad_payload'; end if;
   if p_state not in ('fasting','resting','idle') then raise exception 'bad_payload'; end if;
   if p_state = 'fasting' and (p_started_at is null or p_goal_hours is null) then raise exception 'bad_payload'; end if;
   if p_days is null or jsonb_typeof(p_days) <> 'array' or jsonb_array_length(p_days) > 8 then raise exception 'bad_payload'; end if;
@@ -379,6 +396,15 @@ begin
     end;
   end loop;
   delete from public.my_days x where x.user_id = me and x.day < (now() at time zone 'utc')::date - 14;
+  -- the streak, with the phone's own today (the newest of the days it sent)
+  if p_streak is not null then
+    begin
+      update public.my_status t set streak = p_streak,
+        streak_day = (select max((e->>'day')::date) from jsonb_array_elements(p_days) e)
+      where t.user_id = me;
+    exception when others then raise exception 'bad_payload';
+    end;
+  end if;
 end $$;
 
 create or replace function public.my_groups(p_today date)
@@ -417,9 +443,26 @@ end $$;
 
 -- The only way members see each other. YOU first, then in the order people joined. Never ordered by progress.
 -- No timestamp is returned; progress is worked out here from the server clock.
+-- Two yes/no answers came with 0.131.0 (Tengbo, 2 Dec 2026: friends could not tell "past the goal and still going" from
+-- "reached it and ended hours ago", and wanted a crown for a reached goal):
+--   still_fasting  their fast is running right now (today only). With status 'reached' it means past the goal and going on;
+--                  how far past is never returned, so nobody is pushed past their own plan.
+--   goal_reached   they reached their own goal on that day, also after they ended, and also once the next fast has begun.
+-- Both are false for anyone with sharing off. A function's result columns cannot change in place, so the old one goes first.
+-- 0.132.0 adds:
+--   streak         days in a row as their phone last counted them, today's board only, and only from 2 on. It is 0 with
+--                  sharing off, and 0 once the count is older than yesterday (a streak nobody refreshed has ended or is
+--                  resting; either way it is not shown). Never used to order the rows.
+do $$ begin
+  if exists (select 1 from pg_proc p where p.oid = to_regprocedure('public.group_board(uuid,date,date)')
+             and pg_get_function_result(p.oid) !~ 'streak') then
+    drop function public.group_board(uuid, date, date);
+  end if;
+end $$;
 create or replace function public.group_board(p_gid uuid, p_today date, p_day date)
 returns table(user_id uuid, display_name text, avatar text, is_me boolean, status text, progress real,
-              goal_hours numeric, cheered_by_me boolean, cheers_received int)
+              goal_hours numeric, cheered_by_me boolean, cheers_received int, still_fasting boolean, goal_reached boolean,
+              streak int)
 language plpgsql stable security definer set search_path = '' as $$
 declare me uuid := friends_private.me();
 begin
@@ -428,7 +471,10 @@ begin
   return query
   select m.user_id, p.display_name, p.avatar, m.user_id = me, st.o_status, st.o_progress, st.o_goal,
     exists (select 1 from public.cheers c where c.group_id = p_gid and c.from_user = me and c.to_user = m.user_id and c.day = p_day),
-    case when m.user_id = me then (select count(*)::int from public.cheers c where c.group_id = p_gid and c.to_user = me and c.day = p_day) else 0 end
+    case when m.user_id = me then (select count(*)::int from public.cheers c where c.group_id = p_gid and c.to_user = me and c.day = p_day) else 0 end,
+    coalesce(m.sharing, false) and p_day = p_today and st.o_status in ('fasting', 'reached') and friends_private.fasting_now(s),
+    coalesce(m.sharing, false) and (st.o_status = 'reached' or coalesce(x.outcome = 'fast' and x.progress >= 0.999, false)),
+    case when coalesce(m.sharing, false) and p_day = p_today and coalesce(s.streak, 0) >= 2 and s.streak_day >= p_today - 1 then s.streak else 0 end
   from public.group_members m
   join public.profiles p on p.user_id = m.user_id
   left join public.my_status s on s.user_id = m.user_id
@@ -471,6 +517,25 @@ begin
   insert into public.reports (group_id, reported_user, reporter, reason) values (p_gid, p_uid, me, left(p_reason, 200));
 end $$;
 
+-- Who cheered whom in the group on a day (0.144.0, Tengbo, 2026-12-04, "A + C + D"): the sky draws a gold line between two
+-- friends when one cheered the other, a small star by each person cheered, "from Maya" by your own star, and a Cheer back
+-- button. This makes cheers named inside the group (until 0.143 a person only saw how many they got). Members only; the
+-- day must be today or one of the six days before. Only cheers between people still in the group come back.
+create or replace function public.group_cheers(p_gid uuid, p_today date, p_day date)
+returns table(from_user uuid, to_user uuid, at timestamptz)
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  if not friends_private.is_member(p_gid) then raise exception 'not_member' using errcode = '42501'; end if;
+  if not friends_private.day_ok(p_today) or p_day is null or p_day > p_today or p_day < p_today - 6 then raise exception 'bad_day'; end if;
+  return query
+  select c.from_user, c.to_user, c.created_at
+  from public.cheers c
+  where c.group_id = p_gid and c.day = p_day
+    and exists (select 1 from public.group_members m where m.group_id = p_gid and m.user_id = c.from_user)
+    and exists (select 1 from public.group_members m where m.group_id = p_gid and m.user_id = c.to_user)
+  order by c.created_at, c.from_user, c.to_user;
+end $$;
+
 -- ---------- who may call what ----------
 -- Supabase lets anon and authenticated run every new function, so take that back and give it out one by one.
 do $$
@@ -480,7 +545,7 @@ begin
            where p.pronamespace = 'public'::regnamespace
              and p.proname in ('upsert_profile','create_group','current_invite','create_invite','invite_preview','join_group','leave_group',
                                'remove_member','rename_group','set_sharing','publish_me','my_groups','group_roster','group_board',
-                               'send_cheer','withdraw_cheer','report_member')
+                               'send_cheer','withdraw_cheer','report_member','group_cheers')
   loop
     execute format('revoke all on function %s from public, anon, authenticated', f.sig);
     execute format('grant execute on function %s to authenticated', f.sig);

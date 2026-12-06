@@ -1,0 +1,623 @@
+import ActivityKit
+import SwiftUI
+import WidgetKit
+
+/// A running fast on the Dynamic Island and the Lock Screen, drawn as a journey (Tengbo's pick "A · Route", 2 Dec 2026,
+/// after a flight's Live Activity): a curved line from the time you started to the time you reach your goal, with a dot
+/// at each end (Tengbo's pick "A · Two dots" the same day: a sun at one end only looked unbalanced). The line fills by
+/// itself while the phone is locked.
+/// The words say how long is left ("Goal in 9 hours"), because the goal time already stands at the end of the line.
+/// Quiet at the start, louder near the end: with more than 4 hours left the small island shows the goal time; in the
+/// last 4 hours it counts down and the time left turns yellow; at the goal the disc is full with a thin ring and the
+/// time fasted counts up quietly.
+/// End fast opens Today, where ending stays a hold (pick 2A); the goal is shown once (3A).
+/// "Your body now" comes along (Tengbo's pick "B", 3 Dec 2026): the stage signs sit under the line (calm waves at 4
+/// hours, the sugar ring at 8, the flame at 12), and from 12 hours "Fasting" gives way to the flame and "Fat burning"
+/// (Tengbo's words for this small place; the app keeps "Fat burning speeds up"), and the small island shows the flame
+/// beside its time. Until the goal only: after it everything is as before. No flame on a plan of 12 hours or less, and
+/// neither flame nor signs in Care mode or for a Ramadan fast (the app sends none then).
+struct LightlyLiveActivity: Widget {
+  var body: some WidgetConfiguration {
+    ActivityConfiguration(for: LightlyFastAttributes.self) { context in
+      LockView(a: context.attributes, s: context.state, stale: context.isStale)
+        .environment(\.locale, Live.locale(context.attributes.lang))
+        .activitySystemActionForegroundColor(.primary)
+        .widgetURL(Live.todayURL)
+    } dynamicIsland: { context in
+      let a = context.attributes, s = context.state
+      let ph = Phase(s, stale: context.isStale)
+      let done = ph == .done
+      let lit = !done && Live.lit(s, stale: context.isStale)
+      let t = Words(a.lang)
+      let loc = Live.locale(a.lang)
+      return DynamicIsland {
+        DynamicIslandExpandedRegion(.leading) {
+          HStack(spacing: 7) {
+            Disc(p: done ? 1 : s.progress, sun: s.sun, unlit: Live.unlitIsland, ring: done)
+              .frame(width: 20, height: 20)
+            TitleWords(lit: lit, t: t, flame: 16, fire: Live.fire, quiet: Live.dim)
+          }
+          .padding(.leading, 6)
+        }
+        DynamicIslandExpandedRegion(.trailing) {
+          Text(t.hours(a.goalH))
+            .font(.system(size: 13, weight: .medium))
+            .monospacedDigit()
+            .foregroundStyle(Live.dim)
+            .lineLimit(1)
+            .padding(.trailing, 6)
+        }
+        DynamicIslandExpandedRegion(.bottom) {
+          // The opened island is at most 160 pt tall and cuts off what does not fit, 13 pt above its bottom edge: with
+          // 10 pt between the rows, 6 pt above them and a 44 pt button, the button lost its lowest 6 pt (Tengbo's
+          // screenshot, 2 Dec 2026, iPhone 17 Pro Max, measured). These three now take 18 pt less, which clears the
+          // cut whether the phone pins the rows to the top or centres them. 38 pt is under the app's 44 pt rule for a
+          // button; the island has no more room, and Apple's own island buttons are this size.
+          VStack(spacing: 4) {
+            // with the signs under it the line sits level with the two times, and the signs with their names: the row
+            // is as tall as before (the times and names are taller than the line and its signs)
+            let marks = done ? nil : s.marks
+            HStack(alignment: marks == nil ? .center : .top, spacing: 12) {
+              RouteEnd(time: Live.hm(a.start), label: t.started, trailing: false)
+              Route(a: a, full: done, line: Live.cream, unlit: Live.unlitIsland, rise: 13,
+                    marks: marks, lit: lit, sign: Live.cream.opacity(0.55))
+                .padding(.top, marks == nil ? 0 : 4)
+              RouteEnd(time: Live.hm(a.goal), label: t.goal, trailing: true)
+            }
+            HStack(spacing: 12) {
+              Headline(a: a, s: s, phase: ph, t: t, accent: Live.sunYellow, won: Live.green)
+                .font(.system(size: 19, weight: .semibold))
+                .foregroundStyle(.white)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+              Spacer(minLength: 0)
+              // 2A: opens Today, where ending stays a hold (a pocket tap can never end a fast)
+              Link(destination: Live.todayURL) {
+                Text(t.end)
+                  .font(.system(size: 15, weight: .semibold))
+                  .foregroundStyle(.white)
+                  .padding(.horizontal, 18)
+                  .frame(height: 38)
+                  .background(Capsule().fill(Color.white.opacity(0.16)))
+              }
+            }
+          }
+          .padding(.horizontal, 6)
+          .environment(\.locale, loc)
+        }
+      } compactLeading: {
+        RingDisc(a: a, s: s, phase: ph)
+      } compactTrailing: {
+        // Before the goal: the goal time, nothing ticking, in yellow once the goal is near. In the last hour: minutes and
+        // seconds counting down (0.153.0, Tengbo, 2026-12-04: "within an hour, we can do the countdown with mins and
+        // secs"). After the goal: time fasted. From 12 hours the flame stands before the time. (0.144.0, Tengbo picked
+        // "A · Flame and goal time": the short countdown of 0.141.0 came out on a phone as "−3 ho…", iOS writing hours out
+        // in words. Under an hour the plain timer style has no hours to write, so it stays "47:12".)
+        HStack(spacing: 4) {
+          if lit, ph != .done { FlameIcon(size: 15) }
+          if ph == .far || ph == .near {
+            Text(Live.hm(a.goal))
+          } else if ph == .hour {
+            // counts down to the goal and, should the app not get to update it there, on past it
+            Text(a.goal, style: .timer)
+              .multilineTextAlignment(.trailing)
+              .frame(maxWidth: 52)
+          } else {
+            Live.big(a, done: true)
+              .multilineTextAlignment(.trailing)
+              .frame(maxWidth: 64)
+          }
+        }
+        .font(.system(size: 15, weight: .semibold))
+        .monospacedDigit()
+        .lineLimit(1)
+        // past the goal the time fasted counts up in green, so it reads apart from the goal time before it (Tengbo,
+        // 2026-12-04: "after the goal reached, then timer color shall be green, to make a difference")
+        .foregroundStyle(ph == .near || ph == .hour ? Live.sunYellow : done && s.ended == nil ? Live.green : Live.cream)
+      } minimal: {
+        RingDisc(a: a, s: s, phase: ph)
+      }
+      .widgetURL(Live.todayURL)
+      .keylineTint(Live.cream)
+    }
+  }
+}
+
+/// Where the fast is on its way. The phone changes the picture by itself only once (when the content goes stale), so the
+/// app sets that moment to the next thing that changes the picture (the flame lighting, the start of the last 4 hours,
+/// the last hour, the goal) and says in the content which of them it is (`next`).
+enum Phase {
+  case far, near, hour, done
+
+  init(_ s: LightlyFastAttributes.ContentState, stale: Bool) {
+    let near = s.near ?? true // content from before this design went stale at the goal
+    // content from before 0.141.0 names no moment: it went stale when the last 4 hours began, then at the goal
+    let next = s.next ?? (near ? 4 : 2)
+    if s.reached || s.ended != nil || (stale && next & 4 != 0) {
+      self = .done
+    } else if s.hour == true || (stale && next & 8 != 0) {
+      self = .hour
+    } else if near || (stale && next & 2 != 0) {
+      self = .near
+    } else {
+      self = .far
+    }
+  }
+}
+
+/// The Lock Screen card (also the banner on iPhones without the island): 14 pt margins all round.
+struct LockView: View {
+  let a: LightlyFastAttributes
+  let s: LightlyFastAttributes.ContentState
+  let stale: Bool
+  @Environment(\.colorScheme) private var scheme
+
+  var body: some View {
+    let t = Words(a.lang)
+    let ph = Phase(s, stale: stale)
+    let done = ph == .done
+    let lit = !done && Live.lit(s, stale: stale)
+    let dark = scheme == .dark
+    let unlit = dark ? Live.unlitIsland : Color(red: 0xE3 / 255, green: 0xDE / 255, blue: 0xD2 / 255)
+    VStack(alignment: .leading, spacing: 0) {
+      HStack(spacing: 7) {
+        Disc(p: done ? 1 : s.progress, sun: s.sun, unlit: unlit, ring: done)
+          .frame(width: 18, height: 18)
+        TitleWords(lit: lit, t: t, flame: 15, fire: dark ? Live.fire : Live.fireInk, quiet: Color.secondary)
+        Spacer(minLength: 8)
+        Text(t.hours(a.goalH))
+          .font(.system(size: 13, weight: .medium))
+          .monospacedDigit()
+          .foregroundStyle(.secondary)
+      }
+      Headline(a: a, s: s, phase: ph, t: t, accent: dark ? Live.sunYellow : Live.amber, won: dark ? Live.green : Live.greenInk)
+        .font(.system(size: 22, weight: .semibold))
+        .lineLimit(1)
+        .minimumScaleFactor(0.7)
+        .padding(.top, 6)
+      Route(a: a, full: done, line: dark ? Live.cream : Color.primary, unlit: unlit, rise: 16,
+            marks: done ? nil : s.marks, lit: lit, sign: dark ? Live.cream.opacity(0.55) : Color.primary.opacity(0.45))
+        .padding(.top, 8)
+      HStack(alignment: .firstTextBaseline, spacing: 5) {
+        Text(Live.hm(a.start)).font(.system(size: 15, weight: .semibold))
+        Text(t.started).font(.system(size: 13, weight: .medium)).foregroundStyle(.secondary)
+        Spacer(minLength: 8)
+        Text(s.ended != nil ? t.ended : t.goal).font(.system(size: 13, weight: .medium)).foregroundStyle(.secondary)
+        Text(Live.hm(s.ended ?? a.goal)).font(.system(size: 15, weight: .semibold))
+      }
+      .monospacedDigit()
+      .lineLimit(1)
+      .padding(.top, 4)
+    }
+    .padding(14)
+  }
+}
+
+/// The small words beside the disc: "Fasting", and from 12 hours until the goal the flame and "Fat burning".
+struct TitleWords: View {
+  let lit: Bool
+  let t: Words
+  /// how tall the flame is
+  let flame: CGFloat
+  let fire: Color
+  let quiet: Color
+
+  var body: some View {
+    if lit {
+      HStack(spacing: 5) {
+        FlameIcon(size: flame)
+        Text(t.burning)
+          .font(.system(size: 13, weight: .semibold))
+          .foregroundStyle(fire)
+          .lineLimit(1)
+          // the opened island has little room beside the camera on a small iPhone
+          .minimumScaleFactor(0.8)
+      }
+    } else {
+      Text(t.fasting)
+        .font(.system(size: 13, weight: .medium))
+        .foregroundStyle(quiet)
+        .lineLimit(1)
+    }
+  }
+}
+
+/// The words that lead: how long until the goal (in yellow once it is near), then that it is reached.
+struct Headline: View {
+  let a: LightlyFastAttributes
+  let s: LightlyFastAttributes.ContentState
+  let phase: Phase
+  let t: Words
+  let accent: Color
+  /// "Goal reached" is green, like the time that counts up past the goal in the small island
+  let won: Color
+
+  var body: some View {
+    if let e = s.ended {
+      Text(t.fastedFor(e.timeIntervalSince(a.start))).monospacedDigit()
+    } else if phase == .done {
+      Text(t.reached).foregroundStyle(won)
+    } else {
+      Live.goalIn(a, t: t, accent: phase == .near || phase == .hour ? accent : nil)
+    }
+  }
+}
+
+/// One end of the journey in the opened island: the time, and under it what it is.
+struct RouteEnd: View {
+  let time: String
+  let label: String
+  let trailing: Bool
+
+  var body: some View {
+    VStack(alignment: trailing ? .trailing : .leading, spacing: 0) {
+      Text(time)
+        .font(.system(size: 26, weight: .semibold))
+        .monospacedDigit()
+        .foregroundStyle(.white)
+      Text(label)
+        .font(.system(size: 13, weight: .medium))
+        .foregroundStyle(Live.dim)
+    }
+    .lineLimit(1)
+    .fixedSize()
+  }
+}
+
+/// The journey: a curved line from a dot where the fast started to a dot at the goal. The lit part grows by itself
+/// until the goal (iPhone moves it while locked).
+/// iPhone only moves its own straight progress bar, and a custom-drawn bar stands still, so the curve is that bar made
+/// tall and seen through a curved slot: where the bar is filled the curve is lit. The bar is laid in thin rows, each cut
+/// to its own strip, so nothing overlaps and a row that sits a point off still covers its strip. The faint curve under
+/// it is the whole way, and stays even if the phone does not draw the bar.
+struct Route: View {
+  let a: LightlyFastAttributes
+  let full: Bool
+  let line: Color
+  let unlit: Color
+  /// how far the middle of the line lifts above its ends
+  let rise: CGFloat
+  /// where the stage signs sit under the line, 0 to 1 along it (the calm waves, the sugar ring, the flame; -1: not on
+  /// this plan); nil for a line without signs
+  var marks: [Double]? = nil
+  /// the flame is lit (12 hours in): its sign is the filled flame, before that an outline like the other signs
+  var lit = false
+  var sign: Color = .secondary
+
+  private let dot: CGFloat = 8
+  private let row: CGFloat = 4
+  /// the signs hang this far under the line (to their middle), and the line keeps this much room under it for them
+  private let drop: CGFloat = 15
+  private let room: CGFloat = 14
+
+  var body: some View {
+    let curve = ArcLine(inset: dot / 2).stroke(style: StrokeStyle(lineWidth: 4, lineCap: .round))
+    let height = rise + dot
+    ZStack {
+      curve.fill(unlit)
+      Group {
+        if full || a.goal <= a.start {
+          Rectangle().fill(line)
+        } else {
+          VStack(spacing: 0) {
+            ForEach(0..<Int((height / row).rounded(.up)), id: \.self) { _ in
+              ProgressView(timerInterval: a.start...a.goal, countsDown: false, label: { EmptyView() }, currentValueLabel: { EmptyView() })
+                .progressViewStyle(.linear)
+                .tint(line)
+                .scaleEffect(x: 1, y: 4, anchor: .center)
+                .frame(height: row)
+                .clipped()
+            }
+          }
+        }
+      }
+      // the bar starts and ends where the curve does, at the middle of the dots
+      .padding(.horizontal, dot / 2)
+      .frame(height: height)
+      .mask(curve)
+      HStack(spacing: 0) {
+        Circle().fill(line).frame(width: dot, height: dot)
+        Spacer(minLength: 0)
+        Circle().fill(line).frame(width: dot, height: dot)
+      }
+      .frame(height: height, alignment: .bottom)
+    }
+    .frame(height: height)
+    .overlay {
+      if let marks {
+        GeometryReader { g in
+          // the same curve as ArcLine: it runs evenly from left to right, so a mark's place along it is its x
+          let yb = height - dot / 2, lift = height - dot
+          ForEach(Array(marks.prefix(3).enumerated()), id: \.offset) { i, m in
+            let s = CGFloat(m)
+            if s > 0, s < 1 {
+              mark(i)
+                .position(x: dot / 2 + (g.size.width - dot) * s, y: yb - 4 * lift * s * (1 - s) + drop)
+            }
+          }
+        }
+        // the words beside the disc say it; the small signs are a picture
+        .accessibilityHidden(true)
+      }
+    }
+    .padding(.bottom, marks == nil ? 0 : room)
+  }
+
+  @ViewBuilder private func mark(_ i: Int) -> some View {
+    let pen = StrokeStyle(lineWidth: 1.35, lineCap: .round, lineJoin: .round)
+    switch i {
+    case 0:
+      SignShape(kind: .waves).stroke(sign, style: pen).frame(width: 13, height: 13)
+    case 1:
+      ZStack {
+        SignShape(kind: .sugar).stroke(sign, style: pen)
+        SignShape(kind: .sugarIn).stroke(sign.opacity(0.55), style: pen)
+      }
+      .frame(width: 13, height: 13)
+    default:
+      if lit {
+        FlameIcon(size: 16)
+      } else {
+        ZStack {
+          SignShape(kind: .flame).stroke(sign, style: pen)
+          SignShape(kind: .flameIn).stroke(sign.opacity(0.55), style: pen)
+        }
+        .frame(width: 13, height: 13)
+      }
+    }
+  }
+}
+
+/// The stage signs of "Your body now", the same drawings as the app's (lib/ui/body_signs.dart), in a 24 by 24 box that
+/// is fitted to the frame's height and centred in its width.
+struct SignShape: Shape {
+  enum Kind { case waves, sugar, sugarIn, flame, flameIn }
+  let kind: Kind
+
+  func path(in r: CGRect) -> Path {
+    var p = Path()
+    func pt(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: x, y: y) }
+    func ring(_ a: [CGPoint]) {
+      p.move(to: a[0])
+      for q in a.dropFirst() { p.addLine(to: q) }
+      p.closeSubpath()
+    }
+    switch kind {
+    case .waves:
+      // two calm waves
+      for dy in [CGFloat(0), 6] {
+        p.move(to: pt(3, 9 + dy))
+        p.addCurve(to: pt(11, 9 + dy), control1: pt(6, 6 + dy), control2: pt(8, 6 + dy))
+        p.addCurve(to: pt(21, 9 + dy), control1: pt(14, 12 + dy), control2: pt(16, 12 + dy))
+      }
+    case .sugar:
+      // the six-sided ring of a sugar
+      ring([pt(12, 3), pt(19.5, 7.5), pt(19.5, 16.5), pt(12, 21), pt(4.5, 16.5), pt(4.5, 7.5)])
+    case .sugarIn:
+      ring([pt(12, 8.5), pt(15.5, 10.5), pt(15.5, 14.5), pt(12, 16.5), pt(8.5, 14.5), pt(8.5, 10.5)])
+    case .flame:
+      p.move(to: pt(12, 21))
+      p.addCurve(to: pt(5.5, 14.7), control1: pt(8.4, 21), control2: pt(5.5, 18.3))
+      p.addCurve(to: pt(8.5, 8.5), control1: pt(5.5, 12.1), control2: pt(7.1, 10.4))
+      p.addCurve(to: pt(11, 3), control1: pt(9.8, 6.6), control2: pt(10.8, 5))
+      p.addCurve(to: pt(18.5, 12.5), control1: pt(14, 4.8), control2: pt(17.5, 8.6))
+      p.addCurve(to: pt(12, 21), control1: pt(19.4, 16.8), control2: pt(16.2, 21))
+      p.closeSubpath()
+    case .flameIn:
+      // the flame's heart
+      p.move(to: pt(12, 21))
+      p.addCurve(to: pt(9, 18), control1: pt(10.3, 21), control2: pt(9, 19.7))
+      p.addCurve(to: pt(12, 13), control1: pt(9, 16.4), control2: pt(10.2, 15.4))
+      p.addCurve(to: pt(15, 18), control1: pt(13.8, 15.4), control2: pt(15, 16.4))
+      p.addCurve(to: pt(12, 21), control1: pt(15, 19.7), control2: pt(13.7, 21))
+      p.closeSubpath()
+    }
+    let k = r.height / 24
+    return p.applying(CGAffineTransform(a: k, b: 0, c: 0, d: k, tx: r.midX - 12 * k, ty: r.minY))
+  }
+}
+
+/// The lit flame of "Your body now": orange with a yellow heart, `size` tall and three quarters as wide.
+struct FlameIcon: View {
+  let size: CGFloat
+
+  var body: some View {
+    ZStack {
+      SignShape(kind: .flame).fill(Live.flame)
+      SignShape(kind: .flameIn).fill(Live.flameHeart)
+    }
+    .frame(width: size * 0.75, height: size)
+  }
+}
+
+/// The curve of the journey: both ends at the bottom, the middle lifted to the top, kept `inset` inside the frame so
+/// the stroke and the dots at its ends fit.
+struct ArcLine: Shape {
+  let inset: CGFloat
+
+  func path(in r: CGRect) -> Path {
+    let y = r.maxY - inset, top = r.minY + inset
+    var p = Path()
+    p.move(to: CGPoint(x: r.minX + inset, y: y))
+    // a quadratic curve passes halfway between its ends and its control point
+    p.addQuadCurve(to: CGPoint(x: r.maxX - inset, y: y), control: CGPoint(x: r.midX, y: 2 * top - y))
+    return p
+  }
+}
+
+/// The disc: Today's 3D moon or sun (pictures rendered from the app's own moon and sun shader, shaders/orb.frag, in
+/// Assets.xcassets), lit by a wedge from 12 o'clock, counter-clockwise, as on Today. The unlit part shows the same ball
+/// faintly, so even a fast that just started reads as a moon or a sun rather than a dot (Tengbo, 2026-11-29).
+/// Full at the goal, and it stays full; a thin ring marks the goal.
+struct Disc: View {
+  let p: Double
+  let sun: Bool
+  let unlit: Color
+  var ring = false
+
+  var body: some View {
+    let ball = Image(sun ? "LiveSun" : "LiveMoon").resizable().interpolation(.high).aspectRatio(1, contentMode: .fit)
+    ZStack {
+      Circle().fill(unlit)
+      ball.saturation(0.3).opacity(0.2)
+      ball.mask(Wedge(p: min(max(p, 0), 1)))
+      Circle().strokeBorder(Color.white.opacity(0.1), lineWidth: 0.5)
+      if ring {
+        Circle()
+          .stroke((sun ? Color(red: 1, green: 0.816, blue: 0.271) : Color(red: 0.945, green: 0.922, blue: 0.863)).opacity(0.75), lineWidth: 1.2)
+          .padding(-2.5)
+      }
+    }
+    .padding(ring ? 2.5 : 0)
+  }
+}
+
+/// The small island's moon in a ring that fills by itself, counter-clockwise from 12 like the moon on Today (Tengbo picked
+/// "A · Ring", 2026-12-04, wanting progress at a glance beside the goal time): cream, yellow in the last 4 hours, full and
+/// green once the goal is reached. iPhone moves only its own progress ring, which fills clockwise, so it is mirrored. The
+/// disc inside keeps the wedge of the last update.
+struct RingDisc: View {
+  let a: LightlyFastAttributes
+  let s: LightlyFastAttributes.ContentState
+  let phase: Phase
+
+  var body: some View {
+    let done = phase == .done
+    let tint = done ? (s.ended == nil ? Live.green : Live.cream) : phase == .far ? Live.cream : Live.sunYellow
+    ZStack {
+      Group {
+        if done || a.goal <= a.start {
+          ProgressView(value: 1)
+        } else {
+          ProgressView(timerInterval: a.start...a.goal, countsDown: false, label: { EmptyView() }, currentValueLabel: { EmptyView() })
+        }
+      }
+      .progressViewStyle(.circular)
+      .tint(tint)
+      .scaleEffect(x: -1, y: 1)
+      Disc(p: done ? 1 : s.progress, sun: s.sun, unlit: Live.unlitIsland)
+        .padding(5)
+    }
+    .frame(width: 27, height: 27)
+  }
+}
+
+/// The lit part: a wedge from 12 o'clock going counter-clockwise, a full circle at 1.
+struct Wedge: Shape {
+  var p: Double
+  func path(in r: CGRect) -> Path {
+    let c = CGPoint(x: r.midX, y: r.midY), rad = min(r.width, r.height) / 2
+    if p >= 1 { return Path(ellipseIn: CGRect(x: c.x - rad, y: c.y - rad, width: rad * 2, height: rad * 2)) }
+    var path = Path()
+    guard p > 0 else { return path }
+    path.move(to: c)
+    // with y pointing down, "clockwise: true" turns the other way on screen: counter-clockwise, as on Today
+    path.addArc(center: c, radius: rad, startAngle: .degrees(-90), endAngle: .degrees(-90 - 360 * p), clockwise: true)
+    path.closeSubpath()
+    return path
+  }
+}
+
+enum Live {
+  static let cream = Color(red: 0xF4 / 255, green: 0xEF / 255, blue: 0xE2 / 255)
+  static let unlitIsland = Color(red: 0x3A / 255, green: 0x3A / 255, blue: 0x3C / 255)
+  /// the countdown's colour: the sun's yellow on the black island and a dark Lock Screen, a deep amber on a light one
+  static let sunYellow = Color(red: 1, green: 0xD0 / 255, blue: 0x45 / 255)
+  static let amber = Color(red: 0x8A / 255, green: 0x5A / 255, blue: 0)
+  /// past the goal: the system green on the black island and a dark Lock Screen, its darker text green on a light one
+  static let green = Color(red: 0x30 / 255, green: 0xD1 / 255, blue: 0x58 / 255)
+  static let greenInk = Color(red: 0x24 / 255, green: 0x8A / 255, blue: 0x3D / 255)
+  static let dim = Color(white: 0.92).opacity(0.6)
+  /// the flame of "Your body now" and its heart (as in lib/ui/body_signs.dart), and its words: a warm orange on the
+  /// black island and a dark Lock Screen, a deep one on a light Lock Screen
+  static let flame = Color(red: 0xF2 / 255, green: 0x8A / 255, blue: 0x1B / 255)
+  static let flameHeart = Color(red: 1, green: 0xD8 / 255, blue: 0x4A / 255)
+  static let fire = Color(red: 1, green: 0xB0 / 255, blue: 0x4A / 255)
+  static let fireInk = Color(red: 0xB8 / 255, green: 0x56 / 255, blue: 0)
+
+  /// The flame is lit: it was at the last update, or the phone is redrawing at the moment it lights. Never once the
+  /// fast has reached its goal or ended, and never where the app sent no flame (`lit` is nil then).
+  static func lit(_ s: LightlyFastAttributes.ContentState, stale: Bool) -> Bool {
+    guard let lit = s.lit, !s.reached, s.ended == nil else { return false }
+    return lit || (stale && (s.next ?? 0) & 1 != 0)
+  }
+
+  /// The app's own language for the phone's time words ("in 3 hours", "3小时后"), whatever the phone is set to.
+  static func locale(_ lang: String) -> Locale { Locale(identifier: lang == "zh" ? "zh-Hans" : "en") }
+
+  /// The app's own link (its id is this extension's id without ".LightlyLive"): Today, where End fast is a hold.
+  static var todayURL: URL {
+    let id = (Bundle.main.bundleIdentifier ?? "app.bluemoon.fasting.LightlyLive").replacingOccurrences(of: ".LightlyLive", with: "")
+    return URL(string: "\(id)://today")!
+  }
+
+  /// The big number: time left until the goal (counting itself down), then time fasted (counting up), as on Today.
+  @ViewBuilder static func big(_ a: LightlyFastAttributes, done: Bool) -> some View {
+    if done || a.goal <= a.start {
+      Text(a.start, style: .timer)
+    } else {
+      Text(timerInterval: a.start...a.goal, countsDown: true)
+    }
+  }
+
+  /// "Goal in 3 hours" / "目标 3小时后", counting by itself; the time left takes `accent` once the goal is near. On iOS
+  /// 18 the phone words it ("in 9 hours", "in 45 minutes", and "5 minutes ago" if the goal passes before the app can
+  /// say "Goal reached"); older iPhones say "5 hr, 12 min" while the goal is far and count down in digits when it is
+  /// near. The word always comes first: the phone keeps room for the longest wording the time could take, so a word
+  /// after it stood apart behind a gap ("3小时后      达成目标", Tengbo, 2026-12-04, 0.151.0).
+  @ViewBuilder static func goalIn(_ a: LightlyFastAttributes, t: Words, accent: Color?) -> some View {
+    HStack(alignment: .firstTextBaseline, spacing: 0) {
+      if #available(iOS 18.0, *) {
+        Text(t.goalWord)
+        if let accent {
+          Text(.currentDate, format: .reference(to: a.goal)).foregroundStyle(accent)
+        } else {
+          Text(.currentDate, format: .reference(to: a.goal))
+        }
+      } else {
+        Text(t.goalInDigits)
+        if let accent {
+          Live.big(a, done: false).monospacedDigit().foregroundStyle(accent)
+        } else {
+          Text(a.goal, style: .relative).monospacedDigit()
+        }
+      }
+    }
+  }
+
+  /// 24-hour time, like everywhere in Lightly.
+  static func hm(_ d: Date) -> String {
+    let f = DateFormatter()
+    f.locale = Locale(identifier: "en_US_POSIX")
+    f.dateFormat = "HH:mm"
+    return f.string(from: d)
+  }
+}
+
+/// The app's words in English and Chinese (the same strings as lib/, L(en, zh)).
+struct Words {
+  let zh: Bool
+  init(_ lang: String) { zh = lang == "zh" }
+  private func l(_ en: String, _ zh: String) -> String { self.zh ? zh : en }
+  var reached: String { l("Goal reached", "目标达成") }
+  var goal: String { l("Goal", "目标") }
+  var end: String { l("End fast", "结束断食") }
+  var fasted: String { l("Fasted", "已断食") }
+  var fasting: String { l("Fasting", "断食中") }
+  /// from 12 hours, beside the flame: short for the app's "Fat burning speeds up" (Tengbo's pick "B · Fat burning")
+  var burning: String { l("Fat burning", "燃脂中") }
+  var started: String { l("Started", "开始") }
+  var ended: String { l("Ended", "结束") }
+  /// before the phone's "in 3 hours" / "3小时后"
+  var goalWord: String { l("Goal ", "目标 ") }
+  var goalInDigits: String { l("Goal in ", "距目标 ") }
+  func fastedFor(_ secs: TimeInterval) -> String { l("Fasted \(duration(secs))", "已断食 \(duration(secs))") }
+  func hours(_ h: Double) -> String {
+    let n = h == h.rounded() ? String(Int(h)) : String(format: "%.1f", h)
+    return l("\(n) h", "\(n) 小时")
+  }
+  func duration(_ secs: TimeInterval) -> String {
+    let m = max(0, Int(secs / 60)), h = m / 60, mm = m % 60
+    return l("\(h) h \(mm) min", "\(h) 小时 \(mm) 分")
+  }
+}

@@ -1,0 +1,695 @@
+import 'dart:convert';
+import 'dart:math' as math;
+
+import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../cloud/cloud.dart';
+import '../core/core.dart';
+import '../core/edition.dart';
+import '../native/haptics.dart';
+import 'friends.dart';
+
+/// The running fast (the web app's S.cur).
+class CurFast {
+  int start;
+  double goalH;
+  String planId;
+  bool reached, nudged;
+
+  /// The flame on Today has lit for this fast (the 12-hour moment plays once per fast).
+  bool lit;
+  CurFast({required this.start, required this.goalH, required this.planId, this.reached = false, this.nudged = false, this.lit = false});
+  factory CurFast.fromJson(Map<String, dynamic> j) => CurFast(
+        start: (j['start'] as num).toInt(),
+        goalH: (j['goalH'] as num?)?.toDouble() ?? 16,
+        planId: j['planId'] as String? ?? '16',
+        reached: j['reached'] == true,
+        nudged: j['nudged'] == true,
+        lit: j['lit'] == true,
+      );
+  Map<String, dynamic> toJson() => {'start': start, 'goalH': goalH, 'planId': planId, 'reached': reached, if (nudged) 'nudged': true, if (lit) 'lit': true};
+}
+
+/// Everything the app remembers, kept on the phone, in the same shape as the web app's localStorage key lightly:v1
+/// (so the later import from the web app is a copy). A fast is just a start time, so it survives the app closing.
+class Store extends ChangeNotifier {
+  static const _key = 'lightly:v1';
+  SharedPreferences? _prefs;
+  SharedPreferences? get prefs => _prefs;
+
+  /// Sign-in and backup (Supabase, the same accounts as the web app). Signed out, it does nothing.
+  late final Cloud cloud = Cloud(this);
+
+  /// Friends: groups and what this phone shares with them (signed in only), kept apart from this state.
+  late final Friends friends = Friends(this);
+
+  /// The whole saved state as it was last read or merged, so the keys only the web app uses (Sound, Timeline, prayer times,
+  /// the profile picture...) go back into the backup unchanged when this phone writes it.
+  Map<String, dynamic> _raw = {};
+  int mod = 0; // when this copy last changed (the web app's S.mod): the newer copy's settings win a merge
+  List<String> del = []; // ids of deleted fasts, so a merge never brings them back
+  String? cloudUid; // the account this phone last backed up to
+  String? name; // the name on Me, when the person chose one
+  /// The profile picture chosen in Me, saved as the web app saves it: {t:'icon', id} | {t:'google'} | {t:'photo', d}; null = the default.
+  Map<String, dynamic>? avatar;
+
+  String? _lang; // 'en' or 'zh'; null follows the phone
+  /// The app's language: 'en' or 'zh', null follows the phone. The China edition is 中文 only (Tengbo, 2026-12-06: "the
+  /// Chinese one no need to include the English language"), whatever the phone or an old backup says.
+  String? get lang => isChina ? 'zh' : _lang;
+  set lang(String? v) => _lang = v;
+  Profile profile = const Profile();
+  String planId = '16';
+  int customH = 16;
+  Place place = Place.zoneOnly;
+  CurFast? cur;
+  List<Fast> fasts = [];
+  Flex flex = Flex(bank: 1);
+  List<TimeOff> off = [];
+  int? unwell;
+  Map<int, int> unlocked = {};
+  int? startedAt;
+  bool haptics = true;
+
+  /// First-time hints on Today (since 0.147.0; Tengbo picked them from pictures, 2026-12-04). [hintsOn] is decided once,
+  /// on Today's first look after setup: on for someone with no fasts, off for everyone else (a restored backup, an
+  /// update on a phone that already fasted). [hintsDone] are the hints done, in [hintOrder]; [hintsAt] when the last
+  /// one was done, so the next waits for the next visit ([visitAt]: when the app last opened or came back, not saved).
+  bool? hintsOn;
+  List<String> hintsDone = [];
+  int hintsAt = 0;
+  int visitAt = 0;
+  /// The Start fast ring has flashed (Tengbo, 2026-12-05: "flashing on it a couple times on the first time they open
+  /// their app ... no need to make it again"): it flashes on the first open only, never again, Start tapped or not.
+  bool glowSeen = false;
+  static const hintOrder = ['start', 'body', 'pull', 'plan', 'sky'];
+
+  /// Marks a hint done (shown or not: someone who finds the moon's pull on their own never needs its hint).
+  void hintDo(String id) {
+    if (hintsOn != true || hintsDone.contains(id)) return;
+    hintsDone = [...hintsDone, id];
+    hintsAt = DateTime.now().millisecondsSinceEpoch;
+    save(quiet: true);
+  }
+  /// Me, "Dynamic Island" or "Live Activity" (iPhone) / "Live update" (Android): the running fast as a Live Activity or Live Update
+  /// (lib/native/live.dart). On unless turned off.
+  bool liveOn = true;
+  /// Me, Apple Health (iPhone) / Health Connect (Android): what Bluemoon reads and writes there (lib/native/health.dart).
+  /// w = read the newest weight into About you, ww = save the weight typed into Bluemoon, s = sleep during fasts,
+  /// h = resting heart rate during fasts. All off until the person turns them on. Only these choices are backed up,
+  /// never what is read.
+  Map<String, bool> health = {};
+  bool showElapsed = false; // the big number shows time left; a tap swaps to time elapsed
+  String? usualStart; // 'HH:MM' from setup
+  bool onboarded = false; // setup is done (the web app's S.onboarded); until then the app opens on setup
+  List<String> why = []; // setup's "What brings you to fasting?": ramadan, lose, snack, balance
+  bool _ramOn = false; // Ramadan mode, only for people who chose it in setup (Me can turn it on later)
+  /// Never in the China edition (Tengbo, 2026-12-06): no Ramadan mode, prayer times or Qibla there (religious content
+  /// online needs a licence in mainland China, and Apple took Quran apps off the China store in 2021).
+  bool get ramOn => !isChina && _ramOn;
+  set ramOn(bool v) => _ramOn = v;
+  List<String> careKeys = []; // the health answers behind Care mode: preg, diab, ed
+  /// The birthday with its year ('YYYY-MM-DD'), asked in setup or added once in Me (Tengbo, 2026-11-30), and when it was
+  /// given: birthdays from then on are free days. It is not body data, so it is kept for everyone, Care mode too.
+  String? bday;
+  int? bdayAt;
+  Map<String, dynamic>? body; // optional starting point from setup: {age, kg, unit, at, goal?} (checkOff? from older versions)
+  Map<String, dynamic>? careOff; // Me, Health answers: a 14-day wait before Care mode eases {keys, start}
+  Map<String, dynamic>? careUndo; // a health answer added in the last 24 hours, with the plan from before {k, at, prev}
+  String theme = 'auto'; // Me, Appearance: auto (follows the phone), light, dark
+  bool d3 = true; // Me, 3D moon and sun: off draws the flat disc
+  bool backupAsked = false; // the end of the first finished fast offered a backup once
+  Object? impTip; // the Days line "Used another app?": null (not shown yet), when it first showed (ms), or 'off'
+  void Function(int tab)? goTab; // set by Home: an import's "See in Days" moves to that tab
+
+  Plan get plan => planById(planId, customH);
+  int? get curStart => cur?.start;
+
+  Future<void> load() async {
+    _prefs = await SharedPreferences.getInstance();
+    final raw = _prefs!.getString(_key);
+    if (raw != null) {
+      try {
+        applyJson(jsonDecode(raw) as Map<String, dynamic>);
+      } catch (_) {
+        // a damaged save: start fresh rather than crash
+      }
+    }
+    startedAt ??= DateTime.now().millisecondsSinceEpoch;
+    visitAt = DateTime.now().millisecondsSinceEpoch;
+    Haptics.enabled = haptics;
+    await cloud.load(_prefs!);
+    friends.load(_prefs!);
+    cloud.onLink = friends.takeLink;
+    notifyListeners();
+  }
+
+  /// Takes a whole state (from this phone's save or from a merged backup) in the web app's lightly:v1 shape.
+  void applyJson(Map<String, dynamic> given) {
+    final j = _raw = jsonDecode(jsonEncode(given)) as Map<String, dynamic>; // plain JSON maps all the way down
+    lang = j['lang'] as String?;
+    profile = Profile.fromJson((j['profile'] as Map<String, dynamic>?) ?? const {});
+    planId = (j['planId'] ?? j['plan']) as String? ?? '16';
+    customH = (j['customH'] as num?)?.toInt() ?? 16;
+    place = Place.fromJson(j['place'] as Map<String, dynamic>?);
+    final c = j['cur'] as Map<String, dynamic>?;
+    cur = c == null || c['start'] == null ? null : CurFast.fromJson({'planId': planId, ...c});
+    fasts = [for (final f in (j['fasts'] as List? ?? const [])) if (f is Map && f['start'] is num) Fast.fromJson(f.cast<String, dynamic>())];
+    final fl = j['flex'] as Map<String, dynamic>?;
+    if (fl != null) {
+      flex = Flex(bank: (fl['bank'] as num?)?.toInt(), mon: fl['mon'] as String?, used: [for (final k in (fl['used'] as List? ?? const [])) k as String]);
+    }
+    off = [for (final o in (j['off'] as List? ?? const [])) TimeOff.fromJson(o as Map<String, dynamic>)];
+    unwell = (j['unwell'] as num?)?.toInt();
+    unlocked = {for (final e in ((j['unlocked'] as Map?) ?? const {}).entries) int.parse('${e.key}'): (e.value as num).toInt()};
+    startedAt = (j['startedAt'] as num?)?.toInt();
+    final hi = j['hints'] is Map ? (j['hints'] as Map) : null;
+    hintsOn = hi?['on'] as bool?;
+    hintsDone = [for (final h in (hi?['done'] as List? ?? const [])) '$h'];
+    hintsAt = (hi?['at'] as num?)?.toInt() ?? 0;
+    glowSeen = hi?['glow'] == true;
+    final p = (j['prefs'] as Map<String, dynamic>?) ?? const {};
+    haptics = p['haptics'] != false;
+    liveOn = p['live'] != false;
+    health = {for (final e in ((p['health'] as Map?) ?? const {}).entries) '${e.key}': e.value == true};
+    lang ??= p['lang'] as String?; // test builds before v0.129.0 kept it in prefs
+    showElapsed = p['showElapsed'] == true;
+    usualStart = p['usualStart'] as String?;
+    onboarded = j['onboarded'] == true;
+    why = [for (final w in (j['why'] as List? ?? const [])) w as String];
+    ramOn = j['ramOn'] == true;
+    careKeys = [for (final k in ((j['profile'] as Map?)?['care'] as List? ?? const [])) k as String];
+    if (profile.safety && careKeys.isEmpty) careKeys = ['earlier']; // the web app's careMigrate
+    careOff = ((j['profile'] as Map?)?['careOff'] as Map?)?.cast<String, dynamic>();
+    careUndo = ((j['profile'] as Map?)?['careUndo'] as Map?)?.cast<String, dynamic>();
+    theme = j['theme'] as String? ?? 'auto';
+    d3 = p['d3'] != false;
+    backupAsked = p['backupAsked'] == true;
+    body = (j['body'] as Map?)?.cast<String, dynamic>();
+    bday = j['bday'] as String?;
+    bdayAt = (j['bdayAt'] as num?)?.toInt();
+    // test builds of 30 Nov 2026 kept a birthday without its year in About you: give it the year its age points to
+    final ob = body?['bday'];
+    if (ob is String && ob.length == 5) {
+      if (bday == null) {
+        final now = DateTime.now(), age = bodyAge(body!, now), m = int.parse(ob.substring(0, 2)), d = int.parse(ob.substring(3));
+        final y = now.year - age - (now.isBefore(DateTime(now.year, m, math.min(d, DateTime(now.year, m + 1, 0).day))) ? 1 : 0);
+        bday = '$y-$ob';
+        bdayAt = (body!['bdayAt'] as num?)?.toInt() ?? now.millisecondsSinceEpoch;
+      }
+      body = {...body!}..remove('bday')..remove('bdayAt');
+    }
+    mod = (j['mod'] as num?)?.toInt() ?? 0;
+    del = [for (final d in (j['del'] as List? ?? const [])) '$d'];
+    cloudUid = j['cloudUid'] as String?;
+    name = j['name'] as String?;
+    avatar = (j['avatar'] is Map) ? (j['avatar'] as Map).cast<String, dynamic>() : null;
+    impTip = j['impTip'] is num ? (j['impTip'] as num).toInt() : (j['impTip'] == 'off' ? 'off' : null);
+  }
+
+  /// Writes everything to the phone. [quiet] skips telling the screens (for small fixes made while a screen is drawn).
+  void save({bool quiet = false}) {
+    if (!quiet) mod = DateTime.now().millisecondsSinceEpoch;
+    _prefs?.setString(_key, jsonEncode(toJson()));
+    if (!quiet) {
+      notifyListeners();
+      cloud.soon();
+      friends.changed();
+    }
+  }
+
+  /// Tells the screens about a change that is already saved (a merged backup).
+  void refresh() => notifyListeners();
+
+  /// Everything, in the web app's lightly:v1 shape: what this phone knows, over what it was given and doesn't use.
+  Map<String, dynamic> toJson() {
+    final r = jsonDecode(jsonEncode(_raw)) as Map<String, dynamic>;
+    Map<String, dynamic> sub(String k) => (r[k] is Map) ? (r[k] as Map).cast<String, dynamic>() : <String, dynamic>{};
+    final p = sub('prefs')..remove('usualStart')..remove('d3')..remove('backupAsked')..remove('live')..remove('health');
+    return {
+      ...r,
+      ...{
+        'v': 1,
+        'lang': lang,
+        'onboarded': onboarded,
+        'profile': {...sub('profile'), 'fastedBefore': profile.fastedBefore, 'safety': profile.safety, 'care': careKeys, 'careOff': careOff, 'careUndo': careUndo},
+        'theme': theme,
+        'why': why,
+        'ramOn': ramOn,
+        'body': body,
+        'bday': bday,
+        'bdayAt': bdayAt,
+        'planId': planId,
+        'customH': customH,
+        'place': place.toJson(),
+        'cur': cur?.toJson(),
+        'fasts': [for (final f in fasts) f.toJson()],
+        'flex': {...sub('flex'), ...flex.toJson()},
+        'off': [for (final o in off) o.toJson()],
+        'unwell': unwell,
+        'unlocked': {for (final e in unlocked.entries) '${e.key}': e.value},
+        'startedAt': startedAt,
+        'hints': hintsOn == null ? null : {'on': hintsOn, 'done': hintsDone, 'at': hintsAt, if (glowSeen) 'glow': true},
+        'prefs': {...p, 'haptics': haptics, if (!liveOn) 'live': false, if (health.values.any((v) => v)) 'health': {for (final e in health.entries) if (e.value) e.key: true}, 'showElapsed': showElapsed, if (usualStart != null) 'usualStart': usualStart, if (!d3) 'd3': false, if (backupAsked) 'backupAsked': true},
+        'mod': mod,
+        'del': del,
+        'cloudUid': cloudUid,
+        'name': name,
+        'avatar': avatar,
+        'impTip': impTip,
+      },
+    };
+  }
+
+  // ---------- what Today reads (the web app's helpers of the same names) ----------
+  bool get care => careOn(profile);
+  List<Fast> get streakFasts => fasts.where((f) => f.plan != 'ramadan').toList();
+  Fast? get lastFast {
+    Fast? b;
+    for (final f in fasts) {
+      if (b == null || (f.end ?? 0) > (b.end ?? 0)) b = f;
+    }
+    return b;
+  }
+
+  static double eatH(Fast f) => f.goalH >= 24 ? 12 : (24 - f.goalH).clamp(1, 24).toDouble();
+  /// Days that keep the streak without a fast or a cheat day: a break's days and birthdays.
+  List<String> bdays(int now) => bdayKeys(bday, bdayAt, now);
+  List<String> freeKeys(int now) => [...offKeys(off), ...bdays(now)];
+  bool birthday(int now) => bdays(now).contains(dayKey(now));
+
+  /// Age now: from the birthday when there is one, else from About you's age (it goes up once a year).
+  int? ageNow(DateTime now) => bday != null ? ageOn(bday!, now) : (body == null ? null : bodyAge(body!, now));
+
+  /// Gives the birthday once (setup or Me); from then on it is not changed in the app.
+  void setBirthday(DateTime d) => set(() {
+    bday = '${d.year}-${'${d.month}'.padLeft(2, '0')}-${'${d.day}'.padLeft(2, '0')}';
+    bdayAt ??= DateTime.now().millisecondsSinceEpoch;
+  });
+  int curStreak(int now) => streak(streakFasts, [...flex.used, ...freeKeys(now)], now);
+  PlanState pst(String id) => planStatus(id, profile, fasts);
+  bool planOk(String id) => pst(id).st == 'ok' || pst(id).st == 'soft';
+  bool planEarned(String id) => pst(id).st == 'ok';
+  int cMax() => customMax(profile, fasts);
+  LongResult longSt(int k, int now) {
+    checkUnlocks(now);
+    return longStatus(k, profile, LongState(fasts: fasts, unwell: unwell, unlocked: unlocked), now);
+  }
+
+  TimeOff? offNow(int now) => offActive(off, now);
+  bool cheatToday(int now) => flex.used.contains(dayKey(now));
+
+  /// A cheat day set ahead for tomorrow (the app's own rule, see [flexAheadBlock]).
+  bool cheatTomorrow(int now) => flex.used.contains(addDays(dayKey(now), 1));
+  /// The cheat day on [k] the way people think of it (Tengbo, 2026-12-01: "from 8 tonight to 8 tomorrow night"): the
+  /// 24 hours from [a], the planned start of the fast it skips (the end of the last eating window), to [b], the same
+  /// clock time a day later, when fasting starts again. Null when no planned fast leads into that day (no fast
+  /// yet, an older last fast, or a fast running), and the cheat day is then just that calendar day.
+  ({int a, int b})? cheatSpan(String k) {
+    final le = lastFast;
+    if (le?.end == null || cur != null) return null;
+    final a = le!.end! + (eatH(le) * H).round();
+    if (dayKey(a + (plan.fast * H).round()) != k) return null;
+    final d = DateTime.fromMillisecondsSinceEpoch(a);
+    return (a: a, b: DateTime(d.year, d.month, d.day + 1, d.hour, d.minute).millisecondsSinceEpoch);
+  }
+
+  String cheatAheadBlock(int now) => flexAheadBlock(flex: flex, fasts: fasts, off: off, free: bdays(now + D), now: now);
+
+  void checkUnlocks(int now) {
+    for (final k in [24, 36]) {
+      final r = longStatus(k, profile, LongState(fasts: fasts, unwell: unwell, unlocked: unlocked), now);
+      if ((r.st == 'ok' || r.st == 'wait' || r.st == 'paused') && unlocked[k] == null) {
+        unlocked[k] = now;
+        save(quiet: true);
+      }
+    }
+  }
+
+  void flexTick(int now) {
+    final f = flexRefill(flex, startedAt ?? now, now);
+    flex = Flex(bank: f.bank, mon: f.mon, used: flex.used);
+  }
+
+  /// The day the next cheat day arrives (a Monday), for the cheat day sheets.
+  String flexNextKey(int now) {
+    flexTick(now);
+    return flexNext(flex, startedAt ?? now, now);
+  }
+
+  /// If the chosen plan isn't open (any more), fall back to the longest earned everyday plan (the web app's normalisePlan).
+  void normalisePlan() {
+    if (planId == 'ramadan') return;
+    if (customH > cMax()) {
+      customH = cMax();
+      final c = cur;
+      if (c != null && c.planId == 'custom' && c.goalH > customH) c.goalH = customH.toDouble();
+    }
+    if (planOk(planId)) return;
+    planId = ['20', '18', '16', '13'].firstWhere(planEarned, orElse: () => '13');
+  }
+
+  // ---------- changes ----------
+  void start(Plan p, int now) {
+    cur = CurFast(start: now, goalH: p.fast.toDouble(), planId: p.id);
+    save();
+  }
+
+  /// Ends the running fast. Under 10 minutes it is not kept and null comes back.
+  Fast? end(int now) {
+    final c = cur;
+    if (c == null) return null;
+    cur = null;
+    if ((now - c.start) / H < 1 / 6) {
+      save();
+      return null;
+    }
+    final f = Fast(id: 'f$now', start: c.start, end: now, goalH: c.goalH, plan: c.planId);
+    fasts = [...fasts, f];
+    // a cheat day on a day that reached its goal after all was not needed, so it goes back to the bank
+    final k = dayKey(now);
+    if (isDone(f) && flex.used.contains(k)) {
+      flex.used = flex.used.where((x) => x != k).toList();
+      flex.bank = ((flex.bank ?? 0) + 1).clamp(0, 2);
+    }
+    save();
+    checkUnlocks(now);
+    return f;
+  }
+
+  void choosePlan(String id, int now) {
+    final p = planById(id, customH);
+    planId = id;
+    final c = cur;
+    if (c != null) {
+      c.planId = id;
+      c.goalH = p.fast.toDouble();
+      c.reached = (now - c.start) / H >= p.fast;
+    }
+    save();
+  }
+
+  void setCustom(int h, int now) {
+    customH = h.clamp(customMin, cMax());
+    choosePlan('custom', now);
+  }
+
+  /// "When did you start?" Returns an error message key, or null when saved.
+  String? editStart(int s, int now) {
+    final c = cur;
+    if (c == null) return null;
+    s = s > now ? now : s;
+    if (now - s > 72 * H) return 'old';
+    if (fasts.any((f) => f.ended && s < f.end! && now > f.start)) return 'clash';
+    c.start = s;
+    c.reached = (now - s) / H >= c.goalH;
+    save();
+    return null;
+  }
+
+  /// Edit a saved fast's start and end. Returns an error key, or null when saved.
+  String? editFast(String id, int s, int e, int now) {
+    if (e > now) e = now;
+    if (e <= s) return 'order';
+    if (e - s > 72 * H) return 'long';
+    if (fasts.any((f) => f.id != id && f.ended && s < f.end! && e > f.start)) return 'clash';
+    if (cur != null && e > cur!.start) return 'clash';
+    fasts = [for (final f in fasts) f.id == id ? f.copyWith(start: s, end: e) : f];
+    save();
+    return null;
+  }
+
+  /// Save a fast from Days' Edit fast or Add a fast (the web app's fastSave). [id] null adds a new one.
+  /// Returns an error key ('order', 'long', 'goal', 'clash') or null when saved.
+  String? saveFast(String? id, int s, int e, int goal, String? feel, int now, {bool keepFeel = false}) {
+    s = math.min(s, now);
+    e = math.min(e, now); // the wheels never offer a later time; a save tapped mid-glide keeps now
+    if (e <= s) return 'order';
+    if (e - s > 72 * H) return 'long';
+    if (goal < 1 || goal > 36) return 'goal';
+    if (fasts.any((f) => f.id != id && f.ended && s < f.end! && e > f.start)) return 'clash';
+    if (cur != null && e > cur!.start) return 'clash';
+    if (id != null) {
+      fasts = [
+        for (final f in fasts)
+          f.id == id ? Fast(id: f.id, start: s, end: e, goalH: goal.toDouble(), plan: f.plan, feel: keepFeel ? f.feel : feel, more: f.more) : f,
+      ];
+    } else {
+      fasts = [...fasts, Fast(id: 'f$now', start: s, end: e, goalH: goal.toDouble(), plan: goal >= 24 ? '$goal' : (goal == 16 ? '16' : 'custom'), feel: feel)];
+    }
+    save();
+    return null;
+  }
+
+  /// Fasts brought in from another app (lib/core/import.dart decided which). The Days line about importing goes for good.
+  void addImported(List<Fast> add, int now) {
+    fasts = [...fasts, ...add];
+    impTip = 'off';
+    save();
+    checkUnlocks(now);
+  }
+
+  /// Days' "Used another app? Bring your past fasts." line (the web app's impTipOn): until an import, a close, 14 days after it
+  /// first showed, or more than 5 finished fasts.
+  bool impTipOn(int now) {
+    // the China edition has no Import: no app sold in mainland China exports its fasts (checked 2026-12-06)
+    if (isChina || impTip == 'off' || finished(fasts).length > 5) return false;
+    if (impTip == null) {
+      impTip = now;
+      save(quiet: true);
+    }
+    if (now - (impTip as int) > 14 * D) {
+      impTip = 'off';
+      save(quiet: true);
+      return false;
+    }
+    return true;
+  }
+
+  void deleteFast(String id) {
+    fasts = fasts.where((f) => f.id != id).toList();
+    if (id.isNotEmpty && !del.contains(id)) del = [...del, id];
+    save();
+  }
+
+  void setFeel(String id, String? feel) {
+    fasts = [for (final f in fasts) f.id == id ? f.withFeel(feel) : f];
+    save();
+  }
+
+  void useCheat(String k) {
+    flex.used = [...flex.used, k];
+    flex.bank = (flex.bank ?? 0) - 1;
+    save();
+  }
+
+  void undoCheat(String k) {
+    flex.used = flex.used.where((x) => x != k).toList();
+    flex.bank = ((flex.bank ?? 0) + 1).clamp(0, 2);
+    save();
+  }
+
+  void toggleElapsed() {
+    showElapsed = !showElapsed;
+    save();
+  }
+
+  void setHaptics(bool on) {
+    haptics = on;
+    Haptics.enabled = on;
+    save();
+  }
+
+  void setLang(String? l) {
+    lang = l;
+    save();
+  }
+
+  void setPlace(Place p) {
+    place = p;
+    save();
+  }
+
+  /// Setup's Open Bluemoon (the web app's obFinish): keeps the answers and opens Today.
+  void finishSetup({
+    required List<String> why,
+    required bool fastedBefore,
+    required List<String> safe,
+    required String? plan,
+    required int customH,
+    required String? start,
+    Map<String, dynamic>? body,
+    String? bday,
+  }) {
+    final keys = safe.where((x) => x != 'none').toList(), risky = keys.isNotEmpty;
+    this.why = [...why];
+    ramOn = why.contains('ramadan');
+    careKeys = keys;
+    profile = Profile(fastedBefore: fastedBefore, safety: risky);
+    if (risky) this.customH = math.min(this.customH, 16);
+    // Care mode lowers the plan to 13:11, but a Custom plan stays (capped at 16 h): never push past the person's own choice
+    planId = risky && plan != 'custom' ? '13' : (plan ?? (fastedBefore ? '16' : '13'));
+    if (start != null) usualStart = start;
+    if (planId == 'custom') this.customH = risky ? math.min(customH, 16) : customH;
+    this.body = risky ? null : body;
+    onboarded = true;
+    final now = DateTime.now().millisecondsSinceEpoch;
+    if (bday != null) {
+      this.bday = bday;
+      bdayAt = now;
+    }
+    startedAt ??= now;
+    flex = Flex(bank: flex.bank, mon: flex.mon ?? mondayOf(startedAt!), used: flex.used);
+    save();
+  }
+
+  /// For testers: open setup again (the answers are asked again; fasts stay).
+  void redoSetup() {
+    onboarded = false;
+    save();
+  }
+
+  void setFastedBefore(bool on) {
+    profile = Profile(fastedBefore: on, safety: profile.safety);
+    normalisePlan();
+    save();
+  }
+
+  // ---------- Me ----------
+  void set(void Function() f) {
+    f();
+    save();
+  }
+
+  /// Time off: travel (1 to 14 days) or unwell (two weeks, and long fasts pause).
+  void startOff(String kind, int days, int now) {
+    if (offNow(now) != null) return;
+    off = [...off, TimeOff(id: 'o$now', kind: kind, start: now, days: days.clamp(1, offMax))];
+    if (kind == 'unwell') {
+      unwell = now;
+      if (planId == '24' || planId == '36') planId = profile.safety || !profile.fastedBefore ? '13' : '16';
+    }
+    save();
+  }
+
+  void endOff(int now) {
+    final o = offNow(now);
+    if (o == null) return;
+    off = [for (final x in off) x.id == o.id ? TimeOff(id: x.id, kind: x.kind, start: x.start, days: x.days, endedAt: now) : x];
+    save();
+  }
+
+  // Care mode (the web app's careApply, careAdd, careDrop, careUndoGo, careTick)
+  void careApply() {
+    if (!profile.safety) return;
+    if (customH > 16) customH = 16;
+    if (planId == '24' || planId == '36' || planId == 'ramadan') planId = '13';
+    normalisePlan();
+  }
+
+  /// The 14-day wait is over: the answers it was for go.
+  void careTick(int now) {
+    final w = careOff;
+    if (w == null || w['keys'] == null || now < (w['start'] as num) + careWait) return;
+    careOff = null;
+    careDrop([for (final k in w['keys'] as List) k as String], now);
+  }
+
+  Map<String, dynamic>? careUndoOpen(int now) {
+    final u = careUndo;
+    return u != null && careKeys.contains(u['k']) && now < (u['at'] as num) + careUndoMs ? u : null;
+  }
+
+  void careAdd(String k, int now) {
+    if (careKeys.contains(k)) return;
+    careUndo = {'k': k, 'at': now, 'prev': {'planId': planId, 'customH': customH}};
+    careKeys = [...careKeys, k];
+    profile = Profile(fastedBefore: profile.fastedBefore, safety: true);
+    careApply();
+    save();
+  }
+
+  void careDrop(List<String> keys, int now) {
+    careKeys = careKeys.where((k) => !keys.contains(k)).toList();
+    careOff = null;
+    if (careUndo != null && keys.contains(careUndo!['k'])) careUndo = null;
+    if (careKeys.isNotEmpty) {
+      careApply();
+    } else {
+      // Care mode ends: long fasts start again from zero (the first-timer ladder)
+      profile = const Profile(fastedBefore: false, safety: false);
+      unlocked = {};
+      flex = Flex(bank: flex.bank, mon: mondayOf(now), used: flex.used);
+    }
+    save();
+  }
+
+  void careUndoGo(int now) {
+    final u = careUndoOpen(now);
+    if (u == null) return;
+    final k = u['k'] as String;
+    careKeys = careKeys.where((x) => x != k).toList();
+    careUndo = null;
+    final w = careOff;
+    if (w != null) {
+      final ks = [for (final x in (w['keys'] as List? ?? const [])) if (x != k) x as String];
+      careOff = ks.isEmpty ? null : {...w, 'keys': ks};
+    }
+    profile = Profile(fastedBefore: profile.fastedBefore, safety: careKeys.isNotEmpty);
+    final prev = (u['prev'] as Map?) ?? const {};
+    if (prev['planId'] is String) planId = prev['planId'] as String;
+    if (prev['customH'] is num) customH = (prev['customH'] as num).toInt();
+    if (profile.safety) careApply();
+    normalisePlan();
+    save();
+  }
+
+  void careWaitStart(String k, int now) {
+    final keys = [for (final x in (careOff?['keys'] as List? ?? const [])) if (x != k) x as String, k];
+    careOff = {'keys': keys, 'start': now};
+    save();
+  }
+
+  /// Erase everything: back to a fresh phone, and setup opens again.
+  Future<void> erase() async {
+    await _prefs?.remove(_key);
+    _raw = {};
+    mod = 0;
+    del = [];
+    cloudUid = null;
+    name = null;
+    avatar = null;
+    lang = null;
+    profile = const Profile();
+    planId = '16';
+    customH = 16;
+    place = Place.zoneOnly;
+    cur = null;
+    fasts = [];
+    flex = Flex(bank: 1);
+    off = [];
+    unwell = null;
+    unlocked = {};
+    startedAt = DateTime.now().millisecondsSinceEpoch;
+    haptics = true;
+    Haptics.enabled = true;
+    showElapsed = false;
+    usualStart = null;
+    onboarded = false;
+    why = [];
+    ramOn = false;
+    careKeys = [];
+    body = null;
+    bday = null;
+    bdayAt = null;
+    health = {};
+    careOff = null;
+    careUndo = null;
+    theme = 'auto';
+    d3 = true;
+    backupAsked = false;
+    impTip = null;
+    notifyListeners();
+  }
+}

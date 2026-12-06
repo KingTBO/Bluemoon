@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# Cuts Ma Shan Zheng and Noto Serif SC down to the characters 轻伴's solar-term sky uses (lib/core/solar_terms.dart,
+# lib/screens/friends_sky_cn.dart), into assets/fonts/QingbanBrush.ttf and QingbanSong-400/700.ttf. Run from mobile/ after
+# changing any of those words. Needs fonttools (pip install fonttools) and the full fonts (SIL OFL 1.1, Google Fonts):
+#   tool/cn_fonts.sh MaShanZheng-Regular.ttf NotoSerifSC-Regular.ttf NotoSerifSC-Bold.ttf
+set -euo pipefail
+brush=$1 song400=$2 song700=$3
+python3 - <<'PY' > /tmp/qb_song.txt
+import re
+src = open('lib/core/solar_terms.dart').read() + open('lib/screens/friends_sky_cn.dart').read()
+s = set(c for c in src if '　' <= c <= '鿿' or '＀' <= c <= '￯') | set('節氣〇一二三四五六七八九十廿月日至')
+print(''.join(sorted(s)))
+PY
+python3 - <<'PY' > /tmp/qb_brush.txt
+import re
+src = open('lib/core/solar_terms.dart').read()
+print(''.join(sorted(set(''.join(re.findall(r"SolarTerm\('\w+', '(..)'", src))) | set('春夏秋冬'))))
+PY
+pyftsubset "$brush" --text-file=/tmp/qb_brush.txt --output-file=assets/fonts/QingbanBrush.ttf --layout-features='*'
+pyftsubset "$song400" --text-file=/tmp/qb_song.txt --text=' ' --output-file=assets/fonts/QingbanSong-400.ttf --layout-features='*'
+pyftsubset "$song700" --text-file=/tmp/qb_song.txt --text=' ' --output-file=assets/fonts/QingbanSong-700.ttf --layout-features='*'
+ls -la assets/fonts/Qingban*

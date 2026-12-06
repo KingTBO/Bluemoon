@@ -1,0 +1,103 @@
+// The moon and the sun on Today: the web app's draw shader (js/sphere.js, FS), with the real Moon for its surface and,
+// for the close-up, real moonlight. The surface comes from NASA's map (tool/bake_moon.py) as two pictures:
+// uAlb (colour) and uRel (slopes: red toward east, green toward north, .5 is flat). Row 0 of both is the south pole.
+// uK goes from 0 (Today's look: the light fills as a wedge from 12 o'clock) to 1 (the close-up: the light is a real phase,
+// coming from uL, and every slope near its edge is lit or in shade).
+// uSk is 1 when the sun's surface is the real Sun, from NASA's whole-Sun map (tool/bake_sun.py) in uSun, and 0 when that
+// picture could not be read: the sun is then drawn here, from nothing. uSun is grey, the Sun's brightness; its gold is
+// given here.
+#version 460 core
+#include <flutter/runtime_effect.glsl>
+
+precision highp float;
+
+uniform vec2 uRes;
+uniform vec2 uOrg;
+uniform vec2 uTilt;
+uniform vec2 uLib;
+uniform float uP;
+uniform float uW;
+uniform float uMoon;
+uniform float uTime;
+uniform float uNight;
+uniform float uAlpha;
+uniform float uGlow;
+uniform float uHalo;
+uniform float uSw;
+uniform float uK;
+uniform vec3 uL;
+uniform float uSk;
+uniform sampler2D uAlb;
+uniform sampler2D uRel;
+uniform sampler2D uSun;
+
+out vec4 fragColor;
+
+float h(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
+float n3(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);
+ return mix(mix(mix(h(i),h(i+vec3(1,0,0)),f.x),mix(h(i+vec3(0,1,0)),h(i+vec3(1,1,0)),f.x),f.y),
+  mix(mix(h(i+vec3(0,0,1)),h(i+vec3(1,0,1)),f.x),mix(h(i+vec3(0,1,1)),h(i+vec3(1,1,1)),f.x),f.y),f.z);}
+float fbm(vec3 p){float a=.5,s=0.;for(int i=0;i<4;i++){s+=a*n3(p);p=p*2.03+vec3(1.7,9.2,3.1);a*=.5;}return s;}
+mat3 rY(float a){float c=cos(a),s=sin(a);return mat3(c,0.,-s,0.,1.,0.,s,0.,c);}
+mat3 rX(float a){float c=cos(a),s=sin(a);return mat3(1.,0.,0.,0.,c,s,0.,-s,c);}
+
+void main(){
+ vec2 fc=FlutterFragCoord().xy-uOrg;
+ // the web's gl_FragCoord counts up from the bottom; Flutter's from the top
+ vec2 uv=vec2(fc.x/uRes.x*2.-1.,1.-fc.y/uRes.y*2.);
+ float R=84./118.;vec2 q=uv/R;float r=length(q);float px=2./(uRes.x*R);
+ float edge=1.-smoothstep(1.-px*1.5,1.,r);
+ float fall=exp(-max(r-1.,0.)*5.2)*smoothstep(1.43,1.02,r);
+ // against the close-up's dark the sun's glow is a deeper orange: Today's pale gold would turn to khaki over night blue
+ vec3 gc=mix(mix(vec3(1.,.74,.30),vec3(1.,.55,.13),uK),vec3(.86,.90,1.),uMoon);float ga=mix(uGlow*.5,uHalo*.42,uMoon)*fall*(1.-edge);
+ if(edge<=0.){fragColor=vec4(gc*ga,ga);return;}
+ float z=sqrt(max(1.-r*r,0.));vec3 n=vec3(q,z);
+ float aa=fract(atan(q.x,q.y)/6.2831853+1.);if(uSw<0.)aa=1.-aa;float ws=clamp(((1.-uMoon)*1.22-aa)/.22,0.,1.);ws=ws*ws*(3.-2.*ws);float mm=uSw==0.?uMoon:1.-ws;
+ vec3 L=normalize(vec3(.3,.25,.9));
+ float ca=fract(1.-atan(q.x,q.y)/6.2831853);float ax=uW>0.?ca:1.-ca;float lit=clamp((uP*1.07-ax)/.07,0.,1.);lit=lit*lit*(3.-2.*lit);
+ mat3 M=rX(uTilt.y)*rY(uTilt.x);vec3 o=M*n,Lo=M*L;
+ float lon=atan(o.x,o.z)+uLib.x,lat=asin(clamp(o.y,-1.,1.))+uLib.y;vec2 tc=vec2(lon/6.2831853+.5,lat/3.14159265+.5);
+ vec2 st=vec2(fract(tc.x),clamp(tc.y,0.,1.));
+ vec3 c=texture(uAlb,st).rgb;vec2 g=texture(uRel,st).rg-.5;float sb=texture(uSun,st).r;
+ vec3 E=normalize(vec3(o.z,0.,-o.x)+vec3(0.,0.,.0001));vec3 N=cross(o,E);
+ vec3 np=normalize(o-1.6*(g.x*E+g.y*N));
+ float l0=dot(o,Lo),lp=dot(np,Lo);
+ float base=mix(.42,1.,smoothstep(0.,.6,l0));
+ float shade=clamp(base+(lp-l0)*1.2,0.,1.15);
+ // the small moon is lifted a little toward white, so its seas don't read as unlit when the wedge of light lies on them
+ vec3 moon=mix(c,vec3(1.),.22)*1.08*shade*1.12*vec3(1.,.985,.955);
+ moon*=1.-.18*pow(1.-z,2.5);
+ if(uK>0.){
+  // real moonlight. The Moon's dust sends light back the way it came, so a full moon is evenly bright to its rim, not
+  // shaded like a ball; toward the edge of the light each slope counts for more
+  vec3 Lq=M*uL,V=M*vec3(0.,0.,1.);
+  float m0=dot(n,uL),mu=clamp(dot(np,Lq),0.,1.),v1=clamp(dot(np,V),0.,1.);
+  float day=.25*mu+.75*min(2.*mu/(mu+v1+.0001),1.6);
+  // lifted a little toward the edge of the light, where the close-up looks: true moonlight is dimmest just there, and
+  // the screen read as faded
+  vec3 real=c*pow(day,.72)*smoothstep(-.02,.07,m0)*1.1*vec3(1.,.985,.955)*(1.-.1*pow(1.-z,2.5));
+  // the Sun has no phase: as much of the ball as is sun is lit all over
+  moon=mix(moon,real,uK);lit=mix(lit,mix(1.,smoothstep(-.02,.12,m0),mm),uK);
+ }
+ vec3 sun=vec3(0.);
+ if(mm<.999){
+  // the sun drawn from nothing flickers a little; the real Sun covers it whole, so the flicker is not worked out under it
+  float gr=uSk<1.?fbm(o*4.+vec3(0.,0.,uTime*.04)):.5;
+  sun=mix(vec3(1.,.46,.05),vec3(1.,.95,.76),pow(z,.5));sun*=.975+.05*gr;sun=mix(sun,vec3(1.,.99,.9),.16*smoothstep(.55,1.,z));
+  // the real Sun: dimmer and redder toward its rim, as the Sun is
+  if(uSk>0.){
+   // NASA's map has 4096 points round the whole Sun, and the close-up shows it at more than twice that. A fine grain,
+   // fixed to the surface, stands in for what the map cannot hold, so the large Sun is not soft. It is too fine for the
+   // small sun and is left out there
+   float fine=uK*smoothstep(.004,.0014,px);
+   if(fine>0.)sb=clamp(sb+fine*.16*(fbm(o*64.)-.47),0.,1.);
+   vec3 sn=sb<.5?mix(vec3(.93,.40,.04),vec3(1.,.74,.28),sb*2.):mix(vec3(1.,.74,.28),vec3(1.,.97,.84),sb*2.-1.);
+   float lb=pow(z,.45);sun=mix(sun,sn*(.64+.36*lb)+vec3(.10,.02,0.)*(1.-lb),uSk);
+  }
+ }
+ vec3 ball=mix(sun,moon,mm);
+ vec3 un=mix(mix(vec3(.30,.31,.33),c*vec3(.42,.5,.7),mm),mix(vec3(.9),c*vec3(.62,.72,1.),mm),uNight);
+ float ua=mix(.07,.11,uNight)*(.6+.4*mm)+pow(1.-z,3.)*mix(.2,.3,uNight);
+ vec3 col=mix(un,ball,lit);float a=mix(ua,1.,lit)*edge*uAlpha;
+ fragColor=vec4(clamp(col,0.,1.)*a+gc*ga*(1.-a),a+ga*(1.-a));
+}
