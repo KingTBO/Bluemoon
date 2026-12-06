@@ -197,6 +197,8 @@ void main() {
     expect(find.text('Oslo fasters'), findsOneWidget);
     expect(find.text('Just you for now'), findsOneWidget);
     expect(k('frInv2'), findsOneWidget);
+    expect(k('frInvQr'), findsOneWidget, reason: 'the QR code is on the page too, left of the code (Tengbo picked B)');
+    expect(t.getRect(k('frInvQr')).right, lessThan(t.getRect(k('frInvCode')).left));
     expect(s.friends.view?.id, 'g1');
     await settle(t);
   });

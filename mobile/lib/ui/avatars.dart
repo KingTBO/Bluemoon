@@ -22,7 +22,7 @@ const avatarList = [
   AvatarInfo('lantern', 'Lantern', '灯笼'),
   AvatarInfo('tea', 'A cup of tea', '一杯茶'),
   AvatarInfo('drop', 'Water drop', '一滴水'),
-  AvatarInfo('eclipse', 'Eclipse', '日食', 30),
+  AvatarInfo('eclipse', 'Eclipse', '日食'),
 ];
 
 AvatarInfo? findAvatar(String? id) {
@@ -34,7 +34,7 @@ AvatarInfo? findAvatar(String? id) {
 
 /// One of the open pictures, picked from the account id (the web app's defaultIcon: the same id gives the same picture).
 String defaultIcon(String uid) {
-  final open = avatarList.where((a) => a.unlock == 0).toList();
+  final open = avatarList.where((a) => a.id != 'eclipse').toList(); // the same defaults as before Eclipse opened
   var h = 0;
   for (final c in uid.codeUnits) {
     h = (h * 31 + c) & 0xFFFFFFFF;
