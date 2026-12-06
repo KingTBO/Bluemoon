@@ -36,7 +36,7 @@ Tengbo and a teammate each work with their own Claude (separate accounts) on thi
 
 - Merge only when every check is green, including **TestFlight gate**. While Apple reviews the last iPhone build, nothing merges. So merges line up behind each other: say in the pull request when yours is ready, and merge one at a time.
 - Every merge sends a new test build to all testers. Small changes that belong together can go out in one pull request.
-- Until the teammate has settled in, Tengbo reviews their pull requests before they merge (GitHub: request a review from `KingTBO`).
+- **Each person merges their own pull requests** (Tengbo, 2026-12-06). The teammate (Varun) and his Claude merge his pull requests themselves once every check is green, including **TestFlight gate**; no review from Tengbo is needed first. Tengbo's Claude does not merge the teammate's pull requests unless Tengbo asks for that one pull request. Product and design calls still go to Tengbo before building (section 1).
 
 ## 7. Accounts and secrets
 
