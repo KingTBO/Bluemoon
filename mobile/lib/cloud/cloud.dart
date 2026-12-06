@@ -119,7 +119,23 @@ class Cloud extends ChangeNotifier {
   Cloud(this.store);
 
   /// Tests swap these for fakes.
-  static http.Client Function() client = http.Client.new;
+  static http.Client Function() get client => _newClient;
+  static set client(http.Client Function() f) {
+    _drop();
+    _newClient = f;
+  }
+
+  static http.Client Function() _newClient = http.Client.new;
+
+  /// One client for every call, so its connection to the server stays open between calls instead of being set up again
+  /// each time. That costs a few round trips per call, which is little next to Ireland but a lot to 轻伴's server in
+  /// Hangzhou from abroad (Tengbo, 2026-12-06: after the code, Today, Friends and making a group were "非常卡").
+  static http.Client? _shared;
+  static http.Client get _http => _shared ??= _newClient();
+  static void _drop() {
+    _shared?.close();
+    _shared = null;
+  }
   static Future<bool> Function(Uri) openBrowser = (u) => launchUrl(u, mode: LaunchMode.inAppBrowserView);
   static Future<AuthorizationCredentialAppleID> Function(String nonce) appleSheet =
       (nonce) => SignInWithApple.getAppleIDCredential(scopes: [AppleIDAuthorizationScopes.email, AppleIDAuthorizationScopes.fullName], nonce: nonce);
@@ -183,16 +199,14 @@ class Cloud extends ChangeNotifier {
   // ---------- the REST calls (the web app's call()) ----------
   Future<dynamic> call(String path, {String method = 'GET', String? token, Object? body, Map<String, String>? headers}) async {
     final h = {'apikey': CloudCfg.key, 'Content-Type': 'application/json', if (token != null) 'Authorization': 'Bearer $token', ...?headers};
-    final c = client();
     http.Response r;
     try {
       final req = http.Request(method, Uri.parse('${CloudCfg.url}$path'))..headers.addAll(h);
       if (body != null) req.body = jsonEncode(body);
-      r = await http.Response.fromStream(await c.send(req).timeout(const Duration(seconds: 20)));
+      r = await http.Response.fromStream(await _http.send(req).timeout(const Duration(seconds: 20)));
     } catch (e) {
+      _drop(); // a broken or stuck connection: the next call starts a fresh one
       throw const CloudError('offline');
-    } finally {
-      c.close();
     }
     dynamic j;
     try {
