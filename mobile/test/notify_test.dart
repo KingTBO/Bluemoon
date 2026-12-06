@@ -3,6 +3,8 @@
 // Rules from Tengbo (2026-12-04): goal on time, check-in 4 hours past the goal (at 24 hours for someone who hasn't
 // unlocked longer fasts), quiet 22:00 to 07:00, no check-in in Care mode, Time to start off by default and never during
 // a fast or in Ramadan mode, and Tengbo's own words from notification_copy win over the built-in ones.
+// Breaks (0.160.0, issue #366): a take-care note when someone marks themselves unwell and leaves the app (07:00 if that is
+// in quiet hours), once per break, and a note at 08:00 the morning after a break ends; neither in Care mode.
 import 'dart:convert';
 
 import 'package:fasting_app/core/core.dart' show deviceZoneName;
@@ -166,7 +168,7 @@ void main() {
     expect(jsonDecode(s.prefs!.getString('bluemoon:notify')!)['on']['goal'], isFalse);
   });
 
-  testWidgets('Me, Notifications: three switches for your fast; Time to start waits for a usual start time', (t) async {
+  testWidgets('Me, Notifications: four switches for your fast; Time to start waits for a usual start time', (t) async {
     final s = await store();
     Notify.port = () => FakeNotify();
     Notify.enabled = () => true;
@@ -181,6 +183,9 @@ void main() {
     expect(val('nt-goal'), isTrue);
     expect(val('nt-check'), isTrue);
     expect(val('nt-start'), isFalse);
+    expect(val('nt-breaks'), isTrue, reason: 'Breaks starts on');
+    expect(find.text('Breaks'), findsOneWidget);
+    expect(find.text("When you're unwell, and when a break ends"), findsOneWidget);
     expect(find.text('Set your usual start time in Me first'), findsOneWidget);
     expect(k('nt-cheer'), findsNothing, reason: 'signed out: no Friends part');
     expect(notifyValue(s, false), 'On');
@@ -199,5 +204,165 @@ void main() {
     expect(val('nt-start'), isTrue);
     await t.pumpWidget(const SizedBox());
     await step(t, 600);
+  });
+  Map<String, dynamic> off(String kind, int start, int days, {int? endedAt}) => {
+        'off': [
+          {'id': 'o$start', 'kind': kind, 'start': start, 'days': days, if (endedAt != null) 'endedAt': endedAt},
+        ],
+      };
+
+  group('Breaks: the morning after a break ends', () {
+    test('a 3 day travel break that starts on the 5th ends at midnight on the 8th: the note is at 08:00 on the 8th', () async {
+      final s = await store(extra: off('travel', at(0, 10), 3));
+      final w = Notify.want(s, Notify.i, at(0, 12), false);
+      expect(w.map((x) => x.id), [Notify.idBreak]);
+      expect(w[0].at, at(3, 8));
+      expect(w[0].quiet, isFalse);
+      expect(w[0].title, 'Your break is over ✨');
+      expect(w[0].body, 'Pick up where you left off whenever you like. No rush.');
+    });
+
+    test('an unwell break has its own words, in English and 中文', () async {
+      final s = await store(extra: off('unwell', at(0, 10), 14));
+      final en = Notify.want(s, Notify.i, at(0, 12), false).single;
+      expect(en.at, at(14, 8));
+      expect(en.title, 'Hoping you feel better 🌿');
+      expect(en.body, "Your rest has ended. Start a fast only when you feel ready. There's no rush.");
+      final zh = Notify.want(s, Notify.i, at(0, 12), true).single;
+      expect(zh.title, '希望你好多了 🌿');
+      expect(Notify.want(await store(extra: off('travel', at(0, 10), 2)), Notify.i, at(0, 12), true).single.title, '休息结束了 ✨');
+    });
+
+    test('none in Care mode, none with Breaks off, none for a break that was ended early or is over', () async {
+      final care = await store(extra: {...off('unwell', at(0, 10), 14), 'profile': {'fastedBefore': true, 'safety': true}});
+      expect(Notify.want(care, Notify.i, at(0, 12), false), isEmpty);
+      final s = await store(extra: off('unwell', at(0, 10), 14));
+      Notify.i.on = {...Notify.defaults, 'breaks': false};
+      expect(Notify.want(s, Notify.i, at(0, 12), false), isEmpty);
+      Notify.i.on = {...Notify.defaults};
+      final ended = await store(extra: off('unwell', at(0, 10), 14, endedAt: at(2, 9)));
+      expect(Notify.want(ended, Notify.i, at(2, 10), false), isEmpty, reason: 'ended early: the break is no longer running');
+      expect(Notify.want(s, Notify.i, at(15, 9), false), isEmpty, reason: 'the morning has passed');
+    });
+
+    test('not while a fast is running through that morning', () async {
+      final s = await store(extra: {...off('travel', at(0, 10), 1), ...fast(at(0, 20), 16)});
+      expect(Notify.want(s, Notify.i, at(0, 21), false).map((x) => x.id), [Notify.idGoal, Notify.idCheck], reason: 'the fast runs until 16:00 on the 6th');
+    });
+
+    test("Tengbo's words from the table win for the break notes too", () async {
+      final s = await store(extra: off('travel', at(0, 10), 2));
+      Notify.i.copy = {
+        'break_over_travel:en': {'title': 'Welcome back', 'body': 'Whenever you like.'},
+      };
+      final w = Notify.want(s, Notify.i, at(0, 12), false).single;
+      expect(w.title, 'Welcome back');
+      expect(w.body, 'Whenever you like.');
+    });
+  });
+
+  group('Breaks: the take-care note', () {
+    late FakeNotify p;
+    late Store s;
+    tearDown(() => Notify.clock = () => DateTime.now().millisecondsSinceEpoch);
+    Future<void> open({Map<String, dynamic> extra = const {}, int now = 0}) async {
+      s = await store(extra: extra);
+      p = FakeNotify();
+      Notify.port = () => p;
+      Notify.enabled = () => true;
+      Notify.os = () => 'ios';
+      Notify.clock = () => now;
+      await Notify.i.attach(s);
+    }
+
+    Future<void> settle() async {
+      await pumpEventQueue();
+      await Future<void>.delayed(const Duration(milliseconds: 350));
+      await pumpEventQueue();
+    }
+
+    test('marked unwell, then leaving the app: the note comes a few seconds later, once', () async {
+      final noon = at(0, 12);
+      await open(now: noon);
+      s.startOff('unwell', 14, noon);
+      await settle();
+      expect(p.waiting.containsKey(Notify.idCare), isFalse, reason: 'nothing while the app is open');
+      await Notify.i.leftApp();
+      final n = p.waiting[Notify.idCare]!;
+      expect(n.at, noon + 3000);
+      expect(n.quiet, isFalse);
+      expect(n.title, 'Take care of yourself 🍵');
+      expect(n.body, 'Nothing to do but rest. Your streak is safe.');
+      p.waiting.clear();
+      await Notify.i.leftApp();
+      expect(p.waiting.containsKey(Notify.idCare), isFalse, reason: 'once per break');
+    });
+
+    test('in quiet hours the note waits for 07:00', () async {
+      final night = at(0, 23);
+      await open(now: night);
+      s.startOff('unwell', 14, night);
+      await settle();
+      await Notify.i.leftApp();
+      expect(p.waiting[Notify.idCare]!.at, at(1, 7));
+    });
+
+    test('a travel break gets no take-care note; neither does Care mode; neither does Breaks off', () async {
+      final noon = at(0, 12);
+      await open(now: noon);
+      s.startOff('travel', 3, noon);
+      await settle();
+      await Notify.i.leftApp();
+      expect(p.waiting.containsKey(Notify.idCare), isFalse);
+
+      Notify.i.reset();
+      await open(extra: {'profile': {'fastedBefore': true, 'safety': true}}, now: noon);
+      s.startOff('unwell', 14, noon);
+      await settle();
+      await Notify.i.leftApp();
+      expect(p.waiting.containsKey(Notify.idCare), isFalse, reason: 'Care mode');
+
+      Notify.i.reset();
+      await open(now: noon);
+      Notify.i.on = {...Notify.defaults, 'breaks': false};
+      s.startOff('unwell', 14, noon);
+      await settle();
+      await Notify.i.leftApp();
+      expect(p.waiting.containsKey(Notify.idCare), isFalse, reason: 'Breaks off');
+    });
+
+    test('the break ended before leaving the app: no note', () async {
+      final noon = at(0, 12);
+      await open(now: noon);
+      s.startOff('unwell', 14, noon);
+      await settle();
+      s.endOff(noon);
+      await settle();
+      await Notify.i.leftApp();
+      expect(p.waiting.containsKey(Notify.idCare), isFalse);
+    });
+
+    test('a note waiting for 07:00 is taken back when the break ends before then', () async {
+      var now = at(0, 23);
+      await open(now: now);
+      Notify.clock = () => now;
+      s.startOff('unwell', 14, now);
+      await settle();
+      await Notify.i.leftApp();
+      expect(p.waiting.containsKey(Notify.idCare), isTrue);
+      now = at(0, 23, 30);
+      s.endOff(now);
+      await settle();
+      expect(p.waiting.containsKey(Notify.idCare), isFalse);
+    });
+
+    test('a break that was already running when this came in gets no late note', () async {
+      final noon = at(0, 12);
+      await open(extra: off('unwell', at(0, 9), 14), now: noon);
+      await settle();
+      await Notify.i.leftApp();
+      expect(p.waiting.containsKey(Notify.idCare), isFalse);
+      expect(p.waiting.containsKey(Notify.idBreak), isTrue, reason: 'its morning note is still planned');
+    });
   });
 }

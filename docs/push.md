@@ -1,7 +1,9 @@
 # Notifications (Cheers by push, your own fast on the phone)
 
 Since 0.149.0 a Cheer also reaches the friend's lock screen: **"Maya is cheering for you now! ✨"** with the group's name under it
-(中文: **"Maya 正在为你加油！✨"**; Tengbo's words since 2026-12-05, editable in `notification_copy`). Nothing else is ever sent this way: no hours, no weight. Since 0.154.0 the phone also
+(中文: **"Maya 正在为你加油！✨"**; Tengbo's words since 2026-12-05, editable in `notification_copy`). Since 0.160.0 there are
+five wordings (keys `cheer`, `cheer_b` to `cheer_e`: a shooting star ✨, a little light 🌟, a cheer your way 💪, cheering you on 🙌),
+and each Cheer picks one at random in the friend's language. Nothing else is ever sent this way: no hours, no weight. Since 0.154.0 the phone also
 makes three notifications about your own fast by itself (see "Your own fast" below), and Tengbo edits the words of every
 notification in a Supabase table (see "Changing the words"). The whole plan: https://claude.ai/artifact/Xui4Zap624745izRNPgV2M
 
@@ -34,6 +36,11 @@ Mainland China: Android phones there have no Google services, so no notification
 | Goal reached | the moment the running fast reaches its goal | on |
 | Long fast check-in | 4 hours past the goal (at 24 hours for someone who hasn't unlocked 24 hour fasts); not in Care mode for now | on |
 | Time to start | every day at the usual start time (Me), the next 7 days; never during a fast or in Ramadan mode | off |
+| Breaks (0.160.0) | **take-care note**: a few seconds after the person marks themselves unwell and leaves the app (07:00 if that is in quiet hours), once per break. **Morning note**: 08:00 the morning after an unwell or travel break ends | on |
+
+Breaks notes: none in Care mode (Tengbo, 2026-12-05), none if the break was ended early or ended before the person left the
+app, none for a fast running through that morning; a break already running when 0.160.0 was installed gets no late take-care
+note. If the system was never asked for permission (nobody has started a fast yet), the note is not shown.
 
 - Quiet 22:00 to 07:00 on the phone's clock: Goal reached still comes on time but without sound; the check-in waits for 07:00.
 - The system is asked once, when the first fast starts (never at launch, never as a popup on Today). On Android, with
@@ -54,7 +61,10 @@ cell, type, press Enter.
 - Cheers use new words at once (`cheer-push` reads the table on every send). The phone reads the table when the app opens
   and keeps the last words, so a change reaches a phone the next time Bluemoon is opened.
 - Untick `active`, or empty the title, and that row falls back to the words built into the app.
-- Keys: `cheer`, `goal`, `check`, `start`. (`check_care` is kept for later; Care mode gets no check-in for now.)
+- Keys: `cheer`, `cheer_b`, `cheer_c`, `cheer_d`, `cheer_e` (a Cheer picks one at random from the active ones in the friend's
+  language; none active: the built-in words), `goal`, `check`, `start`, `unwell_note`, `break_over_unwell`, `break_over_travel`.
+  (`check_care` is kept for later; Care mode gets no check-in and no Breaks notes for now.) The 0.160.0 rows are added by
+  `supabase/notification_copy_breaks.sql` (run once; deploy `cheer-push` again for the random wordings).
 
 ## One-time setup (Tengbo)
 

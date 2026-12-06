@@ -1,5 +1,6 @@
 // Bluemoon: the notification for a Cheer ("Maya is cheering for you now! ✨", the group's name under it), 0.149.0; the words
-// come from the table notification_copy (key 'cheer', Tengbo edits them in the Table Editor) since 0.154.0.
+// come from the table notification_copy (keys cheer, cheer_b to cheer_e: five wordings, one picked at random each time;
+// Tengbo edits them in the Table Editor) since 0.154.0 and 0.160.0.
 // The app calls this right after a cheer was saved (rpc send_cheer), with the sender's own access token and
 // { gid, to, day }. The token is checked here. The notification waits until the app's Undo has passed (5.6 s), then goes
 // out only if the cheer is still there, only once per sender, friend and day (cheer_pushes), and only to the friend's
@@ -79,11 +80,15 @@ async function googleToken(): Promise<string> {
 // ---------- the words (the friend's own language) ----------
 // Tengbo's own from notification_copy (supabase/notification_copy.sql) when the row is there, active and has a title;
 // otherwise the built-in words. {name} and {group} are filled in.
-type Copy = Record<string, { title: string; body: string }>;
-export function words(lang: string, name: string, group: string, copy: Copy = {}) {
-  const own = copy[lang === 'zh' ? 'zh' : 'en'];
+// Since 0.160.0 there are five wordings of a cheer (keys cheer, cheer_b ... cheer_e). Each cheer picks one at random from the
+// ones that are active in the friend's language; [roll] (0 up to 1) is the pick, so all of one person's phones get the same.
+type Copy = Record<string, { title: string; body: string }[]>;
+export function words(lang: string, name: string, group: string, copy: Copy = {}, roll: number = Math.random()) {
+  const own = (copy[lang === 'zh' ? 'zh' : 'en'] ?? []).filter((r) => r.title?.trim());
   // Tengbo's own words (2026-12-05): "{name} is cheering for you now! ✨"
-  const t = own?.title?.trim() ? own : lang === 'zh' ? { title: '{name} 正在为你加油！✨', body: '{group}' } : { title: '{name} is cheering for you now! ✨', body: '{group}' };
+  const t = own.length
+    ? own[Math.min(own.length - 1, Math.floor(roll * own.length))]
+    : lang === 'zh' ? { title: '{name} 正在为你加油！✨', body: '{group}' } : { title: '{name} is cheering for you now! ✨', body: '{group}' };
   const fill = (x: string) => x.replace(/\{(name|group)\}/g, (_, k) => (k === 'name' ? name : group));
   return { title: fill(t.title), body: fill(t.body ?? '') };
 }
@@ -91,8 +96,13 @@ export function words(lang: string, name: string, group: string, copy: Copy = {}
 // deno-lint-ignore no-explicit-any
 async function cheerCopy(admin: any): Promise<Copy> {
   try {
-    const { data } = await admin.from('notification_copy').select('lang, title, body').eq('key', 'cheer').eq('active', true);
-    return Object.fromEntries((data ?? []).map((r: { lang: string; title: string; body: string }) => [r.lang, { title: r.title, body: r.body }]));
+    const { data } = await admin.from('notification_copy').select('key, lang, title, body').like('key', 'cheer%').eq('active', true).order('key');
+    const out: Copy = {};
+    for (const r of (data ?? []) as { key: string; lang: string; title: string; body: string }[]) {
+      if (!/^cheer(_[a-z])?$/.test(r.key)) continue; // only the cheer wordings, never check or check_care
+      (out[r.lang] ??= []).push({ title: r.title, body: r.body });
+    }
+    return out;
   } catch (_) {
     return {}; // the table isn't there yet: the built-in words
   }
@@ -122,8 +132,9 @@ async function send(admin: any, from: string, gid: string, to: string, day: stri
 
   const [token, copy] = await Promise.all([googleToken(), cheerCopy(admin)]);
   let sent = 0;
+  const roll = Math.random(); // one pick for this cheer, so a person's phones all show the same wording
   for (const p of phones) {
-    const w = words(p.lang, name, gname, copy);
+    const w = words(p.lang, name, gname, copy, roll);
     const r = await fetch(`https://fcm.googleapis.com/v1/projects/${PROJECT}/messages:send`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
