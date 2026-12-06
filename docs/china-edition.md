@@ -12,7 +12,7 @@ Bluemoon; China work must not change it.
 | Name under the icon | Bluemoon (中文: 轻伴) | 轻伴 in every language |
 | Language | English and 中文 (Me, Language) | 中文 only (Tengbo, 2026-12-06): no Language row, the phone's prompts in 中文 too (`Store.lang`, brand.json `zhOnly`) |
 | App's own link | `app.bluemoon.fasting://` | `app.bluemoon.fasting.cn://` |
-| Sign-in | Apple, Google, email link | phone number (+86) and Apple on iPhone (`docs/sign-in.md`) |
+| Sign-in | optional (Apple, Google, email link) | REQUIRED before the app opens (Tengbo, 2026-12-06, picked "A · Sign in first, on the welcome"): phone number (+86), Apple on iPhone; only once the China server is set (`Cloud.mustSignIn`) |
 | Server | Supabase in Ireland | its own Supabase in mainland China (Alibaba Cloud RDS Supabase), not made yet |
 | Import from other apps | yes | none (no app sold in mainland China exports its fasts; Zero is not there; checked 2026-12-06) |
 | Ramadan mode, prayer times, Qibla | yes | none (religious content online needs a licence in mainland China; `Store.ramOn`) |
@@ -54,6 +54,14 @@ Owner steps:
 
 Not built yet. Mainland Android stores (Huawei, Xiaomi, OPPO, vivo, Tencent) each need the filing number first; the
 build will use the same two switches with `flutter build apk`.
+
+## App Review note for the required sign-in
+
+Apple's guideline 5.1.1(v) asks apps without significant account-based features to work without a login, unless the law
+requires it. When 轻伴 is submitted, the review notes should say: the account is a mainland China mobile number, verified
+by a text code, as China's Cybersecurity Law (网络安全法, Article 24) requires real identity information for services where
+people publish information (Friends: names, groups and cheers); and the backup lives on servers in mainland China. If App
+Review still rejects it, the fallback is the global rule: the app opens signed out, and Friends asks for the phone number.
 
 ## Still to do before a China release
 

@@ -6,6 +6,7 @@ import 'dart:io';
 
 import 'package:fasting_app/cloud/cloud.dart';
 import 'package:fasting_app/core/edition.dart';
+import 'package:fasting_app/screens/setup.dart' show SetupScreen;
 import 'package:fasting_app/native/firebase_cfg.dart';
 import 'package:fasting_app/state/store.dart';
 import 'package:flutter/cupertino.dart';
@@ -17,7 +18,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'account_test.dart' show FakeSupabase, open;
 import 'days_test.dart' show openDays;
 import 'me_test.dart' show seeded, step, k;
-import 'setup_test.dart' as setup show fresh, setup, tapCta;
+import 'setup_test.dart' as setup show fresh, setup, tapCta, cta;
 
 void main() {
   tearDown(() {
@@ -147,7 +148,8 @@ void main() {
       CloudCfg.cnForTests = ('https://cn.example.com', 'sb_publishable_cn');
     });
 
-    testWidgets('Me offers the phone number instead of Google and email', (t) async {
+    testWidgets('Me offers the phone number instead of Google and email (before the China server exists, so no gate)', (t) async {
+      CloudCfg.cnForTests = null;
       await open(t);
       expect(k('phone'), findsOneWidget);
       expect(k('google'), findsNothing);
@@ -174,6 +176,7 @@ void main() {
       await t.pumpWidget(const SizedBox());
 
       editionOverride = Edition.china;
+      CloudCfg.cnForTests = null; // no server, so no sign-in gate in front of Me
       final (s, _) = await open(t);
       expect(lang, findsNothing);
       expect(find.text('我的', skipOffstage: false), findsWidgets);
@@ -183,8 +186,8 @@ void main() {
     });
 
     testWidgets('agree, number, code: signed in at the sixth digit, and the sheet closes (in 中文, the only language)', (t) async {
-      final (s, fake) = await open(t);
-      await t.tap(k('phone'));
+      final (s, fake) = await open(t, me: false);
+      await t.tap(k('obPhone'));
       await step(t, 600);
       expect(k('phNumberStep'), findsOneWidget);
       expect(find.text('+86'), findsOneWidget);
@@ -229,9 +232,9 @@ void main() {
     });
 
     testWidgets('a wrong code says so in 中文, empties the boxes, and 改号码 goes back to the number', (t) async {
-      final (s, fake) = await open(t, extra: {'lang': 'zh'});
+      final (s, fake) = await open(t, extra: {'lang': 'zh'}, me: false);
       fake.verifyStatus = 403;
-      await t.tap(k('phone'));
+      await t.tap(k('obPhone'));
       await step(t, 600);
       expect(find.text('获取验证码'), findsOneWidget);
       await t.tap(k('phAgree'));
@@ -256,14 +259,14 @@ void main() {
 
     testWidgets('Apple in the sheet waits for the tick too', (t) async {
       debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
-      final (s, _) = await open(t);
+      final (s, _) = await open(t, me: false);
       var asked = 0;
       final real = Cloud.appleSheet;
       Cloud.appleSheet = (n) async {
         asked++;
         throw const CloudError('closed');
       };
-      await t.tap(k('phone'));
+      await t.tap(k('obPhone'));
       await step(t, 600);
       expect(k('phApple'), findsOneWidget);
       expect(t.getRect(k('phApple')).top, greaterThan(t.getRect(k('phSend')).top), reason: 'the number first, Apple below');
@@ -278,10 +281,10 @@ void main() {
     });
 
     testWidgets('fits a 360 pt phone in 中文: 16 pt sides, 44 pt tick, six boxes inside the margins', (t) async {
-      await open(t, extra: {'lang': 'zh'});
+      await open(t, extra: {'lang': 'zh'}, me: false);
       await t.binding.setSurfaceSize(const Size(360, 780));
       await step(t, 300);
-      await t.tap(k('phone'));
+      await t.tap(k('obPhone'));
       await step(t, 600);
       for (final key in ['phSend', 'phField']) {
         final r = t.getRect(find.descendant(of: k(key), matching: find.byType(DecoratedBox)).first);
@@ -335,6 +338,91 @@ void main() {
       editionOverride = null;
       s.ramOn = true;
       expect(s.ramOn, isTrue, reason: 'the global app keeps Ramadan mode');
+    });
+  });
+
+  // Tengbo, 2026-12-06: "for the China version, we have to ask users to log in first with their phone before going in to
+  // the app, so that's mandatory", and picked "A · Sign in first, on the welcome"
+  // (/mnt/project-files/fasting-app/china/required-sign-in-options.png)
+  group('the China edition opens only signed in (A · Sign in first, on the welcome)', () {
+    late FakeSupabase fake;
+    setUp(() {
+      editionOverride = Edition.china;
+      CloudCfg.cnForTests = ('https://cn.example.com', 'sb_publishable_cn');
+      fake = FakeSupabase();
+      Cloud.client = fake.client;
+    });
+
+    Future<void> signInAtGate(WidgetTester t) async {
+      await t.tap(k('obPhone'));
+      await step(t, 600);
+      await t.tap(k('phAgree'));
+      await t.enterText(k('phIn'), '13800138000');
+      await t.tap(k('phSend'));
+      await step(t, 600);
+      await t.enterText(k('phCode'), '482913');
+      await step(t, 2500);
+    }
+
+    testWidgets('a new person: the welcome has one button, 手机号登录, then the setup questions', (t) async {
+      final s = await setup.fresh(t);
+      expect(k('obPhone'), findsOneWidget);
+      expect(find.text('手机号登录'), findsOneWidget);
+      expect(find.text('登录后，你的记录会安全备份。'), findsOneWidget);
+      expect(setup.cta('开始'), findsNothing, reason: 'no way past without signing in');
+      expect(k('obSignIn'), findsNothing, reason: 'the button already is the sign-in');
+      final btn = t.getRect(k('obPhone'));
+      expect(btn.left, greaterThanOrEqualTo(16 - .5));
+      expect(btn.height, greaterThanOrEqualTo(44));
+      await t.tap(k('obPhone'));
+      await step(t, 600);
+      expect(find.text('新用户登录后回答几个小问题；老用户直接回到你的记录。'), findsOneWidget);
+      Navigator.of(t.element(k('phNumberStep'))).pop();
+      await step(t, 600);
+      expect(setup.setup(t).flow[setup.setup(t).step], 'welcome', reason: 'closing the sheet stays on the welcome');
+
+      await signInAtGate(t);
+      expect(s.cloud.signedIn, isTrue);
+      expect(s.onboarded, isFalse);
+      expect(setup.setup(t).flow[setup.setup(t).step], 'why', reason: 'signed in, a new person goes on to the questions');
+      await step(t, 6000);
+    });
+
+    testWidgets('someone with a backup goes straight to Today', (t) async {
+      fake.row = {...(jsonDecode(seeded()) as Map<String, dynamic>), 'mod': 5};
+      final s = await setup.fresh(t);
+      await signInAtGate(t);
+      expect(s.onboarded, isTrue);
+      expect(s.fasts.length, 3);
+      expect(find.byType(SetupScreen), findsNothing);
+      expect(k('tab0'), findsOneWidget);
+      await step(t, 6000);
+    });
+
+    testWidgets('signing out later brings the welcome back, and signing in again opens the app', (t) async {
+      final (s, _) = await open(t, signed: true);
+      expect(find.byType(SetupScreen), findsNothing, reason: 'signed in: the app as usual');
+      s.cloud.signOut();
+      await step(t, 900);
+      expect(find.byType(SetupScreen), findsOneWidget);
+      expect(k('obPhone'), findsOneWidget);
+      await signInAtGate(t);
+      expect(find.byType(SetupScreen), findsNothing, reason: 'this phone was set up already');
+      expect(s.fasts, isNotEmpty, reason: 'nothing on the phone was lost');
+      await t.pumpWidget(const SizedBox());
+      await step(t, 6000);
+    });
+
+    testWidgets('no gate before the China server exists, and never in the global app', (t) async {
+      CloudCfg.cnForTests = null;
+      await setup.fresh(t);
+      expect(k('obPhone'), findsNothing);
+      expect(setup.cta('开始'), findsOneWidget);
+      await t.pumpWidget(const SizedBox());
+      editionOverride = null;
+      await setup.fresh(t);
+      expect(k('obPhone'), findsNothing);
+      expect(find.text('Get started'), findsOneWidget);
     });
   });
 }

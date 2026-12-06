@@ -142,6 +142,11 @@ class Cloud extends ChangeNotifier {
 
   bool get signedIn => auth != null;
 
+  /// The China edition opens only signed in (Tengbo, 2026-12-06: "ask users to log in first with their phone before going in
+  /// to the app, so that's mandatory"; picked "A · Sign in first, on the welcome"). Only once its server exists, so test
+  /// builds without one still open. Home shows the welcome until then (lib/screens/home.dart, lib/screens/setup.dart).
+  bool get mustSignIn => isChina && CloudCfg.ready && !signedIn;
+
   Future<void> load(SharedPreferences prefs) async {
     _prefs = prefs;
     try {

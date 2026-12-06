@@ -129,7 +129,16 @@ extension _Steps on SetupState {
           const Spacer(flex: 4),
           _InvitePill(store: s),
         ];
-        cta = [
+        cta = s.cloud.mustSignIn
+            // the China edition opens only signed in: one button, the sheet Tengbo picked (A) rises over the moon
+            ? [
+                _Btn(l('Sign in with your phone number', '手机号登录'), key: const ValueKey('obPhone'), ink: ink, onTap: signIn),
+                Padding(
+                  padding: const EdgeInsets.only(top: 12),
+                  child: Text(l('Your fasts are backed up once you sign in.', '登录后，你的记录会安全备份。'), textAlign: TextAlign.center, style: TextStyle(fontSize: 13, height: 1.35, color: ink.label2)),
+                ),
+              ]
+            : [
           _Btn(l('Get started', '开始'), ink: ink, onTap: next),
           // for people who already have an account: sign in and their backup brings them straight to Today
           if (!s.cloud.signedIn) _SignInLine(ink: ink, zh: zh, onTap: signIn),
