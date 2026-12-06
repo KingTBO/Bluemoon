@@ -9,8 +9,12 @@ const avatarPx = 256;
 /// What shows: a photo ([d] is its data URL), the Google account's own photo, one of the sky pictures ([id]), or the plain person.
 typedef AvatarPick = ({String t, String? id, String? d});
 
-/// The open pictures (the web app's LIST): id, and the finished fasts that open it (0 for open from the start).
-const avatarIds = [('crescent', 0), ('full', 0), ('sunrise', 0), ('star', 0), ('stars', 0), ('lantern', 0), ('tea', 0), ('drop', 0), ('eclipse', 30)];
+/// The pictures (the web app's LIST): id, and the finished fasts that open it (0 for open from the start). Eclipse opened
+/// after 30 fasts until Tengbo asked for every picture to be open from the start (6 Dec 2026).
+const avatarIds = [('crescent', 0), ('full', 0), ('sunrise', 0), ('star', 0), ('stars', 0), ('lantern', 0), ('tea', 0), ('drop', 0), ('eclipse', 0)];
+
+/// The pictures a default comes from: Eclipse stays out, so every account keeps the default it always had.
+const avatarDefaults = ['crescent', 'full', 'sunrise', 'star', 'stars', 'lantern', 'tea', 'drop'];
 
 int avatarUnlock(String id) => avatarIds.firstWhere((a) => a.$1 == id, orElse: () => ('', -1)).$2;
 bool avatarLocked(String id, int done) {
@@ -20,7 +24,7 @@ bool avatarLocked(String id, int done) {
 
 /// One of the open pictures, from the account id: the same id always gives the same picture (the web app's defaultIcon).
 String avatarDefault(String key) {
-  final open = [for (final a in avatarIds) if (a.$2 == 0) a.$1];
+  const open = avatarDefaults;
   var h = 0;
   for (final c in key.codeUnits) {
     h = (h * 31 + c) & 0xFFFFFFFF;

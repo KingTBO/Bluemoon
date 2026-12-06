@@ -5,6 +5,8 @@
 import 'dart:math' as math;
 
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/gestures.dart';
+import 'package:flutter/physics.dart';
 
 import '../core/solar_terms.dart';
 import '../native/haptics.dart';
@@ -231,8 +233,86 @@ class _Terms extends StatefulWidget {
   State<_Terms> createState() => _TermsState();
 }
 
-class _TermsState extends State<_Terms> {
+class _TermsState extends State<_Terms> with SingleTickerProviderStateMixin {
+  // The ring is a dial (Tengbo picked A, 6 Dec 2026): it turns under the finger, a flick keeps it going, and it comes to rest
+  // with one term under the red pointer at the top. [_rot] is where it stands, in terms (24 a turn); the chosen term is
+  // the one nearest the pointer, and the card below follows it with a light tick for each term that passes.
   late int _sel = widget.now.i;
+  late double _rot = widget.now.i.toDouble();
+  late final AnimationController _spin = AnimationController.unbounded(vsync: this)..addListener(_spun);
+  bool _ticks = true; // a tap on a term goes straight there: no ticks, the card already shows it
+  double? _last; // the finger's angle a moment ago
+
+  static int _wrap(int i) => (i % 24 + 24) % 24;
+
+  @override
+  void dispose() {
+    _spin.dispose();
+    super.dispose();
+  }
+
+  void _spun() => _turnTo(_spin.value);
+
+  void _turnTo(double r) {
+    final was = _sel;
+    setState(() {
+      _rot = r;
+      if (_ticks) _sel = _wrap(r.round());
+    });
+    if (_ticks && _sel != was) Haptics.play('select');
+  }
+
+  bool get _still => MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+
+  /// Comes to rest on [to] (a whole term), starting at [v] terms a second.
+  void _settle(double to, double v) {
+    if (_still) {
+      _spin.stop();
+      _turnTo(to);
+      _ticks = true;
+      return;
+    }
+    _spin.value = _rot;
+    _spin.animateWith(SpringSimulation(const SpringDescription(mass: 1, stiffness: 170, damping: 26), _rot, to, v)).whenCompleteOrCancel(() => _ticks = true);
+  }
+
+  void _pick(int i) {
+    if (i == _sel) return;
+    Haptics.play('select');
+    final d = ((i - _sel) % 24 + 36) % 24 - 12; // the short way round
+    _ticks = false;
+    setState(() => _sel = i);
+    _settle((_rot.round() + d).toDouble(), 0);
+  }
+
+  double _angle(Offset p, double ctr) => math.atan2(p.dy - ctr, p.dx - ctr);
+
+  void _start(DragStartDetails d, double ctr) {
+    _spin.stop();
+    _ticks = true;
+    _last = (d.localPosition - Offset(ctr, ctr)).distance > 16 ? _angle(d.localPosition, ctr) : null;
+  }
+
+  void _drag(DragUpdateDetails d, double ctr) {
+    if ((d.localPosition - Offset(ctr, ctr)).distance < 16) return; // too near the middle to tell which way it turns
+    final a = _angle(d.localPosition, ctr), was = _last;
+    _last = a;
+    if (was == null) return;
+    var da = a - was;
+    if (da > math.pi) da -= 2 * math.pi;
+    if (da < -math.pi) da += 2 * math.pi;
+    _turnTo(_rot - da / (2 * math.pi) * 24); // the ring goes the finger's way
+  }
+
+  void _end(DragEndDetails d, Offset at, double ctr) {
+    _last = null;
+    final rel = at - Offset(ctr, ctr), r2 = rel.distanceSquared, v = d.velocity.pixelsPerSecond;
+    // the flick's speed round the middle, in terms a second (a quarter turn a second at most past a few terms)
+    var tv = r2 < 256 ? 0.0 : -((rel.dx * v.dy - rel.dy * v.dx) / r2) / (2 * math.pi) * 24;
+    tv = tv.clamp(-40.0, 40.0);
+    final to = (_rot + (_still ? 0 : tv * .28)).roundToDouble();
+    _settle(to, tv);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -248,51 +328,73 @@ class _TermsState extends State<_Terms> {
       const SizedBox(height: 8),
       LayoutBuilder(builder: (context, box) {
         final w = math.min(box.maxWidth - 32, 312.0), r = w * .38, ctr = w / 2;
-        double ang(int i) => ((i - now.i) / 24) * 2 * math.pi - math.pi / 2;
+        double ang(int i) => ((i - _rot) / 24) * 2 * math.pi - math.pi / 2;
+        Offset? at;
         return Center(
-          child: SizedBox(
-            key: const ValueKey('termRing'),
-            width: w,
-            height: w,
-            child: Stack(clipBehavior: Clip.none, children: [
-              Positioned.fill(child: CustomPaint(painter: _Ring(r, ink.ink))),
-              for (final (s, i) in [('春', 3), ('夏', 9), ('秋', 15), ('冬', 21)])
-                Positioned(
-                  left: ctr + r * .5 * math.cos(ang(i)) - 18,
-                  top: ctr + r * .5 * math.sin(ang(i)) - 18,
-                  child: SizedBox(width: 36, height: 36, child: Center(child: Text(s, textScaler: TextScaler.noScaling, style: TextStyle(fontFamily: cnBrush, fontSize: 28, color: Color(seasonInk[s]!).withValues(alpha: dark ? .9 : 1))))),
-                ),
-              for (var i = 0; i < 24; i++)
-                Positioned(
-                  left: ctr + r * math.cos(ang(i)) - 22,
-                  top: ctr + r * math.sin(ang(i)) - 22,
-                  child: Semantics(
-                    button: true,
-                    selected: i == _sel,
-                    label: solarTerms[i].zh,
-                    child: GestureDetector(
-                      key: ValueKey('term-${solarTerms[i].k}'),
-                      behavior: HitTestBehavior.opaque,
-                      onTap: () {
-                        if (i == _sel) return;
-                        Haptics.play('select');
-                        setState(() => _sel = i);
-                      },
-                      child: SizedBox(
-                        width: 44,
-                        height: 44,
-                        child: Center(
-                          child: i == _sel
-                              ? CnSeal(solarTerms[i].zh, size: 34, font: 12)
-                              : Text(solarTerms[i].zh,
-                                  textScaler: TextScaler.noScaling,
-                                  style: song.copyWith(fontSize: 13, color: i == now.i ? CnInk.seal : ink.soft, fontWeight: i == now.i ? FontWeight.w700 : FontWeight.w400)),
+          child: Semantics(
+            label: '二十四节气转盘',
+            value: t.zh,
+            increasedValue: solarTerms[_wrap(_sel + 1)].zh,
+            decreasedValue: solarTerms[_wrap(_sel - 1)].zh,
+            onIncrease: () => _pick(_wrap(_sel + 1)),
+            onDecrease: () => _pick(_wrap(_sel - 1)),
+            // the dial wins over the sheet's own pull: a turn starts after a few points of movement, before a scroll would
+            child: MediaQuery(
+              data: MediaQuery.of(context).copyWith(gestureSettings: const DeviceGestureSettings(touchSlop: 4)),
+              child: GestureDetector(
+                key: const ValueKey('termDial'),
+                dragStartBehavior: DragStartBehavior.down, // the turn counts from where the finger came down
+                behavior: HitTestBehavior.opaque,
+                onPanStart: (d) => _start(d, ctr),
+                onPanUpdate: (d) {
+                  at = d.localPosition;
+                  _drag(d, ctr);
+                },
+                onPanEnd: (d) => _end(d, at ?? Offset(ctr, 0), ctr),
+                onPanCancel: () => _settle(_rot.roundToDouble(), 0),
+                child: SizedBox(
+                  key: const ValueKey('termRing'),
+                  width: w,
+                  height: w,
+                  child: Stack(clipBehavior: Clip.none, children: [
+                    Positioned.fill(child: CustomPaint(painter: _Ring(r, ink.ink, (_rot - _rot.floorToDouble()) / 24 * 2 * math.pi))),
+                    Positioned(left: ctr - 6, top: ctr - r - 36, child: CustomPaint(key: const ValueKey('termPointer'), size: const Size(12, 8), painter: _Pointer(CnInk.seal))),
+                    for (final (s, i) in [('春', 3), ('夏', 9), ('秋', 15), ('冬', 21)])
+                      Positioned(
+                        left: ctr + r * .5 * math.cos(ang(i)) - 18,
+                        top: ctr + r * .5 * math.sin(ang(i)) - 18,
+                        child: ExcludeSemantics(child: SizedBox(width: 36, height: 36, child: Center(child: Text(s, textScaler: TextScaler.noScaling, style: TextStyle(fontFamily: cnBrush, fontSize: 28, color: Color(seasonInk[s]!).withValues(alpha: dark ? .9 : 1)))))),
+                      ),
+                    for (var i = 0; i < 24; i++)
+                      Positioned(
+                        left: ctr + r * math.cos(ang(i)) - 22,
+                        top: ctr + r * math.sin(ang(i)) - 22,
+                        child: Semantics(
+                          button: true,
+                          selected: i == _sel,
+                          label: solarTerms[i].zh,
+                          child: GestureDetector(
+                            key: ValueKey('term-${solarTerms[i].k}'),
+                            behavior: HitTestBehavior.opaque,
+                            onTap: () => _pick(i),
+                            child: SizedBox(
+                              width: 44,
+                              height: 44,
+                              child: Center(
+                                child: i == _sel
+                                    ? CnSeal(solarTerms[i].zh, size: 34, font: 12)
+                                    : Text(solarTerms[i].zh,
+                                        textScaler: TextScaler.noScaling,
+                                        style: song.copyWith(fontSize: 13, color: i == now.i ? CnInk.seal : ink.soft, fontWeight: i == now.i ? FontWeight.w700 : FontWeight.w400)),
+                              ),
+                            ),
+                          ),
                         ),
                       ),
-                    ),
-                  ),
+                  ]),
                 ),
-            ]),
+              ),
+            ),
           ),
         );
       }),
@@ -335,9 +437,9 @@ class _TermsState extends State<_Terms> {
 }
 
 class _Ring extends CustomPainter {
-  final double r;
+  final double r, turn; // turn: how far the dial stands between two terms, so the dividers turn with it
   final Color c;
-  _Ring(this.r, this.c);
+  _Ring(this.r, this.c, this.turn);
   @override
   void paint(Canvas canvas, Size s) {
     final o = s.center(Offset.zero), p = Paint()
@@ -350,11 +452,28 @@ class _Ring extends CustomPainter {
       ..strokeWidth = 1
       ..color = c.withValues(alpha: .14);
     for (var i = 0; i < 24; i++) {
-      final a = (i + .5) / 24 * 2 * math.pi;
+      final a = (i + .5) / 24 * 2 * math.pi - turn;
       canvas.drawLine(o + Offset(math.cos(a), math.sin(a)) * (r - 24), o + Offset(math.cos(a), math.sin(a)) * (r + 24), tick);
     }
   }
 
   @override
-  bool shouldRepaint(_Ring o) => o.r != r || o.c != c;
+  bool shouldRepaint(_Ring o) => o.r != r || o.c != c || o.turn != turn;
+}
+
+/// The small red pointer above the dial: the term under it is the one on the card.
+class _Pointer extends CustomPainter {
+  final Color c;
+  _Pointer(this.c);
+  @override
+  void paint(Canvas canvas, Size s) => canvas.drawPath(
+        Path()
+          ..moveTo(0, 0)
+          ..lineTo(s.width, 0)
+          ..lineTo(s.width / 2, s.height)
+          ..close(),
+        Paint()..color = c,
+      );
+  @override
+  bool shouldRepaint(_Pointer o) => o.c != c;
 }

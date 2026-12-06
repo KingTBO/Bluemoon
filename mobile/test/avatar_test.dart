@@ -50,8 +50,8 @@ void main() {
 
     expect(c(null, null, null, 0), 'none');
     expect(c({'t': 'icon', 'id': 'tea'}, null, null, 0), 'icon:tea', reason: 'signed out, a picked picture still shows');
-    expect(c({'t': 'icon', 'id': 'eclipse'}, 'u1', null, 29), 'icon:stars', reason: 'still locked: the default');
-    expect(c({'t': 'icon', 'id': 'eclipse'}, 'u1', null, 30), 'icon:eclipse');
+    expect(c({'t': 'icon', 'id': 'eclipse'}, 'u1', null, 0), 'icon:eclipse', reason: 'Eclipse is open from the start (6 Dec 2026)');
+    expect(avatarDefaults, isNot(contains('eclipse')), reason: 'defaults stay as they were');
     expect(c({'t': 'google'}, 'u2', 'p', 0), 'google');
     expect(c({'t': 'google'}, 'u2', null, 0), 'icon:lantern', reason: 'no Google photo any more');
     expect(c(null, 'u3', 'p', 0), 'google', reason: 'a Google account starts with its own photo');
@@ -59,7 +59,7 @@ void main() {
     expect(c({'t': 'icon', 'id': 'nope'}, 'u4', null, 0), 'icon:drop');
   });
 
-  testWidgets('Me’s picture opens Profile picture; a sky picture is kept; Eclipse waits for 30 fasts', (t) async {
+  testWidgets('Me’s picture opens Profile picture; a sky picture is kept; Eclipse is open from the start', (t) async {
     final s = await openMe(t);
     expect(find.byType(AvatarView), findsOneWidget);
     // the camera mark sits on the picture's lower right, 3 points out
@@ -79,11 +79,9 @@ void main() {
     }
     near(r(t, 'avt-crescent').top, r(t, 'avt-sunrise').top, 'a row lines up');
     near(r(t, 'avt-star').top - r(t, 'avt-crescent').bottom, 16, 'rows 16 apart');
-    // Eclipse is locked at 3 fasts
-    await tapK(t, 'avt-eclipse', 400);
-    expect(find.text('Eclipse unlocks after 30 fasts.'), findsOneWidget);
+    // no picture is locked any more: no lock on Eclipse at 3 fasts
+    expect(find.descendant(of: k('avt-eclipse'), matching: find.byType(ColorFiltered)), findsNothing);
     expect(s.avatar, isNull);
-    await step(t, 3000);
     await tapK(t, 'avt-tea', 800);
     expect(s.avatar, {'t': 'icon', 'id': 'tea'});
     expect(find.text('Profile picture'), findsNothing, reason: 'the sheet closed');
