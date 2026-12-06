@@ -18,8 +18,10 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+# A pull request gets one run per label added; a run for any label other than china-testflight does nothing, so it
+# gets a group of its own: in the shared group it cancelled the real upload (PR 369 and 371, 2026-12-06).
 concurrency:
-  group: ios-cn-${{ github.ref }}
+  group: ios-cn-${{ github.ref }}${{ github.event.action == 'labeled' && github.event.label.name != 'china-testflight' && format('-{0}', github.run_id) || '' }}
   cancel-in-progress: true
 jobs:
   testflight:

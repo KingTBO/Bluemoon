@@ -6,6 +6,7 @@ Categories: **feature**, **fix**, **design**, **copy**, **docs**, **performance*
 
 ## 0.162.0
 - **design** With no fast running, Today's moon and sun show as they are, whole and lit, in both Bluemoon and 轻伴. Tengbo, 2026-12-06, on a new 轻伴 with no fast yet, where the small sun was an empty circle: "就算是还没开始第一次断食 我们就应该展现最原本的样子 太阳和月亮该是什么样 就是什么样 这个和我们在bluemoon上应该是一样的". Before the first fast, once the eating window is over, on a break and on a cheat day, the disc is the full NASA moon by night and the full sun by day, as setup's "You're set" moon already lands on it; a screen reader says "The moon" or "The sun". Starting a fast takes the light back to 12 o'clock and fills it again as before; the eating window still rests at the last fast's fill, and a running fast is unchanged. The close-up with no fast now opens on the whole moon or sun as well.
+- **chore** The 轻伴 TestFlight upload from a pull request no longer gets cancelled when other labels are added at the same time: each label adds a run, and a run for another label (which does nothing) used to cancel the real one (`.github/workflows/ios-cn.yml`).
 - Tested: the no-fast pull test now expects a whole moon; Today, pull, eating window, first-time hints and setup tests (54); screens of an idle Today by day and by night.
 
 ## 0.161.0
