@@ -12,7 +12,8 @@ import '../state/store.dart';
 import 'push.dart';
 
 /// The notifications the phone makes by itself (0.154.0, plan: https://claude.ai/artifact/Xui4Zap624745izRNPgV2M,
-/// Tengbo's answers 2026-12-04): Goal reached, the long-fast check-in and Time to start. They are scheduled on this phone
+/// Tengbo's answers 2026-12-04): Goal reached, the long-fast check-in and Time to start; since 0.163.0 also Breaks: a
+/// take-care note when someone marks themselves unwell and the morning note after a break (none in Care mode). They are scheduled on this phone
 /// from the running fast and the usual start time, so they work signed out and offline, and nothing is sent anywhere.
 /// Cheers come from the server instead (push.dart).
 ///
@@ -37,10 +38,19 @@ class Notify extends ChangeNotifier {
   static int Function() clock = () => DateTime.now().millisecondsSinceEpoch;
 
   /// The switches in Me, Notifications, and how each starts (Tengbo kept the proposed defaults, 2026-12-04).
-  static const defaults = {'goal': true, 'check': true, 'start': false};
+  /// 'breaks' (0.163.0, issue #366): the take-care note when someone marks themselves unwell, and the morning note after a break.
+  static const defaults = {'goal': true, 'check': true, 'start': false, 'breaks': true};
   Map<String, bool> on = {...defaults};
   bool asked = false, exactAsked = false;
   Map<String, Map<String, String>> copy = {}; // 'goal:en' -> {title, body}
+
+  /// The take-care note (0.163.0): [careFor] is the unwell break waiting for the person to leave the app, [careQueued] the one
+  /// whose note is already on the phone's clock, [careDone] every break that has had its turn (so it is once per break), and
+  /// [primed] that the breaks already running when this came in were counted as done (nobody gets a late note for them).
+  String? careFor, careQueued;
+  int careAt = 0; // when the queued note is due
+  Set<String> careDone = {};
+  bool primed = false;
 
   Store? _s;
   NotifyPort? _p;
@@ -54,6 +64,13 @@ class Notify extends ChangeNotifier {
   Future<void> attach(Store s) async {
     _s = s;
     _load();
+    if (!primed) {
+      // a break already running when this came in does not get a late take-care note
+      final o = s.offNow(clock());
+      if (o != null) careDone.add(o.id);
+      primed = true;
+      _store();
+    }
     if (!enabled()) return;
     try {
       final p = port();
@@ -64,10 +81,13 @@ class Notify extends ChangeNotifier {
       return;
     }
     s.addListener(_changed);
-    AppLifecycleListener(onResume: () {
-      _fetch();
-      plan();
-    });
+    AppLifecycleListener(
+      onResume: () {
+        _fetch();
+        plan();
+      },
+      onHide: () => unawaited(leftApp()),
+    );
     unawaited(_fetch());
     plan();
   }
@@ -79,6 +99,13 @@ class Notify extends ChangeNotifier {
     final c = s.cur?.start;
     if (c != null && _curWas == null && !asked) unawaited(_askOnce());
     _curWas = c;
+    // someone marked themselves unwell: the take-care note goes when they leave the app (leftApp), once per break
+    final o = s.offNow(clock());
+    final waiting = o != null && o.kind == 'unwell' && !careDone.contains(o.id) ? o.id : null;
+    if (waiting != careFor) {
+      careFor = waiting; // an unwell break that ended before they left the app gets no note
+      _store();
+    }
     _soon?.cancel();
     _soon = Timer(const Duration(milliseconds: 300), plan); // many small saves in a row: plan once
   }
@@ -159,12 +186,60 @@ class Notify extends ChangeNotifier {
         k++;
       }
     }
+    // the morning after a break ends (0.163.0): not in Care mode; a break ended early is no longer running, so it has no note
+    final o = s.offNow(now);
+    if (o != null && n.isOn('breaks') && !s.care) {
+      final end = keyToDate(addDays(dayKey(o.start), o.days)); // local midnight after the break's last day
+      final at = DateTime(end.year, end.month, end.day, breakNoteHour).millisecondsSinceEpoch;
+      // not while a fast is running through that time
+      if (at > now && !(c != null && at < c.start + ((c.goalH + 4) * H).round())) {
+        out.add(Planned(idBreak, at, n.words(o.kind == 'unwell' ? 'break_over_unwell' : 'break_over_travel', zh, const {})));
+      }
+    }
     out.sort((a, b) => a.at.compareTo(b.at));
     return out;
   }
 
-  static const idGoal = 101, idCheck = 102, idStart = 110; // 110..116
-  static const ours = [idGoal, idCheck, 110, 111, 112, 113, 114, 115, 116];
+  static const idGoal = 101, idCheck = 102, idStart = 110, idBreak = 120, idCare = 130; // Time to start uses 110..116
+  static const ours = [idGoal, idCheck, 110, 111, 112, 113, 114, 115, 116, idBreak];
+
+  /// The morning note after a break goes out at 08:00 (a proposal, 0.163.0: Tengbo may change it).
+  static const breakNoteHour = 8;
+
+  /// The person leaves the app. If they marked themselves unwell this visit, the take-care note goes now (a few seconds on), or
+  /// at 07:00 when that is in quiet hours. Once per break; not in Care mode; not if Breaks is off or the break already ended.
+  Future<void> leftApp() async {
+    final s = _s, p = _p, id = careFor;
+    if (s == null || p == null || id == null) return;
+    careFor = null;
+    careDone.add(id);
+    final now = clock(), o = s.offNow(now);
+    if (o == null || o.id != id || o.kind != 'unwell' || s.care || !isOn('breaks')) {
+      _store();
+      return;
+    }
+    var at = now + 3000;
+    if (quietAt(at)) at = morning(at);
+    careQueued = id;
+    careAt = at;
+    _store();
+    final zh = _zh(s);
+    try {
+      await p.schedule(Planned(idCare, at, words('unwell_note', zh, const {}), quiet: quietAt(at)), zh: zh, exact: false);
+    } catch (e) {
+      debugPrint('notify: $e');
+    }
+  }
+
+  /// A queued take-care note whose break has ended is taken back (they felt better before 07:00).
+  Future<void> _dropCare(Store s, NotifyPort p) async {
+    if (careQueued == null) return;
+    if (s.offNow(clock())?.id == careQueued) return;
+    final waiting = careAt > clock(); // one already shown stays in the notification list
+    careQueued = null;
+    _store();
+    if (waiting) await p.cancel(const [idCare]);
+  }
 
   /// 22:00 to 07:00 on this phone's clock.
   static bool quietAt(int ms) {
@@ -183,6 +258,11 @@ class Notify extends ChangeNotifier {
     final s = _s, p = _p;
     if (s == null || p == null) return;
     final zh = _zh(s);
+    try {
+      await _dropCare(s, p);
+    } catch (e) {
+      debugPrint('notify: $e');
+    }
     final w = want(s, this, clock(), zh);
     final key = jsonEncode([for (final x in w) [x.id, x.at, x.title, x.body, x.quiet]]);
     if (key == _plan) return;
@@ -216,6 +296,19 @@ class Notify extends ChangeNotifier {
     'start': {
       'en': ['Ready for your {plan}? 🌙', 'Finish your last bite and tap to start.'],
       'zh': ['准备好开始 {plan} 了吗？🌙', '吃完最后一口，点一下开始吧。'],
+    },
+    // 0.163.0 (issue #366)
+    'unwell_note': {
+      'en': ['Take care of yourself 🍵', 'Nothing to do but rest. Your streak is safe.'],
+      'zh': ['照顾好自己 🍵', '什么都不用做，好好休息。连续记录不会断。'],
+    },
+    'break_over_unwell': {
+      'en': ['Hoping you feel better 🌿', "Your rest has ended. Start a fast only when you feel ready. There's no rush."],
+      'zh': ['希望你好多了 🌿', '休养已经结束。等你觉得准备好了再开始断食，不用着急。'],
+    },
+    'break_over_travel': {
+      'en': ['Your break is over ✨', 'Pick up where you left off whenever you like. No rush.'],
+      'zh': ['休息结束了 ✨', '想接着断食的时候再开始就好，不用着急。'],
     },
   };
 
@@ -259,12 +352,28 @@ class Notify extends ChangeNotifier {
       on = {...defaults, for (final e in ((j['on'] as Map?) ?? const {}).entries) '${e.key}': e.value == true};
       asked = j['asked'] == true;
       exactAsked = j['exact'] == true;
+      careFor = j['careFor'] as String?;
+      careQueued = j['careQ'] as String?;
+      careAt = (j['careAt'] as num?)?.toInt() ?? 0;
+      careDone = {for (final x in (j['careDone'] as List? ?? const [])) '$x'};
+      primed = j['primed'] == true;
       final c = jsonDecode(_s?.prefs?.getString(_kCopy) ?? '{}') as Map;
       copy = {for (final e in c.entries) '${e.key}': {for (final f in (e.value as Map).entries) '${f.key}': '${f.value}'}};
     } catch (_) {}
   }
 
-  void _store() => _s?.prefs?.setString(_k, jsonEncode({'on': on, 'asked': asked, 'exact': exactAsked}));
+  void _store() => _s?.prefs?.setString(
+      _k,
+      jsonEncode({
+        'on': on,
+        'asked': asked,
+        'exact': exactAsked,
+        'careFor': careFor,
+        'careQ': careQueued,
+        'careAt': careAt,
+        'careDone': careDone.toList(),
+        'primed': primed,
+      }));
 
   @visibleForTesting
   void reset() {
@@ -273,6 +382,11 @@ class Notify extends ChangeNotifier {
     on = {...defaults};
     asked = false;
     exactAsked = false;
+    careFor = null;
+    careQueued = null;
+    careAt = 0;
+    careDone = {};
+    primed = false;
     copy = {};
     _plan = '';
     _curWas = null;
