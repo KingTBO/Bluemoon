@@ -1,6 +1,6 @@
 // Bluemoon: the notification for a Cheer ("Maya is cheering for you now! ✨", the group's name under it), 0.149.0; the words
 // come from the table notification_copy (keys cheer, cheer_b to cheer_e: five wordings, one picked at random each time;
-// Tengbo edits them in the Table Editor) since 0.154.0 and 0.160.0.
+// Tengbo edits them in the Table Editor) since 0.154.0 and 0.163.0.
 // The app calls this right after a cheer was saved (rpc send_cheer), with the sender's own access token and
 // { gid, to, day }. The token is checked here. The notification waits until the app's Undo has passed (5.6 s), then goes
 // out only if the cheer is still there, only once per sender, friend and day (cheer_pushes), and only to the friend's
@@ -80,7 +80,7 @@ async function googleToken(): Promise<string> {
 // ---------- the words (the friend's own language) ----------
 // Tengbo's own from notification_copy (supabase/notification_copy.sql) when the row is there, active and has a title;
 // otherwise the built-in words. {name} and {group} are filled in.
-// Since 0.160.0 there are five wordings of a cheer (keys cheer, cheer_b ... cheer_e). Each cheer picks one at random from the
+// Since 0.163.0 there are five wordings of a cheer (keys cheer, cheer_b ... cheer_e). Each cheer picks one at random from the
 // ones that are active in the friend's language; [roll] (0 up to 1) is the pick, so all of one person's phones get the same.
 type Copy = Record<string, { title: string; body: string }[]>;
 export function words(lang: string, name: string, group: string, copy: Copy = {}, roll: number = Math.random()) {

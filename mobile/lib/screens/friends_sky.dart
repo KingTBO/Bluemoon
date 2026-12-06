@@ -7,7 +7,9 @@ import 'dart:ui' as ui;
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/scheduler.dart';
 
+import '../core/edition.dart';
 import '../core/friends.dart';
+import '../core/solar_terms.dart';
 import '../native/haptics.dart';
 import '../ui/avatars.dart';
 import '../ui/crown.dart';
@@ -16,20 +18,34 @@ import '../ui/l10n.dart';
 import '../ui/sheet.dart' show Pressable;
 import '../ui/theme.dart';
 import 'friends_cheer.dart';
+import 'friends_sky_cn.dart';
 
-/// The sky's own colours (the web app's --fsky, --fseat ... on .fr-sky), light and dark.
+/// The sky's own colours (the web app's --fsky, --fseat ... on .fr-sky), light and dark. The China edition's sky is 宣纸 paper
+/// instead (look A+C, Tengbo, 6 Dec 2026), a little greener in spring, warmer in summer and autumn, greyer in winter.
 class SkyInk {
   final bool dark;
-  const SkyInk(this.dark);
-  static SkyInk of(BuildContext c) => SkyInk(Palette.of(c).dark);
-  List<Color> get sky => dark ? const [Color(0xFF0E1535), Color(0xFF18244F), Color(0xFF26224F)] : const [Color(0xFFE3EDFB), Color(0xFFEEEAFA), Color(0xFFF7EBDD)];
+  final int season; // the China edition's paper: 0 春 .. 3 冬; -1 is Bluemoon's sky
+  const SkyInk(this.dark, [this.season = -1]);
+  static SkyInk of(BuildContext c) => SkyInk(Palette.of(c).dark, isChina ? termOfDay().i ~/ 6 : -1);
+  bool get paper => season >= 0;
+  static const _papers = [
+    [Color(0xFFEFEEDF), Color(0xFFECEBDA), Color(0xFFE3E2CD)],
+    [Color(0xFFF6EBDA), Color(0xFFF4E8D6), Color(0xFFEDDEC7)],
+    [Color(0xFFF4E8D3), Color(0xFFF2E5CF), Color(0xFFE9DAC0)],
+    [Color(0xFFF1EDE6), Color(0xFFEEEAE2), Color(0xFFE5E0D5)],
+  ];
+  List<Color> get sky => paper
+      ? (dark ? const [Color(0xFF1D1C1A), Color(0xFF22201D), Color(0xFF2A2621)] : _papers[season])
+      : dark
+          ? const [Color(0xFF0E1535), Color(0xFF18244F), Color(0xFF26224F)]
+          : const [Color(0xFFE3EDFB), Color(0xFFEEEAFA), Color(0xFFF7EBDD)];
   List<double> get stops => dark ? const [0, .6, 1] : const [0, .55, 1];
-  Color get seat => dark ? const Color(0xFF141B40) : const Color(0xFFF3F5FC);
-  Color get lab => dark ? const Color(0xC70E1535) : const Color(0xC7FFFFFF);
-  Color get line => dark ? const Color(0x6BBECDFF) : const Color(0x61323E78);
-  Color get track => dark ? const Color(0x33FFFFFF) : const Color(0x2932325A);
-  Color get dash => dark ? const Color(0x80FFFFFF) : const Color(0x6B32325A);
-  Color get plab => dark ? const Color(0xFFFFFFFF) : const Color(0xFF2B2F4A);
+  Color get seat => paper ? (dark ? const Color(0xFF1F1E1B) : const Color(0xFFF8F5EE)) : dark ? const Color(0xFF141B40) : const Color(0xFFF3F5FC);
+  Color get lab => paper ? (dark ? const Color(0xC71C1B19) : const Color(0xE0F7F2E8)) : dark ? const Color(0xC70E1535) : const Color(0xC7FFFFFF);
+  Color get line => paper ? (dark ? const Color(0x80EDE3D0) : const Color(0x8C2E2D2A)) : dark ? const Color(0x6BBECDFF) : const Color(0x61323E78);
+  Color get track => paper ? (dark ? const Color(0x33FFFFFF) : const Color(0x292E2D2A)) : dark ? const Color(0x33FFFFFF) : const Color(0x2932325A);
+  Color get dash => paper ? (dark ? const Color(0x80EDE3D0) : const Color(0x732E2D2A)) : dark ? const Color(0x80FFFFFF) : const Color(0x6B32325A);
+  Color get plab => paper ? (dark ? const Color(0xFFF3EBDD) : const Color(0xFF2B2A27)) : dark ? const Color(0xFFFFFFFF) : const Color(0xFF2B2F4A);
   double get flare => dark ? .4 : .55;
   Color get art => dark ? const Color(0xFF9DB4FF) : const Color(0xFF5B6FD6);
   double get artO => dark ? .55 : .42;
@@ -79,6 +95,9 @@ class FrSky extends StatefulWidget {
   /// Today's cheers (0.144.0): a few tiny stars by each person cheered, and the shooting stars to fly.
   final Map<String, int> glints;
   final FrFx? fx;
+
+  /// The China edition's paper sky for a group: the solar term, its mansion's lines and the right-hand column.
+  final CnSky? cn;
   const FrSky({
     super.key,
     required this.h,
@@ -103,6 +122,7 @@ class FrSky extends StatefulWidget {
     this.onSign,
     this.glints = const {},
     this.fx,
+    this.cn,
   });
   @override
   State<FrSky> createState() => _FrSkyState();
@@ -208,6 +228,8 @@ class _FrSkyState extends State<FrSky> with SingleTickerProviderStateMixin {
               ),
             ),
           ),
+        if (w.cn != null) Positioned.fill(child: IgnorePointer(child: CustomPaint(painter: CnPaper(w.cn!.day.i, ink.dark)))),
+        if (w.cn != null) ...cnSkyParts(context, w.cn!, onTerms: w.card ? null : w.onSign),
         Positioned.fill(
           child: IgnorePointer(
             child: ValueListenableBuilder<int>(
@@ -218,6 +240,7 @@ class _FrSkyState extends State<FrSky> with SingleTickerProviderStateMixin {
                   if (lk == 'art') o = .28;
                   if (lk == 'auto') o = 1 - .72 * _cycle(((n - w.t0) / 1000 % 14) / 14).$1;
                 }
+                if (w.cn != null) return CustomPaint(painter: CnLines(w.cn!.slots, w.cn!.term.edges, w.stars.length, ink.line));
                 return CustomPaint(painter: _Lines([for (final s in w.stars) s.at], w.seats, ink.line, o));
               },
             ),
@@ -259,7 +282,9 @@ class _FrSkyState extends State<FrSky> with SingleTickerProviderStateMixin {
         // place, so they were built anew and the star that was about to fly was lost
         if (w.glints.isNotEmpty) Positioned.fill(key: const ValueKey('frGlintsAt'), child: IgnorePointer(child: CustomPaint(key: const ValueKey('frCheerGlints'), painter: CheerGlints(at, w.glints)))),
         if (w.fx != null) Positioned.fill(key: const ValueKey('frFlightsAt'), child: CheerFlights(key: const ValueKey('frCheerFlights'), fx: w.fx!, at: at, top: 8.0 - w.up)),
-        // the sign's name: on a group's own sky it opens the year's twelve skies (the chevron says it can be tapped)
+        // the sign's name: on a group's own sky it opens the year's twelve skies (the chevron says it can be tapped); the
+        // China edition's paper has its chip and the term's column instead
+        if (w.cn == null)
         Positioned(
           left: 8,
           bottom: 6,

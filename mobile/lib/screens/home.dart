@@ -72,6 +72,10 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, SingleTickerPr
   static final _spring = SpringDescription.withDampingRatio(mass: 1, stiffness: 260, ratio: 1);
 
   /// One soft tick as a page takes over the screen, on the frame the bar's chosen tab changes.
+  void _gate() {
+    if (mounted && widget.store.cloud.mustSignIn && !_setupUp) setState(() {});
+  }
+
   void _swTick() {
     final n = _at.round().clamp(0, _slots.length - 1);
     if (n == _near) return;
@@ -140,6 +144,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, SingleTickerPr
     _near = tab;
     _t = Timer.periodic(const Duration(seconds: 10), (_) => _check());
     widget.store.cloud.say.addListener(_said);
+    widget.store.cloud.addListener(_gate);
     widget.store.goTab = (i) {
       if (mounted) setState(() => _go(i));
     };
@@ -194,6 +199,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, SingleTickerPr
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     widget.store.cloud.say.removeListener(_said);
+    widget.store.cloud.removeListener(_gate);
     widget.store.goTab = null;
     _t?.cancel();
     _sw.dispose();
@@ -205,7 +211,8 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, SingleTickerPr
     final zh = Lang.of(context), pal = Palette.of(context);
     String l(String en, String z) => zh ? z : en;
     _sky = SkyNow.of(widget.store, DateTime.now().millisecondsSinceEpoch).sky.id;
-    if (!widget.store.onboarded && !_setupUp) {
+    // the China edition's gate: signed out (or signed out later in Me) means the welcome, with only 手机号登录
+    if ((!widget.store.onboarded || widget.store.cloud.mustSignIn) && !_setupUp) {
       _setupUp = true;
       tab = 0;
     }

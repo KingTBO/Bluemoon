@@ -3,7 +3,7 @@
 // Rules from Tengbo (2026-12-04): goal on time, check-in 4 hours past the goal (at 24 hours for someone who hasn't
 // unlocked longer fasts), quiet 22:00 to 07:00, no check-in in Care mode, Time to start off by default and never during
 // a fast or in Ramadan mode, and Tengbo's own words from notification_copy win over the built-in ones.
-// Breaks (0.160.0, issue #366): a take-care note when someone marks themselves unwell and leaves the app (07:00 if that is
+// Breaks (0.163.0, issue #366): a take-care note when someone marks themselves unwell and leaves the app (07:00 if that is
 // in quiet hours), once per break, and a note at 08:00 the morning after a break ends; neither in Care mode.
 import 'dart:convert';
 

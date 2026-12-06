@@ -1,4 +1,4 @@
--- Bluemoon 0.160.0: four more Cheer wordings, the take-care note for an unwell break, and the morning note when a break ends
+-- Bluemoon 0.163.0: four more Cheer wordings, the take-care note for an unwell break, and the morning note when a break ends
 -- (issue #366). Paste all of this into Supabase > SQL Editor and press Run. It only ADDS rows to notification_copy (the table
 -- from notification_copy.sql); nothing is dropped and no existing row is touched. Safe to run twice: rows already there
 -- (and your edits) are kept.

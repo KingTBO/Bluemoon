@@ -10,6 +10,7 @@ import 'package:flutter/services.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../core/edition.dart';
 import '../core/friends.dart';
 import '../core/qr.dart';
 import '../core/zodiac.dart';
@@ -28,6 +29,7 @@ import 'friends_cheer.dart';
 import 'friends_sky.dart';
 import 'me.dart' show GoogleG, Chev;
 import 'me_sheets.dart' show ctrHead;
+import 'phone_sign_in.dart';
 
 const _personD = 'M12 12a4 4 0 1 0 0-8a4 4 0 0 0 0 8ZM5 20a7 7 0 0 1 14 0';
 const _plusD = 'M12 5v14M5 12h14', _penD = 'M4 20h4L19 9l-4-4L4 16zM13 7l4 4', _flagD = 'M5 21V4M5 4h11l-2 4 2 4H5';
@@ -156,7 +158,14 @@ class _Row extends StatelessWidget {
 // ---------- Sign in ----------
 /// Apple, Google or email. From Friends it says only Friends needs an account; from the welcome screen ([back]) it says
 /// the backup comes back (0.145.0).
-void frSignInSheet(BuildContext context, Store s, {bool back = false}) => showSheet(context, (c) {
+/// The China edition signs in with a phone number instead (lib/screens/phone_sign_in.dart).
+void frSignInSheet(BuildContext context, Store s, {bool back = false}) => isChina
+    ? phoneSignInSheet(
+        context,
+        s,
+        lede: back ? ('Your fasts and settings come back from your backup.', '你的断食记录和设置会从备份中恢复。') : ('Only Friends needs an account.', '只有朋友功能需要账号。'),
+      )
+    : showSheet(context, (c) {
   final pal = Palette.of(c);
   return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
     SheetHead(

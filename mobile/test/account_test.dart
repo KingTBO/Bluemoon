@@ -24,6 +24,7 @@ class FakeSupabase {
   Map<String, dynamic>? row; // lightly_state.data
   bool google = true;
   int otpStatus = 200;
+  int verifyStatus = 200; // the China edition's phone code (test/china_edition_test.dart)
 
   static Map<String, dynamic> session([String name = '']) => {
     'access_token': 'acc',
@@ -42,6 +43,11 @@ class FakeSupabase {
     http.Response j(Object? o, [int s = 200]) => http.Response(jsonEncode(o), s, headers: {'content-type': 'application/json'});
     if (p == '/auth/v1/settings') return j({'external': {'google': google, 'apple': true, 'email': true}});
     if (p == '/auth/v1/otp') return j(otpStatus == 200 ? {} : {'msg': 'email rate limit exceeded'}, otpStatus);
+    if (p == '/auth/v1/verify') {
+      if (verifyStatus != 200) return j({'msg': 'Token has expired or is invalid', 'error_code': 'otp_expired'}, verifyStatus);
+      final u = session()['user'] as Map;
+      return j({...session(), 'user': {...u, 'email': '', 'phone': '8613800138000'}});
+    }
     if (p == '/auth/v1/token' && q.contains('grant_type=pkce')) return j(session('Tengbo'));
     if (p == '/auth/v1/token' && q.contains('grant_type=id_token')) return j(session());
     if (p == '/auth/v1/token' && q.contains('grant_type=refresh_token')) return j({...session('Tengbo'), 'access_token': 'acc2'});

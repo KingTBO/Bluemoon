@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/cupertino.dart';
 
 import '../core/core.dart';
+import '../core/edition.dart';
 import '../native/haptics.dart';
 import '../native/health.dart';
 import '../state/store.dart';
@@ -395,7 +396,7 @@ class DaysState extends State<DaysScreen> with TickerProviderStateMixin {
           ),
         ),
         // only while nothing is logged at all: bring the old fasts over instead
-        if (s.fasts.isEmpty)
+        if (s.fasts.isEmpty && !isChina)
           Pressable(
             key: const ValueKey('daysImport'),
             scale: .97,

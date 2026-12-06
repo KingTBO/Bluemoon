@@ -129,14 +129,24 @@ extension _Steps on SetupState {
           const Spacer(flex: 4),
           _InvitePill(store: s),
         ];
-        cta = [
+        cta = s.cloud.mustSignIn
+            // the China edition opens only signed in: one button, the sheet Tengbo picked (A) rises over the moon
+            ? [
+                _Btn(l('Sign in with your phone number', '手机号登录'), key: const ValueKey('obPhone'), ink: ink, onTap: signIn),
+                Padding(
+                  padding: const EdgeInsets.only(top: 12),
+                  child: Text(l('Your fasts are backed up once you sign in.', '登录后，你的记录会安全备份。'), textAlign: TextAlign.center, style: TextStyle(fontSize: 13, height: 1.35, color: ink.label2)),
+                ),
+              ]
+            : [
           _Btn(l('Get started', '开始'), ink: ink, onTap: next),
           // for people who already have an account: sign in and their backup brings them straight to Today
           if (!s.cloud.signedIn) _SignInLine(ink: ink, zh: zh, onTap: signIn),
         ];
       case 'why':
         // Ramadan comes last, so the first answers read as an everyday fasting app (Tengbo, 2026-11-29)
-        const w = [('lose', _miScale, 'green', 'Lose weight', '减重'), ('snack', _miFork, 'orange', 'Stop eating late at night', '戒掉夜宵'), ('balance', _miHeart, 'pink', 'Feel better day to day', '每天感觉更好'), ('ramadan', _miMoon, 'navy', 'Ramadan', '斋月')];
+        // and the China edition has no Ramadan at all (Store.ramOn)
+        final w = [('lose', _miScale, 'green', 'Lose weight', '减重'), ('snack', _miFork, 'orange', 'Stop eating late at night', '戒掉夜宵'), ('balance', _miHeart, 'pink', 'Feel better day to day', '每天感觉更好'), if (!isChina) ('ramadan', _miMoon, 'navy', 'Ramadan', '斋月')];
         final say = {
               'ramadan': l('Ramadan mode will be ready, dawn to sunset.', '斋月模式会准备好，从黎明到日落。'),
               'lose': l('Later, two quick questions about where you start.', '稍后两个小问题，关于你的起点。'),

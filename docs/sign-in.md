@@ -30,6 +30,39 @@ Google is always asked for its list of accounts (`prompt=select_account` on the 
 runs in the phone's browser, which remembers the last account; without the list it signed in with that one and never
 asked, so a wrong account picked once kept coming back, also after the Bluemoon account made with it was deleted.
 
+## The China edition: phone number (since 0.158.0)
+
+Tengbo picked a separate China edition of 轻伴 on 5 Dec 2026 (plan with costs and the China filing:
+https://claude.ai/artifact/57yTMdjy7K4HAcnK5CPahw). It is the same code, built with
+`--dart-define=EDITION=cn` (`mobile/lib/core/edition.dart`). A plain build stays the global Bluemoon.
+
+| Way | Android | iPhone | How it works |
+| --- | --- | --- | --- |
+| Phone number | yes | yes | `POST /auth/v1/otp` with the number (+86 only); Supabase texts a 6-digit code; `POST /auth/v1/verify` with `type: sms` swaps it for a session. No link, so no PKCE. |
+| Apple | no | yes | as above |
+
+No Google and no email in the China edition. The sheet is "A · Number in the sheet" (Tengbo's pick,
+`mobile/lib/screens/phone_sign_in.dart`): number on top with a fixed +86, Get code, the agreement tick (never ticked for
+the person; Chinese stores require it, and Apple waits for it too), Apple below on iPhone; the code then takes the
+number's place and signs in at the sixth digit. Resend after 60 s, "改号码" goes back to the number.
+
+The China edition talks to its own Supabase in mainland China (Alibaba Cloud RDS Supabase), never the global one:
+`--dart-define=CN_CLOUD_URL=https://… --dart-define=CN_CLOUD_KEY=sb_publishable_…` (the publishable key is public like the
+global one; never a secret). Until that project exists both are empty and the China edition simply has no sign-in.
+
+Owner steps once the China project exists (the filing holder's Alibaba Cloud account):
+
+1. Alibaba Cloud RDS Supabase, Authentication, Phone: switch it on, Aliyun as the SMS provider (AccessKey of a RAM user
+   with SMS rights, sign name, template code), OTP length 6, expiry 300 s. A person can start with Alibaba's own
+   signature and template (`GOTRUE_SMS_ALIYUN_IS_TEST=true`, 号码认证 · 短信认证); our own 【轻伴】 signature needs a company.
+   The key is pasted there by the owner, never in a chat or a file.
+2. Apple provider with the China edition's own app id `app.bluemoon.fasting.cn` as Client ID.
+3. Run `supabase/schema.sql`, `friends.sql`, `push.sql`, `notification_copy.sql` and `trend.sql` there, as on the global project.
+
+Since 0.159.0 the China edition is its own app (`app.bluemoon.fasting.cn`, 轻伴) with its own TestFlight build and no
+Firebase: `docs/china-edition.md`. Not yet: China push (Apple's push direct on iPhone, the phone makers' push on Android)
+and the China privacy policy.
+
 ## Later
 
 - Apple on Android would need a Services ID, a key and a secret that expires every six months. Most Android users have no

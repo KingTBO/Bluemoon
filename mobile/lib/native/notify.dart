@@ -12,7 +12,7 @@ import '../state/store.dart';
 import 'push.dart';
 
 /// The notifications the phone makes by itself (0.154.0, plan: https://claude.ai/artifact/Xui4Zap624745izRNPgV2M,
-/// Tengbo's answers 2026-12-04): Goal reached, the long-fast check-in and Time to start; since 0.160.0 also Breaks: a
+/// Tengbo's answers 2026-12-04): Goal reached, the long-fast check-in and Time to start; since 0.163.0 also Breaks: a
 /// take-care note when someone marks themselves unwell and the morning note after a break (none in Care mode). They are scheduled on this phone
 /// from the running fast and the usual start time, so they work signed out and offline, and nothing is sent anywhere.
 /// Cheers come from the server instead (push.dart).
@@ -38,13 +38,13 @@ class Notify extends ChangeNotifier {
   static int Function() clock = () => DateTime.now().millisecondsSinceEpoch;
 
   /// The switches in Me, Notifications, and how each starts (Tengbo kept the proposed defaults, 2026-12-04).
-  /// 'breaks' (0.160.0, issue #366): the take-care note when someone marks themselves unwell, and the morning note after a break.
+  /// 'breaks' (0.163.0, issue #366): the take-care note when someone marks themselves unwell, and the morning note after a break.
   static const defaults = {'goal': true, 'check': true, 'start': false, 'breaks': true};
   Map<String, bool> on = {...defaults};
   bool asked = false, exactAsked = false;
   Map<String, Map<String, String>> copy = {}; // 'goal:en' -> {title, body}
 
-  /// The take-care note (0.160.0): [careFor] is the unwell break waiting for the person to leave the app, [careQueued] the one
+  /// The take-care note (0.163.0): [careFor] is the unwell break waiting for the person to leave the app, [careQueued] the one
   /// whose note is already on the phone's clock, [careDone] every break that has had its turn (so it is once per break), and
   /// [primed] that the breaks already running when this came in were counted as done (nobody gets a late note for them).
   String? careFor, careQueued;
@@ -186,7 +186,7 @@ class Notify extends ChangeNotifier {
         k++;
       }
     }
-    // the morning after a break ends (0.160.0): not in Care mode; a break ended early is no longer running, so it has no note
+    // the morning after a break ends (0.163.0): not in Care mode; a break ended early is no longer running, so it has no note
     final o = s.offNow(now);
     if (o != null && n.isOn('breaks') && !s.care) {
       final end = keyToDate(addDays(dayKey(o.start), o.days)); // local midnight after the break's last day
@@ -203,7 +203,7 @@ class Notify extends ChangeNotifier {
   static const idGoal = 101, idCheck = 102, idStart = 110, idBreak = 120, idCare = 130; // Time to start uses 110..116
   static const ours = [idGoal, idCheck, 110, 111, 112, 113, 114, 115, 116, idBreak];
 
-  /// The morning note after a break goes out at 08:00 (a proposal, 0.160.0: Tengbo may change it).
+  /// The morning note after a break goes out at 08:00 (a proposal, 0.163.0: Tengbo may change it).
   static const breakNoteHour = 8;
 
   /// The person leaves the app. If they marked themselves unwell this visit, the take-care note goes now (a few seconds on), or
@@ -297,7 +297,7 @@ class Notify extends ChangeNotifier {
       'en': ['Ready for your {plan}? 🌙', 'Finish your last bite and tap to start.'],
       'zh': ['准备好开始 {plan} 了吗？🌙', '吃完最后一口，点一下开始吧。'],
     },
-    // 0.160.0 (issue #366)
+    // 0.163.0 (issue #366)
     'unwell_note': {
       'en': ['Take care of yourself 🍵', 'Nothing to do but rest. Your streak is safe.'],
       'zh': ['照顾好自己 🍵', '什么都不用做，好好休息。连续记录不会断。'],

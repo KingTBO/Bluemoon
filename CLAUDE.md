@@ -27,7 +27,8 @@ If a rule here and an older line in AGENTS.md disagree, this page is newer. Fix 
   - **Supabase**: sign-in (Apple, Google, email link), backup, Friends, and the `notification_copy` table, where Tengbo edits the words of every notification in the Table Editor. For a database change, write a `.sql` file under `supabase/` and hand it to Tengbo to run. Don't change the live database on your own.
   - **Firebase**: push notifications only (Cheers from friends). See `docs/push.md`.
   - **Brevo**: sends the sign-in emails only.
-- Every feature must also work for someone who is not signed in.
+- Every feature must also work for someone who is not signed in (except the China edition, which requires a phone sign-in, see below).
+- **China edition** (Tengbo, 2026-12-05): 轻伴 for mainland China is a separate edition of the same code, built with `--dart-define=EDITION=cn` (`mobile/lib/core/edition.dart`). It signs in with a phone number (+86, 6-digit text code) and Apple on iPhone, never Google, email or WeChat, and talks only to its own Supabase in mainland China (`CN_CLOUD_URL`, `CN_CLOUD_KEY`). It is its own app, `app.bluemoon.fasting.cn`, named 轻伴, in 中文 only (no English, Tengbo 2026-12-06), opens only signed in (`Cloud.mustSignIn`), with no Import, no Ramadan mode and no Firebase, and its Friends sky follows the 24 solar terms (二十四节气) on paper instead of the star signs (Tengbo, 2026-12-06); `.github/workflows/ios-cn.yml` builds it for its own TestFlight using `dart run tool/apply_brand.dart --edition cn` on the runner only (never commit that result). A plain build is the global Bluemoon and must not change because of China work. Keep the two apart for testers too (Tengbo, 2026-12-06): a CHANGELOG line about 轻伴 alone starts with "轻伴 (China edition):" so Bluemoon's TestFlight notes leave it out (rule at the top of CHANGELOG.md). Details: `docs/china-edition.md`, `docs/sign-in.md`.
 
 ## Product rules (not up for trade-off)
 

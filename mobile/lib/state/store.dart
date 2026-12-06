@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../cloud/cloud.dart';
 import '../core/core.dart';
+import '../core/edition.dart';
 import '../native/haptics.dart';
 import 'friends.dart';
 
@@ -53,7 +54,11 @@ class Store extends ChangeNotifier {
   /// The profile picture chosen in Me, saved as the web app saves it: {t:'icon', id} | {t:'google'} | {t:'photo', d}; null = the default.
   Map<String, dynamic>? avatar;
 
-  String? lang; // 'en' or 'zh'; null follows the phone
+  String? _lang; // 'en' or 'zh'; null follows the phone
+  /// The app's language: 'en' or 'zh', null follows the phone. The China edition is 中文 only (Tengbo, 2026-12-06: "the
+  /// Chinese one no need to include the English language"), whatever the phone or an old backup says.
+  String? get lang => isChina ? 'zh' : _lang;
+  set lang(String? v) => _lang = v;
   Profile profile = const Profile();
   String planId = '16';
   int customH = 16;
@@ -99,7 +104,11 @@ class Store extends ChangeNotifier {
   String? usualStart; // 'HH:MM' from setup
   bool onboarded = false; // setup is done (the web app's S.onboarded); until then the app opens on setup
   List<String> why = []; // setup's "What brings you to fasting?": ramadan, lose, snack, balance
-  bool ramOn = false; // Ramadan mode, only for people who chose it in setup (Me can turn it on later)
+  bool _ramOn = false; // Ramadan mode, only for people who chose it in setup (Me can turn it on later)
+  /// Never in the China edition (Tengbo, 2026-12-06): no Ramadan mode, prayer times or Qibla there (religious content
+  /// online needs a licence in mainland China, and Apple took Quran apps off the China store in 2021).
+  bool get ramOn => !isChina && _ramOn;
+  set ramOn(bool v) => _ramOn = v;
   List<String> careKeys = []; // the health answers behind Care mode: preg, diab, ed
   /// The birthday with its year ('YYYY-MM-DD'), asked in setup or added once in Me (Tengbo, 2026-11-30), and when it was
   /// given: birthdays from then on are free days. It is not body data, so it is kept for everyone, Care mode too.
@@ -444,7 +453,8 @@ class Store extends ChangeNotifier {
   /// Days' "Used another app? Bring your past fasts." line (the web app's impTipOn): until an import, a close, 14 days after it
   /// first showed, or more than 5 finished fasts.
   bool impTipOn(int now) {
-    if (impTip == 'off' || finished(fasts).length > 5) return false;
+    // the China edition has no Import: no app sold in mainland China exports its fasts (checked 2026-12-06)
+    if (isChina || impTip == 'off' || finished(fasts).length > 5) return false;
     if (impTip == null) {
       impTip = now;
       save(quiet: true);

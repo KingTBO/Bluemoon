@@ -11,7 +11,7 @@ import '../ui/theme.dart';
 import 'health_sheet.dart' show SwitchRow;
 
 /// Me, Notifications (0.154.0): one switch per kind, for this phone. Your fast: Goal reached, Long fast check-in, Time to
-/// start, Breaks (0.160.0; lib/native/notify.dart); Friends: Cheers (lib/native/push.dart). Plan: https://claude.ai/artifact/Xui4Zap624745izRNPgV2M
+/// start, Breaks (0.163.0; lib/native/notify.dart); Friends: Cheers (lib/native/push.dart). Plan: https://claude.ai/artifact/Xui4Zap624745izRNPgV2M
 void notifySheet(BuildContext context, Store s) => showSheet(context, (c) => _NotifySheet(s: s));
 
 /// The value Me shows beside "Notifications".
