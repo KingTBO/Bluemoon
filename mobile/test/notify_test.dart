@@ -207,7 +207,7 @@ void main() {
   });
   Map<String, dynamic> off(String kind, int start, int days, {int? endedAt}) => {
         'off': [
-          {'id': 'o$start', 'kind': kind, 'start': start, 'days': days, if (endedAt != null) 'endedAt': endedAt},
+          {'id': 'o$start', 'kind': kind, 'start': start, 'days': days, 'endedAt': ?endedAt},
         ],
       };
 
