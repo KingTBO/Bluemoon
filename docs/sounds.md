@@ -1,10 +1,10 @@
 # Sounds: the set "Light" (光), with Tengbo's picks for start, goal and reminders
 
-**Since 0.171.0 (Tengbo, 2026-12-07 17:54 Oslo: "提醒的话 我想选A 开始断食 我选A 结束断食 我选B", exported as lossless WAV, "basically the highest quality"):** three moments have new sounds, picked from a listening page (https://claude.ai/artifact/MvAZojj8hGoLHwnWdrc2Vu) that Tengbo described in their own words:
+**Since 0.171.0 (Tengbo, 2026-12-07 17:54 Oslo: "提醒的话 我想选A 开始断食 我选A 结束断食 我选B", then for the reminder "I will do B actually", exported as lossless WAV, "basically the highest quality"):** three moments have new sounds, picked from a listening page (https://claude.ai/artifact/MvAZojj8hGoLHwnWdrc2Vu) that Tengbo described in their own words:
 
 - **Start fast:** a warm felt marimba plays three notes falling (E, D, A) over a deep singing bowl that blooms underneath, with a faint breath of air (about 3 s, like sunset). `mobile/tool/sounds/synth11.py`, option A.
 - **Goal reached, and the end of a fast that reached it:** a clean piano and a soft celesta rise a fifth together (D to A), with small bell sparkles on top (about 2.5 s, like sunrise). This is also the Goal reached notification. `synth12.py`, option B.
-- **Reminders (the long fast check-in, notes about a break, Time to start):** one soft wooden marimba note, then a muted glass tap a fifth above, with a small stereo echo (about 1.1 s). `synth13.py`, option A.
+- **Reminders (the long fast check-in, notes about a break, Time to start):** a felt mallet on a warm ceramic bowl (A), one gentle tone, with a tiny clear water drop after it (about 1.1 s). `synth13.py`, option B (Tengbo first said A, then at 17:59: "for the notification sound I will do B").
 
 They stay inside the motif's notes (D, A, E, no third). The early end, the cheers and the wheel tick are still the first set's. All app sounds are lossless WAV; the three picks are 24-bit, 48 kHz stereo (phones play at 48 kHz, so a higher rate would only be resampled), made with `render_hq.py 48000 <out>`.
 

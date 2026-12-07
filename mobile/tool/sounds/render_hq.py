@@ -1,5 +1,5 @@
 # Renders Tengbo's three picks (2026-12-07 17:54 Oslo) at a given sample rate as 24-bit lossless WAV:
-# start = synth11 A (felt marimba + singing bowl), goal = synth12 B (piano + celesta), reminder = synth13 A (marimba + glass).
+# start = synth11 A (felt marimba + singing bowl), goal = synth12 B (piano + celesta), reminder = synth13 B (ceramic bowl + water drop; Tengbo changed A to B at 17:59 Oslo).
 # Usage: python3 render_hq.py <rate> <outdir>. Mastering: 60 Hz high-pass, tail cut at -66 dB with a 25 ms fade,
 # peak kept as the sketch set it, TPDF dither at 24-bit.
 import numpy as np, sys, os, wave
@@ -20,7 +20,7 @@ def hp(x, lo, sr):
     return np.fft.irfft(X / np.sqrt(1 + (lo / f) ** 4), N)[:len(x)]
 
 rng = np.random.default_rng(1)
-for key, out in (('sa-start', 'start'), ('eb-goal', 'goal'), ('ga-checkin', 'reminder')):
+for key, out in (('sa-start', 'start'), ('eb-goal', 'goal'), ('gb-checkin', 'reminder')):
     x, peak_db = RES[key]
     a = np.abs(x).max(axis=0); first = np.nonzero(a > a.max() * 1e-4)[0][0]; x = x[:, first:]
     x = np.stack([hp(c, 60, RATE) for c in x])
