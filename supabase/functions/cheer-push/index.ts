@@ -135,8 +135,9 @@ async function send(admin: any, from: string, gid: string, to: string, day: stri
   const roll = Math.random(); // one pick for this cheer, so a person's phones all show the same wording
   for (const p of phones) {
     const w = words(p.lang, name, gname, copy, roll);
-    // the cheer's own sound from the set "Light" (0.165.0, docs/sounds.md): the channel 'cheers_light' carries it on Android
-    // (a channel's sound is fixed once made), Library/Sounds/bm_cheer.wav on iPhone; an older app plays the default sound
+    // the cheer's own sound, Tengbo's pick of 0.171.0 (docs/sounds.md): the channel 'cheers2' carries it on Android
+    // (a channel's sound is fixed once made), Library/Sounds/bm_cheer2.wav on iPhone; an app older than 0.171.0 has neither
+    // and plays the phone's default sound
     const r = await fetch(`https://fcm.googleapis.com/v1/projects/${PROJECT}/messages:send`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
@@ -145,8 +146,8 @@ async function send(admin: any, from: string, gid: string, to: string, day: stri
           token: p.token,
           notification: w,
           data: { kind: 'cheer', gid },
-          android: { notification: { channel_id: 'cheers_light', icon: 'ic_cheer', color: '#FFD60A', tag: `cheer-${gid}-${from}` } },
-          apns: { headers: { 'apns-collapse-id': `cheer-${gid}-${from}`.slice(0, 64) }, payload: { aps: { sound: 'bm_cheer.wav', 'thread-id': gid } } },
+          android: { notification: { channel_id: 'cheers2', icon: 'ic_cheer', color: '#FFD60A', tag: `cheer-${gid}-${from}` } },
+          apns: { headers: { 'apns-collapse-id': `cheer-${gid}-${from}`.slice(0, 64) }, payload: { aps: { sound: 'bm_cheer2.wav', 'thread-id': gid } } },
         },
       }),
     });
