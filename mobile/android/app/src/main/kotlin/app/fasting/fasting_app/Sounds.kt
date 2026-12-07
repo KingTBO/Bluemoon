@@ -16,7 +16,7 @@ import java.io.File
  * The Android side of lib/native/sounds.dart: the app's short sounds (the set "Light", docs/sounds.md), played with
  * SoundPool as interface sounds (USAGE_ASSISTANCE_SONIFICATION), so they follow the phone's own sound settings.
  * They stay silent when the phone is on silent or vibrate, like a keyboard click (unlike the haptics, which keep working).
- * The notification versions live in res/raw (bm_*.ogg) and are set on the notification channels instead.
+ * The notification versions live in res/raw (bm_*.wav, bm_cheer.ogg) and are set on the notification channels instead.
  */
 object Sounds {
     private var pool: SoundPool? = null
@@ -57,10 +57,16 @@ object Sounds {
                 )
                 .build().also { pool = it }
             val loader = FlutterInjector.instance().flutterLoader()
-            val dir = File(ctx.cacheDir, "sounds").apply { mkdirs() }
+            // copied out of the APK once per app version, so SoundPool reads a plain file on every Android version and an
+            // update that changes a sound (0.171.0) is heard at once; copies from older versions are removed
+            @Suppress("DEPRECATION")
+            val ver = ctx.packageManager.getPackageInfo(ctx.packageName, 0).let {
+                if (android.os.Build.VERSION.SDK_INT >= 28) it.longVersionCode else it.versionCode.toLong()
+            }
+            val dir = File(ctx.cacheDir, "sounds/$ver").apply { mkdirs() }
+            dir.parentFile?.listFiles()?.forEach { if (it != dir) it.deleteRecursively() }
             for ((name, asset) in files) {
                 if (ids.containsKey(name)) continue
-                // copied out of the APK once, so SoundPool reads a plain file on every Android version
                 val f = File(dir, "$name.wav")
                 if (!f.exists() || f.length() == 0L) {
                     ctx.assets.open(loader.getLookupKeyForAsset(asset)).use { input -> f.outputStream().use { input.copyTo(it) } }
