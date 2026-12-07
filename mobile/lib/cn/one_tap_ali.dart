@@ -9,10 +9,19 @@ import 'one_tap.dart';
 
 OneTap makeOneTap() => (oneTapIosKey.isNotEmpty && defaultTargetPlatform == TargetPlatform.iOS) ? _Ali() : const OneTapNone();
 
+// On iPhone the plugin never answers initSdk (when it goes ahead), quitPage or hideLoading: awaiting them waits for
+// ever, so they are sent without waiting and their outcome comes through the events.
+void _send(Future<dynamic> Function() f) {
+  try {
+    unawaited(f().catchError((_) => null));
+  } catch (_) {}
+}
+
 class _Ali implements OneTap {
   Completer<OneTapResult>? _wait;
   Timer? _slow;
   bool _shown = false;
+  bool _listening = false;
 
   void _end(OneTapResult r) {
     _slow?.cancel();
@@ -35,6 +44,8 @@ class _Ali implements OneTap {
         _end(OneTapResult(code == '700000' ? OneTapEnd.cancel : OneTapEnd.unavailable));
       case '700001': // 其他手机号登录
         _end(const OneTapResult(OneTapEnd.other));
+      case '500004': // the plugin's hello (its SDK version) when we start listening
+        break;
       case '600001': // the sheet is up
         _shown = true;
         _slow?.cancel();
@@ -62,16 +73,20 @@ class _Ali implements OneTap {
     final w = _wait = Completer<OneTapResult>();
     _shown = false;
     // the carrier answers within a few seconds or not at all: then the text code
-    _slow = Timer(const Duration(seconds: 8), () {
+    _slow = Timer(const Duration(seconds: 6), () {
       if (!_shown) {
         _end(const OneTapResult(OneTapEnd.unavailable));
-        AliAuth.quitPage();
+        _send(AliAuth.quitPage);
       }
     });
     try {
-      AliAuth.loginListen(onEvent: _on, onError: (_) => _end(const OneTapResult(OneTapEnd.unavailable)));
+      // listen once: listening again drops the plugin's event line for a moment, and an initSdk sent then is lost
+      if (!_listening) {
+        _listening = true;
+        AliAuth.loginListen(onEvent: _on, onError: (_) => _end(const OneTapResult(OneTapEnd.unavailable)));
+      }
       final bw = (look.width - 32).floorToDouble();
-      await AliAuth.initSdk(AliAuthModel(
+      final model = AliAuthModel(
         '',
         oneTapIosKey,
         isDebug: kDebugMode,
@@ -134,7 +149,8 @@ class _Ali implements OneTap {
         alertBlurViewColor: '#000000',
         alertBlurViewAlpha: 0.5,
         isHiddenToast: false,
-      ));
+      );
+      _send(() => AliAuth.initSdk(model));
     } catch (_) {
       _end(const OneTapResult(OneTapEnd.unavailable));
     }
@@ -144,9 +160,7 @@ class _Ali implements OneTap {
   @override
   Future<void> close() async {
     _shown = false;
-    try {
-      await AliAuth.hideLoading();
-      await AliAuth.quitPage();
-    } catch (_) {}
+    _send(AliAuth.hideLoading);
+    _send(AliAuth.quitPage);
   }
 }
