@@ -15,7 +15,7 @@ class Sounds {
   static const _ch = MethodChannel('app.fasting/sounds');
 
   /// Every in-app sound, by name: `assets/sounds/<name>.wav`.
-  static const names = ['start', 'goal', 'hold', 'end', 'end_early', 'cheer_send', 'cheer_get', 'tick'];
+  static const names = ['start', 'goal', 'end_early', 'cheer_send', 'cheer_get', 'tick'];
 
   /// Notification sounds the system plays: copied on iPhone to Library/Sounds as `<file>` (the names
   /// flutter_local_notifications and the cheer push ask for); on Android they are `res/raw/<file without .wav>`.
@@ -62,7 +62,7 @@ class Sounds {
     await _call('play', {'name': name});
   }
 
-  /// Stops a sound with a short fade (the hold, when the finger lets go early).
+  /// Stops a sound with a short fade.
   static Future<void> stop(String name) async {
     played.add('stop:$name');
     await _call('stop', {'name': name, 'fadeMs': 140});

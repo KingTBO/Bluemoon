@@ -197,7 +197,6 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
     final hadCheat = s.cheatToday(t);
     final f = s.end(t);
     if (f == null) {
-      Sounds.stop('hold');
       setState(() {});
       Toast.show(context, _l('Under 10 minutes, so it wasn’t saved.', '不到 10 分钟，没有保存。'));
       return;
@@ -211,9 +210,9 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
       Haptics.play('success');
       _boost++;
     }
-    // the hold's swell lands: root and fifth when the goal was reached, the fifth alone, softer, when it ended early
-    // (kind, never a fail sound)
-    Sounds.play(done ? 'end' : 'end_early');
+    // the hold is silent; a fast that reached its goal ends on the goal sound (Tengbo, 2026-12-07: "长按结束之后直接就用
+    // 目标达成音"), one that ended early on the gentler end (kind, never a fail sound, never the goal's)
+    Sounds.play(done ? 'goal' : 'end_early');
     setState(() {});
     Timer(Duration(milliseconds: beat), () {
       if (mounted) endSheet(context, s, f, news, cheatBack: hadCheat && !s.cheatToday(t));
@@ -224,8 +223,7 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
     if (s.cur == null || _holding) return;
     _holding = true;
     Haptics.play('light');
-    // the glass grows under the finger (1.25 s, as long as the hold) and lands in the end sound
-    Sounds.play('hold');
+    // the glass grows under the finger (1.25 s, as long as the hold), silently: the sound comes when the fast ends
     _hold.forward(from: 0);
     setState(() {});
   }
@@ -233,7 +231,6 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
   void _holdEnd() {
     if (!_holding) return;
     _holding = false;
-    Sounds.stop('hold');
     _hold.animateBack(0, duration: const Duration(milliseconds: 350), curve: const Cubic(.16, 1, .3, 1));
     setState(() {});
   }
