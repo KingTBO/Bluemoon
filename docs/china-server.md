@@ -14,13 +14,14 @@ No Docker: Docker Hub is not reachable from mainland China. Everything is a pack
 | PostgreSQL | Ubuntu's own package, listens on localhost only | port 5432 |
 | Supabase Auth (GoTrue) | the same sign-in server supabase.co runs, pinned version | 127.0.0.1:9999, `/auth/v1/` |
 | PostgREST | the same data API, pinned version | 127.0.0.1:3000, `/rest/v1/` |
-| Helper (`/opt/qingban/helper.py`, Python, no packages) | Supabase Auth's Send SMS hook → Alibaba 号码认证 `SendSmsVerifyCode` (signed with the RAM user `sms`); `delete-account`; `cheer-push` answers "sent 0" (no push in China yet) | 127.0.0.1:9100, `/functions/v1/` |
+| Helper (`/opt/qingban/helper.py`, Python, no packages) | Supabase Auth's Send SMS hook → Alibaba 号码认证 `SendSmsVerifyCode` (signed with the RAM user `sms`); `one-tap` (本机号码一键登录: the carrier token → `GetMobile` → the number signs in through Supabase Auth's phone code, caught in the hook instead of texted; `docs/china-edition.md`); `delete-account`; `cheer-push` answers "sent 0" (no push in China yet) | 127.0.0.1:9100, `/functions/v1/` |
 | Caddy | the front door on port 80 | `/auth/v1`, `/rest/v1`, `/functions/v1` |
 
 The app's tables are the global ones (`supabase/schema.sql`, `friends.sql`, `push.sql`, `notification_copy.sql`,
 `trend.sql`), read from the native branch. Phone sign-in: 6-digit code, valid 5 minutes, one text a minute per number,
 at most 60 texts an hour for the whole server. Apple sign-in takes the iPhone's token for `app.bluemoon.fasting.cn`.
-A copy of the database is made every night at 03:30 into `/var/backups/qingban` (14 kept).
+A copy of the database is made every night at 03:30. Until `bash install.sh backup` has run it stays on the server's own
+disk (`/var/backups/qingban`, 14 kept); after that it goes, encrypted, to an OSS bucket (see Backups below).
 
 Secrets stay on the server (`/etc/qingban/`, root and postgres only): the JWT secret, the two database passwords, the
 SMS hook secret and the SMS AccessKey. The anon key the app uses is printed at the end of the install; it is public,
@@ -36,6 +37,45 @@ like the global one.
 4. Texts: `bash install.sh sms`, then type the RAM user `sms`'s AccessKey ID and Secret, the signature name and the
    template code from the 号码认证 console (赠送签名/模板 for now). Never paste them into a chat.
 
+## Backups (Tengbo picked OSS, 2026-12-07)
+
+Every night at 03:30 `/opt/qingban/backup.sh` dumps the database (`pg_dump -Fc`), encrypts it with
+[age](https://age-encryption.org) for a key only Tengbo keeps (the server holds just the public half, so a copy cannot
+be opened from the server or the bucket), and sends it to a private OSS bucket in Hangzhou over Alibaba's internal
+network (`oss-cn-hangzhou-internal.aliyuncs.com`: free, and the data never leaves mainland China; never copy backups
+abroad, PIPL). The uploader `/opt/qingban/oss.py` is plain Python with Alibaba's signature V4 (V1 is closed to new
+buckets since 2025-09-01); its signatures were checked against Alibaba's own Python SDK (`alibabacloud-oss-v2` 1.4.2).
+Log: `/var/log/qingban-backup.log`.
+
+Setting it up (Tengbo, once):
+
+1. OSS console (oss.console.aliyun.com) → 开通 → 创建 Bucket: a name such as `qingban-backup-<4 letters>`, 地域
+   华东1（杭州）, 存储类型 标准存储, 本地冗余, 读写权限 **私有**, 版本控制 **开通** (an overwritten copy is kept).
+2. That bucket → 数据管理 → 生命周期 → 创建规则: 前缀 `qingban/`, 文件过期 30 天后删除, and 历史版本 30 天后删除. Backups are
+   kept 30 days, so an account deleted in the app is gone from every copy within 30 days (say so in the privacy policy).
+3. RAM console → 用户 → 创建用户 `backup` (OpenAPI 调用访问 only), save its AccessKey yourself. 权限策略 → 创建权限策略 →
+   脚本编辑, with your bucket name in place of BUCKET, then give it to `backup`. It can add and read copies, not delete:
+   ```json
+   {"Version":"1","Statement":[
+    {"Effect":"Allow","Action":["oss:PutObject","oss:GetObject"],"Resource":["acs:oss:*:*:BUCKET/qingban/*"]},
+    {"Effect":"Allow","Action":["oss:ListObjects"],"Resource":["acs:oss:*:*:BUCKET"]}]}
+   ```
+4. Workbench as root: fetch the script again (the `curl … -o install.sh` part of step 2 above, without `; bash install.sh`),
+   then `bash install.sh backup`. Type the bucket name, Enter for cn-hangzhou, the `backup` AccessKey ID and Secret. It
+   sends a first copy, then shows **the backup key** (`AGE-SECRET-KEY-1…`) once and deletes it from the server. Save that
+   line in a password manager; never paste it into a chat. Without it nobody can open the backups.
+5. Check it works: `bash install.sh restore`, paste the key. The newest copy is put into a separate database
+   `qingban_check` and the number of accounts is printed; the app's data is not touched.
+
+If the server is ever lost: new ECS, `bash install.sh`, `bash install.sh backup` with the same bucket and AccessKey
+(on a new server this makes a new key for future copies; keep the old key for the old ones), then
+`bash install.sh restore live`, paste the OLD key and type 恢复. Lost the key: delete `/etc/qingban/backup.env`, run `bash install.sh backup`
+again for a new key; older copies stay unreadable and drop out after 30 days.
+
+Cost: OSS standard storage about 0.09 元/GB/月, internal traffic free, a few requests a day; today's copies are well
+under 1 MB each, so well under 1 元 a month (prices from Alibaba Cloud community pages, 2026; the console shows the real
+price).
+
 ## Before the store
 
 - The address is plain `http://<ip>` for now. iOS needs HTTPS for a store build: a domain filed with 网站备案 (with the
@@ -46,3 +86,12 @@ like the global one.
 Tested in an Ubuntu 24.04 container (2026-12-06): install, phone code sent through a fake Alibaba endpoint (signed
 request with PhoneNumber, SignName, TemplateCode, TemplateParam), wrong code refused, right code signs in, backup
 written and read back only by its owner, Delete account removes the user and the backup.
+
+Backups tested the same way (2026-12-07): `bash install.sh backup` against a local stand-in for OSS that checks each
+request's V4 signature; first copy sent, the key shown once and deleted (also after a first try that could not reach
+OSS), `restore` into `qingban_check` (1 account back), a wrong key refused, `restore live` stops unless 恢复 is typed,
+and after deleting the account `restore live` brought it back.
+
+One-tap tested the same way (2026-12-07): with a fake Alibaba endpoint, a good token signs in 8613900008762 with no
+text sent (session, user and refresh all work), a bad token and a missing token are refused, an ordinary code is still
+texted, and a second one-tap within a minute gets Supabase's 429.

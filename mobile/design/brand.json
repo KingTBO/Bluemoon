@@ -7,6 +7,6 @@
   "launchBackground": "#0E1430",
   "_editions": "Other store listings built from the same code. Only CI applies them (dart run tool/apply_brand.dart --edition cn, .github/workflows/ios-cn.yml); the files in the repo always hold the global app above.",
   "editions": {
-    "cn": { "appId": "app.bluemoon.fasting.cn", "name": { "en": "轻伴", "zh": "轻伴" }, "zhOnly": true }
+    "cn": { "appId": "app.bluemoon.fasting.cn", "name": { "en": "轻伴", "zh": "轻伴" }, "zhOnly": true, "oneTap": true }
   }
 }

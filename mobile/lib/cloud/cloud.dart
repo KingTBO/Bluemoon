@@ -309,6 +309,17 @@ class Cloud extends ChangeNotifier {
     return a;
   }
 
+  /// 本机号码一键登录 (lib/cn/one_tap.dart): the carrier's one-time [token] goes to the China server, which asks Alibaba
+  /// for the number (GetMobile) and signs it in through the same phone accounts as a texted code.
+  Future<Auth> oneTapSignIn(String token) async {
+    final r = await call('/functions/v1/one-tap', method: 'POST', body: {'token': token});
+    final a = Auth.fromSession((r as Map).cast());
+    _setAuth(a);
+    _say('Signed in.', '已登录。');
+    await sync(silent: true);
+    return a;
+  }
+
   /// What to say when asking for or checking a code went wrong.
   static Say phoneSay(CloudError e) {
     if (e.message == 'offline') return ('No connection. Try again in a moment.', '没有网络，请稍后再试。');

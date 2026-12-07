@@ -5,6 +5,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:fasting_app/cloud/cloud.dart';
+import 'package:fasting_app/cn/one_tap.dart';
 import 'package:fasting_app/core/edition.dart';
 import 'package:fasting_app/screens/setup.dart' show SetupScreen;
 import 'package:fasting_app/native/firebase_cfg.dart';
@@ -26,6 +27,7 @@ void main() {
     CloudCfg.cnForTests = null;
     Cloud.client = http.Client.new;
     debugDefaultTargetPlatformOverride = null;
+    oneTap = const OneTapNone();
   });
 
   test('a plain build is the global edition, with its own server', () {
@@ -159,8 +161,7 @@ void main() {
 
       debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
       await open(t);
-      expect(k('apple'), findsOneWidget, reason: 'Apple stays on iPhone');
-      expect(t.getRect(k('apple')).top, lessThan(t.getRect(k('phone')).top));
+      expect(k('apple'), findsNothing, reason: 'no Apple on iPhone either: the phone number only (Tengbo, 7 Dec 2026)');
       expect(t.getRect(k('phone')).height, 52);
       debugDefaultTargetPlatformOverride = null;
     });
@@ -257,25 +258,14 @@ void main() {
       await step(t, 5000);
     });
 
-    testWidgets('Apple in the sheet waits for the tick too', (t) async {
+    testWidgets('the sheet on iPhone has the number only, no Apple', (t) async {
       debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
-      final (s, _) = await open(t, me: false);
-      var asked = 0;
-      final real = Cloud.appleSheet;
-      Cloud.appleSheet = (n) async {
-        asked++;
-        throw const CloudError('closed');
-      };
+      await open(t, me: false);
       await t.tap(k('obPhone'));
       await step(t, 600);
-      expect(k('phApple'), findsOneWidget);
-      expect(t.getRect(k('phApple')).top, greaterThan(t.getRect(k('phSend')).top), reason: 'the number first, Apple below');
-      await t.tap(k('phApple'));
-      await step(t, 300);
-      expect(asked, 0);
-      expect(k('phErr'), findsOneWidget);
-      expect(s.cloud.signedIn, isFalse);
-      Cloud.appleSheet = real;
+      expect(k('phNumberStep'), findsOneWidget);
+      expect(k('phApple'), findsNothing);
+      expect(find.text('Continue with Apple'), findsNothing);
       debugDefaultTargetPlatformOverride = null;
       await step(t, 3000);
     });
@@ -425,4 +415,100 @@ void main() {
       expect(find.text('Get started'), findsOneWidget);
     });
   });
+
+  // Tengbo, 2026-12-07: "本机号码直接读取 不需要用户自己再去填写了", picked "A · 弹窗里一键登录"
+  // (/mnt/project-files/fasting-app/china/one-tap/one-tap-options.png). The carrier's sheet itself is Alibaba's SDK, only in
+  // the China build (lib/cn/one_tap_ali.dart); here a stand-in plays it.
+  group("本机号码一键登录 (A · in the sheet, the text code when it can't)", () {
+    late FakeSupabase fake;
+    late _FakeOneTap ft;
+    setUp(() {
+      editionOverride = Edition.china;
+      CloudCfg.cnForTests = ('https://cn.example.com', 'sb_publishable_cn');
+      fake = FakeSupabase();
+      Cloud.client = fake.client;
+      oneTap = ft = _FakeOneTap();
+    });
+
+    test("every build but 轻伴's own has no one-tap: the text code as before", () async {
+      expect(await const OneTapNone().run(_look), isA<OneTapResult>().having((r) => r.end, 'end', OneTapEnd.unavailable));
+      expect(File('lib/cn/one_tap_impl.dart').readAsStringSync(), contains('OneTapNone()'), reason: 'the repo keeps the no-SDK file');
+      expect(File('pubspec.yaml').readAsStringSync(), isNot(contains('ali_auth')), reason: 'Bluemoon never carries the SDK');
+      final cn = (jsonDecode(File('design/brand.json').readAsStringSync())['editions'] as Map)['cn'] as Map;
+      expect(cn['oneTap'], isTrue, reason: 'the China build adds it (tool/apply_brand.dart)');
+    });
+
+    testWidgets('one tap on 本机号码一键登录 signs in without a text, and the setup goes on', (t) async {
+      ft.next = const OneTapResult(OneTapEnd.token, 'carrier-token');
+      final s = await setup.fresh(t);
+      await t.tap(k('obPhone'));
+      await step(t, 900);
+      expect(ft.runs, 1);
+      expect(ft.look!.button, '本机号码一键登录');
+      expect(ft.look!.other, '其他手机号登录');
+      expect(ft.look!.termsUrl, endsWith('terms/?lang=zh'));
+      expect(ft.look!.privacyUrl, endsWith('privacy/?lang=zh'));
+      expect(jsonDecode(fake.to('/functions/v1/one-tap').single.body), {'token': 'carrier-token'});
+      expect(fake.to('/auth/v1/otp'), isEmpty, reason: 'no text was sent');
+      expect(s.cloud.signedIn, isTrue);
+      expect(s.cloud.auth!.phone, '8613900008762');
+      expect(ft.closed, isTrue, reason: 'the carrier sheet is closed after signing in');
+      expect(k('phNumberStep'), findsNothing, reason: 'our own sheet never opened');
+      expect(setup.setup(t).flow[setup.setup(t).step], 'why');
+      await step(t, 6000);
+    });
+
+    testWidgets("其他手机号登录, or a phone where the number can't be read, opens the number + code sheet", (t) async {
+      for (final end in [OneTapEnd.other, OneTapEnd.unavailable]) {
+        ft.next = OneTapResult(end);
+        await setup.fresh(t);
+        await t.tap(k('obPhone'));
+        await step(t, 900);
+        expect(k('phNumberStep'), findsOneWidget, reason: '$end');
+        expect(fake.to('/functions/v1/one-tap'), isEmpty);
+        await t.pumpWidget(const SizedBox());
+        await step(t, 300);
+      }
+    });
+
+    testWidgets('closing the carrier sheet stays on the welcome', (t) async {
+      ft.next = const OneTapResult(OneTapEnd.cancel);
+      await setup.fresh(t);
+      await t.tap(k('obPhone'));
+      await step(t, 900);
+      expect(k('phNumberStep'), findsNothing);
+      expect(k('obPhone'), findsOneWidget);
+    });
+
+    testWidgets("when the server can't sign the number in (a second try within a minute), the code sheet takes over", (t) async {
+      ft.next = const OneTapResult(OneTapEnd.token, 'carrier-token');
+      fake.oneTapStatus = 429;
+      final s = await setup.fresh(t);
+      await t.tap(k('obPhone'));
+      await step(t, 900);
+      expect(s.cloud.signedIn, isFalse);
+      expect(ft.closed, isTrue);
+      expect(k('phNumberStep'), findsOneWidget);
+    });
+  });
+}
+
+const _look = OneTapLook(
+  title: '', button: '', other: '', agreeBefore: '', terms: '', termsUrl: '', privacy: '', privacyUrl: '', mustAgree: '', width: 390);
+
+class _FakeOneTap implements OneTap {
+  OneTapResult next = const OneTapResult(OneTapEnd.unavailable);
+  OneTapLook? look;
+  int runs = 0;
+  bool closed = false;
+  @override
+  Future<OneTapResult> run(OneTapLook l) async {
+    runs++;
+    look = l;
+    closed = false;
+    return next;
+  }
+
+  @override
+  Future<void> close() async => closed = true;
 }

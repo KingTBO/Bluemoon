@@ -16,11 +16,12 @@ import 'me_sheets.dart';
 
 // The account on Me, built like the web app's accountHtml, emailSheet, nameSheet, the Sign out sheet and delAcctSheet
 // (js/app.js). Signing in is optional and only backs up and syncs; every feature works without it.
-// The iPhone also offers Sign in with Apple, first, as Apple asks of an app that offers Google.
+// The iPhone also offers Sign in with Apple, first, as Apple asks of an app that offers Google. The China edition 轻伴 signs
+// in with a phone number only (Tengbo, 7 Dec 2026: "对于中国大陆的app 我们把apple ID的登入给取消掉吧 就以手机号登入为主").
 
 const userxD = 'M16 20v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M10 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7ZM17 8l4 4M21 8l-4 4';
 
-bool get appleHere => defaultTargetPlatform == TargetPlatform.iOS;
+bool get appleHere => defaultTargetPlatform == TargetPlatform.iOS && !isChina;
 
 /// The name on Me: the one the person chose, else the account's first name (Google, or Apple the first time), else none.
 String dispName(Store s) => ((s.name ?? '').isNotEmpty ? s.name! : (s.cloud.auth?.name ?? '')).trim();

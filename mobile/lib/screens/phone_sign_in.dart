@@ -5,26 +5,61 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 
 import '../cloud/cloud.dart';
+import '../cn/one_tap.dart';
 import '../core/edition.dart';
+import '../core/friends.dart' show frBase;
 import '../native/haptics.dart';
 import '../state/store.dart';
 import '../ui/icons.dart';
 import '../ui/l10n.dart';
 import '../ui/sheet.dart';
 import '../ui/theme.dart';
-import 'account.dart';
 import 'me.dart' show openPage;
 
 // Sign in with a phone number, the China edition's way in (lib/core/edition.dart). Tengbo picked "A · Number in the
 // sheet" from pictures on 5 Dec 2026 (/mnt/project-files/fasting-app/china/phone-sign-in-options.png): the Sign in sheet
-// has the number on top and Apple below (iPhone only); the 6-digit code then takes the number's place in the same sheet
-// and signs in on its own at the sixth digit.
+// has the number; the 6-digit code then takes the number's place in the same sheet and signs in on its own at the sixth
+// digit. The phone number is the only way in (Tengbo, 7 Dec 2026, took Sign in with Apple out of 轻伴).
 //
-// Chinese stores want an agreement tick before any sign-in, never ticked for the person, so both ways in wait for it.
+// Chinese stores want an agreement tick before any sign-in, never ticked for the person, so the code waits for it.
 // Numbers are +86 only: Alibaba's texts reach mainland numbers only.
 
 /// [lede] is the line under "Sign in": what an account is for, from where the sheet opened.
-void phoneSignInSheet(BuildContext context, Store s, {required Say lede}) => showSheet(context, (c) => PhoneSignIn(s: s, lede: lede));
+///
+/// 本机号码一键登录 first (Tengbo picked "A · 弹窗里一键登录", 7 Dec 2026; lib/cn/one_tap.dart): where the phone's own
+/// number can be read, the carrier's sheet shows it with 本机号码一键登录; 其他手机号登录, a phone without one-tap, or a
+/// one-tap that fails at the server all come to this sheet with the number and a text code.
+Future<void> phoneSignInSheet(BuildContext context, Store s, {required Say lede}) async {
+  if (isChina && CloudCfg.ready) {
+    final zh = Lang.of(context);
+    final r = await oneTap.run(OneTapLook(
+      title: zh ? '登录' : 'Sign in',
+      button: zh ? '本机号码一键登录' : 'Sign in with this number',
+      other: zh ? '其他手机号登录' : 'Use another number',
+      agreeBefore: zh ? '我已阅读并同意' : 'I have read and agree to ',
+      terms: zh ? '《用户协议》' : 'Terms',
+      termsUrl: '${frBase}terms/?lang=${zh ? 'zh' : 'en'}',
+      privacy: zh ? '《隐私政策》' : 'Privacy Policy',
+      privacyUrl: '${frBase}privacy/?lang=${zh ? 'zh' : 'en'}',
+      mustAgree: zh ? '请先勾选同意协议' : 'Tick the box to agree first',
+      width: MediaQuery.sizeOf(context).width,
+    ));
+    if (r.end == OneTapEnd.cancel) return;
+    if (r.end == OneTapEnd.token) {
+      try {
+        await s.cloud.oneTapSignIn(r.token);
+        Haptics.play('success');
+        await oneTap.close();
+        return;
+      } on CloudError {
+        // the number could not be signed in this way (a second try within a minute, Alibaba refused): the code sheet
+      }
+    }
+    await oneTap.close();
+  }
+  if (!context.mounted) return;
+  await showSheet(context, (c) => PhoneSignIn(s: s, lede: lede));
+}
 
 class PhoneSignIn extends StatefulWidget {
   final Store s;
@@ -132,12 +167,6 @@ class _PhoneSignInState extends State<PhoneSignIn> {
     }
   }
 
-  void _apple() {
-    if (_mustAgree()) return;
-    Navigator.of(context).pop();
-    appleSignIn(context, widget.s);
-  }
-
   @override
   Widget build(BuildContext context) => AnimatedSwitcher(
     duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 220),
@@ -207,20 +236,6 @@ class _PhoneSignInState extends State<PhoneSignIn> {
           if (agreed) err = '';
           Haptics.play('light');
         })),
-        if (appleHere) ...[
-          _Or(label: _l('or', '或')),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-            child: SignInButton(
-              key: const ValueKey('phApple'),
-              label: _l('Continue with Apple', '通过 Apple 继续'),
-              bg: pal.dark ? const Color(0xFFFFFFFF) : const Color(0xFF000000),
-              fg: pal.dark ? const Color(0xFF000000) : const Color(0xFFFFFFFF),
-              icon: AppleLogo(color: pal.dark ? const Color(0xFF000000) : const Color(0xFFFFFFFF)),
-              onTap: _apple,
-            ),
-          ),
-        ],
         const SizedBox(height: 6),
       ],
     );
@@ -349,21 +364,6 @@ class _Agree extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-}
-
-/// A thin line with "or" in the middle, between the phone and Apple.
-class _Or extends StatelessWidget {
-  final String label;
-  const _Or({required this.label});
-  @override
-  Widget build(BuildContext context) {
-    final pal = Palette.of(context);
-    final line = Expanded(child: Container(height: .5, color: pal.separator));
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 14),
-      child: Row(children: [line, Padding(padding: const EdgeInsets.symmetric(horizontal: 10), child: Text(label, style: TextStyle(fontSize: 13, color: pal.label3))), line]),
     );
   }
 }
