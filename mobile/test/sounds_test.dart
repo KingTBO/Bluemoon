@@ -1,0 +1,128 @@
+// The app's sounds, the set "Light" (lib/native/sounds.dart, docs/sounds.md; Tengbo picked it, 2026-12-07).
+// A sound lands with its moment (Start, the hold, the end, a cheer, the wheels), never past the goal or for the flame,
+// is silent from 22:00 to 07:00, and Me's Sounds switch turns them off and is kept with the settings.
+// The phone-made notifications carry the same set: Goal reached, Time to start and the check-in each their own sound,
+// none in quiet hours.
+import 'dart:convert';
+
+import 'package:fasting_app/core/core.dart';
+import 'package:fasting_app/main.dart';
+import 'package:fasting_app/native/notify.dart';
+import 'package:fasting_app/native/sounds.dart';
+import 'package:fasting_app/state/store.dart';
+import 'package:flutter/cupertino.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'me_test.dart' show openMe, tapK;
+
+Future<void> settle(WidgetTester t, [int ms = 1200]) async {
+  for (var i = 0; i < ms ~/ 100; i++) {
+    await t.pump(const Duration(milliseconds: 100));
+  }
+}
+
+Future<Store> openToday(WidgetTester t) async {
+  SharedPreferences.setMockInitialValues({'lightly:v1': jsonEncode({'v': 1, 'onboarded': true})});
+  deviceZoneName = 'Europe/Oslo';
+  final s = Store();
+  await s.load();
+  await t.binding.setSurfaceSize(const Size(412, 915));
+  await t.pumpWidget(App(store: s));
+  await settle(t, 300);
+  return s;
+}
+
+void main() {
+  setUp(() {
+    Sounds.played.clear();
+    Sounds.enabled = true;
+    Sounds.clock = () => DateTime(2026, 12, 7, 12);
+  });
+  tearDown(() => Sounds.clock = DateTime.now);
+
+  test('quiet hours are 22:00 to 07:00', () {
+    expect(Sounds.quietAt(DateTime(2026, 12, 7, 21, 59)), isFalse);
+    expect(Sounds.quietAt(DateTime(2026, 12, 7, 22)), isTrue);
+    expect(Sounds.quietAt(DateTime(2026, 12, 7, 3)), isTrue);
+    expect(Sounds.quietAt(DateTime(2026, 12, 7, 6, 59)), isTrue);
+    expect(Sounds.quietAt(DateTime(2026, 12, 7, 7)), isFalse);
+  });
+
+  test('nothing plays in quiet hours or with the switch off; the wheel tick is held to one per 45 ms', () async {
+    await Sounds.play('start');
+    expect(Sounds.played, ['start']);
+    Sounds.clock = () => DateTime(2026, 12, 7, 23);
+    await Sounds.play('start');
+    expect(Sounds.played, ['start'], reason: 'quiet hours');
+    Sounds.clock = () => DateTime(2026, 12, 7, 12);
+    Sounds.enabled = false;
+    await Sounds.play('goal');
+    expect(Sounds.played, ['start'], reason: 'switched off in Me');
+    Sounds.enabled = true;
+    Sounds.played.clear();
+    await Sounds.play('tick');
+    await Sounds.play('tick');
+    expect(Sounds.played, ['tick'], reason: 'a fast spin of a wheel does not machine-gun');
+  });
+
+  test('every sound has its file, and the notification sounds are the same set', () {
+    expect(Sounds.names.toSet(), {'start', 'goal', 'hold', 'end', 'end_early', 'cheer_send', 'cheer_get', 'tick'});
+    expect(Sounds.notify.values.every((f) => f.startsWith('bm_') && f.endsWith('.wav')), isTrue);
+  });
+
+  test('a notification carries its own sound, none in quiet hours', () {
+    final w = (title: 'T', body: 'B');
+    expect(Planned(Notify.idGoal, 0, w).sound, 'bm_goal.wav');
+    expect(Planned(Notify.idGoal, 0, w, quiet: true).sound, isNull);
+    expect(Planned(Notify.idStart, 0, w).sound, 'bm_start.wav');
+    expect(Planned(Notify.idStart + 6, 0, w).sound, 'bm_start.wav');
+    expect(Planned(Notify.idCheck, 0, w).sound, 'bm_checkin.wav');
+    expect(Planned(Notify.idBreak, 0, w).sound, 'bm_checkin.wav');
+  });
+
+  testWidgets('Start, the hold and the end each have their sound', (t) async {
+    final s = await openToday(t);
+    await t.tap(find.text('Start fast'));
+    await settle(t, 300);
+    expect(Sounds.played, ['start']);
+    s.cur!.start -= 17 * H;
+    s.save();
+    await settle(t, 1100);
+    Sounds.played.clear();
+    // let go early: the hold's swell fades out and nothing ends
+    var g = await t.startGesture(t.getCenter(find.text('Hold to end fast')));
+    await settle(t, 300);
+    await g.up();
+    await settle(t, 300);
+    expect(Sounds.played, ['hold', 'stop:hold']);
+    expect(s.cur, isNotNull);
+    Sounds.played.clear();
+    g = await t.startGesture(t.getCenter(find.text('Hold to end fast')));
+    await settle(t, 1600);
+    await g.up();
+    await settle(t, 1500);
+    expect(s.cur, isNull);
+    expect(Sounds.played.first, 'hold');
+    expect(Sounds.played, contains('end'), reason: 'a finished fast ends on the resolved chord');
+    expect(Sounds.played, isNot(contains('end_early')));
+    expect(Sounds.played, isNot(contains('goal')), reason: 'no goal sound for a goal passed while away');
+    await settle(t, 4000);
+  });
+
+  testWidgets('Me has a Sounds switch, kept with the settings', (t) async {
+    final s = await openMe(t);
+    expect(find.text('Sounds'), findsOneWidget);
+    expect(s.sounds, isTrue);
+    await tapK(t, 'sw-sounds', 400);
+    expect(s.sounds, isFalse);
+    expect(Sounds.enabled, isFalse);
+    final s2 = Store();
+    await s2.load();
+    expect(s2.sounds, isFalse, reason: 'kept after a restart');
+    expect(Sounds.enabled, isFalse);
+    await tapK(t, 'sw-sounds', 400);
+    expect(s.sounds, isTrue);
+    expect(Sounds.played, contains('start'), reason: 'turning it on plays a sample');
+  });
+}

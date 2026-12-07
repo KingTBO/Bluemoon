@@ -9,6 +9,7 @@ import '../core/core.dart';
 import '../core/edition.dart';
 import '../core/friends.dart' show frBase;
 import '../native/haptics.dart';
+import '../native/sounds.dart';
 import '../native/health.dart';
 import '../native/notify.dart';
 import '../native/push.dart';
@@ -58,6 +59,7 @@ class MeIcon {
   static const fork = 'M7 3v6a2 2 0 0 0 4 0V3M9 9v12M16 21V3c-2 1-3 4-3 8h3';
   static const person = 'c 12 9 3.6|M5 20a7 7 0 0 1 14 0';
   static const island = 'M6 8.5h12a3.5 3.5 0 0 1 0 7H6a3.5 3.5 0 0 1 0-7ZM8 12h.01';
+  static const speaker = 'M4 9.5h3.5L12 6v12l-4.5-3.5H4ZM15.5 9.5a3.5 3.5 0 0 1 0 5M18 7a7 7 0 0 1 0 10';
   static const bell = 'M6.5 16.5V11a5.5 5.5 0 0 1 11 0v5.5l1.5 1.8H5ZM10 20.3a2.2 2.2 0 0 0 4 0';
 }
 
@@ -157,6 +159,11 @@ class _MeScreenState extends State<MeScreen> {
                 _sw(pal, 'haptics', MeIcon.vib, 'navy', l('Vibration', '振动'), s.haptics, (v) {
                   s.setHaptics(v);
                   Haptics.play('light');
+                }),
+                // the app's own sounds (0.165.0, docs/sounds.md); turned on, it plays its first note so you hear what it is
+                _sw(pal, 'sounds', MeIcon.speaker, 'navy', l('Sounds', '声音'), s.sounds, (v) {
+                  s.setSounds(v);
+                  if (v) Sounds.play('start');
                 }),
                 // the running fast on the Lock Screen and the Dynamic Island (iPhone) or in the status bar (Android)
                 // named after what people see on their own phone (Tengbo, 2026-12-01): "Dynamic Island" on iPhones that

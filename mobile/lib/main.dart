@@ -8,6 +8,7 @@ import 'native/health.dart';
 import 'native/live.dart';
 import 'native/notify.dart';
 import 'native/push.dart';
+import 'native/sounds.dart';
 import 'screens/home.dart';
 import 'state/store.dart';
 import 'ui/l10n.dart';
@@ -47,6 +48,8 @@ Future<void> main() async {
   HealthLink.i.attach(store);
   // Cheer notifications from friends (docs/push.md): nothing is asked here; Friends asks the first time a group shows
   Push.i.attach(store);
+  // the app's sounds (docs/sounds.md), and their notification versions where the system looks for them, before any is planned
+  await Sounds.init();
   Notify.i.attach(store);
 }
 

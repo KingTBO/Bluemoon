@@ -86,7 +86,7 @@ void main() {
       await t.pump();
       expect(r(t, order[i]).top, greaterThan(r(t, order[i - 1]).top), reason: '${order[i]} after ${order[i - 1]}');
     }
-    for (final w in ['Not signed in', 'Continue with Google', 'Continue with email', 'Ramadan mode', 'Location', 'Usual start time', 'Cheat days', 'Language', 'Appearance', 'Vibration', 'Live update', '3D moon and sun', 'Time off', 'Health answers', 'Erase everything', 'Privacy Policy', 'Terms of Use']) {
+    for (final w in ['Not signed in', 'Continue with Google', 'Continue with email', 'Ramadan mode', 'Location', 'Usual start time', 'Cheat days', 'Language', 'Appearance', 'Vibration', 'Sounds', 'Live update', '3D moon and sun', 'Time off', 'Health answers', 'Erase everything', 'Privacy Policy', 'Terms of Use']) {
       expect(find.text(w), findsOneWidget, reason: w);
     }
     expect(find.text('2 left'), findsOneWidget);
@@ -435,7 +435,7 @@ void main() {
         near(r(t, 'meAvatar').left, 32, 'avatar left');
         // rows: icon tiles in one column (32 from the screen edge), centred in a 48 pt row; chevrons and values end on one line
         final rows = ['place', 'cheat', 'lang', 'theme', 'timeoff', 'care', 'bodyinfo', 'erase', 'privacy', 'terms'];
-        final sws = ['ramon', 'haptics', 'live', 'd3'];
+        final sws = ['ramon', 'haptics', 'sounds', 'live', 'd3'];
         for (final id in [...rows, ...sws, 'usual']) {
           await t.ensureVisible(k('mi-$id'));
           await t.pump();

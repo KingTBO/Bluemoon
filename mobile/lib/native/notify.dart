@@ -10,6 +10,7 @@ import 'package:timezone/timezone.dart' as tz;
 import '../core/core.dart';
 import '../state/store.dart';
 import 'push.dart';
+import 'sounds.dart';
 
 /// The notifications the phone makes by itself (0.154.0, plan: https://claude.ai/artifact/Xui4Zap624745izRNPgV2M,
 /// Tengbo's answers 2026-12-04): Goal reached, the long-fast check-in and Time to start; since 0.163.0 also Breaks: a
@@ -264,7 +265,7 @@ class Notify extends ChangeNotifier {
       debugPrint('notify: $e');
     }
     final w = want(s, this, clock(), zh);
-    final key = jsonEncode([for (final x in w) [x.id, x.at, x.title, x.body, x.quiet]]);
+    final key = jsonEncode([for (final x in w) [x.id, x.at, x.title, x.body, x.quiet, x.sound]]);
     if (key == _plan) return;
     _plan = key;
     try {
@@ -402,6 +403,16 @@ class Planned {
   Planned(this.id, this.at, ({String title, String body}) w, {this.quiet = false})
       : title = w.title,
         body = w.body;
+
+  /// Its sound from the set "Light" (0.165.0, lib/native/sounds.dart): Goal reached has the goal's motif, Time to start
+  /// an invitation, the check-in and the notes about a break the calm check-in. None in quiet hours.
+  String? get sound => quiet
+      ? null
+      : id == Notify.idGoal
+      ? Sounds.notify['goal']
+      : id >= Notify.idStart && id <= Notify.idStart + 6
+      ? Sounds.notify['time_to_start']
+      : Sounds.notify['checkin'];
 }
 
 /// What Notify needs from the phone; LocalPort is the real one, tests use a fake.
@@ -428,6 +439,10 @@ class LocalPort implements NotifyPort {
       ),
       onDidReceiveNotificationResponse: (_) => onTap(),
     );
+    // the channel before 0.165.0 rang with the phone's default sound; its notifications are planned again on the new ones
+    try {
+      await _a?.deleteNotificationChannel(channelId: 'fast');
+    } catch (_) {}
     final first = await _n.getNotificationAppLaunchDetails();
     if (first?.didNotificationLaunchApp == true) onTap();
   }
@@ -458,17 +473,28 @@ class LocalPort implements NotifyPort {
 
   @override
   Future<void> schedule(Planned n, {required bool zh, required bool exact}) async {
+    // Android fixes a channel's sound when the channel is made, so each sound has its own channel (0.165.0; the old
+    // "fast" channel rang with the phone's default sound)
+    final snd = n.sound;
+    final (chId, chName) = switch (snd) {
+      null => ('fast_quiet', zh ? '你的断食（夜间静音）' : 'Your fast (quiet at night)'),
+      'bm_goal.wav' => ('fast_goal', zh ? '目标达成' : 'Goal reached'),
+      'bm_start.wav' => ('fast_start', zh ? '该开始了' : 'Time to start'),
+      _ => ('fast_notes', zh ? '问候和提醒' : 'Check-ins and notes'),
+    };
     final details = NotificationDetails(
-      android: n.quiet
-          ? AndroidNotificationDetails('fast_quiet', zh ? '你的断食（夜间静音）' : 'Your fast (quiet at night)',
+      android: snd == null
+          ? AndroidNotificationDetails(chId, chName,
               importance: Importance.low, priority: Priority.low, playSound: false, enableVibration: false, icon: 'ic_live_moon')
-          : AndroidNotificationDetails('fast', zh ? '你的断食' : 'Your fast', importance: Importance.defaultImportance, icon: 'ic_live_moon'),
+          : AndroidNotificationDetails(chId, chName,
+              importance: Importance.defaultImportance, sound: RawResourceAndroidNotificationSound(snd.replaceAll('.wav', '')), icon: 'ic_live_moon'),
       // while the app is open nothing pops up (presentBanner false); it still goes to Notification Centre
       iOS: DarwinNotificationDetails(
         presentAlert: false,
         presentBanner: false,
         presentList: true,
         presentSound: false,
+        sound: snd, // Library/Sounds/<file>, put there by Sounds.init
         interruptionLevel: n.quiet ? InterruptionLevel.passive : InterruptionLevel.active,
         threadIdentifier: 'fast',
       ),
