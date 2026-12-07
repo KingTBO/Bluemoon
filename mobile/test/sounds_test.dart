@@ -84,7 +84,8 @@ void main() {
 
   test('Tengbo\'s picks (0.171.0) are lossless 24-bit, 48 kHz stereo WAV', () {
     for (final f in ['assets/sounds/start.wav', 'assets/sounds/goal.wav', 'assets/sounds/checkin.wav', 'assets/sounds/time_to_start.wav',
-        'android/app/src/main/res/raw/bm_goal2.wav', 'android/app/src/main/res/raw/bm_checkin2.wav', 'android/app/src/main/res/raw/bm_start2.wav']) {
+        'assets/sounds/cheer_get.wav', 'android/app/src/main/res/raw/bm_goal2.wav', 'android/app/src/main/res/raw/bm_checkin2.wav',
+        'android/app/src/main/res/raw/bm_start2.wav', 'android/app/src/main/res/raw/bm_cheer2.wav']) {
       final b = File(f).readAsBytesSync();
       final h = ByteData.sublistView(b, 0, 44);
       expect(String.fromCharCodes(b.sublist(8, 12)), 'WAVE', reason: f);
@@ -93,6 +94,17 @@ void main() {
       expect(h.getUint32(24, Endian.little), 48000, reason: f);
       expect(h.getUint16(34, Endian.little), 24, reason: f);
     }
+  });
+
+  test('the cheer push names the cheer sound and the channel the app makes for it', () {
+    // a changed cheer sound needs a new file name and channel id on both sides (docs/sounds.md)
+    final push = File('../supabase/functions/cheer-push/index.ts').readAsStringSync();
+    final main = File('android/app/src/main/kotlin/app/fasting/fasting_app/MainActivity.kt').readAsStringSync();
+    expect(Sounds.notify['cheer_get'], 'bm_cheer2.wav');
+    expect(push, contains("sound: '${Sounds.notify['cheer_get']}'"));
+    expect(push, contains("channel_id: 'cheers2'"));
+    expect(main, contains('listOf("cheers2")'));
+    expect(main, contains('R.raw.bm_cheer2'));
   });
 
   test('a notification carries its own sound, none in quiet hours', () {

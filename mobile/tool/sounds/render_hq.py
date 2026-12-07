@@ -1,5 +1,6 @@
-# Renders Tengbo's three picks (2026-12-07 17:54 Oslo) at a given sample rate as 24-bit lossless WAV:
-# start = synth11 A (felt marimba + singing bowl), goal = synth12 B (piano + celesta), reminder = synth13 B (ceramic bowl + water drop; Tengbo changed A to B at 17:59 Oslo).
+# Renders Tengbo's four picks (2026-12-07 evening, Oslo) at a given sample rate as 24-bit lossless WAV:
+# start = synth11 A (felt marimba + singing bowl), goal = synth12 B (piano + celesta), reminder = synth13 B (ceramic bowl + water drop; Tengbo changed A to B at 17:59 Oslo),
+# cheer = synth14 B (felt bell rising a major third, a soft hum and a glass shimmer).
 # Usage: python3 render_hq.py <rate> <outdir>. Mastering: 60 Hz high-pass, tail cut at -66 dB with a 25 ms fade,
 # peak kept as the sketch set it, TPDF dither at 24-bit.
 import numpy as np, sys, os, wave
@@ -9,7 +10,7 @@ eng = open('synth2.py').read().split('T3 = 0.115')[0]
 eng = eng.replace('SR = 48000', f'SR = {RATE}')
 eng = eng.replace('def finish(name, x, peak_db=-1.0):', 'def finish(name, x, peak_db=-1.0):\n    RES[name] = (np.array(x, dtype=float), peak_db); return 0\ndef _old_finish(name, x, peak_db=-1.0):')
 RES = {}
-for script, keep in (('synth11.py', 'sa-start'), ('synth12.py', 'eb-goal'), ('synth13.py', 'ga-checkin')):
+for script, keep in (('synth11.py', 'sa-start'), ('synth12.py', 'eb-goal'), ('synth13.py', 'ga-checkin'), ('synth14.py', 'cb-cheer_get')):
     src = open(script).read().replace("exec(open('synth2.py').read().split('T3 = 0.115')[0])", 'exec(ENG)')
     g = {'ENG': eng, 'RES': RES, '__name__': 'x'}
     exec(compile(src, script, 'exec'), g)
@@ -20,7 +21,7 @@ def hp(x, lo, sr):
     return np.fft.irfft(X / np.sqrt(1 + (lo / f) ** 4), N)[:len(x)]
 
 rng = np.random.default_rng(1)
-for key, out in (('sa-start', 'start'), ('eb-goal', 'goal'), ('gb-checkin', 'reminder')):
+for key, out in (('sa-start', 'start'), ('eb-goal', 'goal'), ('gb-checkin', 'reminder'), ('cb-cheer_get', 'cheer')):
     x, peak_db = RES[key]
     a = np.abs(x).max(axis=0); first = np.nonzero(a > a.max() * 1e-4)[0][0]; x = x[:, first:]
     x = np.stack([hp(c, 60, RATE) for c in x])

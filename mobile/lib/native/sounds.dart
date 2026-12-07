@@ -21,7 +21,7 @@ class Sounds {
   /// flutter_local_notifications and the cheer push ask for); on Android they are `res/raw/<file without .wav>`.
   // The goal, check-in and Time to start sounds changed in 0.171.0 (Tengbo's picks), so their files have new names: Android
   // keeps a channel's sound for good and iPhone finds a notification's sound by its file name.
-  static const notify = {'goal': 'bm_goal2.wav', 'checkin': 'bm_checkin2.wav', 'time_to_start': 'bm_start2.wav', 'cheer_get': 'bm_cheer.wav'};
+  static const notify = {'goal': 'bm_goal2.wav', 'checkin': 'bm_checkin2.wav', 'time_to_start': 'bm_start2.wav', 'cheer_get': 'bm_cheer2.wav'};
 
   /// The Sounds switch in Me. Nothing else may turn the sounds off, apart from the phone's own silent mode and quiet hours.
   static bool enabled = true;

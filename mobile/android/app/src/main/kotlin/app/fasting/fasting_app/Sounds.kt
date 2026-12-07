@@ -16,7 +16,7 @@ import java.io.File
  * The Android side of lib/native/sounds.dart: the app's short sounds (the set "Light", docs/sounds.md), played with
  * SoundPool as interface sounds (USAGE_ASSISTANCE_SONIFICATION), so they follow the phone's own sound settings.
  * They stay silent when the phone is on silent or vibrate, like a keyboard click (unlike the haptics, which keep working).
- * The notification versions live in res/raw (bm_*.wav, bm_cheer.ogg) and are set on the notification channels instead.
+ * The notification versions live in res/raw (bm_*.wav) and are set on the notification channels instead.
  */
 object Sounds {
     private var pool: SoundPool? = null

@@ -1,12 +1,13 @@
-# Sounds: the set "Light" (光), with Tengbo's picks for start, goal and reminders
+# Sounds: the set "Light" (光), with Tengbo's picks for start, goal, reminders and cheers
 
 **Since 0.171.0 (Tengbo, 2026-12-07 17:54 Oslo: "提醒的话 我想选A 开始断食 我选A 结束断食 我选B", then for the reminder "I will do B actually", exported as lossless WAV, "basically the highest quality"):** three moments have new sounds, picked from a listening page (https://claude.ai/artifact/MvAZojj8hGoLHwnWdrc2Vu) that Tengbo described in their own words:
 
 - **Start fast:** a warm felt marimba plays three notes falling (E, D, A) over a deep singing bowl that blooms underneath, with a faint breath of air (about 3 s, like sunset). `mobile/tool/sounds/synth11.py`, option A.
 - **Goal reached, and the end of a fast that reached it:** a clean piano and a soft celesta rise a fifth together (D to A), with small bell sparkles on top (about 2.5 s, like sunrise). This is also the Goal reached notification. `synth12.py`, option B.
 - **Reminders (the long fast check-in, notes about a break, Time to start):** a felt mallet on a warm ceramic bowl (A), one gentle tone, with a tiny clear water drop after it (about 1.1 s). `synth13.py`, option B (Tengbo first said A, then at 17:59: "for the notification sound I will do B").
+- **A cheer reaches you (in the app when its star lands, and the cheer notification):** a felt mallet bell rises a major third (D, then F sharp), with a faint warm hum swelling under it and a delicate glass shimmer on top (about 1.6 s). `synth14.py`, option B (Tengbo: "好友的加油我选B"). It is the one sound with a third: a cheer is the friendliest moment, and it is a friend's, not your own fast's.
 
-They stay inside the motif's notes (D, A, E, no third). The early end, the cheers and the wheel tick are still the first set's. All app sounds are lossless WAV; the three picks are 24-bit, 48 kHz stereo (phones play at 48 kHz, so a higher rate would only be resampled), made with `render_hq.py 48000 <out>`.
+Start, goal and reminder stay inside the motif's notes (D, A, E, no third). The early end, sending a cheer and the wheel tick are still the first set's. All app sounds are lossless WAV; the four picks are 24-bit, 48 kHz stereo (phones play at 48 kHz, so a higher rate would only be resampled), made with `render_hq.py 48000 <out>`.
 
 
 Bluemoon and 轻伴 share one set of sounds, "Light". Tengbo picked it on 2026-12-07 after three rounds of sketches ("我觉得非常好 … 咱们就用这个"), and asked for it to go into the app straight away, made in code, with no sound designer. Listening page: https://claude.ai/artifact/AajobSzr383csfh2rCRHRK
@@ -35,7 +36,7 @@ Bluemoon and 轻伴 share one set of sounds, "Light". Tengbo picked it on 2026-1
 | A cheer reaches you | `cheer_get.wav` (when its star lands) | Friends, `friends_cheer.dart` |
 | A wheel turns one step | `tick.wav` (round 1's tick C, which Tengbo liked) | every `KeptPicker` wheel |
 
-Notifications use the same sounds, played by the system: Goal reached `bm_goal2` (the goal sound), the check-in and the notes about a break `bm_checkin2` and Time to start `bm_start2` (both the reminder), a cheer `bm_cheer`. The `2` names are new in 0.171.0: iPhone finds a notification's sound by its file name, and Android keeps a channel's sound for good.
+Notifications use the same sounds, played by the system: Goal reached `bm_goal2` (the goal sound), the check-in and the notes about a break `bm_checkin2` and Time to start `bm_start2` (both the reminder), a cheer `bm_cheer2`. The `2` names are new in 0.171.0: iPhone finds a notification's sound by its file name, and Android keeps a channel's sound for good.
 
 ## Rules
 
@@ -50,12 +51,12 @@ Notifications use the same sounds, played by the system: Goal reached `bm_goal2`
 
 - `mobile/lib/native/sounds.dart`: `Sounds.play(name)` / `Sounds.stop(name)` over the channel `app.fasting/sounds`; checks the Me switch and quiet hours, and holds the wheel tick to one per 45 ms. Tests: `mobile/test/sounds_test.dart`.
 - iPhone: `SoundPlayer` in `mobile/ios/Runner/AppDelegate.swift` (AVAudioPlayer, preloaded). It copies the notification versions into `Library/Sounds/bm_*.wav`, where the system finds them for local notifications and for the cheer push.
-- Android: `Sounds.kt` (SoundPool). It copies the in-app sounds out of the APK once per app version (`cacheDir/sounds/<version code>`), so an update that changes a sound is heard at once. The notification versions are `res/raw/bm_goal2.wav`, `bm_checkin2.wav`, `bm_start2.wav` (24-bit WAV) and `bm_cheer.ogg` (kept through resource shrinking by `res/raw/keep.xml`).
-- Android fixes a notification channel's sound when the channel is first made, so a changed sound needs a new channel: since 0.171.0 they are `fast_goal2`, `fast_start2`, `fast_notes2`, plus `fast_quiet` (no sound, quiet hours). The older `fast`, `fast_goal`, `fast_start` and `fast_notes` channels are deleted on start, so switches set on them in the phone's settings start fresh. Cheers use `cheers_light`; phones that already had `cheers` keep it for older pushes.
-- The cheer push (`supabase/functions/cheer-push`) names `cheers_light` and `bm_cheer.wav`. An app older than 0.165.0 does not have them and plays its default sound instead.
+- Android: `Sounds.kt` (SoundPool). It copies the in-app sounds out of the APK once per app version (`cacheDir/sounds/<version code>`), so an update that changes a sound is heard at once. The notification versions are `res/raw/bm_goal2.wav`, `bm_checkin2.wav`, `bm_start2.wav` and `bm_cheer2.wav` (24-bit WAV, kept through resource shrinking by `res/raw/keep.xml`).
+- Android fixes a notification channel's sound when the channel is first made, so a changed sound needs a new channel: since 0.171.0 they are `fast_goal2`, `fast_start2`, `fast_notes2`, plus `fast_quiet` (no sound, quiet hours). The older `fast`, `fast_goal`, `fast_start` and `fast_notes` channels are deleted on start, so switches set on them in the phone's settings start fresh. Cheers use `cheers2` (since 0.171.0); phones keep the older `cheers` and `cheers_light` for pushes sent before the function names `cheers2`.
+- The cheer push (`supabase/functions/cheer-push`) names `cheers2` and `bm_cheer2.wav`. An app older than 0.171.0 does not have them and plays its default sound instead. The function must be deployed for the new cheer sound to be heard (Tengbo's go-ahead); until then it names `cheers_light` and `bm_cheer.wav`, which a phone that had 0.165.0 still has.
 
 ## Rebuilding the files
 
-The three picks of 0.171.0: from `mobile/tool/sounds/`, `python3 render_hq.py 48000 out` writes `start.wav`, `goal.wav` and `reminder.wav` (24-bit; it runs `synth11.py`, `synth12.py` and `synth13.py` on the engine `synth2.py`). Copy `start` and `goal` to `mobile/assets/sounds/`, `reminder` to `checkin.wav` and `time_to_start.wav` there, and to `res/raw/` as `bm_goal2.wav`, `bm_checkin2.wav` and `bm_start2.wav`. A changed notification sound needs a new file name and channel id again.
+The three picks of 0.171.0: from `mobile/tool/sounds/`, `python3 render_hq.py 48000 out` writes `start.wav`, `goal.wav`, `reminder.wav` and `cheer.wav` (24-bit; it runs `synth11.py` to `synth14.py` on the engine `synth2.py`). Copy `start` and `goal` to `mobile/assets/sounds/`, `reminder` to `checkin.wav` and `time_to_start.wav` there, `cheer` to `cheer_get.wav`, and to `res/raw/` as `bm_goal2.wav`, `bm_checkin2.wav`, `bm_start2.wav` and `bm_cheer2.wav`. A changed notification sound needs a new file name and channel id again.
 
 The first set: `mobile/tool/sounds/`: `synth4.py` makes the set (it reads the shared engine `synth2.py` beside it, run it from that folder) and `final.py <in> <out>` masters them (60 Hz high-pass, tail cut at -55 dB, 16-bit with dither, 48 kHz stereo). Copy the masters to `mobile/assets/sounds/` (since 0.167.0 without `hold` and `end`, which the generator still makes but the app no longer plays), and make the notification versions with `ffmpeg -i goal.wav -c:a libvorbis -q:a 6 res/raw/bm_goal.ogg` (and the same for checkin, time_to_start as `bm_start`, cheer_get as `bm_cheer`).
