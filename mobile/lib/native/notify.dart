@@ -439,10 +439,13 @@ class LocalPort implements NotifyPort {
       ),
       onDidReceiveNotificationResponse: (_) => onTap(),
     );
-    // the channel before 0.165.0 rang with the phone's default sound; its notifications are planned again on the new ones
-    try {
-      await _a?.deleteNotificationChannel(channelId: 'fast');
-    } catch (_) {}
+    // the channel before 0.165.0 rang with the phone's default sound, and those of 0.165.0 with the first set ("Light");
+    // their notifications are planned again on the channels of 0.171.0
+    for (final old in ['fast', 'fast_goal', 'fast_start', 'fast_notes']) {
+      try {
+        await _a?.deleteNotificationChannel(channelId: old);
+      } catch (_) {}
+    }
     final first = await _n.getNotificationAppLaunchDetails();
     if (first?.didNotificationLaunchApp == true) onTap();
   }
@@ -473,14 +476,14 @@ class LocalPort implements NotifyPort {
 
   @override
   Future<void> schedule(Planned n, {required bool zh, required bool exact}) async {
-    // Android fixes a channel's sound when the channel is made, so each sound has its own channel (0.165.0; the old
-    // "fast" channel rang with the phone's default sound)
+    // Android fixes a channel's sound when the channel is made, so each sound has its own channel, and a changed sound
+    // a new channel (0.171.0: Tengbo's picks for the goal and the reminders replaced the first set's)
     final snd = n.sound;
     final (chId, chName) = switch (snd) {
       null => ('fast_quiet', zh ? '你的断食（夜间静音）' : 'Your fast (quiet at night)'),
-      'bm_goal.wav' => ('fast_goal', zh ? '目标达成' : 'Goal reached'),
-      'bm_start.wav' => ('fast_start', zh ? '该开始了' : 'Time to start'),
-      _ => ('fast_notes', zh ? '问候和提醒' : 'Check-ins and notes'),
+      'bm_goal2.wav' => ('fast_goal2', zh ? '目标达成' : 'Goal reached'),
+      'bm_start2.wav' => ('fast_start2', zh ? '该开始了' : 'Time to start'),
+      _ => ('fast_notes2', zh ? '问候和提醒' : 'Check-ins and notes'),
     };
     final details = NotificationDetails(
       android: snd == null

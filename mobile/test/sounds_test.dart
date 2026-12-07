@@ -4,6 +4,8 @@
 // The phone-made notifications carry the same set: Goal reached, Time to start and the check-in each their own sound,
 // none in quiet hours.
 import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:fasting_app/core/core.dart';
 import 'package:fasting_app/main.dart';
@@ -69,16 +71,50 @@ void main() {
   test('every sound has its file, and the notification sounds are the same set', () {
     expect(Sounds.names.toSet(), {'start', 'goal', 'end_early', 'cheer_send', 'cheer_get', 'tick'});
     expect(Sounds.notify.values.every((f) => f.startsWith('bm_') && f.endsWith('.wav')), isTrue);
+    for (final n in Sounds.names) {
+      expect(File('assets/sounds/$n.wav').existsSync(), isTrue, reason: n);
+    }
+    for (final e in Sounds.notify.entries) {
+      expect(File('assets/sounds/${e.key}.wav').existsSync(), isTrue, reason: 'iPhone copies ${e.value} from it');
+      final raw = e.value.replaceAll('.wav', '');
+      expect(File('android/app/src/main/res/raw/$raw.wav').existsSync() || File('android/app/src/main/res/raw/$raw.ogg').existsSync(), isTrue,
+          reason: 'Android plays res/raw/$raw');
+    }
+  });
+
+  test('Tengbo\'s picks (0.171.0) are lossless 24-bit, 48 kHz stereo WAV', () {
+    for (final f in ['assets/sounds/start.wav', 'assets/sounds/goal.wav', 'assets/sounds/checkin.wav', 'assets/sounds/time_to_start.wav',
+        'assets/sounds/cheer_get.wav', 'android/app/src/main/res/raw/bm_goal2.wav', 'android/app/src/main/res/raw/bm_checkin2.wav',
+        'android/app/src/main/res/raw/bm_start2.wav', 'android/app/src/main/res/raw/bm_cheer2.wav']) {
+      final b = File(f).readAsBytesSync();
+      final h = ByteData.sublistView(b, 0, 44);
+      expect(String.fromCharCodes(b.sublist(8, 12)), 'WAVE', reason: f);
+      expect(h.getUint16(20, Endian.little), 1, reason: '$f is plain PCM');
+      expect(h.getUint16(22, Endian.little), 2, reason: '$f is stereo');
+      expect(h.getUint32(24, Endian.little), 48000, reason: f);
+      expect(h.getUint16(34, Endian.little), 24, reason: f);
+    }
+  });
+
+  test('the cheer push names the cheer sound and the channel the app makes for it', () {
+    // a changed cheer sound needs a new file name and channel id on both sides (docs/sounds.md)
+    final push = File('../supabase/functions/cheer-push/index.ts').readAsStringSync();
+    final main = File('android/app/src/main/kotlin/app/fasting/fasting_app/MainActivity.kt').readAsStringSync();
+    expect(Sounds.notify['cheer_get'], 'bm_cheer2.wav');
+    expect(push, contains("sound: '${Sounds.notify['cheer_get']}'"));
+    expect(push, contains("channel_id: 'cheers2'"));
+    expect(main, contains('listOf("cheers2")'));
+    expect(main, contains('R.raw.bm_cheer2'));
   });
 
   test('a notification carries its own sound, none in quiet hours', () {
     final w = (title: 'T', body: 'B');
-    expect(Planned(Notify.idGoal, 0, w).sound, 'bm_goal.wav');
+    expect(Planned(Notify.idGoal, 0, w).sound, 'bm_goal2.wav');
     expect(Planned(Notify.idGoal, 0, w, quiet: true).sound, isNull);
-    expect(Planned(Notify.idStart, 0, w).sound, 'bm_start.wav');
-    expect(Planned(Notify.idStart + 6, 0, w).sound, 'bm_start.wav');
-    expect(Planned(Notify.idCheck, 0, w).sound, 'bm_checkin.wav');
-    expect(Planned(Notify.idBreak, 0, w).sound, 'bm_checkin.wav');
+    expect(Planned(Notify.idStart, 0, w).sound, 'bm_start2.wav');
+    expect(Planned(Notify.idStart + 6, 0, w).sound, 'bm_start2.wav');
+    expect(Planned(Notify.idCheck, 0, w).sound, 'bm_checkin2.wav');
+    expect(Planned(Notify.idBreak, 0, w).sound, 'bm_checkin2.wav');
   });
 
   testWidgets('Start has its sound, the hold is silent, a finished fast ends on the goal sound', (t) async {

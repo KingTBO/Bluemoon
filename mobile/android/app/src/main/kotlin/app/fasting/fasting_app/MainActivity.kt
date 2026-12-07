@@ -20,7 +20,7 @@ class MainActivity : FlutterFragmentActivity() {
         // the running fast in the status bar and on the lock screen (lib/native/live.dart)
         LiveFast.attach(this, flutterEngine.dartExecutor.binaryMessenger)
         // Cheer notifications (lib/native/push.dart): their channel, named in the app's language. Firebase posts them on
-        // the channel "cheers_light" (supabase/functions/cheer-push); before this runs once, Android would use its "Other" channel
+        // the channel "cheers2" (supabase/functions/cheer-push); before this runs once, Android would use its "Other" channel
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "app.fasting/push").setMethodCallHandler { call, result ->
             when (call.method) {
                 "channel" -> {
@@ -42,16 +42,17 @@ class MainActivity : FlutterFragmentActivity() {
     private fun cheerChannel(zh: Boolean) {
         if (Build.VERSION.SDK_INT < 26) return
         val nm = getSystemService(NotificationManager::class.java)
-        // "cheers" (0.149.0) rang with the phone's default sound, and Android never changes a channel's sound once it
-        // exists, so the Bluemoon cheer sound (0.165.0, res/raw/bm_cheer.ogg) has a channel of its own, "cheers_light",
-        // which the cheer push names (supabase/functions/cheer-push). Phones that had "cheers" keep it for older pushes.
-        for (id in listOf("cheers_light")) {
+        // Android never changes a channel's sound once it exists, so each cheer sound has a channel of its own, which the
+        // cheer push names (supabase/functions/cheer-push): "cheers" (0.149.0) the phone's default sound, "cheers_light"
+        // (0.165.0) the first set's star, "cheers2" (0.171.0) Tengbo's pick, a felt bell rising a major third with a soft hum
+        // (res/raw/bm_cheer2.wav). Phones keep the older channels for pushes sent before the function names "cheers2".
+        for (id in listOf("cheers2")) {
             val ch = NotificationChannel(id, if (zh) "好友加油" else "Cheers from friends", NotificationManager.IMPORTANCE_DEFAULT).apply {
                 description = if (zh) "朋友在群组里为你加油时" else "When a friend in a group cheers you on"
                 setShowBadge(false)
                 run {
                     setSound(
-                        Uri.parse("android.resource://$packageName/${R.raw.bm_cheer}"),
+                        Uri.parse("android.resource://$packageName/${R.raw.bm_cheer2}"),
                         AudioAttributes.Builder()
                             .setUsage(AudioAttributes.USAGE_NOTIFICATION)
                             .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
