@@ -8,6 +8,7 @@ import '../cloud/cloud.dart';
 import '../core/core.dart';
 import '../core/edition.dart';
 import '../native/haptics.dart';
+import '../native/sounds.dart';
 import 'friends.dart';
 
 /// The running fast (the web app's S.cur).
@@ -71,6 +72,9 @@ class Store extends ChangeNotifier {
   Map<int, int> unlocked = {};
   int? startedAt;
   bool haptics = true;
+
+  /// Me's Sounds switch (0.165.0, docs/sounds.md): the app's own sounds. The phone's silent mode and quiet hours also silence them.
+  bool sounds = true;
 
   /// First-time hints on Today (since 0.147.0; Tengbo picked them from pictures, 2026-12-04). [hintsOn] is decided once,
   /// on Today's first look after setup: on for someone with no fasts, off for everyone else (a restored backup, an
@@ -139,6 +143,7 @@ class Store extends ChangeNotifier {
     startedAt ??= DateTime.now().millisecondsSinceEpoch;
     visitAt = DateTime.now().millisecondsSinceEpoch;
     Haptics.enabled = haptics;
+    Sounds.enabled = sounds;
     await cloud.load(_prefs!);
     friends.load(_prefs!);
     cloud.onLink = friends.takeLink;
@@ -171,6 +176,8 @@ class Store extends ChangeNotifier {
     glowSeen = hi?['glow'] == true;
     final p = (j['prefs'] as Map<String, dynamic>?) ?? const {};
     haptics = p['haptics'] != false;
+    sounds = p['sounds'] != false;
+    Sounds.enabled = sounds;
     liveOn = p['live'] != false;
     health = {for (final e in ((p['health'] as Map?) ?? const {}).entries) '${e.key}': e.value == true};
     lang ??= p['lang'] as String?; // test builds before v0.129.0 kept it in prefs
@@ -226,7 +233,7 @@ class Store extends ChangeNotifier {
   Map<String, dynamic> toJson() {
     final r = jsonDecode(jsonEncode(_raw)) as Map<String, dynamic>;
     Map<String, dynamic> sub(String k) => (r[k] is Map) ? (r[k] as Map).cast<String, dynamic>() : <String, dynamic>{};
-    final p = sub('prefs')..remove('usualStart')..remove('d3')..remove('backupAsked')..remove('live')..remove('health');
+    final p = sub('prefs')..remove('usualStart')..remove('d3')..remove('backupAsked')..remove('live')..remove('health')..remove('sounds');
     return {
       ...r,
       ...{
@@ -251,7 +258,7 @@ class Store extends ChangeNotifier {
         'unlocked': {for (final e in unlocked.entries) '${e.key}': e.value},
         'startedAt': startedAt,
         'hints': hintsOn == null ? null : {'on': hintsOn, 'done': hintsDone, 'at': hintsAt, if (glowSeen) 'glow': true},
-        'prefs': {...p, 'haptics': haptics, if (!liveOn) 'live': false, if (health.values.any((v) => v)) 'health': {for (final e in health.entries) if (e.value) e.key: true}, 'showElapsed': showElapsed, if (usualStart != null) 'usualStart': usualStart, if (!d3) 'd3': false, if (backupAsked) 'backupAsked': true},
+        'prefs': {...p, 'haptics': haptics, if (!sounds) 'sounds': false, if (!liveOn) 'live': false, if (health.values.any((v) => v)) 'health': {for (final e in health.entries) if (e.value) e.key: true}, 'showElapsed': showElapsed, if (usualStart != null) 'usualStart': usualStart, if (!d3) 'd3': false, if (backupAsked) 'backupAsked': true},
         'mod': mod,
         'del': del,
         'cloudUid': cloudUid,
@@ -501,6 +508,12 @@ class Store extends ChangeNotifier {
     save();
   }
 
+  void setSounds(bool on) {
+    sounds = on;
+    Sounds.enabled = on;
+    save();
+  }
+
   void setLang(String? l) {
     lang = l;
     save();
@@ -674,6 +687,8 @@ class Store extends ChangeNotifier {
     startedAt = DateTime.now().millisecondsSinceEpoch;
     haptics = true;
     Haptics.enabled = true;
+    sounds = true;
+    Sounds.enabled = true;
     showElapsed = false;
     usualStart = null;
     onboarded = false;

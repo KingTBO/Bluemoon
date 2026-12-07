@@ -13,6 +13,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/scheduler.dart';
 
 import '../native/haptics.dart';
+import '../native/sounds.dart';
 import '../ui/theme.dart';
 
 /// One star to fly: from a friend's star (or the top of the sky) to someone's star. A cheer you send carries [tap], the middle
@@ -173,7 +174,10 @@ class _CheerFlightsState extends State<CheerFlights> with SingleTickerProviderSt
     final got = widget.fx.take();
     if (still) {
       // Reduce Motion: nothing flies or bounces; one tick says a cheer arrived or went
-      if (got.isNotEmpty) Haptics.play('light');
+      if (got.isNotEmpty) {
+        Haptics.play('light');
+        Sounds.play(got.any((f) => f.tap != null) ? 'cheer_send' : 'cheer_get');
+      }
       return;
     }
     _q.addAll(got.where((f) => widget.at.containsKey(f.to)));
@@ -207,6 +211,8 @@ class _CheerFlightsState extends State<CheerFlights> with SingleTickerProviderSt
         _on = f;
         _landed = false;
       });
+      // a star you send leaves with a quick upward twinkle; one sent to you lands with a falling one (_tick)
+      if (f.tap != null) Sounds.play('cheer_send');
       final dark = Palette.of(context).dark;
       _entry = OverlayEntry(
         builder: (_) => IgnorePointer(
@@ -252,6 +258,7 @@ class _CheerFlightsState extends State<CheerFlights> with SingleTickerProviderSt
       _landed = true;
       widget.fx.land(f.to);
       Haptics.play(f.tap != null ? 'medium' : 'light');
+      if (f.tap == null) Sounds.play('cheer_get');
     }
   }
 

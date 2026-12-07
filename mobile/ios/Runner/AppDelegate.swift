@@ -1,3 +1,4 @@
+import AVFoundation
 import Flutter
 import UIKit
 import UserNotifications
@@ -18,6 +19,8 @@ import UserNotifications
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
     if let r = engineBridge.pluginRegistry.registrar(forPlugin: "LightlyNative") {
       LightlyNative.register(with: r)
+      // the app's own sounds (lib/native/sounds.dart, docs/sounds.md)
+      SoundPlayer.register(with: r)
       // Apple's own Liquid Glass material (kept for any glass surface the app may still want)
       r.register(GlassFactory(), withId: "lightly/glass")
       // Apple's own tab bar on iOS 26 and later: the real Liquid Glass bar, with the lens that lifts and slides under a finger
@@ -75,6 +78,84 @@ final class LightlyNative: NSObject, FlutterPlugin {
       light.impactOccurred()
       DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) { self.light.impactOccurred() }
     default: light.impactOccurred()
+    }
+  }
+}
+
+/// The iPhone side of lib/native/sounds.dart: the app's short sounds (the set "Light", docs/sounds.md).
+/// The audio session is Ambient: the sounds mix with whatever music is playing (never stop it), and the ring/silent
+/// switch silences them, like the keyboard's clicks (the haptics keep working on silent). The notification versions are
+/// copied to Library/Sounds, where the system looks for a notification's sound by name (bm_goal.wav and so on).
+final class SoundPlayer: NSObject {
+  static let shared = SoundPlayer()
+  private var players: [String: AVAudioPlayer] = [:]
+  private var fades: [String: Int] = [:]
+  private var registrar: FlutterPluginRegistrar?
+
+  static func register(with registrar: FlutterPluginRegistrar) {
+    shared.registrar = registrar
+    let channel = FlutterMethodChannel(name: "app.fasting/sounds", binaryMessenger: registrar.messenger())
+    channel.setMethodCallHandler { call, result in shared.handle(call, result: result) }
+  }
+
+  private func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
+    let a = call.arguments as? [String: Any] ?? [:]
+    switch call.method {
+    case "load":
+      try? AVAudioSession.sharedInstance().setCategory(.ambient, mode: .default, options: [.mixWithOthers])
+      for (name, asset) in (a["files"] as? [String: String]) ?? [:] where players[name] == nil {
+        guard let path = path(asset), let p = try? AVAudioPlayer(contentsOf: URL(fileURLWithPath: path)) else { continue }
+        p.prepareToPlay()
+        players[name] = p
+      }
+      install((a["notify"] as? [String: String]) ?? [:])
+      result(nil)
+    case "play":
+      if let name = a["name"] as? String, let p = players[name] {
+        fades[name, default: 0] += 1 // a fade still running for this sound must not stop the new one
+        p.stop()
+        p.currentTime = 0
+        p.volume = 1
+        p.play()
+      }
+      result(nil)
+    case "stop":
+      if let name = a["name"] as? String, let p = players[name], p.isPlaying {
+        let fade = Double((a["fadeMs"] as? Int) ?? 0) / 1000
+        fades[name, default: 0] += 1
+        let token = fades[name]
+        p.setVolume(0, fadeDuration: fade)
+        DispatchQueue.main.asyncAfter(deadline: .now() + fade) { [weak self] in
+          guard self?.fades[name] == token else { return }
+          p.stop()
+          p.currentTime = 0
+          p.volume = 1
+        }
+      }
+      result(nil)
+    default:
+      result(FlutterMethodNotImplemented)
+    }
+  }
+
+  private func path(_ asset: String) -> String? {
+    guard let key = registrar?.lookupKey(forAsset: asset) else { return nil }
+    return Bundle.main.path(forResource: key, ofType: nil)
+  }
+
+  /// Library/Sounds/<file>, copied from the app's assets when missing or changed.
+  private func install(_ files: [String: String]) {
+    let fm = FileManager.default
+    guard let lib = fm.urls(for: .libraryDirectory, in: .userDomainMask).first else { return }
+    let dir = lib.appendingPathComponent("Sounds", isDirectory: true)
+    try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
+    for (file, asset) in files {
+      guard let src = path(asset) else { continue }
+      let dst = dir.appendingPathComponent(file)
+      func size(_ p: String) -> Int { ((try? fm.attributesOfItem(atPath: p))?[.size] as? NSNumber)?.intValue ?? -1 }
+      if size(dst.path) == size(src) { continue }
+      try? fm.removeItem(at: dst)
+      try? fm.copyItem(atPath: src, toPath: dst.path)
     }
   }
 }

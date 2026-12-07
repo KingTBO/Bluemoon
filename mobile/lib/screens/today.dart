@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 
 import '../core/core.dart';
 import '../native/haptics.dart';
+import '../native/sounds.dart';
 import '../state/store.dart';
 import '../ui/body_signs.dart';
 import '../ui/first_hints.dart';
@@ -182,6 +183,7 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
     });
     s.start(p, t);
     Haptics.play('medium');
+    Sounds.play('start');
     _lastHour = -1;
     Toast.show(context, _l('Fast started. Hold the button when you want to end it.', '断食开始了。想结束时按住按钮。'));
     setState(() {});
@@ -195,6 +197,7 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
     final hadCheat = s.cheatToday(t);
     final f = s.end(t);
     if (f == null) {
+      Sounds.stop('hold');
       setState(() {});
       Toast.show(context, _l('Under 10 minutes, so it wasn’t saved.', '不到 10 分钟，没有保存。'));
       return;
@@ -208,6 +211,9 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
       Haptics.play('success');
       _boost++;
     }
+    // the hold's swell lands: root and fifth when the goal was reached, the fifth alone, softer, when it ended early
+    // (kind, never a fail sound)
+    Sounds.play(done ? 'end' : 'end_early');
     setState(() {});
     Timer(Duration(milliseconds: beat), () {
       if (mounted) endSheet(context, s, f, news, cheatBack: hadCheat && !s.cheatToday(t));
@@ -218,6 +224,8 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
     if (s.cur == null || _holding) return;
     _holding = true;
     Haptics.play('light');
+    // the glass grows under the finger (1.25 s, as long as the hold) and lands in the end sound
+    Sounds.play('hold');
     _hold.forward(from: 0);
     setState(() {});
   }
@@ -225,6 +233,7 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
   void _holdEnd() {
     if (!_holding) return;
     _holding = false;
+    Sounds.stop('hold');
     _hold.animateBack(0, duration: const Duration(milliseconds: 350), curve: const Cubic(.16, 1, .3, 1));
     setState(() {});
   }
@@ -469,6 +478,8 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
         s.save(quiet: true);
         if (!_firstTick || el - goal < .02) {
           Haptics.play('success');
+          // the one big sound: the motif blooms (never for a goal first seen later, never past it)
+          Sounds.play('goal');
           _boost++;
         }
       }

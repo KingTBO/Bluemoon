@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/cupertino.dart';
 
 import '../native/haptics.dart';
+import '../native/sounds.dart';
 import 'theme.dart';
 
 /// The web app's wheel (`.pk-c`, `pkDrum` in js/app.js), drawn the same way on every phone: 36 pt rows on a flat
@@ -139,7 +140,11 @@ class KeptPickerState extends State<KeptPicker> {
           // a flat drum: the rows keep their 36 pt spacing and only tilt in place, like the web app's
           diameterRatio: 1000,
           perspective: .000001,
-          onSelectedItemChanged: (i) => widget.onSelectedItemChanged(n == 0 ? 0 : (widget.looping ? i % n : i)),
+          onSelectedItemChanged: (i) {
+            // every wheel ticks as it turns (the sound Tengbo picked, 2026-12-07), with the haptic its owner plays
+            Sounds.play('tick');
+            widget.onSelectedItemChanged(n == 0 ? 0 : (widget.looping ? i % n : i));
+          },
           childDelegate: rows,
         ),
       ),
