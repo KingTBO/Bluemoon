@@ -82,9 +82,9 @@ void main() {
     }
   });
 
-  test('Tengbo\'s picks (0.171.0) are lossless 24-bit, 48 kHz stereo WAV', () {
+  test('Tengbo\'s picks (0.171.0, 0.175.0) are lossless 24-bit, 48 kHz stereo WAV', () {
     for (final f in ['assets/sounds/start.wav', 'assets/sounds/goal.wav', 'assets/sounds/checkin.wav', 'assets/sounds/time_to_start.wav',
-        'assets/sounds/cheer_get.wav', 'android/app/src/main/res/raw/bm_goal2.wav', 'android/app/src/main/res/raw/bm_checkin2.wav',
+        'assets/sounds/cheer_get.wav', 'assets/sounds/end_early.wav', 'android/app/src/main/res/raw/bm_goal2.wav', 'android/app/src/main/res/raw/bm_checkin2.wav',
         'android/app/src/main/res/raw/bm_start2.wav', 'android/app/src/main/res/raw/bm_cheer2.wav']) {
       final b = File(f).readAsBytesSync();
       final h = ByteData.sublistView(b, 0, 44);
@@ -139,6 +139,24 @@ void main() {
     await settle(t, 1500);
     expect(s.cur, isNull);
     expect(Sounds.played, ['goal'], reason: 'a finished fast ends on the goal sound, and only that');
+    await settle(t, 4000);
+  });
+
+  testWidgets('a fast ended long past its plan ends on the same goal sound, nothing bigger', (t) async {
+    // Tengbo, 2026-12-07, picked "和目标音一样": going past the plan earns no sound of its own (no reward for longer fasts)
+    final s = await openToday(t);
+    await t.tap(find.text('Start fast'));
+    await settle(t, 300);
+    s.cur!.start -= 23 * H;
+    s.save();
+    await settle(t, 1100);
+    Sounds.played.clear();
+    final g = await t.startGesture(t.getCenter(find.text('Hold to end fast')));
+    await settle(t, 1600);
+    await g.up();
+    await settle(t, 1500);
+    expect(s.cur, isNull);
+    expect(Sounds.played, ['goal']);
     await settle(t, 4000);
   });
 

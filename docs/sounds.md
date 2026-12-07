@@ -6,8 +6,10 @@
 - **Goal reached, and the end of a fast that reached it:** a clean piano and a soft celesta rise a fifth together (D to A), with small bell sparkles on top (about 2.5 s, like sunrise). This is also the Goal reached notification. `synth12.py`, option B.
 - **Reminders (the long fast check-in, notes about a break, Time to start):** a felt mallet on a warm ceramic bowl (A), one gentle tone, with a tiny clear water drop after it (about 1.1 s). `synth13.py`, option B (Tengbo first said A, then at 17:59: "for the notification sound I will do B").
 - **A cheer reaches you (in the app when its star lands, and the cheer notification):** a felt mallet bell rises a major third (D, then F sharp), with a faint warm hum swelling under it and a delicate glass shimmer on top (about 1.6 s). `synth14.py`, option B (Tengbo: "好友的加油我选B"). It is the one sound with a third: a cheer is the friendliest moment, and it is a friend's, not your own fast's.
+- **Ending a fast before its goal (since 0.175.0):** a soft felt upright piano lets two notes settle, E down to D (the ninth coming home to the root), over a muted marimba holding D and A, in a small warm room (about 2 s, softer than the goal). `synth15.py`, option A (Tengbo, 2026-12-07 22:31 Oslo: "我觉得A挺好的 就选A吧"). Kind and calm, never a fail sound; clearer on a phone speaker than the first set's, which was very faint there.
+- **Ending a fast past its plan:** no sound of its own. It ends on the goal sound, like any finished fast (Tengbo picked "和目标音一样", 2026-12-07): going longer earns nothing bigger, because the app rewards consistency, never longer fasts. Two "overtime" sketches were made and set aside (`/mnt/project-files/fasting-app/sound/beyond-plan-new/`); do not add one without asking.
 
-Start, goal and reminder stay inside the motif's notes (D, A, E, no third). The early end, sending a cheer and the wheel tick are still the first set's. All app sounds are lossless WAV; the four picks are 24-bit, 48 kHz stereo (phones play at 48 kHz, so a higher rate would only be resampled), made with `render_hq.py 48000 <out>`.
+Start, goal, reminder and the early end stay inside the motif's notes (D, A, E, no third). Sending a cheer and the wheel tick are still the first set's. All app sounds are lossless WAV; the picks are 24-bit, 48 kHz stereo (phones play at 48 kHz, so a higher rate would only be resampled), made with `render_hq.py 48000 <out>`.
 
 
 Bluemoon and 轻伴 share one set of sounds, "Light". Tengbo picked it on 2026-12-07 after three rounds of sketches ("我觉得非常好 … 咱们就用这个"), and asked for it to go into the app straight away, made in code, with no sound designer. Listening page: https://claude.ai/artifact/AajobSzr383csfh2rCRHRK
@@ -30,7 +32,8 @@ Bluemoon and 轻伴 share one set of sounds, "Light". Tengbo picked it on 2026-1
 | Start fast | `start.wav` | Today, `beginFast` |
 | Holding the end button | none: the hold is silent, its buzz and the growing glass are enough (Tengbo, 2026-12-07: "我觉得我们可以取消 长按结束音了") | Today, `_holdBegin` / `_holdEnd` |
 | A finished fast ends (goal reached) | `goal.wav`, the same as the goal moment ("长按结束之后直接就用目标达成音") | Today, `endFast` |
-| A fast ends before the goal | `end_early.wav` (gentler, never a fail sound) | Today, `endFast` |
+| A fast ends before the goal | `end_early.wav` (felt piano settling E to D, gentler, never a fail sound) | Today, `endFast` |
+| A fast ends past its plan | `goal.wav`, the same as any finished fast, never a bigger sound | Today, `endFast` |
 | Goal reached while Today is open | `goal.wav` | Today, the goal moment |
 | You send a cheer | `cheer_send.wav` (with the star's flight) | Friends, `friends_cheer.dart` |
 | A cheer reaches you | `cheer_get.wav` (when its star lands) | Friends, `friends_cheer.dart` |
@@ -57,6 +60,6 @@ Notifications use the same sounds, played by the system: Goal reached `bm_goal2`
 
 ## Rebuilding the files
 
-The three picks of 0.171.0: from `mobile/tool/sounds/`, `python3 render_hq.py 48000 out` writes `start.wav`, `goal.wav`, `reminder.wav` and `cheer.wav` (24-bit; it runs `synth11.py` to `synth14.py` on the engine `synth2.py`). Copy `start` and `goal` to `mobile/assets/sounds/`, `reminder` to `checkin.wav` and `time_to_start.wav` there, `cheer` to `cheer_get.wav`, and to `res/raw/` as `bm_goal2.wav`, `bm_checkin2.wav`, `bm_start2.wav` and `bm_cheer2.wav`. A changed notification sound needs a new file name and channel id again.
+The three picks of 0.171.0: from `mobile/tool/sounds/`, `python3 render_hq.py 48000 out` writes `start.wav`, `goal.wav`, `reminder.wav`, `cheer.wav` and `end_early.wav` (24-bit; it runs `synth11.py` to `synth15.py` on the engine `synth2.py`). Copy `start` and `goal` to `mobile/assets/sounds/`, `reminder` to `checkin.wav` and `time_to_start.wav` there, `cheer` to `cheer_get.wav`, `end_early` as it is (in the app only, it has no notification), and to `res/raw/` as `bm_goal2.wav`, `bm_checkin2.wav`, `bm_start2.wav` and `bm_cheer2.wav`. A changed notification sound needs a new file name and channel id again.
 
 The first set: `mobile/tool/sounds/`: `synth4.py` makes the set (it reads the shared engine `synth2.py` beside it, run it from that folder) and `final.py <in> <out>` masters them (60 Hz high-pass, tail cut at -55 dB, 16-bit with dither, 48 kHz stereo). Copy the masters to `mobile/assets/sounds/` (since 0.167.0 without `hold` and `end`, which the generator still makes but the app no longer plays), and make the notification versions with `ffmpeg -i goal.wav -c:a libvorbis -q:a 6 res/raw/bm_goal.ogg` (and the same for checkin, time_to_start as `bm_start`, cheer_get as `bm_cheer`).
