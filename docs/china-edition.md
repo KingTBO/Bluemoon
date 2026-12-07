@@ -12,7 +12,7 @@ Bluemoon; China work must not change it.
 | Name under the icon | Bluemoon (中文: 轻伴) | 轻伴 in every language |
 | Language | English and 中文 (Me, Language) | 中文 only (Tengbo, 2026-12-06): no Language row, the phone's prompts in 中文 too (`Store.lang`, brand.json `zhOnly`) |
 | App's own link | `app.bluemoon.fasting://` | `app.bluemoon.fasting.cn://` |
-| Sign-in | optional (Apple, Google, email link) | REQUIRED before the app opens (Tengbo, 2026-12-06, picked "A · Sign in first, on the welcome"): phone number (+86), Apple on iPhone; only once the China server is set (`Cloud.mustSignIn`) |
+| Sign-in | optional (Apple, Google, email link) | REQUIRED before the app opens (Tengbo, 2026-12-06, picked "A · Sign in first, on the welcome"): phone number (+86) only, no Sign in with Apple (Tengbo, 2026-12-07); only once the China server is set (`Cloud.mustSignIn`) |
 | Server | Supabase in Ireland | its own small Supabase on one Alibaba Cloud ECS in Hangzhou (`docs/china-server.md`, `supabase/china/install.sh`) |
 | Import from other apps | yes | none (no app sold in mainland China exports its fasts; Zero is not there; checked 2026-12-06) |
 | Ramadan mode, prayer times, Qibla | yes | none (religious content online needs a licence in mainland China; `Store.ramOn`) |

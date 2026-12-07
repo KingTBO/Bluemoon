@@ -159,8 +159,7 @@ void main() {
 
       debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
       await open(t);
-      expect(k('apple'), findsOneWidget, reason: 'Apple stays on iPhone');
-      expect(t.getRect(k('apple')).top, lessThan(t.getRect(k('phone')).top));
+      expect(k('apple'), findsNothing, reason: 'no Apple on iPhone either: the phone number only (Tengbo, 7 Dec 2026)');
       expect(t.getRect(k('phone')).height, 52);
       debugDefaultTargetPlatformOverride = null;
     });
@@ -257,25 +256,14 @@ void main() {
       await step(t, 5000);
     });
 
-    testWidgets('Apple in the sheet waits for the tick too', (t) async {
+    testWidgets('the sheet on iPhone has the number only, no Apple', (t) async {
       debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
-      final (s, _) = await open(t, me: false);
-      var asked = 0;
-      final real = Cloud.appleSheet;
-      Cloud.appleSheet = (n) async {
-        asked++;
-        throw const CloudError('closed');
-      };
+      await open(t, me: false);
       await t.tap(k('obPhone'));
       await step(t, 600);
-      expect(k('phApple'), findsOneWidget);
-      expect(t.getRect(k('phApple')).top, greaterThan(t.getRect(k('phSend')).top), reason: 'the number first, Apple below');
-      await t.tap(k('phApple'));
-      await step(t, 300);
-      expect(asked, 0);
-      expect(k('phErr'), findsOneWidget);
-      expect(s.cloud.signedIn, isFalse);
-      Cloud.appleSheet = real;
+      expect(k('phNumberStep'), findsOneWidget);
+      expect(k('phApple'), findsNothing);
+      expect(find.text('Continue with Apple'), findsNothing);
       debugDefaultTargetPlatformOverride = null;
       await step(t, 3000);
     });

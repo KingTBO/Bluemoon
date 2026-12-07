@@ -12,15 +12,14 @@ import '../ui/icons.dart';
 import '../ui/l10n.dart';
 import '../ui/sheet.dart';
 import '../ui/theme.dart';
-import 'account.dart';
 import 'me.dart' show openPage;
 
 // Sign in with a phone number, the China edition's way in (lib/core/edition.dart). Tengbo picked "A · Number in the
 // sheet" from pictures on 5 Dec 2026 (/mnt/project-files/fasting-app/china/phone-sign-in-options.png): the Sign in sheet
-// has the number on top and Apple below (iPhone only); the 6-digit code then takes the number's place in the same sheet
-// and signs in on its own at the sixth digit.
+// has the number; the 6-digit code then takes the number's place in the same sheet and signs in on its own at the sixth
+// digit. The phone number is the only way in (Tengbo, 7 Dec 2026, took Sign in with Apple out of 轻伴).
 //
-// Chinese stores want an agreement tick before any sign-in, never ticked for the person, so both ways in wait for it.
+// Chinese stores want an agreement tick before any sign-in, never ticked for the person, so the code waits for it.
 // Numbers are +86 only: Alibaba's texts reach mainland numbers only.
 
 /// [lede] is the line under "Sign in": what an account is for, from where the sheet opened.
@@ -132,12 +131,6 @@ class _PhoneSignInState extends State<PhoneSignIn> {
     }
   }
 
-  void _apple() {
-    if (_mustAgree()) return;
-    Navigator.of(context).pop();
-    appleSignIn(context, widget.s);
-  }
-
   @override
   Widget build(BuildContext context) => AnimatedSwitcher(
     duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 220),
@@ -207,20 +200,6 @@ class _PhoneSignInState extends State<PhoneSignIn> {
           if (agreed) err = '';
           Haptics.play('light');
         })),
-        if (appleHere) ...[
-          _Or(label: _l('or', '或')),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-            child: SignInButton(
-              key: const ValueKey('phApple'),
-              label: _l('Continue with Apple', '通过 Apple 继续'),
-              bg: pal.dark ? const Color(0xFFFFFFFF) : const Color(0xFF000000),
-              fg: pal.dark ? const Color(0xFF000000) : const Color(0xFFFFFFFF),
-              icon: AppleLogo(color: pal.dark ? const Color(0xFF000000) : const Color(0xFFFFFFFF)),
-              onTap: _apple,
-            ),
-          ),
-        ],
         const SizedBox(height: 6),
       ],
     );
@@ -349,21 +328,6 @@ class _Agree extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-}
-
-/// A thin line with "or" in the middle, between the phone and Apple.
-class _Or extends StatelessWidget {
-  final String label;
-  const _Or({required this.label});
-  @override
-  Widget build(BuildContext context) {
-    final pal = Palette.of(context);
-    final line = Expanded(child: Container(height: .5, color: pal.separator));
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 14),
-      child: Row(children: [line, Padding(padding: const EdgeInsets.symmetric(horizontal: 10), child: Text(label, style: TextStyle(fontSize: 13, color: pal.label3))), line]),
     );
   }
 }
