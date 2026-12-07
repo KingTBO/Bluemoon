@@ -1,5 +1,5 @@
 // The app's sounds, the set "Light" (lib/native/sounds.dart, docs/sounds.md; Tengbo picked it, 2026-12-07).
-// A sound lands with its moment (Start, the hold, the end, a cheer, the wheels), never past the goal or for the flame,
+// A sound lands with its moment (Start, the end, a cheer, the wheels), never past the goal or for the flame,
 // is silent from 22:00 to 07:00, and Me's Sounds switch turns them off and is kept with the settings.
 // The phone-made notifications carry the same set: Goal reached, Time to start and the check-in each their own sound,
 // none in quiet hours.
@@ -67,7 +67,7 @@ void main() {
   });
 
   test('every sound has its file, and the notification sounds are the same set', () {
-    expect(Sounds.names.toSet(), {'start', 'goal', 'hold', 'end', 'end_early', 'cheer_send', 'cheer_get', 'tick'});
+    expect(Sounds.names.toSet(), {'start', 'goal', 'end_early', 'cheer_send', 'cheer_get', 'tick'});
     expect(Sounds.notify.values.every((f) => f.startsWith('bm_') && f.endsWith('.wav')), isTrue);
   });
 
@@ -81,7 +81,7 @@ void main() {
     expect(Planned(Notify.idBreak, 0, w).sound, 'bm_checkin.wav');
   });
 
-  testWidgets('Start, the hold and the end each have their sound', (t) async {
+  testWidgets('Start has its sound, the hold is silent, a finished fast ends on the goal sound', (t) async {
     final s = await openToday(t);
     await t.tap(find.text('Start fast'));
     await settle(t, 300);
@@ -90,23 +90,36 @@ void main() {
     s.save();
     await settle(t, 1100);
     Sounds.played.clear();
-    // let go early: the hold's swell fades out and nothing ends
+    // let go early: no sound at all, and nothing ends
     var g = await t.startGesture(t.getCenter(find.text('Hold to end fast')));
     await settle(t, 300);
     await g.up();
     await settle(t, 300);
-    expect(Sounds.played, ['hold', 'stop:hold']);
+    expect(Sounds.played, isEmpty, reason: 'the hold makes no sound (Tengbo, 2026-12-07)');
     expect(s.cur, isNotNull);
-    Sounds.played.clear();
     g = await t.startGesture(t.getCenter(find.text('Hold to end fast')));
     await settle(t, 1600);
     await g.up();
     await settle(t, 1500);
     expect(s.cur, isNull);
-    expect(Sounds.played.first, 'hold');
-    expect(Sounds.played, contains('end'), reason: 'a finished fast ends on the resolved chord');
-    expect(Sounds.played, isNot(contains('end_early')));
-    expect(Sounds.played, isNot(contains('goal')), reason: 'no goal sound for a goal passed while away');
+    expect(Sounds.played, ['goal'], reason: 'a finished fast ends on the goal sound, and only that');
+    await settle(t, 4000);
+  });
+
+  testWidgets('a fast ended before its goal ends on the gentle sound, never the goal\'s', (t) async {
+    final s = await openToday(t);
+    await t.tap(find.text('Start fast'));
+    await settle(t, 300);
+    s.cur!.start -= 3 * H;
+    s.save();
+    await settle(t, 1100);
+    Sounds.played.clear();
+    final g = await t.startGesture(t.getCenter(find.text('Hold to end fast')));
+    await settle(t, 1600);
+    await g.up();
+    await settle(t, 1500);
+    expect(s.cur, isNull);
+    expect(Sounds.played, ['end_early']);
     await settle(t, 4000);
   });
 

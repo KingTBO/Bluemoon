@@ -7,7 +7,7 @@ Bluemoon and 轻伴 share one set of sounds, "Light". Tengbo picked it on 2026-1
 - **One material:** soft-struck glass. Each tone is a pair of close partials that beat slowly, so it shimmers like light, with a breath of filtered air around it.
 - **One motif:** D, A, E (root, fifth, ninth). It has no third, so it is open: neither happy nor sad, never a "fail" sound.
 - **Three registers, by whose moment it is:**
-  - **Low** is your own fast: Start, the hold, the end, the check-in, Time to start.
+  - **Low** is your own fast: Start, an early end, the check-in, Time to start.
   - **Middle** is the goal, and only the goal. It is the one peak.
   - **High** is your friends: a cheer is a star.
 - Short (under 2.3 s), with the energy between 500 Hz and 4 kHz so a phone speaker plays them clearly.
@@ -18,8 +18,8 @@ Bluemoon and 轻伴 share one set of sounds, "Light". Tengbo picked it on 2026-1
 | Moment | File | Where |
 | --- | --- | --- |
 | Start fast | `start.wav` | Today, `beginFast` |
-| Holding the end button | `hold.wav` (a swell; fades out if you let go early) | Today, `_holdBegin` / `_holdEnd` |
-| A finished fast ends | `end.wav` | Today, `endFast` |
+| Holding the end button | none: the hold is silent, its buzz and the growing glass are enough (Tengbo, 2026-12-07: "我觉得我们可以取消 长按结束音了") | Today, `_holdBegin` / `_holdEnd` |
+| A finished fast ends (goal reached) | `goal.wav`, the same as the goal moment ("长按结束之后直接就用目标达成音") | Today, `endFast` |
 | A fast ends before the goal | `end_early.wav` (gentler, never a fail sound) | Today, `endFast` |
 | Goal reached while Today is open | `goal.wav` | Today, the goal moment |
 | You send a cheer | `cheer_send.wav` (with the star's flight) | Friends, `friends_cheer.dart` |
@@ -47,4 +47,4 @@ Notifications use the same set, played by the system: Goal reached `bm_goal`, th
 
 ## Rebuilding the files
 
-`mobile/tool/sounds/`: `synth4.py` makes the set (it reads the shared engine `synth2.py` beside it, run it from that folder) and `final.py <in> <out>` masters them (60 Hz high-pass, tail cut at -55 dB, 16-bit with dither, 48 kHz stereo). Copy the masters to `mobile/assets/sounds/`, and make the notification versions with `ffmpeg -i goal.wav -c:a libvorbis -q:a 6 res/raw/bm_goal.ogg` (and the same for checkin, time_to_start as `bm_start`, cheer_get as `bm_cheer`).
+`mobile/tool/sounds/`: `synth4.py` makes the set (it reads the shared engine `synth2.py` beside it, run it from that folder) and `final.py <in> <out>` masters them (60 Hz high-pass, tail cut at -55 dB, 16-bit with dither, 48 kHz stereo). Copy the masters to `mobile/assets/sounds/` (since 0.167.0 without `hold` and `end`, which the generator still makes but the app no longer plays), and make the notification versions with `ffmpeg -i goal.wav -c:a libvorbis -q:a 6 res/raw/bm_goal.ogg` (and the same for checkin, time_to_start as `bm_start`, cheer_get as `bm_cheer`).
