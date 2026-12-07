@@ -6,6 +6,10 @@ Categories: **feature**, **fix**, **design**, **copy**, **docs**, **performance*
 
 Bluemoon and the China edition 轻伴 are kept apart for testers (Tengbo, 2026-12-06): a change only to 轻伴 says so in its first sentence (start it with "轻伴 (China edition):" or name the China edition), and Bluemoon's TestFlight "What to Test" leaves it out (`mobile/tool/testflight_external.mjs`). A change to both does not name 轻伴 in its first sentence.
 
+## 0.175.1
+- **fix** 轻伴 (China edition): tapping 手机号登录 did nothing. Tengbo, 2026-12-07, after deleting his account to make it again: "为什么现在按这个手机号登录 什么反应都没有". The one-tap sign-in (0.174.0) waited for answers that Alibaba's SDK plugin never gives on iPhone (it answers its start, close and hide-loading calls only through events, never directly), so the app waited for ever and later taps were ignored. Those calls are now sent without waiting; when the phone can't use one-tap (abroad, no Chinese SIM, no cellular data) the number and text code sheet opens within a few seconds, at most 6. Deleting the account had nothing to do with it.
+- Tested: the China build's one-tap file analyzed against ali_auth 1.4.0 after apply_brand; read the plugin's iPhone code for which calls answer (initSdk only when no listener, quitPage and hideLoading never); China edition tests.
+
 ## 0.175.0
 - **design** Native: ending a fast before its goal has a new sound, picked by Tengbo from a listening page, 2026-12-07: "我觉得A挺好的 就选A吧". A soft felt upright piano lets two notes settle (E down to D) over a muted marimba, in a small warm room, about 2 seconds. It stays kind and calm, never a fail sound, softer than the goal, and is clearer on a phone speaker than the old one, which was very faint there. 24-bit, 48 kHz lossless WAV. Bluemoon and 轻伴 alike.
 - **docs** A fast ended past its plan keeps the goal sound, like any finished fast: no bigger "overtime" sound of its own. Tengbo picked "和目标音一样" (2026-12-07), because the app rewards keeping going day after day, never longer fasts. Written into the sound rules (CLAUDE.md, AGENTS.md, docs/sounds.md).
