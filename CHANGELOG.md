@@ -6,10 +6,14 @@ Categories: **feature**, **fix**, **design**, **copy**, **docs**, **performance*
 
 Bluemoon and the China edition 轻伴 are kept apart for testers (Tengbo, 2026-12-06): a change only to 轻伴 says so in its first sentence (start it with "轻伴 (China edition):" or name the China edition), and Bluemoon's TestFlight "What to Test" leaves it out (`mobile/tool/testflight_external.mjs`). A change to both does not name 轻伴 in its first sentence.
 
-## 0.166.0
+## 0.168.0
 - **feature** 轻伴 (China edition): sign in with a phone number only. Tengbo, 2026-12-07: "对于中国大陆的app 我们把apple ID的登入给取消掉吧 就以手机号登入为主". The "通过 Apple 继续" button is gone from the sign-in sheet (and its "或" line), from Me and from the Friends sign-in on iPhone; Bluemoon keeps Apple, Google and email. Apple only asks for Sign in with Apple when an app offers another company's login (Google, WeChat), which 轻伴 does not.
 - **docs** `docs/china-edition.md`: 轻伴 signs in with a phone number only.
 - Tested: China edition (no Apple on iPhone in Me or the sheet), account and Friends tests (72) pass; flutter analyze clean.
+
+## 0.167.0
+- **design** Native: holding "Hold to end fast" makes no sound any more, and a fast that reached its goal now ends on the goal sound. Tengbo, 2026-12-07: "我觉得我们可以取消 长按结束音了 就长按结束之后直接就用目标达成音". The hold keeps its light buzz and the glass that grows under the finger; the moment the fast ends you hear the same bloom as when the goal is reached. A fast ended before its goal keeps the gentler end sound (never the goal's, and never a fail sound). The two sounds that are no longer used (the hold's swell and the old end chord) are gone from the app.
+- Tested: the sounds test (the hold is silent when you let go early and while it fills, a finished fast plays only the goal sound, an early end only the gentle one, no goal sound for a goal passed while away), Today tests; analyze.
 
 ## 0.165.0
 - **feature** Native: the app has its own sounds, the set "Light" (光), for Bluemoon and 轻伴. Tengbo, 2026-12-07, after three rounds of sketches: "我觉得非常好 … 你可以就帮我把最清楚的音频做出来 然后现在加入app里就行 咱们就用这个". One material (soft-struck glass with a slow shimmer) and one three-note motif (D, A, E) in three registers: low for your own fast, the middle only for the goal, high for friends. You hear it when you start a fast, while you hold the end button (a swell that fades if you let go), when a fast ends (a gentler version when it ends early, never a fail sound), when the goal is reached with the app open, when you send a cheer and when one lands on your star, and as a light tick on every wheel. Each sound lands with its buzz. Nothing plays past the goal or for the flame, the app is silent from 22:00 to 07:00, and the phone's silent mode silences it (iPhone's switch, Android's silent and vibrate); the buzzes keep working as before.
