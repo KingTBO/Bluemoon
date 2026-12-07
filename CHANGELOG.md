@@ -6,6 +6,11 @@ Categories: **feature**, **fix**, **design**, **copy**, **docs**, **performance*
 
 Bluemoon and the China edition 轻伴 are kept apart for testers (Tengbo, 2026-12-06): a change only to 轻伴 says so in its first sentence (start it with "轻伴 (China edition):" or name the China edition), and Bluemoon's TestFlight "What to Test" leaves it out (`mobile/tool/testflight_external.mjs`). A change to both does not name 轻伴 in its first sentence.
 
+## 0.169.0
+- **feature** 轻伴 (China edition): the China server backs up its data every night to Alibaba OSS, encrypted. Tengbo, 2026-12-07: "我们轻伴这边怎么做用户在国内的数据备份", then picked the OSS copy ("那就第二个吧"). Until now the nightly copy sat on the server's own disk, so losing the server would lose the copies too. `bash install.sh backup` sends each night's copy, encrypted with a key only Tengbo keeps, to a private bucket in Hangzhou over Alibaba's internal network (the data stays in mainland China); `bash install.sh restore` checks a copy in a separate database, `restore live` puts it back. A small uploader in plain Python signs requests the V4 way (Alibaba closed V1 to new buckets).
+- **docs** `docs/china-server.md`: Backups section with the bucket, lifecycle (30 days), RAM policy and restore steps.
+- Tested: uploader signatures match Alibaba's own Python SDK for upload and list; in an Ubuntu 24.04 container against a stand-in OSS that checks signatures: first copy sent, key shown once then deleted (also after a failed first try), test restore (1 account back), wrong key refused, live restore asks for 恢复 and brings a deleted account back; `bash -n`.
+
 ## 0.168.0
 - **feature** 轻伴 (China edition): sign in with a phone number only. Tengbo, 2026-12-07: "对于中国大陆的app 我们把apple ID的登入给取消掉吧 就以手机号登入为主". The "通过 Apple 继续" button is gone from the sign-in sheet (and its "或" line), from Me and from the Friends sign-in on iPhone; Bluemoon keeps Apple, Google and email. Apple only asks for Sign in with Apple when an app offers another company's login (Google, WeChat), which 轻伴 does not.
 - **docs** `docs/china-edition.md`: 轻伴 signs in with a phone number only.

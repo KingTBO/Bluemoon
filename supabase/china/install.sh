@@ -8,6 +8,7 @@
 #   bash install.sh
 # It prints the two values for GitHub (CN_CLOUD_URL, CN_CLOUD_KEY) at the end. Texts start working after
 #   bash install.sh sms      (asks for the RAM user's AccessKey, the signature and the template code)
+# Backups to an OSS bucket (encrypted, nightly):  bash install.sh backup   (see the Backup section below)
 # Details: docs/china-server.md
 set -euo pipefail
 export PGOPTIONS="-c client_min_messages=warning"
@@ -46,6 +47,189 @@ EOF
   chown root:postgres $ETC/sms.env; chmod 640 $ETC/sms.env
   systemctl restart qingban-helper
   echo "Saved. Texts now go through Alibaba. Try signing in on the phone."
+  exit 0
+fi
+
+# --- Backup to Alibaba OSS (Tengbo picked it, 2026-12-07) -------------------------------------------------------
+# Every night at 03:30 the database is dumped, encrypted with age for a key only the owner keeps, and sent to a
+# private OSS bucket in the same region (internal network: free, and the data stays in mainland China).
+#   bash install.sh backup           asks for the bucket and the RAM user's AccessKey, makes the key, sends a first copy
+#   bash install.sh restore          test: newest copy into a separate database qingban_check, live data untouched
+#   bash install.sh restore live     puts the newest copy back as the live data (asks first)
+backup_files() {
+  cat > $OPT/oss.py <<'PY'
+#!/usr/bin/env python3
+# 轻伴: a tiny Alibaba Cloud OSS client for the backups (signature V4, python3 only, nothing to install).
+#   oss.py put FILE KEY | oss.py list PREFIX | oss.py get KEY FILE
+import datetime, hashlib, hmac, os, sys, urllib.error, urllib.parse, urllib.request
+import xml.etree.ElementTree as ET
+
+def env(path):
+    out = {}
+    for line in open(path, encoding='utf-8'):
+        if '=' in line and not line.startswith('#'):
+            k, v = line.rstrip('\n').split('=', 1)
+            out[k] = v
+    return out
+
+def q(s, safe='-_.~'):
+    return urllib.parse.quote(s, safe=safe)
+
+def signed(c, method, key='', query=None, headers=None, now=None):
+    """Headers for one request, signed the V4 way (help.aliyun.com: recommend-to-use-signature-version-4)."""
+    query, headers = dict(query or {}), dict(headers or {})
+    now = now or datetime.datetime.now(datetime.timezone.utc)
+    day, stamp = now.strftime('%Y%m%d'), now.strftime('%Y%m%dT%H%M%SZ')
+    headers['x-oss-date'] = stamp
+    headers['x-oss-content-sha256'] = 'UNSIGNED-PAYLOAD'
+    signed_h = {k.lower(): str(v).strip() for k, v in headers.items()
+                if k.lower().startswith('x-oss-') or k.lower() in ('content-type', 'content-md5')}
+    canon = '\n'.join([
+        method,
+        '/' + c['OSS_BUCKET'] + '/' + q(key, safe='-_.~/'),
+        '&'.join(sorted(q(k) + ('=' + q(v) if v != '' else '') for k, v in query.items())),
+        ''.join(f'{k}:{signed_h[k]}\n' for k in sorted(signed_h)),
+        '',
+        'UNSIGNED-PAYLOAD'])
+    scope = f"{day}/{c['OSS_REGION']}/oss/aliyun_v4_request"
+    to_sign = '\n'.join(['OSS4-HMAC-SHA256', stamp, scope, hashlib.sha256(canon.encode()).hexdigest()])
+    k = ('aliyun_v4' + c['OSS_SK']).encode()
+    for part in (day, c['OSS_REGION'], 'oss', 'aliyun_v4_request'):
+        k = hmac.new(k, part.encode(), hashlib.sha256).digest()
+    sig = hmac.new(k, to_sign.encode(), hashlib.sha256).hexdigest()
+    headers['Authorization'] = f"OSS4-HMAC-SHA256 Credential={c['OSS_AK']}/{scope},Signature={sig}"
+    return headers
+
+def call(c, method, key='', query=None, headers=None, body=None):
+    url = f"https://{c['OSS_BUCKET']}.{c['OSS_ENDPOINT']}/{q(key, safe='-_.~/')}"
+    if c.get('OSS_TEST_URL'):  # tests only: a local stand-in for OSS, bucket in the path
+        url = f"{c['OSS_TEST_URL']}/{c['OSS_BUCKET']}/{q(key, safe='-_.~/')}"
+    if query:
+        url += '?' + '&'.join(q(k) + ('=' + q(v) if v != '' else '') for k, v in query.items())
+    req = urllib.request.Request(url, data=body, method=method, headers=signed(c, method, key, query, headers))
+    try:
+        return urllib.request.urlopen(req, timeout=600)
+    except urllib.error.HTTPError as e:
+        info = e.read().decode('utf-8', 'replace')
+        code = (ET.fromstring(info).findtext('Code') if info.startswith('<') else '') or ''
+        msg = (ET.fromstring(info).findtext('Message') if info.startswith('<') else info) or ''
+        sys.exit(f'OSS said {e.code} {code}: {msg}')
+    except (urllib.error.URLError, OSError) as e:
+        sys.exit(f'Could not reach OSS at {url.split("/")[2]}: {e}')
+
+def main(a):
+    c = env(os.environ.get('BACKUP_ENV', '/etc/qingban/backup.env'))
+    if a[:1] == ['put'] and len(a) == 3:
+        with open(a[1], 'rb') as f:
+            call(c, 'PUT', a[2], headers={'Content-Type': 'application/octet-stream',
+                                         'Content-Length': str(os.path.getsize(a[1]))}, body=f)
+        print(f'sent {a[2]} ({os.path.getsize(a[1]) // 1024 + 1} KB)')
+    elif a[:1] == ['list'] and len(a) == 2:
+        token, keys = None, []
+        while True:
+            query = {'list-type': '2', 'prefix': a[1], 'max-keys': '1000'}
+            if token: query['continuation-token'] = token
+            root = ET.fromstring(call(c, 'GET', query=query).read())
+            ns = root.tag[:root.tag.index('}') + 1] if root.tag.startswith('{') else ''
+            keys += [(x.findtext(ns + 'Key'), x.findtext(ns + 'Size')) for x in root.iter(ns + 'Contents')]
+            token = root.findtext(ns + 'NextContinuationToken')
+            if root.findtext(ns + 'IsTruncated') != 'true' or not token: break
+        for k, size in sorted(keys): print(k, size)
+    elif a[:1] == ['get'] and len(a) == 3:
+        r = call(c, 'GET', a[1])
+        with open(a[2], 'wb') as f:
+            while chunk := r.read(1 << 20): f.write(chunk)
+    else:
+        sys.exit('usage: oss.py put FILE KEY | list PREFIX | get KEY FILE')
+
+if __name__ == '__main__':
+    main(sys.argv[1:])
+PY
+  cat > $OPT/backup.sh <<'SH'
+#!/usr/bin/env bash
+# 轻伴: the nightly backup. Dump, encrypt for the owner's key (only the public half is on this server), send to OSS.
+set -euo pipefail
+pub=$(sed -n 's/^AGE_PUB=//p' /etc/qingban/backup.env)
+tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
+runuser -u postgres -- pg_dump -Fc postgres > "$tmp/db.dump"
+age -r "$pub" -o "$tmp/db.age" "$tmp/db.dump"
+python3 /opt/qingban/oss.py put "$tmp/db.age" "qingban/qingban-$(date +%F-%H%M).dump.age"
+SH
+  chmod 700 $OPT/backup.sh
+}
+
+if [ "${1:-}" = backup ]; then
+  export DEBIAN_FRONTEND=noninteractive
+  command -v age >/dev/null || { apt-get update -qq; apt-get install -y -qq age >/dev/null; }
+  read -rp "Bucket name (Bucket 名称): " BUCKET
+  read -rp "Region [cn-hangzhou]: " REGION; REGION=${REGION:-cn-hangzhou}
+  read -rp "Backup RAM user AccessKey ID: " AK
+  read -rsp "Backup RAM user AccessKey Secret (hidden): " SK; echo
+  NEWKEY=
+  PUB=$( [ -f $ETC/backup.env ] && sed -n 's/^AGE_PUB=//p' $ETC/backup.env || true)
+  if [ -z "$PUB" ]; then
+    umask 077; age-keygen -o /root/qingban-backup.key 2>/dev/null
+    PUB=$(age-keygen -y /root/qingban-backup.key)
+  fi
+  # the private key stays here only until it has been shown once (also after a first try that failed)
+  [ -f /root/qingban-backup.key ] && NEWKEY=1
+  umask 077
+  cat > $ETC/backup.env <<EOF
+OSS_BUCKET=$BUCKET
+OSS_REGION=$REGION
+OSS_ENDPOINT=${OSS_ENDPOINT:-oss-$REGION-internal.aliyuncs.com}
+OSS_AK=$AK
+OSS_SK=$SK
+AGE_PUB=$PUB
+${OSS_TEST_URL:+OSS_TEST_URL=$OSS_TEST_URL}
+EOF
+  chmod 600 $ETC/backup.env
+  mkdir -p $OPT; backup_files
+  echo "30 3 * * * root $OPT/backup.sh >> /var/log/qingban-backup.log 2>&1" > /etc/cron.d/qingban-backup
+  say "Sending a first copy now"
+  $OPT/backup.sh
+  # the old copies kept on this same disk are no longer needed
+  find /var/backups/qingban -name '*.dump' -delete 2>/dev/null || true
+  if [ -n "$NEWKEY" ]; then
+    say "YOUR BACKUP KEY. Save this line now in your password manager. Never send it in a chat."
+    echo
+    grep '^AGE-SECRET-KEY-' /root/qingban-backup.key
+    echo
+    echo "Without it nobody, not even you, can open the backups. It is deleted from this server now."
+    shred -u /root/qingban-backup.key 2>/dev/null || rm -f /root/qingban-backup.key
+  fi
+  echo "Done. A copy goes to the bucket every night at 03:30 (log: /var/log/qingban-backup.log)."
+  exit 0
+fi
+
+if [ "${1:-}" = restore ]; then
+  [ -f $ETC/backup.env ] || { echo "Run  bash install.sh backup  first."; exit 1; }
+  LAST=$(python3 $OPT/oss.py list qingban/ | awk '/\.dump\.age /{k=$1} END{print k}')
+  [ -n "$LAST" ] || { echo "No backups in the bucket yet."; exit 1; }
+  echo "Newest backup: $LAST"
+  read -rsp "Your backup key (AGE-SECRET-KEY-..., hidden): " KEY; echo
+  tmp=$(mktemp -d); chmod 755 "$tmp"; trap 'rm -rf "$tmp"' EXIT
+  ( umask 077; printf '%s\n' "$KEY" > "$tmp/key" )
+  python3 $OPT/oss.py get "$LAST" "$tmp/db.age"
+  age -d -i "$tmp/key" -o "$tmp/db.dump" "$tmp/db.age" || { echo "That key does not open this backup."; exit 1; }
+  chmod 644 "$tmp/db.dump"
+  if [ "${2:-}" = live ]; then
+    read -rp "This replaces ALL live data with $LAST. Type 恢复 to go on: " OK
+    [ "$OK" = 恢复 ] || { echo "Stopped, nothing changed."; exit 1; }
+    [ -z "$NO_SYSTEMD" ] && systemctl stop qingban-auth qingban-rest qingban-helper
+    runuser -u postgres -- pg_restore --clean --if-exists -d postgres "$tmp/db.dump" || true
+    [ -z "$NO_SYSTEMD" ] && systemctl start qingban-auth qingban-rest qingban-helper
+    DB=postgres
+  else
+    runuser -u postgres -- dropdb --if-exists qingban_check
+    runuser -u postgres -- createdb qingban_check
+    runuser -u postgres -- pg_restore -d qingban_check "$tmp/db.dump" 2>/dev/null || true
+    DB=qingban_check
+  fi
+  echo "Restored $LAST into $DB:"
+  runuser -u postgres -- psql -d $DB -Atc "select 'accounts: ' || count(*) from auth.users"
+  runuser -u postgres -- psql -d $DB -Atc "select '  ' || relname || ': ' || n_live_tup from pg_stat_user_tables where schemaname = 'public' order by relname" 2>/dev/null || true
+  [ "${2:-}" = live ] || echo "This was a test into a separate database; the app's data is untouched. Remove it with: sudo -u postgres dropdb qingban_check"
   exit 0
 fi
 
@@ -299,11 +483,15 @@ cat > /etc/caddy/Caddyfile <<EOF
 EOF
 if [ -z "$NO_SYSTEMD" ]; then systemctl enable caddy >/dev/null 2>&1; systemctl restart caddy; else caddy start --config /etc/caddy/Caddyfile --adapter caddyfile >/dev/null 2>&1; fi
 
-# a copy of the data every night at 03:30, the last 14 kept
-cat > /etc/cron.d/qingban-backup <<'EOF'
+# a copy of the data every night at 03:30: to the OSS bucket once  bash install.sh backup  has run, else on this disk
+if [ -f $ETC/backup.env ]; then
+  backup_files
+else
+  cat > /etc/cron.d/qingban-backup <<'EOF'
 30 3 * * * postgres pg_dump -Fc postgres > /var/backups/qingban/qingban-$(date +\%F).dump && find /var/backups/qingban -name '*.dump' -mtime +14 -delete
 EOF
-chown postgres /var/backups/qingban
+  chown postgres /var/backups/qingban
+fi
 
 say "7/7 Done"
 key() { python3 - "$1" <<'PY'
