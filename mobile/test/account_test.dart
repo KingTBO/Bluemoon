@@ -25,6 +25,7 @@ class FakeSupabase {
   bool google = true;
   int otpStatus = 200;
   int verifyStatus = 200; // the China edition's phone code (test/china_edition_test.dart)
+  int oneTapStatus = 200; // the China edition's 本机号码一键登录 (/functions/v1/one-tap)
 
   static Map<String, dynamic> session([String name = '']) => {
     'access_token': 'acc',
@@ -54,6 +55,11 @@ class FakeSupabase {
     if (p == '/auth/v1/user') return j(session('Tengbo')['user']);
     if (p == '/auth/v1/logout') return http.Response('', 204);
     if (p == '/functions/v1/delete-account') return j({'ok': true});
+    if (p == '/functions/v1/one-tap') {
+      if (oneTapStatus != 200) return j({'error': 'one-tap', 'message': 'For security purposes, you can only request this after 59 seconds.'}, oneTapStatus);
+      final u = session()['user'] as Map;
+      return j({...session(), 'user': {...u, 'email': '', 'phone': '8613900008762'}});
+    }
     if (p == '/rest/v1/rpc/trend_leave') return j(null);
     if (p == '/rest/v1/lightly_state' && r.method == 'GET') return j(row == null ? [] : [{'data': row, 'updated_at': 'x'}]);
     if (p == '/rest/v1/lightly_state' && r.method == 'POST') {

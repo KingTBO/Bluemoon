@@ -12,7 +12,7 @@ Bluemoon; China work must not change it.
 | Name under the icon | Bluemoon (中文: 轻伴) | 轻伴 in every language |
 | Language | English and 中文 (Me, Language) | 中文 only (Tengbo, 2026-12-06): no Language row, the phone's prompts in 中文 too (`Store.lang`, brand.json `zhOnly`) |
 | App's own link | `app.bluemoon.fasting://` | `app.bluemoon.fasting.cn://` |
-| Sign-in | optional (Apple, Google, email link) | REQUIRED before the app opens (Tengbo, 2026-12-06, picked "A · Sign in first, on the welcome"): phone number (+86) only, no Sign in with Apple (Tengbo, 2026-12-07); only once the China server is set (`Cloud.mustSignIn`) |
+| Sign-in | optional (Apple, Google, email link) | REQUIRED before the app opens (Tengbo, 2026-12-06, picked "A · Sign in first, on the welcome"): phone number (+86) only, no Sign in with Apple (Tengbo, 2026-12-07), 本机号码一键登录 first where the phone allows it (below); only once the China server is set (`Cloud.mustSignIn`) |
 | Server | Supabase in Ireland | its own small Supabase on one Alibaba Cloud ECS in Hangzhou (`docs/china-server.md`, `supabase/china/install.sh`) |
 | Import from other apps | yes | none (no app sold in mainland China exports its fasts; Zero is not there; checked 2026-12-06) |
 | Ramadan mode, prayer times, Qibla | yes | none (religious content online needs a licence in mainland China; `Store.ramOn`) |
@@ -73,6 +73,32 @@ Owner steps:
    "Enable automatic distribution" on. Builds reach no one until a tester is in a group.
 2. Once the China server exists: GitHub, Settings, Secrets and variables, Actions, **Variables** (not secrets, the
    values are public): `CN_CLOUD_URL` and `CN_CLOUD_KEY`. Until then the China build has no sign-in.
+
+## 本机号码一键登录 (one-tap with the phone's own number)
+
+Tengbo, 2026-12-07 (a friend's screenshot of 贝壳): "本机号码直接读取 不需要用户自己再去填写了"; he picked "A · 弹窗里一键登录"
+(`/mnt/project-files/fasting-app/china/one-tap/one-tap-options.png`). Tapping 手机号登录 first shows the carrier's own
+sheet with the phone's number half hidden (139 **** 8762), 本机号码一键登录 and 其他手机号登录. 其他手机号登录, a phone
+where the number can't be read (no cellular data, no SIM, a SIM from abroad, roaming outside mainland China, a carrier
+that refuses), or a sign-in the server can't finish, all go to the usual number + text code sheet.
+
+- **SDK:** Alibaba Cloud 号码认证 (the same service as our texts), Flutter package `ali_auth` 1.4.0 (bundles
+  ATAuthSDK). Only 轻伴 carries it: `tool/apply_brand.dart --edition cn` ("oneTap" in brand.json) adds the package and
+  `assets/cn/` and copies `lib/cn/one_tap_ali.dart` over the no-SDK `lib/cn/one_tap_impl.dart`, on the build machine
+  only. The carriers require their own sheet, so the SDK draws it (bottom sheet, dark, our yellow button and tick; its
+  look can only be checked on a phone in China).
+- **Agreement:** never pre-ticked; the line names 《用户协议》, 《隐私政策》 and the carrier's own terms (the SDK adds them
+  by carrier). The SDK must be listed under third-party SDKs in the privacy policy and in the APP备案.
+- **Server:** the SDK's one-time token goes to `/functions/v1/one-tap`; the helper asks Alibaba for the number
+  (GetMobile, the RAM user `sms` already may) and signs it in through Supabase Auth's own phone code, catching that code
+  in its Send SMS hook instead of texting it (`docs/china-server.md`). A second one-tap for the same number within a
+  minute is refused by Supabase's text limit, and the code sheet takes over.
+- **Owner steps:** 号码认证 console → 号码认证服务 → 认证方案管理 → 新增认证方案, iOS, Bundle ID
+  `app.bluemoon.fasting.cn`; copy the scheme's 秘钥 into the GitHub Actions **variable** `CN_ONETAP_IOS_KEY` (it ships
+  inside the app by design). Then re-run `bash install.sh` on the server for the new helper. Until the variable is set
+  the sheet goes straight to the text code.
+- **Testing** needs a phone in mainland China with a Chinese SIM and cellular data on.
+- **Cost:** about 0.03 to 0.05 元 per successful one-tap (Alibaba packages, 2026).
 
 ## Android
 

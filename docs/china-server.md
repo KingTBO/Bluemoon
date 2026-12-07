@@ -14,7 +14,7 @@ No Docker: Docker Hub is not reachable from mainland China. Everything is a pack
 | PostgreSQL | Ubuntu's own package, listens on localhost only | port 5432 |
 | Supabase Auth (GoTrue) | the same sign-in server supabase.co runs, pinned version | 127.0.0.1:9999, `/auth/v1/` |
 | PostgREST | the same data API, pinned version | 127.0.0.1:3000, `/rest/v1/` |
-| Helper (`/opt/qingban/helper.py`, Python, no packages) | Supabase Auth's Send SMS hook → Alibaba 号码认证 `SendSmsVerifyCode` (signed with the RAM user `sms`); `delete-account`; `cheer-push` answers "sent 0" (no push in China yet) | 127.0.0.1:9100, `/functions/v1/` |
+| Helper (`/opt/qingban/helper.py`, Python, no packages) | Supabase Auth's Send SMS hook → Alibaba 号码认证 `SendSmsVerifyCode` (signed with the RAM user `sms`); `one-tap` (本机号码一键登录: the carrier token → `GetMobile` → the number signs in through Supabase Auth's phone code, caught in the hook instead of texted; `docs/china-edition.md`); `delete-account`; `cheer-push` answers "sent 0" (no push in China yet) | 127.0.0.1:9100, `/functions/v1/` |
 | Caddy | the front door on port 80 | `/auth/v1`, `/rest/v1`, `/functions/v1` |
 
 The app's tables are the global ones (`supabase/schema.sql`, `friends.sql`, `push.sql`, `notification_copy.sql`,
@@ -91,3 +91,7 @@ Backups tested the same way (2026-12-07): `bash install.sh backup` against a loc
 request's V4 signature; first copy sent, the key shown once and deleted (also after a first try that could not reach
 OSS), `restore` into `qingban_check` (1 account back), a wrong key refused, `restore live` stops unless 恢复 is typed,
 and after deleting the account `restore live` brought it back.
+
+One-tap tested the same way (2026-12-07): with a fake Alibaba endpoint, a good token signs in 8613900008762 with no
+text sent (session, user and refresh all work), a bad token and a missing token are refused, an ordinary code is still
+texted, and a second one-tap within a minute gets Supabase's 429.

@@ -5,7 +5,9 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 
 import '../cloud/cloud.dart';
+import '../cn/one_tap.dart';
 import '../core/edition.dart';
+import '../core/friends.dart' show frBase;
 import '../native/haptics.dart';
 import '../state/store.dart';
 import '../ui/icons.dart';
@@ -23,7 +25,41 @@ import 'me.dart' show openPage;
 // Numbers are +86 only: Alibaba's texts reach mainland numbers only.
 
 /// [lede] is the line under "Sign in": what an account is for, from where the sheet opened.
-void phoneSignInSheet(BuildContext context, Store s, {required Say lede}) => showSheet(context, (c) => PhoneSignIn(s: s, lede: lede));
+///
+/// 本机号码一键登录 first (Tengbo picked "A · 弹窗里一键登录", 7 Dec 2026; lib/cn/one_tap.dart): where the phone's own
+/// number can be read, the carrier's sheet shows it with 本机号码一键登录; 其他手机号登录, a phone without one-tap, or a
+/// one-tap that fails at the server all come to this sheet with the number and a text code.
+Future<void> phoneSignInSheet(BuildContext context, Store s, {required Say lede}) async {
+  if (isChina && CloudCfg.ready) {
+    final zh = Lang.of(context);
+    final r = await oneTap.run(OneTapLook(
+      title: zh ? '登录' : 'Sign in',
+      button: zh ? '本机号码一键登录' : 'Sign in with this number',
+      other: zh ? '其他手机号登录' : 'Use another number',
+      agreeBefore: zh ? '我已阅读并同意' : 'I have read and agree to ',
+      terms: zh ? '《用户协议》' : 'Terms',
+      termsUrl: '${frBase}terms/?lang=${zh ? 'zh' : 'en'}',
+      privacy: zh ? '《隐私政策》' : 'Privacy Policy',
+      privacyUrl: '${frBase}privacy/?lang=${zh ? 'zh' : 'en'}',
+      mustAgree: zh ? '请先勾选同意协议' : 'Tick the box to agree first',
+      width: MediaQuery.sizeOf(context).width,
+    ));
+    if (r.end == OneTapEnd.cancel) return;
+    if (r.end == OneTapEnd.token) {
+      try {
+        await s.cloud.oneTapSignIn(r.token);
+        Haptics.play('success');
+        await oneTap.close();
+        return;
+      } on CloudError {
+        // the number could not be signed in this way (a second try within a minute, Alibaba refused): the code sheet
+      }
+    }
+    await oneTap.close();
+  }
+  if (!context.mounted) return;
+  await showSheet(context, (c) => PhoneSignIn(s: s, lede: lede));
+}
 
 class PhoneSignIn extends StatefulWidget {
   final Store s;

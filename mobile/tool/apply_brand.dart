@@ -7,6 +7,7 @@
 // Run from mobile/:  dart run tool/apply_brand.dart
 // Another store listing from the same code (brand.json "editions"), only in CI, never committed:
 //   dart run tool/apply_brand.dart --edition cn   (the China edition 轻伴, app.bluemoon.fasting.cn; .github/workflows/ios-cn.yml)
+//   (with "oneTap": adds the ali_auth package, assets/cn/ and lib/cn/one_tap_ali.dart for 本机号码一键登录)
 import 'dart:convert';
 import 'dart:io';
 
@@ -154,6 +155,16 @@ flutter_launcher_icons:
   adaptive_icon_background: "${brand['iconBackground']}"
   adaptive_icon_foreground: "design/${brand['icon']}"
 ''');
+  // 本机号码一键登录 (the China edition, Tengbo 2026-12-07): Alibaba's 号码认证 SDK (package ali_auth) and the sheet's
+  // pictures go into this build only; lib/cn/one_tap_ali.dart takes the place of the no-SDK lib/cn/one_tap_impl.dart.
+  if (brand['oneTap'] == true) {
+    final ps = File('pubspec.yaml');
+    var y = ps.readAsStringSync();
+    if (!y.contains('\n  ali_auth:')) y = y.replaceFirst('\ndependencies:\n', '\ndependencies:\n  ali_auth: 1.4.0\n');
+    if (!y.contains('- assets/cn/')) y = y.replaceFirst('\n  assets:\n', '\n  assets:\n    - assets/cn/\n');
+    ps.writeAsStringSync(y);
+    File('lib/cn/one_tap_ali.dart').copySync('lib/cn/one_tap_impl.dart');
+  }
   stdout.writeln('brand applied: $en / $zh, $appId');
 }
 

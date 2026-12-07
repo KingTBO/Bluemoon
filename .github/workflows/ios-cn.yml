@@ -74,6 +74,7 @@ jobs:
         run: |
           flutter pub get
           dart run tool/apply_brand.dart --edition cn
+          flutter pub get   # again: the edition adds ali_auth (本机号码一键登录, lib/cn/one_tap.dart)
           grep -q 'PRODUCT_BUNDLE_IDENTIFIER = app.bluemoon.fasting.cn;' ios/Runner.xcodeproj/project.pbxproj
       - name: The App Store Connect key
         if: steps.ok.outputs.go == 'true'
@@ -90,10 +91,14 @@ jobs:
         env:
           CN_CLOUD_URL: ${{ vars.CN_CLOUD_URL }}
           CN_CLOUD_KEY: ${{ vars.CN_CLOUD_KEY }}
+          # Alibaba 号码认证 SDK key for 本机号码一键登录 (认证方案, iOS, Bundle ID app.bluemoon.fasting.cn); without it the
+          # sign-in sheet goes straight to the text code
+          CN_ONETAP_IOS_KEY: ${{ vars.CN_ONETAP_IOS_KEY }}
         run: |
           [ -n "$CN_CLOUD_URL" ] || echo "::notice::No China server yet (repository variables CN_CLOUD_URL, CN_CLOUD_KEY): this build has no sign-in."
           flutter build ios --release --no-codesign --build-name "${{ steps.v.outputs.version }}" --build-number "${{ github.run_number }}" \
-            --dart-define=EDITION=cn --dart-define=CN_CLOUD_URL="$CN_CLOUD_URL" --dart-define=CN_CLOUD_KEY="$CN_CLOUD_KEY"
+            --dart-define=EDITION=cn --dart-define=CN_CLOUD_URL="$CN_CLOUD_URL" --dart-define=CN_CLOUD_KEY="$CN_CLOUD_KEY" \
+            --dart-define=CN_ONETAP_IOS_KEY="$CN_ONETAP_IOS_KEY"
       # automatic signing also registers the Live Activity extension's id (app.bluemoon.fasting.cn.LightlyLive) the
       # first time, through the same key
       - name: Archive and sign

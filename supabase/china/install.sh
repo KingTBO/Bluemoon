@@ -337,8 +337,9 @@ chmod 640 $ETC/auth.env $ETC/rest.env; chown root:postgres $ETC/auth.env $ETC/re
 
 say "5/7 Helper (texts, Delete account)"
 cat > $OPT/helper.py <<'PY'
-# 轻伴 server helper: GoTrue's Send SMS hook -> Alibaba SendSmsVerifyCode, and /delete-account. Python stdlib only.
-import base64, hashlib, hmac, json, os, subprocess, time, urllib.parse, urllib.request, uuid
+# 轻伴 server helper: GoTrue's Send SMS hook -> Alibaba SendSmsVerifyCode, /one-tap (本机号码一键登录), /delete-account.
+# Python stdlib only.
+import base64, hashlib, hmac, json, os, subprocess, threading, time, urllib.parse, urllib.request, uuid
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -373,14 +374,13 @@ def hook_ok(hdr, body):  # Standard Webhooks signature from Supabase Auth
     except Exception:
         return False
 
-def send_sms(phone, code):
+def ali_rpc(params):
+    """One call to Alibaba's 号码认证 API (dypnsapi, RPC signature v1). Returns (answer, error)."""
     A = env('/etc/qingban/sms.env')
-    if not A.get('ALI_AK'): return 'texts not set up yet (run: bash install.sh sms)'
-    p = {'Action': 'SendSmsVerifyCode', 'Version': '2017-05-25', 'Format': 'JSON', 'AccessKeyId': A['ALI_AK'],
+    if not A.get('ALI_AK'): return None, 'Alibaba keys not set up yet (run: bash install.sh sms)'
+    p = {'Version': '2017-05-25', 'Format': 'JSON', 'AccessKeyId': A['ALI_AK'],
          'SignatureMethod': 'HMAC-SHA1', 'SignatureVersion': '1.0', 'SignatureNonce': uuid.uuid4().hex,
-         'Timestamp': datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
-         'PhoneNumber': phone[-11:], 'CountryCode': '86', 'SignName': A['SMS_SIGN'], 'TemplateCode': A['SMS_TEMPLATE'],
-         'TemplateParam': json.dumps({'code': code, 'min': '5'})}
+         'Timestamp': datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'), **params}
     q = lambda s: urllib.parse.quote(str(s), safe='~')
     canon = '&'.join(f'{q(k)}={q(p[k])}' for k in sorted(p))
     p['Signature'] = base64.b64encode(hmac.new((A['ALI_SK'] + '&').encode(), f'GET&%2F&{q(canon)}'.encode(), hashlib.sha1).digest()).decode()
@@ -390,8 +390,46 @@ def send_sms(phone, code):
     except urllib.error.HTTPError as e:
         r = json.loads(e.read() or b'{}')
     except Exception as e:
-        return f'alibaba unreachable: {e}'
-    return None if r.get('Code') == 'OK' else f"alibaba: {r.get('Code')} {r.get('Message')}"
+        return None, f'alibaba unreachable: {e}'
+    return (r, None) if r.get('Code') == 'OK' else (None, f"alibaba: {r.get('Code')} {r.get('Message')}")
+
+def send_sms(phone, code):
+    A = env('/etc/qingban/sms.env')
+    _, err = ali_rpc({'Action': 'SendSmsVerifyCode', 'PhoneNumber': phone[-11:], 'CountryCode': '86',
+                      'SignName': A.get('SMS_SIGN', ''), 'TemplateCode': A.get('SMS_TEMPLATE', ''),
+                      'TemplateParam': json.dumps({'code': code, 'min': '5'})})
+    return err
+
+# 本机号码一键登录 (Tengbo picked A, 2026-12-07): the app gets a one-time token from the phone's carrier through
+# Alibaba's SDK; Alibaba turns it into the phone's number (GetMobile). The number then signs in through Supabase
+# Auth's own phone code, except that this helper catches the code in the Send SMS hook instead of texting it, so
+# accounts, sessions and refresh work exactly as with a texted code.
+CAUGHT, CAUGHT_LOCK = {}, threading.Lock()
+
+def auth(path, body):
+    req = urllib.request.Request('http://127.0.0.1:9999' + path, data=json.dumps(body).encode(), method='POST',
+                                 headers={'Content-Type': 'application/json'})
+    try:
+        return 200, json.loads(urllib.request.urlopen(req, timeout=15).read() or b'{}')
+    except urllib.error.HTTPError as e:
+        try: return e.code, json.loads(e.read() or b'{}')
+        except Exception: return e.code, {}
+
+def one_tap(token):
+    r, err = ali_rpc({'Action': 'GetMobile', 'AccessToken': token})
+    if err: return 400, {'error': 'one-tap', 'message': err}
+    mobile = ((r.get('GetMobileResultDTO') or {}).get('Mobile') or '').strip()
+    if not (len(mobile) == 11 and mobile.isdigit()): return 400, {'error': 'one-tap', 'message': 'no number'}
+    key = '86' + mobile
+    with CAUGHT_LOCK: CAUGHT[key] = None
+    try:
+        code, ans = auth('/otp', {'phone': '+' + key, 'create_user': True, 'channel': 'sms'})
+        if code != 200: return code, {'error': 'one-tap', 'message': ans.get('msg') or ans.get('message') or 'otp'}
+        with CAUGHT_LOCK: otp = CAUGHT.get(key)
+        if not otp: return 500, {'error': 'one-tap', 'message': 'no code'}
+        return auth('/verify', {'type': 'sms', 'phone': '+' + key, 'token': otp})
+    finally:
+        with CAUGHT_LOCK: CAUGHT.pop(key, None)
 
 def psql(sql, uid):
     return subprocess.run(['psql', '-v', 'ON_ERROR_STOP=1', '-qAt', '-v', f'uid={uid}', '-c', sql], capture_output=True, text=True).returncode == 0
@@ -407,9 +445,17 @@ class H(BaseHTTPRequestHandler):
         if self.path == '/send-sms':
             if not hook_ok({k.lower(): v for k, v in self.headers.items()}, body): return self.reply(401, {'error': {'http_code': 401, 'message': 'bad signature'}})
             d = json.loads(body)
+            ph = ''.join(c for c in d['user']['phone'] if c.isdigit())
+            with CAUGHT_LOCK:
+                if ph in CAUGHT: CAUGHT[ph] = d['sms']['otp']; return self.reply(200, {})  # one-tap: no text
             err = send_sms(d['user']['phone'], d['sms']['otp'])
             if err: print(err, flush=True); return self.reply(500, {'error': {'http_code': 500, 'message': err}})
             return self.reply(200, {})
+        if self.path == '/one-tap':
+            try: tok = json.loads(body or b'{}').get('token') or ''
+            except Exception: tok = ''
+            if not tok or len(tok) > 4096: return self.reply(400, {'error': 'one-tap', 'message': 'no token'})
+            return self.reply(*one_tap(tok))
         if self.path == '/delete-account':
             uid = jwt_sub((self.headers.get('Authorization') or '').replace('Bearer ', '').strip())
             if not uid: return self.reply(401, {'error': 'signed out'})
