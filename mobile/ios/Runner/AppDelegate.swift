@@ -1,4 +1,4 @@
-import AVFoundation
+import AudioToolbox
 import Flutter
 import UIKit
 import UserNotifications
@@ -82,14 +82,15 @@ final class LightlyNative: NSObject, FlutterPlugin {
   }
 }
 
-/// The iPhone side of lib/native/sounds.dart: the app's short sounds (the set "Light", docs/sounds.md).
-/// The audio session is Ambient: the sounds mix with whatever music is playing (never stop it), and the ring/silent
-/// switch silences them, like the keyboard's clicks (the haptics keep working on silent). The notification versions are
-/// copied to Library/Sounds, where the system looks for a notification's sound by name (bm_goal.wav and so on).
+/// The iPhone side of lib/native/sounds.dart: the app's short sounds (docs/sounds.md).
+/// Since 0.175.2 they are system sounds (Audio Services), like the keyboard's clicks: they play at the phone's
+/// Ringer and Alerts volume, the same volume as its notifications and ringtone, not at the media volume (Tengbo,
+/// 2026-12-08: "balanced based on the phone ringtone setup, especially the volume"). The ring/silent switch mutes them,
+/// music keeps playing, and the haptics stay as they are (docs/haptics.md). The notification versions are copied to
+/// Library/Sounds, where the system looks for a notification's sound by name (bm_goal2.wav and so on).
 final class SoundPlayer: NSObject {
   static let shared = SoundPlayer()
-  private var players: [String: AVAudioPlayer] = [:]
-  private var fades: [String: Int] = [:]
+  private var ids: [String: SystemSoundID] = [:]
   private var registrar: FlutterPluginRegistrar?
 
   static func register(with registrar: FlutterPluginRegistrar) {
@@ -102,36 +103,22 @@ final class SoundPlayer: NSObject {
     let a = call.arguments as? [String: Any] ?? [:]
     switch call.method {
     case "load":
-      try? AVAudioSession.sharedInstance().setCategory(.ambient, mode: .default, options: [.mixWithOthers])
-      for (name, asset) in (a["files"] as? [String: String]) ?? [:] where players[name] == nil {
-        guard let path = path(asset), let p = try? AVAudioPlayer(contentsOf: URL(fileURLWithPath: path)) else { continue }
-        p.prepareToPlay()
-        players[name] = p
+      for (name, asset) in (a["files"] as? [String: String]) ?? [:] where ids[name] == nil {
+        guard let path = path(asset) else { continue }
+        var id: SystemSoundID = 0
+        if AudioServicesCreateSystemSoundID(URL(fileURLWithPath: path) as CFURL, &id) == kAudioServicesNoError {
+          ids[name] = id
+        }
       }
       install((a["notify"] as? [String: String]) ?? [:])
       result(nil)
     case "play":
-      if let name = a["name"] as? String, let p = players[name] {
-        fades[name, default: 0] += 1 // a fade still running for this sound must not stop the new one
-        p.stop()
-        p.currentTime = 0
-        p.volume = 1
-        p.play()
+      if let name = a["name"] as? String, let id = ids[name] {
+        AudioServicesPlaySystemSound(id)
       }
       result(nil)
     case "stop":
-      if let name = a["name"] as? String, let p = players[name], p.isPlaying {
-        let fade = Double((a["fadeMs"] as? Int) ?? 0) / 1000
-        fades[name, default: 0] += 1
-        let token = fades[name]
-        p.setVolume(0, fadeDuration: fade)
-        DispatchQueue.main.asyncAfter(deadline: .now() + fade) { [weak self] in
-          guard self?.fades[name] == token else { return }
-          p.stop()
-          p.currentTime = 0
-          p.volume = 1
-        }
-      }
+      // system sounds are short and cannot be stopped; nothing in the app stops one any more (the hold sound went in 0.167.0)
       result(nil)
     default:
       result(FlutterMethodNotImplemented)
@@ -152,8 +139,8 @@ final class SoundPlayer: NSObject {
     for (file, asset) in files {
       guard let src = path(asset) else { continue }
       let dst = dir.appendingPathComponent(file)
-      func size(_ p: String) -> Int { ((try? fm.attributesOfItem(atPath: p))?[.size] as? NSNumber)?.intValue ?? -1 }
-      if size(dst.path) == size(src) { continue }
+      // compared by content: a sound made softer or louder keeps its length (0.175.2), so a size check would miss it
+      if let a = fm.contents(atPath: dst.path), let b = fm.contents(atPath: src), a == b { continue }
       try? fm.removeItem(at: dst)
       try? fm.copyItem(atPath: src, toPath: dst.path)
     }
