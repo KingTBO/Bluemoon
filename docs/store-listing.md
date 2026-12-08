@@ -25,7 +25,7 @@ While you fast, a moon fills by night and a sun by day, following the sunrise an
 • Care mode. If you are pregnant or breastfeeding, take diabetes medicine or have a history of eating disorders, Bluemoon stays gentle: shorter fasts, no streaks, no long fasts.
 • Ramadan mode, free. Suhoor ends at your real dawn and iftar starts at your real sunset, with prayer times and a Qibla compass.
 • Days. See every fast, your hours and your month at a glance. Fix a start or end time any time.
-• Friends, if you want them. A small group of up to six people under a star-sign sky. Your weight is never shared.
+• Friends, if you want them. A small group of up to 10 people under a star-sign sky. Your weight is never shared.
 • Bring your history. Import your past fasts from Zero or a CSV file.
 • Apple Health and Health Connect, only if you turn them on.
 
@@ -54,7 +54,7 @@ Bluemoon is not medical advice. Please talk to your doctor before fasting if you
 • 关怀模式。如果你怀孕或哺乳、服用糖尿病药物或有进食障碍史，轻伴会保持温和：较短的断食，没有连续天数，没有长时间断食。
 • 斋月模式，免费。封斋在你那里真实的黎明结束，开斋在真实的日落开始，还有礼拜时间和朝向指南针。
 • 日子。每次断食、总小时和整个月一目了然，开始和结束时间随时可以改。
-• 朋友，想要才有。最多六个人的小组，在星座天空下一起断食。体重永远不会分享。
+• 朋友，想要才有。最多十个人的小组，在星座天空下一起断食。体重永远不会分享。
 • 带上你的记录。可以从 Zero 或 CSV 文件导入以前的断食。
 • Apple 健康和 Health Connect，只有你打开才会使用。
 

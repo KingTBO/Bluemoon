@@ -6,6 +6,10 @@ Categories: **feature**, **fix**, **design**, **copy**, **docs**, **performance*
 
 Bluemoon and the China edition 轻伴 are kept apart for testers (Tengbo, 2026-12-06): a change only to 轻伴 says so in its first sentence (start it with "轻伴 (China edition):" or name the China edition), and Bluemoon's TestFlight "What to Test" leaves it out (`mobile/tool/testflight_external.mjs`). A change to both does not name 轻伴 in its first sentence.
 
+## 0.175.4
+- **docs** The store text says friend groups hold up to 10 people (it said six; the app allows 10), in English and 中文. The design tokens name Instrument Sans, the app's font since 0.157.0, instead of SF Pro. Varun's shared team notes (2026-12-07) found both; Tengbo picked "Fix group size and font now" (2026-12-08). The Ramadan mode lines in the store text stay until Tengbo decides whether Ramadan mode is in the app at launch.
+- Tested: tokens.json still parses; `mobile/tool/apply_brand.dart` reads no font tokens, so the app is unchanged; version test files agree (0.175.4).
+
 ## 0.175.3
 - **fix** 轻伴 (China edition): one-tap sign-in waits longer for the carrier, and test builds say why it didn't come up. Tengbo, 2026-12-08: a friend in China on 5G tapped 手机号登录 and got the number and code sheet, "号码没有直接弹出来". The SDK runs its check, a pre-fetch and the token call one after another, each allowed up to 5 s, and the app gave up after 6 s, so on a slow first try in China the carrier's sheet could be cut off before it appeared. It now waits up to 12 s (abroad or without a Chinese SIM the SDK says no at once, so nothing changes there). In TestFlight builds (`CN_ONETAP_DIAG`), when one-tap isn't available the code sheet shows the SDK's codes in small grey letters under the agreement line (e.g. "一键登录 · 600024 600008 …"), so a screenshot tells us the reason; the store build will not show it.
 - Tested: China edition and account tests (38; the note never shows without the test switch); analyze; the China build's one-tap file analyzed against ali_auth 1.4.0.
