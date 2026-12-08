@@ -853,7 +853,12 @@ extension _Steps on SetupState {
         ]),
       ),
     ]);
-    return _frame(i, k, ink, bg, body, [_Btn(l('Open Bluemoon', '打开轻伴'), ink: btnInk, onTap: finish, key: const ValueKey('obDone'))], true, id, mq, zh);
+    return _frame(i, k, ink, bg, body, [
+      _Btn(l('Open Bluemoon', '打开轻伴'), ink: btnInk, onTap: finish, key: const ValueKey('obDone')),
+      // signed out, one quiet line offers the backup, in the text's ink (white once the night sky is in) (Tengbo, 2026-12-08: "we can also do A as well, just last one at
+      // the onboarding"); never a step of its own, and Open Bluemoon stays the one button
+      if (!isChina && !s.cloud.signedIn) _SignInLine(ink: ink, zh: zh, save: true, onTap: () => signIn(save: true)),
+    ], true, id, mq, zh);
   }
 }
 
@@ -1068,19 +1073,22 @@ class _Swap extends StatelessWidget {
 }
 
 /// The big buttons at the foot: the main one, or a quiet text one under it.
-/// "Already have an account? Sign in" under Get started on the welcome (0.145.0).
+/// "Already have an account? Sign in" under Get started on the welcome (0.145.0), and "Want a backup of your fasts?
+/// Sign in" under Open Bluemoon on You're set (0.176.0, [save]).
 class _SignInLine extends StatelessWidget {
   final _Ink ink;
-  final bool zh;
+  final bool zh, save;
   final VoidCallback onTap;
-  const _SignInLine({required this.ink, required this.zh, required this.onTap});
+  const _SignInLine({required this.ink, required this.zh, required this.onTap, this.save = false});
   @override
-  Widget build(BuildContext context) => Semantics(
+  Widget build(BuildContext context) {
+    final lead = save ? (zh ? '想给断食留个备份？' : 'Want a backup of your fasts? ') : (zh ? '已有账号？' : 'Already have an account? ');
+    return Semantics(
         button: true,
-        label: zh ? '已有账号？登录' : 'Already have an account? Sign in',
+        label: '$lead${zh ? '登录' : 'Sign in'}',
         excludeSemantics: true,
         child: Pressable(
-          key: const ValueKey('obSignIn'),
+          key: ValueKey(save ? 'obSaveLine' : 'obSignIn'),
           scale: 1,
           onTap: onTap,
           child: ConstrainedBox(
@@ -1088,7 +1096,7 @@ class _SignInLine extends StatelessWidget {
             child: Center(
               child: Text.rich(
                 TextSpan(children: [
-                  TextSpan(text: zh ? '已有账号？' : 'Already have an account? '),
+                  TextSpan(text: lead),
                   TextSpan(text: zh ? '登录' : 'Sign in', style: TextStyle(fontWeight: FontWeight.w600, color: ink.label)),
                 ]),
                 textAlign: TextAlign.center,
@@ -1098,6 +1106,7 @@ class _SignInLine extends StatelessWidget {
           ),
         ),
       );
+  }
 }
 
 class _Btn extends StatelessWidget {
