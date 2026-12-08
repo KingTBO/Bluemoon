@@ -460,11 +460,12 @@ void main() {
 
     testWidgets("其他手机号登录, or a phone where the number can't be read, opens the number + code sheet", (t) async {
       for (final end in [OneTapEnd.other, OneTapEnd.unavailable]) {
-        ft.next = OneTapResult(end);
+        ft.next = OneTapResult(end, '', '600024 600008 蜂窝网络未开启');
         await setup.fresh(t);
         await t.tap(k('obPhone'));
         await step(t, 900);
         expect(k('phNumberStep'), findsOneWidget, reason: '$end');
+        expect(k('phOneTapNote'), findsNothing, reason: "why one-tap didn't come up shows only in test builds (CN_ONETAP_DIAG)");
         expect(fake.to('/functions/v1/one-tap'), isEmpty);
         await t.pumpWidget(const SizedBox());
         await step(t, 300);

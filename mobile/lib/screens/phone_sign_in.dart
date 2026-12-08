@@ -30,6 +30,7 @@ import 'me.dart' show openPage;
 /// number can be read, the carrier's sheet shows it with 本机号码一键登录; 其他手机号登录, a phone without one-tap, or a
 /// one-tap that fails at the server all come to this sheet with the number and a text code.
 Future<void> phoneSignInSheet(BuildContext context, Store s, {required Say lede}) async {
+  var why = '';
   if (isChina && CloudCfg.ready) {
     final zh = Lang.of(context);
     final r = await oneTap.run(OneTapLook(
@@ -45,6 +46,7 @@ Future<void> phoneSignInSheet(BuildContext context, Store s, {required Say lede}
       width: MediaQuery.sizeOf(context).width,
     ));
     if (r.end == OneTapEnd.cancel) return;
+    why = r.why;
     if (r.end == OneTapEnd.token) {
       try {
         await s.cloud.oneTapSignIn(r.token);
@@ -58,13 +60,16 @@ Future<void> phoneSignInSheet(BuildContext context, Store s, {required Say lede}
     await oneTap.close();
   }
   if (!context.mounted) return;
-  await showSheet(context, (c) => PhoneSignIn(s: s, lede: lede));
+  await showSheet(context, (c) => PhoneSignIn(s: s, lede: lede, note: oneTapDiag ? why : ''));
 }
 
 class PhoneSignIn extends StatefulWidget {
   final Store s;
   final Say lede;
-  const PhoneSignIn({super.key, required this.s, required this.lede});
+
+  /// Test builds only: why one-tap didn't come up (see [oneTapDiag]), in small grey letters under the agreement.
+  final String note;
+  const PhoneSignIn({super.key, required this.s, required this.lede, this.note = ''});
   @override
   State<PhoneSignIn> createState() => _PhoneSignInState();
 }
@@ -236,6 +241,11 @@ class _PhoneSignInState extends State<PhoneSignIn> {
           if (agreed) err = '';
           Haptics.play('light');
         })),
+        if (widget.note.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 2, 16, 0),
+            child: Text('一键登录 · ${widget.note}', key: const ValueKey('phOneTapNote'), style: TextStyle(fontSize: 12, height: 1.35, color: pal.label3)),
+          ),
         const SizedBox(height: 6),
       ],
     );

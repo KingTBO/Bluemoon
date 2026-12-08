@@ -98,7 +98,7 @@ jobs:
           [ -n "$CN_CLOUD_URL" ] || echo "::notice::No China server yet (repository variables CN_CLOUD_URL, CN_CLOUD_KEY): this build has no sign-in."
           flutter build ios --release --no-codesign --build-name "${{ steps.v.outputs.version }}" --build-number "${{ github.run_number }}" \
             --dart-define=EDITION=cn --dart-define=CN_CLOUD_URL="$CN_CLOUD_URL" --dart-define=CN_CLOUD_KEY="$CN_CLOUD_KEY" \
-            --dart-define=CN_ONETAP_IOS_KEY="$CN_ONETAP_IOS_KEY"
+            --dart-define=CN_ONETAP_IOS_KEY="$CN_ONETAP_IOS_KEY" --dart-define=CN_ONETAP_DIAG=true
       # automatic signing also registers the Live Activity extension's id (app.bluemoon.fasting.cn.LightlyLive) the
       # first time, through the same key
       - name: Archive and sign

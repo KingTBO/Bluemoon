@@ -22,6 +22,10 @@ class _Ali implements OneTap {
   Timer? _slow;
   bool _shown = false;
   bool _listening = false;
+  final List<String> _trail = [];
+  String _msg = '';
+
+  OneTapResult _none() => OneTapResult(OneTapEnd.unavailable, '', [..._trail, if (_msg.isNotEmpty) _msg].join(' '));
 
   void _end(OneTapResult r) {
     _slow?.cancel();
@@ -33,15 +37,20 @@ class _Ali implements OneTap {
   void _on(dynamic e) {
     if (e is! Map) return;
     final code = '${e['code'] ?? e['resultCode'] ?? ''}';
+    if (code != '500004') {
+      _trail.add(code);
+      final m = '${e['msg'] ?? ''}';
+      if (m.isNotEmpty) _msg = m;
+    }
     if (kDebugMode) debugPrint('one-tap: $e');
     switch (code) {
       case '600000': // the token
         final t = '${e['data'] ?? e['token'] ?? ''}';
-        _end(t.isEmpty ? const OneTapResult(OneTapEnd.unavailable) : OneTapResult(OneTapEnd.token, t));
+        _end(t.isEmpty ? _none() : OneTapResult(OneTapEnd.token, t));
       case '700000': // closed (back / ✕)
       case '600002': // could not show the sheet
         _shown = false;
-        _end(OneTapResult(code == '700000' ? OneTapEnd.cancel : OneTapEnd.unavailable));
+        _end(code == '700000' ? const OneTapResult(OneTapEnd.cancel) : _none());
       case '700001': // 其他手机号登录
         _end(const OneTapResult(OneTapEnd.other));
       case '500004': // the plugin's hello (its SDK version) when we start listening
@@ -63,7 +72,7 @@ class _Ali implements OneTap {
       case '700020':
         break;
       default: // every other code is "no one-tap here": no cellular data, no SIM, roaming, carrier refused...
-        if (!_shown) _end(const OneTapResult(OneTapEnd.unavailable));
+        if (!_shown) _end(_none());
     }
   }
 
@@ -72,10 +81,15 @@ class _Ali implements OneTap {
     if (_wait != null) return const OneTapResult(OneTapEnd.cancel);
     final w = _wait = Completer<OneTapResult>();
     _shown = false;
-    // the carrier answers within a few seconds or not at all: then the text code
-    _slow = Timer(const Duration(seconds: 6), () {
+    _trail.clear();
+    _msg = '';
+    // the carrier answers within a few seconds or not at all: then the text code. The plugin goes through the SDK's
+    // check, a pre-fetch and the token call one after another (each may take up to 5 s on a slow first try in China),
+    // so allow 12 s; abroad or without a Chinese SIM the SDK says no at once, long before that.
+    _slow = Timer(const Duration(seconds: 12), () {
       if (!_shown) {
-        _end(const OneTapResult(OneTapEnd.unavailable));
+        _trail.add('timeout 12s');
+        _end(_none());
         _send(AliAuth.quitPage);
       }
     });
@@ -83,7 +97,10 @@ class _Ali implements OneTap {
       // listen once: listening again drops the plugin's event line for a moment, and an initSdk sent then is lost
       if (!_listening) {
         _listening = true;
-        AliAuth.loginListen(onEvent: _on, onError: (_) => _end(const OneTapResult(OneTapEnd.unavailable)));
+        AliAuth.loginListen(onEvent: _on, onError: (e) {
+          _trail.add('listen error $e');
+          _end(_none());
+        });
       }
       final bw = (look.width - 32).floorToDouble();
       final model = AliAuthModel(
@@ -151,8 +168,9 @@ class _Ali implements OneTap {
         isHiddenToast: false,
       );
       _send(() => AliAuth.initSdk(model));
-    } catch (_) {
-      _end(const OneTapResult(OneTapEnd.unavailable));
+    } catch (e) {
+      _trail.add('start error $e');
+      _end(_none());
     }
     return w.future;
   }
