@@ -450,7 +450,8 @@ extension _Steps on SetupState {
         Expanded(
           child: Align(
             alignment: Alignment.centerRight,
-            child: k == 'welcome'
+            // 轻伴 is 中文 only (Tengbo, 2026-12-06): no English switch on its welcome
+            child: k == 'welcome' && !isChina
                 ? GestureDetector(
                     key: const ValueKey('obLang'),
                     behavior: HitTestBehavior.opaque,

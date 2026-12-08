@@ -51,8 +51,9 @@ const oneTapDiag = bool.fromEnvironment('CN_ONETAP_DIAG');
 
 /// The words on the SDK's sheet and the links its agreement line opens.
 class OneTapLook {
-  final String title, button, other, agreeBefore, terms, termsUrl, privacy, privacyUrl, mustAgree;
-  final double width;
+  final String title, button, other, agreeBefore, terms, termsUrl, privacy, privacyUrl, mustAgree, agreeGo;
+  /// The screen's width, and the home indicator's height under the sheet.
+  final double width, bottom;
   const OneTapLook({
     required this.title,
     required this.button,
@@ -64,6 +65,8 @@ class OneTapLook {
     required this.privacyUrl,
     required this.mustAgree,
     required this.width,
+    this.agreeGo = '同意并登录',
+    this.bottom = 0,
   });
 }
 
