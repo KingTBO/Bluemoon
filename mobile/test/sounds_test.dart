@@ -96,6 +96,15 @@ void main() {
     }
   });
 
+  test('a notification sound is the very file the app plays, so both have the same, balanced level (0.175.2)', () {
+    // levels come from tool/sounds/balance.py; a re-level must reach res/raw too, and iPhone copies from assets/sounds
+    for (final e in Sounds.notify.entries) {
+      final app = File('assets/sounds/${e.key}.wav').readAsBytesSync();
+      final raw = File('android/app/src/main/res/raw/${e.value}').readAsBytesSync();
+      expect(raw, app, reason: '${e.value} matches ${e.key}.wav');
+    }
+  });
+
   test('the cheer push names the cheer sound and the channel the app makes for it', () {
     // a changed cheer sound needs a new file name and channel id on both sides (docs/sounds.md)
     final push = File('../supabase/functions/cheer-push/index.ts').readAsStringSync();
