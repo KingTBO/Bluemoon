@@ -13,6 +13,10 @@ Signing in only backs up and syncs; every feature works signed out.
 Every sign-in uses PKCE: the code in the link only works together with a secret the phone kept, so another app that catches
 the link can do nothing with it.
 
+## When the app offers to sign in (since 0.176.0)
+
+Setup never asks. Someone who already has an account signs in from the line under Get started (0.145.0). Everyone else is offered sign-in once a fast is worth keeping (Tengbo picked "B · After the first fast", 2026-12-08): a small card in the sheet that opens when the first fast reaches its goal, kept in "Your last fast" for that fast, once more on a fast that ends a week later, then never again (sign-in stays in Me and Friends). Its ✕ ends it for good. Code: `mobile/lib/screens/save_card.dart`; the rules are `Store.saveAskDue`, `saveAskMade`, `saveAskOn`, `saveAskOff`, kept on the phone in `prefs.saveAsk` (`{n, at, fid, off}`). Not in the China edition, which signs in first.
+
 ## Settings only the project owner can change
 
 1. **Supabase, Authentication, URL Configuration, Redirect URLs:** add `app.bluemoon.fasting://**` (keep `app.lightly.fasting.preview://**` while old test installs exist).

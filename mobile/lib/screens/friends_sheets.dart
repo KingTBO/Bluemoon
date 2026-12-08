@@ -156,21 +156,23 @@ class _Row extends StatelessWidget {
 }
 
 // ---------- Sign in ----------
+const _saveLede = ('Your fasts are backed up and come with you to a new phone. Everything works without an account too.', '断食记录会备份，换手机也带得走。不登录，一切照常能用。');
+
 /// Apple, Google or email. From Friends it says only Friends needs an account; from the welcome screen ([back]) it says
-/// the backup comes back (0.145.0).
+/// the backup comes back (0.145.0); from the offer after a fast ([save], 0.176.0) that the fasts are backed up.
 /// The China edition signs in with a phone number instead (lib/screens/phone_sign_in.dart).
-void frSignInSheet(BuildContext context, Store s, {bool back = false}) => isChina
+void frSignInSheet(BuildContext context, Store s, {bool back = false, bool save = false}) => isChina
     ? phoneSignInSheet(
         context,
         s,
-        lede: back ? ('Your fasts and settings come back from your backup.', '你的断食记录和设置会从备份中恢复。') : ('Only Friends needs an account.', '只有朋友功能需要账号。'),
+        lede: back ? ('Your fasts and settings come back from your backup.', '你的断食记录和设置会从备份中恢复。') : save ? _saveLede : ('Only Friends needs an account.', '只有朋友功能需要账号。'),
       )
     : showSheet(context, (c) {
   final pal = Palette.of(c);
   return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
     SheetHead(
       _l(c, 'Sign in', '登录'),
-      lede: back ? _l(c, 'Your fasts and settings come back from your backup.', '你的断食记录和设置会从备份中恢复。') : _l(c, 'Only Friends needs an account.', '只有朋友功能需要账号。'),
+      lede: back ? _l(c, 'Your fasts and settings come back from your backup.', '你的断食记录和设置会从备份中恢复。') : save ? _l(c, _saveLede.$1, _saveLede.$2) : _l(c, 'Only Friends needs an account.', '只有朋友功能需要账号。'),
     ),
     Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),

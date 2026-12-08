@@ -123,7 +123,10 @@ class Store extends ChangeNotifier {
   Map<String, dynamic>? careUndo; // a health answer added in the last 24 hours, with the plan from before {k, at, prev}
   String theme = 'auto'; // Me, Appearance: auto (follows the phone), light, dark
   bool d3 = true; // Me, 3D moon and sun: off draws the flat disc
-  bool backupAsked = false; // the end of the first finished fast offered a backup once
+  /// The offer to sign in and back up, for someone signed out (Tengbo, 2026-12-08, picked "B · after the first
+  /// fast"): {n: times made (1 after the first finished fast, 2 a week later, then never), at: when it was first
+  /// made (ms), fid: the fast it was last made on, off: true once its ✕ was tapped}. Null until it is first made.
+  Map<String, dynamic>? saveAsk;
   Object? impTip; // the Days line "Used another app?": null (not shown yet), when it first showed (ms), or 'off'
   void Function(int tab)? goTab; // set by Home: an import's "See in Days" moves to that tab
 
@@ -192,7 +195,10 @@ class Store extends ChangeNotifier {
     careUndo = ((j['profile'] as Map?)?['careUndo'] as Map?)?.cast<String, dynamic>();
     theme = j['theme'] as String? ?? 'auto';
     d3 = p['d3'] != false;
-    backupAsked = p['backupAsked'] == true;
+    saveAsk = (p['saveAsk'] is Map) ? (p['saveAsk'] as Map).cast<String, dynamic>() : null;
+    // test builds up to 0.175.4 offered an email backup once, at the end of the first finished fast: that counts as
+    // the first offer, so only the one a week later is left
+    if (saveAsk == null && p['backupAsked'] == true) saveAsk = {'n': 1, 'at': 0};
     body = (j['body'] as Map?)?.cast<String, dynamic>();
     bday = j['bday'] as String?;
     bdayAt = (j['bdayAt'] as num?)?.toInt();
@@ -233,7 +239,7 @@ class Store extends ChangeNotifier {
   Map<String, dynamic> toJson() {
     final r = jsonDecode(jsonEncode(_raw)) as Map<String, dynamic>;
     Map<String, dynamic> sub(String k) => (r[k] is Map) ? (r[k] as Map).cast<String, dynamic>() : <String, dynamic>{};
-    final p = sub('prefs')..remove('usualStart')..remove('d3')..remove('backupAsked')..remove('live')..remove('health')..remove('sounds');
+    final p = sub('prefs')..remove('usualStart')..remove('d3')..remove('backupAsked')..remove('saveAsk')..remove('live')..remove('health')..remove('sounds');
     return {
       ...r,
       ...{
@@ -258,7 +264,7 @@ class Store extends ChangeNotifier {
         'unlocked': {for (final e in unlocked.entries) '${e.key}': e.value},
         'startedAt': startedAt,
         'hints': hintsOn == null ? null : {'on': hintsOn, 'done': hintsDone, 'at': hintsAt, if (glowSeen) 'glow': true},
-        'prefs': {...p, 'haptics': haptics, if (!sounds) 'sounds': false, if (!liveOn) 'live': false, if (health.values.any((v) => v)) 'health': {for (final e in health.entries) if (e.value) e.key: true}, 'showElapsed': showElapsed, if (usualStart != null) 'usualStart': usualStart, if (!d3) 'd3': false, if (backupAsked) 'backupAsked': true},
+        'prefs': {...p, 'haptics': haptics, if (!sounds) 'sounds': false, if (!liveOn) 'live': false, if (health.values.any((v) => v)) 'health': {for (final e in health.entries) if (e.value) e.key: true}, 'showElapsed': showElapsed, if (usualStart != null) 'usualStart': usualStart, if (!d3) 'd3': false, if (saveAsk != null) 'saveAsk': saveAsk},
         'mod': mod,
         'del': del,
         'cloudUid': cloudUid,
@@ -272,6 +278,39 @@ class Store extends ChangeNotifier {
   // ---------- what Today reads (the web app's helpers of the same names) ----------
   bool get care => careOn(profile);
   List<Fast> get streakFasts => fasts.where((f) => f.plan != 'ramadan').toList();
+  // ----- the offer to sign in and back up (0.176.0) -----
+  /// Whether the end of fast [f] makes the offer: only signed out (never in the China edition, which signs in
+  /// first), never once its ✕ was tapped; the first time on a fast that reached its goal, once more on any fast that
+  /// ends a week or more after that, then never again (sign-in stays in Me).
+  bool saveAskDue(Fast f, int t) {
+    if (isChina || cloud.signedIn || f.plan == 'ramadan') return false;
+    final a = saveAsk;
+    if (a?['off'] == true) return false;
+    final n = (a?['n'] as num?)?.toInt() ?? 0;
+    if (n == 0) return isDone(f);
+    return n == 1 && t - ((a?['at'] as num?)?.toInt() ?? 0) >= 7 * D;
+  }
+
+  /// How many times the offer has been made (0, 1 or 2).
+  int get saveAskN => (saveAsk?['n'] as num?)?.toInt() ?? 0;
+
+  /// The offer was made at the end of fast [f].
+  void saveAskMade(Fast f, int t) {
+    final a = saveAsk ?? const <String, dynamic>{}, n = (a['n'] as num?)?.toInt() ?? 0;
+    saveAsk = {...a, 'n': n + 1, if (n == 0) 'at': t, 'fid': f.id};
+    save(quiet: true);
+  }
+
+  /// Whether "Your last fast" still shows the offer for [f]: the fast it was last made on, while signed out and not
+  /// closed.
+  bool saveAskOn(Fast f) => !isChina && !cloud.signedIn && saveAsk != null && saveAsk!['off'] != true && saveAsk!['fid'] == f.id;
+
+  /// Its ✕: the offer goes for good.
+  void saveAskOff() {
+    saveAsk = {...?saveAsk, 'off': true};
+    save(quiet: true);
+  }
+
   Fast? get lastFast {
     Fast? b;
     for (final f in fasts) {
@@ -703,7 +742,7 @@ class Store extends ChangeNotifier {
     careUndo = null;
     theme = 'auto';
     d3 = true;
-    backupAsked = false;
+    saveAsk = null;
     impTip = null;
     notifyListeners();
   }
