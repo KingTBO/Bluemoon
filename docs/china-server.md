@@ -76,6 +76,23 @@ Cost: OSS standard storage about 0.09 元/GB/月, internal traffic free, a few r
 under 1 MB each, so well under 1 元 a month (prices from Alibaba Cloud community pages, 2026; the console shows the real
 price).
 
+## Usage numbers (0.177.0)
+
+The helper takes 轻伴's anonymous events at `/functions/v1/events` and crash reports at `/functions/v1/crash` (the app's
+`lib/state/stats.dart`, list of events in docs/china-edition.md). It keeps only known event names, a 32-hex random id, the
+app version, a plan id and one short word; anything else is dropped. Limits: 50 events a request, 1000 events and 5 crash
+reports a day per phone. They go into schema `stats` (tables `events`, `crashes`), which the app's API (PostgREST, schema
+public) cannot read. Events are kept 13 months, crash reports 90 days (cron 04:10). The nightly backup includes them.
+
+To read them, in Workbench as root:
+
+    bash install.sh stats        # the last 14 days
+    bash install.sh stats 60     # the last 60 days
+
+It shows each day (phones, setups, first fasts, fasts done, cheers), the path from setup to a second fast, every event,
+the plans picked and how fasts ended, and the most frequent crashes. Running `bash install.sh` again (as after every
+server change) creates the tables and the new helper; the data and secrets stay.
+
 ## Before the store
 
 - The address is plain `http://<ip>` for now. iOS needs HTTPS for a store build: a domain filed with 网站备案 (with the

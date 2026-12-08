@@ -30,6 +30,7 @@ import 'friends_sky.dart';
 import 'me.dart' show GoogleG, Chev;
 import 'me_sheets.dart' show ctrHead;
 import 'phone_sign_in.dart';
+import '../state/stats.dart';
 
 const _personD = 'M12 12a4 4 0 1 0 0-8a4 4 0 0 0 0 8ZM5 20a7 7 0 0 1 14 0';
 const _plusD = 'M12 5v14M5 12h14', _penD = 'M4 20h4L19 9l-4-4L4 16zM13 7l4 4', _flagD = 'M5 21V4M5 4h11l-2 4 2 4H5';
@@ -510,6 +511,7 @@ class _InviteButtonsState extends State<InviteButtons> {
         Expanded(
           child: b('frShare', zh ? '分享链接' : 'Share link', true, () {
             final msg = (zh ? '来轻伴和我一起断食：' : 'Fast with me on Bluemoon: ') + (widget.name.isNotEmpty ? '“${widget.name}” ' : '');
+            Stats.log('invite_send');
             FrShare.share('$msg${widget.link}').catchError((_) {});
           }),
         ),

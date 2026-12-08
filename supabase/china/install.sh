@@ -32,6 +32,45 @@ fetch() { # url file: GitHub can be slow or blocked from mainland China, so try 
   echo "Download failed: $1"; exit 1
 }
 
+# 轻伴's anonymous usage numbers (Tengbo, 2026-12-09; the app's state/stats.dart): read them here, nothing leaves China.
+#   bash install.sh stats        the last 14 days     bash install.sh stats 60     the last 60 days
+if [ "${1:-}" = stats ]; then
+  DAYS=${2:-14}; case "$DAYS" in ''|*[!0-9]*) echo "Usage: bash install.sh stats [days]"; exit 1;; esac
+  su postgres -c "psql -q -v days=$DAYS" <<'SQL'
+\pset footer off
+\echo
+\echo '== Each day (Beijing time)'
+select d as "day", count(distinct install) as "phones", count(*) filter (where event = 'setup_done') as "set up",
+       count(*) filter (where event = 'fast_start_first') as "1st fast", count(*) filter (where event = 'fast_end') as "fasts done",
+       count(*) filter (where event = 'cheer_send') as "cheers"
+from (select (at at time zone 'Asia/Shanghai')::date as d, install, event from stats.events
+      where at > now() - make_interval(days => :days)) e
+group by d order by d desc;
+\echo
+\echo '== From setup to a second fast (phones set up in this period)'
+with s as (select distinct install from stats.events where event = 'setup_done' and at > now() - make_interval(days => :days))
+select count(*) as "set up",
+       count(*) filter (where exists (select 1 from stats.events e where e.install = s.install and e.event = 'fast_start_first')) as "started 1st",
+       count(*) filter (where exists (select 1 from stats.events e where e.install = s.install and e.event = 'fast_end_first')) as "finished 1st",
+       count(*) filter (where exists (select 1 from stats.events e where e.install = s.install and e.event = 'fast_end_first' and e.detail = 'goal')) as "1st to goal",
+       count(*) filter (where exists (select 1 from stats.events e where e.install = s.install and e.event = 'fast_start_second')) as "started 2nd"
+from s;
+\echo
+\echo '== Every event in this period'
+select event, count(*) as "times", count(distinct install) as "phones" from stats.events
+where at > now() - make_interval(days => :days) group by event order by 2 desc;
+\echo
+\echo '== Plans picked at setup, and how fasts ended'
+select event, coalesce(plan, '-') as plan, coalesce(detail, '-') as how, count(*) as "times" from stats.events
+where event in ('setup_done', 'fast_end') and at > now() - make_interval(days => :days) group by 1, 2, 3 order by 1, 4 desc;
+\echo
+\echo '== Crashes (most frequent first)'
+select count(*) as "times", count(distinct install) as "phones", max(app) as "newest app", left(split_part(message, E'\n', 1), 100) as "error"
+from stats.crashes where at > now() - make_interval(days => :days) group by 4 order by 1 desc limit 15;
+SQL
+  exit 0
+fi
+
 if [ "${1:-}" = sms ]; then
   read -rp "RAM user AccessKey ID: " AK
   read -rsp "RAM user AccessKey Secret (hidden): " SK; echo
@@ -339,7 +378,7 @@ say "5/7 Helper (texts, Delete account)"
 cat > $OPT/helper.py <<'PY'
 # 轻伴 server helper: GoTrue's Send SMS hook -> Alibaba SendSmsVerifyCode, /one-tap (本机号码一键登录), /delete-account.
 # Python stdlib only.
-import base64, hashlib, hmac, json, os, subprocess, threading, time, urllib.parse, urllib.request, uuid
+import base64, hashlib, hmac, json, os, re, subprocess, threading, time, urllib.parse, urllib.request, uuid
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -434,6 +473,58 @@ def one_tap(token):
 def psql(sql, uid):
     return subprocess.run(['psql', '-v', 'ON_ERROR_STOP=1', '-qAt', '-v', f'uid={uid}', '-c', sql], capture_output=True, text=True).returncode == 0
 
+# 轻伴's anonymous usage numbers (the app's state/stats.dart): a fixed list of event names, a random id made on the
+# phone, a plan id and one short word. Anything else is dropped. Kept in schema stats, which the app's API can't read.
+EVENTS = {'app_open', 'setup_done', 'fast_start_first', 'fast_start_second', 'fast_end_first', 'fast_end', 'group_make',
+          'group_join', 'invite_send', 'cheer_send', 'care_on', 'cheat_day', 'sign_in', 'live_on'}
+INSTALL = re.compile(r'^[0-9a-f]{32}$')
+WORD = re.compile(r'^[a-z0-9_:-]{1,16}$')
+APPV = re.compile(r'^[0-9A-Za-z.+-]{1,24}$')
+SEEN, SEEN_LOCK, SEEN_DAY = {}, threading.Lock(), ['']  # (install, kind) -> count today; '*' = everyone
+
+def allow(install, kind, most):  # most = (per phone a day, this many now, everyone a day)
+    day = time.strftime('%Y-%m-%d')
+    with SEEN_LOCK:
+        if SEEN_DAY[0] != day or len(SEEN) > 200000: SEEN.clear(); SEEN_DAY[0] = day
+        n, total = SEEN.get((install, kind), 0) + most[1], SEEN.get(('*', kind), 0) + most[1]
+        if n > most[0] or total > most[2]: return False
+        SEEN[(install, kind)] = n; SEEN[('*', kind)] = total
+        return True
+
+def put(sql, **v):  # values go in as psql variables (:'name' quotes them), never pasted into the SQL
+    args = ['psql', '-v', 'ON_ERROR_STOP=1', '-qAt']
+    for k, x in v.items(): args += ['-v', f'{k}={x}']
+    return subprocess.run(args, input=sql, capture_output=True, text=True).returncode == 0
+
+def events(d):
+    inst = d.get('install') if isinstance(d, dict) else None
+    evs = d.get('events') if isinstance(d, dict) else None
+    if not isinstance(inst, str) or not INSTALL.match(inst) or not isinstance(evs, list) or not 0 < len(evs) <= 50:
+        return 400, {'error': 'events'}
+    app = d['app'] if isinstance(d.get('app'), str) and APPV.match(d['app']) else ''
+    now, rows = int(time.time() * 1000), []
+    for x in evs:
+        if not isinstance(x, dict) or x.get('e') not in EVENTS: continue
+        at = x['at'] if isinstance(x.get('at'), int) and now - 31 * 86400000 < x['at'] < now + 86400000 else now
+        w = lambda k: x[k] if isinstance(x.get(k), str) and WORD.match(x[k]) else None
+        rows.append({'e': x['e'], 'at': at, 'plan': w('plan'), 'd': w('d')})
+    if not rows: return 200, {'ok': 0}
+    if not allow(inst, 'e', (1000, len(rows), 500000)): return 429, {'error': 'too many'}
+    ok = put("insert into stats.events (at, install, app, event, plan, detail) "
+             "select to_timestamp((x->>'at')::bigint / 1000.0), :'inst', :'app', x->>'e', x->>'plan', x->>'d' "
+             "from json_array_elements(:'j'::json) x;", inst=inst, app=app, j=json.dumps(rows))
+    return (200, {'ok': len(rows)}) if ok else (500, {'error': 'events'})
+
+def crash(d):
+    inst = d.get('install') if isinstance(d, dict) else None
+    if not isinstance(inst, str) or not INSTALL.match(inst): return 400, {'error': 'crash'}
+    if not allow(inst, 'c', (5, 1, 5000)): return 429, {'error': 'too many'}
+    app = d['app'] if isinstance(d.get('app'), str) and APPV.match(d['app']) else ''
+    txt = lambda k, n: (d.get(k) if isinstance(d.get(k), str) else '')[:n].replace('\x00', '')
+    ok = put("insert into stats.crashes (install, app, message, stack) values (:'inst', :'app', :'msg', :'stack');",
+             inst=inst, app=app, msg=txt('message', 1000), stack=txt('stack', 6000))
+    return (200, {'ok': True}) if ok else (500, {'error': 'crash'})
+
 class H(BaseHTTPRequestHandler):
     def reply(self, code, obj):
         b = json.dumps(obj).encode()
@@ -464,6 +555,11 @@ class H(BaseHTTPRequestHandler):
                                  f"delete from public.lightly_state where user_id = '{uid}'; delete from auth.users where id = '{uid}';"],
                                 capture_output=True, text=True).returncode == 0
             return self.reply(200, {'ok': True}) if ok else self.reply(500, {'error': 'account'})
+        if self.path in ('/events', '/crash'):
+            if len(body) > 65536: return self.reply(413, {'error': 'too big'})
+            try: d = json.loads(body or b'{}')
+            except Exception: return self.reply(400, {'error': 'json'})
+            return self.reply(*(events(d) if self.path == '/events' else crash(d)))
         if self.path == '/cheer-push':  # no push in the China edition yet
             return self.reply(200, {'sent': 0})
         self.reply(404, {'error': 'not found'})
@@ -512,6 +608,19 @@ for f in schema friends push notification_copy trend; do
   su postgres -c "psql -v ON_ERROR_STOP=1 -q -f $OPT/sql/$f.sql" >/dev/null && echo "  $f.sql ok"
 done
 su postgres -c "psql -qc \"notify pgrst, 'reload schema'\""
+# 轻伴's anonymous usage numbers: only the helper (as postgres) writes and  bash install.sh stats  reads; not in the API
+su postgres -c "psql -v ON_ERROR_STOP=1 -q" <<'SQL' && echo "  stats ok"
+create schema if not exists stats;
+revoke all on schema stats from public;
+create table if not exists stats.events (
+  id bigserial primary key, at timestamptz not null, got timestamptz not null default now(),
+  install text not null, app text, event text not null, plan text, detail text);
+create index if not exists events_at on stats.events (at);
+create index if not exists events_install on stats.events (install, event);
+create table if not exists stats.crashes (
+  id bigserial primary key, at timestamptz not null default now(), install text not null, app text, message text, stack text);
+create index if not exists crashes_at on stats.crashes (at);
+SQL
 
 cat > /etc/caddy/Caddyfile <<EOF
 :80 {
@@ -538,6 +647,11 @@ else
 EOF
   chown postgres /var/backups/qingban
 fi
+
+# usage numbers are kept 13 months, crash reports 90 days
+cat > /etc/cron.d/qingban-stats <<'EOF'
+10 4 * * * postgres psql -qc "delete from stats.events where at < now() - interval '400 days'; delete from stats.crashes where at < now() - interval '90 days';" >/dev/null
+EOF
 
 say "7/7 Done"
 key() { python3 - "$1" <<'PY'

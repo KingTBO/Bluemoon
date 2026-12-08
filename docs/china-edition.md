@@ -106,6 +106,32 @@ is unavailable the code sheet shows the SDK's result codes in small grey letters
 App Store build.** The ali_auth plugin on iPhone never answers `initSdk` (when it goes ahead), `login`, `quitPage` or
 `hideLoading` directly: never `await` them (0.175.1).
 
+## Anonymous usage numbers (0.177.0)
+
+Tengbo, 2026-12-09: 轻伴 counts how people use it, but with no outside analytics SDK (no TelemetryDeck, no Umeng), so
+nothing new goes on the filing's SDK list and the data stays in mainland China. `lib/state/stats.dart` sends about a dozen
+anonymous events to our own server in Hangzhou (`/functions/v1/events`, see docs/china-server.md):
+
+| Event | When | Extra |
+|---|---|---|
+| `app_open` | the app opens or comes back (at most once per 30 min) | |
+| `setup_done` | setup finished | plan id |
+| `fast_start_first`, `fast_start_second` | the first and second fast start | plan id |
+| `fast_end_first`, `fast_end` | a fast ends | plan id, `goal` or `early` |
+| `group_make`, `group_join`, `invite_send`, `cheer_send` | Friends | |
+| `care_on`, `cheat_day` | Care mode turned on, a cheat day used | |
+| `sign_in` | signed in | `phone` or `onetap` |
+| `live_on` | a fast starts with the Live Activity on (once a day) | |
+
+Plus crash reports (error and stack, cut short, at most 5 a day per phone) to `/functions/v1/crash`. No Ramadan event
+(no Ramadan in 轻伴). Later: paywall seen, trial started.
+
+Each phone gets a random id (32 hex, made on the phone, not the account, the number or the device). Never sent: weight,
+food, how many hours a fast ran, city, phone number, names, anything a friend wrote. Nothing is sent before the person
+agreed to the privacy policy, which in 轻伴 is the tick on the required phone sign-in. Events wait on the phone (at most
+200) and go in batches of 50. Bluemoon sends nothing from here. The server keeps the event list too: change both together.
+The privacy policy on qingbanapp.com must say this (匿名使用统计, 崩溃信息).
+
 ## Android
 
 Not built yet. Mainland Android stores (Huawei, Xiaomi, OPPO, vivo, Tencent) each need the filing number first; the

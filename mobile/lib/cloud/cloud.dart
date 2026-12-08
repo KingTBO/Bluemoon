@@ -25,6 +25,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../brand/brand.g.dart';
 import '../core/edition.dart';
 import '../native/push.dart';
+import '../state/stats.dart';
 import '../state/store.dart';
 import 'merge.dart';
 
@@ -179,6 +180,7 @@ class Cloud extends ChangeNotifier {
       _prefs?.remove(_ak);
     } else {
       _prefs?.setString(_ak, jsonEncode(a.toJson()));
+      Stats.agreed(); // 轻伴: signing in needs the agreement ticked, so anonymous counting may start
     }
     notifyListeners();
   }
@@ -304,6 +306,7 @@ class Cloud extends ChangeNotifier {
     final r = await call('/auth/v1/verify', method: 'POST', body: {'type': 'sms', 'phone': phone, 'token': code});
     final a = Auth.fromSession((r as Map).cast());
     _setAuth(a);
+    Stats.log('sign_in', d: 'phone');
     _say('Signed in.', '已登录。');
     await sync(silent: true);
     return a;
@@ -315,6 +318,7 @@ class Cloud extends ChangeNotifier {
     final r = await call('/functions/v1/one-tap', method: 'POST', body: {'token': token});
     final a = Auth.fromSession((r as Map).cast());
     _setAuth(a);
+    Stats.log('sign_in', d: 'onetap');
     _say('Signed in.', '已登录。');
     await sync(silent: true);
     return a;

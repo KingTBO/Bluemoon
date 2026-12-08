@@ -19,6 +19,7 @@ import '../core/solar_terms.dart';
 import '../core/zodiac.dart';
 import '../screens/friends_cheer.dart' show FrFx, FrFly;
 import 'store.dart';
+import 'stats.dart';
 
 typedef FrRow = Map<String, dynamic>;
 
@@ -389,6 +390,7 @@ class Friends extends ChangeNotifier {
 
   Future<String> createGroup(String name) async {
     final r = await cl.rpc('create_group', {'p_name': name}) as List;
+    Stats.log('group_make');
     return (r.first as Map)['group_id'] as String;
   }
 
@@ -457,6 +459,7 @@ class Friends extends ChangeNotifier {
   Future<(String, String?)> join(String code) async {
     final r = await cl.rpc('join_group', {'p_code': code}) as List?;
     final x = r == null || r.isEmpty ? const {'status': 'invalid'} : (r.first as Map);
+    if (x['status'] == 'ok') Stats.log('group_join');
     return (x['status'] as String? ?? 'invalid', x['group_id'] as String?);
   }
 
@@ -493,6 +496,7 @@ class Friends extends ChangeNotifier {
     _say();
     try {
       await cl.rpc('send_cheer', {'p_gid': v.id, 'p_to': x['user_id'], 'p_day': v.wk.days[6]});
+      Stats.log('cheer_send');
       // the friend's lock screen (supabase/functions/cheer-push): it waits until Undo has passed, then sends once
       cl.token().then((t) => cl.call('/functions/v1/cheer-push', method: 'POST', token: t, body: {'gid': v.id, 'to': to, 'day': v.wk.days[6]})).catchError((_) => null);
     } catch (e) {
