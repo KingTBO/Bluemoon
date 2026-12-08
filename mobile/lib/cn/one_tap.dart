@@ -37,8 +37,17 @@ enum OneTapEnd {
 class OneTapResult {
   final OneTapEnd end;
   final String token;
-  const OneTapResult(this.end, [this.token = '']);
+
+  /// For [OneTapEnd.unavailable]: the SDK's codes on the way (e.g. "600024 600008 蜂窝网络未开启"), shown on the code
+  /// sheet only in test builds ([oneTapDiag]) so a tester in China can send a screenshot of why one-tap didn't come up.
+  final String why;
+  const OneTapResult(this.end, [this.token = '', this.why = '']);
 }
+
+/// Test builds (TestFlight, `--dart-define=CN_ONETAP_DIAG=true` in ios-cn.yml) show why one-tap was unavailable in
+/// small grey letters under the code sheet's agreement line. Tengbo, 2026-12-08: a friend in China on 5G got the code
+/// sheet instead of the number. Take the define out of the workflow before the store build.
+const oneTapDiag = bool.fromEnvironment('CN_ONETAP_DIAG');
 
 /// The words on the SDK's sheet and the links its agreement line opens.
 class OneTapLook {
@@ -70,7 +79,8 @@ abstract class OneTap {
 class OneTapNone implements OneTap {
   const OneTapNone();
   @override
-  Future<OneTapResult> run(OneTapLook look) async => const OneTapResult(OneTapEnd.unavailable);
+  Future<OneTapResult> run(OneTapLook look) async =>
+      const OneTapResult(OneTapEnd.unavailable, '', oneTapIosKey == '' ? 'no key in this build' : 'not in this build');
   @override
   Future<void> close() async {}
 }

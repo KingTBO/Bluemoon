@@ -100,6 +100,12 @@ that refuses), or a sign-in the server can't finish, all go to the usual number 
 - **Testing** needs a phone in mainland China with a Chinese SIM and cellular data on.
 - **Cost:** about 0.03 to 0.05 元 per successful one-tap (Alibaba packages, 2026).
 
+Why it didn't come up (test builds): `ios-cn.yml` builds with `--dart-define=CN_ONETAP_DIAG=true`, so when one-tap
+is unavailable the code sheet shows the SDK's result codes in small grey letters under the agreement line
+("一键登录 · 600024 600008 …"; "timeout 12s" when the carrier's sheet never came). **Remove that define before the
+App Store build.** The ali_auth plugin on iPhone never answers `initSdk` (when it goes ahead), `login`, `quitPage` or
+`hideLoading` directly: never `await` them (0.175.1).
+
 ## Android
 
 Not built yet. Mainland Android stores (Huawei, Xiaomi, OPPO, vivo, Tencent) each need the filing number first; the
