@@ -11,6 +11,7 @@
 # Backups to an OSS bucket (encrypted, nightly):  bash install.sh backup   (see the Backup section below)
 # Cheer notifications to iPhones (Apple's push key):  bash install.sh push
 # Send feedback messages (kept here only):  bash install.sh feedback   A daily count of them to Slack:  bash install.sh slack
+# Is 本机号码一键登录 healthy, and how did people sign in lately:  bash install.sh onetap
 # Details: docs/china-server.md
 set -euo pipefail
 export PGOPTIONS="-c client_min_messages=warning"
@@ -146,6 +147,58 @@ EOF
   chown root:postgres $ETC/apns.p8 $ETC/apns.env; chmod 640 $ETC/apns.p8 $ETC/apns.env
   systemctl restart qingban-helper 2>/dev/null || true
   echo "Saved. Cheers now go to friends' iPhones (they allow notifications in 轻伴 the first time they open Friends)."
+  exit 0
+fi
+
+# 本机号码一键登录, is it healthy?  bash install.sh onetap [days]
+#  1. asks Alibaba to turn a made-up token into a number: it must refuse the token itself, which shows that the keys,
+#     the RAM user's rights (dypns:GetMobile) and the way to Alibaba are all fine;
+#  2. lists the sign-ins Supabase Auth saw (Beijing time): "one-tap" came through the helper, "text code" from a phone;
+#  3. shows the helper's own one-tap notes. No phone number is printed anywhere.
+if [ "${1:-}" = onetap ]; then
+  DAYS=${2:-3}; case "$DAYS" in ''|*[!0-9]*) echo "Usage: bash install.sh onetap [days]"; exit 1;; esac
+  say "1/3 Alibaba (GetMobile with a made-up token)"
+  python3 - <<'PY'
+import sys
+sys.path.insert(0, '/opt/qingban')
+import helper
+r, err = helper.ali_rpc({'Action': 'GetMobile', 'AccessToken': 'qingban-check-not-a-real-token'}, 'POST')
+err = helper.plain(err or 'Alibaba accepted a made-up token?')
+low = err.lower()
+# "OK" only when Alibaba's complaint is about the token itself; anything it says about how we asked is not OK
+# (0.183.0's first try called "UnsupportedHTTPMethod" OK: the real reason one-tap never signed anyone in)
+if 'not set up' in low or 'unreachable' in low:
+    print('NOT OK:', err)
+elif any(w in low for w in ('signature', 'accesskey', 'forbidden', 'permission', 'unauthorized', 'notopen', 'not open', 'inactive', 'arrear', 'overdue', 'unsupported', 'method', 'http ', 'throttl', 'limit', 'timestamp', 'nonce', 'version', 'action')):
+    print('NOT OK (how we ask, the keys, their rights or the service itself):', err)
+elif any(w in low for w in ('token', 'parameter', 'param', 'illegal', 'invalid', 'expire')):
+    print('OK: Alibaba took the request and refused only the made-up token ->', err)
+else:
+    print('NOT SURE, send this line to Claude ->', err)
+PY
+  say "2/3 Sign-ins in the last $DAYS days (Beijing time)"
+  su postgres -c "psql -q -v days=$DAYS" <<'SQL'
+\pset footer off
+-- a code asked for and used within 3 seconds is the helper's doing (one-tap); a person types slower than that
+with e as (
+  select created_at, payload->>'action' as a,
+         lag(created_at) over w as before, lead(created_at) over w as after, lead(payload->>'action') over w as next
+  from auth.audit_log_entries
+  where created_at > now() - make_interval(days => :days) and payload->>'action' not in ('token_refreshed', 'token_revoked')
+  window w as (partition by payload->>'actor_id' order by created_at)
+)
+select to_char(created_at at time zone 'Asia/Shanghai', 'MM-DD HH24:MI:SS') as "when",
+       case when a in ('login', 'user_signedup') then
+              case when created_at - before < interval '3 seconds' then 'signed in by one-tap' else 'signed in with a text code' end
+              || case when a = 'user_signedup' then ' (new account)' else '' end
+            when a like '%requested' then 'asked for a text code'
+            else a end as "what"
+from e
+where not (a like '%requested' and next in ('login', 'user_signedup') and after - created_at < interval '3 seconds')
+order by created_at desc limit 60;
+SQL
+  say "3/3 The helper's one-tap notes"
+  (journalctl -u qingban-helper --since "-$DAYS days" --no-pager -o short-iso 2>/dev/null || cat /tmp/helper.log 2>/dev/null) | grep 'one-tap' | tail -40 || echo "(none yet: notes start with this version)"
   exit 0
 fi
 
@@ -431,8 +484,8 @@ GOTRUE_EXTERNAL_PHONE_ENABLED=true
 GOTRUE_SMS_AUTOCONFIRM=false
 GOTRUE_SMS_OTP_EXP=300
 GOTRUE_SMS_OTP_LENGTH=6
-GOTRUE_SMS_MAX_FREQUENCY=60s
-GOTRUE_RATE_LIMIT_SMS_SENT=60
+GOTRUE_SMS_MAX_FREQUENCY=1s
+GOTRUE_RATE_LIMIT_SMS_SENT=36000
 GOTRUE_HOOK_SEND_SMS_ENABLED=true
 GOTRUE_HOOK_SEND_SMS_URI=http://127.0.0.1:9100/send-sms
 GOTRUE_HOOK_SEND_SMS_SECRETS=v1,whsec_$HOOK_SECRET
@@ -491,8 +544,10 @@ def hook_ok(hdr, body):  # Standard Webhooks signature from Supabase Auth
     except Exception:
         return False
 
-def ali_rpc(params):
-    """One call to Alibaba's 号码认证 API (dypnsapi, RPC signature v1). Returns (answer, error)."""
+def ali_rpc(params, method='GET'):
+    """One call to Alibaba's 号码认证 API (dypnsapi, RPC signature v1). Returns (answer, error).
+    GetMobile takes POST only (Alibaba's API description, 2026-12): sent as GET it answers UnsupportedHTTPMethod, which
+    is what every one-tap got on the real server until 0.183.0. The method is part of what is signed."""
     A = env('/etc/qingban/sms.env')
     if not A.get('ALI_AK'): return None, 'Alibaba keys not set up yet (run: bash install.sh sms)'
     p = {'Version': '2017-05-25', 'Format': 'JSON', 'AccessKeyId': A['ALI_AK'],
@@ -500,15 +555,38 @@ def ali_rpc(params):
          'Timestamp': datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'), **params}
     q = lambda s: urllib.parse.quote(str(s), safe='~')
     canon = '&'.join(f'{q(k)}={q(p[k])}' for k in sorted(p))
-    p['Signature'] = base64.b64encode(hmac.new((A['ALI_SK'] + '&').encode(), f'GET&%2F&{q(canon)}'.encode(), hashlib.sha1).digest()).decode()
+    p['Signature'] = base64.b64encode(hmac.new((A['ALI_SK'] + '&').encode(), f'{method}&%2F&{q(canon)}'.encode(), hashlib.sha1).digest()).decode()
     url = A.get('ALI_ENDPOINT', 'https://dypnsapi.aliyuncs.com/') + '?' + urllib.parse.urlencode(p)
     try:
-        r = json.loads(urllib.request.urlopen(url, timeout=10).read())
+        req = urllib.request.Request(url, data=b'' if method == 'POST' else None, method=method)
+        r = json.loads(urllib.request.urlopen(req, timeout=10).read())
     except urllib.error.HTTPError as e:
-        r = json.loads(e.read() or b'{}')
+        try: r = json.loads(e.read() or b'{}')
+        except ValueError: r = {'Code': f'HTTP {e.code}', 'Message': ''}
     except Exception as e:
         return None, f'alibaba unreachable: {e}'
     return (r, None) if r.get('Code') == 'OK' else (None, f"alibaba: {r.get('Code')} {r.get('Message')}")
+
+# Real texts are limited here, not in Supabase Auth (its limits also counted one-tap sign-ins, which send no text:
+# 60 sign-ins an hour for the whole app, and no one-tap within a minute of a text): one text a minute for a number,
+# and SMS_HOUR_CAP texts an hour for the whole server (sms.env, 300 unless set) so a flood can't run up the bill.
+TEXTS, TEXTS_LOCK = {'*': []}, threading.Lock()
+
+def text_slot(ph):
+    now = time.time()
+    try: cap = int(env('/etc/qingban/sms.env').get('SMS_HOUR_CAP') or 300)
+    except ValueError: cap = 300
+    with TEXTS_LOCK:
+        TEXTS['*'] = [t for t in TEXTS['*'] if now - t < 3600]
+        if now - TEXTS.get(ph, 0) < 60: return 'Wait a minute before asking for another code.'
+        if len(TEXTS['*']) >= cap: return 'Too many texts this hour. Try again later.'
+        if len(TEXTS) > 50000:
+            for k in [k for k, t in TEXTS.items() if k != '*' and now - t > 60]: TEXTS.pop(k, None)
+        TEXTS['*'].append(now); TEXTS[ph] = now
+    return ''
+
+def text_free(ph):  # the text was not sent after all
+    with TEXTS_LOCK: TEXTS.pop(ph, None)
 
 def send_sms(phone, code):
     A = env('/etc/qingban/sms.env')
@@ -531,20 +609,36 @@ def auth(path, body):
     except urllib.error.HTTPError as e:
         try: return e.code, json.loads(e.read() or b'{}')
         except Exception: return e.code, {}
+    except Exception as e:
+        return 502, {'msg': f'auth unreachable: {e}'}
+
+def plain(x):  # for the notes and the app's test line: short, and never a phone number or a token
+    return re.sub(r'[0-9A-Za-z+/=_-]{24,}|\d{7,}', '…', str(x))[:160]
 
 def one_tap(token):
-    r, err = ali_rpc({'Action': 'GetMobile', 'AccessToken': token})
-    if err: return 400, {'error': 'one-tap', 'message': err}
+    """Every try leaves one line in the helper's log (bash install.sh onetap shows them): 'one-tap ok', or
+    'one-tap fail <step> <why>' with step = number (Alibaba), otp, hook or verify (Supabase Auth). No numbers."""
+    def fail(code, step, why):
+        print('one-tap fail', step, code, plain(why), flush=True)
+        return code, {'error': 'one-tap', 'step': step, 'message': plain(why)}
+    r, err = ali_rpc({'Action': 'GetMobile', 'AccessToken': token}, 'POST')
+    if err: return fail(400, 'number', err)
     mobile = ((r.get('GetMobileResultDTO') or {}).get('Mobile') or '').strip()
-    if not (len(mobile) == 11 and mobile.isdigit()): return 400, {'error': 'one-tap', 'message': 'no number'}
+    if not (len(mobile) == 11 and mobile.isdigit()): return fail(400, 'number', 'alibaba gave no number')
     key = '86' + mobile
     with CAUGHT_LOCK: CAUGHT[key] = None
     try:
-        code, ans = auth('/otp', {'phone': '+' + key, 'create_user': True, 'channel': 'sms'})
-        if code != 200: return code, {'error': 'one-tap', 'message': ans.get('msg') or ans.get('message') or 'otp'}
+        ask = {'phone': '+' + key, 'create_user': True, 'channel': 'sms'}
+        code, ans = auth('/otp', ask)
+        if code == 429:  # Supabase Auth's own pause between two codes for a number: once more, a moment later
+            time.sleep(1.2); code, ans = auth('/otp', ask)
+        if code != 200: return fail(code, 'otp', ans.get('msg') or ans.get('message') or ans.get('error_code') or 'refused')
         with CAUGHT_LOCK: otp = CAUGHT.get(key)
-        if not otp: return 500, {'error': 'one-tap', 'message': 'no code'}
-        return auth('/verify', {'type': 'sms', 'phone': '+' + key, 'token': otp})
+        if not otp: return fail(500, 'hook', 'the code never reached the helper')
+        code, ans = auth('/verify', {'type': 'sms', 'phone': '+' + key, 'token': otp})
+        if code != 200: return fail(code, 'verify', ans.get('msg') or ans.get('message') or ans.get('error_code') or 'refused')
+        print('one-tap ok', flush=True)
+        return code, ans
     finally:
         with CAUGHT_LOCK: CAUGHT.pop(key, None)
 
@@ -730,8 +824,10 @@ class H(BaseHTTPRequestHandler):
             ph = ''.join(c for c in d['user']['phone'] if c.isdigit())
             with CAUGHT_LOCK:
                 if ph in CAUGHT: CAUGHT[ph] = d['sms']['otp']; return self.reply(200, {})  # one-tap: no text
+            wait = text_slot(ph)
+            if wait: return self.reply(400, {'error': {'http_code': 429, 'message': wait}})
             err = send_sms(d['user']['phone'], d['sms']['otp'])
-            if err: print(err, flush=True); return self.reply(500, {'error': {'http_code': 500, 'message': err}})
+            if err: text_free(ph); print(err, flush=True); return self.reply(500, {'error': {'http_code': 500, 'message': err}})
             return self.reply(200, {})
         if self.path == '/one-tap':
             try: tok = json.loads(body or b'{}').get('token') or ''
@@ -770,7 +866,8 @@ class H(BaseHTTPRequestHandler):
             return self.reply(202, {'ok': True})
         self.reply(404, {'error': 'not found'})
 
-ThreadingHTTPServer(('127.0.0.1', 9100), H).serve_forever()
+if __name__ == '__main__':
+    ThreadingHTTPServer(('127.0.0.1', 9100), H).serve_forever()
 PY
 
 if [ -z "$NO_SYSTEMD" ]; then

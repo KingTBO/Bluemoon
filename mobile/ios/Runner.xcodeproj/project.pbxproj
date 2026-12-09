@@ -9,6 +9,7 @@
 /* Begin PBXBuildFile section */
 		A1B2C3D4E5F6000000000018 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000000000019 /* Assets.xcassets */; };
 		A1B2C3D4E5F6000000000001 /* LiveFast.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000000000006 /* LiveFast.swift */; };
+		A1B2C3D4E5F6000000000021 /* OneTapSkin.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000000000022 /* OneTapSkin.swift */; };
 		A1B2C3D4E5F6000000000002 /* LightlyLiveBundle.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000000000007 /* LightlyLiveBundle.swift */; };
 		A1B2C3D4E5F6000000000003 /* LightlyLiveViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000000000008 /* LightlyLiveViews.swift */; };
 		A1B2C3D4E5F6000000000004 /* LightlyFastAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000000000009 /* LightlyFastAttributes.swift */; };
@@ -69,6 +70,7 @@
 /* Begin PBXFileReference section */
 		A1B2C3D4E5F6000000000019 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		A1B2C3D4E5F6000000000006 /* LiveFast.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveFast.swift; sourceTree = "<group>"; };
+		A1B2C3D4E5F6000000000022 /* OneTapSkin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OneTapSkin.swift; sourceTree = "<group>"; };
 		A1B2C3D4E5F6000000000007 /* LightlyLiveBundle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LightlyLiveBundle.swift; sourceTree = "<group>"; };
 		A1B2C3D4E5F6000000000008 /* LightlyLiveViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LightlyLiveViews.swift; sourceTree = "<group>"; };
 		A1B2C3D4E5F6000000000009 /* LightlyFastAttributes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LightlyFastAttributes.swift; sourceTree = "<group>"; };
@@ -181,6 +183,7 @@
 				74858FAE1ED2DC5600515810 /* AppDelegate.swift */,
 				7884E8672EC3CC0400C636F2 /* SceneDelegate.swift */,
 				A1B2C3D4E5F6000000000006 /* LiveFast.swift */,
+				A1B2C3D4E5F6000000000022 /* OneTapSkin.swift */,
 				74858FAD1ED2DC5600515810 /* Runner-Bridging-Header.h */,
 			);
 			path = Runner;
@@ -387,6 +390,7 @@
 				1498D2341E8E89220040F4C2 /* GeneratedPluginRegistrant.m in Sources */,
 				7884E8682EC3CC0700C636F2 /* SceneDelegate.swift in Sources */,
 				A1B2C3D4E5F6000000000001 /* LiveFast.swift in Sources */,
+				A1B2C3D4E5F6000000000021 /* OneTapSkin.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

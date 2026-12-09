@@ -327,7 +327,11 @@ class Cloud extends ChangeNotifier {
   /// What to say when asking for or checking a code went wrong.
   static Say phoneSay(CloudError e) {
     if (e.message == 'offline') return ('No connection. Try again in a moment.', '没有网络，请稍后再试。');
-    if (e.status == 429) return ('Wait a minute before asking for another code.', '请稍等一分钟再获取验证码。');
+    // 轻伴's own server keeps the one-text-a-minute rule in its text helper (0.183.0, so one-tap is never held back
+    // by it), and Supabase Auth passes the helper's "not yet" on as a 500 with these words
+    if (e.status == 429 || e.message.contains('Invalid payload sent to hook')) {
+      return ('Wait a minute before asking for another code.', '请稍等一分钟再获取验证码。');
+    }
     if (e.status == 403 || e.status == 401 || e.message.contains('expired')) {
       return ('That code is wrong or has expired. Check it, or ask for a new one.', '验证码不对或已过期，请检查或重新获取。');
     }

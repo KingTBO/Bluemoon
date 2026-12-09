@@ -122,6 +122,30 @@ Me > 意见反馈 sends a message to the helper's `/feedback` (kind, words, app 
 
 After `slack`, the team's channel (#feedback-bluemoon) gets one card each morning at 09:00 Beijing time with only the count of each type (Bug, Idea, Other), and only on days with new messages. The words themselves are read here.
 
+## One-tap sign-in: is it working? (0.183.0)
+
+    bash install.sh onetap        # the last 3 days; `bash install.sh onetap 14` for two weeks
+
+It prints three things, with no phone numbers:
+
+1. **Alibaba's answer to GetMobile** with a made-up token. "OK" means Alibaba took the request and only disliked the
+   token (as it should). "NOT OK" names what is wrong (how we ask, no right to call GetMobile, a wrong key, Alibaba not
+   reachable). "NOT SURE" is an answer the script doesn't know: send that line on. GetMobile takes **POST only**; until
+   0.183.0 the helper asked with GET, Alibaba answered `UnsupportedHTTPMethod`, and no one-tap could finish (found by
+   this very check on 2026-12-09; SendSmsVerifyCode is fine with GET). The HTTP method is part of the signature.
+2. **Sign-ins**, newest first, Beijing time: "signed in by one-tap", "signed in with a text code" or "asked for a text
+   code" (never finished), and "(new account)". Supabase Auth's log has no column for the way in, so a code asked for and
+   used within three seconds counts as one-tap: no person reads and types a text that fast.
+3. **The helper's own lines** about one-tap: `one-tap ok`, or `one-tap fail <step> <code> <why>` where the step is
+   `number` (Alibaba would not turn the token into a number), `otp` or `verify` (Supabase Auth), or `hook`.
+
+Limits since 0.183.0 (a friend's test in China, 2026-12-09, ended on the number sheet): Supabase Auth's own "one text a
+minute per number" also stopped a one-tap that came within a minute of a text or of another one-tap, although one-tap
+sends no text. That limit is now 1 s in Auth (`GOTRUE_SMS_MAX_FREQUENCY=1s`; `0s` silently means 60 s), and the helper
+keeps the real rule where the texts are sent: one text a minute per number, and at most `SMS_HOUR_CAP` texts an hour in
+all (300 unless /etc/qingban/sms.env says otherwise). One-tap is never counted. A refused text answers the hook with
+HTTP 400 (a 429 would make Auth retry for a second and then say "unavailable").
+
 ## Before the store
 
 - The address is plain `http://<ip>` for now. iOS needs HTTPS for a store build: a domain filed with 网站备案 (with the
@@ -141,3 +165,8 @@ and after deleting the account `restore live` brought it back.
 One-tap tested the same way (2026-12-07): with a fake Alibaba endpoint, a good token signs in 8613900008762 with no
 text sent (session, user and refresh all work), a bad token and a missing token are refused, an ordinary code is still
 texted, and a second one-tap within a minute gets Supabase's 429.
+
+One-tap limits tested the same way (2026-12-09, 0.183.0): a bad token is refused with the step `number`; a one-tap signs
+in; the same number again at once signs in; a text is sent; a one-tap right after that text signs in; a second text
+within the minute is refused; with the hour's cap at 3 the fourth text is refused and one-tap still signs in;
+`bash install.sh onetap` prints all three parts.

@@ -26,6 +26,7 @@ class FakeSupabase {
   int otpStatus = 200;
   int verifyStatus = 200; // the China edition's phone code (test/china_edition_test.dart)
   int oneTapStatus = 200; // the China edition's 本机号码一键登录 (/functions/v1/one-tap)
+  int restStatus = 200; // anything else makes every read and write of the backup fail
 
   static Map<String, dynamic> session([String name = '']) => {
     'access_token': 'acc',
@@ -60,6 +61,7 @@ class FakeSupabase {
       final u = session()['user'] as Map;
       return j({...session(), 'user': {...u, 'email': '', 'phone': '8613900008762'}});
     }
+    if (restStatus != 200 && p.startsWith('/rest/v1/')) return j({'message': 'down'}, restStatus);
     if (p == '/rest/v1/rpc/trend_leave') return j(null);
     if (p == '/rest/v1/lightly_state' && r.method == 'GET') return j(row == null ? [] : [{'data': row, 'updated_at': 'x'}]);
     if (p == '/rest/v1/lightly_state' && r.method == 'POST') {

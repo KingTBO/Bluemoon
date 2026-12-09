@@ -17,6 +17,7 @@ import UserNotifications
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
+    OneTapSkin.install() // 轻伴's one-tap sign-in sheet in the app's own look; does nothing in Bluemoon
     if let r = engineBridge.pluginRegistry.registrar(forPlugin: "LightlyNative") {
       LightlyNative.register(with: r)
       // the app's own sounds (lib/native/sounds.dart, docs/sounds.md)
