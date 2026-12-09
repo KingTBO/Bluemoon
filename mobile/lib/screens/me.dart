@@ -31,9 +31,11 @@ import 'health_sheet.dart';
 import 'import_sheets.dart';
 import 'me_sheets.dart';
 import 'moons.dart';
+import 'prayer_sheet.dart';
 import 'notify_sheet.dart';
 import 'phone_check.dart';
 import 'phone_sign_in.dart';
+import 'today.dart' show TodayScreen;
 import 'today_sheets.dart';
 import '../ui/platform_look.dart';
 
@@ -43,7 +45,7 @@ import '../ui/platform_look.dart';
 // Left for later, with the work they belong to: the profile picture, This Ramadan, Days to make up,
 // Timeline, Sound, Reminders, Import and Export.
 
-int _now() => DateTime.now().millisecondsSinceEpoch;
+int _now() => TodayScreen.clock(); // the app's clock (tests set it)
 
 /// The web app's MI icons (24 x 24 line drawings).
 class MeIcon {
@@ -148,6 +150,8 @@ class _MeScreenState extends State<MeScreen> {
                 _gh(pal, l('Why you fast', '你为什么断食')),
                 _group(pal, key: const ValueKey('grpWhy'), [
                   if (s.ramOn) _sw(pal, 'ramon', MeIcon.moon, 'navy', l('Ramadan mode', '斋月模式'), s.ramOn, (v) => s.set(() => s.ramOn = v)),
+                  // in season, the prayer times and their settings (0.188.0)
+                  if (s.ramMode(now)) _row(pal, 'pray', MeIcon.clock, 'navy', l('Prayer times', '礼拜时间'), value: prayMethodShort(s.prayM, zh), onTap: () => prayerSheet(context, s)),
                   if (s.ramOwed.isNotEmpty)
                     _row(pal, 'owed', MeIcon.cal, 'navy', l('Days to make up', '待补的天数'), value: '${s.ramOwed.length}', onTap: () => ramMakeupSheet(context, s)),
                 ]),
