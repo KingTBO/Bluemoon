@@ -89,7 +89,7 @@ void main() {
     for (final w in ['Not signed in', 'Continue with Google', 'Continue with email', 'Ramadan mode', 'Location', 'Usual start time', 'Cheat days', 'Language', 'Appearance', 'Vibration', 'Sounds', 'Live update', '3D moon and sun', 'Time off', 'Health answers', 'Erase everything', 'Privacy Policy', 'Terms of Use']) {
       expect(find.text(w), findsOneWidget, reason: w);
     }
-    expect(find.text('2 left'), findsOneWidget);
+    expect(find.text('1 left'), findsOneWidget, reason: 'a bank of two from before 0.179.0 keeps one');
     expect(find.descendant(of: k('me-place'), matching: find.text('Oslo')), findsOneWidget, reason: 'a shared location is named by its city');
     // Location sits in Your data, not Fasting (Tengbo, 2026-12-01)
     expect(find.descendant(of: k('grpData'), matching: k('me-place')), findsOneWidget);

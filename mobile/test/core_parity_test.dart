@@ -92,6 +92,8 @@ void main() {
         Flex(bank: (fi['bank'] as num?)?.toInt(), mon: fi['mon'] as String?, used: [for (final k in fi['used'] as List) k as String]),
         (c['startMs'] as num?)?.toInt(),
         now,
+        // the frozen web app keeps two; the app holds one at a time since 0.179.0 (Tengbo, 2026-12-09)
+        cap: 2,
       );
       same({'bank': flex.bank, 'mon': flex.mon}, o['refill'], 'flexRefill');
       Fast? cur;

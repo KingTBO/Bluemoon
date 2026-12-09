@@ -417,7 +417,7 @@ class Store extends ChangeNotifier {
     final k = dayKey(now);
     if (isDone(f) && flex.used.contains(k)) {
       flex.used = flex.used.where((x) => x != k).toList();
-      flex.bank = ((flex.bank ?? 0) + 1).clamp(0, 2);
+      flex.bank = ((flex.bank ?? 0) + 1).clamp(0, flexCap);
     }
     save();
     checkUnlocks(now);
@@ -532,7 +532,7 @@ class Store extends ChangeNotifier {
 
   void undoCheat(String k) {
     flex.used = flex.used.where((x) => x != k).toList();
-    flex.bank = ((flex.bank ?? 0) + 1).clamp(0, 2);
+    flex.bank = ((flex.bank ?? 0) + 1).clamp(0, flexCap);
     save();
   }
 

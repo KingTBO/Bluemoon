@@ -110,7 +110,7 @@ void main() {
   });
 
   testWidgets('the streak card says it holds the cheat days, and opens Your streak: the week, then the cheat days', (t) async {
-    // two finished fasts (yesterday and the day before), two cheat days in the bank, and a fast running now
+    // two finished fasts (yesterday and the day before), the cheat day in the bank, and a fast running now
     final n = DateTime.now().millisecondsSinceEpoch, y = DateTime.now();
     int at(int back, int h) => DateTime(y.year, y.month, y.day - back, h).millisecondsSinceEpoch;
     final s = await open(t, jsonEncode({
@@ -120,10 +120,10 @@ void main() {
         {'id': 'a', 'start': at(2, 4) - 16 * H, 'end': at(2, 4), 'goalH': 16, 'plan': '16'},
         {'id': 'b', 'start': at(1, 4) - 16 * H, 'end': at(1, 4), 'goalH': 16, 'plan': '16'},
       ],
-      'flex': {'bank': 2, 'used': <String>[]},
+      'flex': {'bank': 1, 'used': <String>[]},
       'cur': {'start': n - 3 * H, 'goalH': 16, 'plan': '16'},
     }));
-    expect(find.descendant(of: find.byKey(const ValueKey('streak')), matching: find.text('2 cheat days left')), findsOneWidget);
+    expect(find.descendant(of: find.byKey(const ValueKey('streak')), matching: find.text('1 cheat day left')), findsOneWidget);
     expect(find.byKey(const ValueKey('streakChev')), findsOneWidget);
     await t.tap(find.byKey(const ValueKey('streak')));
     await settle(t, 800);
@@ -138,7 +138,7 @@ void main() {
     }
     // then the cheat days, held back while a fast runs
     expect(find.byKey(const ValueKey('stCheatHead')), findsOneWidget);
-    expect(find.text('2 left'), findsOneWidget);
+    expect(find.text('1 left'), findsOneWidget);
     expect(find.text('A day off that keeps your streak. You’re fasting now. End the fast first.'), findsOneWidget);
     expect(find.text('Hold to use a cheat day'), findsOneWidget);
     expect(s.flex.used, isEmpty);
@@ -153,29 +153,39 @@ void main() {
   });
 
   // Tengbo, 1 Dec 2026: "a new one every Monday" confused: in the first week none arrives. The sheet now gives the day.
+  test('one cheat day at a time: a phone that banked two keeps one, and Monday never adds a second', () {
+    int at(int y, int m, int d) => DateTime(y, m, d, 12).millisecondsSinceEpoch;
+    expect(flexRefill(days.Flex(bank: 2, mon: '2026-11-30'), at(2026, 1, 5), at(2026, 12, 3)).bank, 1);
+    final f = flexRefill(days.Flex(bank: 1, mon: '2026-11-23'), at(2026, 1, 5), at(2026, 12, 9));
+    expect(f.bank, 1, reason: 'an unused one stays one');
+    expect(f.mon, '2026-12-07');
+  });
+
   test('the next cheat day arrives on the first Monday a full week after the start, then every Monday', () {
     int at(int y, int m, int d, [int h = 0, int mi = 0]) => DateTime(y, m, d, h, mi).millisecondsSinceEpoch;
-    // set up Thursday 26 Nov 2026: Monday 30 Nov is too early, Monday 7 Dec is the first
+    // set up Thursday 26 Nov 2026 and the first one used: Monday 30 Nov is too early, Monday 7 Dec is the first
     final start = at(2026, 11, 26, 17, 45);
-    var f = flexRefill(days.Flex(bank: 1), start, at(2026, 12, 1, 12));
-    expect(f.bank, 1);
+    var f = flexRefill(days.Flex(bank: 0), start, at(2026, 12, 1, 12));
+    expect(f.bank, 0);
     expect(flexNext(f, start, at(2026, 12, 1, 12)), '2026-12-07');
     f = flexRefill(f, start, at(2026, 12, 7, 0, 1));
-    expect(f.bank, 2, reason: 'it arrives that Monday');
+    expect(f.bank, 1, reason: 'it arrives that Monday');
     expect(flexNext(f, start, at(2026, 12, 7, 0, 1)), '2026-12-14');
     // set up on a Monday at midnight: the next Monday is exactly a week later, and it counts
     final mon = at(2026, 11, 23);
-    f = flexRefill(days.Flex(bank: 1), mon, at(2026, 11, 24));
+    f = flexRefill(days.Flex(bank: 0), mon, at(2026, 11, 24));
     expect(flexNext(f, mon, at(2026, 11, 24)), '2026-11-30');
-    expect(flexRefill(f, mon, at(2026, 11, 30, 9)).bank, 2);
+    expect(flexRefill(f, mon, at(2026, 11, 30, 9)).bank, 1);
     // long after the start: simply next Monday
     f = flexRefill(days.Flex(bank: 0, mon: '2026-11-30'), at(2026, 1, 5), at(2026, 12, 3));
     expect(flexNext(f, at(2026, 1, 5), at(2026, 12, 3)), '2026-12-07');
   });
 
-  testWidgets('the cheat day sheets say when the next one arrives, unless the bank is full', (t) async {
+  // Tengbo, 2026-12-09: "if users didn't use the cheat day, then we shouldn't say next available is when", and picked
+  // "One at a time": the date shows only once the one cheat day has been used
+  testWidgets('the cheat day sheets say when the next one arrives only once it has been used', (t) async {
     final n = DateTime.now().millisecondsSinceEpoch;
-    final s = await open(t, jsonEncode({'v': 1, 'startedAt': n - 30 * D, 'flex': {'bank': 1, 'mon': mondayOf(n), 'used': <String>[]}}));
+    final s = await open(t, jsonEncode({'v': 1, 'startedAt': n - 30 * D, 'flex': {'bank': 0, 'mon': mondayOf(n), 'used': <String>[]}}));
     await t.tap(find.byKey(const ValueKey('streak')));
     await settle(t, 800);
     final next = keyToMs(addDays(mondayOf(n), 7)), d = DateTime.fromMillisecondsSinceEpoch(next);
@@ -185,15 +195,16 @@ void main() {
     expect(find.descendant(of: row, matching: find.text('New one arrives')), findsOneWidget);
     expect(find.descendant(of: row, matching: find.textContaining('Mon, ')), findsOneWidget);
     expect(find.descendant(of: row, matching: find.textContaining(' ${d.day}')), findsOneWidget);
-    expect(find.text('A day off that keeps your streak. A new one arrives each Monday after your first week. You can keep two.'), findsOneWidget);
+    expect(find.text('A day off that keeps your streak. None left for now.'), findsOneWidget);
     expect(s.flexNextKey(n), addDays(mondayOf(n), 7));
     Navigator.of(t.element(row)).pop();
     await settle(t, 800);
-    // a full bank: nothing more can arrive, so no date
-    s.flex.bank = 2;
+    // not used: one dot, the rule, and no date
+    s.flex.bank = 1;
     await t.tap(find.byKey(const ValueKey('streak')));
     await settle(t, 800);
-    expect(find.text('2 left'), findsOneWidget);
+    expect(find.text('1 left'), findsOneWidget);
+    expect(find.text('A day off that keeps your streak. You get one at a time. Once it’s used, a new one arrives on a Monday.'), findsOneWidget);
     expect(find.byKey(const ValueKey('cheatNext')), findsNothing);
   });
 
@@ -213,7 +224,7 @@ void main() {
     expect(ahead(const [], fx(), free: ['2026-12-01']), '');
     // the limits stay: the bank, two in a week, a birthday tomorrow, one already set
     expect(ahead(done, fx(bank: 0)), 'bank');
-    expect(ahead(done, fx(bank: 2, used: ['2026-11-28', '2026-11-30'])), 'week');
+    expect(ahead(done, fx(bank: 1, used: ['2026-11-28', '2026-11-30'])), 'week');
     expect(ahead(done, fx(), free: [tom]), 'free');
     expect(ahead(done, fx(bank: 0, used: [tom])), 'used');
   });
