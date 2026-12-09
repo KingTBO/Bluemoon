@@ -111,7 +111,11 @@ int streak(List<Fast> fasts, List<String> flexUsed, int now) {
   return n;
 }
 
-/// The cheat-day bank: one new cheat day each Monday once the first full week is over, at most 2 banked.
+/// How many cheat days someone can hold at once: one (Tengbo, 2026-12-09, picked "One at a time": "it's always one").
+/// The frozen web app keeps two, so the parity test asks [flexRefill] for its old cap.
+const flexCap = 1;
+
+/// The cheat-day bank: one new cheat day each Monday once the first full week is over, at most [flexCap] held.
 class Flex {
   int? bank;
   String? mon;
@@ -120,15 +124,17 @@ class Flex {
   Map<String, dynamic> toJson() => {'bank': bank, 'mon': mon, 'used': used};
 }
 
-Flex flexRefill(Flex flex, int? startMs, int now) {
+Flex flexRefill(Flex flex, int? startMs, int now, {int cap = flexCap}) {
   final mon = mondayOf(now);
   final s = (startMs == null || startMs == 0) ? now : startMs;
   flex.bank ??= 1;
+  // a phone that banked two before 0.179.0 keeps one
+  if (flex.bank! > cap) flex.bank = cap;
   if (flex.mon == null || flex.mon!.isEmpty) flex.mon = mondayOf(s);
   var guard = 0;
   while (keyLT(flex.mon!, mon) && guard++ < 600) {
     flex.mon = addDays(flex.mon!, 7);
-    if (keyToMs(flex.mon!) >= s + 7 * D) flex.bank = math.min(2, flex.bank! + 1);
+    if (keyToMs(flex.mon!) >= s + 7 * D) flex.bank = math.min(cap, flex.bank! + 1);
   }
   return flex;
 }

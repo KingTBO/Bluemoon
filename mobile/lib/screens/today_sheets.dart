@@ -511,7 +511,8 @@ class _CheatSheetState extends State<_CheatSheet> with SingleTickerProviderState
     final sk = widget.streak;
     // Tengbo, 2026-12-01: "a new one every Monday" read as wrong in the first week, when none arrives yet. The rule
     // is said once, exactly, and the row under the bank gives the real day the next one comes.
-    final rule = l('A new one arrives each Monday after your first week. You can keep two.', '第一周过后，每周一补充一个，最多存两个。');
+    // Tengbo, 2026-12-09: one at a time, so the rule says that, and the date row shows only once it has been used
+    final rule = l('You get one at a time. Once it’s used, a new one arrives on a Monday.', '一次只有一个，用掉后周一补充。');
     // a cheat day already set for tomorrow: what it does, and that it is never wasted
     final set = span != null
         ? l('Your streak holds. Fast anyway and reach your goal, and the cheat day comes back.', '连续记录不断。如果还是断食并达标，弹性日自动退回。')
@@ -549,7 +550,7 @@ class _CheatSheetState extends State<_CheatSheet> with SingleTickerProviderState
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Row(children: [
-              for (var i = 0; i < 2; i++)
+              for (var i = 0; i < flexCap; i++)
                 Container(
                   width: 24,
                   height: 24,
@@ -567,8 +568,9 @@ class _CheatSheetState extends State<_CheatSheet> with SingleTickerProviderState
           ValueRow(l('Cheat day ends', '弹性日结束'), key: const ValueKey('cheatSet'), value: nearTxt(span.b, now, zh, cap: true))
         else if (tg.ahead && used)
           ValueRow(l('Cheat day', '弹性日'), key: const ValueKey('cheatSet'), value: tom),
-        // the bank is not full: the day the next one arrives
-        if (b < 2) ValueRow(l('New one arrives', '下次补充'), key: const ValueKey('cheatNext'), value: dateLbl(keyToMs(s.flexNextKey(now)), zh)),
+        // only once it has been used: the day the next one arrives (Tengbo, 2026-12-09: "if users didn't use the cheat
+        // day, then we shouldn't say next available is when")
+        if (b < flexCap) ValueRow(l('New one arrives', '下次补充'), key: const ValueKey('cheatNext'), value: dateLbl(keyToMs(s.flexNextKey(now)), zh)),
       ]),
       Note(note, size: sk == null ? 15 : 13),
       if (used)
