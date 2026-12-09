@@ -5,7 +5,8 @@ needs no SIM, so the sheet can be photographed in the iPhone simulator. Never ru
 
   python3 tool/onetap_preview_patch.py <path to the ali_auth package>
 
-With ONETAP_TAP=login in the app's environment the patched plugin also presses the sign-in button after 3 s (to show
+ONETAP_STYLE in the app's environment picks the look: plain (without ios/Runner/OneTapSkin.swift), light, or the dark
+one. With ONETAP_TAP=login in the app's environment the patched plugin also presses the sign-in button after 3 s (to show
 what an unticked agreement brings up); ONETAP_TAP=tick ticks the agreement box instead; ONETAP_TAP=other and
 ONETAP_TAP=close press our own 其他手机号登录 and ✕ (ios/Runner/OneTapSkin.swift), to see that the app hears them.
 """
@@ -17,8 +18,19 @@ s = open(p, encoding='utf-8').read()
 anchor = '_model = [PNSBuildModelUtils buildModelWithStyle: dic target:self selector:@selector(btnClick:)];'
 if s.count(anchor) != 1:
     sys.exit('onetap_preview_patch: the plugin changed, anchor not found once')
-add = anchor + r'''
+add = r'''
     {
+      // which look to photograph: "plain" leaves the sheet as the plugin draws it, "light" asks for the light look
+      NSString *style = [[NSProcessInfo processInfo].environment objectForKey:@"ONETAP_STYLE"] ?: @"";
+      NSMutableDictionary *styled = [dic mutableCopy];
+      if ([style isEqualToString:@"plain"]) {
+        [styled removeObjectForKey:@"qbLook"];
+      } else if ([style containsString:@"light"] && [[styled objectForKey:@"qbLook"] isKindOfClass:[NSDictionary class]]) {
+        NSMutableDictionary *look = [[styled objectForKey:@"qbLook"] mutableCopy];
+        [look setObject:@NO forKey:@"dark"];
+        [styled setObject:look forKey:@"qbLook"];
+      }
+      _model = [PNSBuildModelUtils buildModelWithStyle: styled target:self selector:@selector(btnClick:)];
       AliAuthPlugin *me = self;
       dispatch_async(dispatch_get_main_queue(), ^{
         [me updateCarrierSloganForModel: me->_model];

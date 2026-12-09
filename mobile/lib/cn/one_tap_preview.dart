@@ -3,8 +3,6 @@
 // The carrier's sheet is drawn by Alibaba's SDK, so pictures of it can only come from the SDK itself. On the preview
 // machine tool/onetap_preview_patch.py makes the plugin open the SDK's own "debug the sign-in page" call, which shows
 // the sheet with a made-up number and needs no SIM. The app itself never starts from this file.
-import 'dart:io';
-
 import 'package:flutter/cupertino.dart';
 
 import 'one_tap.dart';
@@ -39,13 +37,11 @@ class _PreviewState extends State<_Preview> {
       termsUrl: 'https://bluemoonfast.com/terms/?lang=zh',
       privacy: '《隐私政策》',
       privacyUrl: 'https://bluemoonfast.com/privacy/?lang=zh',
-      mustAgree: '请先阅读并同意以下协议',
+      mustAgree: '请阅读并同意协议',
       agreeGo: '同意并登录',
       width: MediaQuery.sizeOf(context).width,
       bottom: MediaQuery.viewPaddingOf(context).bottom,
       lede: '新用户登录后回答几个小问题；老用户直接回到你的记录。',
-      dark: !(Platform.environment['ONETAP_STYLE'] ?? '').contains('light'),
-      style: Platform.environment['ONETAP_STYLE'] ?? '',
     ));
     if (mounted) setState(() => said = '${r.end.name} ${r.why}');
   }

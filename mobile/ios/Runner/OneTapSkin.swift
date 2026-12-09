@@ -93,6 +93,7 @@ final class OneTapSkin: NSObject {
     let ledeStyle = NSMutableParagraphStyle()
     ledeStyle.minimumLineHeight = 21
     ledeStyle.maximumLineHeight = 21
+    if #available(iOS 14.0, *) { ledeStyle.lineBreakStrategy = .pushOut } // never a last line of one character
     let ledeText = NSAttributedString(string: lede, attributes: [.font: UIFont.systemFont(ofSize: 15), .foregroundColor: t.label2, .paragraphStyle: ledeStyle])
     let ledeH: CGFloat = lede.isEmpty ? 0 : ceil(ledeText.boundingRect(with: CGSize(width: width - 32, height: 400), options: [.usesLineFragmentOrigin, .usesFontLeading], context: nil).height)
     let ledeY: CGFloat = 60
@@ -157,7 +158,7 @@ final class OneTapSkin: NSObject {
     set("privacyAlertCornerRadiusArray", [20, 20, 20, 20])
     set("privacyAlertBackgroundColor", t.card)
     set("privacyAlertAlpha", 1.0)
-    set("privacyAlertTitleContent", text("agreeTitle", "请先阅读并同意"))
+    set("privacyAlertTitleContent", text("agreeTitle", "请阅读并同意协议"))
     set("privacyAlertTitleFont", UIFont.systemFont(ofSize: 17, weight: .semibold))
     set("privacyAlertTitleColor", t.label)
     set("privacyAlertTitleBackgroundColor", t.card)
@@ -169,8 +170,8 @@ final class OneTapSkin: NSObject {
     set("privacyAlertOperatorColor", t.link)
     set("privacyAlertOneColor", t.link)
     set("privacyAlertTwoColor", t.link)
-    set("privacyAlertContentAlignment", NSTextAlignment.center.rawValue)
-    set("privacyAlertPreText", "")
+    set("privacyAlertContentAlignment", NSTextAlignment.left.rawValue)
+    set("privacyAlertPreText", text("agreeLead", "登录即表示你已阅读并同意")) // left empty, the SDK repeats the sheet's own words
     set("privacyAlertSufText", "")
     set("privacyAlertBtnContent", text("agreeGo", "同意并登录"))
     set("privacyAlertBtnCornerRadius", 25)
@@ -184,9 +185,10 @@ final class OneTapSkin: NSObject {
     set("privacyAlertMaskColor", UIColor.black)
     set("privacyAlertMaskAlpha", 0.5)
     let cardH: CGFloat = 200
+    // just above the sheet, so it covers none of it (in the middle of the screen it sat on the sheet's title)
     let cardAt: Frame = { screen, _, _ in
       let w = min(screen.width - 48, 340)
-      return CGRect(x: (screen.width - w) / 2, y: (screen.height - cardH) / 2, width: w, height: cardH)
+      return CGRect(x: (screen.width - w) / 2, y: max(28, screen.height - sheetH - 16 - cardH), width: w, height: cardH)
     }
     set("privacyAlertFrameBlock", block(cardAt))
     let cardTitleAt: Frame = { _, card, _ in CGRect(x: 0, y: 24, width: card.width, height: 24) }

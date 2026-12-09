@@ -51,7 +51,7 @@ const oneTapDiag = bool.fromEnvironment('CN_ONETAP_DIAG');
 
 /// The words on the SDK's sheet and the links its agreement line opens.
 class OneTapLook {
-  final String title, button, other, agreeBefore, terms, termsUrl, privacy, privacyUrl, mustAgree, agreeGo;
+  final String title, button, other, agreeBefore, terms, termsUrl, privacy, privacyUrl, mustAgree, agreeLead, agreeGo;
   /// The screen's width, and the home indicator's height under the sheet.
   final double width, bottom;
 
@@ -61,8 +61,6 @@ class OneTapLook {
   /// The app's dark look (night) or its light one.
   final bool dark;
 
-  /// Only for one_tap_preview.dart: 'plain' leaves the SDK's sheet as the plugin draws it ('' = the app's own look).
-  final String style;
   const OneTapLook({
     required this.title,
     required this.button,
@@ -74,11 +72,11 @@ class OneTapLook {
     required this.privacyUrl,
     required this.mustAgree,
     required this.width,
+    this.agreeLead = '登录即表示你已阅读并同意',
     this.agreeGo = '同意并登录',
     this.bottom = 0,
     this.lede = '',
     this.dark = true,
-    this.style = '',
   });
 }
 

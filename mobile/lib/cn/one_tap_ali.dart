@@ -218,20 +218,20 @@ class _Ali implements OneTap {
       final args = <String, dynamic>{
         ...model.toJson(),
         'isHideToast': true,
-        if (look.style != 'plain')
-          'qbLook': <String, dynamic>{
-            'dark': look.dark,
-            'title': look.title,
-            'lede': look.lede,
-            'button': look.button,
-            'other': look.other,
-            'agreeBefore': look.agreeBefore,
-            'agreeGo': look.agreeGo,
-            'agreeTitle': look.mustAgree,
-            'close': '关闭',
-            'width': look.width,
-            'bottom': look.bottom,
-          },
+        'qbLook': <String, dynamic>{
+          'dark': look.dark,
+          'title': look.title,
+          'lede': look.lede,
+          'button': look.button,
+          'other': look.other,
+          'agreeBefore': look.agreeBefore,
+          'agreeTitle': look.mustAgree,
+          'agreeLead': look.agreeLead,
+          'agreeGo': look.agreeGo,
+          'close': '关闭',
+          'width': look.width,
+          'bottom': look.bottom,
+        },
       };
       _send(() => const MethodChannel('ali_auth').invokeMethod<dynamic>('initSdk', args));
     } catch (e) {
