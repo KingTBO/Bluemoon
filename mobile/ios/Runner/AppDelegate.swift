@@ -1,4 +1,6 @@
 import AudioToolbox
+import CoreLocation
+import CoreMotion
 import Flutter
 import UIKit
 import UserNotifications
@@ -20,6 +22,8 @@ import UserNotifications
     OneTapSkin.install() // 轻伴's one-tap sign-in sheet in the app's own look; does nothing in Bluemoon
     if let r = engineBridge.pluginRegistry.registrar(forPlugin: "LightlyNative") {
       LightlyNative.register(with: r)
+      // the compass and gyroscope for the Qibla in Ramadan mode (lib/native/compass.dart)
+      CompassBridge.register(with: r)
       // the app's own sounds (lib/native/sounds.dart, docs/sounds.md)
       SoundPlayer.register(with: r)
       // Apple's own Liquid Glass material (kept for any glass surface the app may still want)
@@ -183,6 +187,91 @@ final class LightlyNative: NSObject, FlutterPlugin {
       DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) { self.light.impactOccurred() }
     default: light.impactOccurred()
     }
+  }
+}
+
+/// The iPhone side of lib/native/compass.dart (0.189.0, Qibla in Ramadan mode). "mag" sends the compass heading
+/// (magnetic degrees; the app turns it to true north with the World Magnetic Model, so no location permission is
+/// needed); "gyro" sends the gyroscope's turn from wherever the phone pointed when it started, for when the compass is
+/// disturbed and the person lines the phone up with the sun or moon instead. Nothing is stored and nothing leaves the phone.
+final class CompassBridge: NSObject, FlutterStreamHandler, CLLocationManagerDelegate {
+  private static let shared = CompassBridge()
+  private var sink: FlutterEventSink?
+  private var lm: CLLocationManager?
+  private let motion = CMMotionManager()
+  private var mode = "mag"
+  private var flat = true
+  private var lastSent = 0.0
+
+  static func register(with registrar: FlutterPluginRegistrar) {
+    FlutterMethodChannel(name: "app.fasting/compass", binaryMessenger: registrar.messenger()).setMethodCallHandler { call, result in
+      if call.method == "has" {
+        result(["mag": CLLocationManager.headingAvailable(), "gyro": shared.motion.isDeviceMotionAvailable])
+      } else {
+        result(FlutterMethodNotImplemented)
+      }
+    }
+    FlutterEventChannel(name: "app.fasting/compass/events", binaryMessenger: registrar.messenger()).setStreamHandler(shared)
+  }
+
+  func onListen(withArguments arguments: Any?, eventSink events: @escaping FlutterEventSink) -> FlutterError? {
+    stop()
+    sink = events
+    mode = (arguments as? [String: Any])?["mode"] as? String ?? "mag"
+    flat = true
+    let gyro = mode == "gyro"
+    if motion.isDeviceMotionAvailable {
+      motion.deviceMotionUpdateInterval = 1.0 / 30
+      // gyroscope and accelerometer only (no magnetometer), so a disturbed compass cannot pull it
+      motion.startDeviceMotionUpdates(using: .xArbitraryZVertical, to: .main) { [weak self] m, _ in
+        guard let self = self, let m = m else { return }
+        // flat enough to read: within about 55 degrees of lying face up
+        self.flat = m.gravity.z < -0.57
+        if gyro {
+          // yaw grows anticlockwise seen from above; a compass grows clockwise
+          self.send(-m.attitude.yaw * 180 / .pi, 3)
+        }
+      }
+    }
+    if !gyro {
+      let l = CLLocationManager()
+      l.delegate = self
+      l.headingFilter = 1
+      l.headingOrientation = .portrait
+      l.startUpdatingHeading()
+      lm = l
+    }
+    return nil
+  }
+
+  func onCancel(withArguments arguments: Any?) -> FlutterError? {
+    stop()
+    sink = nil
+    return nil
+  }
+
+  private func stop() {
+    lm?.stopUpdatingHeading()
+    lm?.delegate = nil
+    lm = nil
+    if motion.isDeviceMotionActive { motion.stopDeviceMotionUpdates() }
+  }
+
+  func locationManager(_ manager: CLLocationManager, didUpdateHeading h: CLHeading) {
+    // Android's accuracy words: 3 high (within 10 degrees), 2 medium, 1 low, 0 unreliable
+    let a = h.headingAccuracy
+    send(h.magneticHeading, a < 0 ? 0 : a <= 10 ? 3 : a <= 20 ? 2 : a <= 35 ? 1 : 0)
+  }
+
+  // let iOS show its own figure-8 screen when the compass needs it
+  func locationManagerShouldDisplayHeadingCalibration(_ manager: CLLocationManager) -> Bool { true }
+
+  private func send(_ deg: Double, _ acc: Int) {
+    let now = CACurrentMediaTime()
+    if now - lastSent < 0.03 { return }
+    lastSent = now
+    let h = (deg.truncatingRemainder(dividingBy: 360) + 360).truncatingRemainder(dividingBy: 360)
+    sink?(["h": h, "acc": acc, "flat": flat])
   }
 }
 
