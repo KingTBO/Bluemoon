@@ -217,8 +217,12 @@ jobs:
             shot "$s" "$s" "" 9
             shot "$s-tick" "$s" tick 11
             shot "$s-agree" "$s" login 11
+            if [ "$s" = app ]; then  # our own two buttons: the app must hear them (the picture shows what it heard)
+              shot "$s-other" "$s" other 11
+              shot "$s-close" "$s" close 11
+            fi
           done
-          xcrun simctl spawn "$dev" log show --last 10m --style compact --predicate 'eventMessage CONTAINS "onetap-preview" OR eventMessage CONTAINS "flutter: one-tap"' | tail -60 || true
+          xcrun simctl spawn "$dev" log show --last 15m --style compact --predicate 'eventMessage CONTAINS "onetap-preview" OR eventMessage CONTAINS "flutter: one-tap" OR eventMessage CONTAINS "qingban one-tap"' | tail -120 || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:

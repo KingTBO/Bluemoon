@@ -55,7 +55,13 @@ class OneTapLook {
   /// The screen's width, and the home indicator's height under the sheet.
   final double width, bottom;
 
-  /// Only for one_tap_preview.dart: which trial look to draw ('' = the app's own).
+  /// The line under the title (what an account is for), as on the app's own sign-in sheet.
+  final String lede;
+
+  /// The app's dark look (night) or its light one.
+  final bool dark;
+
+  /// Only for one_tap_preview.dart: 'plain' leaves the SDK's sheet as the plugin draws it ('' = the app's own look).
   final String style;
   const OneTapLook({
     required this.title,
@@ -70,6 +76,8 @@ class OneTapLook {
     required this.width,
     this.agreeGo = '同意并登录',
     this.bottom = 0,
+    this.lede = '',
+    this.dark = true,
     this.style = '',
   });
 }

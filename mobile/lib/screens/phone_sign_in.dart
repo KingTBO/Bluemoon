@@ -31,6 +31,7 @@ import 'me.dart' show openPage;
 /// one-tap that fails at the server all come to this sheet with the number and a text code.
 Future<void> phoneSignInSheet(BuildContext context, Store s, {required Say lede}) async {
   var why = '';
+  var failed = false;
   if (isChina && CloudCfg.ready) {
     final zh = Lang.of(context);
     final r = await oneTap.run(OneTapLook(
@@ -42,27 +43,68 @@ Future<void> phoneSignInSheet(BuildContext context, Store s, {required Say lede}
       termsUrl: '${frBase}terms/?lang=${zh ? 'zh' : 'en'}',
       privacy: zh ? '《隐私政策》' : 'Privacy Policy',
       privacyUrl: '${frBase}privacy/?lang=${zh ? 'zh' : 'en'}',
-      mustAgree: zh ? '请先勾选同意协议' : 'Tick the box to agree first',
+      mustAgree: zh ? '请先阅读并同意以下协议' : 'Please read and agree first',
       agreeGo: zh ? '同意并登录' : 'Agree and sign in',
       width: MediaQuery.sizeOf(context).width,
       bottom: MediaQuery.viewPaddingOf(context).bottom,
+      lede: zh ? lede.$2 : lede.$1,
+      dark: Palette.of(context).dark,
     ));
     if (r.end == OneTapEnd.cancel) return;
     why = r.why;
     if (r.end == OneTapEnd.token) {
+      // The carrier's sheet closes itself once it has the token; the server then needs a moment (Alibaba turns the
+      // token into the number, the account opens, its records arrive). Say so, or the welcome just sits there.
+      final wait = context.mounted ? _signingIn(context, zh) : null;
       try {
-        await s.cloud.oneTapSignIn(r.token);
-        Haptics.play('success');
-        await oneTap.close();
-        return;
-      } on CloudError {
-        // the number could not be signed in this way (a second try within a minute, Alibaba refused): the code sheet
+        await s.cloud.oneTapSignIn(r.token).timeout(const Duration(seconds: 15));
+      } on CloudError catch (x) {
+        why = 'server ${x.status ?? 'no answer'} ${x.message}';
+      } on TimeoutException {
+        why = 'server slow (15 s)';
+      } catch (x) {
+        why = 'app $x';
+      } finally {
+        wait?.remove();
       }
+      await oneTap.close();
+      // signed in is signed in, whatever came after it (a slow first sync must not send the person to a text code)
+      if (s.cloud.signedIn) return Haptics.play('success');
+      failed = true; // Alibaba or the server said no: the text code, and a line that says why this sheet came up
+    } else {
+      await oneTap.close();
     }
-    await oneTap.close();
   }
   if (!context.mounted) return;
+  if (failed) lede = ('One-tap sign-in didn’t work this time. Use a text code instead.', '一键登录这次没有成功，请用短信验证码登录。');
   await showSheet(context, (c) => PhoneSignIn(s: s, lede: lede, note: oneTapDiag ? why : ''));
+}
+
+/// "Signing in…" over the welcome while the server signs the one-tap number in. Taps wait behind it.
+OverlayEntry _signingIn(BuildContext context, bool zh) {
+  final pal = Palette.of(context);
+  final e = OverlayEntry(
+    builder: (_) => AbsorbPointer(
+      child: Center(
+        child: Semantics(
+          liveRegion: true,
+          container: true,
+          child: Container(
+            key: const ValueKey('oneTapWait'),
+            padding: const EdgeInsets.fromLTRB(18, 14, 22, 14),
+            decoration: BoxDecoration(color: pal.card, borderRadius: BorderRadius.circular(14)),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              const CupertinoActivityIndicator(),
+              const SizedBox(width: 12),
+              Text(zh ? '正在登录…' : 'Signing in…', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500, color: pal.label, decoration: TextDecoration.none)),
+            ]),
+          ),
+        ),
+      ),
+    ),
+  );
+  Overlay.of(context, rootOverlay: true).insert(e);
+  return e;
 }
 
 class PhoneSignIn extends StatefulWidget {

@@ -39,10 +39,12 @@ class _PreviewState extends State<_Preview> {
       termsUrl: 'https://bluemoonfast.com/terms/?lang=zh',
       privacy: '《隐私政策》',
       privacyUrl: 'https://bluemoonfast.com/privacy/?lang=zh',
-      mustAgree: '请先勾选同意协议',
+      mustAgree: '请先阅读并同意以下协议',
       agreeGo: '同意并登录',
       width: MediaQuery.sizeOf(context).width,
       bottom: MediaQuery.viewPaddingOf(context).bottom,
+      lede: '新用户登录后回答几个小问题；老用户直接回到你的记录。',
+      dark: !(Platform.environment['ONETAP_STYLE'] ?? '').contains('light'),
       style: Platform.environment['ONETAP_STYLE'] ?? '',
     ));
     if (mounted) setState(() => said = '${r.end.name} ${r.why}');

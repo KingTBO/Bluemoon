@@ -447,6 +447,10 @@ void main() {
       expect(ft.runs, 1);
       expect(ft.look!.button, '本机号码一键登录');
       expect(ft.look!.other, '其他手机号登录');
+      // the sheet's own line and the app's look go along, for the native sheet (ios/Runner/OneTapSkin.swift)
+      expect(ft.look!.lede, '新用户登录后回答几个小问题；老用户直接回到你的记录。');
+      expect(ft.look!.dark, isTrue);
+      expect(ft.look!.mustAgree, '请先阅读并同意以下协议');
       expect(ft.look!.termsUrl, endsWith('terms/?lang=zh'));
       expect(ft.look!.privacyUrl, endsWith('privacy/?lang=zh'));
       expect(jsonDecode(fake.to('/functions/v1/one-tap').single.body), {'token': 'carrier-token'});
@@ -466,6 +470,7 @@ void main() {
         await t.tap(k('obPhone'));
         await step(t, 900);
         expect(k('phNumberStep'), findsOneWidget, reason: '$end');
+        expect(find.text('一键登录这次没有成功，请用短信验证码登录。'), findsNothing, reason: 'nothing failed: the usual line');
         expect(k('phOneTapNote'), findsNothing, reason: "why one-tap didn't come up shows only in test builds (CN_ONETAP_DIAG)");
         expect(fake.to('/functions/v1/one-tap'), isEmpty);
         await t.pumpWidget(const SizedBox());
@@ -491,6 +496,24 @@ void main() {
       expect(s.cloud.signedIn, isFalse);
       expect(ft.closed, isTrue);
       expect(k('phNumberStep'), findsOneWidget);
+      expect(find.text('一键登录这次没有成功，请用短信验证码登录。'), findsOneWidget, reason: 'says why the number has to be typed after all');
+      expect(k('oneTapWait'), findsNothing, reason: 'the "signing in" note is gone');
+    });
+
+    // Tengbo's friend in China, 2026-12-09: "一键登入之后 还是要自己输入手机号". Whatever goes wrong after the account is
+    // open (a slow first sync) must never send a signed-in person to the text code.
+    testWidgets('signed in stays signed in when the first sync fails', (t) async {
+      ft.next = const OneTapResult(OneTapEnd.token, 'carrier-token');
+      fake.restStatus = 500;
+      final s = await setup.fresh(t);
+      await t.tap(k('obPhone'));
+      await step(t, 900);
+      expect(s.cloud.signedIn, isTrue);
+      expect(k('phNumberStep'), findsNothing);
+      expect(k('oneTapWait'), findsNothing);
+      fake.restStatus = 200; // the backup tries again by itself a minute later
+      await step(t, 61000);
+      await step(t, 6000);
     });
   });
 }

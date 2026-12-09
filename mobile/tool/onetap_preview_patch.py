@@ -6,7 +6,8 @@ needs no SIM, so the sheet can be photographed in the iPhone simulator. Never ru
   python3 tool/onetap_preview_patch.py <path to the ali_auth package>
 
 With ONETAP_TAP=login in the app's environment the patched plugin also presses the sign-in button after 3 s (to show
-what an unticked agreement brings up); ONETAP_TAP=tick ticks the agreement box instead.
+what an unticked agreement brings up); ONETAP_TAP=tick ticks the agreement box instead; ONETAP_TAP=other and
+ONETAP_TAP=close press our own 其他手机号登录 and ✕ (ios/Runner/OneTapSkin.swift), to see that the app hears them.
 """
 import re, sys
 
@@ -46,7 +47,9 @@ add = anchor + r'''
               [seen appendFormat:@"[%@ %@ %@] ", NSStringFromClass([b class]), t, NSStringFromCGRect([b convertRect:b.bounds toView:nil])];
               BOOL login = [tap isEqualToString:@"login"] && want.length > 0 && [t isEqualToString:want];
               BOOL tick = [tap isEqualToString:@"tick"] && t.length == 0 && b.bounds.size.width <= 44 && b.bounds.size.width == b.bounds.size.height && [b convertRect:b.bounds toView:nil].origin.x < 80;
-              if (login || tick) { [b sendActionsForControlEvents:UIControlEventTouchUpInside]; break; }
+              BOOL other = [tap isEqualToString:@"other"] && [t isEqualToString:@"其他手机号登录"];
+              BOOL close = [tap isEqualToString:@"close"] && b.tag == 1 && [b.accessibilityLabel isEqualToString:@"关闭"];
+              if (login || tick || other || close) { [b sendActionsForControlEvents:UIControlEventTouchUpInside]; break; }
             }
             NSLog(@"onetap-preview buttons: %@", seen);
           });
