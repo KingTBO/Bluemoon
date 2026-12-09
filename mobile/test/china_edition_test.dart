@@ -449,7 +449,7 @@ void main() {
       expect(ft.look!.other, '其他手机号登录');
       // the sheet's own line and the app's look go along, for the native sheet (ios/Runner/OneTapSkin.swift)
       expect(ft.look!.lede, '新用户登录后回答几个小问题；老用户直接回到你的记录。');
-      expect(ft.look!.dark, isTrue);
+      expect(ft.look!.dark, isFalse); // tests run in the light look
       expect(ft.look!.mustAgree, '请先阅读并同意以下协议');
       expect(ft.look!.termsUrl, endsWith('terms/?lang=zh'));
       expect(ft.look!.privacyUrl, endsWith('privacy/?lang=zh'));
