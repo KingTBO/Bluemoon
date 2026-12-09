@@ -45,7 +45,7 @@ Notifications use the same sounds, played by the system: Goal reached `bm_goal2`
 
 - A sound always lands with its haptic and never stands alone as a nudge.
 - **No sound past the goal, and none for the flame** (it stays silent, like a stage sign). Nothing plays for anything a person did not do or receive.
-- **Quiet hours 22:00 to 07:00** are silent in the app too (`Sounds.quietAt`), as for notifications.
+- **Quiet hours 22:00 to 07:00** are silent in the app too (`Sounds.quietAt`), as for notifications. Since 0.189.3 this is a choice: Me has "Quiet at night · 22:00 to 07:00" under Sounds (only while Sounds is on), on by default; turned off, the in-app sounds play at any hour (`Store.quietNight`, `Sounds.quietNight`, saved as `prefs.quietNight`). The notifications keep their own quiet hours. Tengbo, 2026-12-10, at 00:15 with sounds on and none playing: "why", then "add the 22:00 - 07:00 quiet hour a choice".
 - **The phone's own volume and silent mode win:** on iPhone the sounds are system sounds (Audio Services, since 0.175.2), played at the Ringer and Alerts volume like the notifications and the keyboard clicks, never the media volume; the ring/silent switch mutes them and music keeps playing; on Android they are interface sounds (`USAGE_ASSISTANCE_SONIFICATION`) and are skipped in silent and vibrate modes. The haptics are different and keep working on silent (`docs/haptics.md`).
 - **Me > Sounds** turns off the sounds inside the app. Notification sounds are the system's to switch off (Settings, or Me > Notifications per kind).
 - Any new sound joins this set (same material and motif, the register of whose moment it is) and this table.

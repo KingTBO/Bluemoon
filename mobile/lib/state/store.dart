@@ -107,6 +107,10 @@ class Store extends ChangeNotifier {
   /// Me's Sounds switch (0.165.0, docs/sounds.md): the app's own sounds. The phone's silent mode and quiet hours also silence them.
   bool sounds = true;
 
+  /// Me's "Quiet at night" (0.189.3): the in-app sounds rest from 22:00 to 07:00 unless it is turned off. The
+  /// notifications keep their own quiet hours.
+  bool quietNight = true;
+
   /// First-time hints on Today (since 0.147.0; Tengbo picked them from pictures, 2026-12-04). [hintsOn] is decided once,
   /// on Today's first look after setup: on for someone with no fasts, off for everyone else (a restored backup, an
   /// update on a phone that already fasted). [hintsDone] are the hints done, in [hintOrder]; [hintsAt] when the last
@@ -179,6 +183,7 @@ class Store extends ChangeNotifier {
     visitAt = DateTime.now().millisecondsSinceEpoch;
     Haptics.enabled = haptics;
     Sounds.enabled = sounds;
+    Sounds.quietNight = quietNight;
     await cloud.load(_prefs!);
     friends.load(_prefs!);
     cloud.onLink = friends.takeLink;
@@ -230,6 +235,8 @@ class Store extends ChangeNotifier {
     haptics = p['haptics'] != false;
     sounds = p['sounds'] != false;
     Sounds.enabled = sounds;
+    quietNight = p['quietNight'] != false;
+    Sounds.quietNight = quietNight;
     liveOn = p['live'] != false;
     health = {for (final e in ((p['health'] as Map?) ?? const {}).entries) '${e.key}': e.value == true};
     lang ??= p['lang'] as String?; // test builds before v0.129.0 kept it in prefs
@@ -288,7 +295,7 @@ class Store extends ChangeNotifier {
   Map<String, dynamic> toJson() {
     final r = jsonDecode(jsonEncode(_raw)) as Map<String, dynamic>;
     Map<String, dynamic> sub(String k) => (r[k] is Map) ? (r[k] as Map).cast<String, dynamic>() : <String, dynamic>{};
-    final p = sub('prefs')..remove('usualStart')..remove('d3')..remove('backupAsked')..remove('saveAsk')..remove('live')..remove('health')..remove('sounds');
+    final p = sub('prefs')..remove('usualStart')..remove('d3')..remove('backupAsked')..remove('saveAsk')..remove('live')..remove('health')..remove('sounds')..remove('quietNight');
     return {
       ...r,
       ...{
@@ -325,7 +332,7 @@ class Store extends ChangeNotifier {
         'unlocked': {for (final e in unlocked.entries) '${e.key}': e.value},
         'startedAt': startedAt,
         'hints': hintsOn == null ? null : {'on': hintsOn, 'done': hintsDone, 'at': hintsAt, if (glowSeen) 'glow': true},
-        'prefs': {...p, 'haptics': haptics, if (!sounds) 'sounds': false, if (!liveOn) 'live': false, if (health.values.any((v) => v)) 'health': {for (final e in health.entries) if (e.value) e.key: true}, 'showElapsed': showElapsed, if (usualStart != null) 'usualStart': usualStart, if (!d3) 'd3': false, if (saveAsk != null) 'saveAsk': saveAsk},
+        'prefs': {...p, 'haptics': haptics, if (!sounds) 'sounds': false, if (!quietNight) 'quietNight': false, if (!liveOn) 'live': false, if (health.values.any((v) => v)) 'health': {for (final e in health.entries) if (e.value) e.key: true}, 'showElapsed': showElapsed, if (usualStart != null) 'usualStart': usualStart, if (!d3) 'd3': false, if (saveAsk != null) 'saveAsk': saveAsk},
         'mod': mod,
         'del': del,
         'cloudUid': cloudUid,
@@ -620,6 +627,12 @@ class Store extends ChangeNotifier {
   void setSounds(bool on) {
     sounds = on;
     Sounds.enabled = on;
+    save();
+  }
+
+  void setQuietNight(bool on) {
+    quietNight = on;
+    Sounds.quietNight = on;
     save();
   }
 
