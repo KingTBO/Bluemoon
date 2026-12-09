@@ -146,14 +146,16 @@ class SetupState extends State<SetupScreen> with TickerProviderStateMixin {
   bool _restoring = false, _waiting = false;
   int _syncAt = 0;
 
-  void signIn() {
+  /// [save]: from the line under Open Bluemoon on You're set (0.176.0). An account with a backup still fades onto
+  /// Today with its fasts; a new account stays on You're set and says its fasts will be backed up.
+  void signIn({bool save = false}) {
     Haptics.play('light');
     _waiting = true;
     _syncAt = s.cloud.at;
     if (s.cloud.mustSignIn) {
       phoneSignInSheet(context, s, lede: ('New here? A few short questions come next. Been here before? You go straight back to your fasts.', '新用户登录后回答几个小问题；老用户直接回到你的记录。'));
     } else {
-      frSignInSheet(context, s, back: true);
+      frSignInSheet(context, s, back: !save, save: save);
     }
   }
 
@@ -172,9 +174,11 @@ class SetupState extends State<SetupScreen> with TickerProviderStateMixin {
     final c = s.cloud;
     if (!_waiting || !c.signedIn || c.busy || (c.at == _syncAt && c.err.isEmpty)) return;
     _waiting = false;
-    c.say.value = c.err.isEmpty
-        ? ('Nothing saved on this account yet. Let’s set up.', '这个账号还没有备份，我们来设置吧。')
-        : ('Signed in. Your backup didn’t load yet; it will try again.', '已登录。备份暂时没能载入，稍后会再试。');
+    c.say.value = c.err.isNotEmpty
+        ? ('Signed in. Your backup didn’t load yet; it will try again.', '已登录。备份暂时没能载入，稍后会再试。')
+        : key == 'summary'
+            ? ('Signed in. Your fasts will be backed up.', '已登录，断食记录会备份。')
+            : ('Nothing saved on this account yet. Let’s set up.', '这个账号还没有备份，我们来设置吧。');
     setState(() {});
     // the China edition: signed in at the gate, a new person goes on to the questions by themselves
     if (isChina && step == 0) next();

@@ -5,7 +5,8 @@
 // One screen: the hours, the goal, when it ran, the stages it passed with the flame lit, how it felt. Like "Your body
 // now" it is information, never a score: no calories, no numbers read off a picture, and only the stages inside the
 // plan (a 16 hour plan never lists the 18 hour stage, however long the fast ran). Care mode keeps the hours, the times
-// and the feel; a Ramadan fast has no such sheet.
+// and the feel; a Ramadan fast has no such sheet. Signed out, it keeps the offer to sign in that the end of this fast
+// made (SaveCard), until its ✕ or a sign-in.
 import 'dart:math' as math;
 
 import 'package:flutter/cupertino.dart';
@@ -20,6 +21,7 @@ import '../ui/l10n.dart';
 import '../ui/sheet.dart';
 import '../ui/theme.dart';
 import 'body_sheet.dart' show FuelColors, nowTx;
+import 'save_card.dart';
 import 'today_sheets.dart' show editFastSheet;
 
 int _now() => DateTime.now().millisecondsSinceEpoch;
@@ -207,6 +209,7 @@ class _LastSheetState extends State<_LastSheet> {
           },
         ),
       ),
+      if (s.saveAskOn(f)) SaveCard(s: s, again: s.saveAskN > 1),
       Btn(l('Edit times', '修改时间'), sec: true, onTap: () {
         final ctx = Navigator.of(context).context;
         Navigator.of(context).pop();
