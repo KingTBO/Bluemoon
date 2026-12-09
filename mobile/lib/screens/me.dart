@@ -14,6 +14,7 @@ import '../native/sounds.dart';
 import '../native/health.dart';
 import '../native/notify.dart';
 import '../native/push.dart';
+import '../state/ram.dart';
 import '../state/store.dart';
 import '../ui/icons.dart';
 import '../ui/l10n.dart';
@@ -29,6 +30,7 @@ import 'feedback_sheet.dart';
 import 'health_sheet.dart';
 import 'import_sheets.dart';
 import 'me_sheets.dart';
+import 'moons.dart';
 import 'notify_sheet.dart';
 import 'phone_check.dart';
 import 'phone_sign_in.dart';
@@ -141,10 +143,13 @@ class _MeScreenState extends State<MeScreen> {
               _account(pal, zh, l),
               // the monthly weight check-in is a premium feature (Tengbo, 2026-11-29), so it is not in the free app; the
               // group stays for Ramadan mode
-              if (!care && s.ramOn) ...[
+              // days to make up stay here after Ramadan (Moons shows them during it), until each is made up
+              if (!care && (s.ramOn || s.ramOwed.isNotEmpty)) ...[
                 _gh(pal, l('Why you fast', '你为什么断食')),
                 _group(pal, key: const ValueKey('grpWhy'), [
-                  _sw(pal, 'ramon', MeIcon.moon, 'navy', l('Ramadan mode', '斋月模式'), s.ramOn, (v) => s.set(() => s.ramOn = v)),
+                  if (s.ramOn) _sw(pal, 'ramon', MeIcon.moon, 'navy', l('Ramadan mode', '斋月模式'), s.ramOn, (v) => s.set(() => s.ramOn = v)),
+                  if (s.ramOwed.isNotEmpty)
+                    _row(pal, 'owed', MeIcon.cal, 'navy', l('Days to make up', '待补的天数'), value: '${s.ramOwed.length}', onTap: () => ramMakeupSheet(context, s)),
                 ]),
               ],
               _gh(pal, l('Fasting', '断食')),

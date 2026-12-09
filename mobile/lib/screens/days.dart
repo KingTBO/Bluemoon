@@ -6,6 +6,7 @@ import '../core/core.dart';
 import '../core/edition.dart';
 import '../native/haptics.dart';
 import '../native/health.dart';
+import '../state/ram.dart';
 import '../state/store.dart';
 import '../ui/tab_swipe.dart';
 import '../ui/fmt.dart';
@@ -15,12 +16,14 @@ import '../ui/roll.dart';
 import '../ui/sheet.dart';
 import '../ui/theme.dart';
 import 'import_sheets.dart';
+import 'moons.dart';
+import 'today.dart' show TodayScreen;
 import 'today_sheets.dart';
 import '../ui/platform_look.dart';
 
 // Days, built like the web app's renderDays (js/app.js): the total fasted with this month's moon, then the calendar
 // (a month at a time, swiped or stepped, with the tapped day's fasts inside the card), the legend, and Average fast.
-// Left for later, with the work they belong to: last month's recap (the 1st to the 7th), the import hint, and the Moons of Ramadan mode.
+// Left for later, with the work they belong to: last month's recap (the 1st to the 7th) and the import hint. Ramadan mode shows Moons (moons.dart) instead.
 
 int _now() => DateTime.now().millisecondsSinceEpoch;
 const _spr = Cubic(.2, 1, .3, 1); // the web app's --spr
@@ -288,7 +291,7 @@ class DaysState extends State<DaysScreen> with TickerProviderStateMixin {
   Widget build(BuildContext context) {
     final zh = Lang.of(context), pal = Palette.of(context), mq = MediaQuery.of(context);
     String l(String en, String z) => zh ? z : en;
-    final first1 = finished(s.fasts).isEmpty;
+    final first1 = finished(s.fasts).isEmpty, moons = s.ramMode(TodayScreen.clock());
     return ColoredBox(
       color: pal.bg,
       child: SingleChildScrollView(
@@ -298,7 +301,10 @@ class DaysState extends State<DaysScreen> with TickerProviderStateMixin {
         padding: EdgeInsets.fromLTRB(0, math.max(mq.padding.top + 10, 24), 0, 104 + mq.padding.bottom),
         child: DefaultTextStyle(
           style: TextStyle(fontFamily: kFont, fontSize: 17, color: pal.label, letterSpacing: -.2),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          child: moons
+              // Ramadan mode: the month of moons stands in for totals, the calendar and the average
+              ? MoonsView(key: const ValueKey('moons'), s: s, now: TodayScreen.clock())
+              : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             if (first1) _firstUse(pal, zh, l) else _totals(pal, zh, l),
             _calendar(pal, zh, l, first1),
             if (!first1) ...[

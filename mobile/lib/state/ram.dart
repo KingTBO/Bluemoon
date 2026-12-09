@@ -224,3 +224,52 @@ extension RamPray on Store {
     return (k: 'fajr', at: now);
   }
 }
+
+/// Moons (0.187.0, step 3 of 7): the Days tab in Ramadan mode, the web app's moonsHtml, ramSet and the days to make up.
+extension RamMoons on Store {
+  /// The season Moons shows: this one, or (on the calendar's day 1 when the person begins a day later) the one about to
+  /// begin, as day 0.
+  RamSeason? ramSeasonNow(int now) {
+    final t = dayKey(now), s = ramSeasonOf(t);
+    if (s != null) return s;
+    final w = ramSeasonOf(addDays(t, 1));
+    return w != null && w.n == 1 ? RamSeason(w.start, w.days, 0, w.cal) : null;
+  }
+
+  /// The Hijri year of a season (its calendar's day 1): Ramadan 1448 for 2027.
+  int? ramYear(String cal) {
+    for (var i = 0; i < ramadanTable.length; i++) {
+      if (ramadanTable[i].$1 == cal) return 1446 + i;
+    }
+    return null;
+  }
+
+  /// A day can be changed once its sunset has passed, or once it has a mark.
+  bool ramSettable(String k, int now) {
+    final t = dayKey(now);
+    return keyLT(k, t) || (k == t && (ramMark(k).isNotEmpty || now >= ramTimesOf(k).iftar));
+  }
+
+  /// Sets a day to 'kept', 'rest' (not fasting) or 'made' (made up today).
+  void ramSet(String k, String m, int now) {
+    if (!ramSettable(k, now) || m == ramMark(k)) return;
+    if (m == 'kept') {
+      ramOff = [for (final x in ramOff) if (x != k) x];
+      ramMade = {...ramMade}..remove(k);
+      if (!ramKept(k)) _ramPutKept(k);
+    } else {
+      if (!ramOff.contains(k)) ramOff = [...ramOff, k];
+      ramMade = m == 'made' ? {...ramMade, k: dayKey(now)} : ({...ramMade}..remove(k));
+      _ramDrop(k);
+      if (k == dayKey(now) && cur?.planId == 'ramadan') cur = null;
+    }
+    save();
+  }
+
+  /// "Made up" from the list of days to make up: remembers the day it was made up.
+  void ramMadeUp(String k, int now) {
+    if (!ramOff.contains(k)) return;
+    ramMade = {...ramMade, k: dayKey(now)};
+    save();
+  }
+}

@@ -10,6 +10,7 @@ import '../core/ramadan.dart';
 import '../native/haptics.dart';
 import '../native/sounds.dart';
 import '../state/ram.dart';
+import 'moons.dart';
 import '../state/store.dart';
 import '../ui/body_signs.dart';
 import '../ui/first_hints.dart';
@@ -520,7 +521,7 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
             s.ramBack(now);
           }
         : eidAsk
-        ? () => _eidSheet(rs.cal)
+        ? () => ramEidSheet(context, s, rs.cal)
         : breakAsk
         ? () {
             s.ramBreak(now);
@@ -944,24 +945,6 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
           Haptics.play('medium');
         }),
         Btn(l('Keep fasting', '继续斋戒'), sec: true, onTap: () => Navigator.of(c).pop()),
-      ]);
-    });
-  }
-
-  /// The evening of day 29: has Eid been announced where the person lives?
-  void _eidSheet(String cal) {
-    Haptics.play('light');
-    showSheet(context, (c) {
-      String l(String en, String z) => Lang.of(c) ? z : en;
-      void pick(bool eid) {
-        Navigator.of(c).pop();
-        s.ramEid(cal, eid);
-        Haptics.play('select');
-      }
-      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        SheetHead(l('Is Eid tomorrow?', '明天是开斋节吗？'), lede: l('Go by the announcement where you live. If the new moon was not seen, Ramadan has a 30th day.', '以你所在地的宣布为准。如果没有看到新月，斋月还有第 30 天。')),
-        Btn(l('Yes, Eid tomorrow', '是的，明天是开斋节'), key: const ValueKey('eidYes'), onTap: () => pick(true)),
-        Btn(l('Not yet, one more day', '还没有，再斋戒一天'), key: const ValueKey('eidNo'), sec: true, onTap: () => pick(false)),
       ]);
     });
   }

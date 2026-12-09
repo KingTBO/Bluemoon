@@ -1,0 +1,245 @@
+// Moons on the phone (0.187.0, step 3 of 7), the web app's Moons (0.115.0): in Ramadan mode the Days tab becomes Moons,
+// a month of evening moons with a ring for each day (gold = kept, gold with a dot = made up, dashed = not fasting),
+// three counts, ✦ on the odd nights of the last ten, a "?" day 30 that asks about Eid, and the days to make up.
+// Run with TZ=Europe/Oslo (as CI does). Ramadan 1448 = 8 February to 8 March 2027 (29 days), so 20 February is day 13.
+import 'dart:convert';
+
+import 'package:fasting_app/core/core.dart';
+import 'package:fasting_app/main.dart';
+import 'package:fasting_app/screens/today.dart';
+import 'package:fasting_app/state/ram.dart';
+import 'package:fasting_app/state/store.dart';
+import 'package:flutter/cupertino.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+Future<void> settle(WidgetTester t, [int ms = 1200]) async {
+  for (var i = 0; i < ms ~/ 100; i++) {
+    await t.pump(const Duration(milliseconds: 100));
+  }
+}
+
+Finder k(String key) => find.byKey(ValueKey(key));
+
+int at(int m, int d, int h, [int min = 0]) => DateTime(2027, m, d, h, min).millisecondsSinceEpoch;
+
+Future<Store> store({Map<String, dynamic> more = const {}}) async {
+  SharedPreferences.setMockInitialValues({
+    'lightly:v1': jsonEncode({
+      'v': 1,
+      'onboarded': true,
+      'ramOn': true,
+      'why': ['ramadan'],
+      'place': {'key': 'zone'},
+      ...more,
+    }),
+  });
+  deviceZoneName = 'Europe/Oslo';
+  final s = Store();
+  await s.load();
+  return s;
+}
+
+/// Opens the second tab at [now], with the days before it filled the way the app fills them.
+Future<Store> moons(WidgetTester t, int now, {Map<String, dynamic> more = const {}, Size size = const Size(412, 915), void Function(Store s)? before}) async {
+  TodayScreen.clock = () => now;
+  final s = await store(more: more);
+  s.ramNext = '2027-02-08'; // the app has been open since day 1
+  s.ramTick(now);
+  before?.call(s);
+  await t.binding.setSurfaceSize(size);
+  await t.pumpWidget(App(store: s));
+  await settle(t);
+  await t.tap(k('tab1'));
+  await settle(t);
+  return s;
+}
+
+String tile(WidgetTester t, String m) => t.widgetList<Text>(find.descendant(of: k('moTile-$m'), matching: find.byType(Text))).first.data!;
+
+void main() {
+  tearDown(() => TodayScreen.clock = () => DateTime.now().millisecondsSinceEpoch);
+
+  group('the rules', () {
+    test('the season, its year, and the day before it begins', () async {
+      final s = await store();
+      final ss = s.ramSeasonNow(at(2, 20, 12))!;
+      expect((ss.start, ss.days, ss.n), ('2027-02-08', 29, 13));
+      expect(s.ramYear(ss.cal), 1448);
+      expect(s.ramSeasonNow(at(2, 7, 12))!.n, 0, reason: 'the eve shows the month about to begin');
+      expect(s.ramSeasonNow(at(1, 20, 12)), isNull);
+    });
+
+    test('a day can be changed once its sunset has passed', () async {
+      final s = await store(), noon = at(2, 20, 12);
+      expect(s.ramSettable('2027-02-19', noon), isTrue);
+      expect(s.ramSettable('2027-02-20', noon), isFalse, reason: 'today marks itself at sunset');
+      expect(s.ramSettable('2027-02-21', noon), isFalse);
+      expect(s.ramSettable('2027-02-20', s.ramTimesOf('2027-02-20').iftar + 1000), isTrue);
+    });
+
+    test('kept, not fasting, made up, and back', () async {
+      final s = await store(more: {'ramNext': '2027-02-08'}), noon = at(2, 20, 12);
+      s.ramTick(noon);
+      const d = '2027-02-15';
+      expect(s.ramMark(d), 'kept', reason: 'days that passed with the app closed are kept');
+      s.ramSet(d, 'rest', noon);
+      expect(s.ramMark(d), 'rest');
+      expect(s.ramKeptFast(d), isNull, reason: 'its fast leaves the history');
+      expect(s.ramOwed, [d]);
+      s.ramSet(d, 'made', noon);
+      expect(s.ramMark(d), 'made');
+      expect(s.ramMade[d], '2027-02-20', reason: 'remembers the day it was made up');
+      expect(s.ramOwed, isEmpty);
+      s.ramSet(d, 'kept', noon);
+      expect(s.ramMark(d), 'kept');
+      expect(s.ramKeptFast(d), isNotNull, reason: 'dawn to iftar comes back');
+      expect(s.ramOff, isEmpty);
+      expect(s.ramMade, isEmpty);
+    });
+
+    test('marking today "not fasting" after sunset ends nothing that is running', () async {
+      final s = await store(), noon = at(2, 20, 12);
+      s.ramTick(noon);
+      final eve = s.ramTimesOf('2027-02-20').iftar + 60000;
+      s.ramTick(eve);
+      s.ramSet('2027-02-20', 'rest', eve);
+      expect(s.ramMark('2027-02-20'), 'rest');
+      expect(s.cur, isNull);
+    });
+
+    test('made up from the list', () async {
+      final s = await store(
+        more: {
+          'ramOff': ['2027-02-10', '2027-02-11'],
+        },
+      );
+      expect(s.ramOwed, ['2027-02-10', '2027-02-11']);
+      s.ramMadeUp('2027-02-10', at(3, 20, 12));
+      expect(s.ramOwed, ['2027-02-11']);
+      expect(s.ramMade['2027-02-10'], '2027-03-20');
+      s.ramMadeUp('2027-02-12', at(3, 20, 12));
+      expect(s.ramMade.containsKey('2027-02-12'), isFalse, reason: 'only days that were missed');
+    });
+  });
+
+  group('the Moons tab', () {
+    testWidgets('the Days tab becomes Moons in Ramadan, and back to Days after', (t) async {
+      await moons(t, at(2, 20, 12));
+      expect(find.text('Moons'), findsWidgets);
+      expect(k('moons'), findsOneWidget);
+      expect(find.text('Ramadan 1448 · Feb 8 to Mar 8'), findsOneWidget);
+      // 8 to 19 February kept (12 days), today not yet
+      expect(tile(t, 'kept'), '12');
+      expect(tile(t, 'rest'), '0');
+      expect(tile(t, 'made'), '0');
+      // odd nights of the last ten (21, 23, 25, 27, 29)
+      expect(find.text('✦'), findsNWidgets(5));
+      expect(k('moDay30'), findsOneWidget, reason: '29 days so far: day 30 waits for the Eid question');
+
+      TodayScreen.clock = () => at(3, 20, 12);
+      await t.pumpWidget(App(store: await store()));
+      await settle(t);
+      expect(find.text('Days'), findsWidgets);
+      expect(find.text('Moons'), findsNothing);
+    });
+
+    testWidgets('tap a day: Not fasting, then Made up', (t) async {
+      final s = await moons(t, at(2, 20, 12));
+      await t.tap(k('moDay-2027-02-15'));
+      await settle(t);
+      expect(find.text('Day 8 · Monday, February 15'), findsOneWidget);
+      await t.tap(k('moSet-rest'));
+      await settle(t);
+      expect(s.ramMark('2027-02-15'), 'rest');
+      await t.tap(find.text('Done'));
+      await settle(t);
+      expect(tile(t, 'kept'), '11');
+      expect(tile(t, 'rest'), '1');
+      expect(find.descendant(of: k('moOwed'), matching: find.text('1')), findsOneWidget);
+      await t.tap(k('moOwed'));
+      await settle(t);
+      await t.tap(k('moMade-2027-02-15'));
+      await settle(t);
+      expect(s.ramMark('2027-02-15'), 'made');
+      expect(k('moNone'), findsOneWidget);
+    });
+
+    testWidgets('today and the days ahead cannot be changed yet', (t) async {
+      final s = await moons(t, at(2, 20, 12));
+      await t.tap(k('moDay-2027-02-20'));
+      await settle(t);
+      expect(find.text('Today marks itself at sunset.'), findsOneWidget);
+      expect(k('moSet-rest'), findsNothing);
+      await t.tap(find.text('Done'));
+      await settle(t);
+      await t.tap(k('moDay-2027-02-25'));
+      await settle(t);
+      expect(find.text('This day hasn’t come yet.'), findsOneWidget);
+      expect(s.ramMark('2027-02-25'), '');
+    });
+
+    testWidgets('day 30 asks about Eid', (t) async {
+      final s = await moons(t, at(3, 7, 20));
+      await t.tap(k('moDay30'));
+      await settle(t);
+      await t.tap(k('eidNo'));
+      await settle(t);
+      expect(s.ramAdj.eid, {'2027-02-08': 'no'});
+      expect(k('moDay30'), findsNothing);
+      expect(k('moDay-2027-03-09'), findsOneWidget, reason: 'a 30th day');
+    });
+
+    testWidgets('after Ramadan, Me keeps the days to make up', (t) async {
+      TodayScreen.clock = () => at(3, 20, 12);
+      final s = await store(
+        more: {
+          'ramOff': ['2027-02-10'],
+        },
+      );
+      await t.binding.setSurfaceSize(const Size(412, 915));
+      await t.pumpWidget(App(store: s));
+      await settle(t);
+      await t.tap(k('tab3'));
+      await settle(t);
+      expect(k('me-owed'), findsOneWidget);
+      await t.tap(k('me-owed'));
+      await settle(t);
+      await t.tap(k('moMade-2027-02-10'));
+      await settle(t);
+      expect(s.ramOwed, isEmpty);
+    });
+
+    testWidgets('中文', (t) async {
+      await moons(t, at(2, 20, 12), more: {'lang': 'zh'});
+      expect(find.text('月相'), findsWidgets);
+      expect(find.text('已完成'), findsOneWidget);
+      expect(find.text('待补天数'), findsOneWidget);
+    });
+
+    // the alignment audit (CLAUDE.md): 16 pt margins, seven equal columns, three phone sizes, English and 中文
+    for (final sz in const [Size(412, 915), Size(360, 780), Size(430, 932)]) {
+      for (final lang in const ['en', 'zh']) {
+        testWidgets('aligned: $lang ${sz.width.toInt()}', (t) async {
+          await moons(t, at(2, 20, 12), more: {'lang': lang}, size: sz);
+          Rect r(String key) => t.getRect(k(key));
+          void near(double a, double b, String what) => expect((a - b).abs(), lessThanOrEqualTo(.5), reason: '$what: $a vs $b');
+          final w = sz.width;
+          near(r('moTitle').left, 16, 'title left');
+          near(r('moTile-kept').left, 16, 'first count left');
+          near(r('moTile-made').right, w - 16, 'last count right');
+          near(r('moTile-kept').width, r('moTile-made').width, 'counts the same width');
+          near(r('moCal').left, 16, 'calendar left');
+          near(r('moCal').right, w - 16, 'calendar right');
+          near(r('moOwed').left, 16, 'make-up row left');
+          // 8 Feb 2027 is a Monday: day 1 sits in the first column, day 7 in the last, all the same width
+          near(r('moDay-2027-02-08').left, r('moCal').left + 4, 'Monday column');
+          near(r('moDay-2027-02-14').right, r('moCal').right - 4, 'Sunday column');
+          near(r('moDay-2027-02-08').width, r('moDay-2027-02-14').width, 'equal columns');
+          expect(r('moDay-2027-02-08').height, greaterThanOrEqualTo(44), reason: 'tap area');
+          expect(t.takeException(), isNull);
+        });
+      }
+    }
+  });
+}
