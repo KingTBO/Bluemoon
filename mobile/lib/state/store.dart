@@ -80,6 +80,11 @@ class Store extends ChangeNotifier {
   String? ramNext;
   RamAdjust ramAdj = RamAdjust.none;
 
+  /// Child seats for Ramadan's family table (0.190.0): a child with no phone or account, kept on this phone. Each is
+  /// {id, n (nickname), w (today's word: full, half or none), d (the day that word is for)}. Groups see the nickname and
+  /// today's word only, and only in Ramadan mode.
+  List<Map<String, String>> ramKids = [];
+
   /// The prayer method the person picked (Prayer times sheet); null follows their country (prayer.dart).
   String? prayPick;
 
@@ -204,6 +209,10 @@ class Store extends ChangeNotifier {
     ramOff = [for (final k in (j['ramOff'] as List? ?? const [])) if (k is String) k];
     ramMade = {for (final e in ((j['ramMade'] is Map ? j['ramMade'] as Map : const {})).entries) '${e.key}': '${e.value}'};
     ramNext = j['ramNext'] as String?;
+    ramKids = [
+      for (final k in (j['ramKids'] as List? ?? const []))
+        if (k is Map && k['id'] is String && k['n'] is String) {for (final e in k.entries) if (e.value is String) '${e.key}': e.value as String},
+    ];
     final ra = j['ramAdj'] is Map ? j['ramAdj'] as Map : const {};
     ramAdj = RamAdjust(
       shift: {for (final e in ((ra['shift'] is Map ? ra['shift'] as Map : const {})).entries) if (e.value == 1 || e.value == true) '${e.key}'},
@@ -312,6 +321,7 @@ class Store extends ChangeNotifier {
         'ramOff': ramOff,
         'ramMade': ramMade,
         'ramNext': ramNext,
+        if (ramKids.isNotEmpty) 'ramKids': ramKids,
         'ramAdj': {'shift': {for (final k in ramAdj.shift) k: 1}, 'eid': ramAdj.eid},
         'pray': {
           ...sub('pray')..removeWhere((k, _) => const ['pick', 'asr', 'rem', 'adj', 'suhoor'].contains(k)),
@@ -797,6 +807,7 @@ class Store extends ChangeNotifier {
     ramOff = [];
     ramMade = {};
     ramNext = null;
+    ramKids = [];
     ramAdj = RamAdjust.none;
     prayPick = null;
     prayAsr = null;

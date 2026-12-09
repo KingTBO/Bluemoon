@@ -7,6 +7,7 @@
 // days hold the regular streak; they never count toward it. A running everyday fast never carries over.
 import '../core/core.dart';
 import '../core/prayer.dart';
+import '../core/friends.dart' show cleanName;
 import '../core/ramadan.dart';
 import 'store.dart';
 
@@ -321,4 +322,45 @@ extension RamPraySet on Store {
     final r = prayAdjRange(k), v = min.clamp(r.$1, r.$2);
     praySet(() => prayAdj = {...prayAdj, k: v}..removeWhere((_, m) => m == 0), now);
   }
+}
+
+/// Child seats for Ramadan's family table (0.190.0, Tengbo, 2026-12-09: "no phone or account for the child; the parent
+/// marks full day, half day or not today; the table shows nickname + word only"). Up to four, kept on this phone.
+extension RamKids on Store {
+  static const max = 4;
+
+  /// Today's word for a seat: full, half, none, or '' when nothing is marked yet today.
+  String ramKidWord(Map<String, String> k, int now) => k['d'] == dayKey(now) ? (k['w'] ?? '') : '';
+
+  void ramKidAdd(String name, String word, int now) {
+    final n = cleanName(name, 20);
+    if (n.isEmpty || ramKids.length >= max) return;
+    ramKids = [...ramKids, {'id': 'k$now', 'n': n, 'w': word, 'd': dayKey(now)}];
+    save();
+  }
+
+  void ramKidSet(String id, int now, {String? name, String? word}) {
+    ramKids = [
+      for (final k in ramKids)
+        if (k['id'] == id)
+          {...k, if (name != null && cleanName(name, 20).isNotEmpty) 'n': cleanName(name, 20), 'w': ?word, if (word != null) 'd': dayKey(now)}
+        else
+          k,
+    ];
+    save();
+  }
+
+  void ramKidDrop(String id) {
+    ramKids = [for (final k in ramKids) if (k['id'] != id) k];
+    save();
+  }
+
+  /// What the groups see: only in Ramadan mode, only seats marked today. Outside it the list goes out empty, so the
+  /// seats leave every board.
+  List<Map<String, String>> ramKidsOut(int now) => !ramMode(now)
+      ? const []
+      : [
+          for (final k in ramKids)
+            if (ramKidWord(k, now).isNotEmpty) {'n': k['n']!, 'w': ramKidWord(k, now)},
+        ];
 }

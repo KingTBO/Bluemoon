@@ -18,6 +18,7 @@ import '../core/zodiac.dart';
 import '../native/haptics.dart';
 import '../native/push.dart';
 import '../state/friends.dart';
+import '../state/ram.dart';
 import '../state/store.dart';
 import '../ui/avatars.dart';
 import '../ui/crown.dart';
@@ -30,6 +31,7 @@ import 'days.dart' show Balanced;
 import 'friends_sheets.dart';
 import 'friends_cheer.dart';
 import 'friends_sky.dart';
+import 'ram_table.dart';
 import 'friends_sky_cn.dart';
 import '../core/qr.dart';
 import '../ui/tab_swipe.dart';
@@ -1016,9 +1018,21 @@ class _GroupPageState extends State<_GroupPage> with TickerProviderStateMixin {
     });
   }
 
+  /// A person's child seats under their row (Ramadan, today only): your own open their sheet, and show unmarked ones too.
+  List<Widget> _kidRows(BuildContext context, FrRow x) {
+    final s = widget.s, now = Friends.clock();
+    if (x['is_me'] == true) {
+      return [
+        for (final k in s.ramKids) KidRow(key: ValueKey('frKid-${k['id']}'), name: k['n'] ?? '', word: s.ramKidWord(k, now), lit: frLit(x) && s.ramKidWord(k, now) != 'none', onTap: () => ramKidSheet(context, s, id: k['id'])),
+      ];
+    }
+    return [for (final k in frKids(x)) KidRow(name: k.name, word: k.word, lit: frLit(x) && k.word != 'none')];
+  }
+
   /// One day of the group: the sky, the star you tapped, the summary and the people.
   Widget _body(BuildContext context, int day) {
     final pal = Palette.of(context), zh = Lang.of(context), w = v.wk, b = w.b[day];
+    final ram = !isChina && widget.s.ramMode(Friends.clock());
     String l(String en, String z) => zh ? z : en;
     if (b != null && b.length == 1 && day == w.day) {
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [_sky(context, b, true), _InviteInline(s: widget.s, v: v)]);
@@ -1030,7 +1044,7 @@ class _GroupPageState extends State<_GroupPage> with TickerProviderStateMixin {
         if (sel != null) _SelCard(s: widget.s, x: sel),
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
-          child: Text(frSummary(b, frDayLong(w, day, zh), zh), key: const ValueKey('frSum'), style: TextStyle(fontSize: 13, height: 1.35, fontWeight: FontWeight.w500, color: pal.label2, letterSpacing: -.1)),
+          child: Text(frSummary(b, frDayLong(w, day, zh), zh, ram: ram && day == w.day), key: const ValueKey('frSum'), style: TextStyle(fontSize: 13, height: 1.35, fontWeight: FontWeight.w500, color: pal.label2, letterSpacing: -.1)),
         ),
         if (w.err.isNotEmpty)
           Padding(
@@ -1045,9 +1059,12 @@ class _GroupPageState extends State<_GroupPage> with TickerProviderStateMixin {
             for (var i = 0; i < b.length; i++) ...[
               if (i > 0) Padding(padding: const EdgeInsets.only(left: 16), child: Container(height: .5, color: pal.separator)),
               _PersonRow(s: widget.s, x: b[i], day: day),
+              if (ram && day == w.day) ..._kidRows(context, b[i]),
             ],
           ]),
         ),
+        if (ram && day == w.day && widget.s.ramKids.length < RamKids.max)
+          Btn(l('Add a child', '添加孩子'), key: const ValueKey('frAddKid'), quiet: true, onTap: () => ramKidSheet(context, widget.s)),
       ]);
     }
     if (w.err.isNotEmpty) {
@@ -1069,7 +1086,56 @@ class _GroupPageState extends State<_GroupPage> with TickerProviderStateMixin {
     );
   }
 
+  /// Ramadan's family table (0.190.0): the same board as a night of lanterns, one per person and one small one per child
+  /// seat marked today, lit at that person's own iftar; empty strings are seats to invite to.
+  Widget _lanterns(BuildContext context, List<FrRow> rows, bool created) {
+    final zh = Lang.of(context), now = Friends.clock(), s = widget.s;
+    v.sign = 'ramadan'; // never a sign's key, so the board redraws each minute and lamps light on time
+    final people = f.ordered(rows, v).take(lanternSlots.length).toList();
+    final kids = <SkyKid>[];
+    // a child hangs on the free place nearest below its parent: on the parent's own string when it is free
+    final free = [for (var j = people.length; j < lanternSlots.length; j++) j];
+    for (final (j, x) in people.indexed) {
+      final mine = x['is_me'] == true;
+      final ks = mine ? [for (final k in s.ramKids) if (s.ramKidWord(k, now).isNotEmpty) (name: k['n']!, word: s.ramKidWord(k, now))] : frKids(x);
+      for (final k in ks) {
+        if (free.isEmpty) break;
+        final p = lanternSlots[j];
+        num d(int f) => (lanternSlots[f][0] - p[0]).abs() * 2 + (lanternSlots[f][1] - p[1] - 110).abs();
+        final f = free.reduce((a, b) => d(b) < d(a) ? b : a);
+        free.remove(f);
+        kids.add(SkyKid(name: k.name, word: k.word, at: lanternSlots[f], from: p, lit: frLit(x) && k.word != 'none'));
+      }
+    }
+    final cap = ramTableCaption(s, now, zh);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+      child: Center(
+        child: FrSky(
+          key: const ValueKey('frSky'),
+          h: created ? 360 : 400,
+          lantern: true,
+          stars: [for (var j = 0; j < people.length; j++) _star(people[j], lanternSlots[j])],
+          kids: kids,
+          seats: people.length >= frMaxMembers ? const [] : [for (final f in free) lanternSlots[f]],
+          title: cap.title,
+          sub: cap.sub,
+          sel: v.sel,
+          t0: widget.t0,
+          onStar: (u) {
+            Haptics.play('select');
+            setState(() => v.sel = v.sel == u ? null : u);
+          },
+          onSeat: () => frInviteSheet(context, widget.s, v.id, v.name),
+          glints: v.wk.day == 6 ? f.cheerGlints() : const {},
+          fx: f.fx,
+        ),
+      ),
+    );
+  }
+
   Widget _sky(BuildContext context, List<FrRow> rows, bool created) {
+    if (!isChina && widget.s.ramMode(Friends.clock())) return _lanterns(context, rows, created);
     final zh = Lang.of(context), sg = signAt(f.today()), lay = signLayout(sg, created ? 24 : 0);
     // 轻伴: the solar term's paper sky in place of the star sign (Tengbo, 6 Dec 2026)
     final cn = isChina ? CnSky.of(termOfDay(f.today()), created ? 24 : 0) : null;
@@ -1336,7 +1402,9 @@ class _PersonRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final zh = Lang.of(context), f = s.friends, uid = x['user_id'] as String? ?? '';
-    var sub = frRowText(x, zh);
+    // Ramadan's family table (0.190.0): one word each, your own iftar time on your own row, and a lantern for the disc
+    final ram = !isChina && s.ramMode(Friends.clock()) && day == 6;
+    var sub = ram ? (x['is_me'] == true ? ramMyWord(s, x, Friends.clock(), zh) : frRamWord(x, zh)) : frRowText(x, zh);
     final cr = (x['cheers_received'] as num?)?.toInt() ?? 0;
     // your own row names who cheered you today (0.144.0); an older database only says how many
     final who = x['is_me'] == true && day == 6 ? f.cheerersOfMe() : null;
@@ -1364,7 +1432,7 @@ class _PersonRow extends StatelessWidget {
                 constraints: const BoxConstraints(minHeight: 68),
                 padding: const EdgeInsets.fromLTRB(16, 10, 0, 10),
                 child: Row(children: [
-                  Crowned(on: frCrown(x), size: 38, child: SkyAvatar(x['avatar'] as String?, uid: uid, size: 38)),
+                  Crowned(on: !ram && frCrown(x), size: 38, child: SkyAvatar(x['avatar'] as String?, uid: uid, size: 38)),
                   const SizedBox(width: 12),
                   Expanded(child: FrName(x: x, sub: sub, from: from)),
                 ]),
@@ -1388,7 +1456,7 @@ class _PersonRow extends StatelessWidget {
           ),
         ],
         const SizedBox(width: 8),
-        FrDiscView(kind: d.kind, fill: d.fill, size: 32),
+        if (ram) RowLamp(key: ValueKey('frRowLamp-$uid'), row: x) else FrDiscView(kind: d.kind, fill: d.fill, size: 32),
       ]),
     );
   }
@@ -1403,6 +1471,8 @@ class _SelCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final pal = Palette.of(context), zh = Lang.of(context), uid = x['user_id'] as String? ?? '', done = x['cheered_by_me'] == true;
     final back = !done && s.friends.cheeredMe(uid);
+    // Ramadan's family table (0.190.0): the one word, and no crown (nothing in Ramadan is a score)
+    final ram = !isChina && s.ramMode(Friends.clock()) && s.friends.view?.wk.day == 6;
     return Container(
       key: const ValueKey('frSel'),
       margin: const EdgeInsets.fromLTRB(16, 0, 16, 12),
@@ -1417,9 +1487,9 @@ class _SelCard extends StatelessWidget {
             child: Padding(
               padding: const EdgeInsets.fromLTRB(14, 10, 0, 10),
               child: Row(children: [
-                Crowned(on: frCrown(x), size: 40, child: SkyAvatar(x['avatar'] as String?, uid: uid, size: 40)),
+                Crowned(on: !ram && frCrown(x), size: 40, child: SkyAvatar(x['avatar'] as String?, uid: uid, size: 40)),
                 const SizedBox(width: 12),
-                Expanded(child: FrName(x: x, sub: frRowText(x, zh), size: 17)),
+                Expanded(child: FrName(x: x, sub: ram ? frRamWord(x, zh) : frRowText(x, zh), size: 17)),
               ]),
             ),
           ),
