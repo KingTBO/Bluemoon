@@ -1,14 +1,18 @@
 // Friends' sheets, built like the web app's (js/friends-ui.js): Sign in, your name in groups with its sky picture, a new
-// group, the invite (QR code, code, Share link, Copy), an invite code typed in, what joining shares, one person's week,
+// group, the invite (QR code, code, WhatsApp/Messages or 微信, Copy, More), an invite code typed in, what joining shares, one person's week,
 // the group's settings (roster, Share my status, Rename, Leave) and the careful confirmations. Scan QR code reads a
 // friend's invite with the camera.
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatform;
 import 'package:flutter/services.dart';
+import 'package:gal/gal.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../core/edition.dart';
 import '../core/friends.dart';
@@ -19,7 +23,9 @@ import '../state/friends.dart';
 import '../state/store.dart';
 import '../ui/avatars.dart';
 import '../ui/crown.dart';
+import '../ui/icons.dart';
 import '../ui/l10n.dart';
+import '../ui/share_glyphs.dart';
 import '../ui/sheet.dart';
 import '../ui/theme.dart';
 import '../ui/toast.dart';
@@ -42,6 +48,21 @@ class FrShare {
   static Future<void> Function(String text) share = (t) async {
     await SharePlus.instance.share(ShareParams(text: t, title: 'Bluemoon 轻伴'));
   };
+
+  /// Opens another app with the invite in it (WhatsApp, Messages, WeChat); false when no app on the phone takes it.
+  static Future<bool> Function(Uri uri) open = (u) async {
+    try {
+      return await launchUrl(u, mode: LaunchMode.externalApplication);
+    } catch (_) {
+      return false;
+    }
+  };
+
+  /// 轻伴's 保存二维码: a picture into Photos (add-only access, which gal asks for the first time).
+  static Future<void> Function(Uint8List png) savePhoto = (b) => Gal.putImageBytes(b, name: 'qingban-invite');
+
+  /// The phone's region (US, CA, NO...), which decides whether Messages or WhatsApp comes first.
+  static String? Function() region = () => ui.PlatformDispatcher.instance.locale.countryCode;
 }
 
 /// The camera view of Scan QR code: it reports each QR code it reads ([onText]) and whether the camera couldn't start
@@ -442,8 +463,8 @@ class _InviteState extends State<_Invite> {
           Text(formatCode(code), key: const ValueKey('frCodeBig'), style: TextStyle(fontSize: 28, height: 1.2, fontWeight: FontWeight.w700, letterSpacing: 3.9, color: pal.label, fontFeatures: const [FontFeature.tabularFigures()])),
         ]),
       ),
-      InviteButtons(s: widget.s, link: link, name: widget.name),
-      // on the web the sheet's own note padding wins over .fr-note's, so the line sits right under the buttons
+      InviteButtons(s: widget.s, link: link, name: widget.name, code: code),
+      // the round buttons keep 20 points below their labels, then this line
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
         child: Text(_l(context, 'Valid for 7 days. Share it only with people you know.', '7 天内有效，请只发给你认识的人。'), textAlign: TextAlign.center, style: TextStyle(fontSize: 15, height: 1.4, color: pal.label2)),
@@ -479,61 +500,167 @@ class QrPainter extends CustomPainter {
   bool shouldRepaint(QrPainter o) => o.m != m;
 }
 
-/// Share link (the phone's own share sheet) and Copy, side by side.
+/// How the invite is sent (Tengbo picked "A · A row of round buttons", 9 Dec 2026, from
+/// /mnt/project-files/fasting-app/invite-share/invite-share-options.png): four round buttons, like the top row of the
+/// phone's own share sheet. Bluemoon: WhatsApp and Messages open with the invite already written (Messages first in the
+/// US and Canada, where most people text, WhatsApp first everywhere else), then Copy and More (the share sheet, where
+/// Instagram, Messenger, Telegram, WeChat and the rest are: they have no way to open a chat with words in it). 轻伴:
+/// 微信 copies 「来轻伴和我一起断食，邀请码 …」 and opens WeChat to paste it (no WeChat SDK yet), 保存二维码 puts the QR code
+/// in Photos to send in WeChat or show in person, then 复制 and 更多.
 class InviteButtons extends StatefulWidget {
   final Store s;
-  final String link, name;
+  final String link, name, code;
   final bool pad;
-  const InviteButtons({super.key, required this.s, required this.link, required this.name, this.pad = true});
+  const InviteButtons({super.key, required this.s, required this.link, required this.name, required this.code, this.pad = true});
   @override
   State<InviteButtons> createState() => _InviteButtonsState();
 }
 
+/// The words that go with the link (Share, WhatsApp, Messages), as before.
+String inviteMessage(bool zh, String name, String link) => (zh ? '来轻伴和我一起断食：' : 'Fast with me on Bluemoon: ') + (name.isNotEmpty ? '“$name” ' : '') + link;
+
+/// 轻伴's words for WeChat and Copy: the code, not the link (the link's site is not yet filed in China, and WeChat may
+/// block it; the friend types the code in 朋友 › 我有邀请码).
+String cnInviteText(String code) => '来轻伴和我一起断食，邀请码 ${formatCode(code)}';
+
+/// Messages comes first where people text more than they WhatsApp: the US and Canada (by the phone's region).
+bool messagesFirst(String? region) => const {'US', 'CA'}.contains(region?.toUpperCase());
+
+/// Messages' link with the words in it: iPhone and Android write the body differently.
+Uri smsUri(String text, {required bool ios}) => Uri.parse(ios ? 'sms:&body=${Uri.encodeComponent(text)}' : 'sms:?body=${Uri.encodeComponent(text)}');
+
 class _InviteButtonsState extends State<InviteButtons> {
-  bool copied = false;
+  String done = ''; // the button that just did its thing ('copy', 'save'), shown with a check for 1.6 seconds
+
+  void _did(String k) {
+    Haptics.play('light');
+    if (!mounted) return;
+    setState(() => done = k);
+    Future.delayed(const Duration(milliseconds: 1600), () {
+      if (mounted && done == k) setState(() => done = '');
+    });
+  }
+
+  Future<bool> _copy(String text) async {
+    try {
+      await Clipboard.setData(ClipboardData(text: text));
+      return true;
+    } catch (_) {
+      if (mounted) Toast.show(context, Lang.of(context) ? '复制失败，请直接记下邀请码。' : 'Couldn’t copy. Select the code instead.');
+      return false;
+    }
+  }
+
+  Future<void> _whatsapp(String msg) async {
+    Stats.log('invite_send');
+    final t = Uri.encodeComponent(msg);
+    // the app itself if it is on the phone, else WhatsApp's own page (which offers the app)
+    if (await FrShare.open(Uri.parse('whatsapp://send?text=$t'))) return;
+    await FrShare.open(Uri.parse('https://wa.me/?text=$t'));
+  }
+
+  Future<void> _messages(String msg) async {
+    Stats.log('invite_send');
+    if (!await FrShare.open(smsUri(msg, ios: defaultTargetPlatform == TargetPlatform.iOS)) && mounted) {
+      Toast.show(context, Lang.of(context) ? '这台手机不能发短信，试试“更多”。' : 'This phone can’t send texts. Try More.');
+    }
+  }
+
+  Future<void> _wechat() async {
+    if (!await _copy(cnInviteText(widget.code))) return;
+    Stats.log('invite_send');
+    Haptics.play('light');
+    if (!mounted) return;
+    Toast.show(context, '邀请已复制，到微信里粘贴给朋友。');
+    if (!await FrShare.open(Uri.parse('weixin://')) && mounted) Toast.show(context, '邀请已复制，可以粘贴给朋友。');
+  }
+
+  Future<void> _saveQr() async {
+    try {
+      await FrShare.savePhoto(await inviteQrPng(widget.link, widget.code));
+      Stats.log('invite_send');
+      _did('save');
+    } catch (_) {
+      if (mounted) Toast.show(context, '没能保存。请在“设置”里允许轻伴添加照片。');
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final pal = Palette.of(context), zh = Lang.of(context);
-    Widget b(String k, String label, bool main, VoidCallback onTap) => Pressable(
-      key: ValueKey(k),
-      scale: .97,
-      onTap: onTap,
-      child: Container(
-        height: 52,
-        padding: EdgeInsets.symmetric(horizontal: main ? 16 : 26),
-        alignment: Alignment.center,
-        decoration: BoxDecoration(color: main ? pal.tint : pal.fill, borderRadius: BorderRadius.circular(999)),
-        child: Text(label, maxLines: 1, style: TextStyle(fontSize: 17, fontWeight: main ? FontWeight.w600 : FontWeight.w500, color: main ? pal.onTint : pal.label)),
+    final msg = inviteMessage(zh, widget.name, widget.link);
+    Widget round(String k, String label, Widget circle, VoidCallback onTap) => Expanded(
+      child: Semantics(
+        button: true,
+        label: label,
+        excludeSemantics: true,
+        child: Pressable(
+          key: ValueKey(k),
+          scale: .94,
+          onTap: onTap,
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            SizedBox(width: 60, height: 60, child: circle),
+            const SizedBox(height: 7),
+            FittedBox(fit: BoxFit.scaleDown, child: Text(label, maxLines: 1, style: TextStyle(fontSize: 13, height: 1.25, fontWeight: FontWeight.w500, color: pal.label, letterSpacing: -.1))),
+          ]),
+        ),
       ),
     );
+    Widget grey(String d, {bool fill = false, double stroke = 1.8}) => Container(
+      decoration: BoxDecoration(color: pal.fill, shape: BoxShape.circle),
+      alignment: Alignment.center,
+      child: LineIcon(d, size: 26, stroke: stroke, color: pal.label, fill: fill),
+    );
+    final copy = round('frCopy', done == 'copy' ? (zh ? '已复制' : 'Copied') : (zh ? '复制' : 'Copy'), grey(done == 'copy' ? LineIcon.check : _copyD, stroke: done == 'copy' ? 2.2 : 1.8), () async {
+      if (await _copy(isChina ? cnInviteText(widget.code) : widget.link)) _did('copy');
+    });
+    final more = round('frShare', zh ? '更多' : 'More', grey(_moreD, fill: true), () {
+      Stats.log('invite_send');
+      FrShare.share(msg).catchError((_) {});
+    });
+    final List<Widget> row;
+    if (isChina) {
+      row = [
+        round('frWx', '微信', const ShareGlyph(ShareApp.wechat), _wechat),
+        round('frSaveQr', done == 'save' ? '已保存' : '保存二维码', grey(done == 'save' ? LineIcon.check : _saveD, stroke: done == 'save' ? 2.2 : 1.8), _saveQr),
+        copy,
+        more,
+      ];
+    } else {
+      final wa = round('frWa', 'WhatsApp', const ShareGlyph(ShareApp.whatsapp), () => _whatsapp(msg));
+      final ios = defaultTargetPlatform == TargetPlatform.iOS;
+      final sms = round('frSms', zh ? (ios ? '信息' : '短信') : 'Messages', const ShareGlyph(ShareApp.messages), () => _messages(msg));
+      row = [...(messagesFirst(FrShare.region()) ? [sms, wa] : [wa, sms]), copy, more];
+    }
     return Padding(
-      padding: EdgeInsets.symmetric(horizontal: widget.pad ? 16 : 0),
-      child: Row(children: [
-        Expanded(
-          child: b('frShare', zh ? '分享链接' : 'Share link', true, () {
-            final msg = (zh ? '来轻伴和我一起断食：' : 'Fast with me on Bluemoon: ') + (widget.name.isNotEmpty ? '“${widget.name}” ' : '');
-            Stats.log('invite_send');
-            FrShare.share('$msg${widget.link}').catchError((_) {});
-          }),
-        ),
-        const SizedBox(width: 12),
-        b('frCopy', copied ? (zh ? '已复制' : 'Copied') : (zh ? '复制' : 'Copy'), false, () async {
-          try {
-            await Clipboard.setData(ClipboardData(text: widget.link));
-            Haptics.play('light');
-            if (!mounted) return;
-            setState(() => copied = true);
-            Future.delayed(const Duration(milliseconds: 1600), () {
-              if (mounted) setState(() => copied = false);
-            });
-          } catch (_) {
-            if (context.mounted) Toast.show(context, zh ? '复制失败，请直接记下邀请码。' : 'Couldn’t copy. Select the code instead.');
-          }
-        }),
-      ]),
+      padding: EdgeInsets.fromLTRB(widget.pad ? 16 : 0, 0, widget.pad ? 16 : 0, widget.pad ? 20 : 0),
+      child: Row(key: const ValueKey('frSend'), crossAxisAlignment: CrossAxisAlignment.start, children: row),
     );
   }
+}
+
+const _copyD = 'M11.1 8.5H16.9A2.6 2.6 0 0 1 19.5 11.1V16.9A2.6 2.6 0 0 1 16.9 19.5H11.1A2.6 2.6 0 0 1 8.5 16.9V11.1A2.6 2.6 0 0 1 11.1 8.5Z|M15.5 8.5V6.6A2.1 2.1 0 0 0 13.4 4.5H6.6A2.1 2.1 0 0 0 4.5 6.6V13.4A2.1 2.1 0 0 0 6.6 15.5H8.5';
+const _moreD = 'c 5.5 12 1.9|c 12 12 1.9|c 18.5 12 1.9';
+const _saveD = 'M12 4v10.5M7.5 10.5 12 15l4.5-4.5|M4.5 15.5v2.2a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-2.2';
+
+/// 轻伴's 保存二维码: the invite's QR code on white with the code under it, as a PNG for Photos.
+Future<Uint8List> inviteQrPng(String link, String code) async {
+  const w = 900.0, q = 720.0, top = 90.0;
+  final rec = ui.PictureRecorder(), c = Canvas(rec);
+  final tp = TextPainter(
+    text: TextSpan(text: '轻伴 · 邀请码 ${formatCode(code)}', style: const TextStyle(fontFamily: kFont, fontSize: 40, fontWeight: FontWeight.w600, color: Color(0xFF000000), letterSpacing: 1)),
+    textDirection: TextDirection.ltr,
+  )..layout(maxWidth: w - 80);
+  final h = top + q + 44 + tp.height + 80;
+  c.drawRect(Rect.fromLTWH(0, 0, w, h), Paint()..color = const Color(0xFFFFFFFF));
+  c.save();
+  c.translate((w - q) / 2, top);
+  QrPainter(qrMatrix(link)).paint(c, const Size(q, q));
+  c.restore();
+  tp.paint(c, Offset((w - tp.width) / 2, top + q + 44));
+  final img = await rec.endRecording().toImage(w.round(), h.round());
+  final bytes = await img.toByteData(format: ui.ImageByteFormat.png);
+  return bytes!.buffer.asUint8List();
 }
 
 // ---------- joining with a code ----------

@@ -2,7 +2,7 @@ name: fasting_app
 description: "The Bluemoon (轻伴) app for Android and iPhone, written in Flutter. The name lives in design/brand.json."
 publish_to: 'none'
 # Same number as the web app (js/version.js): 0.MINOR.PATCH+build, build = MINOR*1000 + PATCH. test/version_test.dart checks it.
-version: 0.182.0+182000
+version: 0.184.0+184000
 
 environment:
   sdk: ^3.13.7
@@ -46,6 +46,9 @@ dependencies:
   # Phone-made notifications (Goal reached, Long fast check-in, Time to start), scheduled on the phone, 0.154.0
   # (lib/native/notify.dart, docs/push.md). Nothing is sent anywhere.
   flutter_local_notifications: 23.0.4
+  # Friends, 轻伴's invite: 保存二维码 saves the invite QR code as a picture to the Photos library (add-only access), to send
+  # in WeChat or show in person (0.184.0). Nothing else is read from or written to the library
+  gal: 3.0.1
 
 dev_dependencies:
   flutter_test:
