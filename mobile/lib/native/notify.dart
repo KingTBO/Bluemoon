@@ -8,6 +8,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/timezone.dart' as tz;
 
 import '../core/core.dart';
+import '../state/ram.dart';
 import '../state/store.dart';
 import 'push.dart';
 import 'sounds.dart';
@@ -155,11 +156,14 @@ class Notify extends ChangeNotifier {
     String hrs(double h) => h == h.roundToDouble() ? '${h.round()}' : h.toStringAsFixed(1);
     if (c != null) {
       final goal = c.start + (c.goalH * H).round();
+      // a Ramadan day ends at iftar (sunset keeps it, nothing runs past it), so its note says so and there is no check-in;
+      // it always rings, at any hour, like the person's own start time
+      final ram = c.planId == 'ramadan';
       if (n.isOn('goal') && goal > now) {
-        out.add(Planned(idGoal, goal, n.words('goal', zh, {'hours': hrs(c.goalH)}), quiet: quietAt(goal)));
+        out.add(Planned(idGoal, goal, n.words(ram ? 'iftar' : 'goal', zh, {'hours': hrs(c.goalH)}), quiet: !ram && quietAt(goal)));
       }
       // no check-in in Care mode for now (Tengbo, 2026-12-05: "I will not do notification at the care mode yet")
-      if (n.isOn('check') && !s.care) {
+      if (n.isOn('check') && !s.care && !ram) {
         // 4 hours past the goal (Tengbo, 2026-12-04), or at 24 hours for someone who hasn't unlocked longer fasts
         var h = c.goalH + 4;
         if (h > 24 && c.goalH < 24 && s.unlocked[24] == null) h = 24;
@@ -172,7 +176,7 @@ class Notify extends ChangeNotifier {
       }
     }
     final us = s.usualStart;
-    if (n.isOn('start') && us != null && s.planId != 'ramadan') {
+    if (n.isOn('start') && us != null && !s.ramMode(now)) {
       final p = s.plan, parts = us.split(':');
       final hh = int.tryParse(parts[0]) ?? 20, mm = parts.length > 1 ? int.tryParse(parts[1]) ?? 0 : 0;
       final planTxt = p.eat > 0 ? '${p.fast}:${p.eat}' : (zh ? '${p.fast} 小时断食' : '${p.fast}-hour fast');
@@ -285,6 +289,11 @@ class Notify extends ChangeNotifier {
     'goal': {
       'en': ['Congratulations! You just managed to fast {hours} hours 🎉', 'Time to enjoy your meal!'],
       'zh': ['恭喜！你刚刚完成了 {hours} 小时断食 🎉', '好好享受这一餐吧！'],
+    },
+    // Ramadan (0.186.0): the day's fast reaches iftar. Plain words, no emoji; the Muslim reader checks them in January.
+    'iftar': {
+      'en': ['Iftar time', 'The sun has set. Time to break your fast.'],
+      'zh': ['开斋时间到了', '太阳已经落下，可以开斋了。'],
     },
     'check': {
       'en': ['Hey, still fasting? 👋', "It's been 4 hours past your goal. Time to listen to your body."],

@@ -18,6 +18,7 @@ import '../core/edition.dart';
 import '../core/solar_terms.dart';
 import '../core/zodiac.dart';
 import '../screens/friends_cheer.dart' show FrFx, FrFly;
+import 'ram.dart';
 import 'store.dart';
 import 'stats.dart';
 
@@ -343,7 +344,7 @@ class Friends extends ChangeNotifier {
     off: s.off,
     now: clock(),
     // Today's own count; Care mode and Ramadan mode keep no streak, so none goes out
-    streak: s.care || s.planId == 'ramadan' ? 0 : s.curStreak(clock()),
+    streak: s.care || s.ramMode(clock()) ? 0 : s.curStreak(clock()),
   );
 
   Future<void> publish({bool force = false}) async {

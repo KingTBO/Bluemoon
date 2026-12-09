@@ -7,6 +7,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../cloud/cloud.dart';
 import '../core/core.dart';
 import '../core/edition.dart';
+import '../core/prayer.dart';
+import '../core/ramadan.dart';
 import '../native/haptics.dart';
 import '../native/sounds.dart';
 import 'friends.dart';
@@ -69,6 +71,26 @@ class Store extends ChangeNotifier {
   List<Fast> fasts = [];
   Flex flex = Flex(bank: 1);
   List<TimeOff> off = [];
+
+  /// Ramadan mode's days (the web app's keys of the same names, so a backup moves between them): [ramOff] the days marked
+  /// "not fasting" (the date only, never a reason), [ramMade] when each of them was made up, [ramNext] the first day
+  /// not yet looked at by the sunset that marks days kept, [ramAdj] the person's own first day and Eid.
+  List<String> ramOff = [];
+  Map<String, String> ramMade = {};
+  String? ramNext;
+  RamAdjust ramAdj = RamAdjust.none;
+
+  /// The prayer method the person picked (Prayer times sheet); null follows their country (prayer.dart).
+  String? prayPick;
+
+  /// The test page's Ramadan preview: the day it pretends was day 1 (Ramadan 1448 is in February 2027, so testers can
+  /// see the screens before then). Null outside a preview. Kept on this phone only.
+  String? ramPreview;
+
+  static const ramPreviewKey = 'bluemoon:ramPreview';
+
+  /// Set when sunset keeps the day's fast while Today is open: Today plays the chime once and clears it.
+  bool ramChime = false;
   int? unwell;
   Map<int, int> unlocked = {};
   int? startedAt;
@@ -145,6 +167,7 @@ class Store extends ChangeNotifier {
       }
     }
     startedAt ??= DateTime.now().millisecondsSinceEpoch;
+    ramPreview = _prefs!.getString(ramPreviewKey);
     visitAt = DateTime.now().millisecondsSinceEpoch;
     Haptics.enabled = haptics;
     Sounds.enabled = sounds;
@@ -170,6 +193,16 @@ class Store extends ChangeNotifier {
       flex = Flex(bank: (fl['bank'] as num?)?.toInt(), mon: fl['mon'] as String?, used: [for (final k in (fl['used'] as List? ?? const [])) k as String]);
     }
     off = [for (final o in (j['off'] as List? ?? const [])) TimeOff.fromJson(o as Map<String, dynamic>)];
+    ramOff = [for (final k in (j['ramOff'] as List? ?? const [])) if (k is String) k];
+    ramMade = {for (final e in ((j['ramMade'] is Map ? j['ramMade'] as Map : const {})).entries) '${e.key}': '${e.value}'};
+    ramNext = j['ramNext'] as String?;
+    final ra = j['ramAdj'] is Map ? j['ramAdj'] as Map : const {};
+    ramAdj = RamAdjust(
+      shift: {for (final e in ((ra['shift'] is Map ? ra['shift'] as Map : const {})).entries) if (e.value == 1 || e.value == true) '${e.key}'},
+      eid: {for (final e in ((ra['eid'] is Map ? ra['eid'] as Map : const {})).entries) '${e.key}': '${e.value}'},
+    );
+    final pr = j['pray'] is Map ? j['pray'] as Map : const {};
+    prayPick = prayerMethods.any((m) => m.id == pr['pick']) ? pr['pick'] as String : null;
     unwell = (j['unwell'] as num?)?.toInt();
     unlocked = {for (final e in ((j['unlocked'] as Map?) ?? const {}).entries) int.parse('${e.key}'): (e.value as num).toInt()};
     startedAt = (j['startedAt'] as num?)?.toInt();
@@ -261,6 +294,11 @@ class Store extends ChangeNotifier {
         'fasts': [for (final f in fasts) f.toJson()],
         'flex': {...sub('flex'), ...flex.toJson()},
         'off': [for (final o in off) o.toJson()],
+        'ramOff': ramOff,
+        'ramMade': ramMade,
+        'ramNext': ramNext,
+        'ramAdj': {'shift': {for (final k in ramAdj.shift) k: 1}, 'eid': ramAdj.eid},
+        'pray': {...sub('pray')..remove('pick'), if (prayPick != null) 'pick': prayPick},
         'unwell': unwell,
         'unlocked': {for (final e in unlocked.entries) '${e.key}': e.value},
         'startedAt': startedAt,
@@ -323,7 +361,8 @@ class Store extends ChangeNotifier {
   static double eatH(Fast f) => f.goalH >= 24 ? 12 : (24 - f.goalH).clamp(1, 24).toDouble();
   /// Days that keep the streak without a fast or a cheat day: a break's days and birthdays.
   List<String> bdays(int now) => bdayKeys(bday, bdayAt, now);
-  List<String> freeKeys(int now) => [...offKeys(off), ...bdays(now)];
+  /// Ramadan's days hold the regular streak too (it pauses, never breaks: core/ramadan.dart ramadanHold).
+  List<String> freeKeys(int now) => [...offKeys(off), ...bdays(now), ...ramadanHold([for (final f in fasts) if (f.plan == 'ramadan' && f.end != null) f.end!], now, ramAdj)];
   bool birthday(int now) => bdays(now).contains(dayKey(now));
 
   /// Age now: from the birthday when there is one, else from About you's age (it goes up once a year).
@@ -733,6 +772,12 @@ class Store extends ChangeNotifier {
     fasts = [];
     flex = Flex(bank: 1);
     off = [];
+    ramOff = [];
+    ramMade = {};
+    ramNext = null;
+    ramAdj = RamAdjust.none;
+    prayPick = null;
+    ramPreview = null;
     unwell = null;
     unlocked = {};
     startedAt = DateTime.now().millisecondsSinceEpoch;
