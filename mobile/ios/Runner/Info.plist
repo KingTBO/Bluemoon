@@ -23,6 +23,8 @@
 	<string>Scan a friend’s invite QR code. Nothing is recorded or saved.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>Save a group’s invite QR code to Photos. Nothing else is read or added.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Bluemoon never reads your photos. It only adds an invite QR code when you save one.</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
 	<string>Bluemoon matches your timer to your own sunrise and sunset. Only your city is used, and it stays on this phone.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>

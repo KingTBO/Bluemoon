@@ -4,5 +4,6 @@
 "NSLocationWhenInUseUsageDescription" = "轻伴 用你所在的城市来对上你那里的日出日落。只用到城市，而且只留在这台手机上。";
 "NSCameraUsageDescription" = "扫描朋友的邀请二维码。不会录像，也不会保存任何内容。";
 "NSPhotoLibraryAddUsageDescription" = "把小组的邀请二维码存到相册。不会读取或添加其他内容。";
+"NSPhotoLibraryUsageDescription" = "轻伴 不会读取你的照片，只会在你保存时把邀请二维码加到相册。";
 "NSHealthShareUsageDescription" = "只有在「我的」里打开后，轻伴 才会读取体重秤的体重，以及断食期间的睡眠和静息心率。数据只留在这台手机上，绝不会分享给朋友。";
 "NSHealthUpdateUsageDescription" = "只有在「我的」里打开后，轻伴 才会把你填写的体重存到「健康」。";
