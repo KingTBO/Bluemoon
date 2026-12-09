@@ -24,6 +24,7 @@ import '../ui/wheel.dart';
 import '../ui/version.dart';
 import 'account.dart';
 import 'avatar_sheets.dart';
+import 'feedback_sheet.dart';
 import 'health_sheet.dart';
 import 'import_sheets.dart';
 import 'me_sheets.dart';
@@ -221,6 +222,7 @@ class _MeScreenState extends State<MeScreen> {
               ]),
               _gh(pal, l('About', '关于')),
               _group(pal, key: const ValueKey('grpAbout'), [
+                _row(pal, 'feedback', feedbackD, 'grey', l('Send feedback', '意见反馈'), onTap: () => feedbackSheet(context, s)),
                 _row(pal, 'privacy', MeIcon.lock, 'grey', l('Privacy Policy', '隐私政策'), onTap: () => openPage('privacy', zh)),
                 _row(pal, 'terms', MeIcon.doc, 'grey', l('Terms of Use', '使用条款'), onTap: () => openPage('terms', zh)),
               ]),
