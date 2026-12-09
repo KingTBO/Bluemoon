@@ -13,7 +13,9 @@
 //
 // Usage: node testflight_external.mjs <AuthKey .p8> <bundle id> <marketing version> <build number> <app version>
 // Environment: ASC_KEY_ID, ASC_ISSUER_ID; optional TESTFLIGHT_GROUP (the external group's name, needed only when the app
-// has more than one external group), EXPIRE_SUPERSEDED=false to leave older waiting builds alone, WAIT_MINUTES (75).
+// has more than one external group), EXPIRE_SUPERSEDED=false to leave older waiting builds alone, WAIT_MINUTES (75),
+// EDITION=cn for the China edition 轻伴 (.github/workflows/ios-cn.yml): its What to Test is in 中文 (zh-Hans), and keeps
+// 轻伴's own lines and the shared ones while leaving out what only Bluemoon has.
 import { readFileSync, appendFileSync } from 'node:fs';
 import { createPrivateKey, sign } from 'node:crypto';
 
@@ -22,6 +24,7 @@ const kid = process.env.ASC_KEY_ID, iss = process.env.ASC_ISSUER_ID;
 const groupName = process.env.TESTFLIGHT_GROUP?.trim() || '';
 const expireOld = process.env.EXPIRE_SUPERSEDED !== 'false';
 const waitMinutes = Number(process.env.WAIT_MINUTES || 75);
+const edition = process.env.EDITION === 'cn' ? 'cn' : 'global';
 
 const note = (m) => console.log(`::notice::${m}`);
 const warn = (m) => console.log(`::warning::${m}`);
@@ -91,24 +94,42 @@ export const cnOnly = (s) => {
   const f = firstSentence(plain(s));
   return (/^轻伴/.test(f) || /China edition/i.test(f)) && !/Bluemoon/.test(f);
 };
-export function whatToTest(changelog, from, to, build) {
+// What only Bluemoon has never reaches 轻伴's testers (Tengbo, 2026-12-06: keep the two apart): a first sentence that names
+// Bluemoon, or a feature the China edition leaves out, and not 轻伴 too.
+export const globalOnly = (s) => {
+  const f = firstSentence(plain(s));
+  return !/轻伴|China edition/i.test(f)
+    && /Bluemoon|Ramadan|Qibla|prayer|Android|Google|Firebase|WhatsApp|Sign in with Apple|Apple sign-in|email link|English|Import/i.test(f);
+};
+// 轻伴's own lines lose their "轻伴 (China edition):" start in 轻伴's own notes
+const cnPlain = (s) => {
+  const t = s.replace(/^轻伴\s*(\(China edition\))?\s*[:：,]?\s*/, '');
+  return t.charAt(0).toUpperCase() + t.slice(1);
+};
+const ZH = { feature: '新功能', fix: '修复', design: '设计', copy: '文字', performance: '性能' };
+export function whatToTest(changelog, from, to, build, ed = 'global') {
+  const cn = ed === 'cn';
   const sections = [];
   let cur = null;
   for (const line of changelog.split('\n')) {
     const h = line.match(/^## (\d+\.\d+\.\d+)\s*$/);
     if (h) { cur = { v: h[1], items: [] }; sections.push(cur); continue; }
     const it = cur && line.match(/^- \*\*([a-z]+)\*\*\s+(.*)$/);
-    if (it && SHOWN.includes(it[1]) && !/^(Server|Tests?|CI|Web app)\b/.test(it[2]) && !cnOnly(it[2])) cur.items.push(`• ${it[1][0].toUpperCase()}${it[1].slice(1)}: ${firstSentence(plain(it[2]))}`);
+    if (!it || !SHOWN.includes(it[1]) || /^(Server|Tests?|CI|Web app)\b/.test(it[2])) continue;
+    if (cn ? globalOnly(it[2]) : cnOnly(it[2])) continue;
+    const words = firstSentence(cn ? cnPlain(plain(it[2])) : plain(it[2]));
+    cur.items.push(cn ? `• ${ZH[it[1]]}：${words}` : `• ${it[1][0].toUpperCase()}${it[1].slice(1)}: ${words}`);
   }
   const picked = sections.filter((s) => cmp(s.v, to) <= 0 && (from ? cmp(s.v, from) > 0 : s.v === to) && s.items.length);
-  let text = `Bluemoon ${to} (${build})\n`;
-  text += from && cmp(from, to) < 0 ? `What's new since ${from}:\n` : "What's new:\n";
+  let text = `${cn ? '轻伴' : 'Bluemoon'} ${to} (${build})\n`;
+  if (cn) text += from && cmp(from, to) < 0 ? `自 ${from} 以来的更新：\n` : '本版更新：\n';
+  else text += from && cmp(from, to) < 0 ? `What's new since ${from}:\n` : "What's new:\n";
   for (const s of picked) {
     const block = `\n${s.v}\n${s.items.join('\n')}\n`;
-    if ((text + block).length > 3900) { text += '\n…and more. Full list: github.com/KingTBO/Bluemoon/blob/main/CHANGELOG.md\n'; break; }
+    if ((text + block).length > 3900) { text += cn ? '\n…还有更多。\n' : '\n…and more. Full list: github.com/KingTBO/Bluemoon/blob/main/CHANGELOG.md\n'; break; }
     text += block;
   }
-  if (!picked.length) text += '\nSmall fixes and polish.\n';
+  if (!picked.length) text += cn ? '\n小修复和细节打磨。\n' : '\nSmall fixes and polish.\n';
   return text.trim();
 }
 
@@ -172,14 +193,15 @@ async function main() {
   let from = null;
   if (live) {
     const loc = await call('GET', `/builds/${live.id}/betaBuildLocalizations?fields[betaBuildLocalizations]=locale,whatsNew`).catch(() => null);
-    from = loc?.data.map((l) => l.attributes.whatsNew?.match(/Bluemoon (\d+\.\d+\.\d+)/)?.[1]).find(Boolean) ?? ver(live) ?? null;
+    from = loc?.data.map((l) => l.attributes.whatsNew?.match(edition === 'cn' ? /轻伴 (\d+\.\d+\.\d+)/ : /Bluemoon (\d+\.\d+\.\d+)/)?.[1]).find(Boolean) ?? ver(live) ?? null;
     console.log(`External testers have ${ver(live)} (${live.attributes.version}), app version ${from ?? 'unknown'}.`);
   }
-  const text = whatToTest(readFileSync(new URL('../../CHANGELOG.md', import.meta.url), 'utf8'), from, appVersion, buildNo);
+  const text = whatToTest(readFileSync(new URL('../../CHANGELOG.md', import.meta.url), 'utf8'), from, appVersion, buildNo, edition);
   const locs = (await call('GET', `/builds/${build.id}/betaBuildLocalizations?fields[betaBuildLocalizations]=locale`)).data;
-  const en = locs.find((l) => l.attributes.locale === 'en-US') ?? locs[0];
+  const locale = edition === 'cn' ? 'zh-Hans' : 'en-US';
+  const en = locs.find((l) => l.attributes.locale === locale) ?? locs[0];
   if (en) await call('PATCH', `/betaBuildLocalizations/${en.id}`, { data: { type: 'betaBuildLocalizations', id: en.id, attributes: { whatsNew: text } } });
-  else await call('POST', '/betaBuildLocalizations', { data: { type: 'betaBuildLocalizations', attributes: { locale: 'en-US', whatsNew: text }, relationships: { build: { data: { type: 'builds', id: build.id } } } } });
+  else await call('POST', '/betaBuildLocalizations', { data: { type: 'betaBuildLocalizations', attributes: { locale, whatsNew: text }, relationships: { build: { data: { type: 'builds', id: build.id } } } } });
   console.log(`What to Test:\n${text}\n`);
 
   // add to the group (testers get it the moment it is approved)

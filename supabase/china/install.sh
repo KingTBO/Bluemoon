@@ -150,6 +150,33 @@ EOF
   exit 0
 fi
 
+# A sign-in for Apple's reviewers (TestFlight external testing and the App Store review): 轻伴 needs a mainland China
+# mobile number before anything else, and a reviewer has none. Supabase Auth's test numbers take one fixed code and send
+# no text (the hook and Alibaba are never asked). Pick a number nobody uses and a 6-digit code here, then type the same two
+# into App Store Connect > 轻伴 > TestFlight > Test Information (Sign-in required). Kept on this server only.
+#   bash install.sh review       set or change it
+#   bash install.sh review off   remove it
+if [ "${1:-}" = review ]; then
+  if [ "${2:-}" = off ]; then
+    rm -f $ETC/review.env; sed -i '/^GOTRUE_SMS_TEST_OTP=/d' $ETC/auth.env
+  else
+    read -rp "Reviewer's phone number (11 digits, without +86, e.g. one starting 1999 that nobody uses): " NUM
+    read -rsp "Its sign-in code (6 digits, hidden): " CODE; echo
+    case "$NUM" in 1[3-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]) ;; *) echo "That is not an 11-digit mainland number starting with 13-19."; exit 1;; esac
+    case "$CODE" in [0-9][0-9][0-9][0-9][0-9][0-9]) ;; *) echo "The code is 6 digits."; exit 1;; esac
+    umask 077
+    echo "GOTRUE_SMS_TEST_OTP=86$NUM:$CODE" > $ETC/review.env
+    chown root:postgres $ETC/review.env; chmod 640 $ETC/review.env
+    sed -i '/^GOTRUE_SMS_TEST_OTP=/d' $ETC/auth.env; cat $ETC/review.env >> $ETC/auth.env
+  fi
+  if [ -z "$NO_SYSTEMD" ]; then systemctl restart qingban-auth; fi
+  if [ -f $ETC/review.env ]; then
+    echo "Saved. In 轻伴, number $NUM signs in with that code, no text is sent. Put both in App Store Connect > 轻伴 >"
+    echo "TestFlight > Test Information > Sign-in required (number: $NUM, password: the code)."
+  else echo "Removed: the reviewer's number is an ordinary number again."; fi
+  exit 0
+fi
+
 # 本机号码一键登录, is it healthy?  bash install.sh onetap [days]
 #  1. asks Alibaba to turn a made-up token into a number: it must refuse the token itself, which shows that the keys,
 #     the RAM user's rights (dypns:GetMobile) and the way to Alibaba are all fine;
@@ -494,6 +521,7 @@ GOTRUE_EXTERNAL_APPLE_CLIENT_ID=app.bluemoon.fasting.cn
 GOTRUE_EXTERNAL_APPLE_SECRET=unused-id-token-only
 GOTRUE_LOG_LEVEL=warn
 EOF
+[ -f $ETC/review.env ] && cat $ETC/review.env >> $ETC/auth.env  # the reviewer's sign-in (bash install.sh review)
 cat > $ETC/rest.env <<EOF
 PGRST_DB_URI=postgres://authenticator:$REST_DB_PW@127.0.0.1:5432/postgres
 PGRST_DB_SCHEMAS=public
