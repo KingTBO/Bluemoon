@@ -1,6 +1,6 @@
 // Prayer times (0.188.0, step 4 of 7): the web app's prayerSheet, prMethodSheet, prRemSheet and prTableSheet (0.120.0 to
 // 0.121.0), on the phone's prayer engine. A companion to a prayer app: no call to prayer, no Quran or duas (Tengbo,
-// 2026-12-09). Opened from Today's arc in Ramadan mode and from Me. The Qibla row joins in step 5.
+// 2026-12-09). Opened from Today's arc in Ramadan mode and from Me. The Qibla row opens qibla_sheet.dart (0.189.0).
 //
 // New here: "Match your mosque" moves a time by a few minutes to match a mosque's printed timetable. Fajr only earlier and
 // Maghrib only later (RamPraySet, prayAdjRange), so the fast never begins later or ends sooner than the method says.
@@ -11,6 +11,7 @@ import 'package:flutter/cupertino.dart';
 
 import '../core/core.dart';
 import '../core/prayer.dart';
+import '../core/qibla.dart';
 import '../core/ramadan.dart';
 import '../native/haptics.dart';
 import '../native/notify.dart';
@@ -25,6 +26,7 @@ import '../ui/theme.dart';
 import 'health_sheet.dart' show SwitchRow;
 import 'me_sheets.dart' show PickRow;
 import 'moons.dart' show moRing, moInk;
+import 'qibla_sheet.dart' show qbDir, qiblaSheet;
 import 'today.dart' show TodayScreen;
 
 String prayName(String k, bool zh) => zh ? prayNames[k]!.$2 : prayNames[k]!.$1;
@@ -198,6 +200,7 @@ class _PrayerSheetState extends State<_PrayerSheet> {
         ),
         Group(
           children: [
+            ValueRow(l('Qibla', '礼拜朝向'), key: const ValueKey('prQibla'), value: qbDir(qibla(pi.lat, pi.lon).deg, zh), trailing: _chev(pal), onTap: () => qiblaSheet(context, s)),
             ValueRow(l('Calculation method', '计算方法'), key: const ValueKey('prMethod'), value: prayMethodShort(s.prayM, zh), trailing: _chev(pal), onTap: () => prayMethodSheet(context, s)),
             ValueRow(l('Match your mosque', '按清真寺调整'), key: const ValueKey('prAdj'), value: adj ? l('Adjusted', '已调整') : l('Off', '关闭'), trailing: _chev(pal), onTap: () => prayAdjSheet(context, s)),
             ValueRow(l('Reminders', '提醒'), key: const ValueKey('prRem'), value: prayRemTxt(s, zh), trailing: _chev(pal), onTap: () => prayRemSheet(context, s)),
