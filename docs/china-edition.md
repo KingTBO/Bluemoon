@@ -77,6 +77,12 @@ builds of an approved version usually in minutes. Change the file only when Teng
 The app's own version (我, What to Test) still comes from `js/version.js`. The build number counts this workflow's runs.
 The TestFlight gate on pull requests watches only the global app's review.
 
+**Apple's reviewers need a way in.** 轻伴 asks for a mainland number before anything else, so on the server run
+`bash install.sh review` once: pick a number nobody uses (for example one starting 1999) and a 6-digit code. That number
+then signs in with that code and no text is sent. Put both in App Store Connect > 轻伴 > TestFlight > Test Information >
+Sign-in required (and later in the App Review information of the store submission). `bash install.sh review off`
+removes it.
+
 Owner steps:
 
 1. App Store Connect, 轻伴, TestFlight: make an internal group (for example "轻伴 Team") and add yourself, with
