@@ -112,6 +112,16 @@ every app of the team). They are kept in /etc/qingban/apns.env and apns.p8, read
 them in a chat. If the .p8 file is lost, make a new APNs key on that page (Apple shows it once) and run this again.
 The helper's log (`journalctl -u qingban-helper`) says `cheer-push sent 1/1`, `no_phones`, `already_sent` and so on.
 
+## Feedback (0.182.0)
+
+Me > 意见反馈 sends a message to the helper's `/feedback` (kind, words, app version, phone model, language; never the account or any fast). It is kept in `stats.feedback` on this server for two years and never leaves China (PIPL).
+
+    bash install.sh feedback        # the messages of the last 14 days, in Beijing time
+    bash install.sh feedback 60     # the last 60 days
+    bash install.sh slack           # once: paste the Slack webhook address (not in a chat)
+
+After `slack`, the team's channel (#feedback-bluemoon) gets one card each morning at 09:00 Beijing time with only the count of each type (Bug, Idea, Other), and only on days with new messages. The words themselves are read here.
+
 ## Before the store
 
 - The address is plain `http://<ip>` for now. iOS needs HTTPS for a store build: a domain filed with 网站备案 (with the

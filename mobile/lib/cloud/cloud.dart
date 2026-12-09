@@ -434,6 +434,13 @@ class Cloud extends ChangeNotifier {
 
   /// The server checks the person's own token and deletes the account, the backup and the profile picture
   /// (supabase/functions/delete-account). Only after it says ok is the session dropped here.
+  /// Send feedback (0.182.0): one message from Me's form (lib/core/feedback.dart has its shape). Bluemoon's goes to the
+  /// Supabase function `feedback`, which keeps it in the `feedback` table and posts it to the team's Slack; 轻伴's to the
+  /// China server's helper, which keeps it in China. Works signed out: no token, no account, nothing that names the person.
+  Future<void> sendFeedback(Map<String, String> body) async {
+    await call('/functions/v1/feedback', method: 'POST', body: body);
+  }
+
   Future<void> deleteAccount() async {
     final r = await call('/functions/v1/delete-account', method: 'POST', token: await token(), body: {});
     if (r is! Map || r['ok'] != true) throw const CloudError('not deleted');
