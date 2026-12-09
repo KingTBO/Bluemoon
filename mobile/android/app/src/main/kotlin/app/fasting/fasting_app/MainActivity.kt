@@ -19,6 +19,8 @@ class MainActivity : FlutterFragmentActivity() {
         Sounds.attach(this, flutterEngine.dartExecutor.binaryMessenger)
         // the running fast in the status bar and on the lock screen (lib/native/live.dart)
         LiveFast.attach(this, flutterEngine.dartExecutor.binaryMessenger)
+        // the compass and gyroscope for the Qibla in Ramadan mode (lib/native/compass.dart)
+        Compass.attach(this, flutterEngine.dartExecutor.binaryMessenger)
         // Cheer notifications (lib/native/push.dart): their channel, named in the app's language. Firebase posts them on
         // the channel "cheers2" (supabase/functions/cheer-push); before this runs once, Android would use its "Other" channel
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "app.fasting/push").setMethodCallHandler { call, result ->

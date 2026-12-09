@@ -1,6 +1,6 @@
 # The iPhone builds on Tengbo's Mac
 
-Since 0.188.1 (Tengbo, 2026-12-09: "Let's use my own mac") the iPhone jobs of "iPhone app" (`.github/workflows/ios.yml`) and "iPhone app (China edition)" (`.github/workflows/ios-cn.yml`) run on Tengbo's MacBook Pro, a GitHub Actions self-hosted runner, instead of GitHub's shared Macs, which queued and then cancelled every iPhone build on 2026-12-09. The jobs that only wait on Apple (`external`, TestFlight gate) stay on GitHub's Linux machines.
+Since 0.189.1 (Tengbo, 2026-12-09: "Let's use my own mac") the iPhone jobs of "iPhone app" (`.github/workflows/ios.yml`) and "iPhone app (China edition)" (`.github/workflows/ios-cn.yml`) run on Tengbo's MacBook Pro, a GitHub Actions self-hosted runner, instead of GitHub's shared Macs, which queued and then cancelled every iPhone build on 2026-12-09. The jobs that only wait on Apple (`external`, TestFlight gate) stay on GitHub's Linux machines.
 
 ## Which Mac a job gets
 

@@ -23,7 +23,7 @@ If a rule here and an older line in AGENTS.md disagree, this page is newer. Fix 
 - **Start every task from the latest native branch, on a new branch of your own:**
   `git fetch origin && git switch -c <your-branch> origin/claude/project-thread-k4bkq4`
 - **Test builds:** every merge into the native branch is built for Android and iPhone and uploaded on its own: TestFlight (internal and external testers) and Google Play internal testing.
-- **iPhone builds run on Tengbo's MacBook Pro** (a self-hosted runner, label `bluemoon-mac`, since 0.188.1), and on GitHub's Macs only when it is offline or for a pull request from a fork (`.github/workflows/mac-runner.yml`, `docs/mac-runner.md`). Keep every Mac job's `runs-on` on that picker, never a fixed `macos-latest`, and never let a fork's code reach the self-hosted runner.
+- **iPhone builds run on Tengbo's MacBook Pro** (a self-hosted runner, label `bluemoon-mac`, since 0.189.1), and on GitHub's Macs only when it is offline or for a pull request from a fork (`.github/workflows/mac-runner.yml`, `docs/mac-runner.md`). Keep every Mac job's `runs-on` on that picker, never a fixed `macos-latest`, and never let a fork's code reach the self-hosted runner.
 - **Services** (no keys in the repository, ever; the Supabase anon key in the config is public by design):
   - **Supabase**: sign-in (Apple, Google, email link), backup, Friends, and the `notification_copy` table, where Tengbo edits the words of every notification in the Table Editor. For a database change, write a `.sql` file under `supabase/` and hand it to Tengbo to run. Don't change the live database on your own.
   - **Firebase**: push notifications only (Cheers from friends). See `docs/push.md`.
