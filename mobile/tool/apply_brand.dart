@@ -7,7 +7,8 @@
 // Run from mobile/:  dart run tool/apply_brand.dart
 // Another store listing from the same code (brand.json "editions"), only in CI, never committed:
 //   dart run tool/apply_brand.dart --edition cn   (the China edition 轻伴, app.bluemoon.fasting.cn; .github/workflows/ios-cn.yml)
-//   (with "oneTap": adds the ali_auth package, assets/cn/ and lib/cn/one_tap_ali.dart for 本机号码一键登录)
+//   (with "oneTap": adds the ali_auth package, assets/cn/ and lib/cn/one_tap_ali.dart for 本机号码一键登录;
+//    with "noFirebase": takes Firebase out, Cheers go straight to Apple's push service, lib/native/push_apns.dart)
 import 'dart:convert';
 import 'dart:io';
 
@@ -164,6 +165,16 @@ flutter_launcher_icons:
     if (!y.contains('- assets/cn/')) y = y.replaceFirst('\n  assets:\n', '\n  assets:\n    - assets/cn/\n');
     ps.writeAsStringSync(y);
     File('lib/cn/one_tap_ali.dart').copySync('lib/cn/one_tap_impl.dart');
+  }
+  // No Firebase (the China edition, 0.178.0): mainland China has no Google, and 轻伴's Cheers go from our own server to
+  // Apple's push service (lib/native/push_apns.dart). The two Firebase packages leave pubspec.yaml, and push_impl_cn.dart
+  // takes the place of push_impl.dart, so no Firebase or Google code is in this build or on the filing's SDK list.
+  if (brand['noFirebase'] == true) {
+    final ps = File('pubspec.yaml');
+    final y = ps.readAsStringSync().split('\n').where((l) => !RegExp(r'^  firebase_(core|messaging):').hasMatch(l)).join('\n');
+    ps.writeAsStringSync(y);
+    File('lib/native/push_impl_cn.dart').copySync('lib/native/push_impl.dart');
+    File('lib/native/push_fcm.dart').deleteSync();
   }
   stdout.writeln('brand applied: $en / $zh, $appId');
 }

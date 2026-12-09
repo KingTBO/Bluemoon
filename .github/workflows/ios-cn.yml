@@ -74,7 +74,8 @@ jobs:
         run: |
           flutter pub get
           dart run tool/apply_brand.dart --edition cn
-          flutter pub get   # again: the edition adds ali_auth (本机号码一键登录, lib/cn/one_tap.dart)
+          flutter pub get   # again: the edition adds ali_auth (本机号码一键登录, lib/cn/one_tap.dart) and drops Firebase
+          if grep -q 'firebase' pubspec.lock; then echo '::error::Firebase is still in the China build (brand.json "noFirebase")'; exit 1; fi
           grep -q 'PRODUCT_BUNDLE_IDENTIFIER = app.bluemoon.fasting.cn;' ios/Runner.xcodeproj/project.pbxproj
       - name: The App Store Connect key
         if: steps.ok.outputs.go == 'true'

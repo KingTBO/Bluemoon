@@ -93,6 +93,25 @@ It shows each day (phones, setups, first fasts, fasts done, cheers), the path fr
 the plans picked and how fasts ended, and the most frequent crashes. Running `bash install.sh` again (as after every
 server change) creates the tables and the new helper; the data and secrets stay.
 
+## Cheer notifications (0.178.0)
+
+轻伴 has no Firebase. The app saves the iPhone's own push token (from Apple) with `save_push_token`, as Bluemoon does, and the
+helper's `/functions/v1/cheer-push` sends each Cheer to Apple's push service itself (`api.push.apple.com`, HTTP/2 through
+curl, a token signed ES256 with the team's push key through openssl). The rules match Bluemoon's Edge Function: wait 6.5 s
+for Undo, only a fresh cheer that is still there, both still in the group, once per sender, friend and day (cheer_pushes),
+only phones that allow it, words from notification_copy (cheer, cheer_b … cheer_e) or the built-in ones, sound
+bm_cheer2.wav. A phone whose app was removed (410, or a bad token on both Apple services) is forgotten.
+
+The key, once (Workbench, as root):
+
+    bash install.sh push
+
+It asks for the Key ID, the Team ID and the text of the .p8 file (developer.apple.com > Certificates, IDs & Profiles >
+Keys; the key that has Apple Push Notifications service, the same one uploaded to Firebase for Bluemoon; a key works for
+every app of the team). They are kept in /etc/qingban/apns.env and apns.p8, readable only by root and the helper. Never send
+them in a chat. If the .p8 file is lost, make a new APNs key on that page (Apple shows it once) and run this again.
+The helper's log (`journalctl -u qingban-helper`) says `cheer-push sent 1/1`, `no_phones`, `already_sent` and so on.
+
 ## Before the store
 
 - The address is plain `http://<ip>` for now. iOS needs HTTPS for a store build: a domain filed with 网站备案 (with the

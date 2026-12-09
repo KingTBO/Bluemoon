@@ -139,6 +139,16 @@ agreed to the privacy policy, which in 轻伴 is the tick on the required phone 
 200) and go in batches of 50. Bluemoon sends nothing from here. The server keeps the event list too: change both together.
 The privacy policy on qingbanapp.com must say this (匿名使用统计, 崩溃信息).
 
+## Cheer notifications without Firebase (0.178.0)
+
+`design/brand.json` "noFirebase": `apply_brand --edition cn` takes firebase_core and firebase_messaging out of
+pubspec.yaml and copies `lib/native/push_impl_cn.dart` over `push_impl.dart`, so Push uses `ApnsPort`
+(`lib/native/push_apns.dart`): the iPhone side is `ApnsBridge` in `ios/Runner/AppDelegate.swift` (channel
+`app.fasting/apns`, active only in a bundle id ending in .cn). The token goes to the China server like Bluemoon's, and the
+server sends to Apple (docs/china-server.md). ios-cn.yml stops if Firebase is ever in the China build again. Apple's push
+service is part of iOS, so the filing's SDK list doesn't change; the privacy policy should say push tokens are kept on our
+server in China.
+
 ## Android
 
 Not built yet. Mainland Android stores (Huawei, Xiaomi, OPPO, vivo, Tencent) each need the filing number first; the

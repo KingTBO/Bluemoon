@@ -29,6 +29,103 @@ import UserNotifications
     if let r = engineBridge.pluginRegistry.registrar(forPlugin: "LiveFast") {
       LiveFast.register(with: r)
     }
+    if let r = engineBridge.pluginRegistry.registrar(forPlugin: "ApnsBridge") {
+      ApnsBridge.register(with: r)
+    }
+  }
+}
+
+/// 轻伴's Cheer notifications without Firebase (lib/native/push_apns.dart, 0.178.0): Apple's own push service. The app
+/// asks for permission, registers with Apple and hands its device token to Dart, which saves it on our China server; the
+/// server sends each Cheer to Apple itself. Only the China edition (bundle id ending in .cn) uses it: in Bluemoon,
+/// firebase_messaging does all of this, so this bridge stays out of its way.
+final class ApnsBridge: NSObject, FlutterPlugin {
+  static let shared = ApnsBridge()
+  private var channel: FlutterMethodChannel?
+  private var token: String?
+  private var pending: [String: Any]? // a Cheer tapped while the app was closed, until Dart asks for it
+  private let on = Bundle.main.bundleIdentifier?.hasSuffix(".cn") ?? false
+
+  static func register(with registrar: FlutterPluginRegistrar) {
+    let ch = FlutterMethodChannel(name: "app.fasting/apns", binaryMessenger: registrar.messenger())
+    shared.channel = ch
+    registrar.addMethodCallDelegate(shared, channel: ch)
+    registrar.addApplicationDelegate(shared)
+  }
+
+  func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
+    switch call.method {
+    case "init":
+      // Apple asks apps to register at every launch; it only works once notifications are allowed
+      status { s in
+        if s == "granted" { DispatchQueue.main.async { UIApplication.shared.registerForRemoteNotifications() } }
+        result(nil)
+      }
+    case "permission":
+      status { result($0) }
+    case "ask":
+      UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in
+        self.status { s in
+          if s == "granted" { DispatchQueue.main.async { UIApplication.shared.registerForRemoteNotifications() } }
+          result(s)
+        }
+      }
+    case "token":
+      result(token)
+    case "initial":
+      result(pending)
+      pending = nil
+    default:
+      result(FlutterMethodNotImplemented)
+    }
+  }
+
+  private func status(_ done: @escaping (String) -> Void) {
+    UNUserNotificationCenter.current().getNotificationSettings { st in
+      let s: String
+      switch st.authorizationStatus {
+      case .authorized, .provisional, .ephemeral: s = "granted"
+      case .denied: s = "denied"
+      default: s = "unknown"
+      }
+      DispatchQueue.main.async { done(s) }
+    }
+  }
+
+  private static func data(_ info: [AnyHashable: Any]) -> [String: Any]? {
+    guard let kind = info["kind"] as? String, kind == "cheer" else { return nil }
+    var d: [String: Any] = ["kind": kind]
+    if let gid = info["gid"] as? String { d["gid"] = gid }
+    return d
+  }
+
+  func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
+    guard on else { return }
+    let t = deviceToken.map { String(format: "%02x", $0) }.joined()
+    token = t
+    channel?.invokeMethod("token", arguments: t)
+  }
+
+  func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: Error) {
+    guard on else { return }
+    NSLog("apns: \(error.localizedDescription)")
+  }
+
+  // A Cheer while the app is open: nothing pops up (as in Bluemoon); Friends reads the group again
+  func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
+                              withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
+    guard on, let d = ApnsBridge.data(notification.request.content.userInfo) else { return }
+    channel?.invokeMethod("message", arguments: d)
+    completionHandler([])
+  }
+
+  // A Cheer tapped: Friends, on that group
+  func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
+                              withCompletionHandler completionHandler: @escaping () -> Void) {
+    guard on, let d = ApnsBridge.data(response.notification.request.content.userInfo) else { return }
+    pending = d
+    channel?.invokeMethod("open", arguments: d)
+    completionHandler()
   }
 }
 

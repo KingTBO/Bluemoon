@@ -9,6 +9,7 @@
 # It prints the two values for GitHub (CN_CLOUD_URL, CN_CLOUD_KEY) at the end. Texts start working after
 #   bash install.sh sms      (asks for the RAM user's AccessKey, the signature and the template code)
 # Backups to an OSS bucket (encrypted, nightly):  bash install.sh backup   (see the Backup section below)
+# Cheer notifications to iPhones (Apple's push key):  bash install.sh push
 # Details: docs/china-server.md
 set -euo pipefail
 export PGOPTIONS="-c client_min_messages=warning"
@@ -68,6 +69,35 @@ where event in ('setup_done', 'fast_end') and at > now() - make_interval(days =>
 select count(*) as "times", count(distinct install) as "phones", max(app) as "newest app", left(split_part(message, E'\n', 1), 100) as "error"
 from stats.crashes where at > now() - make_interval(days => :days) group by 4 order by 1 desc limit 15;
 SQL
+  exit 0
+fi
+
+# 轻伴's Cheer notifications (0.178.0): the server sends them straight to Apple's push service with the team's push key
+# (the .p8 file from developer.apple.com > Keys, the same key Bluemoon's Firebase uses). Asked here, kept on this server only.
+#   bash install.sh push
+if [ "${1:-}" = push ]; then
+  read -rp "Key ID (10 letters/digits, next to the key on developer.apple.com > Keys): " KID
+  read -rp "Team ID (10 letters/digits, top right on developer.apple.com > Membership): " TEAM
+  echo "Open the .p8 file in a text editor, copy everything (from -----BEGIN PRIVATE KEY----- to -----END PRIVATE KEY-----),"
+  echo "paste it here and press Enter (it is not shown again, never send it in a chat):"
+  P8=""
+  while IFS= read -r line; do
+    P8="$P8$line"$'\n'
+    case "$line" in *"END PRIVATE KEY"*) break;; esac
+  done
+  case "$KID$TEAM" in *[!A-Za-z0-9]*) echo "Key ID and Team ID are letters and digits only."; exit 1;; esac
+  [ ${#KID} -eq 10 ] && [ ${#TEAM} -eq 10 ] || { echo "Key ID and Team ID are 10 characters each."; exit 1; }
+  umask 077
+  printf '%s' "$P8" > $ETC/apns.p8
+  if ! openssl pkey -in $ETC/apns.p8 -noout 2>/dev/null; then rm -f $ETC/apns.p8; echo "That is not a .p8 key. Nothing saved."; exit 1; fi
+  cat > $ETC/apns.env <<EOF
+APNS_KEY_ID=$KID
+APNS_TEAM_ID=$TEAM
+APNS_TOPIC=app.bluemoon.fasting.cn
+EOF
+  chown root:postgres $ETC/apns.p8 $ETC/apns.env; chmod 640 $ETC/apns.p8 $ETC/apns.env
+  systemctl restart qingban-helper 2>/dev/null || true
+  echo "Saved. Cheers now go to friends' iPhones (they allow notifications in 轻伴 the first time they open Friends)."
   exit 0
 fi
 
@@ -525,6 +555,104 @@ def crash(d):
              inst=inst, app=app, msg=txt('message', 1000), stack=txt('stack', 6000))
     return (200, {'ok': True}) if ok else (500, {'error': 'crash'})
 
+# 轻伴's Cheer notifications (0.178.0), the same rules as Bluemoon's supabase/functions/cheer-push: wait until the
+# app's Undo has passed, then only if the cheer is still there, once per sender, friend and day (cheer_pushes), only to
+# the friend's iPhones that allow it (push_tokens), naming the sender and the group, never hours or weight. Sent to
+# Apple's push service (HTTP/2, curl) with a token signed by the team's push key (ES256, openssl).
+UNDO_S, FRESH_S = 6.5, 600
+APNS_JWT = {'tok': '', 'at': 0}
+
+def ask(sql, **v):  # one value back (a number, or a JSON text); '' when nothing
+    args = ['psql', '-v', 'ON_ERROR_STOP=1', '-qAt']
+    for k, x in v.items(): args += ['-v', f'{k}={x}']
+    r = subprocess.run(args, input=sql, capture_output=True, text=True)
+    if r.returncode: raise RuntimeError(r.stderr.strip()[:300])
+    return r.stdout.strip()
+
+def b64e(b): return base64.urlsafe_b64encode(b).rstrip(b'=').decode()
+
+def der_to_raw(der):  # ECDSA signature: ASN.1 SEQUENCE { INTEGER r, INTEGER s } -> r || s, 32 bytes each
+    i = 2 if der[1] < 0x80 else 3
+    out = b''
+    for _ in range(2):
+        n = der[i + 1]; v = der[i + 2:i + 2 + n]; i += 2 + n
+        out += v.lstrip(b'\x00').rjust(32, b'\x00')
+    return out
+
+def apns_jwt(A):  # Apple takes a token up to an hour old and refuses one made more often than every 20 minutes
+    if APNS_JWT['tok'] and time.time() - APNS_JWT['at'] < 40 * 60: return APNS_JWT['tok']
+    now = int(time.time())
+    hp = b64e(json.dumps({'alg': 'ES256', 'kid': A['APNS_KEY_ID']}, separators=(',', ':')).encode()) + '.' + \
+         b64e(json.dumps({'iss': A['APNS_TEAM_ID'], 'iat': now}, separators=(',', ':')).encode())
+    der = subprocess.run(['openssl', 'dgst', '-sha256', '-sign', '/etc/qingban/apns.p8'], input=hp.encode(), capture_output=True, check=True).stdout
+    APNS_JWT.update(tok=hp + '.' + b64e(der_to_raw(der)), at=now)
+    return APNS_JWT['tok']
+
+def apns_send(A, host, token, payload, collapse):
+    r = subprocess.run(['curl', '-s', '--http2', '--max-time', '15', '-o', '-', '-w', '\n%{http_code}',
+                        '-H', f'authorization: bearer {apns_jwt(A)}', '-H', f"apns-topic: {A['APNS_TOPIC']}",
+                        '-H', 'apns-push-type: alert', '-H', 'apns-priority: 10', '-H', f'apns-collapse-id: {collapse}',
+                        '--data-binary', '@-', f'{host}/3/device/{token}'], input=json.dumps(payload).encode(), capture_output=True)
+    body, _, code = r.stdout.decode(errors='replace').rpartition('\n')
+    return int(code or 0), body
+
+def words(lang, name, group, copy, roll):
+    own = [c for c in copy if c.get('lang') == ('zh' if lang == 'zh' else 'en') and (c.get('title') or '').strip()]
+    t = own[min(len(own) - 1, int(roll * len(own)))] if own else \
+        ({'title': '{name} 正在为你加油！✨', 'body': '{group}'} if lang == 'zh' else {'title': '{name} is cheering for you now! ✨', 'body': '{group}'})
+    fill = lambda x: re.sub(r'\{(name|group)\}', lambda m: name if m.group(1) == 'name' else group, x or '')
+    return fill(t['title']), fill(t.get('body', ''))
+
+def cheer_push(frm, gid, to, day):
+    import random
+    time.sleep(UNDO_S)
+    v = dict(f=frm, g=gid, t=to, d=day)
+    age = ask("select extract(epoch from now() - created_at)::int from public.cheers where group_id = :'g'::uuid and "
+              "from_user = :'f'::uuid and to_user = :'t'::uuid and day = :'d'::date;", **v)
+    if not age: return 'withdrawn'
+    if int(age) > FRESH_S: return 'old'
+    if ask("select count(*) from public.group_members where group_id = :'g'::uuid and user_id in (:'f'::uuid, :'t'::uuid);", **v) != '2':
+        return 'not_members'
+    phones = json.loads(ask("select coalesce(json_agg(json_build_object('token', token, 'lang', lang)), '[]') from public.push_tokens "
+                            "where user_id = :'t'::uuid and cheers and platform = 'ios';", **v) or '[]')
+    if not phones: return 'no_phones'
+    A = env('/etc/qingban/apns.env')
+    if not A.get('APNS_KEY_ID') or not os.path.exists('/etc/qingban/apns.p8'): return 'no_key (bash install.sh push)'
+    if not ask("insert into public.cheer_pushes (group_id, from_user, to_user, day) values (:'g'::uuid, :'f'::uuid, :'t'::uuid, :'d'::date) "
+               "on conflict do nothing returning 1;", **v):
+        return 'already_sent'
+    who = json.loads(ask("select json_build_object('name', (select display_name from public.profiles where user_id = :'f'::uuid), "
+                         "'group', (select name from public.groups where id = :'g'::uuid));", **v))
+    name, gname = who.get('name') or '', who.get('group') or ''
+    if not name: return 'no_name'
+    try:
+        copy = json.loads(ask("select coalesce(json_agg(json_build_object('lang', lang, 'title', title, 'body', body) order by key), '[]') "
+                              "from public.notification_copy where key ~ '^cheer(_[a-z])?$' and active;") or '[]')
+    except Exception:
+        copy = []  # the table isn't there: the built-in words
+    roll, sent = random.random(), 0
+    host = A.get('APNS_HOST', 'https://api.push.apple.com')
+    for ph in phones:
+        title, body = words(ph['lang'], name, gname, copy, roll)
+        payload = {'aps': {'alert': {'title': title, 'body': body}, 'sound': 'bm_cheer2.wav', 'thread-id': gid}, 'kind': 'cheer', 'gid': gid}
+        collapse = f'cheer-{gid}-{frm}'[:64]
+        code, err = apns_send(A, host, ph['token'], payload, collapse)
+        if code == 400 and 'BadDeviceToken' in err and 'sandbox' not in host:  # a build from Xcode: Apple's test service
+            code, err = apns_send(A, A.get('APNS_SANDBOX', 'https://api.sandbox.push.apple.com'), ph['token'], payload, collapse)
+        if code == 200: sent += 1; continue
+        if code == 410 or 'BadDeviceToken' in err or 'Unregistered' in err:  # the app was removed: forget that phone
+            ask("delete from public.push_tokens where token = :'k';", k=ph['token'])
+        else:
+            print('apns', code, err[:300], flush=True)
+            if code == 403: APNS_JWT['tok'] = ''  # a refused token: make a new one next time
+    if not sent:  # nothing reached a phone: forget the mark, so a cheer later today can try again
+        ask("delete from public.cheer_pushes where group_id = :'g'::uuid and from_user = :'f'::uuid and to_user = :'t'::uuid and day = :'d'::date;", **v)
+    return f'sent {sent}/{len(phones)}'
+
+def cheer_job(*a):
+    try: print('cheer-push', cheer_push(*a), flush=True)
+    except Exception as e: print('cheer-push error', e, flush=True)
+
 class H(BaseHTTPRequestHandler):
     def reply(self, code, obj):
         b = json.dumps(obj).encode()
@@ -560,8 +688,18 @@ class H(BaseHTTPRequestHandler):
             try: d = json.loads(body or b'{}')
             except Exception: return self.reply(400, {'error': 'json'})
             return self.reply(*(events(d) if self.path == '/events' else crash(d)))
-        if self.path == '/cheer-push':  # no push in the China edition yet
-            return self.reply(200, {'sent': 0})
+        if self.path == '/cheer-push':  # 轻伴's Cheer notifications through Apple's push service (cheer_push above)
+            frm = jwt_sub((self.headers.get('Authorization') or '').replace('Bearer ', '').strip())
+            if not frm: return self.reply(401, {'error': 'signed out'})
+            try: b = json.loads(body or b'{}')
+            except Exception: return self.reply(400, {'error': 'body'})
+            gid, to, day = (str(b.get(k) or '') for k in ('gid', 'to', 'day'))
+            try: uuid.UUID(gid); uuid.UUID(to); uuid.UUID(frm)
+            except Exception: return self.reply(400, {'error': 'bad'})
+            if not re.match(r'^\d{4}-\d{2}-\d{2}$', day) or to == frm: return self.reply(400, {'error': 'bad'})
+            # answer at once; the notification waits for the Undo window in the background
+            threading.Thread(target=cheer_job, args=(frm, gid, to, day), daemon=True).start()
+            return self.reply(202, {'ok': True})
         self.reply(404, {'error': 'not found'})
 
 ThreadingHTTPServer(('127.0.0.1', 9100), H).serve_forever()
