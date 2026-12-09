@@ -35,7 +35,7 @@ import UserNotifications
   }
 }
 
-/// 轻伴's Cheer notifications without Firebase (lib/native/push_apns.dart, 0.178.0): Apple's own push service. The app
+/// 轻伴's Cheer notifications without Firebase (lib/native/push_apns.dart, 0.181.0): Apple's own push service. The app
 /// asks for permission, registers with Apple and hands its device token to Dart, which saves it on our China server; the
 /// server sends each Cheer to Apple itself. Only the China edition (bundle id ending in .cn) uses it: in Bluemoon,
 /// firebase_messaging does all of this, so this bridge stays out of its way.

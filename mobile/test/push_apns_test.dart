@@ -1,4 +1,4 @@
-// 轻伴's Cheer notifications without Firebase (lib/native/push_apns.dart, 0.178.0): the iPhone's own channel to Apple's
+// 轻伴's Cheer notifications without Firebase (lib/native/push_apns.dart, 0.181.0): the iPhone's own channel to Apple's
 // push service. Checked here against a pretend iPhone side (ios/Runner/AppDelegate.swift, ApnsBridge); the real delivery
 // is checked on phones, and the server side in a container (docs/china-server.md).
 

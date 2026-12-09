@@ -72,7 +72,7 @@ SQL
   exit 0
 fi
 
-# 轻伴's Cheer notifications (0.178.0): the server sends them straight to Apple's push service with the team's push key
+# 轻伴's Cheer notifications (0.181.0): the server sends them straight to Apple's push service with the team's push key
 # (the .p8 file from developer.apple.com > Keys, the same key Bluemoon's Firebase uses). Asked here, kept on this server only.
 #   bash install.sh push
 if [ "${1:-}" = push ]; then
@@ -555,7 +555,7 @@ def crash(d):
              inst=inst, app=app, msg=txt('message', 1000), stack=txt('stack', 6000))
     return (200, {'ok': True}) if ok else (500, {'error': 'crash'})
 
-# 轻伴's Cheer notifications (0.178.0), the same rules as Bluemoon's supabase/functions/cheer-push: wait until the
+# 轻伴's Cheer notifications (0.181.0), the same rules as Bluemoon's supabase/functions/cheer-push: wait until the
 # app's Undo has passed, then only if the cheer is still there, once per sender, friend and day (cheer_pushes), only to
 # the friend's iPhones that allow it (push_tokens), naming the sender and the group, never hours or weight. Sent to
 # Apple's push service (HTTP/2, curl) with a token signed by the team's push key (ES256, openssl).

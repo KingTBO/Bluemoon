@@ -166,7 +166,7 @@ flutter_launcher_icons:
     ps.writeAsStringSync(y);
     File('lib/cn/one_tap_ali.dart').copySync('lib/cn/one_tap_impl.dart');
   }
-  // No Firebase (the China edition, 0.178.0): mainland China has no Google, and 轻伴's Cheers go from our own server to
+  // No Firebase (the China edition, 0.181.0): mainland China has no Google, and 轻伴's Cheers go from our own server to
   // Apple's push service (lib/native/push_apns.dart). The two Firebase packages leave pubspec.yaml, and push_impl_cn.dart
   // takes the place of push_impl.dart, so no Firebase or Google code is in this build or on the filing's SDK list.
   if (brand['noFirebase'] == true) {

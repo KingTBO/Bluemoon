@@ -31,7 +31,7 @@ class Push {
   static const _ch = MethodChannel('app.fasting/push');
 
   /// Tests swap this for a fake. Bluemoon: Firebase Cloud Messaging (push_fcm.dart). 轻伴: Apple's push service
-  /// straight from our China server (push_apns.dart, 0.178.0), no Firebase in that build at all.
+  /// straight from our China server (push_apns.dart, 0.181.0), no Firebase in that build at all.
   static PushPort Function() port = makePushPort;
   static bool Function() enabled = () => FirebaseCfg.ok || (isChina && CloudCfg.ready && !kIsWeb && os() == 'ios');
   static String Function() os = () => Platform.isIOS ? 'ios' : 'android';

@@ -76,7 +76,7 @@ Cost: OSS standard storage about 0.09 元/GB/月, internal traffic free, a few r
 under 1 MB each, so well under 1 元 a month (prices from Alibaba Cloud community pages, 2026; the console shows the real
 price).
 
-## Usage numbers (0.177.0)
+## Usage numbers (0.180.0)
 
 The helper takes 轻伴's anonymous events at `/functions/v1/events` and crash reports at `/functions/v1/crash` (the app's
 `lib/state/stats.dart`, list of events in docs/china-edition.md). It keeps only known event names, a 32-hex random id, the
@@ -93,7 +93,7 @@ It shows each day (phones, setups, first fasts, fasts done, cheers), the path fr
 the plans picked and how fasts ended, and the most frequent crashes. Running `bash install.sh` again (as after every
 server change) creates the tables and the new helper; the data and secrets stay.
 
-## Cheer notifications (0.178.0)
+## Cheer notifications (0.181.0)
 
 轻伴 has no Firebase. The app saves the iPhone's own push token (from Apple) with `save_push_token`, as Bluemoon does, and the
 helper's `/functions/v1/cheer-push` sends each Cheer to Apple's push service itself (`api.push.apple.com`, HTTP/2 through

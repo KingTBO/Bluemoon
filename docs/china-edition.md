@@ -107,13 +107,13 @@ App Store build.** The ali_auth plugin on iPhone never answers `initSdk` (when i
 `hideLoading` directly: never `await` them (0.175.1).
 
 
-Look (0.177.1, after the first real sheet in China): the SDK's title bar is kept, because it holds the ✕, but it takes the
+Look (0.180.1, after the first real sheet in China): the SDK's title bar is kept, because it holds the ✕, but it takes the
 sheet's colour (`alertTitleBarColor`) and says 登录 (`navText`; left unset the SDK writes "一键登录授权页面" on white).
 Top corners via `dialogCornerRadiusArray` in the SDK's order (top left, bottom left, bottom right, top right). The
 button's unticked image is the normal yellow, and `privacyAlertIsNeedShow` asks for the agreement in a dark card with
 同意并登录 (`privacyAlertIsNeedAutoLogin`), since the plugin shows no toast on iPhone. The sheet is 318 pt plus the home
 indicator.
-## Anonymous usage numbers (0.177.0)
+## Anonymous usage numbers (0.180.0)
 
 Tengbo, 2026-12-09: 轻伴 counts how people use it, but with no outside analytics SDK (no TelemetryDeck, no Umeng), so
 nothing new goes on the filing's SDK list and the data stays in mainland China. `lib/state/stats.dart` sends about a dozen
@@ -139,7 +139,7 @@ agreed to the privacy policy, which in 轻伴 is the tick on the required phone 
 200) and go in batches of 50. Bluemoon sends nothing from here. The server keeps the event list too: change both together.
 The privacy policy on qingbanapp.com must say this (匿名使用统计, 崩溃信息).
 
-## Cheer notifications without Firebase (0.178.0)
+## Cheer notifications without Firebase (0.181.0)
 
 `design/brand.json` "noFirebase": `apply_brand --edition cn` takes firebase_core and firebase_messaging out of
 pubspec.yaml and copies `lib/native/push_impl_cn.dart` over `push_impl.dart`, so Push uses `ApnsPort`

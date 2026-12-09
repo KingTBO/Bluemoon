@@ -1,4 +1,4 @@
-// 轻伴's Cheer notifications (0.178.0): Apple's push service directly, no Firebase (Tengbo, 2026-12-09: "yes please do").
+// 轻伴's Cheer notifications (0.181.0): Apple's push service directly, no Firebase (Tengbo, 2026-12-09: "yes please do").
 // The iPhone gives the app its device token (ios/Runner/AppDelegate.swift, ApnsBridge, channel app.fasting/apns); Push
 // saves it on our China server (save_push_token, like Bluemoon's), and the server signs each Cheer with the team's push
 // key and sends it to Apple itself (supabase/china/install.sh, helper /cheer-push). Apple's push service is part of
