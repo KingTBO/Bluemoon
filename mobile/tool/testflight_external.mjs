@@ -144,7 +144,7 @@ async function main() {
   if (!app) return warn(`No App Store Connect app with bundle id ${bundleId}.`);
 
   // the external group
-  const groups = (await call('GET', `/apps/${app.id}/betaGroups?limit=200&fields[betaGroups]=name,isInternalGroup,publicLinkEnabled`)).data;
+  const groups = (await call('GET', `/apps/${app.id}/betaGroups?limit=200&fields[betaGroups]=name,isInternalGroup,publicLinkEnabled,hasAccessToAllBuilds`)).data;
   const external = groups.filter((g) => !g.attributes.isInternalGroup);
   console.log(`TestFlight groups: ${groups.map((g) => `"${g.attributes.name}" (${g.attributes.isInternalGroup ? 'internal' : 'external'})`).join(', ')}`);
   let group = groupName ? external.find((g) => g.attributes.name.toLowerCase() === groupName.toLowerCase()) : external.length === 1 ? external[0] : null;
@@ -216,13 +216,15 @@ async function main() {
   else await call('POST', '/betaBuildLocalizations', { data: { type: 'betaBuildLocalizations', attributes: { locale, whatsNew: text }, relationships: { build: { data: { type: 'builds', id: build.id } } } } });
   console.log(`What to Test:\n${text}\n`);
 
-  // the internal group(s) too: 轻伴's valid 0.184.0 builds reached none on their own (2026-12-09). A group that already
-  // gets every build refuses this, which is fine.
+  // the internal group(s) too: 轻伴's valid 0.184.0 builds reached none on their own (2026-12-09), and Apple's API can't
+  // add one build to an internal group, so an internal group that doesn't get every build is switched to get them all
+  // (App Store Connect: the internal group's "automatic distribution"). Tengbo asked for it: "cant you make that automatic?"
   for (const g of groups.filter((x) => x.attributes.isInternalGroup)) {
+    if (g.attributes.hasAccessToAllBuilds) { console.log(`Internal group "${g.attributes.name}" gets every build.`); continue; }
     try {
-      await call('POST', `/betaGroups/${g.id}/relationships/builds`, { data: [{ type: 'builds', id: build.id }] });
-      console.log(`Added to "${g.attributes.name}" (internal).`);
-    } catch (e) { console.log(`Internal group "${g.attributes.name}": ${e.message}`); }
+      await call('PATCH', `/betaGroups/${g.id}`, { data: { type: 'betaGroups', id: g.id, attributes: { hasAccessToAllBuilds: true } } });
+      console.log(`Internal group "${g.attributes.name}" now gets every build (it did not).`);
+    } catch (e) { warn(`Internal group "${g.attributes.name}" does not get every build and could not be switched: ${e.message}`); }
   }
   // add to the group (testers get it the moment it is approved)
   await call('POST', `/betaGroups/${group.id}/relationships/builds`, { data: [{ type: 'builds', id: build.id }] });
