@@ -25,6 +25,9 @@ on:
       styles:
         description: 'Preview: the looks to photograph, space separated: app (dark), light, plain (without ios/Runner/OneTapSkin.swift)'
         default: 'app'
+      send_build:
+        description: 'Only send this already uploaded build number (e.g. 164) to the testers: both groups, then TestFlight review. No new build.'
+        default: ''
 permissions:
   contents: read
 # A pull request gets one run per label added; a run for any label other than china-testflight does nothing, so it
@@ -44,7 +47,7 @@ jobs:
       group: ios-signing
       cancel-in-progress: false
     if: >-
-      !inputs.preview &&
+      !inputs.preview && !inputs.send_build &&
       (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) &&
       (github.event.action != 'labeled' || github.event.label.name == 'china-testflight') &&
       (github.event_name == 'workflow_dispatch' ||
@@ -209,6 +212,39 @@ jobs:
           bundle="$(jq -r .editions.cn.appId mobile/design/brand.json)"
           node mobile/tool/testflight_external.mjs "$RUNNER_TEMP/asc/AuthKey_$ASC_KEY_ID.p8" "$bundle" \
             "${{ needs.testflight.outputs.marketing }}" "${{ github.run_number }}" "${{ needs.testflight.outputs.version }}"
+      - name: Remove the key
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/asc"
+
+  # The same send-out by hand, for a build that is already in App Store Connect (Run workflow, "send_build" = its number):
+  # 2026-12-09 the valid 0.184.0 builds reached neither group on their own. Its TestFlight version is the train's.
+  send:
+    if: github.event_name == 'workflow_dispatch' && inputs.send_build != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+      TESTFLIGHT_GROUP: ${{ vars.CN_TESTFLIGHT_GROUP }}
+      EXPIRE_SUPERSEDED: ${{ vars.TESTFLIGHT_EXPIRE_SUPERSEDED }}
+      EDITION: cn
+      WAIT_MINUTES: '20'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Send build ${{ inputs.send_build }} to 轻伴's testers
+        run: |
+          case "${{ inputs.send_build }}" in *[!0-9]*) echo "::error::send_build is a build number"; exit 1;; esac
+          mkdir -p "$RUNNER_TEMP/asc"
+          printf '%s' "$ASC_PRIVATE_KEY" > "$RUNNER_TEMP/asc/AuthKey_$ASC_KEY_ID.p8"
+          chmod 600 "$RUNNER_TEMP/asc/AuthKey_$ASC_KEY_ID.p8"
+          bundle="$(jq -r .editions.cn.appId mobile/design/brand.json)"
+          v="$(sed -E "s/.*'([0-9.]+)'.*/\1/" js/version.js)"
+          train="$(tr -d '[:space:]' < mobile/ios_cn_testflight_version 2>/dev/null || true)"
+          node mobile/tool/testflight_external.mjs "$RUNNER_TEMP/asc/AuthKey_$ASC_KEY_ID.p8" "$bundle" "${train:-$v}" "${{ inputs.send_build }}" "$v"
       - name: Remove the key
         if: always()
         run: rm -rf "$RUNNER_TEMP/asc"

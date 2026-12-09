@@ -216,6 +216,14 @@ async function main() {
   else await call('POST', '/betaBuildLocalizations', { data: { type: 'betaBuildLocalizations', attributes: { locale, whatsNew: text }, relationships: { build: { data: { type: 'builds', id: build.id } } } } });
   console.log(`What to Test:\n${text}\n`);
 
+  // the internal group(s) too: 轻伴's valid 0.184.0 builds reached none on their own (2026-12-09). A group that already
+  // gets every build refuses this, which is fine.
+  for (const g of groups.filter((x) => x.attributes.isInternalGroup)) {
+    try {
+      await call('POST', `/betaGroups/${g.id}/relationships/builds`, { data: [{ type: 'builds', id: build.id }] });
+      console.log(`Added to "${g.attributes.name}" (internal).`);
+    } catch (e) { console.log(`Internal group "${g.attributes.name}": ${e.message}`); }
+  }
   // add to the group (testers get it the moment it is approved)
   await call('POST', `/betaGroups/${group.id}/relationships/builds`, { data: [{ type: 'builds', id: build.id }] });
   console.log(`Added to "${group.attributes.name}".`);
