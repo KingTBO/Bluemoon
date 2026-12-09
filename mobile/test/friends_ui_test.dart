@@ -148,7 +148,10 @@ Future<void> settle(WidgetTester t) async {
 }
 
 void main() {
-  setUp(() => Orb.flat = false);
+  setUp(() {
+    Orb.flat = false;
+    FrShare.region = () => 'NO'; // WhatsApp first (the test phone's own region is the US)
+  });
   tearDown(() => Cloud.client = http.Client.new);
 
   testWidgets('signed out: the example sky, one sentence, and Sign in at the bottom', (t) async {
@@ -816,10 +819,16 @@ void main() {
         expect(t.takeException(), isNull, reason: 'settings overflow');
         Navigator.of(t.element(k('frLeave'))).pop();
         await step(t, 800);
-        // the invite sheet: Share and Copy together span the margins
+        // the invite sheet: the four round buttons share the width between the margins, each circle in the middle of its quarter
         await tapK(t, 'frInvite', 1200);
-        near(t.getRect(k('frShare')).left, 16, 'Share left');
-        near(t.getRect(k('frCopy')).right, sz.width - 16, 'Copy right');
+        final row = t.getRect(k('frSend').last);
+        near(row.left, 16, 'round buttons left');
+        near(row.right, sz.width - 16, 'round buttons right');
+        for (final (i, key) in ['frWa', 'frSms', 'frCopy', 'frShare'].indexed) {
+          final b = t.getRect(k(key).last);
+          near(b.center.dx, 16 + (sz.width - 32) * (2 * i + 1) / 8, '$key centred in its quarter');
+          expect(b.height, greaterThanOrEqualTo(44), reason: '$key tap target');
+        }
         near(t.getRect(k('frQr')).center.dx, sz.width / 2, 'QR centred');
         expect(t.takeException(), isNull, reason: 'invite overflow');
         await settle(t);

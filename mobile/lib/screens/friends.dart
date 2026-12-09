@@ -1487,7 +1487,7 @@ class _InviteInline extends StatelessWidget {
           ),
         ]),
         const SizedBox(height: 16),
-        InviteButtons(s: s, link: link, name: v.name, pad: false),
+        InviteButtons(s: s, link: link, name: v.name, code: inv['code'] as String? ?? '', pad: false),
         Padding(
           padding: const EdgeInsets.only(top: 16, bottom: 4),
           // the web app's .note outside a sheet: the page's own 17 pt text

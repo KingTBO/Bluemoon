@@ -21,6 +21,8 @@
 	<string>Bluemoon saves the weight you enter to Apple Health, only if you turn it on in Me.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Scan a friend’s invite QR code. Nothing is recorded or saved.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Save a group’s invite QR code to Photos. Nothing else is read or added.</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
 	<string>Bluemoon matches your timer to your own sunrise and sunset. Only your city is used, and it stays on this phone.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
