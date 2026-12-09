@@ -4,6 +4,7 @@ import 'dart:async';
 
 import 'package:ali_auth/ali_auth.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 
 import 'one_tap.dart';
 
@@ -51,8 +52,11 @@ class _Ali implements OneTap {
       case '600002': // could not show the sheet
         _shown = false;
         _end(code == '700000' ? const OneTapResult(OneTapEnd.cancel) : _none());
-      case '700001': // 其他手机号登录
+      case '700001': // 其他手机号登录 (the SDK's own text button, only without our look)
         _end(const OneTapResult(OneTapEnd.other));
+      case '700005': // our own buttons on the sheet (ios/Runner/OneTapSkin.swift): 1 = ✕ or pulled down, 2 = 其他手机号登录
+        _shown = false;
+        _end(OneTapResult('${e['data']}' == '2' ? OneTapEnd.other : OneTapEnd.cancel));
       case '500004': // the plugin's hello (its SDK version) when we start listening
         break;
       case '600001': // the sheet is up
@@ -102,11 +106,12 @@ class _Ali implements OneTap {
           _end(_none());
         });
       }
-      // Tengbo picked "A · 弹窗里一键登录" (2026-12-07): our own dark sheet, 登录 at the top, the number, a yellow button,
-      // 其他手机号登录 under it. First phone in China (2026-12-09) showed the SDK's own white title bar with
-      // "一键登录授权页面" and a dim olive button ("这个白条 巨丑"): the bar now has the sheet's colour and says 登录,
-      // the button is always the full yellow, and an unticked agreement asks once in a dark card (同意并登录) instead
-      // of a dimmed button that seemed broken. The SDK's bar is 40 pt tall; everything below is measured from its top.
+      // Tengbo picked "A · 弹窗里一键登录" (2026-12-07). The plugin's own settings (below) could not draw it: the
+      // first phones in China showed a centred title bar, a text-only 其他手机号登录, and an "agree first" card with a
+      // square orange button over its own text ("UI 实在太难看了 根本没有设计完整", 2026-12-09). So the look is now
+      // set natively, straight on the SDK's page, by ios/Runner/OneTapSkin.swift, which reads "qbLook" below and is
+      // checked with real pictures from the simulator (ios-cn.yml, job "preview"). The settings in the model are only
+      // what shows if that file ever failed to hook in (the preview's "plain" look): plain, and its card still crowded.
       const sheet = '#1C1C1E', gold = '#FFD60A';
       final bw = (look.width - 32).floorToDouble();
       final aw = (look.width - 48).floorToDouble();
@@ -191,12 +196,10 @@ class _Ali implements OneTap {
         privacyAlertOffsetX: 24,
         privacyAlertWidth: aw.toInt(),
         privacyAlertHeight: 196,
-        privacyAlertContentHorizontalMargin: 16,
         privacyAlertBefore: look.agreeBefore,
         privacyAlertEnd: '',
         privacyAlertBtnText: look.agreeGo,
-        privacyAlertBtnTextColor: '#000000',
-        privacyAlertBtnBackgroundImgPath: '$btn,$btn,assets/cn/onetap_btn_down@3x.png',
+        privacyAlertBtnBackgroundImgPath: btn, // one picture only: the plugin drops a comma list here
         privacyAlertBtnHeigth: 48,
         privacyAlertCloseBtnShow: false,
         tapPrivacyAlertMaskCloseAlert: true,
@@ -209,7 +212,28 @@ class _Ali implements OneTap {
         alertBlurViewAlpha: 0.5,
         isHiddenToast: false,
       );
-      _send(() => AliAuth.initSdk(model));
+      // AliAuth.initSdk(model) sends model.toJson() and nothing else, so the same call is made here with two more
+      // entries: our look, and "isHideToast", which makes the plugin close the page itself when ✕ or 其他手机号登录 is
+      // tapped (otherwise it only does so once the agreement is ticked).
+      final args = <String, dynamic>{
+        ...model.toJson(),
+        'isHideToast': true,
+        'qbLook': <String, dynamic>{
+          'dark': look.dark,
+          'title': look.title,
+          'lede': look.lede,
+          'button': look.button,
+          'other': look.other,
+          'agreeBefore': look.agreeBefore,
+          'agreeTitle': look.mustAgree,
+          'agreeLead': look.agreeLead,
+          'agreeGo': look.agreeGo,
+          'close': '关闭',
+          'width': look.width,
+          'bottom': look.bottom,
+        },
+      };
+      _send(() => const MethodChannel('ali_auth').invokeMethod<dynamic>('initSdk', args));
     } catch (e) {
       _trail.add('start error $e');
       _end(_none());

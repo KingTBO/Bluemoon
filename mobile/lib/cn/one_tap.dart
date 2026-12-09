@@ -51,9 +51,16 @@ const oneTapDiag = bool.fromEnvironment('CN_ONETAP_DIAG');
 
 /// The words on the SDK's sheet and the links its agreement line opens.
 class OneTapLook {
-  final String title, button, other, agreeBefore, terms, termsUrl, privacy, privacyUrl, mustAgree, agreeGo;
+  final String title, button, other, agreeBefore, terms, termsUrl, privacy, privacyUrl, mustAgree, agreeLead, agreeGo;
   /// The screen's width, and the home indicator's height under the sheet.
   final double width, bottom;
+
+  /// The line under the title (what an account is for), as on the app's own sign-in sheet.
+  final String lede;
+
+  /// The app's dark look (night) or its light one.
+  final bool dark;
+
   const OneTapLook({
     required this.title,
     required this.button,
@@ -65,8 +72,11 @@ class OneTapLook {
     required this.privacyUrl,
     required this.mustAgree,
     required this.width,
+    this.agreeLead = '登录即表示同意',
     this.agreeGo = '同意并登录',
     this.bottom = 0,
+    this.lede = '',
+    this.dark = true,
   });
 }
 

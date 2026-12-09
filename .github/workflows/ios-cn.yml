@@ -16,6 +16,14 @@ on:
     types: [opened, synchronize, reopened, labeled]
     paths: ['mobile/**', 'js/version.js', '.github/workflows/ios-cn.yml']
   workflow_dispatch:
+    inputs:
+      preview:
+        description: 'Only photograph the one-tap sheet in the iPhone simulator (no build for TestFlight)'
+        type: boolean
+        default: false
+      styles:
+        description: 'Preview: the looks to photograph, space separated: app (dark), light, plain (without ios/Runner/OneTapSkin.swift)'
+        default: 'app'
 permissions:
   contents: read
 # A pull request gets one run per label added; a run for any label other than china-testflight does nothing, so it
@@ -32,6 +40,7 @@ jobs:
       group: ios-signing
       cancel-in-progress: false
     if: >-
+      !inputs.preview &&
       (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) &&
       (github.event.action != 'labeled' || github.event.label.name == 'china-testflight') &&
       (github.event_name == 'workflow_dispatch' ||
@@ -154,3 +163,97 @@ jobs:
         if: always()
         working-directory: .
         run: rm -rf "$RUNNER_TEMP/asc"
+
+  # Pictures of 轻伴's one-tap sheet as Alibaba's SDK really draws it, without a phone in China: the app's preview start
+  # (lib/cn/one_tap_preview.dart) in the iPhone simulator, with the plugin patched on this machine to open the SDK's
+  # "debug the sign-in page" call (tool/onetap_preview_patch.py). Run by hand: Run workflow, tick "preview".
+  # No signing, no upload; the pictures are the run's artifact "one-tap".
+  preview:
+    if: github.event_name == 'workflow_dispatch' && inputs.preview
+    runs-on: macos-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.47.9
+          channel: stable
+          cache: true
+      - name: Make it the China edition, with the preview patch (on this runner only)
+        run: |
+          flutter pub get
+          dart run tool/apply_brand.dart --edition cn
+          flutter pub get
+          pkg="$(python3 -c "import json; print(next(p['rootUri'] for p in json.load(open('.dart_tool/package_config.json'))['packages'] if p['name'] == 'ali_auth').replace('file://', ''))")"
+          python3 tool/onetap_preview_patch.py "$pkg"
+      - name: Build for the simulator
+        run: |
+          flutter build ios --simulator --debug -t lib/cn/one_tap_preview.dart \
+            --dart-define=EDITION=cn --dart-define=CN_ONETAP_IOS_KEY=preview
+      - name: Photograph
+        env:
+          STYLES: ${{ inputs.styles }}
+        run: |
+          app=app.bluemoon.fasting.cn
+          mkdir -p "$RUNNER_TEMP/shots"
+          ready() {  # boots a simulator and puts the app on it
+            xcrun simctl boot "$1"
+            xcrun simctl bootstatus "$1" -b
+            xcrun simctl ui "$1" appearance dark
+            xcrun simctl status_bar "$1" override --time 9:41 --dataNetwork 5g --cellularMode active --cellularBars 4 --batteryState charged --batteryLevel 100
+            xcrun simctl install "$1" build/ios/iphonesimulator/Runner.app
+          }
+          shot() {  # name, look, what to press, seconds to wait
+            xcrun simctl terminate "$dev" "$app" 2>/dev/null || true
+            case "$2" in *light*) xcrun simctl ui "$dev" appearance light ;; *) xcrun simctl ui "$dev" appearance dark ;; esac
+            SIMCTL_CHILD_ONETAP_STYLE="$2" SIMCTL_CHILD_ONETAP_TAP="$3" xcrun simctl launch "$dev" "$app"
+            sleep "$4"
+            xcrun simctl io "$dev" screenshot "$RUNNER_TEMP/shots/$1.png"
+          }
+          dev="$(xcrun simctl list devices available -j | python3 -c "import json, sys; d = json.load(sys.stdin)['devices']; c = sorted((r, x['name'], x['udid']) for r, v in d.items() if 'iOS' in r for x in v if x['name'].startswith('iPhone') and x['name'].endswith(' Pro')); print(c[-1][2]); print(c[-1][:2], file=sys.stderr)")"
+          ready "$dev"
+          shot warm-up app "" 25
+          rm "$RUNNER_TEMP/shots/warm-up.png"
+          for s in $STYLES; do
+            shot "$s" "$s" "" 12
+            shot "$s-tick" "$s" tick 16
+            shot "$s-agree" "$s" login 16
+            if [ "$s" = app ]; then  # our own two buttons: the app must hear them (the picture shows what it heard)
+              shot "$s-other" "$s" other 16
+              shot "$s-close" "$s" close 16
+            fi
+          done
+          said() { xcrun simctl spawn "$dev" log show --last 15m --style compact --predicate 'eventMessage CONTAINS "onetap-preview" OR eventMessage CONTAINS "flutter: one-tap" OR eventMessage CONTAINS "qingban one-tap"' | tail -120 || true; }
+          said
+          xcrun simctl shutdown "$dev" || true
+          # the smallest iPhone the system still runs on (375 pt wide, no home indicator), for the tight fit
+          dev="$(xcrun simctl create qingban-small "iPhone SE (3rd generation)" 2>/dev/null || true)"
+          if [ -n "$dev" ]; then
+            ready "$dev"
+            shot warm-up app "" 30
+            rm "$RUNNER_TEMP/shots/warm-up.png"
+            shot small app "" 12
+            shot small-agree app login 16
+            said
+          else
+            echo "no iPhone SE simulator on this machine"
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: one-tap
+          path: ${{ runner.temp }}/shots
+      # small copies in the log too, for reading the result where artifacts can't be fetched
+      - name: Small copies
+        if: always()
+        working-directory: ${{ runner.temp }}/shots
+        run: |
+          for f in *.png; do
+            sips -Z 1100 -s format jpeg -s formatOptions 60 "$f" --out "${f%.png}.jpg" >/dev/null
+            echo "=====SHOT ${f%.png}"
+            base64 -i "${f%.png}.jpg" | fold -w 20000
+            echo "=====END"
+          done
