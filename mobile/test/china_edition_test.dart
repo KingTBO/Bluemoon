@@ -135,6 +135,8 @@ void main() {
       expect(Cloud.phoneSay(const CloudError('For security purposes, you can only request this after 52 seconds.', 429)).$1,
           'Wait a minute before asking for another code.');
       expect(Cloud.phoneSay(const CloudError('offline')).$2, '没有网络，请稍后再试。');
+      // 轻伴's server says "not yet" for a second text within the minute through Supabase Auth's hook error
+      expect(Cloud.phoneSay(const CloudError('Invalid payload sent to hook', 500)).$2, '请稍等一分钟再获取验证码。');
       expect(Cloud.phoneSay(const CloudError('Error sending sms', 500)).$1, 'Couldn’t send the code. Try again in a moment.');
     });
 

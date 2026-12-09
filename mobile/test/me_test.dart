@@ -434,7 +434,7 @@ void main() {
         }
         near(r(t, 'meAvatar').left, 32, 'avatar left');
         // rows: icon tiles in one column (32 from the screen edge), centred in a 48 pt row; chevrons and values end on one line
-        final rows = ['place', 'cheat', 'lang', 'theme', 'timeoff', 'care', 'bodyinfo', 'erase', 'privacy', 'terms'];
+        final rows = ['place', 'cheat', 'lang', 'theme', 'timeoff', 'care', 'bodyinfo', 'erase', 'feedback', 'privacy', 'terms'];
         final sws = ['ramon', 'haptics', 'sounds', 'live', 'd3'];
         for (final id in [...rows, ...sws, 'usual']) {
           await t.ensureVisible(k('mi-$id'));

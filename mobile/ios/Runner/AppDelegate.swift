@@ -157,6 +157,12 @@ final class LightlyNative: NSObject, FlutterPlugin {
       result(["hasVibrator": UIDevice.current.userInterfaceIdiom == .phone, "ios": UIDevice.current.systemVersion, "glass": GlassView.supported])
     case "zone":
       result(TimeZone.current.identifier)
+    case "model":
+      // the hardware name ("iPhone17,1") and the system, for a feedback message (lib/native/device.dart)
+      var u = utsname()
+      uname(&u)
+      let hw = withUnsafePointer(to: &u.machine) { $0.withMemoryRebound(to: CChar.self, capacity: 1) { String(cString: $0) } }
+      result("\(hw) · iOS \(UIDevice.current.systemVersion)")
     default:
       result(FlutterMethodNotImplemented)
     }

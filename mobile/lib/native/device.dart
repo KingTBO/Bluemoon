@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
@@ -24,6 +26,27 @@ class Device {
     } on PlatformException {
       // keep the app's own glass
     }
+  }
+
+  /// The phone's model and system for a feedback message ("iPhone17,1 · iOS 26.1", "Google Pixel 9 · Android 16"), or
+  /// just the system where the phone can't say (tests, the web build). Never a name, a number or anything that is the person's.
+  static Future<String> model() async {
+    try {
+      final m = await _ch.invokeMethod<String>('model').timeout(const Duration(seconds: 2));
+      if (m != null && m.trim().isNotEmpty) return m.trim();
+    } on MissingPluginException {
+      // tests and the web build
+    } on PlatformException {
+      // fall through
+    } on TimeoutException {
+      // a stuck channel never holds up a message
+    }
+    if (kIsWeb) return 'web';
+    return switch (defaultTargetPlatform) {
+      TargetPlatform.iOS => 'iOS',
+      TargetPlatform.android => 'Android',
+      _ => defaultTargetPlatform.name,
+    };
   }
 
   /// Reads the zone into [deviceZoneName]; keeps the old value when the phone can't say (tests, the web build).

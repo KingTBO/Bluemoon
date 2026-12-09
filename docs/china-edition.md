@@ -85,8 +85,7 @@ that refuses), or a sign-in the server can't finish, all go to the usual number 
 - **SDK:** Alibaba Cloud 号码认证 (the same service as our texts), Flutter package `ali_auth` 1.4.0 (bundles
   ATAuthSDK). Only 轻伴 carries it: `tool/apply_brand.dart --edition cn` ("oneTap" in brand.json) adds the package and
   `assets/cn/` and copies `lib/cn/one_tap_ali.dart` over the no-SDK `lib/cn/one_tap_impl.dart`, on the build machine
-  only. The carriers require their own sheet, so the SDK draws it (bottom sheet, dark, our yellow button and tick; its
-  look can only be checked on a phone in China).
+  only. The carriers require their own sheet, so the SDK draws it; its look is ours (see "Look" below).
 - **Agreement:** never pre-ticked; the line names 《用户协议》, 《隐私政策》 and the carrier's own terms (the SDK adds them
   by carrier). The SDK must be listed under third-party SDKs in the privacy policy and in the APP备案.
 - **Server:** the SDK's one-time token goes to `/functions/v1/one-tap`; the helper asks Alibaba for the number
@@ -108,12 +107,26 @@ App Store build.** The ali_auth plugin on iPhone never answers `initSdk` (when i
 `hideLoading` directly: never `await` them (0.175.1).
 
 
-Look (0.180.1, after the first real sheet in China): the SDK's title bar is kept, because it holds the ✕, but it takes the
-sheet's colour (`alertTitleBarColor`) and says 登录 (`navText`; left unset the SDK writes "一键登录授权页面" on white).
-Top corners via `dialogCornerRadiusArray` in the SDK's order (top left, bottom left, bottom right, top right). The
-button's unticked image is the normal yellow, and `privacyAlertIsNeedShow` asks for the agreement in a dark card with
-同意并登录 (`privacyAlertIsNeedAutoLogin`), since the plugin shows no toast on iPhone. The sheet is 318 pt plus the home
-indicator.
+Look (0.183.0; Tengbo, 2026-12-09: "UI 实在太难看了 根本没有设计完整"): the sheet is Tengbo's pick "A", drawn like
+the app's own sheets, and it is set **natively**, not through the plugin's settings (those could not do it: 0.180.1 was
+sent to a phone in China unseen and its "agree first" card came out broken).
+
+- `mobile/ios/Runner/OneTapSkin.swift` hooks the plugin's `+[PNSBuildModelUtils buildModelWithStyle:target:selector:]`
+  and, when the settings carry `qbLook` (sent by `lib/cn/one_tap_ali.dart`), sets Alibaba's page model (TXCustomModel)
+  by name: the title bar hidden, the sheet's colour and 34 pt top corners, the number, the carrier's line, a yellow
+  capsule, the round tick, the two-line agreement, the "agree first" card (同意并登录 ticks and signs in), and our own
+  views on top: grabber, 登录 and its line, ✕ (tag 1) and the grey 其他手机号登录 (tag 2). Those two answer through the
+  plugin's button event, code 700005 with the tag; pulling the sheet down counts as ✕. `isHideToast` in the settings
+  makes the plugin close the page itself on either. A name a later SDK drops is skipped and logged, never a crash.
+- It links against nothing: Bluemoon compiles the same file and never runs it (no plugin class to find).
+- **See it before shipping it.** Actions → "iPhone app (China edition)" → Run workflow → tick *preview* (looks:
+  `app light plain`). The job builds for the simulator with `lib/cn/one_tap_preview.dart` as the start,
+  `tool/onetap_preview_patch.py` makes the plugin open the SDK's own debug page (made-up number 000****0000, no SIM), and
+  pictures of the sheet, the ticked state, the card, and the result of pressing ✕ and 其他手机号登录 are uploaded
+  (artifact `one-tap`, small copies in the log). It uploads nothing to TestFlight but does use up a build number.
+- What the simulator can't show: a real number, the carrier's real terms name, and the token going to our server. That
+  part is checked on the server with `bash install.sh onetap` (docs/china-server.md) and by a phone in mainland China.
+
 ## Anonymous usage numbers (0.180.0)
 
 Tengbo, 2026-12-09: 轻伴 counts how people use it, but with no outside analytics SDK (no TelemetryDeck, no Umeng), so

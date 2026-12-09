@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../brand/brand.g.dart';
+import '../cloud/cloud.dart';
 import '../core/core.dart';
 import '../core/edition.dart';
 import '../core/friends.dart' show frBase;
@@ -24,6 +25,7 @@ import '../ui/wheel.dart';
 import '../ui/version.dart';
 import 'account.dart';
 import 'avatar_sheets.dart';
+import 'feedback_sheet.dart';
 import 'health_sheet.dart';
 import 'import_sheets.dart';
 import 'me_sheets.dart';
@@ -221,6 +223,8 @@ class _MeScreenState extends State<MeScreen> {
               ]),
               _gh(pal, l('About', '关于')),
               _group(pal, key: const ValueKey('grpAbout'), [
+                // Send feedback (0.182.0): needs a server to send to, so it waits for the China server in 轻伴's test builds
+                if (CloudCfg.ready) _row(pal, 'feedback', feedbackD, 'grey', l('Send feedback', '意见反馈'), onTap: () => feedbackSheet(context, s)),
                 _row(pal, 'privacy', MeIcon.lock, 'grey', l('Privacy Policy', '隐私政策'), onTap: () => openPage('privacy', zh)),
                 _row(pal, 'terms', MeIcon.doc, 'grey', l('Terms of Use', '使用条款'), onTap: () => openPage('terms', zh)),
               ]),

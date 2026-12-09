@@ -34,6 +34,8 @@ class MainActivity : FlutterFragmentActivity() {
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "app.fasting/device").setMethodCallHandler { call, result ->
             when (call.method) {
                 "zone" -> result.success(TimeZone.getDefault().id)
+                // the maker and model ("Google Pixel 9") and the system, for a feedback message (lib/native/device.dart)
+                "model" -> result.success("${Build.MANUFACTURER.replaceFirstChar { it.uppercase() }} ${Build.MODEL} · Android ${Build.VERSION.RELEASE}")
                 else -> result.notImplemented()
             }
         }
