@@ -9,7 +9,8 @@
 #    everything else works signed out.
 # Uploads run for the native app's own branch (like the global app), and for a pull request with the label
 # "china-testflight", so a China change can be tried on a phone before it merges. The Apple secrets are the same
-# four as the global app's (.github/workflows/ios.yml). Only the internal testers of 轻伴 get these builds.
+# four as the global app's (.github/workflows/ios.yml). Builds of the native app's own branch also go to 轻伴's external
+# testers (job "external", Tengbo 2026-12-09); pull request builds stay with the internal testers.
 name: iPhone app (China edition)
 on:
   pull_request:
@@ -35,6 +36,9 @@ jobs:
   testflight:
     runs-on: macos-latest
     timeout-minutes: 60
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      marketing: ${{ steps.v.outputs.marketing }}
     # the same signing queue as the global app: each run removes the API-made development certificates (ios.yml)
     concurrency:
       group: ios-signing
@@ -72,12 +76,19 @@ jobs:
           flutter-version: 3.47.9
           channel: stable
           cache: true
-      # the app's own version (js/version.js) is the TestFlight version too: 轻伴 has no external testers yet, so it
-      # needs no single-version train like the global app (mobile/ios_testflight_version is the global app's only)
+      # "marketing" is the version TestFlight shows. 轻伴 has external testers since 2026-12-09, and Apple fully reviews the
+      # first build of each version for them (hours), so like the global app every upload shares one version (a
+      # TestFlight "train"): the one in mobile/ios_cn_testflight_version; only the build number goes up. Change that file
+      # only when Tengbo asks for a new TestFlight version; empty or gone = the app's own version each build.
+      # The app itself (我) and What to Test still show the real version from js/version.js.
       - name: Version
         if: steps.ok.outputs.go == 'true'
         id: v
-        run: echo "version=$(sed -E "s/.*'([0-9.]+)'.*/\1/" ../js/version.js)" >> "$GITHUB_OUTPUT"
+        run: |
+          v="$(sed -E "s/.*'([0-9.]+)'.*/\1/" ../js/version.js)"
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          train="$(tr -d '[:space:]' < ios_cn_testflight_version 2>/dev/null || true)"
+          echo "marketing=${train:-$v}" >> "$GITHUB_OUTPUT"
       - name: Make it the China edition (on this runner only)
         if: steps.ok.outputs.go == 'true'
         run: |
@@ -106,7 +117,7 @@ jobs:
           CN_ONETAP_IOS_KEY: ${{ vars.CN_ONETAP_IOS_KEY }}
         run: |
           [ -n "$CN_CLOUD_URL" ] || echo "::notice::No China server yet (repository variables CN_CLOUD_URL, CN_CLOUD_KEY): this build has no sign-in."
-          flutter build ios --release --no-codesign --build-name "${{ steps.v.outputs.version }}" --build-number "${{ github.run_number }}" \
+          flutter build ios --release --no-codesign --build-name "${{ steps.v.outputs.marketing }}" --build-number "${{ github.run_number }}" \
             --dart-define=EDITION=cn --dart-define=CN_CLOUD_URL="$CN_CLOUD_URL" --dart-define=CN_CLOUD_KEY="$CN_CLOUD_KEY" \
             --dart-define=CN_ONETAP_IOS_KEY="$CN_ONETAP_IOS_KEY" --dart-define=CN_ONETAP_DIAG=true
       # automatic signing also registers the Live Activity extension's id (app.bluemoon.fasting.cn.LightlyLive) the
@@ -140,7 +151,7 @@ jobs:
             -allowProvisioningUpdates \
             -authenticationKeyPath "$RUNNER_TEMP/asc/AuthKey_$ASC_KEY_ID.p8" \
             -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID"
-          echo "::notice::Uploaded 轻伴 ${{ steps.v.outputs.version }} (${{ github.run_number }}) to TestFlight. Apple takes 5 to 30 minutes to process it."
+          echo "::notice::Uploaded 轻伴 ${{ steps.v.outputs.version }} as ${{ steps.v.outputs.marketing }} (${{ github.run_number }}) to TestFlight. Apple takes 5 to 30 minutes to process it."
       # APP备案 (China's app filing) asks for the iPhone app's Bundle ID and its signing certificate's public key and
       # fingerprints. The build is signed by Apple's cloud-managed distribution certificate, which no one holds as a
       # file, so export the same archive once more as an .ipa and read them off the signed app. Never fails the upload.
@@ -162,6 +173,44 @@ jobs:
       - name: Remove the key
         if: always()
         working-directory: .
+        run: rm -rf "$RUNNER_TEMP/asc"
+
+  # Sends the build to 轻伴's external testers once Apple has processed it, as the global app does (ios.yml, job
+  # "external"; mobile/tool/testflight_external.mjs with EDITION=cn): What to Test in 中文 from CHANGELOG.md (轻伴's own
+  # lines and the shared ones, never what only Bluemoon has), added to the external group, submitted for TestFlight
+  # review, older builds still waiting for review expired. Only builds of the native app's own branch go out, so internal
+  # and external testers get the same build. Repository variable CN_TESTFLIGHT_GROUP names the group, needed only if
+  # 轻伴 has several external groups. Never fails the upload.
+  external:
+    needs: testflight
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    if: >-
+      needs.testflight.outputs.marketing != '' &&
+      github.event_name != 'workflow_dispatch' &&
+      (github.head_ref || github.ref_name) == (vars.TESTFLIGHT_EXTERNAL_BRANCH || 'claude/project-thread-k4bkq4')
+    env:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+      TESTFLIGHT_GROUP: ${{ vars.CN_TESTFLIGHT_GROUP }}
+      EXPIRE_SUPERSEDED: ${{ vars.TESTFLIGHT_EXPIRE_SUPERSEDED }}
+      EDITION: cn
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Send to 轻伴's external testers
+        run: |
+          mkdir -p "$RUNNER_TEMP/asc"
+          printf '%s' "$ASC_PRIVATE_KEY" > "$RUNNER_TEMP/asc/AuthKey_$ASC_KEY_ID.p8"
+          chmod 600 "$RUNNER_TEMP/asc/AuthKey_$ASC_KEY_ID.p8"
+          bundle="$(jq -r .editions.cn.appId mobile/design/brand.json)"
+          node mobile/tool/testflight_external.mjs "$RUNNER_TEMP/asc/AuthKey_$ASC_KEY_ID.p8" "$bundle" \
+            "${{ needs.testflight.outputs.marketing }}" "${{ github.run_number }}" "${{ needs.testflight.outputs.version }}"
+      - name: Remove the key
+        if: always()
         run: rm -rf "$RUNNER_TEMP/asc"
 
   # Pictures of 轻伴's one-tap sheet as Alibaba's SDK really draws it, without a phone in China: the app's preview start

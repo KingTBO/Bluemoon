@@ -63,9 +63,19 @@ on 6 Dec 2026, same individual developer account). It runs:
 - for every merge into the native app's branch, like the global app;
 - for a pull request with the label `china-testflight`, so a China change can be tried before it merges.
 
-Its TestFlight version is the app's own version (`js/version.js`); `mobile/ios_testflight_version` is the global app's
-only. The build number counts this workflow's runs, so it starts at 1. 轻伴 has internal testers only for now, so the
-TestFlight gate (global external review) does not apply to it.
+Builds of the native app's branch also go to 轻伴's **external testers** by themselves (Tengbo made the external group on
+9 Dec 2026: "以后你也请帮忙把同步的test"): job `external` runs `mobile/tool/testflight_external.mjs` with `EDITION=cn`,
+which waits for Apple to process the build, writes What to Test in 中文 (轻伴's own CHANGELOG lines and the shared ones,
+never what only Bluemoon has, such as Ramadan, Android, Google or WhatsApp), adds the build to the external group,
+submits it for TestFlight review and expires older builds still waiting for review. Pull request builds
+(`china-testflight`) stay internal. If 轻伴 ever has more than one external group, set the repository variable
+`CN_TESTFLIGHT_GROUP` to its name.
+
+Its TestFlight version is pinned in `mobile/ios_cn_testflight_version` (0.184.0 from v0.184.1), like the global app's
+`mobile/ios_testflight_version`: Apple fully reviews the first build of each version for external testers (hours), later
+builds of an approved version usually in minutes. Change the file only when Tengbo asks for a new TestFlight version.
+The app's own version (我, What to Test) still comes from `js/version.js`. The build number counts this workflow's runs.
+The TestFlight gate on pull requests watches only the global app's review.
 
 Owner steps:
 
