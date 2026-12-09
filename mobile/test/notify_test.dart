@@ -123,8 +123,18 @@ void main() {
     final f = await store(extra: {'prefs': {'usualStart': '20:00'}, ...fast(at(0, 19), 16)});
     final starts = Notify.want(f, Notify.i, at(0, 19, 30), false).where((x) => x.id >= Notify.idStart).map((x) => x.at);
     expect(starts.first, at(1, 20), reason: 'the fast (with its check-in) runs until 15:00 tomorrow, so tonight is skipped');
-    final r = await store(extra: {'prefs': {'usualStart': '20:00'}, 'planId': 'ramadan'});
+    // Ramadan mode (0.186.0): chosen, and in season (here the test page's preview: 5 December is day 11)
+    final r = await store(extra: {'prefs': {'usualStart': '20:00'}, 'ramOn': true}, more: {'bluemoon:ramPreview': '2026-11-25'});
     expect(Notify.want(r, Notify.i, at(0, 9), false), isEmpty, reason: 'Ramadan mode has its own times');
+  });
+
+  test('a Ramadan day: its note is iftar, it rings at any hour, and there is no check-in', () async {
+    final s = await store(extra: {'ramOn': true, 'cur': {'start': at(0, 6), 'goalH': 9.5, 'planId': 'ramadan'}}, more: {'bluemoon:ramPreview': '2026-11-25'});
+    final w = Notify.want(s, Notify.i, at(0, 9), false);
+    expect(w.map((x) => x.id), [Notify.idGoal]);
+    expect(w.single.title, 'Iftar time');
+    expect(w.single.quiet, isFalse);
+    expect(Notify.want(s, Notify.i, at(0, 9), true).single.title, '开斋时间到了');
   });
 
   test("Tengbo's words from the table win; an empty title falls back to the built-in words", () async {

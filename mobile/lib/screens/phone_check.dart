@@ -1,7 +1,10 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 
+import '../core/core.dart';
+import '../core/edition.dart';
 import '../native/haptics.dart';
+import '../state/ram.dart';
 import '../state/store.dart';
 import '../ui/l10n.dart';
 import '../ui/theme.dart';
@@ -106,11 +109,44 @@ class PhoneCheck extends StatelessWidget {
                     ),
                   ],
                 ),
+                // Ramadan 1448 begins about 8 February 2027: until then testers pretend today is a day of Ramadan
+                if (!isChina) _ramPreview(context, p),
               ],
             ),
           ),
         ),
       ),
+    );
+  }
+
+  Widget _ramPreview(BuildContext context, Palette p) {
+    final now = DateTime.now().millisecondsSinceEpoch, on = store.ramPreview != null;
+    final n = on ? store.ramSeasonOf(dayKey(now))?.n : null;
+    return CupertinoListSection.insetGrouped(
+      header: Text(L(context, 'RAMADAN PREVIEW', '斋月预览')),
+      footer: Text(
+        L(
+          context,
+          'Ramadan begins about 8 February. This pretends today is a day of Ramadan, so you can see Today in Ramadan mode now. Only on this phone; turning it off takes the pretend days away.',
+          '斋月大约 2 月 8 日开始。这里假装今天是斋月里的一天，现在就能看到斋月模式下的“今天”。只在这台手机上；关掉后，假装的日子会被清除。',
+        ),
+      ),
+      children: [
+        CupertinoListTile(
+          key: const ValueKey('ramPreview'),
+          title: Text(L(context, 'Preview Ramadan mode', '预览斋月模式')),
+          trailing: CupertinoSwitch(value: on, activeTrackColor: p.tint, onChanged: (v) => store.setRamPreview(v ? 13 : null, now)),
+        ),
+        if (on)
+          CupertinoListTile(
+            key: const ValueKey('ramPreviewDay'),
+            title: Text(L(context, 'Today is', '今天是')),
+            additionalInfo: Text(L(context, 'Day ${n ?? '-'}', '第 ${n ?? '-'} 天')),
+            trailing: const CupertinoListTileChevron(),
+            // day 1, a day in the middle, and day 29 (the Eid question)
+            onTap: () => store.setRamPreview(n == 1 ? 13 : (n == 13 ? 29 : 1), now),
+          ),
+      ],
     );
   }
 

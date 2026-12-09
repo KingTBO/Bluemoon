@@ -78,6 +78,9 @@ class Orb extends StatefulWidget {
   final double size;
   final String label;
   final bool direct; // the caller animates p itself (setup's moon), so it is drawn as given
+  /// A Ramadan night (0.186.0, design B): the moon is tonight's real moon. [p] is then the lit share of the disc and
+  /// [wane] lights it from the left (after full moon); the light is a real phase, as in the close-up, not a wedge.
+  final bool real;
   /// What the close-up shows beside the moon or the sun. Null, or holding null: a tap opens nothing (no fast).
   final ValueListenable<MoonInfo?>? closeUp;
   /// Me, 3D moon and sun off: the flat disc everywhere.
@@ -93,6 +96,7 @@ class Orb extends StatefulWidget {
     required this.label,
     this.size = 236,
     this.direct = false,
+    this.real = false,
     this.closeUp,
   });
   @override
@@ -233,6 +237,7 @@ class OrbState extends State<Orb> with SingleTickerProviderStateMixin {
     final k = [
       shownP.toStringAsFixed(4),
       widget.wane,
+      widget.real,
       widget.moon.toStringAsFixed(3),
       tiltX.toStringAsFixed(3),
       tiltY.toStringAsFixed(3),
@@ -342,6 +347,7 @@ class _OrbPainter extends CustomPainter {
       lx: s.lx,
       ly: s.ly,
       t: s.lx == 0 && s.ly == 0 ? 0 : s.t,
+      k: w.real ? 1 : 0,
       sun: a.sun,
       sk: 1,
     );
@@ -374,6 +380,13 @@ class _FlatPainter extends CustomPainter {
     final path = Path();
     if (p >= .999) {
       path.addOval(rect);
+    } else if (w.real) {
+      // tonight's moon: the lit limb on one side, the terminator an ellipse (bulging out for a crescent, in for gibbous)
+      final side = w.wane ? -1.0 : 1.0, tx = r * (1 - 2 * p) * side;
+      path.moveTo(ctr.dx, ctr.dy - r);
+      path.arcToPoint(Offset(ctr.dx, ctr.dy + r), radius: Radius.circular(r), clockwise: side > 0);
+      path.arcToPoint(Offset(ctr.dx, ctr.dy - r), radius: Radius.elliptical(tx.abs().clamp(.01, r), r), clockwise: (tx > 0) != (side > 0) ? side > 0 : side < 0);
+      path.close();
     } else {
       final a0 = w.wane ? (1 - p) * 2 * math.pi : 0.0, a1 = w.wane ? 2 * math.pi : p * 2 * math.pi;
       // angles count counter-clockwise from 12 o'clock

@@ -6,8 +6,10 @@ import 'package:flutter/foundation.dart' show mapEquals;
 import 'package:flutter/services.dart';
 
 import '../core/core.dart';
+import '../core/ramadan.dart';
 import '../native/haptics.dart';
 import '../native/sounds.dart';
+import '../state/ram.dart';
 import '../state/store.dart';
 import '../ui/body_signs.dart';
 import '../ui/first_hints.dart';
@@ -44,6 +46,8 @@ class SkyNow {
 class TodayScreen extends StatefulWidget {
   /// where Today's moon or sun sits, so setup's sun can fly into it on Open Bluemoon
   static final orbSpot = GlobalKey(debugLabel: 'orbSpot');
+  /// Today's clock; tests set it to a moment of their own (a Ramadan evening, say).
+  static int Function() clock = () => DateTime.now().millisecondsSinceEpoch;
   final Store store;
   const TodayScreen({super.key, required this.store});
   @override
@@ -92,7 +96,7 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
   Map<String, Rect> _rects = const {};
 
   Store get s => widget.store;
-  int get now => DateTime.now().millisecondsSinceEpoch;
+  int get now => TodayScreen.clock();
 
   @override
   void initState() {
@@ -287,7 +291,7 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
       if (_vDy > 0) {
         final orb = _orb;
         _vMode = orb == null || !orb.opens ? -1 : (reduce ? 3 : (orb.pullOpen() ? 1 : -1));
-      } else if (s.cur == null ? lastSheetFast(s) == null : s.care) {
+      } else if (s.cur == null ? lastSheetFast(s) == null : (s.care || s.cur!.planId == 'ramadan')) {
         // during a fast "Your body now"; once it is over, "Your last fast" (Tengbo, 2026-12-03)
         _vMode = -1;
       } else if (reduce) {
@@ -321,11 +325,33 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
   Widget build(BuildContext context) {
     final c = SkyScope.of(context), zh = _zh, t = now;
     s.flexTick(t);
+    // Ramadan mode (0.186.0): dawn starts the day's fast, sunset keeps it, closed days mark themselves kept (state/ram.dart)
+    if (s.ramTick(t)) WidgetsBinding.instance.addPostFrameCallback((_) => s.save());
+    if (s.ramChime) {
+      // sunset kept today's fast while Today was open: one chime, the moon glows
+      s.ramChime = false;
+      Haptics.play('success');
+      Sounds.play('goal');
+      _boost++;
+    }
     final sk = SkyNow.of(s, t), sun = sk.sun, hp = sk.hp;
     final cur = s.cur, le = s.lastFast, p = s.plan;
     var mode = cur != null ? 'fast' : (le != null && le.ended && t - le.end! < Store.eatH(le) * H ? 'eat' : 'idle');
     final offA = s.offNow(t), brk = offA != null && cur == null, chd = s.cheatToday(t) && cur == null; // a running fast shows as a fast
     if (brk || chd) mode = 'idle';
+    // Ramadan by the hour (design B): [rp] the phase with the night's or day's two ends; [rw] the calendar's day 1 when
+    // the person begins a day later; [rn] the evening and the night (iftar, then when suhoor ends); [ramF] today's fast
+    final rmd = s.ramMode(t), rp = rmd ? s.ramPhaseAt(t) : null, ramF = cur?.planId == 'ramadan';
+    final rw = rmd && cur == null && s.ramWait(t) && t < rp!.d.iftar;
+    final rn = rp != null && cur == null && rp.ph.k != 'day' && !rw && !brk && !chd;
+    final rs = rn && t >= rp.d.iftar ? s.ramSeasonOf(dayKey(t)) : null;
+    final eidAsk = rs != null && rs.n == 29 && !s.ramAdj.eid.containsKey(rs.cal);
+    final bf = rn && t >= rp.d.iftar && t - rp.d.iftar < 2 * H ? s.ramKeptFast(dayKey(t)) : null;
+    final breakAsk = !eidAsk && bf != null && bf.more?['broke'] == null;
+    final ramOff = rmd && cur == null && !rw && !rn && !brk && !chd && s.ramOffToday(t);
+    if (rmd && cur == null) mode = 'idle';
+    // tonight's real moon on a Ramadan night: its lit share and whether it is waning
+    final mph = rn ? moonPhase(t) : 0.0;
     final goal = cur != null ? cur.goalH : (mode == 'eat' ? le!.goalH : p.fast.toDouble());
     final eatLen = le != null ? Store.eatH(le) : 0.0, eatEl = mode == 'eat' ? (t - le!.end!) / H : 0.0;
     final el = cur != null ? (t - cur.start) / H : 0.0;
@@ -335,7 +361,7 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
     // With no fast and no eating window (never fasted yet, the window over, a break or a cheat day) the moon and the sun
     // show as they are, whole and lit, as in Bluemoon's setup that hands its full moon to this disc (Tengbo, 2026-12-06:
     // "太阳和月亮该是什么样 就是什么样"). A new fast takes the light back to 12 o'clock and fills it again.
-    double tgtP = mode == 'fast' ? discFill(el, goal) : (mode == 'eat' ? discFill(hours(le!), le.goalH) : 1.0);
+    double tgtP = rn ? (1 - math.cos(mph)) / 2 : (mode == 'fast' ? discFill(el, goal) : (mode == 'eat' ? discFill(hours(le!), le.goalH) : 1.0));
     final eh = _endHold;
     if (eh != null) {
       if (t < eh.until) {
@@ -346,11 +372,12 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
     }
     final moonNow = sk.moon >= .5;
     final skyName = zh ? sk.sky.zh : sk.sky.en;
-    final turnAt = moonNow ? sun.rise : sun.set, countDown = mode == 'fast' || mode == 'eat';
+    // in Ramadan the pill names the sky's next turn as a clock time: the countdown on Today is iftar's
+    final turnAt = moonNow ? sun.rise : sun.set, countDown = (mode == 'fast' || mode == 'eat') && !rmd && !ramF;
     final left = math.max(1, ((((turnAt - hp) % 24 + 24) % 24) * 60).round());
     final evEn = moonNow ? 'Sunrise' : 'Sunset', evZh = moonNow ? '日出' : '日落';
     final skyTxt = countDown ? (zh ? '${hmTxt(left, zh)}后$evZh' : '$evEn in ${hmTxt(left, zh)}') : (zh ? '$evZh ' : '$evEn ') + clockH(turnAt);
-    final chip = '${cur != null ? planById(cur.planId, cur.goalH).fast : p.fast}${_l('h', '小时')}';
+    final chip = rmd || ramF ? _ramChip(t, rp) : '${cur != null ? planById(cur.planId, cur.goalH).fast : p.fast}${_l('h', '小时')}';
 
     // the readout
     String k = '', alt = '';
@@ -382,6 +409,45 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
       bigText = _l('Day off', '休息');
       greet = true;
       tip = _tip(_l('Your streak holds today.', '今天连续记录保持。'), always: true);
+    } else if (ramOff) {
+      // "I'm not fasting today": the day shows when iftar is, and the way back
+      k = _l('Iftar at', '开斋时间');
+      clock = clockMs(rp!.d.iftar);
+      alt = _prayLine(t);
+      tip = _tip(_l('Not fasting today. It joins your days to make up.', '今天不斋戒，已记入待补天数。'), always: true);
+      act = _l('I’m fasting after all', '其实我在斋戒');
+    } else if (rw) {
+      k = _l('Ramadan begins', '斋月开始');
+      bigText = _l('Tomorrow', '明天');
+      final dn = clockMs(s.ramTimesAt(t + D).dawn);
+      tip = _tip(_l('Your first day is tomorrow, as you chose. Suhoor ends at $dn.', '按你的选择，第一天是明天。封斋结束于 $dn。'), always: true);
+    } else if (rn) {
+      final kept = s.ramKept(dayKey(t));
+      if (rp.ph.k == 'iftar') {
+        k = _l('It’s time', '时间到了');
+        bigText = _l('Iftar', '开斋');
+        alt = _prayLine(t);
+        tip = _tip(
+          kept ? (bf != null && bf.more?['broke'] != null ? _l('Enjoy your iftar.', '开斋愉快。') : _l('Today’s fast is kept.', '今天的斋戒已完成。')) : _l('Time to break the fast.', '可以开斋了。'),
+          always: true,
+        );
+      } else if (rp.ph.count) {
+        // the last two hours of the night count down to dawn
+        k = _l('Fast begins in', '离开始斋戒还有');
+        bigSec = math.max(0, (rp.ph.toDawn * 3600).ceil());
+        alt = _l('Fajr ', '晨礼 ') + clockMs(rp.a1);
+      } else {
+        k = _l('Suhoor ends at', '封斋结束于');
+        clock = clockMs(rp.a1);
+        alt = _prayLine(t);
+        tip = _tip(kept && t >= rp.d.iftar ? _l('Today’s fast is kept.', '今天的斋戒已完成。') : '', always: true);
+      }
+      if (eidAsk) act = _l('Is Eid tomorrow?', '明天是开斋节吗？');
+      if (breakAsk) act = _l('Break the fast', '开斋');
+    } else if (mode == 'idle' && rmd) {
+      k = _l('Dawn to sunset', '黎明到日落');
+      bigText = _l('Ready', '准备好了');
+      tip = _tip(_l('The fast ends at sunset, ${clockMs(rp!.d.iftar)}.', '斋戒在日落时结束，${clockMs(rp.d.iftar)}。'), always: true);
     } else if (mode == 'idle') {
       k = s.fasts.isNotEmpty ? _l('Ready', '准备好了') : _l('First fast', '首次断食');
       bigSec = p.fast * 3600;
@@ -406,11 +472,14 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
     } else if (mode == 'fast') {
       if (el < goal) {
         final elS = (el * 3600).floor(), leftS = math.max(0, ((goal - el) * 3600).ceil());
-        k = s.showElapsed ? _l('Elapsed', '已断食') : _l('Time left', '剩余时间');
+        k = s.showElapsed ? _l('Elapsed', '已断食') : (ramF ? _l('Iftar in', '离开斋还有') : _l('Time left', '剩余时间'));
         bigSec = s.showElapsed ? elS : leftS;
-        alt = s.showElapsed ? _l('Left ', '剩余 ') + hms(leftS) : _l('Elapsed ', '已断食 ') + hms(elS);
+        final pln = ramF ? _prayLine(t) : '';
+        alt = s.showElapsed ? _l('Left ', '剩余 ') + hms(leftS) : (pln.isNotEmpty ? pln : _l('Elapsed ', '已断食 ') + hms(elS));
         final pl = planById(cur!.planId, cur.goalH);
-        tip = _tip(pl.long ? _l('A long fast: sip water, add a pinch of salt if you feel faint, and stop if you feel unwell.', '长时间断食：多喝水，头晕时可加一点点盐，不舒服就停下。') : '', hr: pl.long ? el.floor() : null);
+        tip = ramF
+            ? _tip(_l('A quiet day. Nothing to count, nothing to prove.', '平静的一天。无需计算，也无需证明什么。'))
+            : _tip(pl.long ? _l('A long fast: sip water, add a pinch of salt if you feel faint, and stop if you feel unwell.', '长时间断食：多喝水，头晕时可加一点点盐，不舒服就停下。') : '', hr: pl.long ? el.floor() : null);
       } else {
         final over = el - goal;
         k = over < 1 / 60 ? _l('Goal reached', '目标达成') : overTxt(over, zh);
@@ -425,8 +494,9 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
           });
         }
       }
-      act = _holding ? _l('Keep holding…', '继续按住…') : _l('Hold to end fast', '按住结束断食');
-      showNow = !s.care && cur!.planId != 'ramadan';
+      // a Ramadan fast is not ended by hand: sunset ends it
+      act = ramF ? _l('I’m not fasting today', '今天不斋戒') : (_holding ? _l('Keep holding…', '继续按住…') : _l('Hold to end fast', '按住结束断食'));
+      showNow = !s.care && !ramF;
     } else {
       // The eating window has no countdown (Tengbo, 2026-12-03: "a clock countdown during the eating window feels quite
       // pressure"; picked "B · Clock time, moon rests"). The large number is when the next fast starts, a clock time
@@ -439,26 +509,52 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
       if (lastSheetFast(s) != null) lastLine = durTxt(hours(le), zh);
       tip = bday ? bdayTip() : _tip(_l('Your next fast can start whenever you’re ready.', '下一次断食可以在你准备好时开始。'));
     }
-    final ending = mode == 'fast' && !brk && !chd;
+    final ending = mode == 'fast' && !brk && !chd && !ramF;
+    // Ramadan's button: a plain tap, never a hold. Quiet glass, but yellow for "Break the fast"; hidden at night and
+    // before a moved first day (nothing to start: the next fast begins at dawn)
+    final VoidCallback? ramTap = ramF
+        ? _ramOffSheet
+        : ramOff
+        ? () {
+            Haptics.play('medium');
+            s.ramBack(now);
+          }
+        : eidAsk
+        ? () => _eidSheet(rs.cal)
+        : breakAsk
+        ? () {
+            s.ramBreak(now);
+            Haptics.play('success');
+            Sounds.play('goal');
+            setState(() => _boost++);
+          }
+        : null;
+    final actHidden = rmd && cur == null && ramTap == null && !brk && !chd;
 
     // the timeline
-    final a0 = mode == 'eat' ? le!.end! : (mode == 'fast' ? cur!.start : t);
-    final a1 = mode == 'eat' ? le!.end! + (eatLen * H).round() : (mode == 'fast' ? cur!.start + (goal * H).round() : t + (p.fast * H).round());
-    final n = math.min((mode == 'eat' ? eatLen : goal).round(), 36).clamp(1, 36);
-    final tt = mode == 'fast' ? math.min(el / goal, 1.0) : (mode == 'eat' ? math.min(eatEl / eatLen, 1.0) : 0.0);
-    final edA = mode == 'fast' || mode == 'eat';
-    final lineOn = mode != 'idle';
+    // a Ramadan day runs from Fajr to iftar, its night from sunset to Fajr; neither end is edited by hand
+    final rday = (rmd || ramF) && !rn;
+    final a0 = rn ? rp.a0 : (ramF ? cur!.start : (rday && rp != null ? rp.d.dawn : (mode == 'eat' ? le!.end! : (mode == 'fast' ? cur!.start : t))));
+    final a1 = rn
+        ? rp.a1
+        : (ramF ? cur!.start + (goal * H).round() : (rday && rp != null ? rp.d.iftar : (mode == 'eat' ? le!.end! + (eatLen * H).round() : (mode == 'fast' ? cur!.start + (goal * H).round() : t + (p.fast * H).round()))));
+    final n = math.min((rn || rday ? (a1 - a0) / H : (mode == 'eat' ? eatLen : goal)).round(), 36).clamp(1, 36);
+    final tt = rn ? ((t - a0) / (a1 - a0)).clamp(0.0, 1.0) : (mode == 'fast' ? math.min(el / goal, 1.0) : (mode == 'eat' ? math.min(eatEl / eatLen, 1.0) : 0.0));
+    final edA = (mode == 'fast' || mode == 'eat') && !rday;
+    final lineOn = mode != 'idle' || rn;
     final wl = mode == 'eat' ? eatLen : goal;
     final tn = nextTurn(placeHour(sk.pi, a0), sun);
-    final evtOn = tn.inH < wl;
-    final capA = mode == 'eat' ? _l('Ended', '结束于') : _l('Start', '开始'), capB = mode == 'eat' ? _l('Next fast', '下次断食') : _l('Finish', '完成');
+    final evtOn = tn.inH < wl && !rn && !rday;
+    final capA = rn ? _l('Sunset', '日落') : (rday ? _l('Fajr', '晨礼') : (mode == 'eat' ? _l('Ended', '结束于') : _l('Start', '开始')));
+    final capB = rn ? _l('Fajr', '晨礼') : (rday ? _l('Iftar', '开斋') : (mode == 'eat' ? _l('Next fast', '下次断食') : _l('Finish', '完成')));
     final gA = moonAmt(placeHour(sk.pi, a0), sun) >= .5, gB = moonAmt(placeHour(sk.pi, a1), sun) >= .5;
 
     // streak
     final sf = s.streakFasts, st = s.curStreak(t), cm = s.care;
     // the streak card (and the cheat days it opens) is there from day one, also before a first fast; in Care mode, where it
     // only counts the week and opens nothing, it waits for a first fast
-    final streakOn = sf.isNotEmpty || !cm;
+    // no streak card in Ramadan mode: Ramadan days hold the streak, they don't count toward it
+    final streakOn = (sf.isNotEmpty || !cm) && !rmd && !ramF;
     // it opens Your streak and says so: a second line with the cheat days left and a chevron (Tengbo picked 2026-12-01);
     // in Care mode and during time off it only shows the week
     final streakOpen = streakOn && !cm && offA == null;
@@ -506,7 +602,9 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
     final night = sk.sky.id == 'night' || sk.sky.id == 'first' || sk.sky.id == 'evening';
     final w = mq.size.width;
     final bigSize = math.min(80.0, w * .165) * (mq.size.height <= 700 ? 64 / 80 : 1);
-    final orbLabel = mode == 'idle'
+    final orbLabel = rn
+        ? _l('Tonight’s moon', '今晚的月亮')
+        : mode == 'idle'
         ? (sk.moon >= .5 ? _l('The moon', '月亮') : _l('The sun', '太阳'))
         : '${mode == 'eat' ? _l('Last fast: ', '上次断食：') : _l('Fast progress: ', '断食进度：')}${(tgtP * 100).round()}%';
     // the close-up of the moon or the sun keeps the time in view: the stage of the sky, how far in, and Today's own count
@@ -523,7 +621,7 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
         spoken: clock ?? _spoken(bigSec),
       );
     } else {
-      mi = MoonInfo(pill: skyName, cap: bigText != null || alt.isEmpty ? k : '$k · $alt', time: bigText ?? hms(bigSec), spoken: bigText ?? _spoken(bigSec));
+      mi = MoonInfo(pill: skyName, cap: bigText != null || alt.isEmpty ? k : '$k · $alt', time: clock ?? bigText ?? hms(bigSec), spoken: clock ?? bigText ?? _spoken(bigSec));
     }
     if (_moonInfo.value != mi) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -533,7 +631,7 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
     final offBar = offA != null || chd;
 
     // first-time hints: one at a time, each until it is done, the next on the next visit (Tengbo picked A, 2026-12-04)
-    final hint = _hintNow(mode, brk || chd || offBar, showNow);
+    final hint = _hintNow(mode, brk || chd || offBar || rmd || ramF, showNow);
     final reduceM = mq.disableAnimations, calmGlow = s.care || reduceM;
     final upShow = !_upWait; // step 2 waits for "Fast started" at the top to go
     final glowOn = hint == 'start' && !s.glowSeen;
@@ -601,7 +699,7 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
                   padding: EdgeInsets.only(top: top, bottom: bottom),
                   child: Column(
                     children: [
-                      _nav(c, moonNow, skyName, skyTxt, chip, zh),
+                      _nav(c, moonNow, skyName, skyTxt, chip, zh, plan: !rmd && !ramF),
                       if (offBar) _offBar(c, offA, chd, t),
                       const Spacer(flex: 4),
                       Padding(
@@ -612,10 +710,11 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
                             key: const ValueKey('orb'),
                             size: discSize,
                             p: tgtP,
-                            // the light lies as the fast left it: nothing wanes on Today
-                            wane: false,
-                            moon: sk.moon,
+                            // the light lies as the fast left it: nothing wanes on Today (a Ramadan night's real moon can)
+                            moon: rn ? 1 : sk.moon,
                             night: night,
+                            real: rn,
+                            wane: rn && mph > math.pi,
                             full: mode == 'fast' && el >= goal,
                             boost: _boost,
                             label: orbLabel,
@@ -636,7 +735,7 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
                         capB,
                         gA,
                         gB,
-                        edA ? clockMs(a0) : _l('Now', '现在'),
+                        edA || rday || rn ? clockMs(a0) : _l('Now', '现在'),
                         clockMs(a1),
                         edA,
                         mode,
@@ -679,7 +778,13 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
                           s.glowSeen = true;
                           s.save(quiet: true);
                         }),
-                        child: _actButton(c, act, ending, brk || chd)),
+                        child: Visibility(
+                          visible: !actHidden,
+                          maintainSize: true,
+                          maintainAnimation: true,
+                          maintainState: true,
+                          child: _actButton(c, act, ending, brk || chd, tap: ramTap, quiet: ramTap != null && !breakAsk),
+                        )),
                     ],
                   ),
                 ),
@@ -803,7 +908,65 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
     if (!mapEquals(m, _rects)) setState(() => _rects = m);
   }
 
-  Widget _nav(SkyTheme c, bool moonNow, String skyName, String skyTxt, String chip, bool zh) {
+  // ---------- Ramadan (0.186.0, design B) ----------
+  /// The chip names the day ("Day 13"), and after sunset the night that has begun ("Night 14"): a Hijri day starts at
+  /// sunset. Never "of 30": the month may have 29 days. Until the person answers on day 29, Eid is only expected.
+  String _ramChip(int t, ({RamPhase ph, int a0, int a1, RamDay d})? rp) {
+    final ss = s.ramSeasonOf(dayKey(t));
+    if (ss == null || rp == null) return _l('Ramadan', '斋月');
+    final n = ss.n;
+    if (t >= rp.d.iftar) {
+      if (n < ss.days) return _l('Night ${n + 1}', '第 ${n + 1} 夜');
+      return n == 29 && !s.ramAdj.eid.containsKey(ss.cal) ? _l('Eid night?', '开斋节之夜？') : _l('Eid night', '开斋节之夜');
+    }
+    return t < rp.d.dawn ? _l('Night $n', '第 $n 夜') : _l('Day $n', '第 $n 天');
+  }
+
+  /// The small line by the countdown: the next prayer, unless the big line already names it (Fajr ends suhoor, Maghrib
+  /// is iftar).
+  String _prayLine(int t) {
+    final n = s.prayNext(t);
+    if (n.k == 'fajr' || n.k == 'maghrib') return '';
+    final nm = prayNames[n.k]!;
+    return _l('Next: ${nm.$1} ', '下一次：${nm.$2} ') + clockMs(n.at);
+  }
+
+  /// "I'm not fasting today": no reason asked, only the date is kept, and only the person sees it.
+  void _ramOffSheet() {
+    Haptics.play('light');
+    showSheet(context, (c) {
+      String l(String en, String z) => Lang.of(c) ? z : en;
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        SheetHead(l('Not fasting today?', '今天不斋戒？'), lede: l('No reason needed. The day joins your days to make up, and only you see it.', '不需要理由。这一天会记入待补天数，只有你能看到。')),
+        Btn(l('Not fasting today', '今天不斋戒'), key: const ValueKey('ramOffGo'), onTap: () {
+          Navigator.of(c).pop();
+          s.ramOffGo(now);
+          Haptics.play('medium');
+        }),
+        Btn(l('Keep fasting', '继续斋戒'), sec: true, onTap: () => Navigator.of(c).pop()),
+      ]);
+    });
+  }
+
+  /// The evening of day 29: has Eid been announced where the person lives?
+  void _eidSheet(String cal) {
+    Haptics.play('light');
+    showSheet(context, (c) {
+      String l(String en, String z) => Lang.of(c) ? z : en;
+      void pick(bool eid) {
+        Navigator.of(c).pop();
+        s.ramEid(cal, eid);
+        Haptics.play('select');
+      }
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        SheetHead(l('Is Eid tomorrow?', '明天是开斋节吗？'), lede: l('Go by the announcement where you live. If the new moon was not seen, Ramadan has a 30th day.', '以你所在地的宣布为准。如果没有看到新月，斋月还有第 30 天。')),
+        Btn(l('Yes, Eid tomorrow', '是的，明天是开斋节'), key: const ValueKey('eidYes'), onTap: () => pick(true)),
+        Btn(l('Not yet, one more day', '还没有，再斋戒一天'), key: const ValueKey('eidNo'), sec: true, onTap: () => pick(false)),
+      ]);
+    });
+  }
+
+  Widget _nav(SkyTheme c, bool moonNow, String skyName, String skyTxt, String chip, bool zh, {bool plan = true}) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
       child: Row(
@@ -867,14 +1030,17 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
           ),
           const SizedBox(width: 12),
           Semantics(
-            button: true,
-            label: _l('Plan $chip', '计划 $chip'),
+            button: plan,
+            label: plan ? _l('Plan $chip', '计划 $chip') : chip,
             excludeSemantics: true,
             child: GestureDetector(
-              onTap: () {
-                Haptics.play('light');
-                planSheet(context, s, this);
-              },
+              // in Ramadan the chip names the day; there is no plan to change
+              onTap: plan
+                  ? () {
+                      Haptics.play('light');
+                      planSheet(context, s, this);
+                    }
+                  : null,
               child: KeyedSubtree(
                 key: _planKey,
                 child: Glass(
@@ -891,8 +1057,10 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
                         chip,
                         style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: c.ink),
                       ),
-                      const SizedBox(width: 4),
-                      LineIcon(LineIcon.chevDown, size: 10, box: 12, stroke: 2.4, color: c.ink),
+                      if (plan) ...[
+                        const SizedBox(width: 4),
+                        LineIcon(LineIcon.chevDown, size: 10, box: 12, stroke: 2.4, color: c.ink),
+                      ],
                     ],
                   ),
                 ),
@@ -1284,9 +1452,11 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
     );
   }
 
-  Widget _actButton(SkyTheme c, String label, bool ending, bool rest) {
+  /// [tap] replaces Start and the hold (Ramadan's buttons are plain taps); [quiet] draws it as glass, like End.
+  Widget _actButton(SkyTheme c, String label, bool ending, bool rest, {VoidCallback? tap, bool quiet = false}) {
     final p = Palette.of(context);
-    final bg = ending ? c.glass : p.tint, fg = ending ? c.ink : p.onTint;
+    final glass = ending || quiet;
+    final bg = glass ? c.glass : p.tint, fg = glass ? c.ink : p.onTint;
     final fill = ending ? c.ink.withValues(alpha: .16) : const Color(0x29000000);
     final btn = AnimatedBuilder(
       animation: _hold,
@@ -1297,10 +1467,10 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
         builder: (context, press, _) => Glass(
           key: const ValueKey('act'),
           color: bg,
-          blur: ending ? 24 : 0,
-          saturate: ending ? 1.8 : 1,
+          blur: glass ? 24 : 0,
+          saturate: glass ? 1.8 : 1,
           radius: BorderRadius.circular(999),
-          edge: ending ? c.ink.withValues(alpha: .14) : null,
+          edge: glass ? c.ink.withValues(alpha: .14) : null,
           scale: press,
           child: SizedBox(
             height: 54,
@@ -1336,8 +1506,10 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
         button: true,
         label: label,
         excludeSemantics: true,
-        onTap: ending ? _endAsk : startFlow,
-        child: GestureDetector(
+        onTap: tap ?? (ending ? _endAsk : startFlow),
+        child: tap != null
+            ? GestureDetector(behavior: HitTestBehavior.opaque, onTap: tap, child: btn)
+            : GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTapDown: ending ? (_) => _holdBegin() : null,
           onTapUp: ending ? (_) => _holdEnd() : null,

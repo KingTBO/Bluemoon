@@ -1,0 +1,226 @@
+// Ramadan mode on the phone (0.186.0, step 2 of 7): the web app's ramadanAuto, ramadanKeep, ramadanFill, ramOffGo,
+// ramBack, ramBreak and the Eid answer (js/app.js, design B), on the prayer engine's dawn and iftar.
+//
+// The rules (Tengbo, 2026-11-10 to 2026-11-21): Ramadan is a mode of its own, only in season, never in Care mode or the
+// China edition. There is no Start: dawn starts the day's fast by itself and sunset (iftar) keeps it. A day marked "not
+// fasting" stores only its date, never a reason. Days that pass while the app is closed mark themselves kept. Ramadan
+// days hold the regular streak; they never count toward it. A running everyday fast never carries over.
+import '../core/core.dart';
+import '../core/prayer.dart';
+import '../core/ramadan.dart';
+import 'store.dart';
+
+extension RamStore on Store {
+  /// The prayer method in use: the one picked, or the official one of the person's country.
+  String get prayM => prayPick ?? defaultPrayerMethod(placeCountry(place));
+
+  /// This Ramadan on date [k], or the test page's preview (30 days from its day 1).
+  RamSeason? ramSeasonOf(String k) {
+    final r = ramadanSeason(k, ramAdj);
+    if (r != null) return r;
+    final p = ramPreview;
+    if (p == null || keyLT(k, p)) return null;
+    final n = ((keyToMs(k) - keyToMs(p)) / D).round() + 1;
+    final len = ramAdj.eid[p] == 'eid' ? 29 : 30;
+    return n <= len ? RamSeason(p, len, n, p) : null;
+  }
+
+  /// The calendar's day 1 when the person begins a day later: still Ramadan mode, nothing to fast yet.
+  bool ramWait(int now) {
+    final t = dayKey(now), s = ramSeasonOf(addDays(t, 1));
+    return s != null && s.n == 1 && ramadanCal(t) != null;
+  }
+
+  /// Ramadan mode is on now: chosen, not Care mode, and in season (or the day before a moved first day).
+  bool ramMode(int now) => ramOn && !care && (ramSeasonOf(dayKey(now)) != null || ramWait(now));
+
+  /// Dawn and iftar of the place's day at [at].
+  RamDay ramTimesAt(int at) => ramadanTimes(placeInfo(place, at), prayM, at);
+
+  /// Dawn and iftar of date [k].
+  RamDay ramTimesOf(String k) => ramTimesAt(keyToMs(k) + 12 * H);
+
+  /// Where the day stands now: the phase, and the night's start and end as moments ([a0] the sunset it began with,
+  /// [a1] the dawn it ends at; for the day, dawn and iftar).
+  ({RamPhase ph, int a0, int a1, RamDay d}) ramPhaseAt(int now) {
+    final d = ramTimesAt(now), pi = placeInfo(place, now);
+    final today = prayerDay(pi, prayM, at: now, ramadan: true);
+    final ph = ramadanPhase(placeHour(pi, now), today.hour(d.dawn), today.hour(d.iftar), today.hour(d.dawnNext));
+    if (now < d.dawn) return (ph: ph, a0: ramTimesAt(now - D).iftar, a1: d.dawn, d: d);
+    if (now < d.iftar) return (ph: ph, a0: d.dawn, a1: d.iftar, d: d);
+    return (ph: ph, a0: d.iftar, a1: d.dawnNext, d: d);
+  }
+
+  /// The Ramadan fast that ended (was kept) on date [k], if any.
+  Fast? ramKeptFast(String k) {
+    for (final f in fasts) {
+      if (f.plan == 'ramadan' && f.end != null && dayKey(f.end!) == k && isDone(f)) return f;
+    }
+    return null;
+  }
+
+  bool ramKept(String k) => ramKeptFast(k) != null;
+
+  /// A day's mark: 'made' (made up), 'rest' (not fasting), 'kept', or '' (not yet).
+  String ramMark(String k) => ramMade.containsKey(k) ? 'made' : (ramOff.contains(k) ? 'rest' : (ramKept(k) ? 'kept' : ''));
+
+  bool ramOffToday(int now) => ramOff.contains(dayKey(now));
+
+  /// The days still to make up, oldest first.
+  List<String> get ramOwed => [for (final k in ramOff) if (!ramMade.containsKey(k)) k]..sort();
+
+  void _ramDrop(String k) {
+    final gone = [for (final f in fasts) if (f.plan == 'ramadan' && f.end != null && dayKey(f.end!) == k && f.id != null) f.id!];
+    if (gone.isEmpty) return;
+    fasts = [for (final f in fasts) if (!(f.plan == 'ramadan' && f.end != null && dayKey(f.end!) == k)) f];
+    del = [...del, ...gone];
+  }
+
+  void _ramPutKept(String k) {
+    _ramDrop(k);
+    final t = ramTimesOf(k);
+    fasts = [...fasts, Fast(id: 'r${t.iftar}', start: t.dawn, end: t.iftar, goalH: t.goalH, plan: 'ramadan')];
+  }
+
+  /// Keeps up with the clock, as Today draws: sunset keeps the day's fast, days that passed while the app was closed
+  /// mark themselves kept, and dawn starts the day's fast. Leaving the mode (the season over, Care mode, the switch in Me)
+  /// drops a Ramadan fast that is running: it never carries over. True when something changed (already saved quietly).
+  bool ramTick(int now) {
+    var ch = false;
+    final on = ramMode(now), c = cur;
+    if (c != null && c.planId == 'ramadan') {
+      final end = c.start + (c.goalH * H).round();
+      if (!on) {
+        cur = null;
+        ch = true;
+      } else if (now >= end) {
+        cur = null;
+        if (!ramKept(dayKey(end))) fasts = [...fasts, Fast(id: 'r$end', start: c.start, end: end, goalH: c.goalH, plan: 'ramadan')];
+        if (now - end < 2 * 60000) ramChime = true;
+        ch = true;
+      }
+    }
+    if (on) {
+      ch = _ramFill(now) || ch;
+      ch = _ramAuto(now) || ch;
+    }
+    if (ch) save(quiet: true);
+    return ch;
+  }
+
+  bool _ramFill(int now) {
+    final t = dayKey(now), k0 = ramNext ?? t;
+    var k = k0, ch = false;
+    final offK = offKeys(off);
+    for (var i = 0; i < 40 && keyLE(k, t); i++) {
+      if (k == t && now < ramTimesAt(now).iftar) break;
+      if (ramSeasonOf(k) != null && ramMark(k).isEmpty && !offK.contains(k) && !flex.used.contains(k)) {
+        _ramPutKept(k);
+        ch = true;
+      }
+      k = addDays(k, 1);
+    }
+    if (k != ramNext) {
+      ramNext = k;
+      ch = true;
+    }
+    return ch;
+  }
+
+  bool _ramAuto(int now) {
+    final t = dayKey(now);
+    if (ramWait(now) || offNow(now) != null || cheatToday(now) || ramOff.contains(t) || ramKept(t)) return false;
+    final c = cur;
+    if (c != null && c.planId == 'ramadan') return false;
+    final d = ramTimesAt(now);
+    if (now < d.dawn || now >= d.iftar) return false;
+    // into Ramadan, an everyday fast still running is saved as it stands, and the day's fast starts from dawn
+    if (c != null && (now - c.start) / H >= 1 / 6) {
+      fasts = [...fasts, Fast(id: 'f$now', start: c.start, end: now, goalH: c.goalH, plan: c.planId)];
+    }
+    cur = CurFast(start: d.dawn, goalH: d.goalH, planId: 'ramadan');
+    return true;
+  }
+
+  /// "I'm not fasting today": the date joins the days to make up, and today's fast stops.
+  void ramOffGo(int now) {
+    final k = dayKey(now);
+    if (!ramOff.contains(k)) ramOff = [...ramOff, k];
+    if (cur?.planId == 'ramadan') cur = null;
+    save();
+  }
+
+  /// "I'm fasting after all": the day is a fasting day again, and its fast runs from dawn.
+  void ramBack(int now) {
+    final k = dayKey(now);
+    ramOff = [for (final x in ramOff) if (x != k) x];
+    ramMade = {...ramMade}..remove(k);
+    _ramAuto(now);
+    save();
+  }
+
+  /// "Break the fast" (optional, for two hours after sunset): marks the moment on today's kept fast.
+  void ramBreak(int now) {
+    final f = ramKeptFast(dayKey(now));
+    if (f == null || f.more?['broke'] != null) return;
+    fasts = [for (final x in fasts) identical(x, f) ? Fast(id: f.id, start: f.start, end: f.end, goalH: f.goalH, plan: f.plan, feel: f.feel, more: {...?f.more, 'broke': now}) : x];
+    save();
+  }
+
+  /// The evening of day 29: Eid tomorrow ([eid] true, a 29-day month) or not yet (day 30 follows).
+  void ramEid(String cal, bool eid) {
+    ramAdj = RamAdjust(shift: ramAdj.shift, eid: {...ramAdj.eid, cal: eid ? 'eid' : 'no'});
+    save();
+  }
+
+  /// The test page's preview: today becomes day [day] of a pretend Ramadan (null ends it). This phone only. Ending it
+  /// takes away what the pretend days left behind (their kept fasts, not-fasting marks and Eid answer), never a real
+  /// season's.
+  void setRamPreview(int? day, int now) {
+    final old = ramPreview;
+    if (old != null && (day == null || addDays(dayKey(now), 1 - day) != old)) {
+      for (var i = 0; i < 30; i++) {
+        final k = addDays(old, i);
+        if (ramadanSeason(k, ramAdj) != null) continue;
+        _ramDrop(k);
+        ramOff = [for (final x in ramOff) if (x != k) x];
+        ramMade = {...ramMade}..remove(k);
+      }
+      ramAdj = RamAdjust(shift: ramAdj.shift, eid: {...ramAdj.eid}..remove(old));
+      if (cur?.planId == 'ramadan') cur = null;
+      ramNext = null;
+    }
+    ramPreview = day == null ? null : addDays(dayKey(now), 1 - day);
+    if (day == null) {
+      prefs?.remove(Store.ramPreviewKey);
+    } else {
+      prefs?.setString(Store.ramPreviewKey, ramPreview!);
+      ramOn = true;
+      ramNext ??= dayKey(now);
+    }
+    save();
+  }
+}
+
+/// The five daily prayers by key, in order, with their names (English, 中文).
+const prayNames = {
+  'fajr': ('Fajr', '晨礼'),
+  'sunrise': ('Sunrise', '日出'),
+  'dhuhr': ('Dhuhr', '晌礼'),
+  'asr': ('Asr', '晡礼'),
+  'maghrib': ('Maghrib', '昏礼'),
+  'isha': ('Isha', '宵礼'),
+};
+
+extension RamPray on Store {
+  /// The next of the five prayers from [now] (after Isha, tomorrow's Fajr).
+  ({String k, int at}) prayNext(int now) {
+    for (final at in [now, now + D]) {
+      final t = prayerDay(placeInfo(place, at), prayM, at: at, ramadan: true);
+      for (final (k, ms) in [('fajr', t.fajr), ('dhuhr', t.dhuhr), ('asr', t.asr), ('maghrib', t.maghrib), ('isha', t.isha)]) {
+        if (ms > now) return (k: k, at: ms);
+      }
+    }
+    return (k: 'fajr', at: now);
+  }
+}
