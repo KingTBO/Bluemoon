@@ -10,6 +10,7 @@
 #   bash install.sh sms      (asks for the RAM user's AccessKey, the signature and the template code)
 # Backups to an OSS bucket (encrypted, nightly):  bash install.sh backup   (see the Backup section below)
 # Cheer notifications to iPhones (Apple's push key):  bash install.sh push
+# Send feedback messages (kept here only):  bash install.sh feedback   A daily count of them to Slack:  bash install.sh slack
 # Details: docs/china-server.md
 set -euo pipefail
 export PGOPTIONS="-c client_min_messages=warning"
@@ -69,6 +70,53 @@ where event in ('setup_done', 'fast_end') and at > now() - make_interval(days =>
 select count(*) as "times", count(distinct install) as "phones", max(app) as "newest app", left(split_part(message, E'\n', 1), 100) as "error"
 from stats.crashes where at > now() - make_interval(days => :days) group by 4 order by 1 desc limit 15;
 SQL
+  exit 0
+fi
+
+# 轻伴's Send feedback messages (0.182.0, Me > 关于 > 意见反馈): kept here only, nothing leaves China.
+#   bash install.sh feedback        the last 14 days     bash install.sh feedback 60     the last 60 days
+if [ "${1:-}" = feedback ]; then
+  DAYS=${2:-14}; case "$DAYS" in ''|*[!0-9]*) echo "Usage: bash install.sh feedback [days]"; exit 1;; esac
+  su postgres -c "psql -q -v days=$DAYS" <<'SQL'
+\pset footer off
+\pset format wrapped
+\echo
+\echo '== Feedback (newest first, Beijing time)'
+select to_char(at at time zone 'Asia/Shanghai', 'MM-DD HH24:MI') as "when", kind, app, device, text
+from stats.feedback where at > now() - make_interval(days => :days) order by at desc;
+SQL
+  exit 0
+fi
+
+# A count of new 轻伴 feedback, never the words, posted to the team's Slack each morning (09:00 Beijing) when there is any.
+# The words stay in China (PIPL); read them with  bash install.sh feedback.   bash install.sh slack   asks for the
+# channel's incoming webhook address (kept on this server only; run it again with an empty answer to stop).
+if [ "${1:-}" = slack ]; then
+  read -rp "Slack incoming webhook address (https://hooks.slack.com/services/...), empty to stop: " HOOK
+  if [ -z "$HOOK" ]; then rm -f $ETC/slack.env /etc/cron.d/qingban-feedback; echo "Stopped."; exit 0; fi
+  case "$HOOK" in https://hooks.slack.com/services/*) ;; *) echo "That doesn't look like a Slack webhook address."; exit 1;; esac
+  umask 077; printf 'HOOK=%s\n' "$HOOK" > $ETC/slack.env; chown root:postgres $ETC/slack.env; chmod 640 $ETC/slack.env
+  cat > $OPT/feedback-count.sh <<'SH'
+#!/bin/sh
+. /etc/qingban/slack.env
+# 轻伴's words stay in China (PIPL): Slack gets the same kind of card as Bluemoon's, with counts only
+C=$(psql -qAt -F' ' -c "select count(*) filter (where kind='bug'), count(*) filter (where kind='idea'), count(*) filter (where kind='other') from stats.feedback where at > now() - interval '1 day'")
+set -- $C
+B=${1:-0}; I=${2:-0}; O=${3:-0}
+[ $((B + I + O)) -gt 0 ] || exit 0
+curl -fsS -m 20 -H 'Content-Type: application/json' "$HOOK" -d @- >/dev/null <<JSON
+{"text":"轻伴: $((B + I + O)) new feedback in the last day","blocks":[
+ {"type":"header","text":{"type":"plain_text","text":"🇨🇳 轻伴 · feedback in the last day","emoji":true}},
+ {"type":"section","fields":[
+  {"type":"mrkdwn","text":"*🐞 Bug*\n$B"},{"type":"mrkdwn","text":"*💡 Idea*\n$I"},{"type":"mrkdwn","text":"*💬 Other*\n$O"},
+  {"type":"mrkdwn","text":"*App*\n轻伴 · iPhone"}]},
+ {"type":"context","elements":[{"type":"mrkdwn","text":"The messages stay on the China server (PIPL). Read them there: bash install.sh feedback"}]},
+ {"type":"divider"}]}
+JSON
+SH
+  chmod 755 $OPT/feedback-count.sh
+  echo "0 1 * * * postgres $OPT/feedback-count.sh" > /etc/cron.d/qingban-feedback  # 01:00 UTC = 09:00 Beijing
+  echo "Done: a count of new feedback goes to Slack each morning at 09:00 Beijing time (only when there is some)."
   exit 0
 fi
 
@@ -555,6 +603,21 @@ def crash(d):
              inst=inst, app=app, msg=txt('message', 1000), stack=txt('stack', 6000))
     return (200, {'ok': True}) if ok else (500, {'error': 'crash'})
 
+# 轻伴's Send feedback (0.182.0): the same shape and checks as Bluemoon's supabase/functions/feedback, kept in schema
+# stats (not in the app's API), never sent abroad. No account, no phone number: nothing that names the person.
+KINDS = {'bug', 'idea', 'other'}
+
+def feedback(d):
+    if not isinstance(d, dict) or d.get('kind') not in KINDS: return 400, {'error': 'feedback'}
+    txt = lambda k, n: (d.get(k) if isinstance(d.get(k), str) else '').replace('\x00', '').strip()[:n]
+    text = txt('text', 1000)
+    if len(text) < 3: return 400, {'error': 'feedback'}
+    if not allow('*', 'f', (300, 1, 2000)): return 429, {'error': 'too many'}
+    app = d['app'] if isinstance(d.get('app'), str) and APPV.match(d['app']) else ''
+    ok = put("insert into stats.feedback (kind, text, app, device, lang) values (:'kind', :'text', :'app', :'dev', :'lang');",
+             kind=d['kind'], text=text, app=app, dev=txt('device', 60), lang='en' if d.get('lang') == 'en' else 'zh')
+    return (200, {'ok': True}) if ok else (500, {'error': 'feedback'})
+
 # 轻伴's Cheer notifications (0.181.0), the same rules as Bluemoon's supabase/functions/cheer-push: wait until the
 # app's Undo has passed, then only if the cheer is still there, once per sender, friend and day (cheer_pushes), only to
 # the friend's iPhones that allow it (push_tokens), naming the sender and the group, never hours or weight. Sent to
@@ -683,6 +746,11 @@ class H(BaseHTTPRequestHandler):
                                  f"delete from public.lightly_state where user_id = '{uid}'; delete from auth.users where id = '{uid}';"],
                                 capture_output=True, text=True).returncode == 0
             return self.reply(200, {'ok': True}) if ok else self.reply(500, {'error': 'account'})
+        if self.path == '/feedback':
+            if len(body) > 8192: return self.reply(413, {'error': 'too big'})
+            try: d = json.loads(body or b'{}')
+            except Exception: return self.reply(400, {'error': 'json'})
+            return self.reply(*feedback(d))
         if self.path in ('/events', '/crash'):
             if len(body) > 65536: return self.reply(413, {'error': 'too big'})
             try: d = json.loads(body or b'{}')
@@ -758,6 +826,10 @@ create index if not exists events_install on stats.events (install, event);
 create table if not exists stats.crashes (
   id bigserial primary key, at timestamptz not null default now(), install text not null, app text, message text, stack text);
 create index if not exists crashes_at on stats.crashes (at);
+create table if not exists stats.feedback (
+  id bigserial primary key, at timestamptz not null default now(), kind text not null, text text not null,
+  app text, device text, lang text, done boolean not null default false);
+create index if not exists feedback_at on stats.feedback (at);
 SQL
 
 cat > /etc/caddy/Caddyfile <<EOF
@@ -786,9 +858,9 @@ EOF
   chown postgres /var/backups/qingban
 fi
 
-# usage numbers are kept 13 months, crash reports 90 days
+# usage numbers are kept 13 months, crash reports 90 days, feedback 2 years
 cat > /etc/cron.d/qingban-stats <<'EOF'
-10 4 * * * postgres psql -qc "delete from stats.events where at < now() - interval '400 days'; delete from stats.crashes where at < now() - interval '90 days';" >/dev/null
+10 4 * * * postgres psql -qc "delete from stats.events where at < now() - interval '400 days'; delete from stats.crashes where at < now() - interval '90 days'; delete from stats.feedback where at < now() - interval '730 days';" >/dev/null
 EOF
 
 say "7/7 Done"
