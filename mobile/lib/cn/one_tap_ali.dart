@@ -111,7 +111,7 @@ class _Ali implements OneTap {
       // square orange button over its own text ("UI 实在太难看了 根本没有设计完整", 2026-12-09). So the look is now
       // set natively, straight on the SDK's page, by ios/Runner/OneTapSkin.swift, which reads "qbLook" below and is
       // checked with real pictures from the simulator (ios-cn.yml, job "preview"). The settings in the model are only
-      // what shows if that file ever fails to hook in: plain, but nothing broken.
+      // what shows if that file ever failed to hook in (the preview's "plain" look): plain, and its card still crowded.
       const sheet = '#1C1C1E', gold = '#FFD60A';
       final bw = (look.width - 32).floorToDouble();
       final aw = (look.width - 48).floorToDouble();

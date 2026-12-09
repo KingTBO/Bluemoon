@@ -148,7 +148,9 @@ final class OneTapSkin: NSObject {
     set("privacyAlignment", NSTextAlignment.left.rawValue)
     set("privacyPreText", text("agreeBefore", "我已阅读并同意"))
     set("privacySufText", "")
-    set("privacyConectTexts", ["", "和", ""]) // 《运营商条款》《用户协议》和《隐私政策》
+    // the carrier's terms end the first line and ours start the second, on every width: left to itself the SDK
+    // breaks anywhere, and a 375 pt phone began its second line with a lone 》
+    set("privacyConectTexts", ["\n", "和", ""]) // 《运营商条款》 / 《用户协议》和《隐私政策》
     let privacyAt: Frame = { _, parent, f in CGRect(x: 16, y: privacyY, width: parent.width - 32, height: f.height) }
     set("privacyFrameBlock", block(privacyAt))
 
@@ -171,7 +173,7 @@ final class OneTapSkin: NSObject {
     set("privacyAlertOneColor", t.link)
     set("privacyAlertTwoColor", t.link)
     set("privacyAlertContentAlignment", NSTextAlignment.left.rawValue)
-    set("privacyAlertPreText", text("agreeLead", "登录即表示你已阅读并同意")) // left empty, the SDK repeats the sheet's own words
+    set("privacyAlertPreText", text("agreeLead", "登录即表示同意")) // left empty, the SDK repeats the sheet's own words
     set("privacyAlertSufText", "")
     set("privacyAlertBtnContent", text("agreeGo", "同意并登录"))
     set("privacyAlertBtnCornerRadius", 25)

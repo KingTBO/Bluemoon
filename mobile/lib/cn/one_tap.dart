@@ -72,7 +72,7 @@ class OneTapLook {
     required this.privacyUrl,
     required this.mustAgree,
     required this.width,
-    this.agreeLead = '登录即表示你已阅读并同意',
+    this.agreeLead = '登录即表示同意',
     this.agreeGo = '同意并登录',
     this.bottom = 0,
     this.lede = '',

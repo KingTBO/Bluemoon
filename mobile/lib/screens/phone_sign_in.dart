@@ -44,7 +44,7 @@ Future<void> phoneSignInSheet(BuildContext context, Store s, {required Say lede}
       privacy: zh ? '《隐私政策》' : 'Privacy Policy',
       privacyUrl: '${frBase}privacy/?lang=${zh ? 'zh' : 'en'}',
       mustAgree: zh ? '请阅读并同意协议' : 'Please read and agree',
-      agreeLead: zh ? '登录即表示你已阅读并同意' : 'By signing in you agree to ',
+      agreeLead: zh ? '登录即表示同意' : 'By signing in you agree to ',
       agreeGo: zh ? '同意并登录' : 'Agree and sign in',
       width: MediaQuery.sizeOf(context).width,
       bottom: MediaQuery.viewPaddingOf(context).bottom,
