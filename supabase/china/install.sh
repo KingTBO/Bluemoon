@@ -162,15 +162,19 @@ if [ "${1:-}" = onetap ]; then
 import sys
 sys.path.insert(0, '/opt/qingban')
 import helper
-r, err = helper.ali_rpc({'Action': 'GetMobile', 'AccessToken': 'qingban-check-not-a-real-token'})
+r, err = helper.ali_rpc({'Action': 'GetMobile', 'AccessToken': 'qingban-check-not-a-real-token'}, 'POST')
 err = helper.plain(err or 'Alibaba accepted a made-up token?')
 low = err.lower()
+# "OK" only when Alibaba's complaint is about the token itself; anything it says about how we asked is not OK
+# (0.183.0's first try called "UnsupportedHTTPMethod" OK: the real reason one-tap never signed anyone in)
 if 'not set up' in low or 'unreachable' in low:
     print('NOT OK:', err)
-elif any(w in low for w in ('signature', 'accesskey', 'forbidden', 'permission', 'nopermission', 'ram', 'unauthorized', 'notopen', 'not open', 'inactive', 'arrear', 'overdue')):
-    print('NOT OK (keys, rights or the service itself):', err)
+elif any(w in low for w in ('signature', 'accesskey', 'forbidden', 'permission', 'unauthorized', 'notopen', 'not open', 'inactive', 'arrear', 'overdue', 'unsupported', 'method', 'http ', 'throttl', 'limit', 'timestamp', 'nonce', 'version', 'action')):
+    print('NOT OK (how we ask, the keys, their rights or the service itself):', err)
+elif any(w in low for w in ('token', 'parameter', 'param', 'illegal', 'invalid', 'expire')):
+    print('OK: Alibaba took the request and refused only the made-up token ->', err)
 else:
-    print('OK: Alibaba answered and refused only the made-up token ->', err)
+    print('NOT SURE, send this line to Claude ->', err)
 PY
   say "2/3 Sign-ins in the last $DAYS days (Beijing time)"
   su postgres -c "psql -q -v days=$DAYS" <<'SQL'
@@ -540,8 +544,10 @@ def hook_ok(hdr, body):  # Standard Webhooks signature from Supabase Auth
     except Exception:
         return False
 
-def ali_rpc(params):
-    """One call to Alibaba's 号码认证 API (dypnsapi, RPC signature v1). Returns (answer, error)."""
+def ali_rpc(params, method='GET'):
+    """One call to Alibaba's 号码认证 API (dypnsapi, RPC signature v1). Returns (answer, error).
+    GetMobile takes POST only (Alibaba's API description, 2026-12): sent as GET it answers UnsupportedHTTPMethod, which
+    is what every one-tap got on the real server until 0.183.0. The method is part of what is signed."""
     A = env('/etc/qingban/sms.env')
     if not A.get('ALI_AK'): return None, 'Alibaba keys not set up yet (run: bash install.sh sms)'
     p = {'Version': '2017-05-25', 'Format': 'JSON', 'AccessKeyId': A['ALI_AK'],
@@ -549,12 +555,14 @@ def ali_rpc(params):
          'Timestamp': datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'), **params}
     q = lambda s: urllib.parse.quote(str(s), safe='~')
     canon = '&'.join(f'{q(k)}={q(p[k])}' for k in sorted(p))
-    p['Signature'] = base64.b64encode(hmac.new((A['ALI_SK'] + '&').encode(), f'GET&%2F&{q(canon)}'.encode(), hashlib.sha1).digest()).decode()
+    p['Signature'] = base64.b64encode(hmac.new((A['ALI_SK'] + '&').encode(), f'{method}&%2F&{q(canon)}'.encode(), hashlib.sha1).digest()).decode()
     url = A.get('ALI_ENDPOINT', 'https://dypnsapi.aliyuncs.com/') + '?' + urllib.parse.urlencode(p)
     try:
-        r = json.loads(urllib.request.urlopen(url, timeout=10).read())
+        req = urllib.request.Request(url, data=b'' if method == 'POST' else None, method=method)
+        r = json.loads(urllib.request.urlopen(req, timeout=10).read())
     except urllib.error.HTTPError as e:
-        r = json.loads(e.read() or b'{}')
+        try: r = json.loads(e.read() or b'{}')
+        except ValueError: r = {'Code': f'HTTP {e.code}', 'Message': ''}
     except Exception as e:
         return None, f'alibaba unreachable: {e}'
     return (r, None) if r.get('Code') == 'OK' else (None, f"alibaba: {r.get('Code')} {r.get('Message')}")
@@ -613,7 +621,7 @@ def one_tap(token):
     def fail(code, step, why):
         print('one-tap fail', step, code, plain(why), flush=True)
         return code, {'error': 'one-tap', 'step': step, 'message': plain(why)}
-    r, err = ali_rpc({'Action': 'GetMobile', 'AccessToken': token})
+    r, err = ali_rpc({'Action': 'GetMobile', 'AccessToken': token}, 'POST')
     if err: return fail(400, 'number', err)
     mobile = ((r.get('GetMobileResultDTO') or {}).get('Mobile') or '').strip()
     if not (len(mobile) == 11 and mobile.isdigit()): return fail(400, 'number', 'alibaba gave no number')

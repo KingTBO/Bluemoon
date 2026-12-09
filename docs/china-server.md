@@ -128,9 +128,11 @@ After `slack`, the team's channel (#feedback-bluemoon) gets one card each mornin
 
 It prints three things, with no phone numbers:
 
-1. **Alibaba's answer to GetMobile** with a made-up token. "OK" means the keys of the RAM user `sms` may call it and
-   Alibaba only disliked the token (as it should). "NOT OK" names what is wrong (no right to call GetMobile, a wrong key,
-   Alibaba not reachable) and what to do.
+1. **Alibaba's answer to GetMobile** with a made-up token. "OK" means Alibaba took the request and only disliked the
+   token (as it should). "NOT OK" names what is wrong (how we ask, no right to call GetMobile, a wrong key, Alibaba not
+   reachable). "NOT SURE" is an answer the script doesn't know: send that line on. GetMobile takes **POST only**; until
+   0.183.0 the helper asked with GET, Alibaba answered `UnsupportedHTTPMethod`, and no one-tap could finish (found by
+   this very check on 2026-12-09; SendSmsVerifyCode is fine with GET). The HTTP method is part of the signature.
 2. **Sign-ins**, newest first, Beijing time: "signed in by one-tap", "signed in with a text code" or "asked for a text
    code" (never finished), and "(new account)". Supabase Auth's log has no column for the way in, so a code asked for and
    used within three seconds counts as one-tap: no person reads and types a text that fast.
