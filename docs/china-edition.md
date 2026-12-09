@@ -91,8 +91,9 @@ that refuses), or a sign-in the server can't finish, all go to the usual number 
   by carrier). The SDK must be listed under third-party SDKs in the privacy policy and in the APP备案.
 - **Server:** the SDK's one-time token goes to `/functions/v1/one-tap`; the helper asks Alibaba for the number
   (GetMobile, the RAM user `sms` already may) and signs it in through Supabase Auth's own phone code, catching that code
-  in its Send SMS hook instead of texting it (`docs/china-server.md`). A second one-tap for the same number within a
-  minute is refused by Supabase's text limit, and the code sheet takes over.
+  in its Send SMS hook instead of texting it (`docs/china-server.md`). One-tap is never held back by the limits on
+  texts (0.183.0). While the server works the app says 正在登录…; if it can't finish, the code sheet opens with one line
+  saying one-tap didn't work this time. `bash install.sh onetap` on the server shows what happened.
 - **Owner steps:** 号码认证 console → 号码认证服务 → 认证方案管理 → 新增认证方案, iOS, Bundle ID
   `app.bluemoon.fasting.cn`; copy the scheme's 秘钥 into the GitHub Actions **variable** `CN_ONETAP_IOS_KEY` (it ships
   inside the app by design). Then re-run `bash install.sh` on the server for the new helper. Until the variable is set
