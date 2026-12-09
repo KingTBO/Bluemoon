@@ -1,6 +1,7 @@
 # Picks the Mac for the iPhone jobs (ios.yml, ios-cn.yml): Tengbo's MacBook Pro, a self-hosted runner with the label
 # "bluemoon-mac" (Tengbo, 2026-12-09: "Let's use my own mac", after GitHub's shared Macs queued and cancelled every
 # iPhone build that day), or GitHub's own macos-latest when his Mac is off. docs/mac-runner.md says how the Mac is set up.
+# Awake = the Mac, asleep = GitHub's (Tengbo, 2026-12-09); a job keeps the Mac awake while it runs (a runner hook there).
 #  - A pull request from a fork always gets GitHub's Mac: this repository is public, and a stranger's code must never
 #    run on Tengbo's laptop.
 #  - Repository variable IOS_RUNNER: "auto" (or unset) = the Mac when it is online, else GitHub's; "mac" = always the
