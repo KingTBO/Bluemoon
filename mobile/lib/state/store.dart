@@ -83,6 +83,14 @@ class Store extends ChangeNotifier {
   /// The prayer method the person picked (Prayer times sheet); null follows their country (prayer.dart).
   String? prayPick;
 
+  /// The Prayer times sheet (0.188.0): Asr 1 standard or 2 Hanafi (null = the method's own, the web app's key `asr`), the
+  /// prayers with a quiet reminder (`rem`, as the web app), minutes added to each time to match a mosque's timetable (`adj`),
+  /// and the reminder half an hour before dawn (`suhoor`).
+  int? prayAsr;
+  List<String> prayRem = [];
+  Map<String, int> prayAdj = {};
+  bool suhoorRem = false;
+
   /// The test page's Ramadan preview: the day it pretends was day 1 (Ramadan 1448 is in February 2027, so testers can
   /// see the screens before then). Null outside a preview. Kept on this phone only.
   String? ramPreview;
@@ -203,6 +211,13 @@ class Store extends ChangeNotifier {
     );
     final pr = j['pray'] is Map ? j['pray'] as Map : const {};
     prayPick = prayerMethods.any((m) => m.id == pr['pick']) ? pr['pick'] as String : null;
+    prayAsr = pr['asr'] == 2 ? 2 : (pr['asr'] == 1 ? 1 : null);
+    prayRem = [for (final k in (pr['rem'] is List ? pr['rem'] as List : const [])) if (const ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'].contains(k)) '$k'];
+    prayAdj = {
+      for (final e in (pr['adj'] is Map ? pr['adj'] as Map : const {}).entries)
+        if (e.value is num && const ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'].contains(e.key)) '${e.key}': (e.value as num).toInt(),
+    };
+    suhoorRem = pr['suhoor'] == true;
     unwell = (j['unwell'] as num?)?.toInt();
     unlocked = {for (final e in ((j['unlocked'] as Map?) ?? const {}).entries) int.parse('${e.key}'): (e.value as num).toInt()};
     startedAt = (j['startedAt'] as num?)?.toInt();
@@ -298,7 +313,14 @@ class Store extends ChangeNotifier {
         'ramMade': ramMade,
         'ramNext': ramNext,
         'ramAdj': {'shift': {for (final k in ramAdj.shift) k: 1}, 'eid': ramAdj.eid},
-        'pray': {...sub('pray')..remove('pick'), if (prayPick != null) 'pick': prayPick},
+        'pray': {
+          ...sub('pray')..removeWhere((k, _) => const ['pick', 'asr', 'rem', 'adj', 'suhoor'].contains(k)),
+          if (prayPick != null) 'pick': prayPick,
+          if (prayAsr != null) 'asr': prayAsr,
+          if (prayRem.isNotEmpty) 'rem': prayRem,
+          if (prayAdj.isNotEmpty) 'adj': prayAdj,
+          if (suhoorRem) 'suhoor': true,
+        },
         'unwell': unwell,
         'unlocked': {for (final e in unlocked.entries) '${e.key}': e.value},
         'startedAt': startedAt,
@@ -777,6 +799,10 @@ class Store extends ChangeNotifier {
     ramNext = null;
     ramAdj = RamAdjust.none;
     prayPick = null;
+    prayAsr = null;
+    prayRem = [];
+    prayAdj = {};
+    suhoorRem = false;
     ramPreview = null;
     unwell = null;
     unlocked = {};

@@ -11,6 +11,7 @@ import '../native/haptics.dart';
 import '../native/sounds.dart';
 import '../state/ram.dart';
 import 'moons.dart';
+import 'prayer_sheet.dart';
 import '../state/store.dart';
 import '../ui/body_signs.dart';
 import '../ui/first_hints.dart';
@@ -549,6 +550,19 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
     final capA = rn ? _l('Sunset', '日落') : (rday ? _l('Fajr', '晨礼') : (mode == 'eat' ? _l('Ended', '结束于') : _l('Start', '开始')));
     final capB = rn ? _l('Fajr', '晨礼') : (rday ? _l('Iftar', '开斋') : (mode == 'eat' ? _l('Next fast', '下次断食') : _l('Finish', '完成')));
     final gA = moonAmt(placeHour(sk.pi, a0), sun) >= .5, gB = moonAmt(placeHour(sk.pi, a1), sun) >= .5;
+    // Ramadan mode (0.188.0): the prayers between the arc's ends, named on it; a tap on the arc opens Prayer times
+    final prays = <({double t, String label, bool past, bool next})>[];
+    var prNext = '';
+    if (rmd && (rn || rday) && a1 > a0) {
+      final nx = s.prayNext(t);
+      prNext = '${prayName(nx.k, zh)} ${clockMs(nx.at)}';
+      for (final at in [t - D, t, t + D]) {
+        for (final (k, ms) in praySix(s.prayDayAt(at))) {
+          final q = (ms - a0) / (a1 - a0);
+          if (q > .04 && q < .96) prays.add((t: q, label: prayName(k, zh), past: ms <= t, next: ms == nx.at));
+        }
+      }
+    }
 
     // streak
     final sf = s.streakFasts, st = s.curStreak(t), cm = s.care;
@@ -742,6 +756,8 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
                         mode,
                         brk || chd,
                         showNow ? stageMarks(el, goal) : const [],
+                        prays: prays,
+                        prNext: prNext,
                       ),
                       if (streakOn) _streak(c, st, cm, dots, offA != null, sf.isEmpty),
                       const Spacer(flex: 6),
@@ -1277,7 +1293,7 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
     return _zh ? '$h 小时 $m 分' : '$h ${h == 1 ? 'hour' : 'hours'} $m ${m == 1 ? 'minute' : 'minutes'}';
   }
 
-  Widget _track(SkyTheme c, int n, double tt, bool lineOn, double? evtT, String evtLabel, String capA, String capB, bool gA, bool gB, String tmA, String tmB, bool edA, String mode, bool hide, List<({String id, double t, int state})> signs) {
+  Widget _track(SkyTheme c, int n, double tt, bool lineOn, double? evtT, String evtLabel, String capA, String capB, bool gA, bool gB, String tmA, String tmB, bool edA, String mode, bool hide, List<({String id, double t, int state})> signs, {List<({double t, String label, bool past, bool next})> prays = const [], String prNext = ''}) {
     final cap = TextStyle(fontSize: _zh ? 12 : 11, fontWeight: FontWeight.w600, height: 1.2, letterSpacing: _zh ? .24 : .77, color: c.ink2);
     final tm = TextStyle(fontSize: 18, fontWeight: FontWeight.w600, height: 1.2, letterSpacing: -.18, color: c.ink, fontFeatures: const [FontFeature.tabularFigures()]);
     // Both ends sit exactly on the 16 pt margin, like the button and the cards. Letter spacing also lands after the
@@ -1321,23 +1337,33 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
         child: Column(
           children: [
             LayoutBuilder(
-              builder: (context, b) => AnimatedBuilder(
-                animation: _kindle,
-                builder: (context, _) => CustomPaint(
-                  size: Size(b.maxWidth, 64 * b.maxWidth / 342),
-                  painter: TrackPainter(
-                    c: c,
-                    n: n,
-                    t: tt,
-                    lineOn: lineOn,
-                    evtT: evtT,
-                    evtLabel: evtLabel,
-                    fontScale: 342 / b.maxWidth,
-                    signs: signs,
-                    glow: signs.any((g) => g.id == 'switch' && g.state == 2) ? _kGlow(_kv) : 0,
+              builder: (context, b) {
+                final arc = AnimatedBuilder(
+                  animation: _kindle,
+                  builder: (context, _) => CustomPaint(
+                    size: Size(b.maxWidth, 64 * b.maxWidth / 342),
+                    painter: TrackPainter(
+                      c: c,
+                      n: n,
+                      t: tt,
+                      lineOn: lineOn,
+                      evtT: evtT,
+                      evtLabel: evtLabel,
+                      fontScale: 342 / b.maxWidth,
+                      signs: signs,
+                      glow: signs.any((g) => g.id == 'switch' && g.state == 2) ? _kGlow(_kv) : 0,
+                      prays: prays,
+                    ),
                   ),
-                ),
-              ),
+                );
+                if (prNext.isEmpty) return arc;
+                return Semantics(
+                  button: true,
+                  label: _l('Prayer times. Next: $prNext', '礼拜时间。下一次：$prNext'),
+                  excludeSemantics: true,
+                  child: GestureDetector(key: const ValueKey('prayArc'), behavior: HitTestBehavior.opaque, onTap: () => prayerSheet(context, s), child: arc),
+                );
+              },
             ),
             const SizedBox(height: 2),
             Row(

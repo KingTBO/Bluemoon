@@ -34,8 +34,26 @@ extension RamStore on Store {
   /// Ramadan mode is on now: chosen, not Care mode, and in season (or the day before a moved first day).
   bool ramMode(int now) => ramOn && !care && (ramSeasonOf(dayKey(now)) != null || ramWait(now));
 
+  /// The day's six times at [at], with the person's Asr choice and their mosque's minutes added (0.188.0).
+  PrayerDay prayDayAt(int at) {
+    final p = prayerDay(placeInfo(place, at), prayM, at: at, hanafi: prayAsr == null ? null : prayAsr == 2, ramadan: true);
+    if (prayAdj.isEmpty) return p;
+    int m(String k, int ms) => ms + prayAdjOf(k) * 60000;
+    return PrayerDay(m('fajr', p.fajr), p.sunrise, m('dhuhr', p.dhuhr), m('asr', p.asr), m('maghrib', p.maghrib), m('isha', p.isha), p.off);
+  }
+
+  /// The minutes added to prayer [k], kept inside [prayAdjRange]: suhoor never ends later and iftar never comes sooner than
+  /// the method's own time (CLAUDE.md: iftar is never early).
+  int prayAdjOf(String k) {
+    final r = prayAdjRange(k);
+    return (prayAdj[k] ?? 0).clamp(r.$1, r.$2);
+  }
+
   /// Dawn and iftar of the place's day at [at].
-  RamDay ramTimesAt(int at) => ramadanTimes(placeInfo(place, at), prayM, at);
+  RamDay ramTimesAt(int at) {
+    final a = prayDayAt(at), b = prayDayAt(at + D);
+    return RamDay(a.fajr, a.maghrib, b.fajr);
+  }
 
   /// Dawn and iftar of date [k].
   RamDay ramTimesOf(String k) => ramTimesAt(keyToMs(k) + 12 * H);
@@ -44,7 +62,7 @@ extension RamStore on Store {
   /// [a1] the dawn it ends at; for the day, dawn and iftar).
   ({RamPhase ph, int a0, int a1, RamDay d}) ramPhaseAt(int now) {
     final d = ramTimesAt(now), pi = placeInfo(place, now);
-    final today = prayerDay(pi, prayM, at: now, ramadan: true);
+    final today = prayDayAt(now);
     final ph = ramadanPhase(placeHour(pi, now), today.hour(d.dawn), today.hour(d.iftar), today.hour(d.dawnNext));
     if (now < d.dawn) return (ph: ph, a0: ramTimesAt(now - D).iftar, a1: d.dawn, d: d);
     if (now < d.iftar) return (ph: ph, a0: d.dawn, a1: d.iftar, d: d);
@@ -202,6 +220,13 @@ extension RamStore on Store {
   }
 }
 
+/// How far a mosque's timetable may move a prayer, in minutes: Fajr only earlier and Maghrib only later, so the fast
+/// never ends sooner or begins later than the method says.
+(int, int) prayAdjRange(String k) => k == 'fajr' ? (-15, 0) : (k == 'maghrib' ? (0, 15) : (-15, 15));
+
+/// The five prayers in order.
+const pray5 = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'];
+
 /// The five daily prayers by key, in order, with their names (English, 中文).
 const prayNames = {
   'fajr': ('Fajr', '晨礼'),
@@ -216,7 +241,7 @@ extension RamPray on Store {
   /// The next of the five prayers from [now] (after Isha, tomorrow's Fajr).
   ({String k, int at}) prayNext(int now) {
     for (final at in [now, now + D]) {
-      final t = prayerDay(placeInfo(place, at), prayM, at: at, ramadan: true);
+      final t = prayDayAt(at);
       for (final (k, ms) in [('fajr', t.fajr), ('dhuhr', t.dhuhr), ('asr', t.asr), ('maghrib', t.maghrib), ('isha', t.isha)]) {
         if (ms > now) return (k: k, at: ms);
       }
@@ -271,5 +296,29 @@ extension RamMoons on Store {
     if (!ramOff.contains(k)) return;
     ramMade = {...ramMade, k: dayKey(now)};
     save();
+  }
+}
+
+/// The Prayer times sheet's settings (0.188.0, step 4 of 7): the web app's prSet, prRemToggle and suhoorToggle.
+extension RamPraySet on Store {
+  /// Changes a setting, then today's Ramadan fast follows the new dawn and iftar (the web app's prSet).
+  void praySet(void Function() fn, int now) {
+    fn();
+    final c = cur;
+    if (c != null && c.planId == 'ramadan' && dayKey(c.start) == dayKey(now)) {
+      final d = ramTimesAt(now);
+      if (d.dawn <= now && now < d.iftar) {
+        c.start = d.dawn;
+        c.goalH = d.goalH;
+      }
+    }
+    save();
+  }
+
+  void prayRemSet(String k, bool on, int now) => praySet(() => prayRem = on ? [for (final x in pray5) if (x == k || prayRem.contains(x)) x] : [for (final x in prayRem) if (x != k) x], now);
+
+  void prayAdjSet(String k, int min, int now) {
+    final r = prayAdjRange(k), v = min.clamp(r.$1, r.$2);
+    praySet(() => prayAdj = {...prayAdj, k: v}..removeWhere((_, m) => m == 0), now);
   }
 }

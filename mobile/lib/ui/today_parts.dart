@@ -64,7 +64,11 @@ class TrackPainter extends CustomPainter {
 
   /// The warm light around the lit disc while the flame lights at 12 hours (0..1, 0 the rest of the time).
   final double glow;
-  TrackPainter({required this.c, required this.n, required this.t, required this.lineOn, this.evtT, this.evtLabel = '', this.fontScale = 1, this.signs = const [], this.glow = 0});
+
+  /// Ramadan mode (0.188.0): the prayers between the arc's ends, as dots named above them (the web app's prayArc). Filled
+  /// once passed, the next one a little larger.
+  final List<({double t, String label, bool past, bool next})> prays;
+  TrackPainter({required this.c, required this.n, required this.t, required this.lineOn, this.evtT, this.evtLabel = '', this.fontScale = 1, this.signs = const [], this.glow = 0, this.prays = const []});
 
   /// The lit disc: the warm orange of "Your body now", a little brighter on a dark sky.
   static const litDay = Color(0xFFF28A1B), litNight = Color(0xFFFF9F0A), onLit = Color(0xFF1C1C1E);
@@ -128,6 +132,21 @@ class TrackPainter extends CustomPainter {
         paintStageSign(canvas, g.id, at, 16, c.ink.withValues(alpha: g.state == 1 ? .72 : .4));
       }
     }
+    for (final pr in prays) {
+      final q = pt(pr.t), r = pr.next ? 5.5 : 4.5;
+      if (pr.past) {
+        canvas.drawCircle(q, r, Paint()..color = c.ink);
+      } else {
+        canvas.drawCircle(q, r, Paint()..color = c.sky);
+        canvas.drawCircle(q, r - .75, stroke(c.ink2, 1.5));
+      }
+      final tp = TextPainter(
+        text: TextSpan(text: pr.label, style: TextStyle(fontFamily: kFont, fontSize: 10.5 * fontScale, fontWeight: pr.next ? FontWeight.w700 : FontWeight.w600, color: pr.next ? c.ink : c.ink2)),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      final x = q.dx.clamp(22.0 + tp.width / 2 - 14, 320.0 - tp.width / 2 + 14);
+      tp.paint(canvas, Offset(x - tp.width / 2, q.dy - 10 - tp.height));
+    }
     final et = evtT;
     if (et != null) {
       final q = pt(et);
@@ -154,13 +173,21 @@ class TrackPainter extends CustomPainter {
     return true;
   }
 
+  static bool _samePr(List<({double t, String label, bool past, bool next})> a, List<({double t, String label, bool past, bool next})> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
+
   double _len(double t) {
     final f = t * 64, i = math.min(f.floor(), 63);
     return _lut[i] + (_lut[i + 1] - _lut[i]) * (f - i);
   }
 
   @override
-  bool shouldRepaint(TrackPainter o) => o.c != c || o.n != n || o.t != t || o.lineOn != lineOn || o.evtT != evtT || o.evtLabel != evtLabel || o.glow != glow || !_same(o.signs, signs);
+  bool shouldRepaint(TrackPainter o) => o.c != c || o.n != n || o.t != t || o.lineOn != lineOn || o.evtT != evtT || o.evtLabel != evtLabel || o.glow != glow || !_same(o.signs, signs) || !_samePr(o.prays, prays);
 }
 
 /// Frosted glass: the pills, the streak card, the tab bar and the end button (backdrop blur, like the web app).
