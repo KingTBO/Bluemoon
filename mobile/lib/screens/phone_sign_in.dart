@@ -43,7 +43,9 @@ Future<void> phoneSignInSheet(BuildContext context, Store s, {required Say lede}
       privacy: zh ? '《隐私政策》' : 'Privacy Policy',
       privacyUrl: '${frBase}privacy/?lang=${zh ? 'zh' : 'en'}',
       mustAgree: zh ? '请先勾选同意协议' : 'Tick the box to agree first',
+      agreeGo: zh ? '同意并登录' : 'Agree and sign in',
       width: MediaQuery.sizeOf(context).width,
+      bottom: MediaQuery.viewPaddingOf(context).bottom,
     ));
     if (r.end == OneTapEnd.cancel) return;
     why = r.why;

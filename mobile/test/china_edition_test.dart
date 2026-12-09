@@ -357,6 +357,7 @@ void main() {
     testWidgets('a new person: the welcome has one button, 手机号登录, then the setup questions', (t) async {
       final s = await setup.fresh(t);
       expect(k('obPhone'), findsOneWidget);
+      expect(k('obLang'), findsNothing); // 中文 only: no English switch on the welcome (seen on a phone, 2026-12-09)
       expect(find.text('手机号登录'), findsOneWidget);
       expect(find.text('登录后，你的记录会安全备份。'), findsOneWidget);
       expect(setup.cta('开始'), findsNothing, reason: 'no way past without signing in');

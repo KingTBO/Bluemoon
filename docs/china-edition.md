@@ -106,6 +106,49 @@ is unavailable the code sheet shows the SDK's result codes in small grey letters
 App Store build.** The ali_auth plugin on iPhone never answers `initSdk` (when it goes ahead), `login`, `quitPage` or
 `hideLoading` directly: never `await` them (0.175.1).
 
+
+Look (0.180.1, after the first real sheet in China): the SDK's title bar is kept, because it holds the ✕, but it takes the
+sheet's colour (`alertTitleBarColor`) and says 登录 (`navText`; left unset the SDK writes "一键登录授权页面" on white).
+Top corners via `dialogCornerRadiusArray` in the SDK's order (top left, bottom left, bottom right, top right). The
+button's unticked image is the normal yellow, and `privacyAlertIsNeedShow` asks for the agreement in a dark card with
+同意并登录 (`privacyAlertIsNeedAutoLogin`), since the plugin shows no toast on iPhone. The sheet is 318 pt plus the home
+indicator.
+## Anonymous usage numbers (0.180.0)
+
+Tengbo, 2026-12-09: 轻伴 counts how people use it, but with no outside analytics SDK (no TelemetryDeck, no Umeng), so
+nothing new goes on the filing's SDK list and the data stays in mainland China. `lib/state/stats.dart` sends about a dozen
+anonymous events to our own server in Hangzhou (`/functions/v1/events`, see docs/china-server.md):
+
+| Event | When | Extra |
+|---|---|---|
+| `app_open` | the app opens or comes back (at most once per 30 min) | |
+| `setup_done` | setup finished | plan id |
+| `fast_start_first`, `fast_start_second` | the first and second fast start | plan id |
+| `fast_end_first`, `fast_end` | a fast ends | plan id, `goal` or `early` |
+| `group_make`, `group_join`, `invite_send`, `cheer_send` | Friends | |
+| `care_on`, `cheat_day` | Care mode turned on, a cheat day used | |
+| `sign_in` | signed in | `phone` or `onetap` |
+| `live_on` | a fast starts with the Live Activity on (once a day) | |
+
+Plus crash reports (error and stack, cut short, at most 5 a day per phone) to `/functions/v1/crash`. No Ramadan event
+(no Ramadan in 轻伴). Later: paywall seen, trial started.
+
+Each phone gets a random id (32 hex, made on the phone, not the account, the number or the device). Never sent: weight,
+food, how many hours a fast ran, city, phone number, names, anything a friend wrote. Nothing is sent before the person
+agreed to the privacy policy, which in 轻伴 is the tick on the required phone sign-in. Events wait on the phone (at most
+200) and go in batches of 50. Bluemoon sends nothing from here. The server keeps the event list too: change both together.
+The privacy policy on qingbanapp.com must say this (匿名使用统计, 崩溃信息).
+
+## Cheer notifications without Firebase (0.181.0)
+
+`design/brand.json` "noFirebase": `apply_brand --edition cn` takes firebase_core and firebase_messaging out of
+pubspec.yaml and copies `lib/native/push_impl_cn.dart` over `push_impl.dart`, so Push uses `ApnsPort`
+(`lib/native/push_apns.dart`): the iPhone side is `ApnsBridge` in `ios/Runner/AppDelegate.swift` (channel
+`app.fasting/apns`, active only in a bundle id ending in .cn). The token goes to the China server like Bluemoon's, and the
+server sends to Apple (docs/china-server.md). ios-cn.yml stops if Firebase is ever in the China build again. Apple's push
+service is part of iOS, so the filing's SDK list doesn't change; the privacy policy should say push tokens are kept on our
+server in China.
+
 ## Android
 
 Not built yet. Mainland Android stores (Huawei, Xiaomi, OPPO, vivo, Tencent) each need the filing number first; the

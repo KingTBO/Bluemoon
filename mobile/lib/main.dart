@@ -1,5 +1,5 @@
 import 'package:flutter/cupertino.dart';
-import 'package:flutter/foundation.dart' show LicenseEntryWithLineBreaks, LicenseRegistry;
+import 'package:flutter/foundation.dart' show LicenseEntryWithLineBreaks, LicenseRegistry, PlatformDispatcher;
 import 'package:flutter/services.dart';
 
 import 'brand/brand.g.dart';
@@ -10,6 +10,7 @@ import 'native/notify.dart';
 import 'native/push.dart';
 import 'native/sounds.dart';
 import 'screens/home.dart';
+import 'state/stats.dart';
 import 'state/store.dart';
 import 'ui/l10n.dart';
 import 'ui/orb.dart';
@@ -38,10 +39,25 @@ Future<void> main() async {
   await Device.loadGlass();
   final store = Store();
   await store.load();
+  // 轻伴 only: anonymous counts + crash reports to our own China server, after the sign-in agreement (state/stats.dart)
+  await Stats.load(store.prefs!);
+  final shown = FlutterError.onError;
+  FlutterError.onError = (d) {
+    shown?.call(d);
+    if (!d.silent) Stats.crash(d.exception, d.stack);
+  };
+  PlatformDispatcher.instance.onError = (e, s) {
+    Stats.crash(e, s);
+    return false;
+  };
   runApp(App(store: store));
+  Stats.opened();
   // sign-in links (email, Google) come back through the app's own link; signed in, back up now and when the app comes back
   store.cloud.boot();
-  AppLifecycleListener(onResume: store.cloud.resumed);
+  AppLifecycleListener(onResume: () {
+    store.cloud.resumed();
+    Stats.opened();
+  });
   // the running fast on the Dynamic Island and Lock Screen (iPhone) or as a Live Update (Android)
   LiveFast.attach(store);
   // Apple Health / Health Connect: weight from a scale, sleep and resting heart rate during fasts (only what Me turned on)

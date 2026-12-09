@@ -10,6 +10,7 @@ import '../core/edition.dart';
 import '../native/haptics.dart';
 import '../native/sounds.dart';
 import 'friends.dart';
+import 'stats.dart';
 
 /// The running fast (the web app's S.cur).
 class CurFast {
@@ -399,6 +400,10 @@ class Store extends ChangeNotifier {
   // ---------- changes ----------
   void start(Plan p, int now) {
     cur = CurFast(start: now, goalH: p.fast.toDouble(), planId: p.id);
+    // 轻伴's anonymous counts (state/stats.dart): only the first and second fast, never hours
+    if (fasts.isEmpty) Stats.log('fast_start_first', plan: p.id);
+    if (fasts.length == 1) Stats.log('fast_start_second', plan: p.id);
+    if (liveOn) Stats.daily('live_on');
     save();
   }
 
@@ -413,6 +418,9 @@ class Store extends ChangeNotifier {
     }
     final f = Fast(id: 'f$now', start: c.start, end: now, goalH: c.goalH, plan: c.planId);
     fasts = [...fasts, f];
+    final how = isDone(f) ? 'goal' : 'early';
+    if (fasts.length == 1) Stats.log('fast_end_first', plan: c.planId, d: how);
+    Stats.log('fast_end', plan: c.planId, d: how);
     // a cheat day on a day that reached its goal after all was not needed, so it goes back to the bank
     final k = dayKey(now);
     if (isDone(f) && flex.used.contains(k)) {
@@ -525,6 +533,7 @@ class Store extends ChangeNotifier {
   }
 
   void useCheat(String k) {
+    Stats.log('cheat_day');
     flex.used = [...flex.used, k];
     flex.bank = (flex.bank ?? 0) - 1;
     save();
@@ -586,6 +595,8 @@ class Store extends ChangeNotifier {
     if (planId == 'custom') this.customH = risky ? math.min(customH, 16) : customH;
     this.body = risky ? null : body;
     onboarded = true;
+    Stats.log('setup_done', plan: planId);
+    if (risky) Stats.log('care_on');
     final now = DateTime.now().millisecondsSinceEpoch;
     if (bday != null) {
       this.bday = bday;
@@ -656,6 +667,7 @@ class Store extends ChangeNotifier {
   void careAdd(String k, int now) {
     if (careKeys.contains(k)) return;
     careUndo = {'k': k, 'at': now, 'prev': {'planId': planId, 'customH': customH}};
+    if (careKeys.isEmpty) Stats.log('care_on');
     careKeys = [...careKeys, k];
     profile = Profile(fastedBefore: profile.fastedBefore, safety: true);
     careApply();

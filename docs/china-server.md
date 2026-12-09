@@ -76,6 +76,42 @@ Cost: OSS standard storage about 0.09 元/GB/月, internal traffic free, a few r
 under 1 MB each, so well under 1 元 a month (prices from Alibaba Cloud community pages, 2026; the console shows the real
 price).
 
+## Usage numbers (0.180.0)
+
+The helper takes 轻伴's anonymous events at `/functions/v1/events` and crash reports at `/functions/v1/crash` (the app's
+`lib/state/stats.dart`, list of events in docs/china-edition.md). It keeps only known event names, a 32-hex random id, the
+app version, a plan id and one short word; anything else is dropped. Limits: 50 events a request, 1000 events and 5 crash
+reports a day per phone. They go into schema `stats` (tables `events`, `crashes`), which the app's API (PostgREST, schema
+public) cannot read. Events are kept 13 months, crash reports 90 days (cron 04:10). The nightly backup includes them.
+
+To read them, in Workbench as root:
+
+    bash install.sh stats        # the last 14 days
+    bash install.sh stats 60     # the last 60 days
+
+It shows each day (phones, setups, first fasts, fasts done, cheers), the path from setup to a second fast, every event,
+the plans picked and how fasts ended, and the most frequent crashes. Running `bash install.sh` again (as after every
+server change) creates the tables and the new helper; the data and secrets stay.
+
+## Cheer notifications (0.181.0)
+
+轻伴 has no Firebase. The app saves the iPhone's own push token (from Apple) with `save_push_token`, as Bluemoon does, and the
+helper's `/functions/v1/cheer-push` sends each Cheer to Apple's push service itself (`api.push.apple.com`, HTTP/2 through
+curl, a token signed ES256 with the team's push key through openssl). The rules match Bluemoon's Edge Function: wait 6.5 s
+for Undo, only a fresh cheer that is still there, both still in the group, once per sender, friend and day (cheer_pushes),
+only phones that allow it, words from notification_copy (cheer, cheer_b … cheer_e) or the built-in ones, sound
+bm_cheer2.wav. A phone whose app was removed (410, or a bad token on both Apple services) is forgotten.
+
+The key, once (Workbench, as root):
+
+    bash install.sh push
+
+It asks for the Key ID, the Team ID and the text of the .p8 file (developer.apple.com > Certificates, IDs & Profiles >
+Keys; the key that has Apple Push Notifications service, the same one uploaded to Firebase for Bluemoon; a key works for
+every app of the team). They are kept in /etc/qingban/apns.env and apns.p8, readable only by root and the helper. Never send
+them in a chat. If the .p8 file is lost, make a new APNs key on that page (Apple shows it once) and run this again.
+The helper's log (`journalctl -u qingban-helper`) says `cheer-push sent 1/1`, `no_phones`, `already_sent` and so on.
+
 ## Before the store
 
 - The address is plain `http://<ip>` for now. iOS needs HTTPS for a store build: a domain filed with 网站备案 (with the

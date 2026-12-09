@@ -9,6 +9,9 @@ notification in a Supabase table (see "Changing the words"). The whole plan: htt
 
 ## How it works
 
+轻伴 (the China edition) has no Firebase: its iPhone app talks to Apple's push service directly and our China server
+sends the Cheers (0.181.0, docs/china-edition.md, docs/china-server.md). Everything below is Bluemoon.
+
 1. The app asks for permission to notify the first time the person is in a group (Friends), never on Today. Me,
    **Notifications**, has a switch, **Cheers**, to turn them off on that phone.
 2. Signed in, with permission, the app gives Supabase this phone's Firebase token and language (`save_push_token`,

@@ -1,6 +1,5 @@
 import 'dart:io' show Platform;
 
-import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 
 import '../core/edition.dart';
@@ -20,8 +19,4 @@ class FirebaseCfg {
   static bool get ok => kIsWeb || isChina
       ? false
       : Platform.isIOS ? iosKey.isNotEmpty && iosApp.isNotEmpty : androidKey.isNotEmpty && androidApp.isNotEmpty;
-
-  static FirebaseOptions get options => Platform.isIOS
-      ? const FirebaseOptions(apiKey: iosKey, appId: iosApp, messagingSenderId: sender, projectId: project, iosBundleId: 'app.bluemoon.fasting')
-      : const FirebaseOptions(apiKey: androidKey, appId: androidApp, messagingSenderId: sender, projectId: project);
 }
