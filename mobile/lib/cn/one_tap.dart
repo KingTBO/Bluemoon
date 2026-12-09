@@ -54,6 +54,9 @@ class OneTapLook {
   final String title, button, other, agreeBefore, terms, termsUrl, privacy, privacyUrl, mustAgree, agreeGo;
   /// The screen's width, and the home indicator's height under the sheet.
   final double width, bottom;
+
+  /// Only for one_tap_preview.dart: which trial look to draw ('' = the app's own).
+  final String style;
   const OneTapLook({
     required this.title,
     required this.button,
@@ -67,6 +70,7 @@ class OneTapLook {
     required this.width,
     this.agreeGo = '同意并登录',
     this.bottom = 0,
+    this.style = '',
   });
 }
 
