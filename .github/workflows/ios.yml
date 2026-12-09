@@ -3,13 +3,15 @@
 # The unsigned app is attached to the run as "lightly-iphone-<version>-unsigned". An iPhone only installs it after it is signed:
 # with a free Apple ID through Sideloadly or AltStore (it then stops opening after 7 days), or later through TestFlight
 # with the Apple Developer Program (docs/android-app.md, "Try it on an iPhone"). Nothing here uses a secret.
+# The Mac jobs run on Tengbo's MacBook Pro when it is online, else on GitHub's macos-latest (mac-runner.yml,
+# docs/mac-runner.md).
 name: iPhone app
 on:
   pull_request:
-    paths: ['mobile/**', 'js/version.js', '.github/workflows/ios.yml']
+    paths: ['mobile/**', 'js/version.js', '.github/workflows/ios.yml', '.github/workflows/mac-runner.yml']
   push:
     branches: [main]
-    paths: ['mobile/**', 'js/version.js', '.github/workflows/ios.yml']
+    paths: ['mobile/**', 'js/version.js', '.github/workflows/ios.yml', '.github/workflows/mac-runner.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -17,8 +19,14 @@ concurrency:
   group: ios-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  mac:
+    uses: ./.github/workflows/mac-runner.yml
+    secrets:
+      RUNNER_STATUS_TOKEN: ${{ secrets.RUNNER_STATUS_TOKEN }}
+
   build:
-    runs-on: macos-latest
+    needs: mac
+    runs-on: ${{ fromJSON(needs.mac.outputs.runs-on) }}
     timeout-minutes: 45
     defaults:
       run:
@@ -53,8 +61,8 @@ jobs:
   # Signing is automatic: Xcode creates and renews the certificate and profile through that key, so no certificate
   # files are kept anywhere. The build number is this workflow's run number, so every upload is newer than the last.
   testflight:
-    needs: build
-    runs-on: macos-latest
+    needs: [build, mac]
+    runs-on: ${{ fromJSON(needs.mac.outputs.runs-on) }}
     outputs:
       version: ${{ steps.v.outputs.version }}
       marketing: ${{ steps.v.outputs.marketing }}
