@@ -12,6 +12,7 @@ import '../state/ram.dart';
 import '../state/store.dart';
 import 'push.dart';
 import 'sounds.dart';
+import '../ui/fmt.dart' show clockMs;
 
 /// The notifications the phone makes by itself (0.154.0, plan: https://claude.ai/artifact/Xui4Zap624745izRNPgV2M,
 /// Tengbo's answers 2026-12-04): Goal reached, the long-fast check-in and Time to start; since 0.163.0 also Breaks: a
@@ -131,6 +132,17 @@ class Notify extends ChangeNotifier {
     plan();
   }
 
+  /// A Ramadan reminder was switched on (0.188.0): ask the phone once, if it hasn't said yes yet.
+  Future<void> askNow() async {
+    if (Push.i.perm == 'granted') return plan();
+    if (Push.i.ready) {
+      await Push.i.ask();
+    } else {
+      await _p?.ask();
+    }
+    plan();
+  }
+
   /// Me's switch.
   Future<void> setOn(String k, bool v) async {
     on = {...on, k: v};
@@ -201,12 +213,30 @@ class Notify extends ChangeNotifier {
         out.add(Planned(idBreak, at, n.words(o.kind == 'unwell' ? 'break_over_unwell' : 'break_over_travel', zh, const {})));
       }
     }
+    // Ramadan (0.188.0): the reminder half an hour before dawn and the prayers the person picked, for the next three days
+    // in season. Chosen by the person, so they ring at any hour; quiet words, no call to prayer.
+    if (s.suhoorRem || s.prayRem.isNotEmpty) {
+      for (var d = 0; d < 3; d++) {
+        final at = now + d * D, k = dayKey(at);
+        if (!s.ramMode(at)) continue;
+        final p = s.prayDayAt(at);
+        final sh = p.fajr - 30 * 60000;
+        if (s.suhoorRem && sh > now && !s.ramOff.contains(k)) out.add(Planned(idSuhoor + d, sh, n.words('suhoor', zh, {'time': clockMs(p.fajr)})));
+        final times = {'fajr': p.fajr, 'dhuhr': p.dhuhr, 'asr': p.asr, 'maghrib': p.maghrib, 'isha': p.isha};
+        for (var i = 0; i < pray5.length; i++) {
+          final pk = pray5[i], ms = times[pk]!;
+          if (!s.prayRem.contains(pk) || ms <= now) continue;
+          out.add(Planned(idPray + d * 5 + i, ms, n.words('prayer', zh, {'prayer': zh ? prayNames[pk]!.$2 : prayNames[pk]!.$1, 'time': clockMs(ms)})));
+        }
+      }
+    }
     out.sort((a, b) => a.at.compareTo(b.at));
     return out;
   }
 
   static const idGoal = 101, idCheck = 102, idStart = 110, idBreak = 120, idCare = 130; // Time to start uses 110..116
-  static const ours = [idGoal, idCheck, 110, 111, 112, 113, 114, 115, 116, idBreak];
+  static const idSuhoor = 140, idPray = 150; // Ramadan: suhoor 140..142, prayers 150..164 (three days of five)
+  static final ours = [idGoal, idCheck, 110, 111, 112, 113, 114, 115, 116, idBreak, 140, 141, 142, for (var i = 150; i < 165; i++) i];
 
   /// The morning note after a break goes out at 08:00 (a proposal, 0.163.0: Tengbo may change it).
   static const breakNoteHour = 8;
@@ -275,7 +305,7 @@ class Notify extends ChangeNotifier {
     try {
       await p.cancel(ours);
       for (final x in w) {
-        await p.schedule(x, zh: zh, exact: x.id == idGoal);
+        await p.schedule(x, zh: zh, exact: x.id == idGoal || (x.id >= idSuhoor && x.id < idSuhoor + 3));
       }
     } catch (e) {
       debugPrint('notify: $e');
@@ -294,6 +324,15 @@ class Notify extends ChangeNotifier {
     'iftar': {
       'en': ['Iftar time', 'The sun has set. Time to break your fast.'],
       'zh': ['开斋时间到了', '太阳已经落下，可以开斋了。'],
+    },
+    // Ramadan (0.188.0): half an hour before dawn, and a prayer the person asked to be reminded of. No call to prayer.
+    'suhoor': {
+      'en': ['Suhoor ends at {time}', 'Half an hour left to eat and drink.'],
+      'zh': ['封斋结束于 {time}', '还有半小时可以吃喝。'],
+    },
+    'prayer': {
+      'en': ['{prayer} · {time}', 'Time for {prayer}.'],
+      'zh': ['{prayer} · {time}', '{prayer}时间到了。'],
     },
     'check': {
       'en': ['Hey, still fasting? 👋', "It's been 4 hours past your goal. Time to listen to your body."],
