@@ -3,7 +3,7 @@
 # The unsigned app is attached to the run as "lightly-iphone-<version>-unsigned". An iPhone only installs it after it is signed:
 # with a free Apple ID through Sideloadly or AltStore (it then stops opening after 7 days), or later through TestFlight
 # with the Apple Developer Program (docs/android-app.md, "Try it on an iPhone"). Nothing here uses a secret.
-# The Mac jobs run on Tengbo's MacBook Pro when it is online, else on GitHub's macos-latest (mac-runner.yml,
+# The Mac jobs run on Tengbo's MacBook Pro when it is online, else on GitHub's Xcode 27 Macs (mac-runner.yml,
 # docs/mac-runner.md).
 name: iPhone app
 on:

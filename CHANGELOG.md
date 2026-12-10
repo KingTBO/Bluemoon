@@ -6,6 +6,10 @@ Categories: **feature**, **fix**, **design**, **copy**, **docs**, **performance*
 
 Bluemoon and the China edition 轻伴 are kept apart for testers (Tengbo, 2026-12-06): a change only to 轻伴 says so in its first sentence (start it with "轻伴 (China edition):" or name the China edition), and Bluemoon's TestFlight "What to Test" leaves it out (`mobile/tool/testflight_external.mjs`). A change to both does not name 轻伴 in its first sentence.
 
+## 0.190.2
+- **chore** When Tengbo's Mac is asleep, iPhone builds now go to GitHub's Mac with Xcode 27 (the `xcode-27` image) instead of `macos-latest`, which had Xcode 26.5. Apple warned on 轻伴's build 164 (ITMS-90725) that from April 2027 apps must be built with the iOS 27 SDK; Tengbo, 2026-12-09: "Shall we also start to look into that?" Tengbo's Mac already has Xcode 27.2, so every build, on either Mac, now uses the iOS 27 SDK. Nothing changes for testers.
+- Tested: the Bluemoon iPhone build ran on GitHub's `xcode-27` image by hand (`runner=hosted`) and passed in 10 minutes, starting within seconds; the workflows parse.
+
 ## 0.190.1
 - **chore** Signing iPhone builds on Tengbo's Mac. The first upload there (轻伴, the night of 0.189.1) failed at "Archive and sign": Xcode could not put that run's new signing key into Tengbo's login keychain from the runner's background service ("User interaction is not allowed"), so every iPhone build went back to GitHub's Macs (Tengbo, 2026-12-10: "Switch to Github"). Now an upload on the Mac makes a keychain of its own for the run, unlocked, the default only while it signs, and puts Tengbo's keychains back and deletes it at the end, even when the run fails (and the Mac's job-start hook puts them back if a run was cut off). GitHub's Macs are unchanged. "Run workflow" on both iPhone workflows can now pick the Mac for one run (`runner`: auto, mac or hosted), to test the Mac without changing `IOS_RUNNER`. Nothing changes for testers.
 - Tested: the workflows parse; a 轻伴 upload run by hand on the Mac (see the pull request for the run).
