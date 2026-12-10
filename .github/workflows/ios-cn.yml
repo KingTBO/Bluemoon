@@ -28,6 +28,10 @@ on:
       send_build:
         description: 'Only send this already uploaded build number (e.g. 164) to the testers: both groups, then TestFlight review. No new build.'
         default: ''
+      send_version:
+        description: "With send_build: that build's app version (as in Me), for What to Test; empty = this branch's"
+        required: false
+        default: ''
 permissions:
   contents: read
 # A pull request gets one run per label added; a run for any label other than china-testflight does nothing, so it
@@ -229,6 +233,7 @@ jobs:
       TESTFLIGHT_GROUP: ${{ vars.CN_TESTFLIGHT_GROUP }}
       EXPIRE_SUPERSEDED: ${{ vars.TESTFLIGHT_EXPIRE_SUPERSEDED }}
       EDITION: cn
+      SEND_VERSION: ${{ inputs.send_version }}
       WAIT_MINUTES: '20'
     steps:
       - uses: actions/checkout@v4
@@ -242,7 +247,8 @@ jobs:
           printf '%s' "$ASC_PRIVATE_KEY" > "$RUNNER_TEMP/asc/AuthKey_$ASC_KEY_ID.p8"
           chmod 600 "$RUNNER_TEMP/asc/AuthKey_$ASC_KEY_ID.p8"
           bundle="$(jq -r .editions.cn.appId mobile/design/brand.json)"
-          v="$(sed -E "s/.*'([0-9.]+)'.*/\1/" js/version.js)"
+          v="$SEND_VERSION"
+          case "$v" in '') v="$(sed -E "s/.*'([0-9.]+)'.*/\1/" js/version.js)";; *[!0-9.]*) echo "::error::send_version is like 0.189.0"; exit 1;; esac
           train="$(tr -d '[:space:]' < mobile/ios_cn_testflight_version 2>/dev/null || true)"
           node mobile/tool/testflight_external.mjs "$RUNNER_TEMP/asc/AuthKey_$ASC_KEY_ID.p8" "$bundle" "${train:-$v}" "${{ inputs.send_build }}" "$v"
       - name: Remove the key

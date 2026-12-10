@@ -16,6 +16,10 @@ on:
         description: 'Send a build already in App Store Connect to the testers (its build number); nothing is built'
         required: false
         default: ''
+      send_version:
+        description: "With send_build: that build's app version (as in Me), for What to Test; empty = this branch's"
+        required: false
+        default: ''
 permissions:
   contents: read
 concurrency:
@@ -222,6 +226,7 @@ jobs:
       ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
       TESTFLIGHT_GROUP: ${{ vars.TESTFLIGHT_GROUP }}
       EXPIRE_SUPERSEDED: ${{ vars.TESTFLIGHT_EXPIRE_SUPERSEDED }}
+      SEND_VERSION: ${{ inputs.send_version }}
       WAIT_MINUTES: '20'
     steps:
       - uses: actions/checkout@v4
@@ -235,7 +240,8 @@ jobs:
           printf '%s' "$ASC_PRIVATE_KEY" > "$RUNNER_TEMP/asc/AuthKey_$ASC_KEY_ID.p8"
           chmod 600 "$RUNNER_TEMP/asc/AuthKey_$ASC_KEY_ID.p8"
           bundle="$(jq -r .appId mobile/design/brand.json)"
-          v="$(sed -E "s/.*'([0-9.]+)'.*/\1/" js/version.js)"
+          v="$SEND_VERSION"
+          case "$v" in '') v="$(sed -E "s/.*'([0-9.]+)'.*/\1/" js/version.js)";; *[!0-9.]*) echo "::error::send_version is like 0.189.0"; exit 1;; esac
           train="$(tr -d '[:space:]' < mobile/ios_testflight_version 2>/dev/null || true)"
           node mobile/tool/testflight_external.mjs "$RUNNER_TEMP/asc/AuthKey_$ASC_KEY_ID.p8" "$bundle" "${train:-$v}" "${{ inputs.send_build }}" "$v"
       - name: Remove the key
