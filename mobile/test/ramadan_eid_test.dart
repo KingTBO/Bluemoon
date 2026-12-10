@@ -1,4 +1,4 @@
-// Eid and after (0.191.0, Ramadan mode step 7; Tengbo picked "A · The moment", 2026-12-10): on Eid day, until sunset,
+// Eid and after (0.193.0, Ramadan mode step 7; Tengbo picked "A · The moment", 2026-12-10): on Eid day, until sunset,
 // Today is the moment (new crescent, "Eid Mubarak", the month in three numbers, What's next?, Send Eid Mubarak); the
 // After Ramadan sheet keeps one answer per season; Me has the row through Shawwal. Run with TZ=Europe/Oslo.
 // Ramadan 1448 = 8 February to 8 March 2027 (29 days), so Eid is 9 March; Shawwal 1448 runs to 7 April.

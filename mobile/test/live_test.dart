@@ -63,7 +63,7 @@ void main() {
     expect(short.containsKey('flame'), isFalse);
     expect(short['marks'], [4 / 12, 8 / 12, -1]);
     final ram = LiveFast.payload(await store(cur: {'start': now - 3 * H, 'goalH': 16, 'planId': 'ramadan'}), now)!;
-    expect(ram.keys.toSet(), {'start', 'goal', 'goalH', 'lang', 'ram', 'sky'}, reason: 'Ramadan\'s words outside the app (0.191.0)');
+    expect(ram.keys.toSet(), {'start', 'goal', 'goalH', 'lang', 'ram', 'sky'}, reason: 'Ramadan\'s words outside the app (0.193.0)');
     expect(ram['ram'], isTrue);
     final care = LiveFast.payload(await store(cur: {'start': now - 3 * H, 'goalH': 16}, care: true), now)!;
     expect(care.keys.toSet(), {'start', 'goal', 'goalH', 'lang', 'sky'});

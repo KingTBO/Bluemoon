@@ -594,7 +594,7 @@ enum Live {
   }
 }
 
-/// The app's words in English and Chinese (the same strings as lib/, L(en, zh)). A Ramadan fast (0.191.0) runs from Fajr
+/// The app's words in English and Chinese (the same strings as lib/, L(en, zh)). A Ramadan fast (0.193.0) runs from Fajr
 /// to Iftar: its ends, its headline and its title say so, and its button only opens the app (sunset ends the fast).
 struct Words {
   let zh: Bool

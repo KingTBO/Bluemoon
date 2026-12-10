@@ -2,9 +2,26 @@
 // device, which language, is it feedback or bug ... and content"). Every post has the same card: a title with the type,
 // then Type, App, Version, Device, Language and the message number, then the message itself as plain text, so nothing a
 // person writes can become a link, a mention or formatting. Pure, so slack_test.ts can check it without Slack.
+// 0.192.0 (Tengbo, 2026-12-10, picked "Optional email, off by default"): when the person turned on "You can reply to me",
+// the card adds "Reply to" with their email as a mail link (subject "Re: your Bluemoon feedback #N"), and every card ends
+// with a link that opens the message in Supabase and "React with ✅ once it is handled." Links, not buttons: a button
+// from a webhook app with no interactivity shows Slack's warning sign after each click.
 // Check: node supabase/functions/feedback/slack_test.ts
 
-export type Feedback = { id?: number | string | null; kind: string; text: string; app: string; device: string; lang: string };
+export type Feedback = {
+  id?: number | string | null; kind: string; text: string; app: string; device: string; lang: string;
+  reply?: string; open?: string;
+};
+
+/** An email the card may link to: plain letters only, so nothing in it can break out of Slack's <mailto:...|...> link. */
+export const EMAIL = /^[A-Za-z0-9._%+'-]{1,64}@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}$/;
+
+/** The mail link on the card: the reply opens with the subject filled in, in the language the person wrote in. */
+export function mailto(to: string, id: number | string | null | undefined, lang: string): string {
+  const n = id == null ? '' : ` #${id}`;
+  const subject = lang === 'zh' ? `回复：你的 Bluemoon 意见反馈${n}` : `Re: your Bluemoon feedback${n}`;
+  return `mailto:${to}?subject=${encodeURIComponent(subject)}`;
+}
 
 const TITLE: Record<string, string> = { bug: '🐞 Bug report', idea: '💡 Idea', other: '💬 Other feedback' };
 const TYPE: Record<string, string> = { bug: 'Bug', idea: 'Idea', other: 'Other' };
@@ -41,8 +58,22 @@ export function slackCard(f: Feedback) {
           field('No.', f.id == null ? '' : `#${f.id}`),
         ],
       },
+      ...(f.reply && EMAIL.test(f.reply)
+        ? [{ type: 'section', text: { type: 'mrkdwn', text: `*Reply to*\n<${mailto(f.reply, f.id, f.lang)}|${f.reply}>` } }]
+        : []),
       { type: 'section', text: { type: 'mrkdwn', text: '*Message*' } },
       { type: 'section', text: { type: 'plain_text', text: f.text, emoji: false } },
+      {
+        type: 'context',
+        elements: [{
+          type: 'mrkdwn',
+          text: [
+            f.reply && EMAIL.test(f.reply) ? 'Reply by email: tap the address above.' : 'No reply asked for.',
+            f.open && /^https:\/\/[^\s<>|]+$/.test(f.open) ? `<${f.open}|Open in Supabase>` : '',
+            'React with ✅ once it is handled.',
+          ].filter(Boolean).join('  ·  '),
+        }],
+      },
       { type: 'divider' },
     ],
   };

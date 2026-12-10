@@ -308,7 +308,7 @@ class DaysState extends State<DaysScreen> with TickerProviderStateMixin {
               ? MoonsView(key: const ValueKey('moons'), s: s, now: TodayScreen.clock())
               : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             if (first1) _firstUse(pal, zh, l) else _totals(pal, zh, l),
-            // through Shawwal, for someone who chose the six days (0.191.0)
+            // through Shawwal, for someone who chose the six days (0.193.0)
             if (ShawwalCard.on(s, TodayScreen.clock())) ShawwalCard(s: s, now: TodayScreen.clock()),
             _calendar(pal, zh, l, first1),
             if (!first1) ...[

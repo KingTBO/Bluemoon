@@ -108,7 +108,7 @@ extension RamStore on Store {
     var ch = _ramHeal(now);
     ch = (ramMode(now) ? _ramPark(now) : _ramUnpark()) || ch;
     final on = ramMode(now), c = cur;
-    // a sunset fast after Ramadan (0.191.0) is kept at sunset by itself, as a Ramadan day is
+    // a sunset fast after Ramadan (0.193.0) is kept at sunset by itself, as a Ramadan day is
     if (c != null && c.planId == 'sunna') {
       final end = c.start + (c.goalH * H).round();
       if (now >= end) {
@@ -359,7 +359,7 @@ extension RamMoons on Store {
     return w != null && w.n == 1 ? RamSeason(w.start, w.days, 0, w.cal) : null;
   }
 
-  // ---------- Eid and after (0.191.0, Tengbo picked "A · The moment", 2026-12-10) ----------
+  // ---------- Eid and after (0.193.0, Tengbo picked "A · The moment", 2026-12-10) ----------
 
   /// The Ramadan that ended yesterday, on Eid day (1 Shawwal); the test page's preview counts too.
   RamSeason? ramEidOf(int now) {
@@ -430,7 +430,7 @@ extension RamMoons on Store {
     return days.length;
   }
 
-  /// Today offers "Fast until sunset" (0.191.0, Tengbo picked "A · A quiet second button", 2026-12-10): a day of Shawwal
+  /// Today offers "Fast until sunset" (0.193.0, Tengbo picked "A · A quiet second button", 2026-12-10): a day of Shawwal
   /// after Eid while fewer than six are kept, or a Monday or Thursday, as the person answered After Ramadan. From dawn
   /// until an hour before sunset, never on Eid, never in Ramadan mode, Care mode or the China edition, and never on a day
   /// that already has one. [six] is the count so far for Shawwal, null for Monday and Thursday.

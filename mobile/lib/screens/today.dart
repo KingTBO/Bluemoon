@@ -337,7 +337,7 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
       Sounds.play('goal');
       _boost++;
     }
-    // Eid day (0.191.0, Tengbo picked "A · The moment"): until sunset Today is the moment itself
+    // Eid day (0.193.0, Tengbo picked "A · The moment"): until sunset Today is the moment itself
     if (s.ramEidNow(t)) return EidMoment(key: const ValueKey('eid'), s: s, now: t);
     final sk = SkyNow.of(s, t), sun = sk.sun, hp = sk.hp;
     final cur = s.cur, le = s.lastFast, p = s.plan;
@@ -382,7 +382,7 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
     final left = math.max(1, ((((turnAt - hp) % 24 + 24) % 24) * 60).round());
     final evEn = moonNow ? 'Sunrise' : 'Sunset', evZh = moonNow ? '日出' : '日落';
     final skyTxt = countDown ? (zh ? '${hmTxt(left, zh)}后$evZh' : '$evEn in ${hmTxt(left, zh)}') : (zh ? '$evZh ' : '$evEn ') + clockH(turnAt);
-    final sunF = cur?.planId == 'sunna'; // a sunset fast after Ramadan (0.191.0)
+    final sunF = cur?.planId == 'sunna'; // a sunset fast after Ramadan (0.193.0)
     final chip = rmd || ramF ? _ramChip(t, rp) : (sunF ? _l('Sunset', '日落') : '${cur != null ? planById(cur.planId, cur.goalH).fast : p.fast}${_l('h', '小时')}');
 
     // the readout
@@ -502,7 +502,7 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
       }
       // a Ramadan fast is not ended by hand: sunset ends it
       act = ramF ? _l('I’m not fasting today', '今天不斋戒') : (_holding ? _l('Keep holding…', '继续按住…') : _l('Hold to end fast', '按住结束断食'));
-      // no stages or flame for a fast of faith: Ramadan's, nor a sunset fast after it (0.191.0)
+      // no stages or flame for a fast of faith: Ramadan's, nor a sunset fast after it (0.193.0)
       showNow = !s.care && !ramF && !sunF;
     } else {
       // The eating window has no countdown (Tengbo, 2026-12-03: "a clock countdown during the eating window feels quite
@@ -537,7 +537,7 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
           }
         : null;
     final actHidden = rmd && cur == null && ramTap == null && !brk && !chd;
-    // after Ramadan (0.191.0, Tengbo picked "A · A quiet second button"): on a Shawwal day or a Monday or Thursday, as
+    // after Ramadan (0.193.0, Tengbo picked "A · A quiet second button"): on a Shawwal day or a Monday or Thursday, as
     // the person chose, a quiet "Fast until sunset" under the main button; never during a sunset fast or a break
     final sun0 = rmd || ramF || sunF || brk || chd ? null : s.ramSunnaDay(t);
     final sunLabel = sun0 == null
@@ -1479,7 +1479,7 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
   }
 
   /// [tap] replaces Start and the hold (Ramadan's buttons are plain taps); [quiet] draws it as glass, like End.
-  /// "Fast until sunset" (0.191.0): quiet glass under the main button; a plain tap starts the day's fast from dawn.
+  /// "Fast until sunset" (0.193.0): quiet glass under the main button; a plain tap starts the day's fast from dawn.
   Widget _sunnaButton(SkyTheme c, String label, String hint) => Padding(
     padding: const EdgeInsets.symmetric(horizontal: 16),
     child: Semantics(

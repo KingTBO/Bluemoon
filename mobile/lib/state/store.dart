@@ -89,7 +89,7 @@ class Store extends ChangeNotifier {
   /// back as it was when the preview or Ramadan mode ends (Tengbo, 2026-12-10).
   CurFast? ramParked;
 
-  /// What comes after Ramadan (0.191.0, Tengbo picked "A · The moment", 2026-12-10), answered on Eid's sheet or in Me:
+  /// What comes after Ramadan (0.193.0, Tengbo picked "A · The moment", 2026-12-10), answered on Eid's sheet or in Me:
   /// 'six' (six days of Shawwal), 'mt' (Monday and Thursday) or 'plan' (back to the everyday plan); [ramAfterCal] is
   /// the season it answers (its calendar day 1). Null until answered.
   String? ramAfter;
