@@ -11,11 +11,13 @@
 # "china-testflight", so a China change can be tried on a phone before it merges. The Apple secrets are the same
 # four as the global app's (.github/workflows/ios.yml). Builds of the native app's own branch also go to 轻伴's external
 # testers (job "external", Tengbo 2026-12-09); pull request builds stay with the internal testers.
+# The Mac jobs run on Tengbo's MacBook Pro when it is online, else on GitHub's macos-latest (mac-runner.yml,
+# docs/mac-runner.md).
 name: iPhone app (China edition)
 on:
   pull_request:
     types: [opened, synchronize, reopened, labeled]
-    paths: ['mobile/**', 'js/version.js', '.github/workflows/ios-cn.yml']
+    paths: ['mobile/**', 'js/version.js', '.github/workflows/ios-cn.yml', '.github/workflows/mac-runner.yml']
   workflow_dispatch:
     inputs:
       preview:
@@ -40,8 +42,14 @@ concurrency:
   group: ios-cn-${{ github.ref }}${{ github.event.action == 'labeled' && github.event.label.name != 'china-testflight' && format('-{0}', github.run_id) || '' }}
   cancel-in-progress: true
 jobs:
+  mac:
+    uses: ./.github/workflows/mac-runner.yml
+    secrets:
+      RUNNER_STATUS_TOKEN: ${{ secrets.RUNNER_STATUS_TOKEN }}
+
   testflight:
-    runs-on: macos-latest
+    needs: mac
+    runs-on: ${{ fromJSON(needs.mac.outputs.runs-on) }}
     timeout-minutes: 60
     outputs:
       version: ${{ steps.v.outputs.version }}
@@ -260,8 +268,9 @@ jobs:
   # "debug the sign-in page" call (tool/onetap_preview_patch.py). Run by hand: Run workflow, tick "preview".
   # No signing, no upload; the pictures are the run's artifact "one-tap".
   preview:
+    needs: mac
     if: github.event_name == 'workflow_dispatch' && inputs.preview
-    runs-on: macos-latest
+    runs-on: ${{ fromJSON(needs.mac.outputs.runs-on) }}
     timeout-minutes: 45
     defaults:
       run:
@@ -329,6 +338,8 @@ jobs:
             shot small app "" 12
             shot small-agree app login 16
             said
+            xcrun simctl shutdown "$dev" || true
+            xcrun simctl delete "$dev" || true   # made fresh each run; on Tengbo's Mac it would pile up
           else
             echo "no iPhone SE simulator on this machine"
           fi
