@@ -102,7 +102,7 @@ void main() {
 
   test('signed in with permission: the token and language reach Supabase once, and again when the language changes', () async {
     final (s, _) = await boot();
-    expect(saved().single, {'p_token': 'tok-aaaaaaaaaaaaaaaaaaaaaaaa', 'p_platform': 'android', 'p_lang': 'en', 'p_cheers': true});
+    expect(saved().single, {'p_token': 'tok-aaaaaaaaaaaaaaaaaaaaaaaa', 'p_platform': 'android', 'p_lang': 'en', 'p_cheers': true, 'p_suhoor': false});
     expect(channel, ['channel en'], reason: 'Android names the "cheers" channel in the app\'s language');
     s.refresh();
     await pumpEventQueue();
@@ -156,6 +156,43 @@ void main() {
     expect(saved().last['p_cheers'], isTrue);
     await Push.i.setOn(false);
     expect(saved().last['p_cheers'], isFalse);
+  });
+
+  test('Wake me for suhoor: off by default, the switch tells Supabase, and an older database still saves the rest', () async {
+    final (_, p) = await boot(perm: 'unknown', port: FakePort(answer: 'granted'));
+    expect(Push.i.suhoor, isFalse);
+    await Push.i.setSuhoor(true);
+    expect(p.asks, 1, reason: 'turning it on asks the system when it was never asked');
+    expect(saved().last['p_suhoor'], isTrue);
+    expect(saved().last['p_cheers'], isTrue);
+    await Push.i.setSuhoor(false);
+    expect(saved().last['p_suhoor'], isFalse);
+
+    // a database without supabase/ramadan_push.sql: the five-argument call fails, the old four-argument one saves the token
+    Push.i.reset();
+    calls.clear();
+    Cloud.client = () => MockClient((r) async {
+      final b = r.body.isEmpty ? {} : jsonDecode(r.body) as Map;
+      calls.add((r.url.path, b));
+      if (r.url.path == '/rest/v1/rpc/save_push_token' && b.containsKey('p_suhoor')) {
+        return http.Response(jsonEncode({'code': 'PGRST202', 'message': 'Could not find the function'}), 404, headers: {'content-type': 'application/json'});
+      }
+      return http.Response('null', 200, headers: {'content-type': 'application/json'});
+    });
+    await boot();
+    expect(saved().map((m) => m.containsKey('p_suhoor')), [true, false]);
+  });
+
+  test('a tapped suhoor wake-up or Eid greeting opens that group too', () async {
+    final tabs = <int>[];
+    final (s, p) = await boot();
+    s.goTab = tabs.add;
+    p.opens.add({'kind': 'suhoor', 'gid': 'g1'});
+    await pumpEventQueue();
+    p.opens.add({'kind': 'eid', 'gid': 'g1'});
+    await pumpEventQueue();
+    expect(tabs, [2, 2]);
+    expect(s.friends.view?.id, 'g1');
   });
 
   test('signing out takes this phone\'s token back before the session ends', () async {
@@ -225,6 +262,12 @@ void main() {
     await tapK(t, 'me-notify');
     expect(find.text('Cheers'), findsOneWidget);
     expect(cheer(t).value, isTrue);
+    // Ramadan mode (on in this phone's data): Wake me for suhoor, off until turned on (0.200.0)
+    final wake = find.descendant(of: k('nt-suhoor'), matching: find.byType(CupertinoSwitch));
+    expect(t.widget<CupertinoSwitch>(wake).value, isFalse);
+    await t.tap(wake);
+    await step(t, 400);
+    expect(Push.i.suhoor, isTrue);
     await t.tap(find.descendant(of: k('nt-cheer'), matching: find.byType(CupertinoSwitch)));
     await step(t, 400);
     expect(Push.i.on, isFalse);

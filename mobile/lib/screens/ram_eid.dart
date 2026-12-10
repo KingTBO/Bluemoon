@@ -46,6 +46,32 @@ class EidMoment extends StatefulWidget {
 }
 
 class _EidMomentState extends State<EidMoment> {
+  // Send Eid Mubarak (0.200.0): to the person's groups when signed in with a group; the share sheet otherwise
+  bool _sending = false;
+  List<String>? _sentTo;
+
+  Future<void> _send(bool zh) async {
+    final s = widget.s, f = s.friends;
+    Haptics.play('light');
+    if (!f.enabled || !f.signedIn || f.groups.isEmpty) {
+      FrShare.share(zh ? '开斋节快乐！🌙' : 'Eid Mubarak! 🌙').catchError((_) {});
+      return;
+    }
+    if (_sending || _sentTo != null) return;
+    setState(() => _sending = true);
+    final r = await f.eidToGroups(f.today());
+    if (!mounted) return;
+    setState(() {
+      _sending = false;
+      _sentTo = r;
+    });
+    if (r == null) {
+      FrShare.share(zh ? '开斋节快乐！🌙' : 'Eid Mubarak! 🌙').catchError((_) {}); // the server could not: the share sheet
+    } else {
+      Haptics.play('success');
+    }
+  }
+
   @override
   void initState() {
     super.initState();
@@ -181,14 +207,22 @@ class _EidMomentState extends State<EidMoment> {
                       child: Pressable(
                         key: const ValueKey('eidSend'),
                         scale: .97,
-                        onTap: () {
-                          Haptics.play('light');
-                          FrShare.share(l('Eid Mubarak! 🌙', '开斋节快乐！🌙')).catchError((_) {});
-                        },
+                        onTap: () => _send(zh),
                         child: Container(
                           constraints: const BoxConstraints(minHeight: 44, minWidth: 200),
                           alignment: Alignment.center,
-                          child: Text(l('Send Eid Mubarak', '送上开斋节祝福'), style: TextStyle(fontSize: 17, height: 1.3, color: white.withValues(alpha: .82))),
+                          child: Text(
+                            _sentTo != null
+                                ? (_sentTo!.length == 1 ? l('Sent to ${_sentTo!.first} ✓', '已发给“${_sentTo!.first}” ✓') : l('Sent to your groups ✓', '已发给你的小组 ✓'))
+                                : _sending
+                                ? l('Sending…', '正在发送…')
+                                : l('Send Eid Mubarak', '送上开斋节祝福'),
+                            key: const ValueKey('eidSendText'),
+                            textAlign: TextAlign.center,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: 17, height: 1.3, color: white.withValues(alpha: .82)),
+                          ),
                         ),
                       ),
                     ),

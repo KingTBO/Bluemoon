@@ -66,6 +66,20 @@ class MainActivity : FlutterFragmentActivity() {
             }
             nm.createNotificationChannel(ch)
         }
+        // Ramadan's suhoor wake-up from a group (0.200.0, supabase/functions/cheer-push, kind 'suhoor'): its own channel,
+        // high importance so it sounds before dawn, with the reminder sound (a ceramic bowl and a water drop, bm_checkin2)
+        val wake = NotificationChannel("suhoor", if (zh) "封斋叫醒" else "Suhoor wake-up", NotificationManager.IMPORTANCE_HIGH).apply {
+            description = if (zh) "斋月里，小组里有人在黎明前叫醒大家时" else "In Ramadan, when someone in a group wakes the table before dawn"
+            setShowBadge(false)
+            setSound(
+                Uri.parse("android.resource://$packageName/${R.raw.bm_checkin2}"),
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build()
+            )
+        }
+        nm.createNotificationChannel(wake)
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
