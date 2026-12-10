@@ -1,6 +1,6 @@
 import 'package:flutter/widgets.dart';
 
-/// The colours of 轻伴's 「节后轻启季」 (Tengbo's picks, 2026-12-10): cream paper, seal red, the cut paper of a 窗花.
+/// The colours of 轻伴's 「节后轻断季」 (Tengbo's picks, 2026-12-10): cream paper, seal red, the cut paper of a 窗花.
 class SpringColors {
   final bool dark;
   const SpringColors(this.dark);

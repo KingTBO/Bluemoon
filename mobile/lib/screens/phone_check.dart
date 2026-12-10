@@ -112,7 +112,7 @@ class PhoneCheck extends StatelessWidget {
                 ),
                 // Ramadan 1448 begins about 8 February 2027: until then testers pretend today is a day of Ramadan
                 if (!isChina) _ramPreview(context, p),
-                // 轻伴's 节后轻启季 runs 14 February to 6 March 2027: until then testers pretend today is one of its days
+                // 轻伴's 节后轻断季 runs 14 February to 6 March 2027: until then testers pretend today is one of its days
                 if (isChina) _springPreview(context, p),
               ],
             ),
@@ -126,18 +126,18 @@ class PhoneCheck extends StatelessWidget {
     final now = DateTime.now().millisecondsSinceEpoch, on = store.springPreview != null;
     final n = on ? store.springDay(now) : null;
     return CupertinoListSection.insetGrouped(
-      header: Text(L(context, 'AFTER-HOLIDAY SEASON PREVIEW', '节后轻启季预览')),
+      header: Text(L(context, 'AFTER-HOLIDAY SEASON PREVIEW', '节后轻断季预览')),
       footer: Text(
         L(
           context,
           'The season runs from 14 February to 6 March 2027. This pretends today is one of its days, so its look can be seen now. Only on this phone; it changes no fast.',
-          '节后轻启季是 2027 年 2 月 14 日到 3 月 6 日。这里假装今天是其中一天，现在就能看到节日的样子。只在这台手机上，不会改动任何断食记录。',
+          '节后轻断季是 2027 年 2 月 14 日到 3 月 6 日。这里假装今天是其中一天，现在就能看到节日的样子。只在这台手机上，不会改动任何断食记录。',
         ),
       ),
       children: [
         CupertinoListTile(
           key: const ValueKey('springPreview'),
-          title: Text(L(context, 'Preview the season', '预览节后轻启季')),
+          title: Text(L(context, 'Preview the season', '预览节后轻断季')),
           trailing: CupertinoSwitch(value: on, activeTrackColor: p.tint, onChanged: (v) => store.setSpringPreview(v ? 7 : null, now)),
         ),
         if (on)

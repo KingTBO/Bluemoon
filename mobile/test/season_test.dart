@@ -1,4 +1,4 @@
-// 轻伴's 「节后轻启季」 (Tengbo, 2026-12-10): the season's dates (lib/core/season.dart), the 窗花 it is drawn with
+// 轻伴's 「节后轻断季」 (Tengbo, 2026-12-10): the season's dates (lib/core/season.dart), the 窗花 it is drawn with
 // (lib/ui/papercut.dart), and Me in the season's look, which Tengbo picked from pictures ("甲 窗花纸页"): cream paper,
 // the 月与梅 窗花 at the top right, a group with the 节日外观 switch. Bluemoon never has any of it.
 import 'dart:convert';
@@ -123,7 +123,7 @@ void main() {
       expect(k('mePaper'), findsOneWidget);
       expect(k('meCut'), findsOneWidget);
       expect(k('grpSpring'), findsOneWidget);
-      expect(find.text('节后轻启季'), findsOneWidget);
+      expect(find.text('节后轻断季'), findsOneWidget);
       expect(find.text('节日外观'), findsOneWidget);
       final end = keyToDate(s.springSeason(DateTime.now().millisecondsSinceEpoch)!.last);
       expect(find.text('第 7 天 · 到 ${end.month} 月 ${end.day} 日'), findsOneWidget);

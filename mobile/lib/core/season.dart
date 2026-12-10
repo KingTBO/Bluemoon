@@ -1,4 +1,4 @@
-// 轻伴's 「节后轻启季」 (Tengbo, 2026-12-10): the three weeks after Spring Festival, when people in China go back to
+// 轻伴's 「节后轻断季」 (Tengbo, 2026-12-10): the three weeks after Spring Festival, when people in China go back to
 // work and want their rhythm back. It comes and goes by the date, like Ramadan mode does in Bluemoon, and exists
 // only in the China edition. The design (every tab and the setup) is
 // /mnt/project-files/fasting-app/china/spring-season/jiehou-qingqi-final-v5.png; rules in docs/china-edition.md.

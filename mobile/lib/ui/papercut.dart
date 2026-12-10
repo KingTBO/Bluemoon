@@ -5,7 +5,7 @@ import 'package:flutter/widgets.dart';
 
 import 'svg_path.dart';
 
-// 窗花 (paper-cuts) for 轻伴's 「节后轻启季」, the three weeks after Spring Festival (Tengbo, 2026-12-10, picked
+// 窗花 (paper-cuts) for 轻伴's 「节后轻断季」, the three weeks after Spring Festival (Tengbo, 2026-12-10, picked
 // "B · 月与梅" from pictures: /mnt/project-files/fasting-app/china/spring-season/, src/cut.js is the drawing this
 // file is a port of). Drawn the way paper is cut: one sheet, things removed. A design is a list of shapes, each
 // either paper (kept) or a cut (removed), painted in order inside one layer. The two classic cuts are used

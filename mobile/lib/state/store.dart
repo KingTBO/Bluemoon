@@ -120,7 +120,7 @@ class Store extends ChangeNotifier {
   /// Set when sunset keeps the day's fast while Today is open: Today plays the chime once and clears it.
   bool ramChime = false;
 
-  /// 轻伴's 「节后轻启季」 (lib/core/season.dart, lib/state/season.dart). The test page's preview: the day that
+  /// 轻伴's 「节后轻断季」 (lib/core/season.dart, lib/state/season.dart). The test page's preview: the day that
   /// pretends to be the season's first. This phone only.
   String? springPreview;
   static const springPreviewKey = 'qingban:springPreview';

@@ -3,7 +3,7 @@ import '../core/edition.dart';
 import '../core/season.dart';
 import 'store.dart';
 
-/// 轻伴's 「节后轻启季」 on this phone (rules: lib/core/season.dart). Bluemoon never has it.
+/// 轻伴's 「节后轻断季」 on this phone (rules: lib/core/season.dart). Bluemoon never has it.
 extension SpringStore on Store {
   /// Which day of the season it is (1 to 21), or null: outside it, or not the China edition.
   int? springDay(int now) => isChina ? springDayOf(dayKey(now), preview: springPreview) : null;

@@ -88,7 +88,7 @@ class AvatarButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final pal = Palette.of(context), zh = Lang.of(context);
-    final sl = SpringLook.of(context); // 轻伴's 节后轻启季: the camera mark is seal red, on the paper
+    final sl = SpringLook.of(context); // 轻伴's 节后轻断季: the camera mark is seal red, on the paper
     final a = s.cloud.auth, pick = avatarNow(s);
     final fallback = a == null ? '' : avatarDefault(a.uid.isNotEmpty ? a.uid : a.email);
     return Semantics(

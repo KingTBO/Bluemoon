@@ -80,7 +80,7 @@ class MiTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final pal = Palette.of(context), dark = pal.dark, sl = SpringLook.of(context);
-    // 轻伴's 节后轻启季: every tile is a red line icon on pale red, as in the season's setup
+    // 轻伴's 节后轻断季: every tile is a red line icon on pale red, as in the season's setup
     final (bg, fg) = sl != null ? (sl.tile, sl.red) : switch (tone) {
       'gold' => dark ? (const Color(0x38FFD60A), const Color(0xFFFFD60A)) : (const Color(0xFFFFE48A), const Color(0xFF4A3A00)),
       'navy' => (dark ? const Color(0xFF262B4D) : const Color(0xFF0E1430), const Color(0xFFF4EFE2)),
@@ -117,7 +117,7 @@ class _MeScreenState extends State<MeScreen> {
   Store get s => widget.store;
   bool _usualOpen = false;
   bool? _orbOk; // can this phone draw the 3D moon (the shader loaded)?
-  SpringColors? _sl; // 轻伴's 节后轻启季 look, while it shows (set in build)
+  SpringColors? _sl; // 轻伴's 节后轻断季 look, while it shows (set in build)
 
   @override
   void initState() {
@@ -137,7 +137,7 @@ class _MeScreenState extends State<MeScreen> {
     String l(String en, String z) => zh ? z : en;
     s.careTick(now);
     final care = s.care, offA = s.offNow(now), kitchen = s.why.contains('snack');
-    // 轻伴's 节后轻启季 (Tengbo picked "甲 窗花纸页", 2026-12-10): the page turns to cream paper with the 月与梅 窗花
+    // 轻伴's 节后轻断季 (Tengbo picked "甲 窗花纸页", 2026-12-10): the page turns to cream paper with the 月与梅 窗花
     // at the top right, while the season runs and its switch (the group under the name) is on
     final spring = s.springDay(now), sl = spring != null && s.festive ? SpringColors(pal.dark) : null;
     _sl = sl;
@@ -155,7 +155,7 @@ class _MeScreenState extends State<MeScreen> {
             children: [
               _account(pal, zh, l),
               if (spring != null) ...[
-                _gh(pal, l('After the holiday', '节后轻启季')),
+                _gh(pal, l('After the holiday', '节后轻断季')),
                 _group(pal, key: const ValueKey('grpSpring'), [
                   _sw(pal, 'festive', '', '', l('Festive look', '节日外观'), s.festive, s.setFestive, sub: _springSub(spring, now, zh), lead: PaperCut(CutArt.plum, key: const ValueKey('mi-festive'), color: (sl ?? SpringColors(pal.dark)).cut, size: 30)),
                 ]),
