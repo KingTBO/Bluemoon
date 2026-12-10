@@ -564,7 +564,7 @@ extension _Steps on SetupState {
           ]),
         ),
       if (stOf(ob.plan!) == 'soft')
-        _Note(l('New to fasting? Start at 13:11 or 16:8 and step up after a few fasts.', '第一次断食？先从 13:11 或 16:8 开始，几次之后再往上加。'), ink: ink, size: 14, color: ink.label),
+        _Note(l('New to fasting? Start at 13:11 or 16:8 and step up after a few fasts.', '第一次断食？先从 ${ratio(13, 11)} 或 ${ratio(16, 8)} 开始，几次之后再往上加。'), ink: ink, size: 14, color: ink.label),
       if (risky) _Note(l('Longer fasts stay off for you.', '长时间断食对你保持关闭。'), ink: ink, size: 13),
       Padding(
         padding: const EdgeInsets.only(top: 16),

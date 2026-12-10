@@ -88,10 +88,13 @@ Map<String, int> frCounts(List<Map> rows) {
 }
 
 /// "Today · 3 fasting · 1 reached goal · 1 resting".
-String frSummary(List<Map> rows, String label, bool zh) {
+/// In Ramadan mode ([ram], today) a Ramadan fast that reached sunset counts as "iftar done" (0.190.0).
+String frSummary(List<Map> rows, String label, bool zh, {bool ram = false}) {
   final n = frCounts(rows), parts = [label];
+  final iftar = ram ? rows.where((x) => x['status'] == 'reached' && frIsRam(x)).length : 0, reached = n['reached']! - iftar;
   if (n['fasting']! > 0) parts.add(zh ? '${n['fasting']} 人断食中' : '${n['fasting']} fasting');
-  if (n['reached']! > 0) parts.add(zh ? '${n['reached']} 人达成目标' : '${n['reached']} reached goal');
+  if (iftar > 0) parts.add(zh ? '$iftar 人已开斋' : '$iftar iftar done');
+  if (reached > 0) parts.add(zh ? '$reached 人达成目标' : '$reached reached goal');
   if (n['fasted']! > 0) parts.add(zh ? '${n['fasted']} 人已断食' : '${n['fasted']} fasted');
   if (n['resting']! > 0) parts.add(zh ? '${n['resting']} 人休息' : '${n['resting']} resting');
   return parts.join(' · ');
@@ -210,7 +213,8 @@ List<Map<String, dynamic>> dayRows({required List<Fast> fasts, required List<Str
 
 /// The arguments of the publish_me function, exactly. [streak] is the person's own days in a row (Today's count), or 0
 /// where the app keeps no streak (Care mode, Ramadan mode); left out, the database keeps what it has.
-Map<String, dynamic> frPayload({required List<Fast> fasts, int? curStart, double? curGoal, String? curPlan, required List<String> flexUsed, required List<TimeOff> off, required int now, int? streak}) {
+/// [kids] (0.190.0, Ramadan mode only): each child seat's nickname and today's word; left out, the database keeps what it has.
+Map<String, dynamic> frPayload({required List<Fast> fasts, int? curStart, double? curGoal, String? curPlan, required List<String> flexUsed, required List<TimeOff> off, required int now, int? streak, List<Map<String, String>>? kids}) {
   final l = liveState(curStart: curStart, curGoal: curGoal, curPlan: curPlan, flexUsed: flexUsed, off: off, now: now);
   return {
     'p_state': l['state'],
@@ -219,8 +223,52 @@ Map<String, dynamic> frPayload({required List<Fast> fasts, int? curStart, double
     'p_days': dayRows(fasts: fasts, flexUsed: flexUsed, off: off, now: now),
     'p_sacred': l['sacred'],
     'p_streak': ?streak?.clamp(0, 9999),
+    'p_kids': ?kids,
   };
 }
+
+// ---------- Ramadan's family table (0.190.0; Tengbo picked "A · Lanterns", 2026-12-09) ----------
+// In Ramadan mode a group's sky becomes a night of lanterns, one for each person, lit at that person's own iftar. Each
+// person shows one word: Fasting, Iftar done or Resting today. Never a reason, never hours, never their iftar time (it
+// would tell where they live): the board only says yes or no to "in the last two hours", which is when Cheer shows.
+
+/// A Ramadan fast today on this row. An older database has no such field: a fast without hours is a Ramadan one.
+bool frIsRam(Map row) {
+  final r = row['ramadan'];
+  if (r is bool) return r;
+  final s = row['status'];
+  return (s == 'fasting' || s == 'reached') && row['goal_hours'] == null;
+}
+
+/// The lantern is lit: their Ramadan fast reached iftar today (or an everyday fast its goal).
+bool frLit(Map row) => row['status'] == 'reached';
+
+/// The row's word in Ramadan mode.
+String frRamWord(Map row, bool zh) {
+  final s = row['status'];
+  if (s == 'resting') return zh ? '今天休息' : 'Resting today';
+  if (frIsRam(row)) return s == 'reached' ? (zh ? '已开斋' : 'Iftar done') : (zh ? '斋戒中' : 'Fasting');
+  return frRowText(row, zh);
+}
+
+/// Cheer in Ramadan: only in a friend's last two hours before iftar (Varun's research, Tengbo's yes, 2026-12-09); an older
+/// database that cannot say lets it through while they fast.
+bool frRamCheerable(Map row) => row['status'] == 'fasting' && row['near_iftar'] != false;
+
+/// A child's seat, as the board gives it: the nickname and today's word.
+typedef FrKid = ({String name, String word});
+
+List<FrKid> frKids(Map row) => [
+  for (final k in (row['kids'] is List ? row['kids'] as List : const []))
+    if (k is Map && k['n'] is String && const ['full', 'half', 'none'].contains(k['w'])) (name: k['n'] as String, word: k['w'] as String),
+];
+
+String frKidWord(String w, bool zh) => switch (w) {
+  'full' => zh ? '整天' : 'Full day',
+  'half' => zh ? '半天' : 'Half day',
+  'none' => zh ? '今天不斋' : 'Not today',
+  _ => zh ? '今天还没标记' : 'Not marked today',
+};
 
 bool frSame(Map? a, Map? b) => a != null && b != null && jsonEncode(a) == jsonEncode(b);
 

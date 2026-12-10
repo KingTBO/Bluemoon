@@ -11,7 +11,7 @@
 # "china-testflight", so a China change can be tried on a phone before it merges. The Apple secrets are the same
 # four as the global app's (.github/workflows/ios.yml). Builds of the native app's own branch also go to 轻伴's external
 # testers (job "external", Tengbo 2026-12-09); pull request builds stay with the internal testers.
-# The Mac jobs run on Tengbo's MacBook Pro when it is online, else on GitHub's macos-latest (mac-runner.yml,
+# The Mac jobs run on Tengbo's MacBook Pro when it is online, else on GitHub's Xcode 27 Macs (mac-runner.yml,
 # docs/mac-runner.md).
 name: iPhone app (China edition)
 on:
@@ -20,6 +20,10 @@ on:
     paths: ['mobile/**', 'js/version.js', '.github/workflows/ios-cn.yml', '.github/workflows/mac-runner.yml']
   workflow_dispatch:
     inputs:
+      runner:
+        description: 'Which Mac for this run: auto (Tengbo''s when it is online), mac (Tengbo''s) or hosted (GitHub''s); empty = repository variable IOS_RUNNER'
+        required: false
+        default: ''
       preview:
         description: 'Only photograph the one-tap sheet in the iPhone simulator (no build for TestFlight)'
         type: boolean
@@ -27,6 +31,13 @@ on:
       styles:
         description: 'Preview: the looks to photograph, space separated: app (dark), light, plain (without ios/Runner/OneTapSkin.swift)'
         default: 'app'
+      send_build:
+        description: 'Only send this already uploaded build number (e.g. 164) to the testers: both groups, then TestFlight review. No new build.'
+        default: ''
+      send_version:
+        description: "With send_build: that build's app version (as in Me), for What to Test; empty = this branch's"
+        required: false
+        default: ''
 permissions:
   contents: read
 # A pull request gets one run per label added; a run for any label other than china-testflight does nothing, so it
@@ -37,6 +48,8 @@ concurrency:
 jobs:
   mac:
     uses: ./.github/workflows/mac-runner.yml
+    with:
+      runner: ${{ inputs.runner || '' }}
     secrets:
       RUNNER_STATUS_TOKEN: ${{ secrets.RUNNER_STATUS_TOKEN }}
 
@@ -52,7 +65,7 @@ jobs:
       group: ios-signing
       cancel-in-progress: false
     if: >-
-      !inputs.preview &&
+      !inputs.preview && !inputs.send_build &&
       (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) &&
       (github.event.action != 'labeled' || github.event.label.name == 'china-testflight') &&
       (github.event_name == 'workflow_dispatch' ||
@@ -128,6 +141,26 @@ jobs:
           flutter build ios --release --no-codesign --build-name "${{ steps.v.outputs.marketing }}" --build-number "${{ github.run_number }}" \
             --dart-define=EDITION=cn --dart-define=CN_CLOUD_URL="$CN_CLOUD_URL" --dart-define=CN_CLOUD_KEY="$CN_CLOUD_KEY" \
             --dart-define=CN_ONETAP_IOS_KEY="$CN_ONETAP_IOS_KEY" --dart-define=CN_ONETAP_DIAG=true
+      # Tengbo's Mac (self-hosted) only: Xcode puts this run's new signing key in the default keychain, and his login
+      # keychain could not take it from the runner's background service ("User interaction is not allowed", 轻伴 run
+      # 48439984776, 2026-12-10). So the run gets a keychain of its own, unlocked, the default only until the step
+      # "Put the Mac's keychains back" (docs/mac-runner.md). GitHub's Macs skip this, as before.
+      - name: A keychain for this run (Tengbo's Mac)
+        if: steps.ok.outputs.go == 'true' && runner.environment == 'self-hosted'
+        working-directory: .
+        run: |
+          kc="$RUNNER_TEMP/signing.keychain-db"
+          pw="$(uuidgen)"
+          echo "::add-mask::$pw"
+          echo "MAC_KEYCHAINS=$(security list-keychains -d user | tr -d '" ' | tr '\n' ' ')" >> "$GITHUB_ENV"
+          echo "MAC_DEFAULT_KEYCHAIN=$(security default-keychain -d user | tr -d '" ')" >> "$GITHUB_ENV"
+          security delete-keychain "$kc" 2>/dev/null || true
+          security create-keychain -p "$pw" "$kc"
+          security set-keychain-settings -lut 7200 "$kc"
+          security unlock-keychain -p "$pw" "$kc"
+          security list-keychains -d user -s "$kc" $(security list-keychains -d user | tr -d '"')
+          security default-keychain -d user -s "$kc"
+          echo "SIGNING_KEYCHAIN=$kc" >> "$GITHUB_ENV"
       # automatic signing also registers the Live Activity extension's id (app.bluemoon.fasting.cn.LightlyLive) the
       # first time, through the same key
       - name: Archive and sign
@@ -178,6 +211,13 @@ jobs:
         if: always() && steps.ok.outputs.go == 'true'
         continue-on-error: true
         run: node tool/asc_dev_certs.mjs "$RUNNER_TEMP/asc/AuthKey_$ASC_KEY_ID.p8"
+      - name: Put the Mac's keychains back
+        if: always() && runner.environment == 'self-hosted'
+        working-directory: .
+        run: |
+          [ -n "$MAC_DEFAULT_KEYCHAIN" ] && security default-keychain -d user -s "$MAC_DEFAULT_KEYCHAIN"
+          [ -n "$MAC_KEYCHAINS" ] && security list-keychains -d user -s $MAC_KEYCHAINS
+          [ -n "$SIGNING_KEYCHAIN" ] && security delete-keychain "$SIGNING_KEYCHAIN" 2>/dev/null || true
       - name: Remove the key
         if: always()
         working-directory: .
@@ -217,6 +257,41 @@ jobs:
           bundle="$(jq -r .editions.cn.appId mobile/design/brand.json)"
           node mobile/tool/testflight_external.mjs "$RUNNER_TEMP/asc/AuthKey_$ASC_KEY_ID.p8" "$bundle" \
             "${{ needs.testflight.outputs.marketing }}" "${{ github.run_number }}" "${{ needs.testflight.outputs.version }}"
+      - name: Remove the key
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/asc"
+
+  # The same send-out by hand, for a build that is already in App Store Connect (Run workflow, "send_build" = its number):
+  # 2026-12-09 the valid 0.184.0 builds reached neither group on their own. Its TestFlight version is the train's.
+  send:
+    if: github.event_name == 'workflow_dispatch' && inputs.send_build != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+      TESTFLIGHT_GROUP: ${{ vars.CN_TESTFLIGHT_GROUP }}
+      EXPIRE_SUPERSEDED: ${{ vars.TESTFLIGHT_EXPIRE_SUPERSEDED }}
+      EDITION: cn
+      SEND_VERSION: ${{ inputs.send_version }}
+      WAIT_MINUTES: '20'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Send build ${{ inputs.send_build }} to 轻伴's testers
+        run: |
+          case "${{ inputs.send_build }}" in *[!0-9]*) echo "::error::send_build is a build number"; exit 1;; esac
+          mkdir -p "$RUNNER_TEMP/asc"
+          printf '%s' "$ASC_PRIVATE_KEY" > "$RUNNER_TEMP/asc/AuthKey_$ASC_KEY_ID.p8"
+          chmod 600 "$RUNNER_TEMP/asc/AuthKey_$ASC_KEY_ID.p8"
+          bundle="$(jq -r .editions.cn.appId mobile/design/brand.json)"
+          v="$SEND_VERSION"
+          case "$v" in '') v="$(sed -E "s/.*'([0-9.]+)'.*/\1/" js/version.js)";; *[!0-9.]*) echo "::error::send_version is like 0.189.0"; exit 1;; esac
+          train="$(tr -d '[:space:]' < mobile/ios_cn_testflight_version 2>/dev/null || true)"
+          node mobile/tool/testflight_external.mjs "$RUNNER_TEMP/asc/AuthKey_$ASC_KEY_ID.p8" "$bundle" "${train:-$v}" "${{ inputs.send_build }}" "$v"
       - name: Remove the key
         if: always()
         run: rm -rf "$RUNNER_TEMP/asc"

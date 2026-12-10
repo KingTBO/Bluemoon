@@ -224,6 +224,8 @@ do $$ declare res text := pg_get_function_result('public.group_board(uuid,date,d
   -- 0.132.0: a streak column is allowed (Tengbo's decision, 2 Dec 2026: friends see days in a row); nothing else changed
   assert res !~* 'weight|lat|lon|place', 'no weight or place columns';
   assert (select count(*) from regexp_matches(res, 'streak', 'g')) = 1, 'one streak column, a plain count: ' || res;
+  -- 0.190.0: two yes/no answers and the children's words for Ramadan's family table, still no time
+  assert res ~ 'ramadan boolean, near_iftar boolean, kids jsonb', 'the Ramadan columns: ' || res;
 end $$;
 -- the summary counts for the list screen
 do $$ declare r record; begin
@@ -356,6 +358,63 @@ end $$;
 :as_admin
 do $$ begin
   assert (select count(*) from pg_proc where proname = 'publish_me' and pronamespace = 'public'::regnamespace) = 1, 'one publish_me only, so a request never matches two';
+end $$;
+
+-- ===== Ramadan's family table (0.190.0) =====
+-- D keeps a Ramadan fast of 11 hours, 9 in: in its last two hours. Friends see "Ramadan" and "near iftar", never the hours.
+:as_d
+select public.publish_me('fasting', now() - interval '9 hours 30 minutes', 11, jsonb_build_array(jsonb_build_object('day', current_date, 'outcome', 'none')), true, 0,
+  '[{"n":" Zayd ","w":"half"},{"n":"Noor","w":"none"}]'::jsonb);
+:as_a
+do $$ declare g uuid := (select gid from t_g); r record; begin
+  select * into r from public.group_board(g, current_date, current_date) where display_name = 'Dee';
+  assert r.ramadan and r.near_iftar and r.status = 'fasting' and r.goal_hours is null, 'a Ramadan fast near iftar, no hours: ' || r::text;
+  assert r.kids = '[{"n":"Zayd","w":"half"},{"n":"Noor","w":"none"}]'::jsonb, 'the children''s nicknames and words, trimmed: ' || r.kids::text;
+  select * into r from public.group_board(g, current_date, current_date - 1) where display_name = 'Dee';
+  assert not r.ramadan and not r.near_iftar and r.kids = '[]'::jsonb, 'a past day shows none of it';
+  select * into r from public.group_board(g, current_date, current_date) where display_name = 'Ben';
+  assert not r.ramadan and not r.near_iftar and r.kids = '[]'::jsonb, 'an everyday fast is not Ramadan';
+end $$;
+-- earlier in the day: Ramadan, not yet near iftar
+:as_d
+select public.publish_me('fasting', now() - interval '5 hours', 11, '[]', true, 0);
+:as_a
+do $$ declare r record; begin
+  select * into r from public.group_board((select gid from t_g), current_date, current_date) where display_name = 'Dee';
+  assert r.ramadan and not r.near_iftar, 'five hours in of eleven: ' || r::text;
+  assert r.kids = '[{"n":"Zayd","w":"half"},{"n":"Noor","w":"none"}]'::jsonb, 'kids kept when not sent';
+end $$;
+-- iftar: the fast ends and today's row says so; the lamp stays lit for the rest of the day
+:as_d
+select public.publish_me('idle', null, null, jsonb_build_array(jsonb_build_object('day', current_date, 'outcome', 'fast', 'progress', 1, 'goal_hours', 11, 'sacred', true)), false, 0, '[]');
+:as_a
+do $$ declare r record; begin
+  select * into r from public.group_board((select gid from t_g), current_date, current_date) where display_name = 'Dee';
+  assert r.ramadan and not r.near_iftar and r.status = 'reached' and r.goal_hours is null, 'after iftar: ' || r::text;
+  assert r.kids = '[]'::jsonb, 'an empty list clears the seats';
+end $$;
+-- sharing off hides all of it; bad seats are refused
+:as_d
+select public.publish_me('fasting', now() - interval '10 hours', 11, jsonb_build_array(jsonb_build_object('day', current_date, 'outcome', 'none')), true, 0, '[{"n":"Zayd","w":"full"}]');
+select public.set_sharing((select gid from t_g), false);
+:as_a
+do $$ declare r record; begin
+  select * into r from public.group_board((select gid from t_g), current_date, current_date) where display_name = 'Dee';
+  assert not r.ramadan and not r.near_iftar and r.kids = '[]'::jsonb, 'sharing off: ' || r::text;
+end $$;
+:as_d
+select public.set_sharing((select gid from t_g), true);
+do $$ declare ok boolean; bad jsonb; begin
+  foreach bad in array array['{"n":"Zayd","w":"full"}', '[{"n":"","w":"full"}]', '[{"n":"Zayd","w":"maybe"}]', '[{"n":"Zayd","w":"full","age":7}]',
+                             '[{"n":"abcdefghijklmnopqrstu","w":"full"}]', '[{"n":"a","w":"full"},{"n":"b","w":"full"},{"n":"c","w":"full"},{"n":"d","w":"full"},{"n":"e","w":"full"}]',
+                             '[{"n":5,"w":"full"}]']::jsonb[] loop
+    ok := false; begin perform public.publish_me('idle', null, null, '[]', false, 0, bad); exception when others then ok := sqlerrm = 'bad_payload'; end;
+    assert ok, 'refused: ' || bad::text;
+  end loop;
+end $$;
+:as_a
+do $$ begin
+  assert (select kids from public.group_board((select gid from t_g), current_date, current_date) where display_name = 'Dee') = '[{"n":"Zayd","w":"full"}]'::jsonb, 'a refused list changes nothing';
 end $$;
 
 -- a sacred fast shows its progress but never its length

@@ -1,5 +1,7 @@
 // Send feedback (0.182.0, Tengbo picked "Form in Me, saved in our database", 2026-12-09): the row in Me > About, the
 // short form, what one message carries (and what it never does), the way an error keeps the words, and 中文.
+// 0.192.0 (Tengbo picked "Optional email, off by default", 2026-12-10): "You can reply to me", off each time, adds an
+// email only when it is turned on (the account's email filled in, never Apple's hidden relay address).
 // The server side is supabase/functions/feedback (Bluemoon) and the China server's helper /feedback (轻伴).
 import 'dart:convert';
 
@@ -192,5 +194,118 @@ void main() {
     expect(body['kind'], 'idea');
     expect(find.text('已发送，谢谢你。'), findsOneWidget);
     await step(t, 3000);
+  });
+
+  group('You can reply to me', () {
+    test('only a plain email (Bluemoon), or an email or WeChat ID (轻伴)', () {
+      for (final ok in ['maya@example.com', "o'brien+fb@mail.co.uk", ' a.b-c@qq.com ']) {
+        expect(feedbackReplyOk(ok), isTrue, reason: ok);
+      }
+      for (final bad in ['', 'maya', 'a@b', 'a b@c.com', 'x@y.com>evil', 'a@b.com|<!channel>', '${'a' * 75}@x.com']) {
+        expect(feedbackReplyOk(bad), isFalse, reason: bad);
+      }
+      expect(feedbackReplyOk('wxid_abc123'), isFalse, reason: 'Bluemoon answers by email only');
+      expect(feedbackReplyOk('wxid_abc123', china: true), isTrue);
+      expect(feedbackReplyOk('Tengbo_88', china: true), isTrue);
+      expect(feedbackReplyOk('12345678', china: true), isFalse, reason: 'a WeChat ID starts with a letter');
+      expect(feedbackBody(kind: 0, text: 'abc', app: 'x', device: 'd', zh: false, reply: ' maya@example.com ')['reply'], 'maya@example.com');
+      expect(feedbackBody(kind: 0, text: 'abc', app: 'x', device: 'd', zh: false, reply: '  ').containsKey('reply'), isFalse);
+    });
+
+    testWidgets('off when the form opens; off, no email is sent even when signed in', (t) async {
+      final (_, fake) = await openForm(t, signed: true);
+      expect(find.text('You can reply to me'), findsOneWidget);
+      expect(find.text('The team answers by email.'), findsOneWidget);
+      expect(t.widget<CupertinoSwitch>(find.byKey(const ValueKey('fbReply'))).value, isFalse);
+      expect(k('fbTo'), findsNothing);
+      await t.enterText(k('fbIn'), 'Love the moon');
+      await t.pump();
+      await t.tap(k('fbSend'));
+      await step(t, 600);
+      final body = jsonDecode(fake.got.single.body) as Map<String, dynamic>;
+      expect(body.containsKey('reply'), isFalse);
+      expect(fake.got.single.body.contains('tb@example.com'), isFalse);
+      await step(t, 3000);
+    });
+
+    testWidgets('on: the account email is filled in and sent with the message', (t) async {
+      final (_, fake) = await openForm(t, signed: true);
+      await t.enterText(k('fbIn'), 'The wheel skips a minute');
+      await t.pump();
+      await t.tap(k('fbReply'));
+      await t.pump();
+      expect(t.widget<CupertinoTextField>(find.byKey(const ValueKey('fbTo'))).controller!.text, 'tb@example.com');
+      expect(find.textContaining('Your email is used only to answer you.'), findsOneWidget);
+      await t.ensureVisible(k('fbSend')); // the sheet scrolls; with the email row Send sits lower
+      await t.pump();
+      await t.tap(k('fbSend'));
+      await step(t, 600);
+      final r = fake.got.single;
+      expect(r.headers.containsKey('Authorization'), isFalse, reason: 'still not tied to the account');
+      expect((jsonDecode(r.body) as Map<String, dynamic>)['reply'], 'tb@example.com');
+      await step(t, 3000);
+    });
+
+    testWidgets('signed out: Send waits for a real email; turning it off again sends none', (t) async {
+      final (_, fake) = await openForm(t);
+      await t.enterText(k('fbIn'), 'Days tab is blank');
+      await t.pump();
+      expect(sendOn(t), isTrue);
+      await t.tap(k('fbReply'));
+      await t.pump();
+      expect(t.widget<CupertinoTextField>(find.byKey(const ValueKey('fbTo'))).controller!.text, '');
+      expect(sendOn(t), isFalse, reason: 'switch on with no email');
+      await t.enterText(k('fbTo'), 'maya@');
+      await t.pump();
+      expect(sendOn(t), isFalse);
+      await t.enterText(k('fbTo'), 'maya@example.com');
+      await t.pump();
+      expect(sendOn(t), isTrue);
+      await t.tap(k('fbReply'));
+      await t.pump();
+      expect(k('fbTo'), findsNothing);
+      await t.ensureVisible(k('fbSend'));
+      await t.pump();
+      await t.tap(k('fbSend'));
+      await step(t, 600);
+      expect((jsonDecode(fake.got.single.body) as Map<String, dynamic>).containsKey('reply'), isFalse);
+      await step(t, 3000);
+    });
+
+    testWidgets('Apple\'s hidden relay address is never filled in', (t) async {
+      final fake = FakeFeedback();
+      Cloud.client = fake.client;
+      SharedPreferences.setMockInitialValues({
+        'lightly:v1': seeded(),
+        'lightly:auth': jsonEncode({...signedIn, 'email': 'x7k2@privaterelay.appleid.com'}),
+      });
+      deviceZoneName = 'Europe/Oslo';
+      final s = Store();
+      await s.load();
+      await t.binding.setSurfaceSize(const Size(412, 915));
+      await t.pumpWidget(App(store: s));
+      await step(t, 600);
+      await t.tap(k('tab3'));
+      await step(t, 800);
+      await t.scrollUntilVisible(k('me-feedback'), 300, scrollable: find.descendant(of: k('meScroll'), matching: find.byType(Scrollable)));
+      await t.pump();
+      await t.tap(k('me-feedback'));
+      await step(t, 700);
+      await t.tap(k('fbReply'));
+      await t.pump();
+      expect(t.widget<CupertinoTextField>(find.byKey(const ValueKey('fbTo'))).controller!.text, '');
+      await step(t, 3000);
+    });
+
+    testWidgets('中文', (t) async {
+      await openForm(t, lang: 'zh');
+      expect(find.text('可以回复我'), findsOneWidget);
+      expect(find.text('团队会通过邮件回复你。'), findsOneWidget);
+      await t.tap(k('fbReply'));
+      await t.pump();
+      expect(find.text('你的邮箱'), findsOneWidget);
+      expect(find.text('会附上邮箱、应用版本、手机型号和语言，邮箱只用来回复你。'), findsOneWidget);
+      await step(t, 3000);
+    });
   });
 }

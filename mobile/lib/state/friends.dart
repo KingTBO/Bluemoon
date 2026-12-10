@@ -329,7 +329,11 @@ class Friends extends ChangeNotifier {
     return [for (final u in v.order) if (by[u] != null) by[u]!];
   }
 
-  bool cheerable(FrRow x) => view?.wk.day == 6 && x['is_me'] != true && (x['status'] == 'fasting' || x['status'] == 'reached');
+  bool cheerable(FrRow x) =>
+      view?.wk.day == 6 &&
+      x['is_me'] != true &&
+      // in Ramadan a friend's Ramadan fast is cheered only in its last two hours, never after iftar (0.190.0)
+      (frIsRam(x) ? frRamCheerable(x) : (x['status'] == 'fasting' || x['status'] == 'reached'));
 
   // ---------- sharing my own day ----------
   // What goes out is exactly frPayload (a state, a plan in hours and seven small day rows), when it changes, and as a heartbeat.
@@ -345,6 +349,9 @@ class Friends extends ChangeNotifier {
     now: clock(),
     // Today's own count; Care mode and Ramadan mode keep no streak, so none goes out
     streak: s.care || s.ramMode(clock()) ? 0 : s.curStreak(clock()),
+    // child seats (0.190.0): their nicknames and today's words, only in Ramadan mode (an empty list clears them); outside
+    // it nothing is sent, and the board drops seats a day old by itself
+    kids: isChina || !s.ramMode(clock()) ? null : s.ramKidsOut(clock()),
   );
 
   Future<void> publish({bool force = false}) async {
@@ -356,9 +363,19 @@ class Friends extends ChangeNotifier {
       try {
         await cl.rpc('publish_me', p);
       } on CloudError catch (e) {
-        // a database from before 0.132.0 has no publish_me that takes the count: the day still goes out, without it
-        if (e.status != 404 || !p.containsKey('p_streak')) rethrow;
-        await cl.rpc('publish_me', {...p}..remove('p_streak'));
+        // a database from before 0.190.0 has no publish_me that takes the child seats, and one from before 0.132.0 none
+        // that takes the count: the day still goes out, without them (the seats then stay on this phone)
+        if (e.status != 404 || !(p.containsKey('p_streak') || p.containsKey('p_kids'))) rethrow;
+        var ok = false;
+        if (p.containsKey('p_kids')) {
+          try {
+            await cl.rpc('publish_me', {...p}..remove('p_kids'));
+            ok = true;
+          } on CloudError catch (e2) {
+            if (e2.status != 404 || !p.containsKey('p_streak')) rethrow;
+          }
+        }
+        if (!ok) await cl.rpc('publish_me', {...p}..remove('p_kids')..remove('p_streak'));
       }
       _pub = (last: p, at: clock(), busy: false);
     } catch (e) {

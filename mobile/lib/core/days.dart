@@ -202,6 +202,11 @@ class Totals {
   Map<String, dynamic> toJson() => {'hours': hours, 'n': n, 'avg': avg, 'since': since};
 }
 
+/// The everyday fasts: a Ramadan day ('ramadan') and a sunset fast after it ('sunna') stay in the calendar, marked as
+/// their own, but totals and averages are about the person's own plan only (Tengbo, 2026-12-10: "the average fasting
+/// data shall not be mixed, it shall only focus on regular fasting data").
+List<Fast> everyday(List<Fast> fasts) => [for (final f in fasts) if (f.plan != 'ramadan' && f.plan != 'sunna') f];
+
 Totals totals(List<Fast> fasts) {
   final l = finished(fasts);
   var h = 0.0;

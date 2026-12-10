@@ -3,7 +3,7 @@
 # The unsigned app is attached to the run as "lightly-iphone-<version>-unsigned". An iPhone only installs it after it is signed:
 # with a free Apple ID through Sideloadly or AltStore (it then stops opening after 7 days), or later through TestFlight
 # with the Apple Developer Program (docs/android-app.md, "Try it on an iPhone"). Nothing here uses a secret.
-# The Mac jobs run on Tengbo's MacBook Pro when it is online, else on GitHub's macos-latest (mac-runner.yml,
+# The Mac jobs run on Tengbo's MacBook Pro when it is online, else on GitHub's Xcode 27 Macs (mac-runner.yml,
 # docs/mac-runner.md).
 name: iPhone app
 on:
@@ -13,6 +13,19 @@ on:
     branches: [main]
     paths: ['mobile/**', 'js/version.js', '.github/workflows/ios.yml', '.github/workflows/mac-runner.yml']
   workflow_dispatch:
+    inputs:
+      runner:
+        description: 'Which Mac for this run: auto (Tengbo''s when it is online), mac (Tengbo''s) or hosted (GitHub''s); empty = repository variable IOS_RUNNER'
+        required: false
+        default: ''
+      send_build:
+        description: 'Send a build already in App Store Connect to the testers (its build number); nothing is built'
+        required: false
+        default: ''
+      send_version:
+        description: "With send_build: that build's app version (as in Me), for What to Test; empty = this branch's"
+        required: false
+        default: ''
 permissions:
   contents: read
 concurrency:
@@ -21,10 +34,13 @@ concurrency:
 jobs:
   mac:
     uses: ./.github/workflows/mac-runner.yml
+    with:
+      runner: ${{ inputs.runner || '' }}
     secrets:
       RUNNER_STATUS_TOKEN: ${{ secrets.RUNNER_STATUS_TOKEN }}
 
   build:
+    if: github.event_name != 'workflow_dispatch' || inputs.send_build == ''
     needs: mac
     runs-on: ${{ fromJSON(needs.mac.outputs.runs-on) }}
     timeout-minutes: 45
@@ -136,6 +152,26 @@ jobs:
         run: |
           flutter pub get
           flutter build ios --release --no-codesign --build-name "${{ steps.v.outputs.marketing }}" --build-number "${{ github.run_number }}"
+      # Tengbo's Mac (self-hosted) only: Xcode puts this run's new signing key in the default keychain, and his login
+      # keychain could not take it from the runner's background service ("User interaction is not allowed", 轻伴 run
+      # 48439984776, 2026-12-10). So the run gets a keychain of its own, unlocked, the default only until the step
+      # "Put the Mac's keychains back" (docs/mac-runner.md). GitHub's Macs skip this, as before.
+      - name: A keychain for this run (Tengbo's Mac)
+        if: steps.ok.outputs.go == 'true' && runner.environment == 'self-hosted'
+        working-directory: .
+        run: |
+          kc="$RUNNER_TEMP/signing.keychain-db"
+          pw="$(uuidgen)"
+          echo "::add-mask::$pw"
+          echo "MAC_KEYCHAINS=$(security list-keychains -d user | tr -d '" ' | tr '\n' ' ')" >> "$GITHUB_ENV"
+          echo "MAC_DEFAULT_KEYCHAIN=$(security default-keychain -d user | tr -d '" ')" >> "$GITHUB_ENV"
+          security delete-keychain "$kc" 2>/dev/null || true
+          security create-keychain -p "$pw" "$kc"
+          security set-keychain-settings -lut 7200 "$kc"
+          security unlock-keychain -p "$pw" "$kc"
+          security list-keychains -d user -s "$kc" $(security list-keychains -d user | tr -d '"')
+          security default-keychain -d user -s "$kc"
+          echo "SIGNING_KEYCHAIN=$kc" >> "$GITHUB_ENV"
       - name: Archive and sign
         if: steps.ok.outputs.go == 'true'
         run: |
@@ -170,6 +206,13 @@ jobs:
         if: always() && steps.ok.outputs.go == 'true'
         continue-on-error: true
         run: node tool/asc_dev_certs.mjs "$RUNNER_TEMP/asc/AuthKey_$ASC_KEY_ID.p8"
+      - name: Put the Mac's keychains back
+        if: always() && runner.environment == 'self-hosted'
+        working-directory: .
+        run: |
+          [ -n "$MAC_DEFAULT_KEYCHAIN" ] && security default-keychain -d user -s "$MAC_DEFAULT_KEYCHAIN"
+          [ -n "$MAC_KEYCHAINS" ] && security list-keychains -d user -s $MAC_KEYCHAINS
+          [ -n "$SIGNING_KEYCHAIN" ] && security delete-keychain "$SIGNING_KEYCHAIN" 2>/dev/null || true
       - name: Remove the key
         if: always()
         working-directory: .
@@ -208,6 +251,40 @@ jobs:
           bundle="$(jq -r .appId mobile/design/brand.json)"
           node mobile/tool/testflight_external.mjs "$RUNNER_TEMP/asc/AuthKey_$ASC_KEY_ID.p8" "$bundle" \
             "${{ needs.testflight.outputs.marketing }}" "${{ github.run_number }}" "${{ needs.testflight.outputs.version }}"
+      - name: Remove the key
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/asc"
+
+  # Run by hand (Run workflow, send_build = a build number): the same send-out as "external" for a build that is already
+  # in App Store Connect, when its own run was cancelled or gave up waiting. Nothing is built or merged.
+  send:
+    if: github.event_name == 'workflow_dispatch' && inputs.send_build != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+      TESTFLIGHT_GROUP: ${{ vars.TESTFLIGHT_GROUP }}
+      EXPIRE_SUPERSEDED: ${{ vars.TESTFLIGHT_EXPIRE_SUPERSEDED }}
+      SEND_VERSION: ${{ inputs.send_version }}
+      WAIT_MINUTES: '20'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Send build ${{ inputs.send_build }} to Bluemoon's testers
+        run: |
+          case "${{ inputs.send_build }}" in *[!0-9]*) echo "::error::send_build is a build number"; exit 1;; esac
+          mkdir -p "$RUNNER_TEMP/asc"
+          printf '%s' "$ASC_PRIVATE_KEY" > "$RUNNER_TEMP/asc/AuthKey_$ASC_KEY_ID.p8"
+          chmod 600 "$RUNNER_TEMP/asc/AuthKey_$ASC_KEY_ID.p8"
+          bundle="$(jq -r .appId mobile/design/brand.json)"
+          v="$SEND_VERSION"
+          case "$v" in '') v="$(sed -E "s/.*'([0-9.]+)'.*/\1/" js/version.js)";; *[!0-9.]*) echo "::error::send_version is like 0.189.0"; exit 1;; esac
+          train="$(tr -d '[:space:]' < mobile/ios_testflight_version 2>/dev/null || true)"
+          node mobile/tool/testflight_external.mjs "$RUNNER_TEMP/asc/AuthKey_$ASC_KEY_ID.p8" "$bundle" "${train:-$v}" "${{ inputs.send_build }}" "$v"
       - name: Remove the key
         if: always()
         run: rm -rf "$RUNNER_TEMP/asc"
