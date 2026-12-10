@@ -10,6 +10,7 @@ import '../native/haptics.dart';
 import 'icons.dart';
 import 'l10n.dart';
 import 'orb.dart';
+import 'sky_lanterns.dart';
 import 'sky.dart';
 import 'today_parts.dart';
 
@@ -20,11 +21,17 @@ class MoonInfo {
   final String cap; // "Time left"
   final String time; // "10:59:38"
   final String spoken; // the time as a screen reader says it
-  const MoonInfo({required this.pill, required this.cap, required this.time, required this.spoken});
+
+  /// 轻伴's 节后轻断季, 元宵 night (Tengbo picked 孔明灯 for it, 2026-12-10): the moon is full whatever the fast, sky
+  /// lanterns rise past it, and [greet] stands above the time.
+  final bool lantern;
+  final String greet;
+  const MoonInfo({required this.pill, required this.cap, required this.time, required this.spoken, this.lantern = false, this.greet = ''});
   @override
-  bool operator ==(Object other) => other is MoonInfo && other.pill == pill && other.cap == cap && other.time == time && other.spoken == spoken;
+  bool operator ==(Object other) =>
+      other is MoonInfo && other.pill == pill && other.cap == cap && other.time == time && other.spoken == spoken && other.lantern == lantern && other.greet == greet;
   @override
-  int get hashCode => Object.hash(pill, cap, time, spoken);
+  int get hashCode => Object.hash(pill, cap, time, spoken, lantern, greet);
 }
 
 /// Where the moon's disc is, [z] of the way from its place on Today ([c0], radius [r0]) to the close-up.
@@ -611,6 +618,16 @@ class _MoonCloseUpState extends State<MoonCloseUp> with TickerProviderStateMixin
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  if (_info.greet.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: Text(
+                        _info.greet,
+                        key: const ValueKey('moonGreet'),
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w600, height: 1.3, color: Color(0xFFFFD27A), shadows: [Shadow(color: Color(0xFF0E1430), blurRadius: 12)]),
+                      ),
+                    ),
                   Semantics(
                     container: true,
                     label: '${_info.cap}, ${_info.spoken}',
@@ -707,6 +724,13 @@ class _MoonCloseUpState extends State<MoonCloseUp> with TickerProviderStateMixin
                     fit: StackFit.expand,
                     children: [
                       RepaintBoundary(child: CustomPaint(painter: _MoonPainter(this, Listenable.merge([_z, _ax, _ay, _loaded, widget.orb.frame])))),
+                      if (_info.lantern && !sunny)
+                        AnimatedBuilder(
+                          key: const ValueKey('moonLanterns'),
+                          animation: _z,
+                          builder: (context, child) => Opacity(opacity: ((_z.value - .35) / .5).clamp(0.0, 1.0), child: child),
+                          child: SkyLanterns(still: _reduce),
+                        ),
                       words,
                     ],
                   ),
@@ -729,8 +753,11 @@ class _MoonPainter extends CustomPainter {
     final orb = s.widget.orb;
     if (!orb.mounted) return;
     final w = orb.widget, sky = s.widget.sky, z = s._z.value, k = z.clamp(0.0, 1.0), from = s._from;
-    final p = orb.shownP.clamp(0.0, 1.0);
-    final d = moonDisc(z, from.center, from.width * 84 / 236, size, p, w.wane, w.moon);
+    // 元宵 night: the light grows to a full moon on the way up, and goes back to the fast's own on the way down
+    final full = s._info.lantern && w.moon >= .5;
+    final u0 = ((z - .08) / .54).clamp(0.0, 1.0);
+    final p = full ? ui.lerpDouble(orb.shownP.clamp(0.0, 1.0), 1, u0 * u0 * (3 - 2 * u0))! : orb.shownP.clamp(0.0, 1.0);
+    final d = moonDisc(z, from.center, from.width * 84 / 236, size, p, w.wane && !full, w.moon);
     MoonCloseUp.lastDisc = d;
     // on the way back the turn eases out with the size, so the moon lands facing as Today shows it
     final ax = s._ax.value * k, ay = s._ay.value * k;
@@ -765,7 +792,7 @@ class _MoonPainter extends CustomPainter {
       org: d.c - Offset(side / 2, side / 2),
       side: side,
       p: p,
-      wane: w.wane,
+      wane: w.wane && !full,
       moon: w.moon,
       night: orb.night,
       // Today's glow says how far the fast is; round the large Sun it is simply the Sun's own, and the Moon has none

@@ -68,6 +68,34 @@ List<Path> _plumCut(double x, double y, double r, [double deg = 0]) => [
     _tf(p, x: x, y: y, deg: deg),
 ];
 
+/// A lotus petal pointing up, from radius r0 to r1, half-width w.
+Path _petal(double r0, double r1, double w, [double k = 1.05]) {
+  final l = r1 - r0;
+  return svgPath('M0 ${_f(-r0)} C${_f(w)} ${_f(-(r0 + l * .22))} ${_f(w * k)} ${_f(-(r0 + l * .62))} 0 ${_f(-r1)} '
+      'C${_f(-w * k)} ${_f(-(r0 + l * .62))} ${_f(-w)} ${_f(-(r0 + l * .22))} 0 ${_f(-r0)} Z');
+}
+
+/// 锯齿纹 along a spine: a fine slit with teeth on both sides, like a feather.
+Path _comb(double r0, double r1, int n, double t) {
+  final p = Path()
+    ..moveTo(-t * .12, -r0)
+    ..lineTo(0, -r1)
+    ..lineTo(t * .12, -r0)
+    ..close();
+  final l = r1 - r0, h = l / n * .3;
+  for (var i = 0; i < n; i++) {
+    final y = r0 + (i + .35) / n * l, tt = t * (1 - .55 * i / n);
+    for (final sx in const [1.0, -1.0]) {
+      p
+        ..moveTo(0, -(y - h))
+        ..lineTo(sx * tt, -(y + h * 2.2))
+        ..lineTo(0, -(y + h))
+        ..close();
+    }
+  }
+  return p;
+}
+
 List<_Op> _keep(Iterable<Path> ps) => [for (final p in ps) _Op(p, true)];
 List<_Op> _cut(Iterable<Path> ps) => [for (final p in ps) _Op(p, false)];
 
@@ -101,6 +129,36 @@ class CutArt {
     ..._keep(_ringOf(5, (_) => svgPath('M-.05 -.5 L.05 -.5 L.04 -.74 L-.04 -.74 Z'), 36)),
     ..._cut(_plumCut(0, 0, .62)),
   ]);
+
+  /// 角花: a 团花 for a corner, with its middle on the corner so the screen's edge cuts it (the setup pages).
+  static final CutArt corner = CutArt._([
+    ..._keep([_circle(0, 0, .95), ..._scallop(.95, 28, .06)]),
+    ..._cut(_ringOf(28, (_) => _moonCut(.9, 8, .016, -1), 6.4)),
+    ..._cut([_circle(0, 0, .82)]),
+    ..._keep([_teeth(.83, .76, 64, .7)]),
+    ..._keep(_ringOf(12, (_) => _petal(.3, .8, .1))),
+    ..._cut(_ringOf(12, (_) => _comb(.42, .74, 6, .045))),
+    ..._keep([_circle(0, 0, .34)]),
+    ..._cut(_ringOf(12, (_) => _moonCut(.3, 20, .014, 1), 15)),
+    ..._cut([_circle(0, 0, .2)]),
+    ..._keep(_ringOf(6, (_) => _petal(.02, .2, .06))),
+  ]);
+
+  /// 月与梅's crescent alone, as plain paper, on a circle of radius [r] around [c]: the paper moon setup carries in
+  /// its header. [wax] 0 is the crescent of the 窗花, 1 a whole disc; [at] 1 puts it where the 窗花 has it, 0 in the
+  /// middle. [disc] sets the radius of the whole disc (as a share of [r]) when it grows into the real moon.
+  static void paintMoon(Canvas canvas, Offset c, double r, Color color, {double wax = 0, double at = 0, double opacity = 1, double disc = .56}) {
+    if (opacity <= 0) return;
+    final m = c + Offset(-.2, -.08) * (r * at), d = (.2012 + wax * (1.1 - .2012)) * r * disc / .56;
+    final moon = Path()..addOval(Rect.fromCircle(center: m, radius: disc * r));
+    final bite = Path()..addOval(Rect.fromCircle(center: m + Offset(.894, -.447) * d, radius: disc * r * .5 / .56));
+    canvas.drawPath(
+      wax >= 1 ? moon : Path.combine(PathOperation.difference, moon, bite),
+      Paint()
+        ..color = color.withValues(alpha: opacity)
+        ..isAntiAlias = true,
+    );
+  }
 
   static List<_Op> _moonPlum() {
     const flowers = [(.36, .20, .115, 10.0), (.10, -.02, .1, 40.0), (.50, -.18, .105, 25.0), (.30, -.44, .095, 0.0), (.62, .44, .095, 50.0), (-.02, .36, .085, 20.0)];
@@ -141,10 +199,12 @@ class CutArt {
     ];
   }
 
-  /// Paints the cut in [color] on a circle of radius [r] around [c], turned by [turns] (1 = once round).
-  void paint(Canvas canvas, Offset c, double r, Color color, {double turns = 0}) {
+  /// Paints the cut in [color] on a circle of radius [r] around [c], turned by [turns] (1 = once round), as
+  /// see-through as [opacity] says.
+  void paint(Canvas canvas, Offset c, double r, Color color, {double turns = 0, double opacity = 1}) {
+    if (opacity <= 0) return;
     final box = Rect.fromCircle(center: c, radius: r * 1.06);
-    canvas.saveLayer(box, Paint());
+    canvas.saveLayer(box, Paint()..color = Color.fromRGBO(0, 0, 0, opacity.clamp(0.0, 1.0)));
     canvas.translate(c.dx, c.dy);
     if (turns != 0) canvas.rotate(turns * 2 * math.pi);
     canvas.scale(r);
