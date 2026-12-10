@@ -105,6 +105,8 @@ class Store extends ChangeNotifier {
   String? ramPreview;
 
   static const ramPreviewKey = 'bluemoon:ramPreview';
+  /// Ramadan mode as it was before the preview switched it on ('1' or '0'), this phone only.
+  static const ramOnWasKey = 'bluemoon:ramOnWas';
 
   /// Set when sunset keeps the day's fast while Today is open: Today plays the chime once and clears it.
   bool ramChime = false;
@@ -321,14 +323,15 @@ class Store extends ChangeNotifier {
         'customH': customH,
         'place': place.toJson(),
         'cur': cur?.toJson(),
-        if (ramParked != null) 'ramParked': ramParked!.toJson(),
+        // written even when empty, so an older copy of the state (what was loaded) never brings them back
+        'ramParked': ramParked?.toJson(),
         'fasts': [for (final f in fasts) f.toJson()],
         'flex': {...sub('flex'), ...flex.toJson()},
         'off': [for (final o in off) o.toJson()],
         'ramOff': ramOff,
         'ramMade': ramMade,
         'ramNext': ramNext,
-        if (ramKids.isNotEmpty) 'ramKids': ramKids,
+        'ramKids': ramKids.isEmpty ? null : ramKids,
         'ramAdj': {'shift': {for (final k in ramAdj.shift) k: 1}, 'eid': ramAdj.eid},
         'pray': {
           ...sub('pray')..removeWhere((k, _) => const ['pick', 'asr', 'rem', 'adj', 'suhoor'].contains(k)),

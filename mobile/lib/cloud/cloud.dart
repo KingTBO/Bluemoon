@@ -25,6 +25,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../brand/brand.g.dart';
 import '../core/edition.dart';
 import '../native/push.dart';
+import '../state/ram.dart';
 import '../state/stats.dart';
 import '../state/store.dart';
 import 'merge.dart';
@@ -506,12 +507,12 @@ class Cloud extends ChangeNotifier {
       final row = await pull();
       final remote = row?['data'];
       if (remote is Map) {
-        final local = store.toJson();
+        final local = store.cloudJson(); // the Ramadan preview stays on this phone
         if (store.cloudUid != a.uid) local['mod'] = 0; // first time on this phone: the account's settings win, fasts are combined
         final m = merge(local, remote.cast<String, dynamic>())..['cloudUid'] = a.uid;
         final p = m['place'];
         if (p is Map && p['key'] == 'here' && p['lat'] == null) m['place'] = {'key': 'zone'}; // coordinates stay on the phone
-        store.applyJson(m);
+        store.applyCloud(m);
         if (store.onboarded) store.careApply();
         store.save(quiet: true);
         store.refresh();
@@ -519,7 +520,7 @@ class Cloud extends ChangeNotifier {
         store.cloudUid = a.uid;
         store.save(quiet: true);
       }
-      await push(store.toJson());
+      await push(store.cloudJson());
       at = DateTime.now().millisecondsSinceEpoch;
       _retry = 0;
       if (!silent) _say('Backed up.', '已备份。');
