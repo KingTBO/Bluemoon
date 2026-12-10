@@ -4,10 +4,12 @@
 // prayers; this month's suhoor and iftar; the prayers named on Today's arc; a Prayer times row in Me.
 // Run with TZ=Europe/Oslo (as CI does). Ramadan 1448 = 8 February to 8 March 2027 (29 days), so 20 February is day 13.
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:fasting_app/core/core.dart';
 import 'package:fasting_app/main.dart';
 import 'package:fasting_app/native/notify.dart';
+import 'package:fasting_app/screens/prayer_sheet.dart' show sunPathY, sunPathHz;
 import 'package:fasting_app/screens/today.dart';
 import 'package:fasting_app/state/ram.dart';
 import 'package:fasting_app/state/store.dart';
@@ -57,6 +59,21 @@ void main() {
   tearDown(() => TodayScreen.clock = () => DateTime.now().millisecondsSinceEpoch);
 
   group('the rules', () {
+    test('the sun path stays inside its card in every season, Oslo winter too (Tengbo, 10 Dec 2026)', () async {
+      final s = await store();
+      for (final day in [DateTime(2026, 12, 10, 12), DateTime(2027, 2, 20, 12), DateTime(2027, 6, 21, 12), DateTime(2027, 9, 22, 12)]) {
+        final d = s.prayDayAt(day.millisecondsSinceEpoch);
+        final ys = [for (var i = 0; i <= 96; i++) sunPathY(d, i / 4)];
+        final top = ys.reduce(math.min), bottom = ys.reduce(math.max);
+        expect(top, closeTo(16, 1), reason: '$day: noon reaches the top');
+        expect(bottom, lessThanOrEqualTo(sunPathHz + 32 + .01), reason: '$day: the night stays above the times (was ${bottom.round()})');
+        expect(bottom, greaterThan(sunPathHz + 20), reason: '$day: the night still dips');
+        // the sun crosses the line at sunrise and sunset
+        final b0 = d.fajr - (d.hour(d.fajr) * H).round();
+        expect(sunPathY(d, (d.sunrise - b0) / H), closeTo(sunPathHz, 1.5));
+      }
+    });
+
     test('Oslo follows Rabita with Hanafi Asr; Standard Asr is earlier', () async {
       final s = await store(), noon = at(2, 20, 13);
       expect(s.prayM, 'norway');

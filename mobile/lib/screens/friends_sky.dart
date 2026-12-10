@@ -69,6 +69,24 @@ class SkyStar {
   const SkyStar({required this.uid, required this.name, this.avatar, required this.disc, required this.at, this.crown = false, this.streak = 0});
 }
 
+/// A child's small lantern on the family table (no account, no tap): the nickname and today's word.
+class SkyKid {
+  final String name, word;
+  final List<int> at;
+  final bool lit;
+
+  /// Where the parent's lantern hangs: the child's thread runs from it.
+  final List<int>? from;
+  const SkyKid({required this.name, required this.word, required this.at, this.lit = false, this.from});
+}
+
+/// Where the lanterns hang, in the board's 358-point space: five on strings from the top, and five more hanging below
+/// them on the same strings, so ten fit without a string crossing a lantern.
+const lanternSlots = [
+  [44, 118], [112, 92], [179, 128], [246, 100], [314, 122],
+  [44, 228], [112, 202], [179, 238], [246, 210], [314, 232],
+];
+
 class FrSky extends StatefulWidget {
   final double h;
   final List<SkyStar> stars;
@@ -98,6 +116,11 @@ class FrSky extends StatefulWidget {
 
   /// The China edition's paper sky for a group: the solar term, its mansion's lines and the right-hand column.
   final CnSky? cn;
+
+  /// Ramadan's family table (0.190.0, Tengbo picked "A · Lanterns"): a night of lanterns on strings instead of the sign,
+  /// each person's lit at their own iftar, and [kids], the children's small lanterns.
+  final bool lantern;
+  final List<SkyKid> kids;
   const FrSky({
     super.key,
     required this.h,
@@ -123,6 +146,8 @@ class FrSky extends StatefulWidget {
     this.glints = const {},
     this.fx,
     this.cn,
+    this.lantern = false,
+    this.kids = const [],
   });
   @override
   State<FrSky> createState() => _FrSkyState();
@@ -171,13 +196,15 @@ class _FrSkyState extends State<FrSky> with SingleTickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) {
-    final ink = SkyInk.of(context), w = widget, still = MediaQuery.of(context).disableAnimations;
+    // the family table is always a night sky (Ramadan's evenings), whatever the phone's look
+    final w = widget, ink = w.lantern ? const SkyInk(true) : SkyInk.of(context), still = MediaQuery.of(context).disableAnimations;
     final lk = look == 'auto' && still ? 'lines' : look;
     final at = {for (final s in w.stars) s.uid: Offset(s.at[0].toDouble(), s.at[1].toDouble())};
     final inner = SizedBox(
       width: 358,
       height: w.h,
       child: Stack(clipBehavior: Clip.none, children: [
+        if (w.lantern) Positioned.fill(child: IgnorePointer(child: CustomPaint(painter: _Strings([for (final s in w.stars) s.at, for (final k in w.kids) if (k.from == null) k.at, ...w.seats], [for (final k in w.kids) if (k.from != null) (k.from!, k.at)])))),
         if (ink.dark)
           for (final t in _tw)
             if (w.art != null || t[1] < w.h - 20)
@@ -240,6 +267,7 @@ class _FrSkyState extends State<FrSky> with SingleTickerProviderStateMixin {
                   if (lk == 'art') o = .28;
                   if (lk == 'auto') o = 1 - .72 * _cycle(((n - w.t0) / 1000 % 14) / 14).$1;
                 }
+                if (w.lantern) return const SizedBox.shrink();
                 if (w.cn != null) return CustomPaint(painter: CnLines(w.cn!.slots, w.cn!.term.edges, w.stars.length, ink.line));
                 return CustomPaint(painter: _Lines([for (final s in w.stars) s.at], w.seats, ink.line, o));
               },
@@ -276,8 +304,15 @@ class _FrSkyState extends State<FrSky> with SingleTickerProviderStateMixin {
           Positioned(
             left: s.at[0] - 26,
             top: s.at[1] - 26,
-            child: CheerBump(fx: w.fx, uid: s.uid, child: _Star(s: s, ink: ink, on: w.sel == s.uid, onTap: w.card || w.onStar == null ? null : () => w.onStar!(s.uid))),
+            child: CheerBump(
+              fx: w.fx,
+              uid: s.uid,
+              child: w.lantern
+                  ? _Lamp(s: s, ink: ink, on: w.sel == s.uid, onTap: w.card || w.onStar == null ? null : () => w.onStar!(s.uid))
+                  : _Star(s: s, ink: ink, on: w.sel == s.uid, onTap: w.card || w.onStar == null ? null : () => w.onStar!(s.uid)),
+            ),
           ),
+        for (final k in w.kids) Positioned(left: k.at[0] - 26, top: k.at[1] - 26, child: _KidLamp(k: k, ink: ink)),
         // keyed where they sit in the stack: the day's first cheer adds the tiny stars, and before 0.152.0 that took the flights'
         // place, so they were built anew and the star that was about to fly was lost
         if (w.glints.isNotEmpty) Positioned.fill(key: const ValueKey('frGlintsAt'), child: IgnorePointer(child: CustomPaint(key: const ValueKey('frCheerGlints'), painter: CheerGlints(at, w.glints)))),
@@ -393,6 +428,152 @@ class _Lines extends CustomPainter {
 
   @override
   bool shouldRepaint(_Lines o2) => true;
+}
+
+/// The lanterns' strings, from the top of the board down to each lantern (or seat), and a thin crescent in the corner.
+class _Strings extends CustomPainter {
+  final List<List<int>> at;
+
+  /// A child's thread: from under the parent's lantern to the child's, so a child always hangs from its own parent.
+  final List<(List<int>, List<int>)> kids;
+  _Strings(this.at, [this.kids = const []]);
+  @override
+  void paint(Canvas canvas, Size size) {
+    final p = Paint()
+      ..color = const Color(0x33FFFFFF)
+      ..strokeWidth = 1;
+    for (final q in at) {
+      canvas.drawLine(Offset(q[0].toDouble(), 0), Offset(q[0].toDouble(), q[1] - 18.0), p);
+    }
+    for (final (a, b) in kids) {
+      canvas.drawLine(Offset(a[0].toDouble(), a[1] + 20.0), Offset(b[0].toDouble(), b[1] - 14.0), p);
+    }
+    // the crescent: a full disc less a disc a little to its right
+    final c = Path()..addOval(Rect.fromCircle(center: const Offset(338, 34), radius: 15));
+    final cut = Path()..addOval(Rect.fromCircle(center: const Offset(345, 29), radius: 13));
+    canvas.drawPath(Path.combine(PathOperation.difference, c, cut), Paint()..color = const Color(0xE6F4ECD2));
+  }
+
+  @override
+  bool shouldRepaint(_Strings o) => o.kids.length != kids.length || [for (var i = 0; i < kids.length; i++) kids[i].$1 != o.kids[i].$1 || kids[i].$2 != o.kids[i].$2].any((x) => x) || o.at.length != at.length || [for (var i = 0; i < at.length; i++) at[i][0] != o.at[i][0] || at[i][1] != o.at[i][1]].any((x) => x);
+}
+
+/// A lantern, drawn: [lit] gold with a warm glow; otherwise dark glass with a pale outline; [rest] a dashed outline only.
+class LampPainter extends CustomPainter {
+  final bool lit, rest, sel;
+
+  /// The resting lantern's dashes: pale on the night sky, [dash] on a row's card (where pale would not show).
+  final Color? dash;
+  const LampPainter({this.lit = false, this.rest = false, this.sel = false, this.dash});
+  @override
+  void paint(Canvas canvas, Size size) {
+    final k = size.height / 40, cx = size.width / 2, cy = size.height / 2, w = 24 * k, h = 34 * k;
+    if (lit) {
+      canvas.drawCircle(Offset(cx, cy), 22 * k, Paint()..shader = RadialGradient(colors: [const Color(0xFFFFCC4D).withValues(alpha: .55), const Color(0x00FFCC4D)]).createShader(Rect.fromCircle(center: Offset(cx, cy), radius: 22 * k)));
+    }
+    final top = cy - h / 2 + 2 * k;
+    final body = Path()
+      ..moveTo(cx - w * .3, top)
+      ..lineTo(cx + w * .3, top)
+      ..lineTo(cx + w * .5, top + h * .22)
+      ..quadraticBezierTo(cx + w * .62, top + h * .5, cx + w * .5, top + h * .78)
+      ..lineTo(cx + w * .3, top + h)
+      ..lineTo(cx - w * .3, top + h)
+      ..lineTo(cx - w * .5, top + h * .78)
+      ..quadraticBezierTo(cx - w * .62, top + h * .5, cx - w * .5, top + h * .22)
+      ..close();
+    final edge = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = (sel ? 2.2 : 1.4) * k
+      ..color = sel ? const Color(0xFFFFCC00) : (lit ? const Color(0xFFFFE9A8) : const Color(0x8CFFFFFF));
+    if (rest) {
+      for (final m in body.computeMetrics()) {
+        for (var d = 0.0; d < m.length; d += 6 * k) {
+          canvas.drawPath(m.extractPath(d, math.min(d + 3 * k, m.length)), edge..color = sel ? const Color(0xFFFFCC00) : (dash ?? const Color(0x66FFFFFF)));
+        }
+      }
+      return;
+    }
+    canvas.drawPath(body, Paint()..color = lit ? const Color(0xFFFFCC4D) : const Color(0xFF1B2150));
+    canvas.drawPath(body, edge);
+    final band = Paint()
+      ..strokeWidth = 1 * k
+      ..color = lit ? const Color(0xFFB97A10) : const Color(0x50FFFFFF);
+    canvas.drawLine(Offset(cx - w * .5, top + h * .22), Offset(cx + w * .5, top + h * .22), band);
+    canvas.drawLine(Offset(cx - w * .5, top + h * .78), Offset(cx + w * .5, top + h * .78), band);
+    canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(cx - w * .18, top - 4 * k, w * .36, 4 * k), Radius.circular(1 * k)), Paint()..color = lit ? const Color(0xFFE6B422) : const Color(0x70FFFFFF));
+  }
+
+  @override
+  bool shouldRepaint(LampPainter o) => o.lit != lit || o.rest != rest || o.sel != sel || o.dash != dash;
+}
+
+Widget _lampLabel(SkyInk ink, String name, bool bold) => Container(
+  constraints: const BoxConstraints(maxWidth: 84),
+  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+  decoration: BoxDecoration(color: ink.lab, borderRadius: BorderRadius.circular(9)),
+  child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, softWrap: false, style: TextStyle(fontSize: 11, height: 12 / 11, fontWeight: bold ? FontWeight.w700 : FontWeight.w600, color: ink.plab)),
+);
+
+/// A person's lantern on the family table: lit once their fast reached iftar (or their goal), dashed when resting.
+class _Lamp extends StatefulWidget {
+  final SkyStar s;
+  final SkyInk ink;
+  final bool on;
+  final VoidCallback? onTap;
+  const _Lamp({required this.s, required this.ink, required this.on, this.onTap});
+  @override
+  State<_Lamp> createState() => _LampState();
+}
+
+class _LampState extends State<_Lamp> {
+  bool _down = false;
+  @override
+  Widget build(BuildContext context) {
+    final s = widget.s, lit = s.disc.kind == 'full', rest = s.disc.kind == 'rest';
+    final body = SizedBox.square(
+      dimension: 52,
+      child: Stack(clipBehavior: Clip.none, children: [
+        Positioned(left: 6, top: 6, child: CustomPaint(key: ValueKey('frLamp-${s.uid}-${lit ? 'lit' : rest ? 'rest' : 'dark'}'), size: const Size(40, 40), painter: LampPainter(lit: lit, rest: rest, sel: widget.on))),
+        Positioned(left: -16, right: -16, top: 50, child: Center(child: _lampLabel(widget.ink, s.name, widget.on))),
+      ]),
+    );
+    if (widget.onTap == null) return IgnorePointer(child: body);
+    return Semantics(
+      button: true,
+      selected: widget.on,
+      label: s.name,
+      child: GestureDetector(
+        key: ValueKey('frStar-${s.uid}'),
+        behavior: HitTestBehavior.opaque,
+        onTapDown: (_) => setState(() => _down = true),
+        onTapCancel: () => setState(() => _down = false),
+        onTapUp: (_) => setState(() => _down = false),
+        onTap: widget.onTap,
+        child: AnimatedScale(scale: _down ? .94 : 1, duration: const Duration(milliseconds: 140), curve: const Cubic(.32, .72, 0, 1), child: body),
+      ),
+    );
+  }
+}
+
+/// A child's lantern: smaller, on its own string, lit with its parent's iftar on a day it fasts.
+class _KidLamp extends StatelessWidget {
+  final SkyKid k;
+  final SkyInk ink;
+  const _KidLamp({required this.k, required this.ink});
+  @override
+  Widget build(BuildContext context) => IgnorePointer(
+    child: Semantics(
+      label: '${k.name}, ${frKidWord(k.word, Lang.of(context))}',
+      child: SizedBox.square(
+        dimension: 52,
+        child: Stack(clipBehavior: Clip.none, children: [
+          Positioned(left: 13, top: 12, child: CustomPaint(key: ValueKey('frKidLamp-${k.name}-${k.lit ? 'lit' : k.word == 'none' ? 'rest' : 'dark'}'), size: const Size(26, 28), painter: LampPainter(lit: k.lit, rest: k.word == 'none'))),
+          Positioned(left: -16, right: -16, top: 42, child: Center(child: _lampLabel(ink, k.name, false))),
+        ]),
+      ),
+    ),
+  );
 }
 
 class _Seat extends StatelessWidget {

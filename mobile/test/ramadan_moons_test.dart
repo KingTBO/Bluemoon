@@ -60,6 +60,117 @@ String tile(WidgetTester t, String m) => t.widgetList<Text>(find.descendant(of: 
 void main() {
   tearDown(() => TodayScreen.clock = () => DateTime.now().millisecondsSinceEpoch);
 
+  group('pretend days never pile up beside real fasts (Tengbo\'s Days, 10 Dec 2026)', () {
+    int d26(int m, int d, int h, [int min = 0]) => DateTime(2026, m, d, h, min).millisecondsSinceEpoch;
+    Map<String, dynamic> real(int m, int d) => {'id': 'f$m$d', 'start': d26(m, d - 1, 20), 'end': d26(m, d, 14), 'goalH': 18, 'plan': '18'};
+
+    test('the preview fills nothing before the day it was switched on, even with an old ramNext', () async {
+      final now = d26(12, 9, 20);
+      final s = await store(more: {
+        'ramNext': '2026-11-28', // left by the web app's preview
+        'fasts': [for (var d = 28; d <= 30; d++) real(11, d), for (var d = 1; d <= 9; d++) real(12, d)],
+      });
+      s.setRamPreview(13, now);
+      s.ramTick(now);
+      final pretend = [for (final f in s.fasts) if (f.plan == 'ramadan') dayKey(f.end!)];
+      expect(pretend, isEmpty, reason: 'today has a real fast too, so not even today is filled');
+      expect(s.fasts.length, 12);
+    });
+
+    test('a day of a real Ramadan that an everyday fast already covers is not marked kept beside it', () async {
+      final s = await store(more: {
+        'ramNext': '2027-02-18',
+        'fasts': [
+          {'id': 'e1', 'start': at(2, 18, 4), 'end': at(2, 18, 20), 'goalH': 16, 'plan': '16'},
+        ],
+      });
+      s.ramTick(at(2, 20, 12));
+      expect(s.ramKept('2027-02-18'), isFalse);
+      expect(s.ramKept('2027-02-19'), isTrue, reason: 'a day the app was closed still marks itself kept');
+    });
+
+    test('what a preview left behind goes once Ramadan mode is off, with tombstones; real seasons stay', () async {
+      final now = d26(12, 10, 1, 19);
+      final s = await store(more: {
+        'ramOn': false,
+        'ramNext': '2026-12-10',
+        'fasts': [
+          for (var d = 1; d <= 9; d++) real(12, d),
+          for (var d = 1; d <= 9; d++) {'id': 'r${d26(12, d, 15, 17)}', 'start': d26(12, d, 6, 40), 'end': d26(12, d, 15, 17), 'goalH': 8.6, 'plan': 'ramadan'},
+          {'id': 'r1', 'start': DateTime(2026, 3, 1, 5).millisecondsSinceEpoch, 'end': DateTime(2026, 3, 1, 18).millisecondsSinceEpoch, 'goalH': 13, 'plan': 'ramadan'},
+        ],
+      });
+      expect(s.ramTick(now), isTrue);
+      expect([for (final f in s.fasts) f.id], [for (var d = 1; d <= 9; d++) 'f12$d', 'r1'], reason: 'Ramadan 1447 (March 2026) is real and stays');
+      expect(s.del, hasLength(9));
+      expect(s.ramTick(now), isFalse, reason: 'once healed, nothing more to do');
+    });
+
+    test('turning Ramadan mode off in Me ends the preview and takes its pretend days away', () async {
+      final s = await store(more: {'ramNext': null});
+      final on = d26(12, 9, 20);
+      s.setRamPreview(1, d26(12, 7, 20));
+      s.ramTick(d26(12, 7, 20));
+      s.ramTick(on);
+      expect(s.fasts.where((f) => f.plan == 'ramadan'), hasLength(3), reason: 'days 1 to 3 kept, from the day it was switched on');
+      s.ramSetOn(false, on);
+      expect(s.ramPreview, isNull);
+      expect(s.fasts.where((f) => f.plan == 'ramadan'), isEmpty);
+    });
+  });
+
+  group('your own fast keeps running behind the preview (Tengbo, 10 Dec 2026)', () {
+    int d26(int m, int d, int h, [int min = 0]) => DateTime(2026, m, d, h, min).millisecondsSinceEpoch;
+
+    test('the preview parks a running fast, Ramadan runs, and switching the preview off brings it back as it was', () async {
+      final start = d26(12, 9, 20);
+      final s = await store(more: {'ramNext': null, 'cur': {'start': start, 'goalH': 16, 'planId': '16'}});
+      final night = d26(12, 10, 1, 48);
+      s.setRamPreview(13, night);
+      s.ramTick(night);
+      expect(s.cur, isNull, reason: 'at night in Ramadan mode nothing runs on Today');
+      expect(s.ramParked?.start, start);
+      expect(s.fasts, isEmpty, reason: 'the fast is not saved or cut short');
+      // it stays parked across a restart
+      final again = Store();
+      await again.load();
+      expect(again.ramParked?.start, start);
+      // dawn starts the pretend Ramadan day
+      final day = d26(12, 10, 10);
+      s.ramTick(day);
+      expect(s.cur?.planId, 'ramadan');
+      expect(s.ramParked?.start, start);
+      // preview off: the Ramadan day goes, the fast is back from its own start
+      s.setRamPreview(null, day + 60000);
+      s.ramTick(day + 60000);
+      expect(s.cur?.planId, '16');
+      expect(s.cur?.start, start);
+      expect(s.ramParked, isNull);
+      expect(s.fasts, isEmpty);
+    });
+
+    test('turning Ramadan mode off in Me brings the parked fast back too', () async {
+      final start = d26(12, 9, 20);
+      final s = await store(more: {'ramNext': null, 'cur': {'start': start, 'goalH': 18, 'planId': '18'}});
+      final day = d26(12, 10, 11);
+      s.setRamPreview(1, day);
+      s.ramTick(day);
+      expect(s.cur?.planId, 'ramadan');
+      s.ramSetOn(false, day + 60000);
+      s.ramTick(day + 60000);
+      expect((s.cur?.planId, s.cur?.start, s.cur?.goalH), ('18', start, 18.0));
+    });
+
+    test('in a real Ramadan the running fast is saved as it stands, as before', () async {
+      final start = at(2, 19, 20);
+      final s = await store(more: {'cur': {'start': start, 'goalH': 16, 'planId': '16'}});
+      s.ramTick(at(2, 20, 10));
+      expect(s.ramParked, isNull);
+      expect(s.cur?.planId, 'ramadan');
+      expect(s.fasts.single.start, start);
+    });
+  });
+
   group('the rules', () {
     test('the season, its year, and the day before it begins', () async {
       final s = await store();

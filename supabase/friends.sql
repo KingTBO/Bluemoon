@@ -67,6 +67,13 @@ create table if not exists public.my_status (
 alter table public.my_status add column if not exists streak int not null default 0 check (streak between 0 and 9999);
 alter table public.my_status add column if not exists streak_day date;
 
+-- Ramadan's family table (0.190.0; Tengbo, 2026-12-09, picked "A · Lanterns"). A child has no phone and no account: the
+-- parent's phone sends each child's nickname and today's word (full = a full day, half = a half-day practice fast, none =
+-- not today), only in Ramadan mode, with the parent's own day. Nothing else about a child is stored. At most four.
+alter table public.my_status add column if not exists kids jsonb not null default '[]'::jsonb
+  check (jsonb_typeof(kids) = 'array' and jsonb_array_length(kids) <= 4);
+alter table public.my_status add column if not exists kids_day date;
+
 -- One row per local calendar day, the day the fast ENDED (like the Days tab).
 create table if not exists public.my_days (
   user_id uuid not null references auth.users(id) on delete cascade,
@@ -371,8 +378,10 @@ end $$;
 -- p_days: [{"day":"2026-11-06","outcome":"fast|rest|none","progress":0..1,"goal_hours":16,"sacred":false}, ...]
 -- p_streak came with 0.132.0. A phone that does not send it (the web app, an older build) leaves the stored number alone.
 -- One more argument makes a second function unless the old one goes first, and a request could then match both.
+-- p_kids came with 0.190.0: [{"n":"Zayd","w":"full|half|none"}, ...] for the phone's today, or null to leave them alone.
 drop function if exists public.publish_me(text, timestamptz, numeric, jsonb, boolean);
-create or replace function public.publish_me(p_state text, p_started_at timestamptz, p_goal_hours numeric, p_days jsonb default '[]', p_sacred boolean default false, p_streak int default null)
+drop function if exists public.publish_me(text, timestamptz, numeric, jsonb, boolean, int);
+create or replace function public.publish_me(p_state text, p_started_at timestamptz, p_goal_hours numeric, p_days jsonb default '[]', p_sacred boolean default false, p_streak int default null, p_kids jsonb default null)
 returns void
 language plpgsql security definer set search_path = '' as $$
 declare me uuid := friends_private.me(); d jsonb; started timestamptz;
@@ -404,6 +413,20 @@ begin
       where t.user_id = me;
     exception when others then raise exception 'bad_payload';
     end;
+  end if;
+  -- the children's seats: a nickname of 1 to 20 letters and one of three words, nothing more
+  if p_kids is not null then
+    if jsonb_typeof(p_kids) <> 'array' or jsonb_array_length(p_kids) > 4 then raise exception 'bad_payload'; end if;
+    if exists (select 1 from jsonb_array_elements(p_kids) k
+               where jsonb_typeof(k) <> 'object' or (select count(*) from jsonb_object_keys(k)) <> 2
+                 or jsonb_typeof(k->'n') <> 'string' or length(btrim(k->>'n')) not between 1 and 20
+                 or coalesce(k->>'w', '') not in ('full','half','none')) then
+      raise exception 'bad_payload';
+    end if;
+    update public.my_status t set
+      kids = (select coalesce(jsonb_agg(jsonb_build_object('n', btrim(k->>'n'), 'w', k->>'w')), '[]'::jsonb) from jsonb_array_elements(p_kids) k),
+      kids_day = (select max((e->>'day')::date) from jsonb_array_elements(p_days) e)
+    where t.user_id = me;
   end if;
 end $$;
 
@@ -455,14 +478,14 @@ end $$;
 --                  resting; either way it is not shown). Never used to order the rows.
 do $$ begin
   if exists (select 1 from pg_proc p where p.oid = to_regprocedure('public.group_board(uuid,date,date)')
-             and pg_get_function_result(p.oid) !~ 'streak') then
+             and pg_get_function_result(p.oid) !~ 'near_iftar') then
     drop function public.group_board(uuid, date, date);
   end if;
 end $$;
 create or replace function public.group_board(p_gid uuid, p_today date, p_day date)
 returns table(user_id uuid, display_name text, avatar text, is_me boolean, status text, progress real,
               goal_hours numeric, cheered_by_me boolean, cheers_received int, still_fasting boolean, goal_reached boolean,
-              streak int)
+              streak int, ramadan boolean, near_iftar boolean, kids jsonb)
 language plpgsql stable security definer set search_path = '' as $$
 declare me uuid := friends_private.me();
 begin
@@ -474,7 +497,13 @@ begin
     case when m.user_id = me then (select count(*)::int from public.cheers c where c.group_id = p_gid and c.to_user = me and c.day = p_day) else 0 end,
     coalesce(m.sharing, false) and p_day = p_today and st.o_status in ('fasting', 'reached') and friends_private.fasting_now(s),
     coalesce(m.sharing, false) and (st.o_status = 'reached' or coalesce(x.outcome = 'fast' and x.progress >= 0.999, false)),
-    case when coalesce(m.sharing, false) and p_day = p_today and coalesce(s.streak, 0) >= 2 and s.streak_day >= p_today - 1 then s.streak else 0 end
+    case when coalesce(m.sharing, false) and p_day = p_today and coalesce(s.streak, 0) >= 2 and s.streak_day >= p_today - 1 then s.streak else 0 end,
+    -- 0.190.0, Ramadan's family table: a Ramadan fast today (running, or ended at iftar); whether it is in its last two
+    -- hours (a yes or no only: the iftar time itself would tell where they live); the children's words for today
+    coalesce(m.sharing, false) and p_day = p_today and (coalesce(s.sacred and friends_private.fasting_now(s), false) or coalesce(x.sacred and x.outcome = 'fast', false)),
+    coalesce(m.sharing, false) and p_day = p_today and st.o_status = 'fasting' and coalesce(s.sacred, false)
+      and now() >= s.started_at + (s.goal_hours - 2) * interval '1 hour',
+    case when coalesce(m.sharing, false) and p_day = p_today and s.kids_day between p_today - 1 and p_today + 1 then s.kids else '[]'::jsonb end
   from public.group_members m
   join public.profiles p on p.user_id = m.user_id
   left join public.my_status s on s.user_id = m.user_id
