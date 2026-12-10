@@ -11,7 +11,7 @@
 # "china-testflight", so a China change can be tried on a phone before it merges. The Apple secrets are the same
 # four as the global app's (.github/workflows/ios.yml). Builds of the native app's own branch also go to 轻伴's external
 # testers (job "external", Tengbo 2026-12-09); pull request builds stay with the internal testers.
-# The Mac jobs run on Tengbo's MacBook Pro when it is online, else on GitHub's macos-latest (mac-runner.yml,
+# The Mac jobs run on Tengbo's MacBook Pro when it is online, else on GitHub's Xcode 27 Macs (mac-runner.yml,
 # docs/mac-runner.md).
 name: iPhone app (China edition)
 on:

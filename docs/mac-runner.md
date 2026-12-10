@@ -6,7 +6,8 @@ Since 0.189.1 (Tengbo, 2026-12-09: "Let's use my own mac") the iPhone jobs of "i
 
 A small first job, `mac` (`.github/workflows/mac-runner.yml`), picks the machine and writes its choice as a notice on the run:
 
-- A pull request from a **fork** always gets GitHub's `macos-latest`. The repository is public: a stranger's code must never run on Tengbo's laptop.
+- GitHub's Mac is the **Xcode 27 image** (`runs-on: xcode-27`, macOS 27 on Apple silicon, since 0.190.2), not `macos-latest`, which had Xcode 26.5: Apple warned (ITMS-90725) that from April 2027 uploads must be built with the iOS 27 SDK. Tengbo's Mac has Xcode 27.2, so both build with the iOS 27 SDK.
+- A pull request from a **fork** always gets GitHub's Mac. The repository is public: a stranger's code must never run on Tengbo's laptop.
 - **Run workflow** on "iPhone app" or "iPhone app (China edition)" has a `runner` choice (auto, mac, hosted) for that run only, to try the Mac while `IOS_RUNNER` says hosted.
 - Repository variable `IOS_RUNNER` (Settings > Secrets and variables > Actions > Variables): unset or `auto` = the Mac when it is online, else GitHub's; `mac` = always the Mac; `hosted` = always GitHub's (for example while the Mac is away for a while).
 - To see whether the Mac is online, `auto` needs the repository **secret** `RUNNER_STATUS_TOKEN`: a fine-grained personal access token for the Bluemoon repository only, with the one permission **Administration: Read-only** (GitHub's own token for a run cannot list runners). Without it `auto` always picks the Mac, and a job waits for the Mac to wake up (GitHub gives up after 24 hours), so set it for the awake/asleep switch below. If the token expires, the jobs go to the Mac and wait, the same way.
