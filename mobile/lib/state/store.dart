@@ -89,6 +89,12 @@ class Store extends ChangeNotifier {
   /// back as it was when the preview or Ramadan mode ends (Tengbo, 2026-12-10).
   CurFast? ramParked;
 
+  /// What comes after Ramadan (0.196.0, Tengbo picked "A · The moment", 2026-12-10), answered on Eid's sheet or in Me:
+  /// 'six' (six days of Shawwal), 'mt' (Monday and Thursday) or 'plan' (back to the everyday plan); [ramAfterCal] is
+  /// the season it answers (its calendar day 1). Null until answered.
+  String? ramAfter;
+  String? ramAfterCal;
+
   /// The prayer method the person picked (Prayer times sheet); null follows their country (prayer.dart).
   String? prayPick;
 
@@ -107,6 +113,9 @@ class Store extends ChangeNotifier {
   static const ramPreviewKey = 'bluemoon:ramPreview';
   /// Ramadan mode as it was before the preview switched it on ('1' or '0'), this phone only.
   static const ramOnWasKey = 'bluemoon:ramOnWas';
+
+  /// The Eid whose moment has played its chime on this phone (its calendar day 1), so it plays once.
+  static const eidSeenKey = 'bluemoon:eidSeen';
 
   /// Set when sunset keeps the day's fast while Today is open: Today plays the chime once and clears it.
   bool ramChime = false;
@@ -224,6 +233,9 @@ class Store extends ChangeNotifier {
     cur = c == null || c['start'] == null ? null : CurFast.fromJson({'planId': planId, ...c});
     final rp = j['ramParked'] as Map<String, dynamic>?;
     ramParked = rp == null || rp['start'] == null ? null : CurFast.fromJson(rp);
+    final ra0 = j['ramAfter'] is Map ? j['ramAfter'] as Map : const {};
+    ramAfter = const ['six', 'mt', 'plan'].contains(ra0['pick']) ? ra0['pick'] as String : null;
+    ramAfterCal = ramAfter == null ? null : ra0['cal'] as String?;
     fasts = [for (final f in (j['fasts'] as List? ?? const [])) if (f is Map && f['start'] is num) Fast.fromJson(f.cast<String, dynamic>())];
     final fl = j['flex'] as Map<String, dynamic>?;
     if (fl != null) {
@@ -350,6 +362,7 @@ class Store extends ChangeNotifier {
         'ramMade': ramMade,
         'ramNext': ramNext,
         'ramKids': ramKids.isEmpty ? null : ramKids,
+        'ramAfter': ramAfter == null ? null : {'pick': ramAfter, 'cal': ramAfterCal},
         'ramAdj': {'shift': {for (final k in ramAdj.shift) k: 1}, 'eid': ramAdj.eid},
         'pray': {
           ...sub('pray')..removeWhere((k, _) => const ['pick', 'asr', 'rem', 'adj', 'suhoor'].contains(k)),
@@ -843,6 +856,8 @@ class Store extends ChangeNotifier {
     ramNext = null;
     ramKids = [];
     ramParked = null;
+    ramAfter = null;
+    ramAfterCal = null;
     ramAdj = RamAdjust.none;
     prayPick = null;
     prayAsr = null;

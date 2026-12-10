@@ -51,12 +51,15 @@ class LiveFast {
     final zh = _zh(s);
     // "Your body now" outside the app (Tengbo, 2026-12-03): where the stage signs sit on the line, and when the flame
     // lights. As in the app: none in Care mode or for a Ramadan fast, and no flame on a plan of 12 hours or less.
-    final signs = !s.care && c.planId != 'ramadan';
+    // nor for a sunset fast after Ramadan (0.196.0): dawn to sunset, like a Ramadan day
+    final signs = !s.care && c.planId != 'ramadan' && c.planId != 'sunna';
     return {
       'start': c.start,
       'goal': c.start + (c.goalH * H).round(),
       'goalH': c.goalH,
       'lang': zh ? 'zh' : 'en',
+      // a Ramadan fast speaks Ramadan's words outside the app too (0.196.0): Fajr to Iftar, never "End fast"
+      if (c.planId == 'ramadan') 'ram': true,
       'sky': skyTurns(s.place, now),
       if (signs) 'marks': marks(c.goalH),
       if (signs && c.goalH > flameFromH) 'flame': c.start + (flameFromH * H).round(),
@@ -111,7 +114,7 @@ class LiveFast {
         return;
       }
       _shown = p['start'] as int;
-      final key = '${p['start']} ${p['goal']} ${p['lang']} ${p['flame']} ${p['marks']} ${s.place.toJson()}';
+      final key = '${p['start']} ${p['goal']} ${p['lang']} ${p['ram']} ${p['flame']} ${p['marks']} ${s.place.toJson()}';
       _keepTicking();
       if (key == _sent && !fresh) return;
       _sent = key;
