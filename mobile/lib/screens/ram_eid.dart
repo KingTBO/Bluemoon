@@ -26,6 +26,16 @@ import 'moons.dart' show moShort, MarkRing, moDark;
 const eidSky = [Color(0xFF0D1438), Color(0xFF1F2A5C), Color(0xFFC9876A), Color(0xFFF2C48D)];
 const eidMoon = Color(0xFFF3EAD2);
 
+/// Night blue: a day kept by Ramadan (or a sunset fast after it) in the Days calendar (Tengbo picked "B · Night-blue
+/// days", 2026-12-10), a little lighter in dark mode so it still reads on a dark card.
+Color ramNightOf(Palette pal) => pal.dark ? const Color(0xFF3A4C96) : const Color(0xFF1F2A5C);
+
+/// Every fast that finished the day is a Ramadan or sunset fast (none of the person's own plan).
+bool ramNightDay(List<Fast>? l) {
+  final done = [for (final f in l ?? const <Fast>[]) if (isDone(f)) f];
+  return done.isNotEmpty && done.every((f) => f.plan == 'ramadan' || f.plan == 'sunna');
+}
+
 /// Today on Eid day.
 class EidMoment extends StatefulWidget {
   final Store s;

@@ -4,6 +4,7 @@ import 'package:flutter/cupertino.dart';
 
 import '../core/core.dart';
 import '../core/edition.dart';
+import '../core/ramadan.dart';
 import '../native/haptics.dart';
 import '../native/health.dart';
 import '../state/ram.dart';
@@ -17,7 +18,7 @@ import '../ui/sheet.dart';
 import '../ui/theme.dart';
 import 'import_sheets.dart';
 import 'moons.dart';
-import 'ram_eid.dart' show ShawwalCard;
+import 'ram_eid.dart' show ShawwalCard, ramNightOf, ramNightDay, eidMoon;
 import 'today.dart' show TodayScreen;
 import 'today_sheets.dart';
 import '../ui/platform_look.dart';
@@ -424,9 +425,25 @@ class DaysState extends State<DaysScreen> with TickerProviderStateMixin {
   // (Tengbo picked "B1", 2026-12-01: every number has its own label and room; all time above the line, this month below.
   // The streak that stood beside the month, and opened Your streak, is gone: it repeated Today's streak card, so
   // the row is plain text now. Tengbo, 2026-12-01.)
+  /// "Ramadan 1448 · 27 days kept, 2 to make up": the latest real Ramadan with a kept day, or null.
+  String? _ramLine(bool zh) {
+    final rf = s.fasts.where((f) => f.plan == 'ramadan' && f.end != null).toList();
+    if (rf.isEmpty) return null;
+    final last = rf.map((f) => f.end!).reduce(math.max);
+    final ss = ramadanSeason(dayKey(last), s.ramAdj);
+    if (ss == null) return null;
+    final c = s.ramTally(ss), y = s.ramYear(ss.cal);
+    final name = y == null ? (zh ? '斋月' : 'Ramadan') : (zh ? '$y 年斋月' : 'Ramadan $y');
+    if (zh) return '$name · 守斋 ${c.kept} 天${c.owe > 0 ? '，待补 ${c.owe} 天' : ''}';
+    return '$name · ${c.kept} ${c.kept == 1 ? 'day' : 'days'} kept${c.owe > 0 ? ', ${c.owe} to make up' : ''}';
+  }
+
   Widget _totals(Palette pal, bool zh, String Function(String, String) l) {
     final now = _now(), t = totals(everyday(s.fasts)), d = DateTime.now(), since = DateTime.fromMillisecondsSinceEpoch(t.since);
     final care = s.care;
+    // Ramadan and sunset fasts are counted apart (Tengbo, 2026-12-10): the totals say so, and the last Ramadan has its own line
+    final apart = s.fasts.any((f) => f.plan == 'ramadan' || f.plan == 'sunna');
+    final rl = care ? null : _ramLine(zh);
     // Care mode counts the days plainly; otherwise a cheat day or a free day is not a day fasted
     final r = care ? monthRecap(everyday(s.fasts), d.year, d.month - 1) : monthRecap(everyday(s.fasts), d.year, d.month - 1, s.flex.used, s.freeKeys(now));
     final days = (r['days'] as List).cast<String>(), n = days.where((x) => x == 'done' || x == 'early').length;
@@ -482,7 +499,11 @@ class DaysState extends State<DaysScreen> with TickerProviderStateMixin {
               ]),
             ),
             const SizedBox(height: 2),
-            Text(zh ? '自 ${monthName(since.year, since.month - 1, true)} 起' : 'Since ${monthName(since.year, since.month - 1, false)}', style: TextStyle(fontSize: 15, color: pal.label2)),
+            Text(
+              '${zh ? '自 ${monthName(since.year, since.month - 1, true)} 起' : 'Since ${monthName(since.year, since.month - 1, false)}'}${apart ? l(' · everyday fasts', ' · 日常断食') : ''}',
+              key: const ValueKey('totSince'),
+              style: TextStyle(fontSize: 15, color: pal.label2),
+            ),
           ]),
         ),
         Padding(
@@ -493,6 +514,26 @@ class DaysState extends State<DaysScreen> with TickerProviderStateMixin {
             stat('stAvg', l('Average fast', '平均时长'), numTxt(t.avg), l(' h', ' 小时')),
           ]),
         ),
+        if (rl != null) ...[
+          Padding(padding: const EdgeInsets.only(left: 16), child: Container(height: .5, color: pal.separator)),
+          ConstrainedBox(
+            key: const ValueKey('ramLine'),
+            constraints: const BoxConstraints(minHeight: 52),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              child: Row(children: [
+                Container(
+                  width: 24,
+                  height: 24,
+                  decoration: BoxDecoration(color: ramNightOf(pal), shape: BoxShape.circle),
+                  child: const Icon(CupertinoIcons.moon_fill, size: 13, color: eidMoon),
+                ),
+                const SizedBox(width: 12),
+                Expanded(child: Text(rl, style: TextStyle(fontSize: 15, height: 1.3, color: pal.label))),
+              ]),
+            ),
+          ),
+        ],
         Padding(padding: const EdgeInsets.only(left: 16), child: Container(height: .5, color: pal.separator)),
         Semantics(
           key: const ValueKey('monthRow'),
@@ -632,8 +673,11 @@ class DaysState extends State<DaysScreen> with TickerProviderStateMixin {
       final k = '$y-${(m + 1).toString().padLeft(2, '0')}-${d.toString().padLeft(2, '0')}';
       final st = dayStatus(k, s.fasts, s.flex.used, offK), fut = k.compareTo(t) > 0, sel = k == selDay, today = k == t;
       final full = st == 'done', early = st == 'early';
+      // a day kept only by Ramadan (or a sunset fast after it) is night blue, never an everyday goal (Tengbo picked
+      // "B · Night-blue days", 2026-12-10)
+      final night = full && ramNightDay(fm[k]);
       final lbl = '${dayLong(k, zh)}${switch (st) {
-        'done' => zh ? '，已完成' : ', fast done',
+        'done' => night ? (zh ? '，斋月守斋' : ', Ramadan fast kept') : (zh ? '，已完成' : ', fast done'),
         'flex' => zh ? '，弹性日' : ', cheat day',
         'off' => zh ? '，休息' : ', time off',
         'early' => zh ? '，提前结束' : ', ended early',
@@ -656,7 +700,7 @@ class DaysState extends State<DaysScreen> with TickerProviderStateMixin {
                 child: CustomPaint(
                   painter: DayDisc(
                     full ? 1 : (early ? dayPart(fm[k]) : 0),
-                    tint: pal.tint,
+                    tint: night ? ramNightOf(pal) : pal.tint,
                     unlit: early ? du : (sel ? pal.fill2 : const Color(0x00000000)),
                     dash: st == 'flex' ? pal.label2 : null,
                     dots: st == 'off' ? pal.label2 : null,
@@ -669,7 +713,7 @@ class DaysState extends State<DaysScreen> with TickerProviderStateMixin {
                         style: TextStyle(
                           fontSize: 15,
                           fontWeight: full || early ? FontWeight.w600 : FontWeight.w500,
-                          color: full || early ? pal.onTint : (fut ? pal.label2 : pal.label),
+                          color: night ? eidMoon : (full || early ? pal.onTint : (fut ? pal.label2 : pal.label)),
                           fontFeatures: const [FontFeature.tabularFigures()],
                         )),
                   ),
@@ -789,6 +833,7 @@ class DaysState extends State<DaysScreen> with TickerProviderStateMixin {
       child: Wrap(spacing: 14, runSpacing: 6, children: [
         item(l('Goal reached', '达成目标'), DayDisc(1, tint: pal.tint, unlit: du)),
         item(l('Ended early', '提前结束'), DayDisc(.6, tint: pal.tint, unlit: du)),
+        if (s.fasts.any((f) => f.plan == 'ramadan' || f.plan == 'sunna')) item(l('Ramadan', '斋月'), DayDisc(1, tint: ramNightOf(pal), unlit: du)),
         if (!s.care) item(l('Cheat day', '弹性日'), DayDisc(0, tint: pal.tint, unlit: const Color(0x00000000), dash: pal.label2)),
         item(l('Time off', '休息'), DayDisc(0, tint: pal.tint, unlit: const Color(0x00000000), dots: pal.label2)),
       ]),

@@ -8,6 +8,7 @@ import 'package:fasting_app/core/core.dart';
 import 'package:fasting_app/core/ramadan.dart';
 import 'package:fasting_app/main.dart';
 import 'package:fasting_app/native/sounds.dart';
+import 'package:fasting_app/screens/days.dart' show DayDisc;
 import 'package:fasting_app/screens/friends_sheets.dart' show FrShare;
 import 'package:fasting_app/screens/ram_eid.dart';
 import 'package:fasting_app/screens/today.dart';
@@ -297,6 +298,58 @@ void main() {
       await t.tap(k('tab1'));
       await settle(t);
       expect(k('shawwalCard'), findsNothing);
+    });
+  });
+
+  group('Days after Ramadan (Tengbo picked "B · Night-blue days", 10 Dec 2026)', () {
+    Map<String, dynamic> ram(Store s0, int d) {
+      final x = s0.ramTimesAt(at(3, d, 12));
+      return {'id': 'r${x.iftar}', 'start': x.dawn, 'end': x.iftar, 'goalH': x.goalH, 'plan': 'ramadan'};
+    }
+
+    DayDisc disc(WidgetTester t, String day) =>
+        t.widget<CustomPaint>(find.descendant(of: k('day-$day'), matching: find.byWidgetPredicate((w) => w is CustomPaint && w.painter is DayDisc))).painter as DayDisc;
+
+    testWidgets('a day kept only by a Ramadan or sunset fast is night blue in the calendar; an everyday goal stays gold', (t) async {
+      // the calendar opens on this month, so the fasts end today (ids that no cleanup touches)
+      final now = DateTime.now().millisecondsSinceEpoch, today = dayKey(now);
+      Map<String, dynamic> f(String plan) => {'id': 'x$plan', 'start': now - 9 * 3600000 - 60000, 'end': now - 60000, 'goalH': 9, 'plan': plan};
+      await open(t, now, more: {'ramOn': false, 'fasts': [f('ramadan')]});
+      await t.tap(k('tab1'));
+      await settle(t);
+      expect(disc(t, today).tint, const Color(0xFF1F2A5C));
+      expect(find.text('Ramadan'), findsOneWidget, reason: 'the legend');
+      expect(find.textContaining('everyday fasts'), findsOneWidget);
+      await open(t, now, more: {'ramOn': false, 'fasts': [f('sunna')], 'theme': 'dark'});
+      await t.tap(k('tab1'));
+      await settle(t);
+      expect(disc(t, today).tint, const Color(0xFF3A4C96), reason: 'a little lighter on a dark card');
+      await open(t, now, more: {'ramOn': false, 'fasts': [f('16')..['goalH'] = 9]});
+      await t.tap(k('tab1'));
+      await settle(t);
+      expect(disc(t, today).tint, isNot(const Color(0xFF1F2A5C)));
+      expect(find.text('Ramadan'), findsNothing);
+      expect(find.textContaining('everyday fasts'), findsNothing);
+      expect(k('ramLine'), findsNothing);
+    });
+
+    testWidgets('the totals are everyday fasts, and the last Ramadan has its own line', (t) async {
+      final s0 = await store();
+      final every = {'id': 'f9', 'start': at(3, 14, 20), 'end': at(3, 15, 12), 'goalH': 16, 'plan': '16'};
+      final more = {'ramOn': false, 'fasts': [ram(s0, 1), ram(s0, 2), every], 'ramOff': ['2027-02-16']};
+      await open(t, at(3, 20, 12), more: more);
+      await t.tap(k('tab1'));
+      await settle(t);
+      expect(find.text('Ramadan 1448 · 2 days kept, 1 to make up'), findsOneWidget);
+      expect(find.descendant(of: k('stFasts'), matching: find.text('1', findRichText: true)), findsOneWidget, reason: 'one everyday fast');
+      // 中文 on a narrow phone
+      await open(t, at(3, 20, 12), more: more, zh: true, w: 360);
+      await t.tap(k('tab1'));
+      await settle(t);
+      expect(find.text('1448 年斋月 · 守斋 2 天，待补 1 天'), findsOneWidget);
+      final r = t.getRect(k('ramLine'));
+      expect(r.height >= 44 && r.left >= 16 && r.right <= 344, isTrue, reason: '$r');
+      expect(t.takeException(), isNull);
     });
   });
 
