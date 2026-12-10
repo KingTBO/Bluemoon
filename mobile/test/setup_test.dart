@@ -117,6 +117,21 @@ void main() {
     await tapCta(t, 'Not now');
     expect(setup(t).flow[setup(t).step], 'plan');
     expect(setup(t).ob.plan, '13'); // a first-timer starts at 13:11
+    // Tengbo, 2026-12-10: 13:11 is the one recommended to a first-timer; 18:6 and 20:4 can be picked, with the steps up
+    expect(find.descendant(of: find.byKey(const ValueKey('plan-13')), matching: find.text('Recommended')), findsOneWidget);
+    expect(find.text('Recommended'), findsOneWidget);
+    expect(find.byKey(const ValueKey('obStepNote')), findsNothing);
+    await t.tap(find.byKey(const ValueKey('plan-18')));
+    await step(t);
+    expect(setup(t).ob.plan, '18');
+    expect(find.text('New to fasting? Do 16:8 four or five times first, then try 18:6, then 20:4.'), findsOneWidget);
+    await t.tap(find.text('I’ve fasted before'));
+    await step(t);
+    expect(find.descendant(of: find.byKey(const ValueKey('plan-16')), matching: find.text('Recommended')), findsOneWidget);
+    expect(find.text('Advanced'), findsNothing);
+    expect(find.byKey(const ValueKey('obStepNote')), findsNothing);
+    await t.tap(find.text('New to fasting'));
+    await step(t);
     await t.tap(find.byKey(const ValueKey('plan-16')));
     await step(t);
     expect(setup(t).ob.plan, '16');

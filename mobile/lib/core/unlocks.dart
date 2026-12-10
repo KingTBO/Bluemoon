@@ -161,17 +161,19 @@ class PlanState {
   };
 }
 
-/// Everyone else starts at 13:11 and climbs one rung after 3 completed fasts at the rung below.
+/// Everyone else starts at 13:11 and climbs one rung after 3 completed fasts at the rung below. 18:6 and 20:4 stay
+/// open to first-timers as "Advanced" and lose that tag after [stepUp] fasts at the rung below (Tengbo, 2026-12-10:
+/// "先尝试4-5次的16+8 再开始18+6 然后再20+4"); the frozen web app's goldens keep 3, so core_parity_test passes stepUp: 3.
 const ladder = {'13': 0, '16': 13, '18': 16, '20': 18, '23': 20, 'custom': 0};
 
-PlanState planStatus(String id, Profile? profile, List<Fast> fasts) {
+PlanState planStatus(String id, Profile? profile, List<Fast> fasts, {int stepUp = 4}) {
   if (const ['ramadan', '24', '36', '24L', '36L'].contains(id)) return const PlanState('ok');
   final from = ladder[id];
   if (from == null || from == 0) return const PlanState('ok');
   if (careOn(profile) && (id == '18' || id == '20' || id == '23')) return const PlanState('hidden');
   if (profile != null && profile.fastedBefore && !profile.safety) return const PlanState('ok');
   final done = fasts.where((f) => f.ended && isDone(f)).toList();
-  const need = 3;
+  final need = id == '18' || id == '20' ? stepUp : 3;
   final n = done.where((f) => f.goalH >= from && hours(f) >= from - 0.02).length;
   final own = id == 'custom' ? 16 : planById(id, 16).fast;
   if (id != 'custom' && done.any((f) => hours(f) >= own - 0.02 && f.goalH >= own)) {
@@ -184,5 +186,13 @@ PlanState planStatus(String id, Profile? profile, List<Fast> fasts) {
   }
   return PlanState('locked', n: n, need: need, from: from, pct: n / need);
 }
+
+/// The line under the plans while an Advanced plan is picked: the steps up from 16:8 (Tengbo, 2026-12-10). Someone
+/// already past 16:8 (18:6 open, 20:4 picked) gets only the last step.
+String planStepNote(bool zh, {bool past16 = false}) => past16
+    ? (zh ? '先做 4 到 5 次 ${ratio(18, 6)}，再到 ${ratio(20, 4)}。' : 'Do ${ratio(18, 6)} four or five times first, then ${ratio(20, 4)}.')
+    : (zh
+        ? '刚开始断食，建议先做 4 到 5 次 ${ratio(16, 8)}，再试 ${ratio(18, 6)}，然后再到 ${ratio(20, 4)}。'
+        : 'New to fasting? Do ${ratio(16, 8)} four or five times first, then try ${ratio(18, 6)}, then ${ratio(20, 4)}.');
 
 String planStatusLabel(PlanState st) => '${math.min(st.n!, st.need!)} of ${st.need} fasts of ${st.from} h or more';
