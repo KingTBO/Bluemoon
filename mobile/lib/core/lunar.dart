@@ -126,3 +126,13 @@ const _termFix = {
   '2082-01-19': '', '2082-01-20': '大寒',
   '2097-05-04': '', '2097-05-05': '立夏',
 };
+
+/// The line under 轻伴's month title: "2027 · 丁未年正月" for February 2027. The 农历 month and year are those of the
+/// 15th, the month that covers most of the page ([m] counts from 0, as the calendar does).
+String lunarMonthLine(int y, int m) {
+  final l = lunarOf('$y-${(m + 1).toString().padLeft(2, '0')}-15');
+  return l == null ? '$y' : '$y · ${l.yearMonth}';
+}
+
+/// 一月 … 十二月, the month's title in 轻伴's calendar ([m] counts from 0).
+String cnMonthTitle(int m) => '${const ['一', '二', '三', '四', '五', '六', '七', '八', '九', '十', '十一', '十二'][m]}月';

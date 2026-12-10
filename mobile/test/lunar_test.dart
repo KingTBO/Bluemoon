@@ -43,6 +43,10 @@ void main() {
     expect(lab('2026-04-05'), '清明');
     expect(lunarOf('2027-02-06')!.yearMonth, '丁未年正月');
     expect(lunarOf('2026-12-10')!.ganzhi, '丙午');
+    expect(lunarMonthLine(2027, 1), '2027 · 丁未年正月'); // February: the season header's line
+    expect(lunarMonthLine(2026, 11), '2026 · 丙午年冬月');
+    expect(lunarMonthLine(2027, 0), '2027 · 丙午年腊月'); // January 2027 is still the lunar year 丙午
+    expect(cnMonthTitle(11), '十二月');
   });
 
   test('节气 within minutes of midnight in Beijing land on the official day', () {
@@ -97,11 +101,15 @@ void main() {
     final lr = t.getRect(find.descendant(of: cell, matching: find.byKey(const ValueKey('lunar'))));
     expect(t.getRect(cell).contains(lr.bottomCenter - const Offset(0, .5)), isTrue);
     expect(t.getSemantics(cell).label, contains(lunarLabel(k)!.red ? lunarLabel(k)!.text : '农历'));
+    // the header: the month in 宋体 over the year and its 农历, no red (Tengbo: "就是没有这个颜色而已")
+    expect((t.widget<Text>(find.byKey(const ValueKey('calTitle')))).data, cnMonthTitle(now.month - 1));
+    expect((t.widget<Text>(find.byKey(const ValueKey('calLunar')))).data, lunarMonthLine(now.year, now.month - 1));
   });
 
   testWidgets('Bluemoon keeps its calendar as it was, also in 中文', (t) async {
     await openDays(t);
     expect(find.byKey(const ValueKey('lunar')), findsNothing);
+    expect(find.byKey(const ValueKey('calLunar')), findsNothing);
     expect(t.getSize(find.byKey(ValueKey('day-${dayKey(DateTime.now().millisecondsSinceEpoch)}'))).height, 44);
   });
 }

@@ -524,7 +524,23 @@ class DaysState extends State<DaysScreen> with TickerProviderStateMixin {
             ),
           ),
         );
-    final title = Text(monthName(calY, calM, zh), key: const ValueKey('calTitle'), style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: pal.label));
+    // 轻伴: the month in 宋体 over the year and its 农历 (Tengbo, 2026-12-10: the season's 黄历 header without its red,
+    // "普通版的也可以做这个样子 就是没有这个颜色而已").
+    final Widget title = isChina
+        ? Semantics(
+            label: '${monthName(calY, calM, zh)}，${lunarMonthLine(calY, calM).split(' · ').last}',
+            excludeSemantics: true,
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Text(cnMonthTitle(calM),
+                  key: const ValueKey('calTitle'),
+                  style: TextStyle(fontFamily: 'QingbanSong', fontSize: 26, height: 1.15, fontWeight: FontWeight.w700, color: pal.label)),
+              const SizedBox(height: 2),
+              Text(lunarMonthLine(calY, calM),
+                  key: const ValueKey('calLunar'),
+                  style: TextStyle(fontSize: 13, height: 1.2, letterSpacing: 1, color: pal.label2, fontFeatures: const [FontFeature.tabularFigures()])),
+            ]),
+          )
+        : Text(monthName(calY, calM, zh), key: const ValueKey('calTitle'), style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: pal.label));
     final head = Padding(
       padding: const EdgeInsets.only(bottom: 6),
       child: Row(children: [
@@ -539,7 +555,7 @@ class DaysState extends State<DaysScreen> with TickerProviderStateMixin {
                       behavior: HitTestBehavior.opaque,
                       onTap: () => _pickMonth(zh),
                       child: Container(
-                        height: 44,
+                        constraints: const BoxConstraints(minHeight: 44),
                         padding: const EdgeInsets.symmetric(horizontal: 12),
                         child: Row(mainAxisSize: MainAxisSize.min, children: [
                           Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: title)),
