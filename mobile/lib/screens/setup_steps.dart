@@ -4,7 +4,29 @@ part of 'setup.dart';
 class _Ink {
   final Color label, label2, label3, link, btn, onBtn, card, fill, sep;
   final bool darkBg;
-  const _Ink(this.label, this.label2, this.label3, this.link, this.btn, this.onBtn, this.card, this.fill, this.sep, this.darkBg);
+
+  /// Only on the paper of 轻伴's 节后轻断季: a hairline around the cards, and the red of a check that is on.
+  final Color? hair, check;
+  const _Ink(this.label, this.label2, this.label3, this.link, this.btn, this.onBtn, this.card, this.fill, this.sep, this.darkBg, {this.hair, this.check});
+
+  /// 节后轻断季: ink on cream paper, seal-red buttons and checks, white cards with a pale red hairline.
+  /// In dark mode (Tengbo's pick "乙 夜里的白窗花") the everyday black page and grey cards, cream links, the same red.
+  factory _Ink.paper(SpringColors c) => _Ink(
+      c.dark ? const Color(0xFFFFFFFF) : const Color(0xFF2E2D2A),
+      c.dark ? const Color(0x99EBEBF5) : const Color(0xFF6D6658),
+      c.dark ? const Color(0x4DEBEBF5) : const Color(0x806D6658),
+      c.dark ? c.red : const Color(0xFF8F1F1B),
+      c.cut,
+      const Color(0xFFFFFFFF),
+      c.card,
+      c.tile,
+      c.line,
+      c.dark,
+      hair: c.hair,
+      check: c.cut);
+
+  /// The same ink with another main button (the season's You're set at night: a white button on the night sky).
+  _Ink withBtn(Color b, Color on) => _Ink(label, label2, label3, link, b, on, card, fill, sep, darkBg, hair: hair, check: check);
   factory _Ink.plain(Palette p) => _Ink(p.label, p.label2, p.label3, p.link, p.tint, p.onTint, p.card, p.fill, p.separator, p.dark);
   factory _Ink.night(Palette p) => _Ink(const Color(0xFFFFFFFF), const Color(0xB8EBEBF5), const Color(0x66EBEBF5), const Color(0xFFFFCC00), p.tint, p.onTint,
       const Color(0x1AFFFFFF), const Color(0x24FFFFFF), const Color(0x29FFFFFF), true);
@@ -90,8 +112,9 @@ extension _Steps on SetupState {
   Widget stepView(int i) {
     final k = flow[i], pal = Palette.of(context), zh = Lang.of(context), mq = MediaQuery.of(context);
     String l(String en, String z) => zh ? z : en;
-    var ink = _Ink.plain(pal);
-    Widget bg = ColoredBox(color: pal.bg);
+    final sp = springOn ? SpringColors(pal.dark) : null; // 节后轻断季: every step on paper (setup_spring.dart)
+    var ink = sp != null ? _Ink.paper(sp) : _Ink.plain(pal);
+    Widget bg = sp != null ? _paper(sp, mq) : ColoredBox(color: pal.bg);
     var body = <Widget>[];
     var cta = <Widget>[];
     var grow = false;
@@ -108,11 +131,15 @@ extension _Steps on SetupState {
 
     switch (k) {
       case 'welcome':
-        ink = _Ink.night(pal);
-        bg = Stack(fit: StackFit.expand, children: [const ColoredBox(color: _navy), _ObStars(on: true)]);
         grow = true;
+        if (sp == null) {
+          ink = _Ink.night(pal);
+          bg = Stack(fit: StackFit.expand, children: [const ColoredBox(color: _navy), _ObStars(on: true)]);
+        } else {
+          bg = _paper(sp, mq, corner: false);
+        }
         final bs = _bigSlot(mq.size.height);
-        body = [
+        body = sp != null ? _springWelcome(k, ink, sp, mq) : [
           const Spacer(flex: 3),
           _Slot(slotKey(k), bs),
           SizedBox(height: bs == 236 ? 20 : 14),
@@ -146,12 +173,16 @@ extension _Steps on SetupState {
       case 'why':
         // Ramadan comes last, so the first answers read as an everyday fasting app (Tengbo, 2026-11-29)
         // and the China edition has no Ramadan at all (Store.ramOn)
-        final w = [('lose', _miScale, 'green', 'Lose weight', '减重'), ('snack', _miFork, 'orange', 'Stop eating late at night', '戒掉夜宵'), ('balance', _miHeart, 'pink', 'Feel better day to day', '每天感觉更好'), if (!isChina) ('ramadan', _miMoon, 'navy', 'Ramadan', '斋月')];
+        final w = sp != null
+            ? [for (final x in _springWhy) (x.$1, x.$2, '', x.$3, x.$4)]
+            : [('lose', _miScale, 'green', 'Lose weight', '减重'), ('snack', _miFork, 'orange', 'Stop eating late at night', '戒掉夜宵'), ('balance', _miHeart, 'pink', 'Feel better day to day', '每天感觉更好'), if (!isChina) ('ramadan', _miMoon, 'navy', 'Ramadan', '斋月')];
         final say = {
               'ramadan': l('Ramadan mode will be ready, dawn to sunset.', '斋月模式会准备好，从黎明到日落。'),
               'lose': l('Later, two quick questions about where you start.', '稍后两个小问题，关于你的起点。'),
               'balance': l('A steady rhythm, one day at a time.', '一天一天，稳稳的节奏。'),
               'snack': l('Soon you pick when you stop eating.', '等下由你来定几点停止进食。'),
+              'rhythm': l('A steady rhythm, one day at a time.', '一天一天，稳稳的节奏。'),
+              'habit': l('No hurry. One small step at a time.', '不着急，一次一小步。'),
             }[ob.whyLast] ??
             '';
         body = [
@@ -180,7 +211,7 @@ extension _Steps on SetupState {
                       });
                     },
                     child: Row(children: [
-                      _mi(x.$2, x.$3, pal.dark),
+                      sp != null ? _miSpring(x.$2, sp) : _mi(x.$2, x.$3, pal.dark),
                       const SizedBox(width: 12),
                       Expanded(child: Text(zh ? x.$5 : x.$4, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, height: 1.3, color: ink.label))),
                     ]),
@@ -411,6 +442,7 @@ extension _Steps on SetupState {
 
   /// Back on the left, the moon's place in the middle (it is the progress bar), the language on the welcome.
   Widget _top(int i, String k, _Ink ink, int n, bool zh) {
+    if (springOn && k == 'welcome') return _springTop(sc);
     return SizedBox(
       height: 56,
       child: Row(children: [
@@ -473,6 +505,7 @@ extension _Steps on SetupState {
 
   // ---------- plan ----------
   List<Widget> _planBody(String k, _Ink ink, bool zh, String Function(String, String) l, Widget Function(String) h1) {
+    final sp = springOn ? sc : null;
     final risky = ob.risky, before = ob.before, prof = Profile(fastedBefore: before, safety: risky);
     String stOf(String id) => planStatus(id, prof, const []).st;
     final sug = risky || !before ? '13' : '16';
@@ -516,6 +549,9 @@ extension _Steps on SetupState {
         padding: const EdgeInsets.symmetric(vertical: 14),
         child: Seg(
         key: const ValueKey('obFasted'),
+        // at night the everyday grey control ("乙": nothing warm on the black page)
+        track: sp == null || sp.dark ? null : sp.tile,
+        thumb: sp == null || sp.dark ? null : sp.card,
         labels: [l('New to fasting', '第一次断食'), l('I’ve fasted before', '以前断食过')],
         selected: before ? 1 : 0,
         onTap: (j) {
@@ -537,8 +573,9 @@ extension _Steps on SetupState {
           Flexible(child: Text(l('hours fasting', '小时断食'), style: TextStyle(fontSize: 22, fontWeight: FontWeight.w600, color: ink.label2))),
         ]),
       ),
-      _DayStrip(start: uh, fast: p.fast.toDouble(), ink: ink, tint: Palette.of(context).tint, dark: Palette.of(context).dark),
+      _DayStrip(start: uh, fast: p.fast.toDouble(), ink: ink, tint: ink.check ?? Palette.of(context).tint, dark: Palette.of(context).dark || sp != null),
       _Say(key: const ValueKey('obWin'), text: win, ink: ink, m: const EdgeInsets.fromLTRB(4, 10, 4, 16)),
+      if (sp != null) _springPlanLine(ink, sp),
       Column(key: const ValueKey('obTiles'), children: rows),
       if (ob.plan == 'custom')
         Padding(
@@ -605,7 +642,7 @@ extension _Steps on SetupState {
               AnimatedContainer(
                 duration: const Duration(milliseconds: 200),
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                decoration: BoxDecoration(color: open ? Palette.of(context).fill2 : ink.fill, borderRadius: BorderRadius.circular(8)),
+                decoration: BoxDecoration(color: open ? (springOn ? sc.line : Palette.of(context).fill2) : ink.fill, borderRadius: BorderRadius.circular(8)),
                 child: Text(value, style: TextStyle(fontSize: 17, color: ink.label, fontFeatures: const [FontFeature.tabularFigures()])),
               ),
             ]),
@@ -670,6 +707,8 @@ extension _Steps on SetupState {
         padding: const EdgeInsets.only(top: 12),
         child: Seg(
           key: const ValueKey('obUnit'),
+          track: springOn && !sc.dark ? sc.tile : null,
+          thumb: springOn && !sc.dark ? sc.card : null,
           labels: [for (final u in units) uLbl(u)],
           selected: units.indexOf(ob.unit),
           onTap: (j) => refresh(() => ob.unit = units[j]),
@@ -681,7 +720,8 @@ extension _Steps on SetupState {
   // ---------- your sky: why we ask for the location ----------
   Widget _skyStep(int i, String k, Palette pal, bool zh, MediaQueryData mq, int id) {
     String l(String en, String z) => zh ? z : en;
-    final ink = _Ink.sky(pal);
+    final sp = springOn ? SpringColors(pal.dark) : null; // 节后轻断季: the sun's walk is drawn on the paper
+    final ink = sp != null ? _Ink.paper(sp) : _Ink.sky(pal);
     final p = s.place, hereOk = p.key == 'here' && !hereStale(p), picked = p.key != 'here' && p.key != 'zone', set = hereOk || picked;
     final now = DateTime.now().millisecondsSinceEpoch, sun = sunTimes(placeInfo(p, now), now), pol = sun.polar != null;
     // once the place is known the line is the city alone, as a weather app shows it (Tengbo, 2 Dec 2026); a shared
@@ -756,7 +796,7 @@ extension _Steps on SetupState {
             child: Text(l('Only your city is used, and it stays on this phone.', '只用到城市，而且只留在这台手机上。'), textAlign: TextAlign.center, style: TextStyle(fontSize: 13, height: 1.35, color: ink.label2)),
           ),
         ];
-        final bg = Stack(fit: StackFit.expand, children: [
+        final bg = sp != null ? _paper(sp, mq) : Stack(fit: StackFit.expand, children: [
           _grad(_skyGrad('day', pal.dark)),
           Opacity(opacity: ph(.35, 1.9, const Cubic(.45, 0, .25, 1)), child: _grad(_skyGrad('sunset', pal.dark))),
           if (pal.dark)
@@ -806,8 +846,10 @@ extension _Steps on SetupState {
     final firsts = '${planLabel(pl)} · ${uh <= hp ? (zh ? '通常 ${clockH(uh)} 开始 · ' : 'usual start ${clockH(uh)} · ') : ''}$where';
     // the ink follows the sky: by day the dawn colours as soon as it arrives, after dark white as the page darkens
     final day = skyOn && finSun, night = skyOn && !finSun;
-    final ink = day ? _Ink.sky(pal) : (night && nightInk ? _Ink.night(pal) : _Ink.plain(pal));
-    final btnInk = day ? _Ink.sky(pal) : _Ink.plain(pal);
+    // 节后轻断季: the page is paper until the sky arrives, and the night's button is white (no yellow on this page)
+    final sp = springOn ? SpringColors(pal.dark) : null, rest = sp != null ? _Ink.paper(sp) : _Ink.plain(pal);
+    final ink = day ? _Ink.sky(pal) : (night && nightInk ? _Ink.night(pal) : rest);
+    final btnInk = day ? _Ink.sky(pal) : (sp != null && night && nightInk ? rest.withBtn(const Color(0xFFFFFFFF), const Color(0xFF000000)) : rest);
     // the moon rests exactly where Today's disc is (measured behind setup), so Open Bluemoon hands it over without a
     // jump; the body starts under the 56 pt header. Before Today has been measured, the usual big slot.
     final to = todayOrb, top = math.max(mq.padding.top, 14) + 56;
@@ -843,10 +885,10 @@ extension _Steps on SetupState {
       const Spacer(),
     ];
     final bg = Stack(fit: StackFit.expand, children: [
-      ColoredBox(color: pal.bg),
+      ColoredBox(color: sp?.paper ?? pal.bg),
       AnimatedOpacity(
         opacity: skyOn ? 1 : 0,
-        duration: reduce ? Duration.zero : const Duration(milliseconds: 2200),
+        duration: reduce ? Duration.zero : Duration(milliseconds: sp != null ? 1100 : 2200),
         curve: Curves.ease,
         child: Stack(fit: StackFit.expand, children: [
           _grad(_skyGrad(finSky, pal.dark)),
@@ -870,7 +912,10 @@ extension _Steps on SetupState {
 /// invite preview works without an account; until it answers, and without an invite, nothing shows.
 class _InvitePill extends StatefulWidget {
   final Store store;
-  const _InvitePill({required this.store});
+
+  /// 节后轻断季: the pill sits on paper instead of the night.
+  final SpringColors? paper;
+  const _InvitePill({required this.store, this.paper});
   @override
   State<_InvitePill> createState() => _InvitePillState();
 }
@@ -897,7 +942,7 @@ class _InvitePillState extends State<_InvitePill> {
 
   @override
   Widget build(BuildContext context) {
-    final v = f.invited, zh = Lang.of(context), dark = Palette.of(context).dark;
+    final v = f.invited, zh = Lang.of(context), dark = Palette.of(context).dark, pc = widget.paper;
     if (v == null || (v['group_name'] as String? ?? '').isEmpty) return const SizedBox.shrink();
     final g = '“${v['group_name']}”', who = v['inviter_name'] as String? ?? '';
     final t = who.isNotEmpty ? (zh ? '$who 邀请你加入$g。' : '$who invited you to $g.') : (zh ? '你被邀请加入$g。' : 'You’re invited to $g.');
@@ -910,20 +955,20 @@ class _InvitePillState extends State<_InvitePill> {
             key: const ValueKey('obInv'),
             padding: const EdgeInsets.fromLTRB(6, 6, 14, 6),
             decoration: BoxDecoration(
-              color: const Color(0x1FFFFFFF),
+              color: pc?.card ?? const Color(0x1FFFFFFF),
               borderRadius: BorderRadius.circular(999),
-              border: Border.all(color: const Color(0x2EFFFFFF), width: .5),
+              border: Border.all(color: pc?.hair ?? const Color(0x2EFFFFFF), width: .5),
             ),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
               Container(
                 width: 28,
                 height: 28,
                 alignment: Alignment.center,
-                decoration: BoxDecoration(shape: BoxShape.circle, color: dark ? const Color(0x380A84FF) : const Color(0x21007AFF)),
-                child: LineIcon(_miPeople, size: 17, stroke: 1.9, color: dark ? const Color(0xFF5AB0FF) : const Color(0xFF0062CC)),
+                decoration: BoxDecoration(shape: BoxShape.circle, color: pc?.tile ?? (dark ? const Color(0x380A84FF) : const Color(0x21007AFF))),
+                child: LineIcon(_miPeople, size: 17, stroke: 1.9, color: pc?.red ?? (dark ? const Color(0xFF5AB0FF) : const Color(0xFF0062CC))),
               ),
               const SizedBox(width: 10),
-              Flexible(child: Text(t, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500, height: 1.3, color: Color(0xFFFFFFFF)))),
+              Flexible(child: Text(t, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500, height: 1.3, color: pc == null ? const Color(0xFFFFFFFF) : (pc.dark ? const Color(0xFFF3EBDD) : const Color(0xFF2E2D2A))))),
             ]),
           ),
         ),
@@ -1143,6 +1188,9 @@ class _Btn extends StatelessWidget {
   }
 }
 
+/// 节后轻断季: the pale red hairline around a card on paper (nothing in the everyday setup).
+Decoration? _hair(_Ink ink) => ink.hair == null ? null : BoxDecoration(borderRadius: BorderRadius.circular(14), border: Border.all(color: ink.hair!, width: .5));
+
 /// A white card you pick, with a round check on the right (why, the health check).
 class _Card extends StatelessWidget {
   final _Ink ink;
@@ -1161,6 +1209,7 @@ class _Card extends StatelessWidget {
             constraints: BoxConstraints(minHeight: minH),
             padding: pad,
             decoration: BoxDecoration(color: ink.card, borderRadius: BorderRadius.circular(14)),
+            foregroundDecoration: _hair(ink),
             child: Row(children: [Expanded(child: child), const SizedBox(width: 12), _Ck(on: on, ink: ink, heavy: round)]),
           ),
         ),
@@ -1175,7 +1224,7 @@ class _Ck extends StatelessWidget {
   const _Ck({required this.on, required this.ink, this.heavy = false, this.opacity = 1});
   @override
   Widget build(BuildContext context) {
-    final pal = Palette.of(context);
+    final pal = Palette.of(context), tint = ink.check ?? pal.tint, onTint = ink.check != null ? const Color(0xFFFFFFFF) : pal.onTint;
     return Opacity(
       opacity: opacity,
       child: AnimatedContainer(
@@ -1183,11 +1232,11 @@ class _Ck extends StatelessWidget {
         width: 22,
         height: 22,
         alignment: Alignment.center,
-        decoration: BoxDecoration(shape: BoxShape.circle, color: on ? pal.tint : const Color(0x00000000), border: Border.all(color: on ? pal.tint : ink.label2, width: 1.5)),
+        decoration: BoxDecoration(shape: BoxShape.circle, color: on ? tint : const Color(0x00000000), border: Border.all(color: on ? tint : ink.label2, width: 1.5)),
         child: AnimatedOpacity(
           opacity: on ? 1 : 0,
           duration: const Duration(milliseconds: 220),
-          child: LineIcon(LineIcon.check, size: 14, stroke: heavy ? 3 : 2, color: pal.onTint),
+          child: LineIcon(LineIcon.check, size: 14, stroke: heavy ? 3 : 2, color: onTint),
         ),
       ),
     );
@@ -1245,6 +1294,7 @@ class _TileState extends State<_Tile> with SingleTickerProviderStateMixin {
             constraints: const BoxConstraints(minHeight: 52),
             padding: const EdgeInsets.fromLTRB(16, 10, 12, 10),
             decoration: BoxDecoration(color: ink.card, borderRadius: BorderRadius.circular(14)),
+            foregroundDecoration: _hair(ink),
             child: Row(children: [
               Expanded(
                 child: Opacity(
@@ -1280,6 +1330,7 @@ class _Group extends StatelessWidget {
     return Container(
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(color: ink.card, borderRadius: BorderRadius.circular(14)),
+      foregroundDecoration: _hair(ink),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: out),
     );
   }

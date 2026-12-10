@@ -9,7 +9,9 @@ import '../core/core.dart';
 import '../core/ramadan.dart';
 import '../native/haptics.dart';
 import '../native/sounds.dart';
+import '../core/season.dart';
 import '../state/ram.dart';
+import '../state/season.dart';
 import 'moons.dart';
 import 'prayer_sheet.dart';
 import '../state/store.dart';
@@ -22,6 +24,7 @@ import '../ui/moon_closeup.dart';
 import '../ui/orb.dart';
 import '../ui/sheet.dart';
 import '../ui/sky.dart';
+import '../ui/spring_card.dart';
 import '../ui/theme.dart';
 import '../ui/today_parts.dart';
 import '../ui/toast.dart';
@@ -582,7 +585,10 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
     // the streak card (and the cheat days it opens) is there from day one, also before a first fast; in Care mode, where it
     // only counts the week and opens nothing, it waits for a first fast
     // no streak card in Ramadan mode: Ramadan days hold the streak, they don't count toward it
-    final streakOn = (sf.isNotEmpty || !cm) && !rmd && !ramF;
+    // 轻伴's 节后轻断季: the cream card that counts the season's day stands where the streak card is, and opens what
+    // the streak card opens (Tengbo picked "甲 只放小卡" from real-app pictures, 2026-12-10: the moon keeps its size). Not in Care mode: its dots would count days with a fast.
+    final spN = cm ? null : (s.springLook(t) ? s.springDay(t) : null), spSe = spN == null ? null : s.springSeason(t);
+    final streakOn = (sf.isNotEmpty || !cm) && !rmd && !ramF && spN == null;
     // it opens Your streak and says so: a second line with the cheat days left and a chevron (Tengbo picked 2026-12-01);
     // in Care mode and during time off it only shows the week
     final streakOpen = streakOn && !cm && offA == null;
@@ -639,7 +645,7 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
     // It opens whenever Today shows a moon or a sun, also with no fast running (Tengbo, 2026-12-04: people whose eating
     // window is over, and people who have never fasted, "shall be allowed to drop by with the moon in bigger scale").
     // The words are Today's own: the plan waiting, or the day off.
-    final MoonInfo mi;
+    MoonInfo mi;
     if ((mode == 'fast' || mode == 'eat') && !brk && !chd && bigText == null) {
       final inTxt = el < 1 ? _l('${(el * 60).floor()} m in', '已 ${(el * 60).floor()} 分钟') : _l('${el.floor()} h in', '已 ${el.floor()} 小时');
       mi = MoonInfo(
@@ -650,6 +656,10 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
       );
     } else {
       mi = MoonInfo(pill: skyName, cap: bigText != null || alt.isEmpty ? k : '$k · $alt', time: clock ?? bigText ?? hms(bigSec), spoken: clock ?? bigText ?? _spoken(bigSec));
+    }
+    // 轻伴's 节后轻断季: on 元宵 night the close-up shows a full moon with sky lanterns (Tengbo, 2026-12-10)
+    if (s.springLanternNight(t, moonNow)) {
+      mi = MoonInfo(pill: mi.pill.replaceFirst(skyName, '元宵'), cap: mi.cap, time: mi.time, spoken: mi.spoken, lantern: true, greet: '元宵快乐，月亮圆满。');
     }
     if (_moonInfo.value != mi) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -692,7 +702,7 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
           builder: (context, box) {
             final top = math.max(mq.padding.top, 14.0), bottom = tabBarRoom(mq) + 12;
             final trackW = w - 32, trackH = 64 * trackW / 342;
-            final fixed = top + 48 + (offBar ? 52 : 0) + 6 + 4 + 20 + bigSize + 6 + 48 + 12 + trackH + 48 + (streakOn ? (streakOpen ? 70 : 60) : 0) + 14 + (hint == 'body' || words ? 48 : 0) + 54 + (sun0 != null ? 62 : 0) + bottom;
+            final fixed = top + 48 + (offBar ? 52 : 0) + 6 + 4 + 20 + bigSize + 6 + 48 + 12 + trackH + 48 + (streakOn ? (streakOpen ? 70 : 60) : 0) + (spN != null ? 74 : 0) + 14 + (hint == 'body' || words ? 48 : 0) + 54 + (sun0 != null ? 62 : 0) + bottom;
             final ds = ((box.maxHeight - fixed) / 236).clamp(.4, 1.0);
             final discSize = 236 * ds;
             final discTop = top + 48 + (offBar ? 52 : 0) + 6;
@@ -772,6 +782,7 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
                         prays: prays,
                         prNext: prNext,
                       ),
+                      if (spN != null && spSe != null) _spring(spN, spSe, sf, st, dots, offA == null, sf.isEmpty),
                       if (streakOn) _streak(c, st, cm, dots, offA != null, sf.isEmpty),
                       const Spacer(flex: 6),
                       ConstrainedBox(constraints: const BoxConstraints(minHeight: 14)),
@@ -1407,6 +1418,25 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  /// 轻伴's 节后轻断季 on Today: 「节后轻断 · 第 N 天」 and the season's days as dots (lib/ui/spring_card.dart).
+  Widget _spring(int n, SpringSeason se, List<Fast> sf, int st, List<({String status, bool today})> dots, bool open, bool none) {
+    final fd = fastDays(sf);
+    final lit = {for (var i = 1; i <= se.days; i++) if (fd.containsKey(addDays(se.first, i - 1))) i};
+    final lantern = lanternDays.contains(dayKey(now)) || (s.springPreview != null && n == 7);
+    final head = st > 0 ? '$st 天连续' : (none ? '还没有连续记录' : '目前没有连续记录');
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+      child: SpringCard(
+        key: const ValueKey('springCard'),
+        day: n,
+        days: se.days,
+        lit: lit,
+        note: lantern ? '今晚元宵' : '共 ${se.days} 天',
+        onTap: open ? () => streakSheet(context, s, head, dots) : null,
       ),
     );
   }
