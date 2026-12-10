@@ -20,6 +20,7 @@ import '../core/qr.dart';
 import '../core/zodiac.dart';
 import '../native/haptics.dart';
 import '../state/friends.dart';
+import '../state/ram.dart';
 import '../state/store.dart';
 import '../ui/avatars.dart';
 import '../ui/crown.dart';
@@ -1032,15 +1033,17 @@ class _Who extends StatelessWidget {
     final w = v.wk, x = f.rowOf(uid, w.day) ?? f.rowOf(uid, 6);
     if (x == null) return const SizedBox(height: 120);
     final d = frDisc(x), today = f.rowOf(uid, 6) ?? x, done = today['cheered_by_me'] == true;
+    // Ramadan's family table (0.190.0): today's line is the one word, and no crown
+    final ram = !isChina && w.day == 6 && s.ramMode(Friends.clock());
     return Column(key: const ValueKey('frWho'), crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       SheetHead(x['display_name'] as String? ?? ''),
       const SizedBox(height: 10),
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
         child: Row(children: [
-          Crowned(on: frCrown(x), size: 44, child: SkyAvatar(x['avatar'] as String?, uid: uid, size: 44)),
+          Crowned(on: !ram && frCrown(x), size: 44, child: SkyAvatar(x['avatar'] as String?, uid: uid, size: 44)),
           const SizedBox(width: 12),
-          Expanded(child: Text('${frDayLong(w, w.day, zh)} · ${frRowText(x, zh)}', key: const ValueKey('frWhoLine'), style: TextStyle(fontSize: 15, height: 1.3, color: pal.label2))),
+          Expanded(child: Text('${frDayLong(w, w.day, zh)} · ${ram ? frRamWord(x, zh) : frRowText(x, zh)}', key: const ValueKey('frWhoLine'), style: TextStyle(fontSize: 15, height: 1.3, color: pal.label2))),
           const SizedBox(width: 12),
           FrDiscView(kind: d.kind, fill: d.fill, size: 44),
         ]),

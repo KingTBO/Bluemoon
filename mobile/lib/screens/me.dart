@@ -149,7 +149,7 @@ class _MeScreenState extends State<MeScreen> {
               if (!care && (s.ramOn || s.ramOwed.isNotEmpty)) ...[
                 _gh(pal, l('Why you fast', '你为什么断食')),
                 _group(pal, key: const ValueKey('grpWhy'), [
-                  if (s.ramOn) _sw(pal, 'ramon', MeIcon.moon, 'navy', l('Ramadan mode', '斋月模式'), s.ramOn, (v) => s.set(() => s.ramOn = v)),
+                  if (s.ramOn) _sw(pal, 'ramon', MeIcon.moon, 'navy', l('Ramadan mode', '斋月模式'), s.ramOn, (v) => s.ramSetOn(v, DateTime.now().millisecondsSinceEpoch)),
                   // in season, the prayer times and their settings (0.188.0)
                   if (s.ramMode(now)) _row(pal, 'pray', MeIcon.clock, 'navy', l('Prayer times', '礼拜时间'), value: prayMethodShort(s.prayM, zh), onTap: () => prayerSheet(context, s)),
                   if (s.ramOwed.isNotEmpty)

@@ -48,9 +48,12 @@ class FakeFriends {
   /// A database from before 0.132.0: its publish_me does not take the days in a row.
   final bool old;
 
+  /// A database from before 0.190.0: its publish_me does not take the child seats.
+  final bool oldKids;
+
   /// Today's cheers, who to whom (0.144.0's group_cheers); null is a database without group_cheers.
   final List<Map<String, dynamic>>? cheers;
-  FakeFriends({this.profile = true, List<Map<String, dynamic>>? groups, this.size = 6, this.more = const {}, this.old = false, this.cheers}) : groups = groups ?? [];
+  FakeFriends({this.profile = true, List<Map<String, dynamic>>? groups, this.size = 6, this.more = const {}, this.old = false, this.oldKids = false, this.cheers}) : groups = groups ?? [];
 
   /// A cheer [from] one person [to] another, [min] minutes ago.
   static Map<String, dynamic> ch(String from, String to, int min) => {'from_user': from, 'to_user': to, 'at': DateTime.now().toUtc().subtract(Duration(minutes: min)).toIso8601String()};
@@ -114,7 +117,7 @@ class FakeFriends {
       case 'leave_group':
         groups = [];
         return j(null);
-      case 'publish_me' when old && a.containsKey('p_streak'):
+      case 'publish_me' when (old && a.containsKey('p_streak')) || (oldKids && a.containsKey('p_kids')):
         return j({'code': 'PGRST202', 'message': 'Could not find the function public.publish_me in the schema cache'}, 404);
       case 'publish_me' || 'send_cheer' || 'withdraw_cheer' || 'set_sharing' || 'rename_group' || 'report_member' || 'remove_member':
         return j(null);
