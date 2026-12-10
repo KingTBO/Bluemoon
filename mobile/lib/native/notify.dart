@@ -191,7 +191,7 @@ class Notify extends ChangeNotifier {
     if (n.isOn('start') && us != null && !s.ramMode(now)) {
       final p = s.plan, parts = us.split(':');
       final hh = int.tryParse(parts[0]) ?? 20, mm = parts.length > 1 ? int.tryParse(parts[1]) ?? 0 : 0;
-      final planTxt = p.eat > 0 ? '${p.fast}:${p.eat}' : (zh ? '${p.fast} 小时断食' : '${p.fast}-hour fast');
+      final planTxt = p.eat > 0 ? ratio(p.fast, p.eat) : (zh ? '${p.fast} 小时断食' : '${p.fast}-hour fast');
       final d0 = DateTime.fromMillisecondsSinceEpoch(now);
       var k = 0;
       for (var d = 0; d < 8 && k < 7; d++) {
