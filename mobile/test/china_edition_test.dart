@@ -7,6 +7,7 @@ import 'dart:io';
 import 'package:fasting_app/cloud/cloud.dart';
 import 'package:fasting_app/cn/one_tap.dart';
 import 'package:fasting_app/core/edition.dart';
+import 'package:fasting_app/core/plans.dart';
 import 'package:fasting_app/screens/setup.dart' show SetupScreen;
 import 'package:fasting_app/native/firebase_cfg.dart';
 import 'package:fasting_app/state/store.dart';
@@ -64,6 +65,16 @@ void main() {
     expect(pbx, isNot(contains('fasting.cn')));
     expect(File('ios/Runner/Info.plist').readAsStringSync(), isNot(contains('fasting.cn')));
     expect(File('android/app/build.gradle.kts').readAsStringSync(), contains('applicationId = "${brand['appId']}"'));
+  });
+
+  test('轻伴 writes plans 16+8, the way they are named in China; Bluemoon keeps 16:8 in every language', () {
+    expect(planLabel(planById('16')), '16:8');
+    expect(ratio(13, 11), '13:11');
+    expect(planLabel(planById('24')), '24h');
+    editionOverride = Edition.china;
+    expect([for (final id in ['13', '16', '18', '20', '23']) planLabel(planById(id))], ['13+11', '16+8', '18+6', '20+4', '23+1']);
+    expect(planLabel(planById('custom', 15)), '15+9');
+    expect(planLabel(planById('36')), '36h');
   });
 
   test('mainland mobile numbers, however they are typed', () {
