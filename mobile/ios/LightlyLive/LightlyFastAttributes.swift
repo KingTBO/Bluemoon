@@ -40,4 +40,6 @@ struct LightlyFastAttributes: ActivityAttributes {
   var goalH: Double
   /// "en" or "zh", the app's language
   var lang: String
+  /// a Ramadan fast (0.196.0): Fajr to Iftar in the words, and no End fast. Nil in a Live Activity from an older build.
+  var ram: Bool?
 }

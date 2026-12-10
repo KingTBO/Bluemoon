@@ -31,7 +31,7 @@ int _now() => DateTime.now().millisecondsSinceEpoch;
 Fast? lastSheetFast(Store s) {
   if (s.cur != null) return null;
   final f = s.lastFast;
-  if (f == null || !f.ended || f.plan == 'ramadan') return null;
+  if (f == null || !f.ended || f.plan == 'ramadan' || f.plan == 'sunna') return null;
   return f;
 }
 
