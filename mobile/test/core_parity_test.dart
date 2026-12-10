@@ -75,7 +75,7 @@ void main() {
       same([for (final f in fasts.where((f) => f.ended)) isDone(f)], o['isDone'], 'isDone');
       same(customMax(profile, fasts), o['customMax'], 'customMax');
       for (final id in (o['planStatus'] as Map).keys) {
-        same(planStatus(id as String, profile, fasts).toJson(), o['planStatus'][id], 'planStatus $id');
+        same(planStatus(id as String, profile, fasts, stepUp: 3).toJson(), o['planStatus'][id], 'planStatus $id');
       }
       same(longStatus(24, profile, state, now).toJson(), o['long24'], 'longStatus 24');
       same(longStatus(36, profile, state, now).toJson(), o['long36'], 'longStatus 36');

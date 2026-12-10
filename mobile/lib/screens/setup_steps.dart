@@ -525,7 +525,7 @@ extension _Steps on SetupState {
         on: ob.plan == id,
         locked: lk,
         title: planLabel(p),
-        sub: lk ? l('After 3 fasts', '完成 3 次后') : (soft ? l('Advanced', '进阶') : null),
+        sub: lk ? l('After 3 fasts', '完成 3 次后') : (soft ? l('Advanced', '进阶') : (id == sug ? l('Recommended', '推荐') : null)),
         bumpOnPick: soft,
         onTap: lk ? null : () => pickPlan(id, soft),
       ));
@@ -535,7 +535,10 @@ extension _Steps on SetupState {
     for (var j = 0; j < tiles.length; j += 2) {
       rows.add(Padding(
         padding: EdgeInsets.only(top: j == 0 ? 0 : 8),
-        child: j + 1 < tiles.length ? Row(children: [Expanded(child: tiles[j]), const SizedBox(width: 8), Expanded(child: tiles[j + 1])]) : tiles[j],
+        child: j + 1 < tiles.length
+            // one height for the pair, so a tile with a note (Recommended, Advanced) and one without line up
+            ? IntrinsicHeight(child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [Expanded(child: tiles[j]), const SizedBox(width: 8), Expanded(child: tiles[j + 1])]))
+            : tiles[j],
       ));
     }
     final p = planById(ob.plan ?? '13', ob.ch(s.customH));
@@ -601,7 +604,7 @@ extension _Steps on SetupState {
           ]),
         ),
       if (stOf(ob.plan!) == 'soft')
-        _Note(l('New to fasting? Start at 13:11 or 16:8 and step up after a few fasts.', '第一次断食？先从 ${ratio(13, 11)} 或 ${ratio(16, 8)} 开始，几次之后再往上加。'), ink: ink, size: 14, color: ink.label),
+        _Note(planStepNote(zh), key: const ValueKey('obStepNote'), ink: ink, size: 14, color: ink.label),
       if (risky) _Note(l('Longer fasts stay off for you.', '长时间断食对你保持关闭。'), ink: ink, size: 13),
       Padding(
         padding: const EdgeInsets.only(top: 16),
@@ -1358,7 +1361,7 @@ class _Note extends StatelessWidget {
   final _Ink ink;
   final double size;
   final Color? color;
-  const _Note(this.text, {required this.ink, this.size = 14, this.color});
+  const _Note(this.text, {super.key, required this.ink, this.size = 14, this.color});
   @override
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.fromLTRB(4, 10, 4, 0),

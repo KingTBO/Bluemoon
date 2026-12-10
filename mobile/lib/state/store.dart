@@ -133,7 +133,7 @@ class Store extends ChangeNotifier {
   int? startedAt;
   bool haptics = true;
 
-  /// Me's Sounds switch (0.165.0, docs/sounds.md): the app's own sounds. The phone's silent mode also silences them; no night rule (0.202.0).
+  /// Me's Sounds switch (0.165.0, docs/sounds.md): the app's own sounds. The phone's silent mode also silences them; no night rule (0.204.0).
   bool sounds = true;
 
   /// First-time hints on Today (since 0.147.0; Tengbo picked them from pictures, 2026-12-04). [hintsOn] is decided once,

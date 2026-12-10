@@ -1,6 +1,6 @@
 // The app's sounds, the set "Light" (lib/native/sounds.dart, docs/sounds.md; Tengbo picked it, 2026-12-07).
 // A sound lands with its moment (Start, the end, a cheer, the wheels), never past the goal or for the flame,
-// plays at any hour (no night rule since 0.202.0), and Me's Sounds switch turns them off and is kept with the settings.
+// plays at any hour (no night rule since 0.204.0), and Me's Sounds switch turns them off and is kept with the settings.
 // The phone-made notifications carry the same set: Goal reached, Time to start and the check-in each their own sound,
 // none in quiet hours.
 import 'dart:convert';

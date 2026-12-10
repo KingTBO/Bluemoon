@@ -8,7 +8,7 @@ import 'package:flutter/services.dart';
 /// no samples, no AI, no song.
 ///
 /// Rules: a sound always lands with its haptic and never stands alone as a nudge; nothing plays past the goal, for the
-/// flame, or for anything a person did not do or receive; no night rule (0.202.0, Tengbo 2026-12-11: the quiet time "will confuse users"); the iPhone's ring/silent
+/// flame, or for anything a person did not do or receive; no night rule (0.204.0, Tengbo 2026-12-11: the quiet time "will confuse users"); the iPhone's ring/silent
 /// switch and Android's silent and vibrate modes silence them (the phone side checks); Me's Sounds switch turns them off.
 /// The notification versions (Goal reached, the check-in, Time to start, Cheers) are the same files, played by the system.
 class Sounds {
