@@ -88,6 +88,17 @@
                 <category android:name="android.intent.category.HEALTH_PERMISSIONS"/>
             </intent-filter>
         </activity-alias>
+        <!-- The Moon wallpaper (MoonWallpaper.kt, lib/native/wallpaper.dart, docs/moon-screens.md): picked from Me -->
+        <service
+            android:name=".MoonWallpaper"
+            android:exported="true"
+            android:label="@string/wp_label"
+            android:permission="android.permission.BIND_WALLPAPER">
+            <intent-filter>
+                <action android:name="android.service.wallpaper.WallpaperService"/>
+            </intent-filter>
+            <meta-data android:name="android.service.wallpaper" android:resource="@xml/moon_wallpaper"/>
+        </service>
         <!-- Moves the running fast's bar and moon or sun while the app sleeps (LiveFast.kt) -->
         <receiver android:name=".LiveTick" android:exported="false"/>
         <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver"/>
