@@ -28,7 +28,7 @@ struct LightlyLiveActivity: Widget {
       let ph = Phase(s, stale: context.isStale)
       let done = ph == .done
       let lit = !done && Live.lit(s, stale: context.isStale)
-      let t = Words(a.lang)
+      let t = Words(a.lang, ram: a.ram ?? false)
       let loc = Live.locale(a.lang)
       return DynamicIsland {
         DynamicIslandExpandedRegion(.leading) {
@@ -153,7 +153,7 @@ struct LockView: View {
   @Environment(\.colorScheme) private var scheme
 
   var body: some View {
-    let t = Words(a.lang)
+    let t = Words(a.lang, ram: a.ram ?? false)
     let ph = Phase(s, stale: stale)
     let done = ph == .done
     let lit = !done && Live.lit(s, stale: stale)
@@ -594,23 +594,28 @@ enum Live {
   }
 }
 
-/// The app's words in English and Chinese (the same strings as lib/, L(en, zh)).
+/// The app's words in English and Chinese (the same strings as lib/, L(en, zh)). A Ramadan fast (0.191.0) runs from Fajr
+/// to Iftar: its ends, its headline and its title say so, and its button only opens the app (sunset ends the fast).
 struct Words {
   let zh: Bool
-  init(_ lang: String) { zh = lang == "zh" }
+  let ram: Bool
+  init(_ lang: String, ram: Bool = false) {
+    zh = lang == "zh"
+    self.ram = ram
+  }
   private func l(_ en: String, _ zh: String) -> String { self.zh ? zh : en }
-  var reached: String { l("Goal reached", "目标达成") }
-  var goal: String { l("Goal", "目标") }
-  var end: String { l("End fast", "结束断食") }
+  var reached: String { ram ? l("Iftar time", "开斋时间到") : l("Goal reached", "目标达成") }
+  var goal: String { ram ? l("Iftar", "开斋") : l("Goal", "目标") }
+  var end: String { ram ? l("Open", "打开") : l("End fast", "结束断食") }
   var fasted: String { l("Fasted", "已断食") }
-  var fasting: String { l("Fasting", "断食中") }
+  var fasting: String { ram ? l("Ramadan", "斋月") : l("Fasting", "断食中") }
   /// from 12 hours, beside the flame: short for the app's "Fat burning speeds up" (Tengbo's pick "B · Fat burning")
   var burning: String { l("Fat burning", "燃脂中") }
-  var started: String { l("Started", "开始") }
+  var started: String { ram ? l("Fajr", "晨礼") : l("Started", "开始") }
   var ended: String { l("Ended", "结束") }
   /// before the phone's "in 3 hours" / "3小时后"
-  var goalWord: String { l("Goal ", "目标 ") }
-  var goalInDigits: String { l("Goal in ", "距目标 ") }
+  var goalWord: String { ram ? l("Iftar ", "开斋 ") : l("Goal ", "目标 ") }
+  var goalInDigits: String { ram ? l("Iftar in ", "距开斋 ") : l("Goal in ", "距目标 ") }
   func fastedFor(_ secs: TimeInterval) -> String { l("Fasted \(duration(secs))", "已断食 \(duration(secs))") }
   func hours(_ h: Double) -> String {
     let n = h == h.rounded() ? String(Int(h)) : String(format: "%.1f", h)

@@ -57,6 +57,8 @@ class LiveFast {
       'goal': c.start + (c.goalH * H).round(),
       'goalH': c.goalH,
       'lang': zh ? 'zh' : 'en',
+      // a Ramadan fast speaks Ramadan's words outside the app too (0.191.0): Fajr to Iftar, never "End fast"
+      if (c.planId == 'ramadan') 'ram': true,
       'sky': skyTurns(s.place, now),
       if (signs) 'marks': marks(c.goalH),
       if (signs && c.goalH > flameFromH) 'flame': c.start + (flameFromH * H).round(),
@@ -111,7 +113,7 @@ class LiveFast {
         return;
       }
       _shown = p['start'] as int;
-      final key = '${p['start']} ${p['goal']} ${p['lang']} ${p['flame']} ${p['marks']} ${s.place.toJson()}';
+      final key = '${p['start']} ${p['goal']} ${p['lang']} ${p['ram']} ${p['flame']} ${p['marks']} ${s.place.toJson()}';
       _keepTicking();
       if (key == _sent && !fresh) return;
       _sent = key;

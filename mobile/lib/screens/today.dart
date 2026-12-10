@@ -27,6 +27,7 @@ import '../ui/today_parts.dart';
 import '../ui/toast.dart';
 import 'last_fast_sheet.dart';
 import 'me_sheets.dart';
+import 'ram_eid.dart';
 import 'today_sheets.dart';
 import '../ui/platform_look.dart';
 
@@ -336,6 +337,8 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
       Sounds.play('goal');
       _boost++;
     }
+    // Eid day (0.191.0, Tengbo picked "A · The moment"): until sunset Today is the moment itself
+    if (s.ramEidNow(t)) return EidMoment(key: const ValueKey('eid'), s: s, now: t);
     final sk = SkyNow.of(s, t), sun = sk.sun, hp = sk.hp;
     final cur = s.cur, le = s.lastFast, p = s.plan;
     var mode = cur != null ? 'fast' : (le != null && le.ended && t - le.end! < Store.eatH(le) * H ? 'eat' : 'idle');

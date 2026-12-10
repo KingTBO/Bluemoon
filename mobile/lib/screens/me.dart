@@ -30,6 +30,7 @@ import 'feedback_sheet.dart';
 import 'health_sheet.dart';
 import 'import_sheets.dart';
 import 'me_sheets.dart';
+import 'ram_eid.dart' show ramAfterSheet, ramAfterWord;
 import 'moons.dart';
 import 'prayer_sheet.dart';
 import 'notify_sheet.dart';
@@ -152,6 +153,9 @@ class _MeScreenState extends State<MeScreen> {
                   if (s.ramOn) _sw(pal, 'ramon', MeIcon.moon, 'navy', l('Ramadan mode', '斋月模式'), s.ramOn, (v) => s.ramSetOn(v, DateTime.now().millisecondsSinceEpoch)),
                   // in season, the prayer times and their settings (0.188.0)
                   if (s.ramMode(now)) _row(pal, 'pray', MeIcon.clock, 'navy', l('Prayer times', '礼拜时间'), value: prayMethodShort(s.prayM, zh), onTap: () => prayerSheet(context, s)),
+                  // after Ramadan (0.191.0): through Shawwal, and while Monday and Thursday carries on
+                  if (s.ramOn && (s.ramShawwalOf(now) != null || s.ramAfter == 'mt'))
+                    _row(pal, 'after', MeIcon.moon, 'navy', l('After Ramadan', '斋月之后'), value: ramAfterWord(s.ramShawwalOf(now) != null ? s.ramAfterFor(s.ramShawwalOf(now)!.cal) : s.ramAfter, zh), onTap: () => ramAfterSheet(context, s, s.ramShawwalOf(now))),
                   if (s.ramOwed.isNotEmpty)
                     _row(pal, 'owed', MeIcon.cal, 'navy', l('Days to make up', '待补的天数'), value: '${s.ramOwed.length}', onTap: () => ramMakeupSheet(context, s)),
                 ]),

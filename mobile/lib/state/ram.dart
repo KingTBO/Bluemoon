@@ -123,6 +123,9 @@ extension RamStore on Store {
     if (on) {
       ch = _ramFill(now) || ch;
       ch = _ramAuto(now) || ch;
+    } else if (ramOn && !care && ramEidOf(now) != null) {
+      // Eid morning: the last days that passed while the app was closed still mark themselves kept
+      ch = _ramFill(now) || ch;
     }
     if (ch) save(quiet: true);
     return ch;
@@ -276,6 +279,10 @@ extension RamStore on Store {
         ramMade = {...ramMade}..remove(k);
       }
       ramAdj = RamAdjust(shift: ramAdj.shift, eid: {...ramAdj.eid}..remove(old));
+      if (ramAfterCal == old) {
+        ramAfter = null;
+        ramAfterCal = null;
+      }
       if (cur?.planId == 'ramadan') cur = null;
       ramNext = null;
     }
@@ -333,6 +340,64 @@ extension RamMoons on Store {
     if (s != null) return s;
     final w = ramSeasonOf(addDays(t, 1));
     return w != null && w.n == 1 ? RamSeason(w.start, w.days, 0, w.cal) : null;
+  }
+
+  // ---------- Eid and after (0.191.0, Tengbo picked "A · The moment", 2026-12-10) ----------
+
+  /// The Ramadan that ended yesterday, on Eid day (1 Shawwal); the test page's preview counts too.
+  RamSeason? ramEidOf(int now) {
+    final s = ramSeasonOf(addDays(dayKey(now), -1));
+    return s != null && s.n == s.days ? s : null;
+  }
+
+  /// Today shows the Eid moment: Eid day, Ramadan mode chosen (never Care mode, never the China edition), no fast running,
+  /// until sunset. After sunset Today is the everyday one again ("Back to my plan: from tonight").
+  bool ramEidNow(int now) => ramOn && !care && cur == null && ramEidOf(now) != null && now < prayDayAt(now).maghrib;
+
+  /// The month in three numbers: days kept, days to make up, and the odd nights of the last ten (✦). A preview pretends
+  /// its unmarked days were kept, without writing any fast.
+  ({int kept, int owe, int nights}) ramTally(RamSeason ss) {
+    var kept = 0, owe = 0;
+    final pretend = ramPreview == ss.cal && ramadanCal(ss.cal) == null;
+    for (var i = 0; i < ss.days; i++) {
+      final m = ramMark(addDays(ss.start, i));
+      if (m == 'kept' || (pretend && m.isEmpty)) kept++;
+      if (m == 'rest') owe++;
+    }
+    var nights = 0;
+    for (var n = 21; n <= ss.days; n += 2) {
+      nights++;
+    }
+    return (kept: kept, owe: owe, nights: nights);
+  }
+
+  /// The last day of the Shawwal after season [ss]: the calendar's length (shawwalTable), 30 days for a preview.
+  String ramShawwalLast(RamSeason ss) {
+    final i = ramadanTable.indexWhere((r) => r.$1 == ss.cal);
+    final eid = addDays(ss.start, ss.days);
+    return addDays(eid, (i >= 0 && i < shawwalTable.length ? shawwalTable[i] : 30) - 1);
+  }
+
+  /// The season whose Shawwal today is in (Eid day to its last day), or null.
+  RamSeason? ramShawwalOf(int now) {
+    final t = dayKey(now);
+    for (var d = 1; d <= 31; d++) {
+      final ss = ramSeasonOf(addDays(t, -d));
+      if (ss == null) continue;
+      if (ss.n != ss.days) return null; // yesterday or earlier was still Ramadan: no Shawwal yet
+      return keyLE(t, ramShawwalLast(ss)) ? ss : null;
+    }
+    return null;
+  }
+
+  /// The answer to "After Ramadan" for season [cal] ('six', 'mt', 'plan'); null until answered. Monday and Thursday
+  /// carries on into later seasons until the person changes it.
+  String? ramAfterFor(String cal) => ramAfterCal == cal || ramAfter == 'mt' ? ramAfter : null;
+
+  void ramAfterSet(String pick, String cal) {
+    ramAfter = pick;
+    ramAfterCal = cal;
+    save();
   }
 
   /// The Hijri year of a season (its calendar's day 1): Ramadan 1448 for 2027.
