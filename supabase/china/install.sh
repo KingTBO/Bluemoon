@@ -10,7 +10,7 @@
 #   bash install.sh sms      (asks for the RAM user's AccessKey, the signature and the template code)
 # Backups to an OSS bucket (encrypted, nightly):  bash install.sh backup   (see the Backup section below)
 # Cheer notifications to iPhones (Apple's push key):  bash install.sh push
-# Send feedback messages (kept here only):  bash install.sh feedback   A daily count of them to Slack:  bash install.sh slack
+# Send feedback messages (kept here only, with the email or 微信号 of those who asked for a reply):  bash install.sh feedback   A daily count of them to Slack:  bash install.sh slack
 # Is 本机号码一键登录 healthy, and how did people sign in lately:  bash install.sh onetap
 # Details: docs/china-server.md
 set -euo pipefail
@@ -83,7 +83,8 @@ if [ "${1:-}" = feedback ]; then
 \pset format wrapped
 \echo
 \echo '== Feedback (newest first, Beijing time)'
-select to_char(at at time zone 'Asia/Shanghai', 'MM-DD HH24:MI') as "when", kind, app, device, text
+select id as "no", to_char(at at time zone 'Asia/Shanghai', 'MM-DD HH24:MI') as "when", kind, app, device,
+       coalesce(reply, '') as "reply to", text
 from stats.feedback where at > now() - make_interval(days => :days) order by at desc;
 SQL
   exit 0
@@ -101,16 +102,16 @@ if [ "${1:-}" = slack ]; then
 #!/bin/sh
 . /etc/qingban/slack.env
 # 轻伴's words stay in China (PIPL): Slack gets the same kind of card as Bluemoon's, with counts only
-C=$(psql -qAt -F' ' -c "select count(*) filter (where kind='bug'), count(*) filter (where kind='idea'), count(*) filter (where kind='other') from stats.feedback where at > now() - interval '1 day'")
+C=$(psql -qAt -F' ' -c "select count(*) filter (where kind='bug'), count(*) filter (where kind='idea'), count(*) filter (where kind='other'), count(*) filter (where reply is not null) from stats.feedback where at > now() - interval '1 day'")
 set -- $C
-B=${1:-0}; I=${2:-0}; O=${3:-0}
+B=${1:-0}; I=${2:-0}; O=${3:-0}; R=${4:-0}
 [ $((B + I + O)) -gt 0 ] || exit 0
 curl -fsS -m 20 -H 'Content-Type: application/json' "$HOOK" -d @- >/dev/null <<JSON
 {"text":"轻伴: $((B + I + O)) new feedback in the last day","blocks":[
  {"type":"header","text":{"type":"plain_text","text":"🇨🇳 轻伴 · feedback in the last day","emoji":true}},
  {"type":"section","fields":[
   {"type":"mrkdwn","text":"*🐞 Bug*\n$B"},{"type":"mrkdwn","text":"*💡 Idea*\n$I"},{"type":"mrkdwn","text":"*💬 Other*\n$O"},
-  {"type":"mrkdwn","text":"*App*\n轻伴 · iPhone"}]},
+  {"type":"mrkdwn","text":"*App*\n轻伴 · iPhone"},{"type":"mrkdwn","text":"*Asked for a reply*\n$R"}]},
  {"type":"context","elements":[{"type":"mrkdwn","text":"The messages stay on the China server (PIPL). Read them there: bash install.sh feedback"}]},
  {"type":"divider"}]}
 JSON
@@ -728,6 +729,9 @@ def crash(d):
 # 轻伴's Send feedback (0.182.0): the same shape and checks as Bluemoon's supabase/functions/feedback, kept in schema
 # stats (not in the app's API), never sent abroad. No account, no phone number: nothing that names the person.
 KINDS = {'bug', 'idea', 'other'}
+# 0.192.0: "可以联系我" adds an email or a WeChat ID (微信号) when the person turns it on; anything else is dropped.
+# The email rule is the same as Bluemoon's (supabase/functions/feedback/slack.ts, mobile/lib/core/feedback.dart).
+REPLY = re.compile(r"^(?:[A-Za-z0-9._%+'-]{1,64}@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}|[A-Za-z][-_A-Za-z0-9]{5,19})$")
 
 def feedback(d):
     if not isinstance(d, dict) or d.get('kind') not in KINDS: return 400, {'error': 'feedback'}
@@ -736,8 +740,11 @@ def feedback(d):
     if len(text) < 3: return 400, {'error': 'feedback'}
     if not allow('*', 'f', (300, 1, 2000)): return 429, {'error': 'too many'}
     app = d['app'] if isinstance(d.get('app'), str) and APPV.match(d['app']) else ''
-    ok = put("insert into stats.feedback (kind, text, app, device, lang) values (:'kind', :'text', :'app', :'dev', :'lang');",
-             kind=d['kind'], text=text, app=app, dev=txt('device', 60), lang='en' if d.get('lang') == 'en' else 'zh')
+    to = txt('reply', 80)
+    ok = put("insert into stats.feedback (kind, text, app, device, lang, reply) "
+             "values (:'kind', :'text', :'app', :'dev', :'lang', nullif(:'to', ''));",
+             kind=d['kind'], text=text, app=app, dev=txt('device', 60), lang='en' if d.get('lang') == 'en' else 'zh',
+             to=to if len(to) <= 80 and REPLY.match(to) else '')
     return (200, {'ok': True}) if ok else (500, {'error': 'feedback'})
 
 # 轻伴's Cheer notifications (0.181.0), the same rules as Bluemoon's supabase/functions/cheer-push: wait until the
@@ -955,6 +962,7 @@ create table if not exists stats.feedback (
   id bigserial primary key, at timestamptz not null default now(), kind text not null, text text not null,
   app text, device text, lang text, done boolean not null default false);
 create index if not exists feedback_at on stats.feedback (at);
+alter table stats.feedback add column if not exists reply text;
 SQL
 
 cat > /etc/caddy/Caddyfile <<EOF
