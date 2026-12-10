@@ -1,6 +1,6 @@
 # Picks the Mac for the iPhone jobs (ios.yml, ios-cn.yml): Tengbo's MacBook Pro, a self-hosted runner with the label
 # "bluemoon-mac" (Tengbo, 2026-12-09: "Let's use my own mac", after GitHub's shared Macs queued and cancelled every
-# iPhone build that day), or GitHub's own macos-latest when his Mac is off. docs/mac-runner.md says how the Mac is set up.
+# iPhone build that day), or GitHub's own Mac with Xcode 27 (label xcode-27) when his Mac is off. docs/mac-runner.md says how the Mac is set up.
 # Awake = the Mac, asleep = GitHub's (Tengbo, 2026-12-09); a job keeps the Mac awake while it runs (a runner hook there).
 #  - A pull request from a fork always gets GitHub's Mac: this repository is public, and a stranger's code must never
 #    run on Tengbo's laptop.
@@ -42,7 +42,9 @@ jobs:
           FORK: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
         run: |
           mac='["self-hosted","macOS","ARM64","bluemoon-mac"]'
-          hosted='"macos-latest"'
+          # GitHub's Xcode 27 image (macOS 27, arm64), not macos-latest: Apple wants the iOS 27 SDK from April 2027
+          # (ITMS-90725 on 轻伴 164, built on macos-latest with Xcode 26.5), and Tengbo's Mac has Xcode 27 too
+          hosted='"xcode-27"'
           case "${MODE:-auto}" in
             hosted) use=hosted; why="asked for: hosted (IOS_RUNNER or Run workflow)" ;;
             mac)    use=mac;    why="asked for: mac (IOS_RUNNER or Run workflow)" ;;
@@ -59,6 +61,6 @@ jobs:
               fi ;;
           esac
           if [ "$FORK" = true ]; then use=hosted; why="a pull request from a fork never runs on Tengbo's Mac"; fi
-          if [ "$use" = mac ]; then v="$mac"; who="Tengbo's Mac (bluemoon-mac)"; else v="$hosted"; who="GitHub's macos-latest"; fi
+          if [ "$use" = mac ]; then v="$mac"; who="Tengbo's Mac (bluemoon-mac)"; else v="$hosted"; who="GitHub's Mac with Xcode 27 (xcode-27)"; fi
           echo "runs-on=$v" >> "$GITHUB_OUTPUT"
           echo "::notice::iPhone jobs run on $who: $why."
