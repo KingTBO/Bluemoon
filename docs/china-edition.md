@@ -12,6 +12,7 @@ Bluemoon; China work must not change it.
 | Name under the icon | Bluemoon (中文: 轻伴) | 轻伴 in every language |
 | Language | English and 中文 (Me, Language) | 中文 only (Tengbo, 2026-12-06): no Language row, the phone's prompts in 中文 too (`Store.lang`, brand.json `zhOnly`) |
 | Plan names | 16:8, 18:6 (also in 中文) | 16+8, 18+6, the way plans are written in China (Tengbo, 2026-12-10, "only in 轻伴"): `ratio()` in `lib/core/plans.dart` |
+| Days calendar | the date in its disc | the date plus a small 农历 line under it all year: the 农历 day, the month's name on 初一, 节气 and 节日 (除夕 春节 元宵 端午 七夕 中秋 重阳 腊八) in seal red (Tengbo, 2026-12-10). `lunarLabel()` in `lib/core/lunar.dart` (table 1999 to 2100, checked day by day against the Purple Mountain Observatory calendar); the month title is the month in 宋体 over "2027 · 丁未年正月" (`lunarMonthLine()`), the season header without its red (Tengbo, 2026-12-10); the season's festive Days page reuses both |
 | App's own link | `app.bluemoon.fasting://` | `app.bluemoon.fasting.cn://` |
 | Sign-in | optional (Apple, Google, email link) | REQUIRED before the app opens (Tengbo, 2026-12-06, picked "A · Sign in first, on the welcome"): phone number (+86) only, no Sign in with Apple (Tengbo, 2026-12-07), 本机号码一键登录 first where the phone allows it (below); only once the China server is set (`Cloud.mustSignIn`) |
 | Server | Supabase in Ireland | its own small Supabase on one Alibaba Cloud ECS in Hangzhou (`docs/china-server.md`, `supabase/china/install.sh`) |
@@ -48,7 +49,7 @@ package ("所有的都必须要打包设计"): `/mnt/project-files/fasting-app/c
   build goes to the store.
 - **Before February:** Me, the version line, 节后轻断季预览 pretends today is day 1, 7 (元宵) or 21
   (`Store.springPreview`, this phone only, changes no fast).
-- **Setup** (0.198.0, `lib/screens/setup_spring.dart`, a part of `setup.dart`): the questions on paper
+- **Setup** (0.201.0, `lib/screens/setup_spring.dart`, a part of `setup.dart`): the questions on paper
   (`_Ink.paper`), the opening page (brush 轻伴, the 窗花, 「节后轻断季」, the dates, one sentence), the four reasons
   (`_springWhy`: `lose`, `rhythm`, `snack`, `habit`), one line on the plan step. The 窗花 plays the part of setup's
   moon (`SetupState.springOn`, `_springTick`, `_springLayer`): its ring turns and follows a finger, the button folds
@@ -56,7 +57,7 @@ package ("所有的都必须要打包设计"): `/mnt/project-files/fasting-app/c
   the middle becomes the real moon or sun (Tengbo: "the outer ring must not come along"; motion approved from a
   prototype, "OK 完美了"). No banner on the last screen. The season is fixed when setup opens. New characters in the
   brush or Song type need `tool/cn_fonts.sh` (the season's are listed there). Tests: `test/season_setup_test.dart`.
-- **Today** (0.198.0, `lib/ui/spring_card.dart`, `_spring` in `today.dart`): only the cream card 「节后轻断 · 第 N
+- **Today** (0.201.0, `lib/ui/spring_card.dart`, `_spring` in `today.dart`): only the cream card 「节后轻断 · 第 N
   天」 with 21 dots (lit = a day a fast ended, today ringed), in the streak row's place and opening the same sheet
   (Tengbo picked "甲 只放小卡"); none in Care mode. Nothing on the sky. 元宵 night (`Store.springLanternNight`: noon of
   元宵 to noon the next day, moon up) gives the close-up a full moon, 孔明灯 (`lib/ui/sky_lanterns.dart`) and

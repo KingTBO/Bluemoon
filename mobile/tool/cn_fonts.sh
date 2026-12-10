@@ -8,7 +8,7 @@ brush=$1 song400=$2 song700=$3
 python3 - <<'PY' > /tmp/qb_song.txt
 import re
 src = open('lib/core/solar_terms.dart').read() + open('lib/screens/friends_sky_cn.dart').read()
-s = set(c for c in src if '　' <= c <= '鿿' or '＀' <= c <= '￯') | set('節氣〇一二三四五六七八九十廿月日至')
+s = set(c for c in src if '　' <= c <= '鿿' or '＀' <= c <= '￯') | set('節氣〇一二三四五六七八九十廿月日至')  # 一…十 and 月 also make the Days calendar's month title (lib/screens/days.dart)
 print(''.join(sorted(s)))
 PY
 python3 - <<'PY' > /tmp/qb_brush.txt
