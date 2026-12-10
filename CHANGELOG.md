@@ -12,7 +12,7 @@ Bluemoon and the China edition 轻伴 are kept apart for testers (Tengbo, 2026-1
 
 ## 0.189.1
 - **chore** 轻伴 (China edition): builds now really reach the external testers on their own. The first 轻伴 build after the Photos fix (0.187.1, build 152) was processed by Apple ("VALID", which also confirms that fix), but App Store Connect answered without the build's TestFlight details, so the job kept waiting for them and never added the build to the group. The job now asks for those details from the build itself, and if Apple still gives none it goes on: adds the build to the external group and submits it for review. Bluemoon uses the same job and is unchanged when the details come.
-- **chore** 轻伴 (China edition): the send-out now also adds the build to the internal group, since the valid 0.184.0 builds (152, 156, 164) reached neither group on their own, and a build already in App Store Connect can be sent by hand: Run workflow on "iPhone app (China edition)" with `send_build` = its number (no new build, nothing merged). Tengbo, 2026-12-09: "cant you make that automatic?"
+- **chore** 轻伴 (China edition): the send-out now also adds the build to the internal group, since the valid 0.184.0 builds (152, 156, 164) reached neither group on their own, and a build already in App Store Connect can be sent by hand: Run workflow on "iPhone app (China edition)", or on "iPhone app" for Bluemoon, with `send_build` = its number (no new build, nothing merged). Tengbo, 2026-12-09: "cant you make that automatic?"
 - Tested: the script against a stand-in App Store Connect that leaves the details out (details read from the build, added to the group, submitted) and one that sends them as before (same result); `node --check`.
 
 ## 0.189.0
