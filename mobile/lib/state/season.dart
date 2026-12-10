@@ -1,0 +1,30 @@
+import '../core/core.dart';
+import '../core/edition.dart';
+import '../core/season.dart';
+import 'store.dart';
+
+/// 轻伴's 「节后轻启季」 on this phone (rules: lib/core/season.dart). Bluemoon never has it.
+extension SpringStore on Store {
+  /// Which day of the season it is (1 to 21), or null: outside it, or not the China edition.
+  int? springDay(int now) => isChina ? springDayOf(dayKey(now), preview: springPreview) : null;
+
+  SpringSeason? springSeason(int now) => isChina ? springSeasonOf(dayKey(now), preview: springPreview) : null;
+
+  /// Whether the screens wear the season's look now: in season, and Me's 节日外观 is on.
+  bool springLook(int now) => festive && springDay(now) != null;
+
+  /// Me, 节日外观. Off = the everyday look; the season's dates go on either way.
+  void setFestive(bool v) {
+    festive = v;
+    v ? prefs?.remove(Store.festiveOffKey) : prefs?.setBool(Store.festiveOffKey, true);
+    refresh();
+  }
+
+  /// The test page's preview: today becomes day [day] of a pretend season (null ends it), so the screens can be seen
+  /// before February 2027. This phone only; it changes no fast and nothing that is backed up.
+  void setSpringPreview(int? day, int now) {
+    springPreview = day == null ? null : addDays(dayKey(now), 1 - day);
+    day == null ? prefs?.remove(Store.springPreviewKey) : prefs?.setString(Store.springPreviewKey, springPreview!);
+    refresh();
+  }
+}

@@ -5,6 +5,7 @@ import '../core/core.dart';
 import '../core/edition.dart';
 import '../native/haptics.dart';
 import '../state/ram.dart';
+import '../state/season.dart';
 import '../state/store.dart';
 import '../ui/l10n.dart';
 import '../ui/theme.dart';
@@ -111,11 +112,44 @@ class PhoneCheck extends StatelessWidget {
                 ),
                 // Ramadan 1448 begins about 8 February 2027: until then testers pretend today is a day of Ramadan
                 if (!isChina) _ramPreview(context, p),
+                // 轻伴's 节后轻启季 runs 14 February to 6 March 2027: until then testers pretend today is one of its days
+                if (isChina) _springPreview(context, p),
               ],
             ),
           ),
         ),
       ),
+    );
+  }
+
+  Widget _springPreview(BuildContext context, Palette p) {
+    final now = DateTime.now().millisecondsSinceEpoch, on = store.springPreview != null;
+    final n = on ? store.springDay(now) : null;
+    return CupertinoListSection.insetGrouped(
+      header: Text(L(context, 'AFTER-HOLIDAY SEASON PREVIEW', '节后轻启季预览')),
+      footer: Text(
+        L(
+          context,
+          'The season runs from 14 February to 6 March 2027. This pretends today is one of its days, so its look can be seen now. Only on this phone; it changes no fast.',
+          '节后轻启季是 2027 年 2 月 14 日到 3 月 6 日。这里假装今天是其中一天，现在就能看到节日的样子。只在这台手机上，不会改动任何断食记录。',
+        ),
+      ),
+      children: [
+        CupertinoListTile(
+          key: const ValueKey('springPreview'),
+          title: Text(L(context, 'Preview the season', '预览节后轻启季')),
+          trailing: CupertinoSwitch(value: on, activeTrackColor: p.tint, onChanged: (v) => store.setSpringPreview(v ? 7 : null, now)),
+        ),
+        if (on)
+          CupertinoListTile(
+            key: const ValueKey('springPreviewDay'),
+            title: Text(L(context, 'Today is', '今天是')),
+            additionalInfo: Text(L(context, 'Day ${n ?? '-'}', '第 ${n ?? '-'} 天')),
+            trailing: const CupertinoListTileChevron(),
+            // the first day, 元宵 (day 7) and the last day
+            onTap: () => store.setSpringPreview(n == 1 ? 7 : (n == 7 ? 21 : 1), now),
+          ),
+      ],
     );
   }
 

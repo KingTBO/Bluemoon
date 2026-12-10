@@ -15,11 +15,14 @@ import '../native/health.dart';
 import '../native/notify.dart';
 import '../native/push.dart';
 import '../state/ram.dart';
+import '../state/season.dart';
 import '../state/store.dart';
 import '../ui/icons.dart';
 import '../ui/l10n.dart';
 import '../ui/orb.dart';
+import '../ui/papercut.dart';
 import '../ui/sheet.dart';
+import '../ui/spring_look.dart';
 import '../ui/svg_path.dart';
 import '../ui/theme.dart';
 import '../ui/wheel.dart';
@@ -75,8 +78,9 @@ class MiTile extends StatelessWidget {
   const MiTile(this.d, this.tone, {super.key});
   @override
   Widget build(BuildContext context) {
-    final pal = Palette.of(context), dark = pal.dark;
-    final (bg, fg) = switch (tone) {
+    final pal = Palette.of(context), dark = pal.dark, sl = SpringLook.of(context);
+    // 轻伴's 节后轻启季: every tile is a red line icon on pale red, as in the season's setup
+    final (bg, fg) = sl != null ? (sl.tile, sl.red) : switch (tone) {
       'gold' => dark ? (const Color(0x38FFD60A), const Color(0xFFFFD60A)) : (const Color(0xFFFFE48A), const Color(0xFF4A3A00)),
       'navy' => (dark ? const Color(0xFF262B4D) : const Color(0xFF0E1430), const Color(0xFFF4EFE2)),
       'green' => dark ? (const Color(0x3330D158), const Color(0xFF30D158)) : (const Color(0x2934C759), const Color(0xFF1E8E3E)),
@@ -112,6 +116,7 @@ class _MeScreenState extends State<MeScreen> {
   Store get s => widget.store;
   bool _usualOpen = false;
   bool? _orbOk; // can this phone draw the 3D moon (the shader loaded)?
+  SpringColors? _sl; // 轻伴's 节后轻启季 look, while it shows (set in build)
 
   @override
   void initState() {
@@ -131,8 +136,13 @@ class _MeScreenState extends State<MeScreen> {
     String l(String en, String z) => zh ? z : en;
     s.careTick(now);
     final care = s.care, offA = s.offNow(now), kitchen = s.why.contains('snack');
-    return ColoredBox(
-      color: pal.bg,
+    // 轻伴's 节后轻启季 (Tengbo picked "甲 窗花纸页", 2026-12-10): the page turns to cream paper with the 月与梅 窗花
+    // at the top right, while the season runs and its switch (the group under the name) is on
+    final spring = s.springDay(now), sl = spring != null && s.festive ? SpringColors(pal.dark) : null;
+    _sl = sl;
+    final page = ColoredBox(
+      key: ValueKey(sl == null ? 'mePage' : 'mePaper'),
+      color: sl?.paper ?? pal.bg,
       child: SingleChildScrollView(
         key: const ValueKey('meScroll'),
         physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
@@ -143,6 +153,12 @@ class _MeScreenState extends State<MeScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               _account(pal, zh, l),
+              if (spring != null) ...[
+                _gh(pal, l('After the holiday', '节后轻启季')),
+                _group(pal, key: const ValueKey('grpSpring'), [
+                  _sw(pal, 'festive', '', '', l('Festive look', '节日外观'), s.festive, s.setFestive, sub: _springSub(spring, now, zh), lead: PaperCut(CutArt.plum, key: const ValueKey('mi-festive'), color: (sl ?? SpringColors(pal.dark)).cut, size: 30)),
+                ]),
+              ],
               // the monthly weight check-in is a premium feature (Tengbo, 2026-11-29), so it is not in the free app; the
               // group stays for Ramadan mode
               // days to make up stay here after Ramadan (Moons shows them during it), until each is made up
@@ -274,6 +290,14 @@ class _MeScreenState extends State<MeScreen> {
         ),
       ),
     );
+    return sl == null ? page : SpringLook(colors: sl, child: page);
+  }
+
+  /// Under 节日外观: which day of the season it is and when it ends, "第 7 天 · 到 3 月 6 日惊蛰".
+  String _springSub(int day, int now, bool zh) {
+    final se = s.springSeason(now)!, end = keyToDate(se.last);
+    const mon = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+    return zh ? '第 $day 天 · 到 ${end.month} 月 ${end.day} 日${se.lastName ?? ''}' : 'Day $day · until ${end.day} ${mon[end.month - 1]}';
   }
 
   // ---------- the account card (the web app's accountHtml) ----------
@@ -300,10 +324,8 @@ class _MeScreenState extends State<MeScreen> {
                       ],
                     )
                   : Text(l('Your fasts are backed up to your account.', '你的记录会备份到账号。'), style: TextStyle(fontSize: 15, height: 1.35, color: pal.label2));
-      return _group(pal, key: const ValueKey('meCard'), [
-        Padding(
-          padding: const EdgeInsets.all(16),
-          child: Row(
+      final sl = _sl;
+      final row = Row(
             children: [
               AvatarButton(s: s),
               const SizedBox(width: 14),
@@ -342,9 +364,27 @@ class _MeScreenState extends State<MeScreen> {
                 ),
               ),
             ],
+          );
+      // the season's look: the name stands straight on the paper, and the 月与梅 窗花 is stuck at the page's top right
+      // corner, cut off by the screen's edge like one on a window pane (it scrolls away with the page)
+      if (sl != null) {
+        const r = 88.0, box = r * 2 * 1.06;
+        return Padding(
+          key: const ValueKey('meCard'),
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+          child: SizedBox(
+            height: r * 2 + 4,
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Positioned(right: 21 - 16 - box / 2, top: (r * 2 + 4 - box) / 2 - 2, child: PaperCut(CutArt.moonAndPlum, key: const ValueKey('meCut'), color: sl.cut, size: box)),
+                Positioned(left: 0, right: r + 21 - 16 + 8, top: 0, bottom: 0, child: Center(child: row)),
+              ],
+            ),
           ),
-        ),
-      ]);
+        );
+      }
+      return _group(pal, key: const ValueKey('meCard'), [Padding(padding: const EdgeInsets.all(16), child: row)]);
     }
 
     final google = SignInButton(
@@ -516,7 +556,7 @@ class _MeScreenState extends State<MeScreen> {
     padding: const EdgeInsets.fromLTRB(32, 8, 32, 6),
     child: Text(
       t,
-      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, letterSpacing: .07, color: pal.label2),
+      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, letterSpacing: .07, color: _sl?.label2 ?? pal.label2),
     ),
   );
 
@@ -529,7 +569,7 @@ class _MeScreenState extends State<MeScreen> {
   Widget _group(Palette pal, List<Widget> rows, {Key? key, double bottom = 16}) {
     final out = <Widget>[];
     for (var i = 0; i < rows.length; i++) {
-      if (i > 0) out.add(Padding(padding: const EdgeInsets.only(left: 58), child: Container(height: .5, color: pal.separator)));
+      if (i > 0) out.add(Padding(padding: const EdgeInsets.only(left: 58), child: Container(height: .5, color: _sl?.line ?? pal.separator)));
       out.add(rows[i]);
     }
     return Padding(
@@ -537,19 +577,21 @@ class _MeScreenState extends State<MeScreen> {
       child: Container(
         key: key,
         clipBehavior: Clip.antiAlias,
-        decoration: BoxDecoration(color: pal.card, borderRadius: BorderRadius.circular(14)),
+        decoration: BoxDecoration(color: _sl?.card ?? pal.card, borderRadius: BorderRadius.circular(14)),
+        // on the season's paper a card has a hairline of red, as in its setup
+        foregroundDecoration: _sl == null ? null : BoxDecoration(borderRadius: BorderRadius.circular(14), border: Border.all(color: _sl!.hair, width: .5)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: out),
       ),
     );
   }
 
-  Widget _line(Palette pal, String k, String icon, String tone, String label, {String? value, String? sub, Widget? trailing, bool red = false, bool chev = true}) => ConstrainedBox(
+  Widget _line(Palette pal, String k, String icon, String tone, String label, {String? value, String? sub, Widget? trailing, Widget? lead, bool red = false, bool chev = true}) => ConstrainedBox(
     constraints: const BoxConstraints(minHeight: 48),
     child: Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
       child: Row(
         children: [
-          MiTile(icon, tone, key: ValueKey('mi-$k')),
+          lead ?? MiTile(icon, tone, key: ValueKey('mi-$k')),
           const SizedBox(width: 12),
           // the label takes what the value leaves (the value never wraps, as in the web app, but stops at 55 % of the row)
           Expanded(
@@ -598,13 +640,14 @@ class _MeScreenState extends State<MeScreen> {
     ),
   );
 
-  Widget _sw(Palette pal, String k, String icon, String tone, String label, bool on, ValueChanged<bool>? onChanged, {String? sub}) => _line(
+  Widget _sw(Palette pal, String k, String icon, String tone, String label, bool on, ValueChanged<bool>? onChanged, {String? sub, Widget? lead}) => _line(
     pal,
     k,
     icon,
     tone,
     label,
     sub: sub,
+    lead: lead,
     chev: false,
     trailing: Opacity(
       opacity: onChanged == null ? .4 : 1,
@@ -617,7 +660,7 @@ class _MeScreenState extends State<MeScreen> {
           child: CupertinoSwitch(
             key: ValueKey('sw-$k'),
             value: on,
-            activeTrackColor: pal.tint,
+            activeTrackColor: _sl?.cut ?? pal.tint, // seal red on the season's paper
             inactiveTrackColor: pal.fill2,
             onChanged: onChanged == null
                 ? null

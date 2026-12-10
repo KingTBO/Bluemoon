@@ -17,6 +17,7 @@ import '../ui/avatars.dart';
 import '../ui/icons.dart';
 import '../ui/l10n.dart';
 import '../ui/sheet.dart';
+import '../ui/spring_look.dart';
 import '../ui/theme.dart';
 import '../ui/toast.dart';
 import 'me.dart' show Chev;
@@ -87,6 +88,7 @@ class AvatarButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final pal = Palette.of(context), zh = Lang.of(context);
+    final sl = SpringLook.of(context); // 轻伴's 节后轻启季: the camera mark is seal red, on the paper
     final a = s.cloud.auth, pick = avatarNow(s);
     final fallback = a == null ? '' : avatarDefault(a.uid.isNotEmpty ? a.uid : a.email);
     return Semantics(
@@ -110,13 +112,13 @@ class AvatarButton extends StatelessWidget {
                 height: 28,
                 alignment: Alignment.center,
                 // the 24-point mark with a 2-point ring of the card's colour around it
-                decoration: BoxDecoration(color: pal.card, shape: BoxShape.circle),
+                decoration: BoxDecoration(color: sl?.paper ?? pal.card, shape: BoxShape.circle),
                 child: Container(
                   width: 24,
                   height: 24,
                   alignment: Alignment.center,
-                  decoration: BoxDecoration(color: pal.tint, shape: BoxShape.circle),
-                  child: LineIcon(_cameraD, size: 13, stroke: 2, color: pal.onTint),
+                  decoration: BoxDecoration(color: sl?.cut ?? pal.tint, shape: BoxShape.circle),
+                  child: LineIcon(_cameraD, size: 13, stroke: 2, color: sl == null ? pal.onTint : const Color(0xFFFFFFFF)),
                 ),
               ),
             ),

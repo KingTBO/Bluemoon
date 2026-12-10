@@ -21,6 +21,32 @@ Bluemoon; China work must not change it.
 | Friends sky | the month's western star sign (engraved figures) | the 24 solar terms (二十四节气) on 宣纸 paper (Tengbo, 2026-12-06, look "A+C"): see below |
 | Store | every country but mainland China | mainland China only |
 
+## 节后轻启季: the season after Spring Festival
+
+Tengbo, 2026-12-10: 轻伴 launches on Sunday 14 February 2027, the first workday after the Spring Festival holiday, and
+gets a season of its own for the three weeks that follow, "节后轻启季", to 惊蛰 on 6 March (21 days). It comes and goes
+by the date, like Ramadan mode in Bluemoon, and Bluemoon never has it. He settled every screen from pictures, as one
+package ("所有的都必须要打包设计"): `/mnt/project-files/fasting-app/china/spring-season/jiehou-qingqi-final-v5.png`
+(HTML sources beside it in `src/`).
+
+- **Dates:** `lib/core/season.dart` (`springSeasons`, `springDayOf`, `lanternDays`); a new year is a new line there once
+  Tengbo has picked its dates. `lib/state/season.dart` asks the edition and the person's switch (`springDay`,
+  `springLook`).
+- **Look:** cream paper and seal red (`lib/ui/spring_look.dart`), and the 窗花 "月与梅" he picked (`CutArt` in
+  `lib/ui/papercut.dart`: cut paper drawn in code, a ring and a middle that can be drawn apart). Setup is on the paper;
+  inside the app the sky stays as it is. Tengbo turned down decorations on Today's sky three times ("太丑", "多余",
+  "太满") and lanterns, gold flecks and coloured tiles on Me ("有点cheap"): keep it to paper, red and one 窗花.
+- **Me** (0.196.0, "甲 窗花纸页"): the page on paper with the 窗花 at the top right, and the group 节后轻启季 with the
+  switch 节日外观 (`Store.festive`, this phone only). Off, every screen is the everyday one; the dates go on.
+- **Words:** no guilt (never 减掉年肥 or 赎罪), no long fasts, nothing about weight between people, and nothing the
+  advertising law minds (no medical or weight-loss promise, no 最 or 第一). Chen reads the season's words before a
+  build goes to the store.
+- **Before February:** Me, the version line, 节后轻启季预览 pretends today is day 1, 7 (元宵) or 21
+  (`Store.springPreview`, this phone only, changes no fast).
+- **Still to build:** the setup (the 窗花 turns, then hands over to the moon or sun), Today's 21-day card and the 元宵
+  night, Days (the red 黄历 header and a lantern for each day; the 农历 under the dates is in 轻伴 all year), Friends
+  (red lanterns).
+
 ## Friends under the 24 solar terms
 
 Tengbo, 2026-12-06: "朋友这个功能 在国外…设计星座对吧 但是在国内 可以是中国的24节气！" and "要有中国元素的特色设计 要体现出东方的艺术美学
