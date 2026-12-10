@@ -18,6 +18,10 @@ const List<(String, int)> ramadanTable = [
   ('2042-08-17', 30), ('2043-08-06', 30), ('2044-07-26', 29), ('2045-07-16', 29),
 ];
 
+/// Shawwal's length after each Ramadan of [ramadanTable], in the same order (Umm al-Qura, Intl "islamic-umalqura": the
+/// days from 1 Shawwal to 1 Dhu al-Qa'dah, 1446 to 1467 AH). Six days of Shawwal are kept before its last day.
+const List<int> shawwalTable = [30, 29, 30, 30, 30, 30, 30, 29, 29, 30, 30, 30, 30, 29, 30, 30, 30, 30, 30, 30, 30, 30];
+
 /// A Ramadan as the person keeps it: [start] their day 1, [days] its length, [n] the day number of the date asked
 /// about, and [cal] the calendar's own day 1 (the key their changes are kept under).
 class RamSeason {

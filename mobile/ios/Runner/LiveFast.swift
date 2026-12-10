@@ -24,6 +24,7 @@ struct LightlyFastAttributes: ActivityAttributes {
   var goal: Date
   var goalH: Double
   var lang: String
+  var ram: Bool?
 }
 
 /// The iPhone side of lib/native/live.dart: the running fast as a Live Activity (the Dynamic Island and the Lock Screen).
@@ -127,6 +128,8 @@ final class LiveFast: NSObject, FlutterPlugin {
     let goal: Date
     let goalH: Double
     let lang: String
+    /// a Ramadan fast: Ramadan's words (Fajr, Iftar)
+    let ram: Bool
     let sky: [[Double]]
     /// when the flame of "Your body now" lights (12 hours in); nil on a plan that never reaches it, in Care mode, in Ramadan
     let flame: Date?
@@ -144,7 +147,7 @@ final class LiveFast: NSObject, FlutterPlugin {
           let start = ms(d["start"]), let goal = ms(d["goal"]) else { return nil }
     let sky = (d["sky"] as? [[NSNumber]] ?? []).map { $0.map(\.doubleValue) }
     return Fast(start: start, goal: goal, goalH: (d["goalH"] as? NSNumber)?.doubleValue ?? 16,
-                lang: d["lang"] as? String ?? "en", sky: sky, flame: ms(d["flame"]),
+                lang: d["lang"] as? String ?? "en", ram: d["ram"] as? Bool ?? false, sky: sky, flame: ms(d["flame"]),
                 marks: (d["marks"] as? [NSNumber] ?? []).map(\.doubleValue))
   }
 
@@ -203,7 +206,7 @@ final class LiveFast: NSObject, FlutterPlugin {
     let now = Date()
     let st = state(f, at: now)
     let live = Activity<LightlyFastAttributes>.activities.filter { $0.activityState == .active || $0.activityState == .stale }
-    let mine = live.filter { $0.attributes.start == f.start && $0.attributes.goal == f.goal && $0.attributes.lang == f.lang && $0.attributes.goalH == f.goalH }
+    let mine = live.filter { $0.attributes.start == f.start && $0.attributes.goal == f.goal && $0.attributes.lang == f.lang && $0.attributes.goalH == f.goalH && ($0.attributes.ram ?? false) == f.ram }
     // a different fast, or the goal or language changed (the attributes cannot change): those go at once
     for a in live where !mine.contains(where: { $0.id == a.id }) {
       await a.end(nil, dismissalPolicy: .immediate)
@@ -220,7 +223,7 @@ final class LiveFast: NSObject, FlutterPlugin {
         await a.end(nil, dismissalPolicy: .immediate)
       }
       do {
-        let a = try Activity.request(attributes: LightlyFastAttributes(start: f.start, goal: f.goal, goalH: f.goalH, lang: f.lang),
+        let a = try Activity.request(attributes: LightlyFastAttributes(start: f.start, goal: f.goal, goalH: f.goalH, lang: f.lang, ram: f.ram),
                                      content: content, pushType: nil)
         var b = began.filter { id, _ in Activity<LightlyFastAttributes>.activities.contains { $0.id == id } }
         b[a.id] = now.timeIntervalSince1970
@@ -244,7 +247,8 @@ final class LiveFast: NSObject, FlutterPlugin {
       // shown once, and only when the app is not open (in the app, Today shows the goal itself)
       if UIApplication.shared.applicationState != .active {
         let zh = f.lang == "zh"
-        let alert = AlertConfiguration(title: LocalizedStringResource(stringLiteral: zh ? "目标达成" : "Goal reached"),
+        let title = f.ram ? (zh ? "开斋时间到" : "Iftar time") : (zh ? "目标达成" : "Goal reached")
+        let alert = AlertConfiguration(title: LocalizedStringResource(stringLiteral: title),
                                        body: LocalizedStringResource(stringLiteral: hours(f.goalH, zh: zh)), sound: .default)
         await a.update(content, alertConfiguration: alert)
         return

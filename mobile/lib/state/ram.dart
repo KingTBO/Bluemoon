@@ -108,6 +108,16 @@ extension RamStore on Store {
     var ch = _ramHeal(now);
     ch = (ramMode(now) ? _ramPark(now) : _ramUnpark()) || ch;
     final on = ramMode(now), c = cur;
+    // a sunset fast after Ramadan (0.196.0) is kept at sunset by itself, as a Ramadan day is
+    if (c != null && c.planId == 'sunna') {
+      final end = c.start + (c.goalH * H).round();
+      if (now >= end) {
+        cur = null;
+        fasts = [...fasts, Fast(id: 'f$end', start: c.start, end: end, goalH: c.goalH, plan: 'sunna')];
+        if (now - end < 2 * 60000) ramChime = true;
+        ch = true;
+      }
+    }
     if (c != null && c.planId == 'ramadan') {
       final end = c.start + (c.goalH * H).round();
       if (!on) {
@@ -123,6 +133,9 @@ extension RamStore on Store {
     if (on) {
       ch = _ramFill(now) || ch;
       ch = _ramAuto(now) || ch;
+    } else if (ramOn && !care && ramEidOf(now) != null) {
+      // Eid morning: the last days that passed while the app was closed still mark themselves kept
+      ch = _ramFill(now) || ch;
     }
     if (ch) save(quiet: true);
     return ch;
@@ -278,6 +291,10 @@ extension RamStore on Store {
         ramMade = {...ramMade}..remove(k);
       }
       ramAdj = RamAdjust(shift: ramAdj.shift, eid: {...ramAdj.eid}..remove(old));
+      if (ramAfterCal == old) {
+        ramAfter = null;
+        ramAfterCal = null;
+      }
       if (cur?.planId == 'ramadan') cur = null;
       ramNext = null;
     }
@@ -340,6 +357,112 @@ extension RamMoons on Store {
     if (s != null) return s;
     final w = ramSeasonOf(addDays(t, 1));
     return w != null && w.n == 1 ? RamSeason(w.start, w.days, 0, w.cal) : null;
+  }
+
+  // ---------- Eid and after (0.196.0, Tengbo picked "A · The moment", 2026-12-10) ----------
+
+  /// The Ramadan that ended yesterday, on Eid day (1 Shawwal); the test page's preview counts too.
+  RamSeason? ramEidOf(int now) {
+    final s = ramSeasonOf(addDays(dayKey(now), -1));
+    return s != null && s.n == s.days ? s : null;
+  }
+
+  /// Today shows the Eid moment: Eid day, Ramadan mode chosen (never Care mode, never the China edition), no fast running,
+  /// until sunset. After sunset Today is the everyday one again ("Back to my plan: from tonight").
+  bool ramEidNow(int now) => ramOn && !care && cur == null && ramEidOf(now) != null && now < prayDayAt(now).maghrib;
+
+  /// The month in three numbers: days kept, days to make up, and the odd nights of the last ten (✦). A preview pretends
+  /// its unmarked days were kept, without writing any fast.
+  ({int kept, int owe, int nights}) ramTally(RamSeason ss) {
+    var kept = 0, owe = 0;
+    final pretend = ramPreview == ss.cal && ramadanCal(ss.cal) == null;
+    for (var i = 0; i < ss.days; i++) {
+      final m = ramMark(addDays(ss.start, i));
+      if (m == 'kept' || (pretend && m.isEmpty)) kept++;
+      if (m == 'rest') owe++;
+    }
+    var nights = 0;
+    for (var n = 21; n <= ss.days; n += 2) {
+      nights++;
+    }
+    return (kept: kept, owe: owe, nights: nights);
+  }
+
+  /// The last day of the Shawwal after season [ss]: the calendar's length (shawwalTable), 30 days for a preview.
+  String ramShawwalLast(RamSeason ss) {
+    final i = ramadanTable.indexWhere((r) => r.$1 == ss.cal);
+    final eid = addDays(ss.start, ss.days);
+    return addDays(eid, (i >= 0 && i < shawwalTable.length ? shawwalTable[i] : 30) - 1);
+  }
+
+  /// The season whose Shawwal today is in (Eid day to its last day), or null.
+  RamSeason? ramShawwalOf(int now) {
+    final t = dayKey(now);
+    for (var d = 1; d <= 31; d++) {
+      final ss = ramSeasonOf(addDays(t, -d));
+      if (ss == null) continue;
+      if (ss.n != ss.days) return null; // yesterday or earlier was still Ramadan: no Shawwal yet
+      return keyLE(t, ramShawwalLast(ss)) ? ss : null;
+    }
+    return null;
+  }
+
+  /// The answer to "After Ramadan" for season [cal] ('six', 'mt', 'plan'); null until answered. Monday and Thursday
+  /// carries on into later seasons until the person changes it.
+  String? ramAfterFor(String cal) => ramAfterCal == cal || ramAfter == 'mt' ? ramAfter : null;
+
+  void ramAfterSet(String pick, String cal) {
+    ramAfter = pick;
+    ramAfterCal = cal;
+    save();
+  }
+
+  /// The six days of Shawwal kept after season [ss]: distinct days from the day after Eid to Shawwal's last day with a
+  /// sunset fast kept, or a Ramadan day made up on them.
+  int ramSixCount(RamSeason ss) {
+    final a = addDays(ss.start, ss.days + 1), b = ramShawwalLast(ss);
+    final days = <String>{
+      for (final f in fasts)
+        if (f.plan == 'sunna' && f.end != null && isDone(f) && !keyLT(dayKey(f.end!), a) && keyLE(dayKey(f.end!), b)) dayKey(f.end!),
+      for (final m in ramMade.values)
+        if (!keyLT(m, a) && keyLE(m, b)) m,
+    };
+    return days.length;
+  }
+
+  /// Today offers "Fast until sunset" (0.196.0, Tengbo picked "A · A quiet second button", 2026-12-10): a day of Shawwal
+  /// after Eid while fewer than six are kept, or a Monday or Thursday, as the person answered After Ramadan. From dawn
+  /// until an hour before sunset, never on Eid, never in Ramadan mode, Care mode or the China edition, and never on a day
+  /// that already has one. [six] is the count so far for Shawwal, null for Monday and Thursday.
+  ({bool six, int n, RamDay d})? ramSunnaDay(int now) {
+    if (!ramOn || care || ramMode(now) || ramEidOf(now) != null) return null;
+    final t = dayKey(now);
+    if (fasts.any((f) => f.plan == 'sunna' && f.end != null && dayKey(f.end!) == t)) return null;
+    final d = ramTimesAt(now);
+    if (now < d.dawn || now > d.iftar - H) return null;
+    final ss = ramShawwalOf(now);
+    if (ss != null && ramAfterFor(ss.cal) == 'six') {
+      final n = ramSixCount(ss);
+      if (n < 6 && !ramMade.values.contains(t)) return (six: true, n: n, d: d);
+    }
+    final wd = keyToDate(t).weekday;
+    if (ramAfter == 'mt' && (wd == DateTime.monday || wd == DateTime.thursday)) return (six: false, n: 0, d: d);
+    return null;
+  }
+
+  /// "Fast until sunset": the day's fast runs from dawn to sunset. An everyday fast already running since before dawn
+  /// is kept as it stood at dawn, and the sunset fast starts there; one started after dawn carries on to sunset.
+  void sunnaStart(int now) {
+    final d = ramTimesAt(now), c = cur;
+    if (c != null && c.start < d.dawn) {
+      if (d.dawn - c.start >= 10 * 60000) fasts = [...fasts, Fast(id: 'f${d.dawn}', start: c.start, end: d.dawn, goalH: c.goalH, plan: c.planId)];
+      cur = CurFast(start: d.dawn, goalH: d.goalH, planId: 'sunna');
+    } else if (c != null) {
+      cur = CurFast(start: c.start, goalH: (d.iftar - c.start) / H, planId: 'sunna');
+    } else {
+      cur = CurFast(start: d.dawn, goalH: d.goalH, planId: 'sunna');
+    }
+    save();
   }
 
   /// The Hijri year of a season (its calendar's day 1): Ramadan 1448 for 2027.

@@ -121,7 +121,7 @@ class PhoneCheck extends StatelessWidget {
 
   Widget _ramPreview(BuildContext context, Palette p) {
     final now = DateTime.now().millisecondsSinceEpoch, on = store.ramPreview != null;
-    final n = on ? store.ramSeasonOf(dayKey(now))?.n : null;
+    final n = on ? store.ramSeasonOf(dayKey(now))?.n : null, eid = on && n == null && store.ramEidOf(now) != null;
     return CupertinoListSection.insetGrouped(
       header: Text(L(context, 'RAMADAN PREVIEW', '斋月预览')),
       footer: Text(
@@ -141,10 +141,10 @@ class PhoneCheck extends StatelessWidget {
           CupertinoListTile(
             key: const ValueKey('ramPreviewDay'),
             title: Text(L(context, 'Today is', '今天是')),
-            additionalInfo: Text(L(context, 'Day ${n ?? '-'}', '第 ${n ?? '-'} 天')),
+            additionalInfo: Text(eid ? L(context, 'Eid', '开斋节') : L(context, 'Day ${n ?? '-'}', '第 ${n ?? '-'} 天')),
             trailing: const CupertinoListTileChevron(),
-            // day 1, a day in the middle, and day 29 (the Eid question)
-            onTap: () => store.setRamPreview(n == 1 ? 13 : (n == 13 ? 29 : 1), now),
+            // day 1, a day in the middle, day 29 (the Eid question), and Eid itself (the day after a 30-day preview)
+            onTap: () => store.setRamPreview(eid ? 1 : (n == 1 ? 13 : (n == 13 ? 29 : (n == 29 ? 31 : 1))), now),
           ),
       ],
     );

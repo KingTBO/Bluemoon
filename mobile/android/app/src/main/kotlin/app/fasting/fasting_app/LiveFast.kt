@@ -102,7 +102,7 @@ object LiveFast {
      */
     private class Fast(
         val start: Long, val goal: Long, val goalH: Double, val zh: Boolean, val sky: List<Pair<Long, Boolean>>,
-        val flame: Long, val marks: List<Double>,
+        val flame: Long, val marks: List<Double>, val ram: Boolean = false,
     )
 
     private fun prefs(ctx: Context) = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -118,6 +118,7 @@ object LiveFast {
             .put("goal", (a["goal"] as Number).toLong())
             .put("goalH", (a["goalH"] as? Number)?.toDouble() ?: 16.0)
             .put("lang", a["lang"] as? String ?: "en")
+            .put("ram", a["ram"] == true)
             .put("sky", sky)
             .put("flame", (a["flame"] as? Number)?.toLong() ?: 0L)
             .put("marks", JSONArray().apply { (a["marks"] as? List<*>)?.forEach { put(((it as? Number)?.toDouble()) ?: -1.0) } })
@@ -132,7 +133,7 @@ object LiveFast {
             val sky = (0 until arr.length()).map { arr.getJSONArray(it).let { p -> p.getLong(0) to (p.getInt(1) == 1) } }
             // a fast saved by a build before 0.141.0 has neither
             val marks = o.optJSONArray("marks")?.let { m -> (0 until m.length()).map { m.optDouble(it, -1.0) } } ?: emptyList()
-            Fast(o.getLong("start"), o.getLong("goal"), o.getDouble("goalH"), o.getString("lang") == "zh", sky, o.optLong("flame", 0L), marks)
+            Fast(o.getLong("start"), o.getLong("goal"), o.getDouble("goalH"), o.getString("lang") == "zh", sky, o.optLong("flame", 0L), marks, o.optBoolean("ram", false))
         } catch (e: Exception) {
             null
         }
@@ -217,6 +218,7 @@ object LiveFast {
         val ball = Icon.createWithResource(ctx, if (sun) R.drawable.live_sun_3d else R.drawable.live_moon_3d)
         val accent = if (sun) Color.rgb(0xF2, 0xA2, 0x1F) else Color.rgb(0xCF, 0xC3, 0xA6)
         val zh = f.zh
+        val ram = f.ram
         // the flame of "Your body now": lit from 12 hours until the goal
         val lit = !reached && f.flame > 0 && now >= f.flame
         val burning = l(zh, "Fat burning", "燃脂中")
@@ -237,9 +239,13 @@ object LiveFast {
             .setSmallIcon(icon)
             .setColor(accent)
             .setLargeIcon(ball)
-            .setContentTitle(if (reached) l(zh, "Goal reached", "目标达成") else l(zh, "Goal at ${hm(f.goal)}", "目标 ${hm(f.goal)}"))
+            .setContentTitle(
+                if (ram) (if (reached) l(zh, "Iftar time", "开斋时间到") else l(zh, "Iftar at ${hm(f.goal)}", "开斋 ${hm(f.goal)}"))
+                else if (reached) l(zh, "Goal reached", "目标达成") else l(zh, "Goal at ${hm(f.goal)}", "目标 ${hm(f.goal)}")
+            )
             .setContentText(
-                if (reached) l(zh, "Goal ${hours(f.goalH, zh)} · reached ${hm(f.goal)}", "目标 ${hours(f.goalH, zh)} · ${hm(f.goal)} 达成")
+                if (ram) l(zh, "Fajr ${hm(f.start)} · Iftar ${hm(f.goal)}", "晨礼 ${hm(f.start)} · 开斋 ${hm(f.goal)}")
+                else if (reached) l(zh, "Goal ${hours(f.goalH, zh)} · reached ${hm(f.goal)}", "目标 ${hours(f.goalH, zh)} · ${hm(f.goal)} 达成")
                 else l(zh, "Started ${hm(f.start)}", "${hm(f.start)} 开始")
             )
             .setOngoing(true)
@@ -248,7 +254,8 @@ object LiveFast {
             .setVisibility(Notification.VISIBILITY_PRIVATE)
             .setPublicVersion(pub)
             .setContentIntent(today(ctx, 1))
-            .addAction(Notification.Action.Builder(Icon.createWithResource(ctx, icon), l(zh, "End fast", "结束断食"), today(ctx, 2)).build())
+        // a Ramadan fast is not ended by hand: sunset ends it, so it has no End fast
+        if (!ram) b.addAction(Notification.Action.Builder(Icon.createWithResource(ctx, icon), l(zh, "End fast", "结束断食"), today(ctx, 2)).build())
 
         if (Build.VERSION.SDK_INT >= 36 && !CURVE_EVERYWHERE) {
             // Android 16: a Live Update (status bar chip + the bar on the lock screen), promoted by Android when allowed
@@ -280,7 +287,8 @@ object LiveFast {
             // about as wide as the notification's content, so the picture is hardly scaled; the layout fits it to the real width
             val wide = (ctx.resources.configuration.screenWidthDp - 64).coerceIn(240, 420)
             val said = (if (lit) l(zh, "$burning. ", "$burning。") else "") +
-                if (reached) l(zh, "Goal reached, ${hm(f.goal)}. Started ${hm(f.start)}.", "目标达成，${hm(f.goal)}。${hm(f.start)} 开始。")
+                if (ram) l(zh, "Fajr ${hm(f.start)}. Iftar ${hm(f.goal)}.", "晨礼 ${hm(f.start)}。开斋 ${hm(f.goal)}。")
+                else if (reached) l(zh, "Goal reached, ${hm(f.goal)}. Started ${hm(f.start)}.", "目标达成，${hm(f.goal)}。${hm(f.start)} 开始。")
                 else l(zh, "Goal at ${hm(f.goal)}. Started ${hm(f.start)}.", "目标 ${hm(f.goal)}。${hm(f.start)} 开始。")
             // the signs only in the opened notification (the closed one has no room under its line), and only until the goal
             fun views(layout: Int, width: Int, rise: Int, marks: List<Double>? = null) = RemoteViews(ctx.packageName, layout).apply {
@@ -290,8 +298,8 @@ object LiveFast {
                 setContentDescription(R.id.live_root, said)
             }
             val big = views(R.layout.live_curve_big, wide, 14, f.marks.takeIf { !reached && it.isNotEmpty() }).apply {
-                setTextViewText(R.id.live_start_label, l(zh, "Started", "开始"))
-                setTextViewText(R.id.live_goal_label, l(zh, "Goal", "目标"))
+                setTextViewText(R.id.live_start_label, if (ram) l(zh, "Fajr", "晨礼") else l(zh, "Started", "开始"))
+                setTextViewText(R.id.live_goal_label, if (ram) l(zh, "Iftar", "开斋") else l(zh, "Goal", "目标"))
             }
             b.setStyle(Notification.DecoratedCustomViewStyle())
                 // the closed notification has the times beside the line, so the line is shorter and flatter
@@ -299,7 +307,7 @@ object LiveFast {
                 .setCustomBigContentView(big)
                 // the moon or sun is on the line; beside it, it would only take the line's room
                 .setLargeIcon(null as Icon?)
-            if (reached) b.setSubText(l(zh, "Goal reached", "目标达成")) else if (lit) b.setSubText(burning)
+            if (reached) b.setSubText(if (ram) l(zh, "Iftar time", "开斋时间到") else l(zh, "Goal reached", "目标达成")) else if (lit) b.setSubText(burning)
         }
         nm.notify(ID, b.build())
     }
