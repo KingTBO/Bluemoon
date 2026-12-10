@@ -171,7 +171,8 @@ extension RamStore on Store {
     final p = ramPreview;
     final gone = <String>{};
     for (final f in fasts) {
-      if (f.plan != 'ramadan' || f.end == null || f.id == null) continue;
+      // only the days Ramadan mode marked itself (ids r<iftar>), never a fast that came in another way
+      if (f.plan != 'ramadan' || f.end == null || f.id == null || !f.id!.startsWith('r')) continue;
       final k = dayKey(f.end!);
       // a real season's days, and a day either side of one (a moved first day, a day 30), are never touched
       if ([-1, 0, 1].any((d) => ramadanSeason(addDays(k, d), ramAdj) != null)) continue;
