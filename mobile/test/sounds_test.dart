@@ -39,6 +39,7 @@ void main() {
   setUp(() {
     Sounds.played.clear();
     Sounds.enabled = true;
+    Sounds.quietNight = true;
     Sounds.clock = () => DateTime(2026, 12, 7, 12);
   });
   tearDown(() => Sounds.clock = DateTime.now);
@@ -201,4 +202,54 @@ void main() {
     expect(s.sounds, isTrue);
     expect(Sounds.played, contains('start'), reason: 'turning it on plays a sample');
   });
+
+  // Tengbo, 2026-12-10, at 00:15 with sounds on and no sound: "why", then "add the 22:00 - 07:00 quiet hour a choice".
+  // Me has "Quiet at night · 22:00 to 07:00" under Sounds, on by default; off, the sounds play at night too
+  test('with Quiet at night off, a sound plays at 23:00', () async {
+    Sounds.clock = () => DateTime(2026, 12, 7, 23);
+    await Sounds.play('start');
+    expect(Sounds.played, isEmpty, reason: 'on by default');
+    Sounds.quietNight = false;
+    await Sounds.play('start');
+    expect(Sounds.played, ['start']);
+    Sounds.enabled = false;
+    await Sounds.play('goal');
+    expect(Sounds.played, ['start'], reason: 'the Sounds switch still wins');
+  });
+
+  testWidgets('Me: Quiet at night under Sounds, kept with the settings, gone with the sounds off', (t) async {
+    final s = await openMe(t);
+    await t.ensureVisible(find.byKey(const ValueKey('sw-quiet')));
+    await t.pump();
+    expect(find.text('Quiet at night'), findsOneWidget);
+    expect(find.text('22:00 to 07:00'), findsOneWidget);
+    expect(s.quietNight, isTrue);
+    expect(t.getRect(find.byKey(const ValueKey('sw-quiet'))).top, greaterThan(t.getRect(find.byKey(const ValueKey('sw-sounds'))).top), reason: 'under Sounds');
+    await tapK(t, 'sw-quiet', 400);
+    expect(s.quietNight, isFalse);
+    expect(Sounds.quietNight, isFalse);
+    final s2 = Store();
+    await s2.load();
+    expect(s2.quietNight, isFalse, reason: 'kept after a restart');
+    await tapK(t, 'sw-sounds', 400);
+    expect(find.byKey(const ValueKey('sw-quiet')), findsNothing, reason: 'nothing to keep quiet with the sounds off');
+    Sounds.quietNight = true;
+  });
+
+  for (final lang in ['en', 'zh']) {
+    testWidgets('Quiet at night fits a 360 pt phone ($lang)', (t) async {
+      await openMe(t, lang: lang, size: const Size(360, 780));
+      await t.ensureVisible(find.byKey(const ValueKey('sw-quiet')));
+      await t.pump();
+      final title = find.text(lang == 'zh' ? '夜间静音' : 'Quiet at night'), sub = find.text(lang == 'zh' ? '22:00 至 07:00' : '22:00 to 07:00');
+      expect(title, findsOneWidget);
+      expect(sub, findsOneWidget);
+      final sw = t.getRect(find.byKey(const ValueKey('sw-quiet')));
+      for (final f in [title, sub]) {
+        expect(t.getRect(f).right, lessThanOrEqualTo(sw.left), reason: 'clear of the switch');
+        // (one line is checked on a real build: the test font draws every letter as a 17 pt square)
+      }
+      expect(t.takeException(), isNull);
+    });
+  }
 }
