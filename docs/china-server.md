@@ -119,6 +119,14 @@ Me > 意见反馈 sends a message to the helper's `/feedback` (kind, words, app 
     bash install.sh feedback        # the messages of the last 14 days, in Beijing time
     bash install.sh feedback 60     # the last 60 days
     bash install.sh slack           # once: paste the Slack webhook address (not in a chat)
+    bash install.sh feishu          # once: the 飞书 group bot's webhook address and 签名校验 密钥 (not in a chat)
+
+After `feishu` (0.192.1), every new message arrives at once as a card in the team's 飞书 group: type, 轻伴 · iPhone,
+version, phone, language, how to reply (if they left one), then the words. 飞书 (feishu.cn, not Lark) keeps its data in
+mainland China. In 飞书: make a group, 设置 > 群机器人 > 添加机器人 > 自定义机器人, tick 签名校验, then type the webhook
+address and the 密钥 into `bash install.sh feishu` on the server; it sends a test card. Empty address = stop. The helper
+sends in the background, so a slow 飞书 never holds up the app (the message is saved first); `/tmp/helper.log` or
+`journalctl -u qingban-helper` show `feishu ok` or what 飞书 refused.
 
 After `slack`, the team's channel (#feedback-bluemoon) gets one card each morning at 09:00 Beijing time with only the count of each type (Bug, Idea, Other), and only on days with new messages. The words themselves are read here.
 

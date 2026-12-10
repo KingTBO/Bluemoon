@@ -10,7 +10,7 @@
 #   bash install.sh sms      (asks for the RAM user's AccessKey, the signature and the template code)
 # Backups to an OSS bucket (encrypted, nightly):  bash install.sh backup   (see the Backup section below)
 # Cheer notifications to iPhones (Apple's push key):  bash install.sh push
-# Send feedback messages (kept here only, with the email or 微信号 of those who asked for a reply):  bash install.sh feedback   A daily count of them to Slack:  bash install.sh slack
+# Send feedback messages (kept here, with the email or 微信号 of those who asked for a reply):  bash install.sh feedback   Each one to the team's 飞书 group:  bash install.sh feishu   A daily count of them to Slack:  bash install.sh slack
 # Is 本机号码一键登录 healthy, and how did people sign in lately:  bash install.sh onetap
 # Details: docs/china-server.md
 set -euo pipefail
@@ -119,6 +119,27 @@ SH
   chmod 755 $OPT/feedback-count.sh
   echo "0 1 * * * postgres $OPT/feedback-count.sh" > /etc/cron.d/qingban-feedback  # 01:00 UTC = 09:00 Beijing
   echo "Done: a count of new feedback goes to Slack each morning at 09:00 Beijing time (only when there is some)."
+  exit 0
+fi
+
+# Each new 轻伴 feedback as a card in the team's 飞书 group, the moment it arrives (0.192.1). In 飞书: the group >
+# 设置 > 群机器人 > 添加机器人 > 自定义机器人, tick 签名校验; then run  bash install.sh feishu  and paste its webhook address
+# and 密钥 here (typed on the server only, never in a chat). Empty address = stop. Sends a test card.
+if [ "${1:-}" = feishu ]; then
+  grep -q feishu_send $OPT/helper.py 2>/dev/null || { echo "Run  bash install.sh  first (it brings the 飞书 code), then this again."; exit 1; }
+  read -rp "飞书 webhook address (https://open.feishu.cn/open-apis/bot/v2/hook/...), empty to stop: " HOOK
+  if [ -z "$HOOK" ]; then rm -f $ETC/feishu.env; echo "Stopped: feedback no longer goes to 飞书."; exit 0; fi
+  case "$HOOK" in https://open.feishu.cn/open-apis/bot/v2/hook/*) ;;
+    https://open.larksuite.com/*) echo "That is Lark (outside China). Use a 飞书 (feishu.cn) group so the words stay in China."; exit 1;;
+    *) echo "That doesn't look like a 飞书 bot address."; exit 1;; esac
+  case "$HOOK" in *[!A-Za-z0-9:/._-]*) echo "That doesn't look like a 飞书 bot address."; exit 1;; esac
+  read -rsp "密钥 from 签名校验 (not shown while you type; empty if you didn't tick it): " SECRET; echo
+  case "$SECRET" in *[[:space:]]*) echo "The 密钥 has no spaces. Copy it again."; exit 1;; esac
+  umask 077; printf 'HOOK=%s\nSECRET=%s\n' "$HOOK" "$SECRET" > $ETC/feishu.env
+  chown root:postgres $ETC/feishu.env; chmod 640 $ETC/feishu.env
+  R=$(cd $OPT && python3 -c "import helper; print(helper.feishu_send(helper.feishu_card('other', '这是一条测试：以后每条轻伴的意见反馈都会这样出现在这里。', '', '', 'zh', '')))" | tail -1)
+  case "$R" in ok) echo "Done: a test card is in the 飞书 group. Every new 轻伴 feedback will arrive there.";;
+    *) echo "飞书 said: $R  Check the address and the 密钥 (19021 = the signature didn't match), then run this again.";; esac
   exit 0
 fi
 
@@ -745,7 +766,48 @@ def feedback(d):
              "values (:'kind', :'text', :'app', :'dev', :'lang', nullif(:'to', ''));",
              kind=d['kind'], text=text, app=app, dev=txt('device', 60), lang='en' if d.get('lang') == 'en' else 'zh',
              to=to if len(to) <= 80 and REPLY.match(to) else '')
+    if ok: threading.Thread(target=feishu_send, args=(feishu_card(d['kind'], text, app, txt('device', 60),
+                            'en' if d.get('lang') == 'en' else 'zh', to if len(to) <= 80 and REPLY.match(to) else ''),),
+                            daemon=True).start()
     return (200, {'ok': True}) if ok else (500, {'error': 'feedback'})
+
+# 0.192.1: each new message also goes, as a card, to the team's 飞书 (Feishu) group the moment it arrives (Tengbo,
+# 2026-12-10: "auto update with these feedback … better to be free"). 飞书 is run from mainland China (feishu.cn, not
+# Lark), so the words stay in China. A group's custom bot (自定义机器人) with 签名校验; `bash install.sh feishu` keeps
+# its address and secret in /etc/qingban/feishu.env (read on every send, so no restart). In the background: a slow or
+# refused 飞书 never holds up the app, and the message is already saved.
+FEISHU_KIND = {'bug': ('问题', 'red'), 'idea': ('想法', 'green'), 'other': ('其他', 'blue')}
+
+def feishu_card(kind, text, app, dev, lang, to):
+    t, color = FEISHU_KIND.get(kind, ('其他', 'blue'))
+    rows = [('类型', t), ('App', '轻伴 · iPhone'), ('版本', app or '—'), ('设备', dev or '—'),
+            ('语言', 'English' if lang == 'en' else '中文'), ('联系方式', to or '没有留')]
+    return {'config': {'wide_screen_mode': True},
+            'header': {'template': color, 'title': {'tag': 'plain_text', 'content': f'轻伴 · {t}'}},
+            'elements': [{'tag': 'div', 'fields': [{'is_short': True, 'text': {'tag': 'plain_text', 'content': f'{k}：{v}'}}
+                                                    for k, v in rows]},
+                         {'tag': 'hr'},
+                         {'tag': 'div', 'text': {'tag': 'plain_text', 'content': text}}]}
+
+def feishu_sign(secret, ts):  # 飞书's 签名校验: HMAC-SHA256 keyed with "timestamp\nsecret" over nothing, base64
+    return base64.b64encode(hmac.new(f'{ts}\n{secret}'.encode(), b'', hashlib.sha256).digest()).decode()
+
+def feishu_send(card, path='/etc/qingban/feishu.env'):
+    F = env(path)
+    if not F.get('HOOK'): return 'off'
+    body = {'msg_type': 'interactive', 'card': card}
+    if F.get('SECRET'):
+        ts = str(int(time.time()))
+        body.update(timestamp=ts, sign=feishu_sign(F['SECRET'], ts))
+    try:
+        req = urllib.request.Request(F['HOOK'], json.dumps(body, ensure_ascii=False).encode(), {'Content-Type': 'application/json'})
+        with urllib.request.urlopen(req, timeout=10) as r: res = json.loads(r.read() or b'{}')
+        code = res.get('code', res.get('StatusCode', 0))
+        out = 'ok' if code == 0 else f"refused {code} {str(res.get('msg', res.get('StatusMessage', '')))[:120]}"
+    except Exception as e:
+        out = f'error {str(e)[:120]}'
+    print('feishu', out, flush=True)
+    return out
 
 # 轻伴's Cheer notifications (0.181.0), the same rules as Bluemoon's supabase/functions/cheer-push: wait until the
 # app's Undo has passed, then only if the cheer is still there, once per sender, friend and day (cheer_pushes), only to

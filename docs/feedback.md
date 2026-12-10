@@ -18,7 +18,7 @@ The same email rule is in `mobile/lib/core/feedback.dart`, `slack.ts` (`EMAIL`) 
 ## Where it goes
 
 - **Bluemoon:** the edge function `feedback` (`supabase/functions/feedback/index.ts`) checks the message, keeps it in the table `feedback` (`supabase/feedback.sql`, readable only with the service role, kept two years) and posts it to Slack.
-- **轻伴:** the China server's helper (`/feedback`), table `stats.feedback`, never leaves China. See `docs/china-server.md`.
+- **轻伴:** the China server's helper (`/feedback`), table `stats.feedback`, never leaves China. Since 0.192.1 each message also arrives at once as a card in the team's 飞书 (Feishu, run in mainland China) group through a custom bot with 签名校验 (`bash install.sh feishu`; Tengbo, 2026-12-10: "auto update … better to be free"). See `docs/china-server.md`.
 
 ## The Slack card (#feedback-bluemoon)
 
@@ -32,7 +32,7 @@ Tengbo, 2026-12-09: "present in a template format like which version, which devi
 
 These are links, not buttons: a button from a webhook app with no interactivity set up shows Slack's warning sign after every click. The table's Table Editor id is 20393; if the table is ever made again, set the secret `FEEDBACK_TABLE_ID` to the new one.
 
-轻伴 posts one card a day with only the count of each type.
+轻伴 posts one card a day with only the count of each type; the words go to 飞书 instead (above).
 
 ## Setup (Tengbo, once)
 
