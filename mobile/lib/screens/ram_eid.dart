@@ -17,9 +17,10 @@ import '../state/store.dart';
 import '../ui/l10n.dart';
 import '../ui/platform_look.dart';
 import '../ui/sheet.dart';
+import '../ui/theme.dart';
 import 'friends_sheets.dart' show FrShare;
 import 'me_sheets.dart' show PickRow;
-import 'moons.dart' show moShort;
+import 'moons.dart' show moShort, MarkRing, moDark;
 
 /// The dawn of Eid: night blue overhead, warm at the horizon (the picked picture's own colours).
 const eidSky = [Color(0xFF0D1438), Color(0xFF1F2A5C), Color(0xFFC9876A), Color(0xFFF2C48D)];
@@ -261,7 +262,7 @@ void ramAfterSheet(BuildContext context, Store s, RamSeason? ss) {
                   row(
                     'six',
                     l('Six days of Shawwal', '闪瓦勒月六天'),
-                    l('Any six days until ${moShort(last, zh)}, dawn to sunset.', '截至${moShort(last, zh)}，任选六天，黎明到日落。'),
+                    l('Any six days until ${moShort(last, zh)}, dawn to sunset. Days keeps count.', '截至${moShort(last, zh)}，任选六天，黎明到日落。“日子”里会记下。'),
                   ),
                 row('mt', l('Monday and Thursday', '周一和周四'), l('Dawn to sunset, twice a week, until you stop.', '每周两天，黎明到日落，直到你停止。')),
                 row('plan', l('Back to my plan', '回到我的计划'), l('${planLabel(s.plan)}, from tonight.', '${planLabel(s.plan)}，从今晚开始。')),
@@ -298,4 +299,72 @@ int ramShawwalLeft(Store s, int now) {
   final ss = s.ramShawwalOf(now);
   if (ss == null) return 0;
   return ((keyToMs(s.ramShawwalLast(ss)) - keyToMs(dayKey(now))) / D).round() + 1;
+}
+
+/// Days through Shawwal, for someone who chose the six days (0.191.0): six rings, lit as each day is kept, and the last
+/// day. Only the person sees it; it never asks or reminds.
+class ShawwalCard extends StatelessWidget {
+  final Store s;
+  final int now;
+  const ShawwalCard({super.key, required this.s, required this.now});
+
+  /// Whether Days shows it now.
+  static bool on(Store s, int now) {
+    if (!s.ramOn || s.care) return false;
+    final ss = s.ramShawwalOf(now);
+    return ss != null && s.ramAfterFor(ss.cal) == 'six';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final zh = Lang.of(context), pal = Palette.of(context);
+    String l(String en, String z) => zh ? z : en;
+    final ss = s.ramShawwalOf(now)!;
+    final n = math.min(6, s.ramSixCount(ss)), last = s.ramShawwalLast(ss);
+    return Container(
+      key: const ValueKey('shawwalCard'),
+      margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+      decoration: BoxDecoration(color: pal.card, borderRadius: BorderRadius.circular(14)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
+              Expanded(
+                child: Text(l('Six days of Shawwal', '闪瓦勒月六天'), style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: pal.label)),
+              ),
+              Text(l('$n of 6', '$n/6'), key: const ValueKey('shawwalN'), style: TextStyle(fontSize: 15, color: pal.label2, fontFeatures: const [FontFeature.tabularFigures()])),
+            ],
+          ),
+          const SizedBox(height: 12),
+          ExcludeSemantics(
+            child: Row(
+              children: [
+                for (var i = 0; i < 6; i++) ...[
+                  if (i > 0) const SizedBox(width: 12),
+                  MarkRing(
+                    mark: i < n ? 'kept' : 'open',
+                    size: 32,
+                    child: Container(
+                      width: 20,
+                      height: 20,
+                      decoration: BoxDecoration(shape: BoxShape.circle, color: i < n ? pal.moon : moDark(pal)),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(height: 10),
+          Text(
+            l('Any day until ${moShort(last, zh)}. Only you can see this.', '截至${moShort(last, zh)}，任选哪天都可以。只有你自己看得到。'),
+            style: TextStyle(fontSize: 13, height: 1.35, color: pal.label2),
+          ),
+        ],
+      ),
+    );
+  }
 }

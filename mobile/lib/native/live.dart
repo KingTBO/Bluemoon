@@ -51,7 +51,8 @@ class LiveFast {
     final zh = _zh(s);
     // "Your body now" outside the app (Tengbo, 2026-12-03): where the stage signs sit on the line, and when the flame
     // lights. As in the app: none in Care mode or for a Ramadan fast, and no flame on a plan of 12 hours or less.
-    final signs = !s.care && c.planId != 'ramadan';
+    // nor for a sunset fast after Ramadan (0.191.0): dawn to sunset, like a Ramadan day
+    final signs = !s.care && c.planId != 'ramadan' && c.planId != 'sunna';
     return {
       'start': c.start,
       'goal': c.start + (c.goalH * H).round(),

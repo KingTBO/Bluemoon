@@ -294,7 +294,7 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
       if (_vDy > 0) {
         final orb = _orb;
         _vMode = orb == null || !orb.opens ? -1 : (reduce ? 3 : (orb.pullOpen() ? 1 : -1));
-      } else if (s.cur == null ? lastSheetFast(s) == null : (s.care || s.cur!.planId == 'ramadan')) {
+      } else if (s.cur == null ? lastSheetFast(s) == null : (s.care || s.cur!.planId == 'ramadan' || s.cur!.planId == 'sunna')) {
         // during a fast "Your body now"; once it is over, "Your last fast" (Tengbo, 2026-12-03)
         _vMode = -1;
       } else if (reduce) {
@@ -382,7 +382,8 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
     final left = math.max(1, ((((turnAt - hp) % 24 + 24) % 24) * 60).round());
     final evEn = moonNow ? 'Sunrise' : 'Sunset', evZh = moonNow ? '日出' : '日落';
     final skyTxt = countDown ? (zh ? '${hmTxt(left, zh)}后$evZh' : '$evEn in ${hmTxt(left, zh)}') : (zh ? '$evZh ' : '$evEn ') + clockH(turnAt);
-    final chip = rmd || ramF ? _ramChip(t, rp) : '${cur != null ? planById(cur.planId, cur.goalH).fast : p.fast}${_l('h', '小时')}';
+    final sunF = cur?.planId == 'sunna'; // a sunset fast after Ramadan (0.191.0)
+    final chip = rmd || ramF ? _ramChip(t, rp) : (sunF ? _l('Sunset', '日落') : '${cur != null ? planById(cur.planId, cur.goalH).fast : p.fast}${_l('h', '小时')}');
 
     // the readout
     String k = '', alt = '';
@@ -477,7 +478,7 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
     } else if (mode == 'fast') {
       if (el < goal) {
         final elS = (el * 3600).floor(), leftS = math.max(0, ((goal - el) * 3600).ceil());
-        k = s.showElapsed ? _l('Elapsed', '已断食') : (ramF ? _l('Iftar in', '离开斋还有') : _l('Time left', '剩余时间'));
+        k = s.showElapsed ? _l('Elapsed', '已断食') : (ramF || sunF ? _l('Iftar in', '离开斋还有') : _l('Time left', '剩余时间'));
         bigSec = s.showElapsed ? elS : leftS;
         final pln = ramF ? _prayLine(t) : '';
         alt = s.showElapsed ? _l('Left ', '剩余 ') + hms(leftS) : (pln.isNotEmpty ? pln : _l('Elapsed ', '已断食 ') + hms(elS));
@@ -501,7 +502,8 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
       }
       // a Ramadan fast is not ended by hand: sunset ends it
       act = ramF ? _l('I’m not fasting today', '今天不斋戒') : (_holding ? _l('Keep holding…', '继续按住…') : _l('Hold to end fast', '按住结束断食'));
-      showNow = !s.care && !ramF;
+      // no stages or flame for a fast of faith: Ramadan's, nor a sunset fast after it (0.191.0)
+      showNow = !s.care && !ramF && !sunF;
     } else {
       // The eating window has no countdown (Tengbo, 2026-12-03: "a clock countdown during the eating window feels quite
       // pressure"; picked "B · Clock time, moon rests"). The large number is when the next fast starts, a clock time
@@ -535,6 +537,14 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
           }
         : null;
     final actHidden = rmd && cur == null && ramTap == null && !brk && !chd;
+    // after Ramadan (0.191.0, Tengbo picked "A · A quiet second button"): on a Shawwal day or a Monday or Thursday, as
+    // the person chose, a quiet "Fast until sunset" under the main button; never during a sunset fast or a break
+    final sun0 = rmd || ramF || sunF || brk || chd ? null : s.ramSunnaDay(t);
+    final sunLabel = sun0 == null
+        ? ''
+        : sun0.six
+        ? _l('Fast until sunset · Shawwal ${sun0.n + 1} of 6', '斋戒到日落 · 闪瓦勒月 ${sun0.n + 1}/6')
+        : (keyToDate(dayKey(t)).weekday == DateTime.monday ? _l('Fast until sunset · Monday', '斋戒到日落 · 周一') : _l('Fast until sunset · Thursday', '斋戒到日落 · 周四'));
 
     // the timeline
     // a Ramadan day runs from Fajr to iftar, its night from sunset to Fajr; neither end is edited by hand
@@ -682,7 +692,7 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
           builder: (context, box) {
             final top = math.max(mq.padding.top, 14.0), bottom = tabBarRoom(mq) + 12;
             final trackW = w - 32, trackH = 64 * trackW / 342;
-            final fixed = top + 48 + (offBar ? 52 : 0) + 6 + 4 + 20 + bigSize + 6 + 48 + 12 + trackH + 48 + (streakOn ? (streakOpen ? 70 : 60) : 0) + 14 + (hint == 'body' || words ? 48 : 0) + 54 + bottom;
+            final fixed = top + 48 + (offBar ? 52 : 0) + 6 + 4 + 20 + bigSize + 6 + 48 + 12 + trackH + 48 + (streakOn ? (streakOpen ? 70 : 60) : 0) + 14 + (hint == 'body' || words ? 48 : 0) + 54 + (sun0 != null ? 62 : 0) + bottom;
             final ds = ((box.maxHeight - fixed) / 236).clamp(.4, 1.0);
             final discSize = 236 * ds;
             final discTop = top + 48 + (offBar ? 52 : 0) + 6;
@@ -805,6 +815,10 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
                           maintainState: true,
                           child: _actButton(c, act, ending, brk || chd, tap: ramTap, quiet: ramTap != null && !breakAsk),
                         )),
+                      if (sun0 != null) ...[
+                        const SizedBox(height: 8),
+                        _sunnaButton(c, sunLabel, _l('From dawn, ${clockMs(sun0.d.dawn)}, to sunset, ${clockMs(sun0.d.iftar)}.', '从黎明 ${clockMs(sun0.d.dawn)} 到日落 ${clockMs(sun0.d.iftar)}。')),
+                      ],
                     ],
                   ),
                 ),
@@ -1465,6 +1479,49 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
   }
 
   /// [tap] replaces Start and the hold (Ramadan's buttons are plain taps); [quiet] draws it as glass, like End.
+  /// "Fast until sunset" (0.191.0): quiet glass under the main button; a plain tap starts the day's fast from dawn.
+  Widget _sunnaButton(SkyTheme c, String label, String hint) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 16),
+    child: Semantics(
+      button: true,
+      label: label,
+      hint: hint,
+      excludeSemantics: true,
+      child: Pressable(
+        key: const ValueKey('sunnaGo'),
+        scale: .97,
+        onTap: () {
+          s.sunnaStart(now);
+          Haptics.play('medium');
+          Sounds.play('start');
+          _lastHour = -1;
+          setState(() {});
+        },
+        child: Glass(
+          color: c.glass,
+          blur: 24,
+          saturate: 1.8,
+          radius: BorderRadius.circular(999),
+          edge: c.ink.withValues(alpha: .14),
+          child: SizedBox(
+            height: 54,
+            child: Center(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: c.ink, letterSpacing: -.4),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+
   Widget _actButton(SkyTheme c, String label, bool ending, bool rest, {VoidCallback? tap, bool quiet = false}) {
     final p = Palette.of(context);
     final glass = ending || quiet;

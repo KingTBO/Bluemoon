@@ -164,7 +164,7 @@ void main() {
       await t.tap(k('eidNext'));
       await settle(t);
       expect(find.text('After Ramadan'), findsOneWidget);
-      expect(find.text('Any six days until Apr 7, dawn to sunset.'), findsOneWidget);
+      expect(find.text('Any six days until Apr 7, dawn to sunset. Days keeps count.'), findsOneWidget);
       expect(find.text('16:8, from tonight.'), findsOneWidget);
       await t.tap(k('afterLater'));
       await settle(t);
@@ -203,6 +203,100 @@ void main() {
         expect(b.left >= 16 && b.right <= 344, isTrue, reason: x);
       }
       expect(t.getRect(k('eidSend')).height >= 44, isTrue);
+    });
+  });
+
+  group('Fast until sunset (A · A quiet second button)', () {
+    const six = {'ramAfter': {'pick': 'six', 'cal': '2027-02-08'}};
+    test('offered on a Shawwal day after Eid, from dawn until an hour before sunset, while fewer than six are kept', () async {
+      final s = await store(more: six);
+      expect(s.ramSunnaDay(at(3, 9, 12)), isNull, reason: 'never on Eid');
+      final d = s.ramTimesAt(at(3, 12, 12));
+      expect(s.ramSunnaDay(d.dawn - 60000), isNull, reason: 'not before dawn');
+      expect(s.ramSunnaDay(d.iftar - H + 60000), isNull, reason: 'not in the last hour');
+      final o = s.ramSunnaDay(at(3, 12, 12))!;
+      expect((o.six, o.n), (true, 0));
+      expect(s.ramSunnaDay(at(4, 8, 12)), isNull, reason: 'Shawwal is over');
+      s.ramAfterSet('plan', '2027-02-08');
+      expect(s.ramSunnaDay(at(3, 12, 12)), isNull);
+      s.ramAfterSet('six', '2027-02-08');
+      s.ramOn = false;
+      expect(s.ramSunnaDay(at(3, 12, 12)), isNull);
+    });
+
+    test('Monday and Thursday: only on those days, in any month', () async {
+      final s = await store(more: {'ramAfter': {'pick': 'mt', 'cal': '2027-02-08'}});
+      expect(s.ramSunnaDay(at(3, 15, 12))!.six, isFalse, reason: 'a Monday');
+      expect(s.ramSunnaDay(at(3, 11, 12)), isNotNull, reason: 'a Thursday');
+      expect(s.ramSunnaDay(at(3, 12, 12)), isNull, reason: 'a Friday');
+      expect(s.ramSunnaDay(DateTime(2027, 6, 14, 12).millisecondsSinceEpoch), isNotNull, reason: 'until you stop');
+    });
+
+    test('it runs from dawn and keeps itself at sunset; the day counts one of six and is not offered again', () async {
+      final s = await store(more: six);
+      final now = at(3, 12, 10), d = s.ramTimesAt(now);
+      s.sunnaStart(now);
+      expect((s.cur!.planId, s.cur!.start), ('sunna', d.dawn));
+      expect(s.cur!.goalH, closeTo(d.goalH, 1e-9));
+      s.ramTick(d.iftar + 30000);
+      expect(s.cur, isNull);
+      expect(s.ramChime, isTrue);
+      expect(s.fasts.single.plan, 'sunna');
+      expect(s.ramSixCount(s.ramShawwalOf(now)!), 1);
+      expect(s.ramSunnaDay(at(3, 12, 12)), isNull, reason: 'one a day');
+      expect(s.ramSunnaDay(at(3, 13, 12))!.n, 1);
+      s.ramMade = {'2027-02-17': '2027-03-13'};
+      expect(s.ramSixCount(s.ramShawwalOf(now)!), 2, reason: 'a day made up in Shawwal counts too');
+    });
+
+    test('an everyday fast running since the night is kept as it stood at dawn; one begun after dawn runs on to sunset', () async {
+      final s = await store(more: six);
+      final now = at(3, 12, 10), d = s.ramTimesAt(now);
+      s.cur = CurFast(start: at(3, 11, 20), goalH: 16, planId: '16');
+      s.sunnaStart(now);
+      expect(s.fasts.single.end, d.dawn);
+      expect(s.fasts.single.plan, '16');
+      expect(s.cur!.start, d.dawn);
+      final b = await store(more: six);
+      b.cur = CurFast(start: d.dawn + H, goalH: 16, planId: '16');
+      b.sunnaStart(now);
+      expect(b.fasts, isEmpty);
+      expect(b.cur!.start, d.dawn + H);
+      expect(b.cur!.start + (b.cur!.goalH * H).round(), d.iftar);
+    });
+
+    testWidgets('Today: the quiet button under Start; a tap starts the sunset fast; 中文 on a 360 pt phone fits', (t) async {
+      final s = await open(t, at(3, 12, 10), more: six);
+      expect(k('sunnaGo'), findsOneWidget);
+      expect(find.text('Fast until sunset · Shawwal 1 of 6'), findsOneWidget);
+      expect(k('act'), findsOneWidget, reason: 'Start fast stays');
+      await t.tap(k('sunnaGo'));
+      await settle(t);
+      expect(s.cur!.planId, 'sunna');
+      expect(k('sunnaGo'), findsNothing);
+      expect(find.text('Iftar in'), findsOneWidget);
+
+      await open(t, at(3, 12, 10), more: six, zh: true, w: 360);
+      expect(find.text('斋戒到日落 · 闪瓦勒月 1/6'), findsOneWidget);
+      final r = t.getRect(k('sunnaGo'));
+      expect(r.left >= 16 && r.right <= 344 && r.height >= 44, isTrue, reason: '$r');
+      expect(t.takeException(), isNull);
+    });
+
+    testWidgets('Days counts the six, through Shawwal only', (t) async {
+      final s0 = await store(more: six);
+      final d = s0.ramTimesAt(at(3, 12, 12));
+      final kept = {'id': 'f1', 'start': d.dawn, 'end': d.iftar, 'goalH': d.goalH, 'plan': 'sunna'};
+      await open(t, at(3, 20, 12), more: {...six, 'fasts': [kept]});
+      await t.tap(k('tab1'));
+      await settle(t);
+      expect(k('shawwalCard'), findsOneWidget);
+      expect(find.text('1 of 6'), findsOneWidget);
+      expect(find.text('Any day until Apr 7. Only you can see this.'), findsOneWidget);
+      await open(t, at(4, 20, 12), more: {...six, 'fasts': [kept]});
+      await t.tap(k('tab1'));
+      await settle(t);
+      expect(k('shawwalCard'), findsNothing);
     });
   });
 
