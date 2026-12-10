@@ -101,4 +101,21 @@ void main() {
     expect(s.cur, isNull);
     expect(s.fasts.single.end, t + 5000);
   });
+
+  test('totals and averages are about everyday fasts only; Ramadan and sunset fasts stay out (Tengbo, 10 Dec 2026)', () {
+    final h = 3600000;
+    final day = d26(12, 1, 20);
+    final l = [
+      Fast(id: 'a', start: day, end: day + 16 * h, goalH: 16, plan: '16'),
+      Fast(id: 'b', start: day + 24 * h, end: day + 42 * h, goalH: 18, plan: '18'),
+      Fast(id: 'r1', start: day + 33 * h, end: day + 42 * h, goalH: 9, plan: 'ramadan'),
+      Fast(id: 'f2', start: day + 57 * h, end: day + 66 * h, goalH: 9, plan: 'sunna'),
+    ];
+    final t = totals(everyday(l));
+    expect((t.n, t.hours, t.avg), (2, 34.0, 17.0));
+    expect(monthRecap(everyday(l), 2026, 11)['avg'], 17.0);
+    expect(everyday(l).map((f) => f.id), ['a', 'b']);
+    // the calendar still knows the Ramadan day
+    expect(dayStatus(dayKey(day + 66 * h), l, const []), 'done');
+  });
 }
