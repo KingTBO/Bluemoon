@@ -131,6 +131,18 @@ void main() {
       expect(t.widget<CupertinoSwitch>(k('sw-festive')).activeTrackColor, SpringColors.seal, reason: 'switches are seal red on the paper');
     });
 
+    testWidgets('in dark mode the page is the everyday black, the 窗花 the colour of cream paper, the switch still seal red', (t) async {
+      // Tengbo, 2026-12-10, picked "乙 夜里的白窗花": no warm black page, no bright red 窗花
+      await openMe(t, dark: true);
+      expect(t.widget<ColoredBox>(k('mePaper')).color, const Color(0xFF000000));
+      expect(t.widget<PaperCut>(k('meCut')).color, const Color(0xFFD8CFBE));
+      expect(t.widget<CupertinoSwitch>(k('sw-festive')).activeTrackColor, SpringColors.seal);
+      await t.pumpWidget(const SizedBox());
+      await openMe(t);
+      expect(t.widget<ColoredBox>(k('mePaper')).color, const Color(0xFFFBF6EC));
+      expect(t.widget<PaperCut>(k('meCut')).color, SpringColors.seal, reason: 'by day the 窗花 is seal red on the paper');
+    });
+
     testWidgets('in the real season the line names 惊蛰', (t) async {
       TodayScreen.clock = () => DateTime(2027, 2, 20, 12).millisecondsSinceEpoch;
       await openMe(t, day: null);

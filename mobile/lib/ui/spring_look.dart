@@ -8,19 +8,27 @@ class SpringColors {
   /// Seal red (朱红): the 窗花, buttons, checks and switches.
   static const seal = Color(0xFFB7312C);
 
-  /// The page: cream paper; at night the same paper in lamp light.
-  Color get paper => dark ? const Color(0xFF1B1512) : const Color(0xFFFBF6EC);
-  Color get card => dark ? const Color(0xFF28201C) : const Color(0xFFFFFFFF);
+  // Dark mode (Tengbo, 2026-12-10, picked "乙 夜里的白窗花" from real-app pictures after finding a warm black page
+  // with a bright red 窗花 "奇怪"): the page and its cards stay the everyday black and grey, the large 窗花 is the
+  // colour of cream paper, like a white 窗花 on a window at night, and the line icons are cream. Red stays only on
+  // small things: a switch that is on, the plum mark, the camera mark. Don't tint the dark page or light the red up.
 
-  /// Red for line icons and small words: lighter on the dark paper so it still reads.
-  Color get red => dark ? const Color(0xFFFF7A6E) : seal;
+  /// The page: cream paper; in dark mode the everyday black (DarkColors.bg).
+  Color get paper => dark ? const Color(0xFF000000) : const Color(0xFFFBF6EC);
+  Color get card => dark ? const Color(0xFF1C1C1E) : const Color(0xFFFFFFFF);
 
-  /// The 窗花 itself, and a switch that is on.
-  Color get cut => dark ? const Color(0xFFC53D36) : seal;
-  Color get hair => red.withValues(alpha: dark ? .22 : .17);
-  Color get line => red.withValues(alpha: dark ? .24 : .2);
-  Color get tile => red.withValues(alpha: dark ? .16 : .08);
-  Color get label2 => dark ? const Color(0xFFB3A696) : const Color(0xFF7D7361);
+  /// Line icons and small words: seal red on the paper, cream at night.
+  Color get red => dark ? const Color(0xFFE6DCCB) : seal;
+
+  /// The small cut-paper marks, and a switch that is on: seal red, day and night.
+  Color get cut => seal;
+
+  /// The large 窗花: seal red on the paper, cream paper at night.
+  Color get window => dark ? const Color(0xFFD8CFBE) : seal;
+  Color get hair => dark ? const Color(0x14FFFFFF) : seal.withValues(alpha: .17);
+  Color get line => dark ? const Color(0x24FFFFFF) : seal.withValues(alpha: .2);
+  Color get tile => dark ? const Color(0x14FFFFFF) : seal.withValues(alpha: .08);
+  Color get label2 => dark ? const Color(0x99EBEBF5) : const Color(0xFF7D7361);
 }
 
 /// A screen that wears the season's look puts this above its rows; parts that have a festive form ask for it with

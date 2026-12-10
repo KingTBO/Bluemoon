@@ -381,7 +381,7 @@ class _MeScreenState extends State<MeScreen> {
             child: Stack(
               clipBehavior: Clip.none,
               children: [
-                Positioned(right: 21 - 16 - box / 2, top: (r * 2 + 4 - box) / 2 - 2, child: PaperCut(CutArt.moonAndPlum, key: const ValueKey('meCut'), color: sl.cut, size: box)),
+                Positioned(right: 21 - 16 - box / 2, top: (r * 2 + 4 - box) / 2 - 2, child: PaperCut(CutArt.moonAndPlum, key: const ValueKey('meCut'), color: sl.window, size: box)),
                 Positioned(left: 0, right: r + 21 - 16 + 8, top: 0, bottom: 0, child: Center(child: row)),
               ],
             ),
