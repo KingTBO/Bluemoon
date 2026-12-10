@@ -10,6 +10,15 @@ extension SpringStore on Store {
 
   SpringSeason? springSeason(int now) => isChina ? springSeasonOf(dayKey(now), preview: springPreview) : null;
 
+  /// 元宵 night (the 15th of the first month): from noon of 元宵 to noon the next day, while the moon is up ([moon]),
+  /// with the season's look on. The test page's preview takes its day 7 for 元宵.
+  bool springLanternNight(int now, bool moon) {
+    if (!moon || !springLook(now)) return false;
+    final h = DateTime.fromMillisecondsSinceEpoch(now).hour, k = h < 12 ? addDays(dayKey(now), -1) : dayKey(now);
+    if (springPreview != null) return springDayOf(k, preview: springPreview) == 7;
+    return lanternDays.contains(k);
+  }
+
   /// Whether the screens wear the season's look now: in season, and Me's 节日外观 is on.
   bool springLook(int now) => festive && springDay(now) != null;
 

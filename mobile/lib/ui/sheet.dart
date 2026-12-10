@@ -575,7 +575,10 @@ class Seg extends StatelessWidget {
   final List<String> labels;
   final int? selected;
   final ValueChanged<int> onTap;
-  const Seg({super.key, required this.labels, required this.selected, required this.onTap});
+
+  /// Other colours for the track and the thumb (轻伴's 节后轻断季 setup, on paper); null = the usual ones.
+  final Color? track, thumb;
+  const Seg({super.key, required this.labels, required this.selected, required this.onTap, this.track, this.thumb});
 
   /// How the white thumb glides to the picked segment: quick off the mark, soft landing, no bounce, like the
   /// iPhone's segmented control. Only the thumb moves and the labels never fade, so the control never flashes grey.
@@ -589,7 +592,7 @@ class Seg extends StatelessWidget {
     final still = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
     return Container(
       padding: const EdgeInsets.all(2),
-      decoration: BoxDecoration(color: p.fill, borderRadius: BorderRadius.circular(9)),
+      decoration: BoxDecoration(color: track ?? p.fill, borderRadius: BorderRadius.circular(9)),
       child: LayoutBuilder(builder: (context, box) {
         final sw = box.maxWidth / n;
         return Stack(children: [
@@ -610,7 +613,7 @@ class Seg extends StatelessWidget {
                       // Dark mode lifts the thumb to #636366 like the web app and the iPhone; the card colour would
                       // vanish into the dark track and hide which half is picked.
                       decoration: BoxDecoration(
-                        color: p.dark ? const Color(0xFF636366) : p.card,
+                        color: thumb ?? (p.dark ? const Color(0xFF636366) : p.card),
                         borderRadius: BorderRadius.circular(7),
                         boxShadow: p.dark
                             ? const [BoxShadow(color: Color(0x4D000000), blurRadius: 8, offset: Offset(0, 3)), BoxShadow(color: Color(0x1F000000), blurRadius: 1, offset: Offset(0, 3))]

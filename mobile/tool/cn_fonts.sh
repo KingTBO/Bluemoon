@@ -16,7 +16,9 @@ import re
 src = open('lib/core/solar_terms.dart').read()
 print(''.join(sorted(set(''.join(re.findall(r"SolarTerm\('\w+', '(..)'", src))) | set('春夏秋冬'))))
 PY
-pyftsubset "$brush" --text-file=/tmp/qb_brush.txt --output-file=assets/fonts/QingbanBrush.ttf --layout-features='*'
-pyftsubset "$song400" --text-file=/tmp/qb_song.txt --text=' ' --output-file=assets/fonts/QingbanSong-400.ttf --layout-features='*'
-pyftsubset "$song700" --text-file=/tmp/qb_song.txt --text=' ' --output-file=assets/fonts/QingbanSong-700.ttf --layout-features='*'
+# 节后轻断季 (lib/screens/setup_spring.dart): the name 轻伴 in brush writing and the season's title in Song
+season_brush='轻伴' season_song='节后轻断季'
+pyftsubset "$brush" --text-file=/tmp/qb_brush.txt --text="$season_brush" --output-file=assets/fonts/QingbanBrush.ttf --layout-features='*'
+pyftsubset "$song400" --text-file=/tmp/qb_song.txt --text=" $season_song" --output-file=assets/fonts/QingbanSong-400.ttf --layout-features='*'
+pyftsubset "$song700" --text-file=/tmp/qb_song.txt --text=" $season_song" --output-file=assets/fonts/QingbanSong-700.ttf --layout-features='*'
 ls -la assets/fonts/Qingban*

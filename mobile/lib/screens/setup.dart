@@ -8,24 +8,30 @@ import 'package:flutter/services.dart';
 
 import '../core/core.dart';
 import '../core/edition.dart';
+import '../core/season.dart';
 import '../native/haptics.dart';
 import '../native/location.dart';
 import '../state/friends.dart';
+import '../state/season.dart';
 import '../state/store.dart';
 import '../ui/fmt.dart';
 import '../ui/icons.dart';
 import '../ui/l10n.dart';
 import '../ui/orb.dart';
+import '../ui/papercut.dart';
 import '../ui/roll.dart';
 import '../ui/sheet.dart';
+import '../ui/spring_look.dart';
 import '../ui/theme.dart';
 import '../ui/wheel.dart';
 import 'days.dart' show numTxt;
 import 'friends_sheets.dart' show frSignInSheet;
+import 'friends_sky_cn.dart' show cnBrush, cnSong;
 import 'phone_sign_in.dart' show phoneSignInSheet;
 import 'import_sheets.dart';
 import 'today.dart';
 
+part 'setup_spring.dart';
 part 'setup_steps.dart';
 
 /// Setup, built like the web app's (js/app.js, "setup" and "the onboarding moon story"):
@@ -140,6 +146,43 @@ class SetupState extends State<SetupScreen> with TickerProviderStateMixin {
   bool leaving = false;
   double fade = 1;
 
+  // ---------- 节后轻断季 (轻伴, the three weeks after Spring Festival): setup on paper, and the 窗花 is the moon ----------
+  // Tengbo, 2026-12-10, from a prototype he could play ("OK 完美了"): the ring of 月与梅 turns slowly and follows a
+  // finger; 开始 folds it into a small paper moon in the header, which waxes with every step; on the last step the
+  // ring stays behind and fades, and only the middle comes out and turns into the real moon (the sun by day).
+  // Drawn by [_springLayer] in setup_spring.dart; everything here is eased by the ticker.
+  bool springOn = false; // fixed when setup opens: a season never starts or ends halfway through the questions
+  bool spun = false; // the hint under the 窗花 leaves once a finger has turned it
+  double _ang = 0, _spin = 8; // the ring: degrees, and degrees a second
+  double _inner = 1; // 1 = the whole 月与梅 (the opening page), 0 = the paper moon alone (the header)
+  double _wax = 0; // the paper moon: 0 the 窗花's crescent, 1 a whole disc
+  double _ringA = 1, _paperA = 1, _orbA = 0;
+  Rect? _ringAt; // where the ring stays behind on the last step
+  double _finAt = 0;
+  double? _dragA;
+  Duration _dragAt = Duration.zero;
+
+  bool _springTick(double dt) {
+    final still = reduce;
+    double to(double v, double target, double rate) => still ? target : v + (target - v) * (1 - math.exp(-dt * rate));
+    if (_dragA == null) {
+      _spin = to(_spin, still ? 0 : (kind == 'wel' ? 8 : (kind == 'head' ? 5 : 0)), 1.1);
+      _ang = (_ang + _spin * dt) % 360;
+    }
+    final fin = kind == 'fin' || kind == 'fly', since = _t - _finAt, n = flow.length;
+    _inner = to(_inner, kind == 'wel' ? 1 : 0, 9);
+    // the header's moon is the 窗花's own crescent on the first question and nearly whole on the last
+    _wax = to(_wax, fin ? 1 : ((p * (n - 1) - 1) / math.max(1, n - 2)).clamp(0.0, 1.0) * .78, fin ? 6 : 5);
+    _ringA = to(_ringA, fin ? 0 : 1, 10);
+    _orbA = to(_orbA, fin && (still || since > .33 || kind == 'fly') ? 1 : 0, 5);
+    _paperA = to(_paperA, fin && (still || since > .52 || kind == 'fly') ? 0 : 1, 6);
+    return true;
+  }
+
+  /// For the tests: the ring's angle, how much of 月与梅 shows, the paper moon's wax, and what is fading.
+  @visibleForTesting
+  ({double angle, double inner, double wax, double ring, double paper, double orb}) get springCut => (angle: _ang, inner: _inner, wax: _wax, ring: _ringA, paper: _paperA, orb: _orbA);
+
   // ---------- Sign in from the welcome (0.145.0, Tengbo, 2026-12-04, picked "A · Line under the button") ----------
   // Someone who already has an account signs in; the backup comes back and already says setup is done, so setup fades
   // away onto Today. An account with no backup yet: setup carries on, signed in.
@@ -191,6 +234,7 @@ class SetupState extends State<SetupScreen> with TickerProviderStateMixin {
   @override
   void initState() {
     super.initState();
+    springOn = s.springLook(TodayScreen.clock());
     final loc = WidgetsBinding.instance.platformDispatcher.locale;
     ob.unit = (s.lang ?? loc.languageCode) == 'zh' ? 'jin' : (loc.languageCode == 'en' && loc.countryCode == 'US' ? 'lb' : 'kg');
     nav.addStatusListener((st) {
@@ -272,6 +316,7 @@ class SetupState extends State<SetupScreen> with TickerProviderStateMixin {
 
   void _arrived({int? target}) {
     final k = flow[target ?? step];
+    if (springOn && !reduce) _spin = kind == 'wel' ? 520 : 300; // the ring spins up as it leaves, and settles
     _moveMoon(target: target);
     if (k == 'plan') {
       Future.delayed(const Duration(milliseconds: 380), () {
@@ -360,6 +405,10 @@ class SetupState extends State<SetupScreen> with TickerProviderStateMixin {
       final jump = _to == null || now || reduce;
       _from = jump ? r : _now();
       _to = r;
+      if (nk == 'fin' && kind != 'fin') {
+        _ringAt = _from;
+        _finAt = _t;
+      }
       if (jump) {
         mv.value = 1;
       } else {
@@ -401,6 +450,20 @@ class SetupState extends State<SetupScreen> with TickerProviderStateMixin {
       skyOn = false;
       nightInk = false;
     });
+    if (springOn) {
+      // the paper moon grows into the whole moon (the sun by day) as the paper turns into the sky: nothing to fill
+      p = 1;
+      moonV = nw.sun ? 0 : 1;
+      _tw = null;
+      if (reduce) return _reveal(true);
+      Future.delayed(const Duration(milliseconds: 240), () {
+        if (mounted && kind == 'fin' && !skyOn) {
+          Haptics.play('success');
+          _reveal(false);
+        }
+      });
+      return;
+    }
     if (reduce) {
       p = 1;
       moonV = nw.sun ? 0 : 1;
@@ -418,7 +481,7 @@ class SetupState extends State<SetupScreen> with TickerProviderStateMixin {
     if (now) {
       setState(() => nightInk = true);
     } else {
-      Future.delayed(const Duration(milliseconds: 950), () {
+      Future.delayed(Duration(milliseconds: springOn ? 420 : 950), () {
         if (mounted && skyOn) setState(() => nightInk = true); // the words turn white about as the page darkens
       });
     }
@@ -428,8 +491,8 @@ class SetupState extends State<SetupScreen> with TickerProviderStateMixin {
     final t = e.inMicroseconds / 1e6, dt = math.min(t - _last, .05);
     _last = t;
     _t = t;
-    var changed = false;
-    if (kind == 'wel') {
+    var changed = springOn && _springTick(dt);
+    if (kind == 'wel' && !springOn) {
       // rests dark, follows a drag, pulses when full
       final target = _drag ? (_pull * 1.6).clamp(0.0, 1.0) : 0.0;
       final np = p + (target - p) * (1 - math.exp(-dt * (_drag ? 18 : 5)));
@@ -645,7 +708,8 @@ class SetupState extends State<SetupScreen> with TickerProviderStateMixin {
           }
           // A solid floor under the pages while setup is up, so nothing behind setup shows between or through them.
           return Stack(children: [
-            if (pages.isNotEmpty) Positioned.fill(child: ColoredBox(key: const ValueKey('setupFloor'), color: Palette.of(context).bg)),
+            if (pages.isNotEmpty)
+              Positioned.fill(child: ColoredBox(key: const ValueKey('setupFloor'), color: springOn ? SpringColors(Palette.of(context).dark).paper : Palette.of(context).bg)),
             ...pages,
             _moonLayer(),
           ]);
@@ -654,7 +718,7 @@ class SetupState extends State<SetupScreen> with TickerProviderStateMixin {
     )));
   }
 
-  Widget _moonLayer() => AnimatedBuilder(
+  Widget _moonLayer() => springOn ? _springLayer() : AnimatedBuilder(
         animation: Listenable.merge([mv, _moon]),
         builder: (context, _) {
           final r = _now();

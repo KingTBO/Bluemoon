@@ -48,8 +48,20 @@ package ("所有的都必须要打包设计"): `/mnt/project-files/fasting-app/c
   build goes to the store.
 - **Before February:** Me, the version line, 节后轻断季预览 pretends today is day 1, 7 (元宵) or 21
   (`Store.springPreview`, this phone only, changes no fast).
-- **Still to build:** the setup (the 窗花 turns, then hands over to the moon or sun), Today's 21-day card and the 元宵
-  night, Days (the red 黄历 header and a lantern for each day; the 农历 under the dates is in 轻伴 all year), Friends
+- **Setup** (0.198.0, `lib/screens/setup_spring.dart`, a part of `setup.dart`): the questions on paper
+  (`_Ink.paper`), the opening page (brush 轻伴, the 窗花, 「节后轻断季」, the dates, one sentence), the four reasons
+  (`_springWhy`: `lose`, `rhythm`, `snack`, `habit`), one line on the plan step. The 窗花 plays the part of setup's
+  moon (`SetupState.springOn`, `_springTick`, `_springLayer`): its ring turns and follows a finger, the button folds
+  it into a paper moon in the header that waxes with each step, and on the last step the ring stays behind and only
+  the middle becomes the real moon or sun (Tengbo: "the outer ring must not come along"; motion approved from a
+  prototype, "OK 完美了"). No banner on the last screen. The season is fixed when setup opens. New characters in the
+  brush or Song type need `tool/cn_fonts.sh` (the season's are listed there). Tests: `test/season_setup_test.dart`.
+- **Today** (0.198.0, `lib/ui/spring_card.dart`, `_spring` in `today.dart`): only the cream card 「节后轻断 · 第 N
+  天」 with 21 dots (lit = a day a fast ended, today ringed), in the streak row's place and opening the same sheet
+  (Tengbo picked "甲 只放小卡"); none in Care mode. Nothing on the sky. 元宵 night (`Store.springLanternNight`: noon of
+  元宵 to noon the next day, moon up) gives the close-up a full moon, 孔明灯 (`lib/ui/sky_lanterns.dart`) and
+  「元宵快乐，月亮圆满。」 (`MoonInfo.lantern`, `greet`).
+- **Still to build:** Days (the red 黄历 header and a lantern for each day; the 农历 under the dates is in 轻伴 all year), Friends
   (red lanterns).
 
 ## Friends under the 24 solar terms
