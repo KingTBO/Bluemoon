@@ -1041,6 +1041,9 @@ class _GroupPageState extends State<_GroupPage> with TickerProviderStateMixin {
       final sel = b.where((r) => r['user_id'] == v.sel).firstOrNull;
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         _sky(context, b, false),
+        // Ramadan, the two hours before dawn (0.200.0): wake the group for suhoor
+        if (ram && day == w.day && widget.s.friends.signedIn)
+          if (ramWakeWindow(widget.s, Friends.clock()) case final ww?) WakeTable(key: ValueKey('wake-${v.id}-${ww.night}'), s: widget.s, gid: v.id, night: ww.night),
         if (sel != null) _SelCard(s: widget.s, x: sel),
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
