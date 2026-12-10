@@ -203,8 +203,10 @@ extension RamStore on Store {
   /// backend"). In a real season the fast is saved as it stands, as before (`_ramAuto`).
   bool _ramPark(int now) {
     final c = cur;
-    if (c == null || c.planId == 'ramadan' || ramParked != null) return false;
+    if (c == null || c.planId == 'ramadan') return false;
     if (ramadanSeason(dayKey(now), ramAdj) != null || ramadanSeason(addDays(dayKey(now), 1), ramAdj) != null) return false;
+    // an everyday fast showing up while one is parked (the backup brought it back) steps aside too, so it is never
+    // saved as ended under the preview; the newest one is the real one
     ramParked = c;
     cur = null;
     return true;
@@ -300,8 +302,13 @@ extension RamStore on Store {
     ramPreview = day == null ? null : addDays(dayKey(now), 1 - day);
     if (day == null) {
       prefs?.remove(Store.ramPreviewKey);
+      // Ramadan mode goes back to how it was before the preview (Tengbo, 2026-12-10: it stayed on, on both phones)
+      final was = prefs?.getString(Store.ramOnWasKey);
+      if (was != null) ramOn = was == '1';
+      prefs?.remove(Store.ramOnWasKey);
     } else {
       prefs?.setString(Store.ramPreviewKey, ramPreview!);
+      if (old == null) prefs?.setString(Store.ramOnWasKey, ramOn ? '1' : '0');
       ramOn = true;
       // the pretend days before today stay unmarked: a ramNext left from earlier (the web app's) once filled them all
       // as kept, beside the real fasts of those days (0.190.0)
@@ -559,4 +566,48 @@ extension RamKids on Store {
           for (final k in ramKids)
             if (ramKidWord(k, now).isNotEmpty) {'n': k['n']!, 'w': ramKidWord(k, now)},
         ];
+
+  /// A kept Ramadan day that only the preview explains (ids r + iftar, inside its 30 days, no real season near).
+  bool _ramPretend(String k) {
+    final p = ramPreview;
+    if (p == null || keyLT(k, p) || !keyLT(k, addDays(p, 30))) return false;
+    return ![-1, 0, 1].any((d) => ramadanSeason(addDays(k, d), ramAdj) != null);
+  }
+
+  /// What the backup gets (0.190.2). The preview is this phone only: the other phone sees the real fast, Ramadan mode as
+  /// the person set it, and none of the pretend days. Tengbo, 2026-12-10: "my ramadan mode is on on both devices".
+  Map<String, dynamic> cloudJson() {
+    final j = toJson()..remove('ramParked');
+    if (ramPreview == null) return j;
+    final c = cur;
+    j['cur'] = ramParked?.toJson() ?? (c == null || c.planId == 'ramadan' ? null : c.toJson());
+    final was = prefs?.getString(Store.ramOnWasKey);
+    if (was != null) j['ramOn'] = was == '1';
+    j['fasts'] = [
+      for (final f in fasts)
+        if (!(f.plan == 'ramadan' && f.end != null && (f.id ?? '').startsWith('r') && _ramPretend(dayKey(f.end!)))) f.toJson(),
+    ];
+    j['ramOff'] = [for (final k in ramOff) if (!_ramPretend(k)) k];
+    j['ramMade'] = {for (final e in ramMade.entries) if (!_ramPretend(e.key)) e.key: e.value};
+    return j;
+  }
+
+  /// Takes in the backup merged with this phone. During the preview Today keeps showing it: the real fast from the
+  /// backup steps aside behind it (or none, when the other phone ended it), and Ramadan mode stays on here while the
+  /// person's own setting is kept for when the preview ends.
+  void applyCloud(Map<String, dynamic> m) {
+    final p = ramPreview, pc = cur?.planId == 'ramadan' ? cur : null;
+    final off = [for (final k in ramOff) if (_ramPretend(k)) k];
+    final made = {for (final e in ramMade.entries) if (_ramPretend(e.key)) e.key: e.value};
+    applyJson(m);
+    ramParked = null;
+    if (p == null) return;
+    final c = cur;
+    ramParked = c == null || c.planId == 'ramadan' ? null : c;
+    cur = pc;
+    prefs?.setString(Store.ramOnWasKey, ramOn ? '1' : '0');
+    ramOn = true;
+    ramOff = {...ramOff, ...off}.toList();
+    ramMade = {...ramMade, ...made};
+  }
 }

@@ -425,10 +425,10 @@ class DaysState extends State<DaysScreen> with TickerProviderStateMixin {
   // The streak that stood beside the month, and opened Your streak, is gone: it repeated Today's streak card, so
   // the row is plain text now. Tengbo, 2026-12-01.)
   Widget _totals(Palette pal, bool zh, String Function(String, String) l) {
-    final now = _now(), t = totals(s.fasts), d = DateTime.now(), since = DateTime.fromMillisecondsSinceEpoch(t.since);
+    final now = _now(), t = totals(everyday(s.fasts)), d = DateTime.now(), since = DateTime.fromMillisecondsSinceEpoch(t.since);
     final care = s.care;
     // Care mode counts the days plainly; otherwise a cheat day or a free day is not a day fasted
-    final r = care ? monthRecap(s.fasts, d.year, d.month - 1) : monthRecap(s.fasts, d.year, d.month - 1, s.flex.used, s.freeKeys(now));
+    final r = care ? monthRecap(everyday(s.fasts), d.year, d.month - 1) : monthRecap(everyday(s.fasts), d.year, d.month - 1, s.flex.used, s.freeKeys(now));
     final days = (r['days'] as List).cast<String>(), n = days.where((x) => x == 'done' || x == 'early').length;
     final big = TextStyle(fontSize: 48, height: 1.05, fontWeight: FontWeight.w700, letterSpacing: -.96, color: pal.label, fontFeatures: const [FontFeature.tabularFigures()]);
     final cap = TextStyle(fontSize: 13, height: 1.3, color: pal.label2);
@@ -880,7 +880,7 @@ class DaysState extends State<DaysScreen> with TickerProviderStateMixin {
     final now = DateTime.now(), nowI = now.year * 12 + now.month - 1, viewI = calY * 12 + calM;
     if (avgMode == 'months') {
       final endI = viewI < nowI - 5 ? viewI : nowI;
-      final d = monthAvgs(s.fasts, endI ~/ 12, endI % 12, 6);
+      final d = monthAvgs(everyday(s.fasts), endI ~/ 12, endI % 12, 6);
       return (
         mode: 'months',
         bars: [
@@ -895,7 +895,7 @@ class DaysState extends State<DaysScreen> with TickerProviderStateMixin {
         ],
       );
     }
-    final w = weekAvgs(s.fasts, calY, calM);
+    final w = weekAvgs(everyday(s.fasts), calY, calM);
     return (
       mode: 'weeks',
       bars: [

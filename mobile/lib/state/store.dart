@@ -111,6 +111,8 @@ class Store extends ChangeNotifier {
   String? ramPreview;
 
   static const ramPreviewKey = 'bluemoon:ramPreview';
+  /// Ramadan mode as it was before the preview switched it on ('1' or '0'), this phone only.
+  static const ramOnWasKey = 'bluemoon:ramOnWas';
 
   /// The Eid whose moment has played its chime on this phone (its calendar day 1), so it plays once.
   static const eidSeenKey = 'bluemoon:eidSeen';
@@ -333,15 +335,16 @@ class Store extends ChangeNotifier {
         'customH': customH,
         'place': place.toJson(),
         'cur': cur?.toJson(),
-        if (ramParked != null) 'ramParked': ramParked!.toJson(),
+        // written even when empty, so an older copy of the state (what was loaded) never brings them back
+        'ramParked': ramParked?.toJson(),
         'fasts': [for (final f in fasts) f.toJson()],
         'flex': {...sub('flex'), ...flex.toJson()},
         'off': [for (final o in off) o.toJson()],
         'ramOff': ramOff,
         'ramMade': ramMade,
         'ramNext': ramNext,
-        if (ramKids.isNotEmpty) 'ramKids': ramKids,
-        if (ramAfter != null) 'ramAfter': {'pick': ramAfter, 'cal': ramAfterCal},
+        'ramKids': ramKids.isEmpty ? null : ramKids,
+        'ramAfter': ramAfter == null ? null : {'pick': ramAfter, 'cal': ramAfterCal},
         'ramAdj': {'shift': {for (final k in ramAdj.shift) k: 1}, 'eid': ramAdj.eid},
         'pray': {
           ...sub('pray')..removeWhere((k, _) => const ['pick', 'asr', 'rem', 'adj', 'suhoor'].contains(k)),

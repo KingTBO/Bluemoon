@@ -920,7 +920,7 @@ class _EndSheetState extends State<_EndSheet> {
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
         child: Row(children: [
-          Expanded(child: _fact(pal, cm ? '${totals(s.fasts).n}' : '$st', cm ? l('Fasts', '次断食') : l('Day streak', '天连续'))),
+          Expanded(child: _fact(pal, cm ? '${totals(everyday(s.fasts)).n}' : '$st', cm ? l('Fasts', '次断食') : l('Day streak', '天连续'))),
           const SizedBox(width: 10),
           Expanded(child: _fact(pal, clockMs(f.end!), l('Ended', '结束时间'))),
         ]),
