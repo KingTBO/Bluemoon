@@ -6,6 +6,10 @@ Categories: **feature**, **fix**, **design**, **copy**, **docs**, **performance*
 
 Bluemoon and the China edition 轻伴 are kept apart for testers (Tengbo, 2026-12-06): a change only to 轻伴 says so in its first sentence (start it with "轻伴 (China edition):" or name the China edition), and Bluemoon's TestFlight "What to Test" leaves it out (`mobile/tool/testflight_external.mjs`). A change to both does not name 轻伴 in its first sentence.
 
+## 0.202.0
+- **design** Me no longer has "Quiet at night · 22:00 to 07:00", and the app's sounds now play at any hour. 0.195.0 had turned the old night quiet time into a switch; Tengbo took it out altogether: "I dont know if having this quite time between 22 - 7 AM makes sense, and I will confuse users as well, let's remove it". Me > Sounds and the phone's silent mode still turn the sounds off. A choice saved under 0.195.0 is dropped. Notifications keep their own night rule (Goal reached comes without sound, the check-in waits for 07:00).
+- Tested: `test/sounds_test.dart` (11: sounds at 23:00 and 03:00 like at noon, the Sounds switch still wins, Me has no Quiet at night row and an old saved choice is dropped), `test/me_test.dart` (24), `flutter analyze` clean.
+
 ## 0.201.1
 - **chore** iPhone uploads no longer get cancelled while they wait their turn. Bluemoon's and 轻伴's signing jobs shared one GitHub concurrency group, and GitHub keeps only one waiting job per group: a newer one silently cancels the older. So a 轻伴 pull request's upload knocked merged Bluemoon builds out of the queue (the merges of PR 420 and PR 435 on 2026-12-10 never reached TestFlight). Now each signing job waits in a step of its own until every signing job that started before it has finished, first come first served, and nobody is cancelled (`mobile/tool/signing_lock.mjs`, both iPhone workflows; the job's time limit grows to cover the wait).
 - Tested: the lock against a mocked GitHub API (waits for an earlier 轻伴 job, ignores later signing jobs and other jobs, goes on when it finishes); both workflows parse.

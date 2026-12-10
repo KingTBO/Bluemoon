@@ -1,6 +1,6 @@
 // The app's sounds, the set "Light" (lib/native/sounds.dart, docs/sounds.md; Tengbo picked it, 2026-12-07).
 // A sound lands with its moment (Start, the end, a cheer, the wheels), never past the goal or for the flame,
-// is silent from 22:00 to 07:00, and Me's Sounds switch turns them off and is kept with the settings.
+// plays at any hour (no night rule since 0.202.0), and Me's Sounds switch turns them off and is kept with the settings.
 // The phone-made notifications carry the same set: Goal reached, Time to start and the check-in each their own sound,
 // none in quiet hours.
 import 'dart:convert';
@@ -39,29 +39,24 @@ void main() {
   setUp(() {
     Sounds.played.clear();
     Sounds.enabled = true;
-    Sounds.quietNight = true;
     Sounds.clock = () => DateTime(2026, 12, 7, 12);
   });
   tearDown(() => Sounds.clock = DateTime.now);
 
-  test('quiet hours are 22:00 to 07:00', () {
-    expect(Sounds.quietAt(DateTime(2026, 12, 7, 21, 59)), isFalse);
-    expect(Sounds.quietAt(DateTime(2026, 12, 7, 22)), isTrue);
-    expect(Sounds.quietAt(DateTime(2026, 12, 7, 3)), isTrue);
-    expect(Sounds.quietAt(DateTime(2026, 12, 7, 6, 59)), isTrue);
-    expect(Sounds.quietAt(DateTime(2026, 12, 7, 7)), isFalse);
-  });
-
-  test('nothing plays in quiet hours or with the switch off; the wheel tick is held to one per 45 ms', () async {
+  test('sounds play at any hour, nothing with the switch off; the wheel tick is held to one per 45 ms', () async {
     await Sounds.play('start');
     expect(Sounds.played, ['start']);
+    // no night rule (Tengbo, 2026-12-11: "let's remove it"): 23:00 and 03:00 play like noon
     Sounds.clock = () => DateTime(2026, 12, 7, 23);
     await Sounds.play('start');
-    expect(Sounds.played, ['start'], reason: 'quiet hours');
+    Sounds.clock = () => DateTime(2026, 12, 8, 3);
+    await Sounds.play('goal');
+    expect(Sounds.played, ['start', 'start', 'goal'], reason: 'no quiet hours');
     Sounds.clock = () => DateTime(2026, 12, 7, 12);
+    Sounds.played.clear();
     Sounds.enabled = false;
     await Sounds.play('goal');
-    expect(Sounds.played, ['start'], reason: 'switched off in Me');
+    expect(Sounds.played, isEmpty, reason: 'switched off in Me');
     Sounds.enabled = true;
     Sounds.played.clear();
     await Sounds.play('tick');
@@ -203,53 +198,15 @@ void main() {
     expect(Sounds.played, contains('start'), reason: 'turning it on plays a sample');
   });
 
-  // Tengbo, 2026-12-10, at 00:15 with sounds on and no sound: "why", then "add the 22:00 - 07:00 quiet hour a choice".
-  // Me has "Quiet at night · 22:00 to 07:00" under Sounds, on by default; off, the sounds play at night too
-  test('with Quiet at night off, a sound plays at 23:00', () async {
-    Sounds.clock = () => DateTime(2026, 12, 7, 23);
-    await Sounds.play('start');
-    expect(Sounds.played, isEmpty, reason: 'on by default');
-    Sounds.quietNight = false;
-    await Sounds.play('start');
-    expect(Sounds.played, ['start']);
-    Sounds.enabled = false;
-    await Sounds.play('goal');
-    expect(Sounds.played, ['start'], reason: 'the Sounds switch still wins');
+  // Tengbo, 2026-12-11: "I dont know if having this quite time between 22 - 7 AM makes sense, and I will confuse
+  // users as well, let's remove it". 0.195.0's switch is gone, and an old saved choice is dropped.
+  testWidgets('Me has no Quiet at night, and an old saved choice is dropped', (t) async {
+    final s = await openMe(t, extra: {'prefs': {'haptics': true, 'quietNight': false}});
+    expect(find.byKey(const ValueKey('sw-sounds')), findsOneWidget);
+    expect(find.byKey(const ValueKey('sw-quiet')), findsNothing);
+    expect(find.text('Quiet at night'), findsNothing);
+    s.save();
+    final raw = jsonDecode((await SharedPreferences.getInstance()).getString('lightly:v1')!) as Map;
+    expect((raw['prefs'] as Map).containsKey('quietNight'), isFalse);
   });
-
-  testWidgets('Me: Quiet at night under Sounds, kept with the settings, gone with the sounds off', (t) async {
-    final s = await openMe(t);
-    await t.ensureVisible(find.byKey(const ValueKey('sw-quiet')));
-    await t.pump();
-    expect(find.text('Quiet at night'), findsOneWidget);
-    expect(find.text('22:00 to 07:00'), findsOneWidget);
-    expect(s.quietNight, isTrue);
-    expect(t.getRect(find.byKey(const ValueKey('sw-quiet'))).top, greaterThan(t.getRect(find.byKey(const ValueKey('sw-sounds'))).top), reason: 'under Sounds');
-    await tapK(t, 'sw-quiet', 400);
-    expect(s.quietNight, isFalse);
-    expect(Sounds.quietNight, isFalse);
-    final s2 = Store();
-    await s2.load();
-    expect(s2.quietNight, isFalse, reason: 'kept after a restart');
-    await tapK(t, 'sw-sounds', 400);
-    expect(find.byKey(const ValueKey('sw-quiet')), findsNothing, reason: 'nothing to keep quiet with the sounds off');
-    Sounds.quietNight = true;
-  });
-
-  for (final lang in ['en', 'zh']) {
-    testWidgets('Quiet at night fits a 360 pt phone ($lang)', (t) async {
-      await openMe(t, lang: lang, size: const Size(360, 780));
-      await t.ensureVisible(find.byKey(const ValueKey('sw-quiet')));
-      await t.pump();
-      final title = find.text(lang == 'zh' ? '夜间静音' : 'Quiet at night'), sub = find.text(lang == 'zh' ? '22:00 至 07:00' : '22:00 to 07:00');
-      expect(title, findsOneWidget);
-      expect(sub, findsOneWidget);
-      final sw = t.getRect(find.byKey(const ValueKey('sw-quiet')));
-      for (final f in [title, sub]) {
-        expect(t.getRect(f).right, lessThanOrEqualTo(sw.left), reason: 'clear of the switch');
-        // (one line is checked on a real build: the test font draws every letter as a 17 pt square)
-      }
-      expect(t.takeException(), isNull);
-    });
-  }
 }
