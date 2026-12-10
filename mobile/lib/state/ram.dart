@@ -105,7 +105,7 @@ extension RamStore on Store {
   /// mark themselves kept, and dawn starts the day's fast. Leaving the mode (the season over, Care mode, the switch in Me)
   /// drops a Ramadan fast that is running: it never carries over. True when something changed (already saved quietly).
   bool ramTick(int now) {
-    var ch = false;
+    var ch = _ramHeal(now);
     final on = ramMode(now), c = cur;
     if (c != null && c.planId == 'ramadan') {
       final end = c.start + (c.goalH * H).round();
@@ -133,7 +133,7 @@ extension RamStore on Store {
     final offK = offKeys(off);
     for (var i = 0; i < 40 && keyLE(k, t); i++) {
       if (k == t && now < ramTimesAt(now).iftar) break;
-      if (ramSeasonOf(k) != null && ramMark(k).isEmpty && !offK.contains(k) && !flex.used.contains(k)) {
+      if (ramSeasonOf(k) != null && ramMark(k).isEmpty && !offK.contains(k) && !flex.used.contains(k) && !_ramCovered(k)) {
         _ramPutKept(k);
         ch = true;
       }
@@ -144,6 +144,51 @@ extension RamStore on Store {
       ch = true;
     }
     return ch;
+  }
+
+  /// A day the person already fasted their own way: an everyday fast covers more than an hour of its dawn to sunset.
+  /// Such a day is never marked kept on its own (0.190.0: before, the fill put a second fast beside the real one).
+  bool _ramCovered(String k) {
+    final t = ramTimesOf(k);
+    for (final f in fasts) {
+      if (f.plan == 'ramadan' || f.end == null) continue;
+      final a = f.start > t.dawn ? f.start : t.dawn, b = f.end! < t.iftar ? f.end! : t.iftar;
+      if (b - a > H) return true;
+    }
+    return false;
+  }
+
+  /// Takes away kept Ramadan fasts that no Ramadan explains (0.190.0): pretend days a preview left behind once Ramadan
+  /// mode or the preview is off, and pretend days that sit beside a real fast. A real season's days are never touched.
+  /// Each one goes with a tombstone, so a backup never brings it back. True when something changed.
+  bool _ramHeal(int now) {
+    // Ramadan mode off with the preview still on: the preview ends too
+    if (ramPreview != null && !ramOn) {
+      setRamPreview(null, now, quiet: true);
+      return true;
+    }
+    final p = ramPreview;
+    final gone = <String>{};
+    for (final f in fasts) {
+      if (f.plan != 'ramadan' || f.end == null || f.id == null) continue;
+      final k = dayKey(f.end!);
+      // a real season's days, and a day either side of one (a moved first day, a day 30), are never touched
+      if ([-1, 0, 1].any((d) => ramadanSeason(addDays(k, d), ramAdj) != null)) continue;
+      final inPreview = p != null && !keyLT(k, p) && keyLT(k, addDays(p, 30));
+      if (!inPreview || _ramCovered(k)) gone.add(f.id!);
+    }
+    if (gone.isEmpty) return false;
+    fasts = [for (final f in fasts) if (!gone.contains(f.id)) f];
+    del = [...del, for (final id in gone) if (!del.contains(id)) id];
+    return true;
+  }
+
+  /// Ramadan mode on or off from Me. Off also ends the test page's preview, with what its pretend days left behind.
+  void ramSetOn(bool v, int now) {
+    if (!v && ramPreview != null) setRamPreview(null, now, quiet: true);
+    ramOn = v;
+    if (v) ramNext ??= dayKey(now);
+    save();
   }
 
   bool _ramAuto(int now) {
@@ -195,12 +240,13 @@ extension RamStore on Store {
   /// The test page's preview: today becomes day [day] of a pretend Ramadan (null ends it). This phone only. Ending it
   /// takes away what the pretend days left behind (their kept fasts, not-fasting marks and Eid answer), never a real
   /// season's.
-  void setRamPreview(int? day, int now) {
+  void setRamPreview(int? day, int now, {bool quiet = false}) {
     final old = ramPreview;
     if (old != null && (day == null || addDays(dayKey(now), 1 - day) != old)) {
       for (var i = 0; i < 30; i++) {
         final k = addDays(old, i);
-        if (ramadanSeason(k, ramAdj) != null) continue;
+        // a real season's days, and a day either side of one (a moved first day, a day 30), are never touched
+      if ([-1, 0, 1].any((d) => ramadanSeason(addDays(k, d), ramAdj) != null)) continue;
         _ramDrop(k);
         ramOff = [for (final x in ramOff) if (x != k) x];
         ramMade = {...ramMade}..remove(k);
@@ -215,9 +261,11 @@ extension RamStore on Store {
     } else {
       prefs?.setString(Store.ramPreviewKey, ramPreview!);
       ramOn = true;
-      ramNext ??= dayKey(now);
+      // the pretend days before today stay unmarked: a ramNext left from earlier (the web app's) once filled them all
+      // as kept, beside the real fasts of those days (0.190.0)
+      if (old == null || ramNext == null || keyLT(ramNext!, dayKey(now))) ramNext = dayKey(now);
     }
-    save();
+    save(quiet: quiet);
   }
 }
 

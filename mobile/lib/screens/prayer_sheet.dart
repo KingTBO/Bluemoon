@@ -213,6 +213,20 @@ class _PrayerSheetState extends State<_PrayerSheet> {
   }
 }
 
+/// The sun path's horizon line, in the graph's 326 by 118 space.
+const sunPathHz = 72.0;
+
+/// Where the sun path is at the place's hour [h] (0 to 24), in the graph's 326 by 118 space: the day rises up to 56
+/// above the line and the night always sinks 32 below it at most, whatever the season. In an Oslo winter (6 hours of
+/// day) the old scale sent the night far below the card (Tengbo's phone, 10 December 2026).
+double sunPathY(PrayerDay d, double h) {
+  const amp = 56.0, deep = 32.0;
+  final base = d.fajr - (d.hour(d.fajr) * H).round();
+  final noon = (d.dhuhr - base) / H - 2 / 60, c0 = math.cos(2 * math.pi * ((d.sunrise - base) / H - noon) / 24);
+  final q = (math.cos(2 * math.pi * (h - noon) / 24) - c0) / (1 - c0), low = (-1 - c0) / (1 - c0);
+  return q > 0 ? sunPathHz - amp * q : sunPathHz + deep * (q / low).clamp(0.0, 1.0);
+}
+
 /// The day's sun path, 0:00 to 24:00: above the line is day. Filled dots have passed, the gold one is next, the sun or
 /// moon is now, hollow dots are ahead. [hp] is the place's hour now (-1 for tomorrow's times).
 class _SunPathP extends CustomPainter {
@@ -225,16 +239,11 @@ class _SunPathP extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     canvas.scale(size.width / 326);
-    const w = 326.0, hz = 72.0, amp = 56.0;
+    const w = 326.0, hz = sunPathHz;
     final base = d.fajr - (d.hour(d.fajr) * H).round();
     double hr(int ms) => (ms - base) / H;
-    final noon = hr(d.dhuhr) - 2 / 60, c0 = math.cos(2 * math.pi * (hr(d.sunrise) - noon) / 24);
-    double v(double x) => (math.cos(2 * math.pi * (x - noon) / 24) - c0) / (1 - c0);
     double x(double h) => 8 + (w - 16) * h.clamp(0, 24) / 24;
-    double y(double h) {
-      final q = v(h);
-      return hz - amp * q * (q > 0 ? 1 : .35);
-    }
+    double y(double h) => sunPathY(d, h);
 
     final path = Path();
     for (var i = 0; i <= 96; i++) {
