@@ -82,12 +82,14 @@ jobs:
     outputs:
       version: ${{ steps.v.outputs.version }}
       marketing: ${{ steps.v.outputs.marketing }}
-    # one signing job at a time across every branch: each run removes the API-made development certificates before and
-    # after it archives, so two at once took each other's certificate ("Your team has no current certificates", run 37)
-    concurrency:
-      group: ios-signing
-      cancel-in-progress: false
-    timeout-minutes: 60
+    # one signing job at a time across every branch and both apps: each run removes the API-made development certificates
+    # before and after it archives, so two at once took each other's certificate ("Your team has no current certificates",
+    # run 37). The step "Wait for our turn to sign" queues them; a concurrency group did too, but GitHub keeps only one
+    # pending job per group and cancelled the rest (runs 268 and 273, 2026-12-10). The wait counts in the time limit.
+    permissions:
+      contents: read
+      actions: read # the signing lock reads which signing jobs are running
+    timeout-minutes: 130
     # only the native app's own branch uploads (Tengbo, 2026-12-05: "the internal group and external group shall always
     # have the same build to test"); a feature branch is built above but reaches TestFlight only once merged
     if: >-
@@ -119,6 +121,12 @@ jobs:
           flutter-version: 3.47.9
           channel: stable
           cache: true
+      # one signing job at a time across Bluemoon and 轻伴, first come first served: waits, never cancels (mobile/tool/signing_lock.mjs)
+      - name: Wait for our turn to sign
+        if: steps.ok.outputs.go == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node tool/signing_lock.mjs
       # "marketing" is the version TestFlight shows: the one in mobile/ios_testflight_version (or the repository variable
       # IOS_TESTFLIGHT_VERSION, which wins), so every upload shares that version (a TestFlight "train") and only the build
       # number goes up. Apple fully reviews the first build of each version for external testers; later builds of an

@@ -56,14 +56,15 @@ jobs:
   testflight:
     needs: mac
     runs-on: ${{ fromJSON(needs.mac.outputs.runs-on) }}
-    timeout-minutes: 60
+    timeout-minutes: 130 # 60 for the job, plus up to 70 waiting for the signing lock
+    permissions:
+      contents: read
+      actions: read # the signing lock reads which signing jobs are running
     outputs:
       version: ${{ steps.v.outputs.version }}
       marketing: ${{ steps.v.outputs.marketing }}
-    # the same signing queue as the global app: each run removes the API-made development certificates (ios.yml)
-    concurrency:
-      group: ios-signing
-      cancel-in-progress: false
+    # the same signing lock as the global app (step "Wait for our turn to sign", ios.yml): each run removes the API-made
+    # development certificates, and a shared concurrency group cancelled waiting uploads instead of queueing them
     if: >-
       !inputs.preview && !inputs.send_build &&
       (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) &&
@@ -97,6 +98,12 @@ jobs:
           flutter-version: 3.47.9
           channel: stable
           cache: true
+      # one signing job at a time across Bluemoon and 轻伴, first come first served: waits, never cancels (mobile/tool/signing_lock.mjs)
+      - name: Wait for our turn to sign
+        if: steps.ok.outputs.go == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node tool/signing_lock.mjs
       # "marketing" is the version TestFlight shows. 轻伴 has external testers since 2026-12-09, and Apple fully reviews the
       # first build of each version for them (hours), so like the global app every upload shares one version (a
       # TestFlight "train"): the one in mobile/ios_cn_testflight_version; only the build number goes up. Change that file
