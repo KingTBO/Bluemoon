@@ -53,6 +53,26 @@ note. If the system was never asked for permission (nobody has started a fast ye
 - Everything is planned again whenever the fast changes and when the app comes back (`Notify.plan`), so an ended fast
   takes its notifications with it.
 
+## Ramadan: suhoor wake-up and Eid Mubarak (0.200.0)
+
+Two group notifications for Ramadan mode only (Bluemoon only, never 轻伴), sent by the same `cheer-push` function with a
+`kind` in the request (Tengbo's go-ahead to deploy, 2026-12-10). Database: `supabase/ramadan_push.sql` (Tengbo runs it once);
+until it runs both answer `not_ready` and the app says so or falls back to the share sheet.
+
+- **Suhoor wake-up** (`kind: 'suhoor'`, `gid`, `night` = the date of the dawn). In the two hours before dawn, in Ramadan
+  mode and not in Care mode, a group's page shows **Wake the table** under the lanterns (`WakeTable`, `ramWakeWindow` in
+  `mobile/lib/screens/ram_table.dart`). One wake per group per night (`suhoor_wakes`); the others see who woke it
+  (`suhoor_woken`). It reaches only phones whose owner turned on Me > Notifications > **Wake me for suhoor**
+  (`push_tokens.suhoor`, off by default, shown only in Ramadan mode). Words: `notification_copy` key `suhoor_wake`
+  ("Time for suhoor 🌙", "{name} woke {group}"). Android channel `suhoor` (high importance, sound `bm_checkin2`); on
+  iPhone time-sensitive with the same sound.
+- **Eid Mubarak** (`kind: 'eid'`, `gid`, `day`). On Eid day **Send Eid Mubarak** goes to each of the person's groups,
+  once per sender, group and day (`eid_pushes`), to phones that take Cheers (channel `cheers2`, sound `bm_cheer2`). Words:
+  key `eid` ("Eid Mubarak 🌙", "From {name} · {group}"). Signed out or without a group it opens the share sheet as before.
+
+Both carry only a name and the group's name: no times, no place, nothing about anyone's fast. Tapping one opens Friends
+on that group.
+
 ## Changing the words (Tengbo)
 
 Run `supabase/notification_copy.sql` once in Supabase > SQL Editor. Then Supabase > **Table Editor** >

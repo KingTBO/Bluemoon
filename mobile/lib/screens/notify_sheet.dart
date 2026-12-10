@@ -75,6 +75,15 @@ class _NotifySheet extends StatelessWidget {
                   on: !denied && Push.i.on,
                   onChanged: denied ? null : (v) => Push.i.setOn(v),
                 ),
+                // Ramadan (0.200.0): a friend can wake the group before dawn; only phones that turned this on hear it
+                if (s.ramOn && !s.care)
+                  SwitchRow(
+                    key: const ValueKey('nt-suhoor'),
+                    title: l('Wake me for suhoor', '封斋叫醒我'),
+                    sub: l('When someone in your group wakes the table before dawn', '小组里有人在黎明前叫醒大家时'),
+                    on: !denied && Push.i.suhoor,
+                    onChanged: denied ? null : (v) => Push.i.setSuhoor(v),
+                  ),
               ]),
             ],
             Btn(l('Done', '完成'), sec: true, onTap: () => Navigator.of(context).pop()),
