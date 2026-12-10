@@ -85,6 +85,10 @@ class Store extends ChangeNotifier {
   /// today's word only, and only in Ramadan mode.
   List<Map<String, String>> ramKids = [];
 
+  /// An everyday fast that was running when the Ramadan preview began: it keeps running behind the preview and comes
+  /// back as it was when the preview or Ramadan mode ends (Tengbo, 2026-12-10).
+  CurFast? ramParked;
+
   /// The prayer method the person picked (Prayer times sheet); null follows their country (prayer.dart).
   String? prayPick;
 
@@ -200,6 +204,8 @@ class Store extends ChangeNotifier {
     place = Place.fromJson(j['place'] as Map<String, dynamic>?);
     final c = j['cur'] as Map<String, dynamic>?;
     cur = c == null || c['start'] == null ? null : CurFast.fromJson({'planId': planId, ...c});
+    final rp = j['ramParked'] as Map<String, dynamic>?;
+    ramParked = rp == null || rp['start'] == null ? null : CurFast.fromJson(rp);
     fasts = [for (final f in (j['fasts'] as List? ?? const [])) if (f is Map && f['start'] is num) Fast.fromJson(f.cast<String, dynamic>())];
     final fl = j['flex'] as Map<String, dynamic>?;
     if (fl != null) {
@@ -315,6 +321,7 @@ class Store extends ChangeNotifier {
         'customH': customH,
         'place': place.toJson(),
         'cur': cur?.toJson(),
+        if (ramParked != null) 'ramParked': ramParked!.toJson(),
         'fasts': [for (final f in fasts) f.toJson()],
         'flex': {...sub('flex'), ...flex.toJson()},
         'off': [for (final o in off) o.toJson()],
@@ -808,6 +815,7 @@ class Store extends ChangeNotifier {
     ramMade = {};
     ramNext = null;
     ramKids = [];
+    ramParked = null;
     ramAdj = RamAdjust.none;
     prayPick = null;
     prayAsr = null;

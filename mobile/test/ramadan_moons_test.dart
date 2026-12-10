@@ -119,6 +119,58 @@ void main() {
     });
   });
 
+  group('your own fast keeps running behind the preview (Tengbo, 10 Dec 2026)', () {
+    int d26(int m, int d, int h, [int min = 0]) => DateTime(2026, m, d, h, min).millisecondsSinceEpoch;
+
+    test('the preview parks a running fast, Ramadan runs, and switching the preview off brings it back as it was', () async {
+      final start = d26(12, 9, 20);
+      final s = await store(more: {'ramNext': null, 'cur': {'start': start, 'goalH': 16, 'planId': '16'}});
+      final night = d26(12, 10, 1, 48);
+      s.setRamPreview(13, night);
+      s.ramTick(night);
+      expect(s.cur, isNull, reason: 'at night in Ramadan mode nothing runs on Today');
+      expect(s.ramParked?.start, start);
+      expect(s.fasts, isEmpty, reason: 'the fast is not saved or cut short');
+      // it stays parked across a restart
+      final again = Store();
+      await again.load();
+      expect(again.ramParked?.start, start);
+      // dawn starts the pretend Ramadan day
+      final day = d26(12, 10, 10);
+      s.ramTick(day);
+      expect(s.cur?.planId, 'ramadan');
+      expect(s.ramParked?.start, start);
+      // preview off: the Ramadan day goes, the fast is back from its own start
+      s.setRamPreview(null, day + 60000);
+      s.ramTick(day + 60000);
+      expect(s.cur?.planId, '16');
+      expect(s.cur?.start, start);
+      expect(s.ramParked, isNull);
+      expect(s.fasts, isEmpty);
+    });
+
+    test('turning Ramadan mode off in Me brings the parked fast back too', () async {
+      final start = d26(12, 9, 20);
+      final s = await store(more: {'ramNext': null, 'cur': {'start': start, 'goalH': 18, 'planId': '18'}});
+      final day = d26(12, 10, 11);
+      s.setRamPreview(1, day);
+      s.ramTick(day);
+      expect(s.cur?.planId, 'ramadan');
+      s.ramSetOn(false, day + 60000);
+      s.ramTick(day + 60000);
+      expect((s.cur?.planId, s.cur?.start, s.cur?.goalH), ('18', start, 18.0));
+    });
+
+    test('in a real Ramadan the running fast is saved as it stands, as before', () async {
+      final start = at(2, 19, 20);
+      final s = await store(more: {'cur': {'start': start, 'goalH': 16, 'planId': '16'}});
+      s.ramTick(at(2, 20, 10));
+      expect(s.ramParked, isNull);
+      expect(s.cur?.planId, 'ramadan');
+      expect(s.fasts.single.start, start);
+    });
+  });
+
   group('the rules', () {
     test('the season, its year, and the day before it begins', () async {
       final s = await store();

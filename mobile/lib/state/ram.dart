@@ -106,6 +106,7 @@ extension RamStore on Store {
   /// drops a Ramadan fast that is running: it never carries over. True when something changed (already saved quietly).
   bool ramTick(int now) {
     var ch = _ramHeal(now);
+    ch = (ramMode(now) ? _ramPark(now) : _ramUnpark()) || ch;
     final on = ramMode(now), c = cur;
     if (c != null && c.planId == 'ramadan') {
       final end = c.start + (c.goalH * H).round();
@@ -183,6 +184,28 @@ extension RamStore on Store {
     return true;
   }
 
+  /// The preview, not a real Ramadan, begins while an everyday fast runs: the fast steps aside and keeps running behind
+  /// it, so Today shows only Ramadan (Tengbo, 2026-12-10: "the fasting shall still continue, but running in the
+  /// backend"). In a real season the fast is saved as it stands, as before (`_ramAuto`).
+  bool _ramPark(int now) {
+    final c = cur;
+    if (c == null || c.planId == 'ramadan' || ramParked != null) return false;
+    if (ramadanSeason(dayKey(now), ramAdj) != null || ramadanSeason(addDays(dayKey(now), 1), ramAdj) != null) return false;
+    ramParked = c;
+    cur = null;
+    return true;
+  }
+
+  /// Ramadan mode is over (the preview ended, the switch in Me, Care mode): the fast that stepped aside comes back as
+  /// it was, still counting from its own start. A pretend Ramadan fast still running goes.
+  bool _ramUnpark() {
+    final p = ramParked;
+    if (p == null) return false;
+    cur = p;
+    ramParked = null;
+    return true;
+  }
+
   /// Ramadan mode on or off from Me. Off also ends the test page's preview, with what its pretend days left behind.
   void ramSetOn(bool v, int now) {
     if (!v && ramPreview != null) setRamPreview(null, now, quiet: true);
@@ -255,6 +278,7 @@ extension RamStore on Store {
       if (cur?.planId == 'ramadan') cur = null;
       ramNext = null;
     }
+    if (day == null) _ramUnpark();
     ramPreview = day == null ? null : addDays(dayKey(now), 1 - day);
     if (day == null) {
       prefs?.remove(Store.ramPreviewKey);
