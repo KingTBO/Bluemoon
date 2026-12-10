@@ -153,7 +153,7 @@ class _MeScreenState extends State<MeScreen> {
                   if (s.ramOn) _sw(pal, 'ramon', MeIcon.moon, 'navy', l('Ramadan mode', '斋月模式'), s.ramOn, (v) => s.ramSetOn(v, DateTime.now().millisecondsSinceEpoch)),
                   // in season, the prayer times and their settings (0.188.0)
                   if (s.ramMode(now)) _row(pal, 'pray', MeIcon.clock, 'navy', l('Prayer times', '礼拜时间'), value: prayMethodShort(s.prayM, zh), onTap: () => prayerSheet(context, s)),
-                  // after Ramadan (0.193.0): through Shawwal, and while Monday and Thursday carries on
+                  // after Ramadan (0.196.0): through Shawwal, and while Monday and Thursday carries on
                   if (s.ramOn && (s.ramShawwalOf(now) != null || s.ramAfter == 'mt'))
                     _row(pal, 'after', MeIcon.moon, 'navy', l('After Ramadan', '斋月之后'), value: ramAfterWord(s.ramShawwalOf(now) != null ? s.ramAfterFor(s.ramShawwalOf(now)!.cal) : s.ramAfter, zh), onTap: () => ramAfterSheet(context, s, s.ramShawwalOf(now))),
                   if (s.ramOwed.isNotEmpty)
@@ -180,6 +180,10 @@ class _MeScreenState extends State<MeScreen> {
                   s.setSounds(v);
                   if (v) Sounds.play('start');
                 }),
+                // the quiet hours, said and a choice (Tengbo, 2026-12-10, at 00:15 with sounds on and none playing: "why",
+                // then "add the 22:00 - 07:00 quiet hour a choice"); only while the sounds are on
+                if (s.sounds)
+                  _sw(pal, 'quiet', MeIcon.moon, 'navy', l('Quiet at night', '夜间静音'), s.quietNight, s.setQuietNight, sub: l('22:00 to 07:00', '22:00 至 07:00')),
                 // the running fast on the Lock Screen and the Dynamic Island (iPhone) or in the status bar (Android)
                 // named after what people see on their own phone (Tengbo, 2026-12-01): "Dynamic Island" on iPhones that
                 // have one, Apple's "Live Activity" on the Lock Screen on those that don't, and Android 16's Live Updates

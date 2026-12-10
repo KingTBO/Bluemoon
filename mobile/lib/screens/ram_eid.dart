@@ -1,4 +1,4 @@
-// Eid and after (0.193.0, Ramadan mode step 7 of 7; Tengbo picked "A · The moment", 2026-12-10). On Eid day, until
+// Eid and after (0.196.0, Ramadan mode step 7 of 7; Tengbo picked "A · The moment", 2026-12-10). On Eid day, until
 // sunset, Today becomes the moment itself: the new crescent over a dawn sky, "Eid Mubarak", "Ramadan 1448 is
 // complete.", the month in three numbers (days kept, to make up, nights ✦), "What's next?" and a quiet way to send Eid
 // Mubarak. "What's next?" opens After Ramadan: six days of Shawwal, Monday and Thursday, or back to the everyday plan
@@ -311,7 +311,7 @@ int ramShawwalLeft(Store s, int now) {
   return ((keyToMs(s.ramShawwalLast(ss)) - keyToMs(dayKey(now))) / D).round() + 1;
 }
 
-/// Days through Shawwal, for someone who chose the six days (0.193.0): six rings, lit as each day is kept, and the last
+/// Days through Shawwal, for someone who chose the six days (0.196.0): six rings, lit as each day is kept, and the last
 /// day. Only the person sees it; it never asks or reminds.
 class ShawwalCard extends StatelessWidget {
   final Store s;
