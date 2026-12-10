@@ -119,6 +119,15 @@ class Store extends ChangeNotifier {
 
   /// Set when sunset keeps the day's fast while Today is open: Today plays the chime once and clears it.
   bool ramChime = false;
+
+  /// 轻伴's 「节后轻断季」 (lib/core/season.dart, lib/state/season.dart). The test page's preview: the day that
+  /// pretends to be the season's first. This phone only.
+  String? springPreview;
+  static const springPreviewKey = 'qingban:springPreview';
+
+  /// Me, 节日外观: the season's look, on unless it was switched off. This phone only (a look, like the 3D moon).
+  bool festive = true;
+  static const festiveOffKey = 'qingban:festiveOff';
   int? unwell;
   Map<int, int> unlocked = {};
   int? startedAt;
@@ -200,6 +209,8 @@ class Store extends ChangeNotifier {
     }
     startedAt ??= DateTime.now().millisecondsSinceEpoch;
     ramPreview = _prefs!.getString(ramPreviewKey);
+    springPreview = _prefs!.getString(springPreviewKey);
+    festive = _prefs!.getBool(festiveOffKey) != true;
     visitAt = DateTime.now().millisecondsSinceEpoch;
     Haptics.enabled = haptics;
     Sounds.enabled = sounds;
@@ -854,6 +865,10 @@ class Store extends ChangeNotifier {
     prayAdj = {};
     suhoorRem = false;
     ramPreview = null;
+    springPreview = null;
+    festive = true;
+    _prefs?.remove(springPreviewKey);
+    _prefs?.remove(festiveOffKey);
     unwell = null;
     unlocked = {};
     startedAt = DateTime.now().millisecondsSinceEpoch;
