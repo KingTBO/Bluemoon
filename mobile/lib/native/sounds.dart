@@ -26,6 +26,10 @@ class Sounds {
   /// The Sounds switch in Me. Nothing else may turn the sounds off, apart from the phone's own silent mode and quiet hours.
   static bool enabled = true;
 
+  /// Me's "Quiet at night" switch (0.189.3, Tengbo 2026-12-10: "add the 22:00 - 07:00 quiet hour a choice"): on by
+  /// default; off, the sounds play at any hour (the phone's silent mode still wins).
+  static bool quietNight = true;
+
   /// The clock, so tests can set the hour.
   static DateTime Function() clock = DateTime.now;
 
@@ -40,7 +44,7 @@ class Sounds {
   static bool quietAt(DateTime t) => t.hour >= 22 || t.hour < 7;
 
   /// Whether a sound may play now (the phone side still checks the silent switch).
-  static bool get allowed => enabled && !quietAt(clock());
+  static bool get allowed => enabled && !(quietNight && quietAt(clock()));
 
   /// Loads the sounds on the phone and puts the notification versions where the system looks for them. Called once at launch.
   static Future<void> init() async {

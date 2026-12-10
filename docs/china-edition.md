@@ -36,7 +36,7 @@ package ("所有的都必须要打包设计"): `/mnt/project-files/fasting-app/c
   `lib/ui/papercut.dart`: cut paper drawn in code, a ring and a middle that can be drawn apart). Setup is on the paper;
   inside the app the sky stays as it is. Tengbo turned down decorations on Today's sky three times ("太丑", "多余",
   "太满") and lanterns, gold flecks and coloured tiles on Me ("有点cheap"): keep it to paper, red and one 窗花.
-- **Me** (0.196.0, "甲 窗花纸页"): the page on paper with the 窗花 at the top right, and the group 节后轻启季 with the
+- **Me** (0.197.0, "甲 窗花纸页"): the page on paper with the 窗花 at the top right, and the group 节后轻启季 with the
   switch 节日外观 (`Store.festive`, this phone only). Off, every screen is the everyday one; the dates go on.
 - **Words:** no guilt (never 减掉年肥 or 赎罪), no long fasts, nothing about weight between people, and nothing the
   advertising law minds (no medical or weight-loss promise, no 最 or 第一). Chen reads the season's words before a
