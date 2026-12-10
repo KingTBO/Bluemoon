@@ -13,6 +13,12 @@
 name: Pick the Mac
 on:
   workflow_call:
+    inputs:
+      runner:
+        description: 'auto, mac or hosted for this run only (a Run workflow choice); empty = IOS_RUNNER'
+        type: string
+        required: false
+        default: ''
     secrets:
       RUNNER_STATUS_TOKEN:
         required: false
@@ -32,14 +38,14 @@ jobs:
         id: pick
         env:
           GH_TOKEN: ${{ secrets.RUNNER_STATUS_TOKEN }}
-          MODE: ${{ vars.IOS_RUNNER }}
+          MODE: ${{ inputs.runner || vars.IOS_RUNNER }}
           FORK: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
         run: |
           mac='["self-hosted","macOS","ARM64","bluemoon-mac"]'
           hosted='"macos-latest"'
           case "${MODE:-auto}" in
-            hosted) use=hosted; why="IOS_RUNNER is hosted" ;;
-            mac)    use=mac;    why="IOS_RUNNER is mac" ;;
+            hosted) use=hosted; why="asked for: hosted (IOS_RUNNER or Run workflow)" ;;
+            mac)    use=mac;    why="asked for: mac (IOS_RUNNER or Run workflow)" ;;
             *)
               if [ -z "$GH_TOKEN" ]; then
                 use=mac; why="no RUNNER_STATUS_TOKEN to see whether it is online, so the job waits for it"
