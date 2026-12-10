@@ -145,21 +145,24 @@ void main() {
       }
     });
 
-    testWidgets('微信 copies the invite with the code, not the link, and opens WeChat', (t) async {
+    testWidgets('微信 copies the invite (where to get 轻伴 + the code), says how to paste, then opens WeChat', (t) async {
       clipboard(t);
       await pumpButtons(t, zh: true);
       await t.tap(k('frWx'));
       await t.pump(const Duration(milliseconds: 300));
-      expect(copied.single, '来轻伴和我一起断食，邀请码 K7QM 4XD9');
+      expect(copied.single, cnInviteText('k7qm4xd9'));
+      expect(find.text('邀请已复制。到微信选朋友，长按粘贴。'), findsOneWidget);
+      expect(find.text('已复制'), findsOneWidget);
+      expect(opened, isEmpty); // the words show first
+      await t.pump(const Duration(milliseconds: 1200));
       expect(opened.single.toString(), 'weixin://');
-      expect(find.text('邀请已复制，到微信里粘贴给朋友。'), findsOneWidget);
       await t.pump(const Duration(seconds: 5));
 
       // 复制 copies the same words
       copied.clear();
       await t.tap(k('frCopy'));
       await t.pump(const Duration(milliseconds: 300));
-      expect(copied.single, '来轻伴和我一起断食，邀请码 K7QM 4XD9');
+      expect(copied.single, cnInviteText('k7qm4xd9'));
       expect(find.text('已复制'), findsOneWidget);
       await t.pump(const Duration(seconds: 5));
     });
@@ -169,7 +172,7 @@ void main() {
       takes = (_) => false;
       await pumpButtons(t, zh: true);
       await t.tap(k('frWx'));
-      await t.pump(const Duration(milliseconds: 300));
+      await t.pump(const Duration(milliseconds: 1600));
       expect(copied, hasLength(1));
       expect(find.text('邀请已复制，可以粘贴给朋友。'), findsOneWidget);
       await t.pump(const Duration(seconds: 5));
@@ -238,7 +241,10 @@ void main() {
   }
 
   test('the 轻伴 words carry the code in groups of four', () {
-    expect(cnInviteText('k7qm4xd9'), '来轻伴和我一起断食，邀请码 K7QM 4XD9');
+    expect(cnInviteText('k7qm4xd9', get: ''), '来轻伴和我一起断食吧！\n① 在 App Store 搜索「轻伴断食」下载\n② 打开轻伴 › 朋友 › 我有邀请码，输入 K7QM 4XD9');
+    expect(cnInviteText('k7qm4xd9', get: 'https://testflight.apple.com/join/AbCd1234'),
+        '来轻伴和我一起断食吧！\n① 下载轻伴：https://testflight.apple.com/join/AbCd1234\n② 打开轻伴 › 朋友 › 我有邀请码，输入 K7QM 4XD9');
+    expect(cnInviteText('k7qm4xd9'), contains('① 下载轻伴：https://testflight.apple.com/join/')); // 内部粉丝群 while in testing
     expect(inviteMessage(false, '', _link), 'Fast with me on Bluemoon: $_link');
     expect(jsonEncode(smsUri('a b&c', ios: true).toString()), contains('a%20b%26c'));
   });
