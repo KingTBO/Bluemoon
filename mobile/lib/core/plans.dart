@@ -1,4 +1,6 @@
 // The fasting plans (js/core.js, section "plans").
+import 'edition.dart';
+
 class Plan {
   final String id, name, zh;
   final int fast, eat;
@@ -46,4 +48,8 @@ Plan planById(String id, [num? custom]) {
   return plans[1];
 }
 
-String planLabel(Plan p) => p.long ? '${p.fast}h' : '${p.fast}:${p.eat}';
+/// A daily plan's hours as people name it: 16:8, but 16+8 in 轻伴, the way plans are written in China
+/// (Tengbo, 2026-12-10, picked "only in 轻伴": Bluemoon's 中文 keeps 16:8).
+String ratio(int fast, int eat) => '$fast${isChina ? '+' : ':'}$eat';
+
+String planLabel(Plan p) => p.long ? '${p.fast}h' : ratio(p.fast, p.eat);

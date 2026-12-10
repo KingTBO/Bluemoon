@@ -87,7 +87,7 @@ class _PlanSheetState extends State<_PlanSheet> {
         lede: cur != null ? l('Switching now keeps your start time. The disc refills to the new goal.', '现在切换会保留开始时间，圆盘按新目标重新计算。') : l('This is the plan your next fast uses. Times are if you start now.', '下一次断食会用这个计划。时间按现在开始计算。'),
       ),
       Group(children: top),
-      if (s.pst(sel).st == 'soft') Note(l('New to fasting? Start at 13:11 or 16:8 and step up after a few fasts.', '第一次断食？先从 13:11 或 16:8 开始，几次之后再往上加。'), size: 13),
+      if (s.pst(sel).st == 'soft') Note(l('New to fasting? Start at 13:11 or 16:8 and step up after a few fasts.', '第一次断食？先从 ${ratio(13, 11)} 或 ${ratio(16, 8)} 开始，几次之后再往上加。'), size: 13),
       Group(children: [
         Pressable(
           onTap: () => setState(() => _moreOpen = !_moreOpen),

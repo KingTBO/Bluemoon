@@ -11,6 +11,7 @@ Bluemoon; China work must not change it.
 | Live Activity extension | `app.bluemoon.fasting.LightlyLive` | `app.bluemoon.fasting.cn.LightlyLive` (registered by the first build) |
 | Name under the icon | Bluemoon (中文: 轻伴) | 轻伴 in every language |
 | Language | English and 中文 (Me, Language) | 中文 only (Tengbo, 2026-12-06): no Language row, the phone's prompts in 中文 too (`Store.lang`, brand.json `zhOnly`) |
+| Plan names | 16:8, 18:6 (also in 中文) | 16+8, 18+6, the way plans are written in China (Tengbo, 2026-12-10, "only in 轻伴"): `ratio()` in `lib/core/plans.dart` |
 | App's own link | `app.bluemoon.fasting://` | `app.bluemoon.fasting.cn://` |
 | Sign-in | optional (Apple, Google, email link) | REQUIRED before the app opens (Tengbo, 2026-12-06, picked "A · Sign in first, on the welcome"): phone number (+86) only, no Sign in with Apple (Tengbo, 2026-12-07), 本机号码一键登录 first where the phone allows it (below); only once the China server is set (`Cloud.mustSignIn`) |
 | Server | Supabase in Ireland | its own small Supabase on one Alibaba Cloud ECS in Hangzhou (`docs/china-server.md`, `supabase/china/install.sh`) |
