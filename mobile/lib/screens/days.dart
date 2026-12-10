@@ -4,6 +4,7 @@ import 'package:flutter/cupertino.dart';
 
 import '../core/core.dart';
 import '../core/edition.dart';
+import '../core/lunar.dart';
 import '../native/haptics.dart';
 import '../native/health.dart';
 import '../state/ram.dart';
@@ -616,20 +617,44 @@ class DaysState extends State<DaysScreen> with TickerProviderStateMixin {
     );
   }
 
+  /// A date's disc with its 农历 line under it (轻伴); without one, the disc alone, centred as before.
+  static Widget _withLunar(({String text, bool red})? lu, Palette pal, Widget disc) {
+    if (lu == null) return Center(child: disc);
+    return Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+      disc,
+      const SizedBox(height: 5), // clear of today's ring and the selected day's ring
+      Text(lu.text,
+          key: const ValueKey('lunar'),
+          maxLines: 1,
+          overflow: TextOverflow.visible,
+          softWrap: false,
+          textScaler: TextScaler.noScaling, // the date above carries the size; this line is a small mark under it
+          style: TextStyle(
+            fontSize: 9.5,
+            height: 11 / 9.5,
+            fontWeight: lu.red ? FontWeight.w600 : FontWeight.w400,
+            color: lu.red ? (pal.dark ? const Color(0xFFFF7A6E) : const Color(0xFFB7312C)) : pal.label2,
+          )),
+    ]);
+  }
+
   Widget _grid(int y, int m, Palette pal, bool zh, bool narrow) {
     final wd = zh ? ['一', '二', '三', '四', '五', '六', '日'] : ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
     final t = dayKey(_now()), lead = (DateTime(y, m + 1, 1).weekday + 6) % 7, dim = DateTime(y, m + 2, 0).day;
     final offK = s.freeKeys(_now()), fm = fastDays(s.fasts), du = pal.dark ? _discUDark : _discU, ds = narrow ? 34.0 : 36.0;
+    // 轻伴 writes the 农历 day under each date, all year (Tengbo, 2026-12-10): festivals and 节气 in seal red.
+    final lunar = isChina, cellH = lunar ? 54.0 : 44.0;
     final cells = <Widget>[
       for (final w in wd)
         Center(child: Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: Text(w, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: pal.label2)))),
-      for (var i = 0; i < lead; i++) const SizedBox(height: 44),
+      for (var i = 0; i < lead; i++) SizedBox(height: cellH),
     ];
     for (var d = 1; d <= dim; d++) {
       final k = '$y-${(m + 1).toString().padLeft(2, '0')}-${d.toString().padLeft(2, '0')}';
       final st = dayStatus(k, s.fasts, s.flex.used, offK), fut = k.compareTo(t) > 0, sel = k == selDay, today = k == t;
       final full = st == 'done', early = st == 'early';
-      final lbl = '${dayLong(k, zh)}${switch (st) {
+      final lu = lunar ? lunarLabel(k) : null;
+      final lbl = '${dayLong(k, zh)}${lu == null ? '' : '，${lu.red ? lu.text : '农历${lunarOf(k)!.name}'}'}${switch (st) {
         'done' => zh ? '，已完成' : ', fast done',
         'flex' => zh ? '，弹性日' : ', cheat day',
         'off' => zh ? '，休息' : ', time off',
@@ -646,9 +671,11 @@ class DaysState extends State<DaysScreen> with TickerProviderStateMixin {
           behavior: HitTestBehavior.opaque,
           onTap: () => tapDay(k),
           child: SizedBox(
-            height: 44,
-            child: Center(
-              child: SizedBox.square(
+            height: cellH,
+            child: _withLunar(
+              lu,
+              pal,
+              SizedBox.square(
                 dimension: ds,
                 child: CustomPaint(
                   painter: DayDisc(
