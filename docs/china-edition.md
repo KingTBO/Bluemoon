@@ -196,5 +196,6 @@ Review still rejects it, the fallback is the global rule: the app opens signed o
 ## Still to do before a China release
 
 The China server and its sign-in settings (`docs/sign-in.md`), the APP备案 filing in Tengbo's name on Alibaba Cloud
-and its number in App Store Connect, a China privacy policy, China push, and keeping mainland China unticked in the
+and its number in App Store Connect, a China privacy policy (it must say that 意见反馈 messages are shared with the team's
+飞书 group, run in mainland China, since 0.192.1), China push, and keeping mainland China unticked in the
 global Bluemoon's availability.
