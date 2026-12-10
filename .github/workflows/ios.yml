@@ -3,22 +3,40 @@
 # The unsigned app is attached to the run as "lightly-iphone-<version>-unsigned". An iPhone only installs it after it is signed:
 # with a free Apple ID through Sideloadly or AltStore (it then stops opening after 7 days), or later through TestFlight
 # with the Apple Developer Program (docs/android-app.md, "Try it on an iPhone"). Nothing here uses a secret.
+# The Mac jobs run on Tengbo's MacBook Pro when it is online, else on GitHub's macos-latest (mac-runner.yml,
+# docs/mac-runner.md).
 name: iPhone app
 on:
   pull_request:
-    paths: ['mobile/**', 'js/version.js', '.github/workflows/ios.yml']
+    paths: ['mobile/**', 'js/version.js', '.github/workflows/ios.yml', '.github/workflows/mac-runner.yml']
   push:
     branches: [main]
-    paths: ['mobile/**', 'js/version.js', '.github/workflows/ios.yml']
+    paths: ['mobile/**', 'js/version.js', '.github/workflows/ios.yml', '.github/workflows/mac-runner.yml']
   workflow_dispatch:
+    inputs:
+      send_build:
+        description: 'Send a build already in App Store Connect to the testers (its build number); nothing is built'
+        required: false
+        default: ''
+      send_version:
+        description: "With send_build: that build's app version (as in Me), for What to Test; empty = this branch's"
+        required: false
+        default: ''
 permissions:
   contents: read
 concurrency:
   group: ios-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  mac:
+    uses: ./.github/workflows/mac-runner.yml
+    secrets:
+      RUNNER_STATUS_TOKEN: ${{ secrets.RUNNER_STATUS_TOKEN }}
+
   build:
-    runs-on: macos-latest
+    if: github.event_name != 'workflow_dispatch' || inputs.send_build == ''
+    needs: mac
+    runs-on: ${{ fromJSON(needs.mac.outputs.runs-on) }}
     timeout-minutes: 45
     defaults:
       run:
@@ -53,8 +71,8 @@ jobs:
   # Signing is automatic: Xcode creates and renews the certificate and profile through that key, so no certificate
   # files are kept anywhere. The build number is this workflow's run number, so every upload is newer than the last.
   testflight:
-    needs: build
-    runs-on: macos-latest
+    needs: [build, mac]
+    runs-on: ${{ fromJSON(needs.mac.outputs.runs-on) }}
     outputs:
       version: ${{ steps.v.outputs.version }}
       marketing: ${{ steps.v.outputs.marketing }}
@@ -200,6 +218,40 @@ jobs:
           bundle="$(jq -r .appId mobile/design/brand.json)"
           node mobile/tool/testflight_external.mjs "$RUNNER_TEMP/asc/AuthKey_$ASC_KEY_ID.p8" "$bundle" \
             "${{ needs.testflight.outputs.marketing }}" "${{ github.run_number }}" "${{ needs.testflight.outputs.version }}"
+      - name: Remove the key
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/asc"
+
+  # Run by hand (Run workflow, send_build = a build number): the same send-out as "external" for a build that is already
+  # in App Store Connect, when its own run was cancelled or gave up waiting. Nothing is built or merged.
+  send:
+    if: github.event_name == 'workflow_dispatch' && inputs.send_build != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+      TESTFLIGHT_GROUP: ${{ vars.TESTFLIGHT_GROUP }}
+      EXPIRE_SUPERSEDED: ${{ vars.TESTFLIGHT_EXPIRE_SUPERSEDED }}
+      SEND_VERSION: ${{ inputs.send_version }}
+      WAIT_MINUTES: '20'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Send build ${{ inputs.send_build }} to Bluemoon's testers
+        run: |
+          case "${{ inputs.send_build }}" in *[!0-9]*) echo "::error::send_build is a build number"; exit 1;; esac
+          mkdir -p "$RUNNER_TEMP/asc"
+          printf '%s' "$ASC_PRIVATE_KEY" > "$RUNNER_TEMP/asc/AuthKey_$ASC_KEY_ID.p8"
+          chmod 600 "$RUNNER_TEMP/asc/AuthKey_$ASC_KEY_ID.p8"
+          bundle="$(jq -r .appId mobile/design/brand.json)"
+          v="$SEND_VERSION"
+          case "$v" in '') v="$(sed -E "s/.*'([0-9.]+)'.*/\1/" js/version.js)";; *[!0-9.]*) echo "::error::send_version is like 0.189.0"; exit 1;; esac
+          train="$(tr -d '[:space:]' < mobile/ios_testflight_version 2>/dev/null || true)"
+          node mobile/tool/testflight_external.mjs "$RUNNER_TEMP/asc/AuthKey_$ASC_KEY_ID.p8" "$bundle" "${train:-$v}" "${{ inputs.send_build }}" "$v"
       - name: Remove the key
         if: always()
         run: rm -rf "$RUNNER_TEMP/asc"

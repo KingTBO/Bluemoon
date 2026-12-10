@@ -144,7 +144,7 @@ async function main() {
   if (!app) return warn(`No App Store Connect app with bundle id ${bundleId}.`);
 
   // the external group
-  const groups = (await call('GET', `/apps/${app.id}/betaGroups?limit=200&fields[betaGroups]=name,isInternalGroup,publicLinkEnabled`)).data;
+  const groups = (await call('GET', `/apps/${app.id}/betaGroups?limit=200&fields[betaGroups]=name,isInternalGroup,publicLinkEnabled,hasAccessToAllBuilds`)).data;
   const external = groups.filter((g) => !g.attributes.isInternalGroup);
   console.log(`TestFlight groups: ${groups.map((g) => `"${g.attributes.name}" (${g.attributes.isInternalGroup ? 'internal' : 'external'})`).join(', ')}`);
   let group = groupName ? external.find((g) => g.attributes.name.toLowerCase() === groupName.toLowerCase()) : external.length === 1 ? external[0] : null;
@@ -160,11 +160,23 @@ async function main() {
     + '&include=buildBetaDetail&fields[builds]=version,processingState,expired,uploadedDate,buildBetaDetail&fields[buildBetaDetails]=externalBuildState,internalBuildState';
   const deadline = Date.now() + waitMinutes * 60_000;
   let build, detail;
+  // 轻伴's builds came back VALID but without their beta details in `included` (2026-12-09, build 152), so the wait never
+  // ended: ask for the details straight from the build then, and if Apple still gives none, go on without them.
+  const betaDetail = async (id) => (await call('GET', `/builds/${id}/buildBetaDetail?fields[buildBetaDetails]=externalBuildState`).catch(() => null))?.data ?? null;
+  const extState = async () => {
+    const r = await call('GET', q);
+    const d = r.included?.find((i) => i.type === 'buildBetaDetails') ?? (r.data[0] ? await betaDetail(r.data[0].id) : null);
+    return d?.attributes?.externalBuildState;
+  };
   for (;;) {
     const r = await call('GET', q);
     build = r.data[0];
     detail = build && r.included?.find((i) => i.type === 'buildBetaDetails');
     const st = build?.attributes.processingState;
+    if (st === 'VALID' && !detail) {
+      detail = await betaDetail(build.id);
+      if (!detail) { console.log(`${marketing} (${buildNo}) is processed; Apple gave no beta details, going on without them.`); detail = { attributes: { externalBuildState: 'UNKNOWN' } }; break; }
+    }
     if (st === 'VALID' && detail && detail.attributes.externalBuildState !== 'PROCESSING') break;
     if (st === 'FAILED' || st === 'INVALID') return warn(`Apple could not process ${marketing} (${buildNo}): ${st}.`);
     if (Date.now() > deadline) return warn(`${marketing} (${buildNo}) was still processing after ${waitMinutes} minutes; send it to external testers by hand, or the next upload will go instead.`);
@@ -204,6 +216,16 @@ async function main() {
   else await call('POST', '/betaBuildLocalizations', { data: { type: 'betaBuildLocalizations', attributes: { locale, whatsNew: text }, relationships: { build: { data: { type: 'builds', id: build.id } } } } });
   console.log(`What to Test:\n${text}\n`);
 
+  // the internal group(s) too: 轻伴's valid 0.184.0 builds reached none on their own (2026-12-09), and Apple's API can't
+  // add one build to an internal group, so an internal group that doesn't get every build is switched to get them all
+  // (App Store Connect: the internal group's "automatic distribution"). Tengbo asked for it: "cant you make that automatic?"
+  for (const g of groups.filter((x) => x.attributes.isInternalGroup)) {
+    if (g.attributes.hasAccessToAllBuilds) { console.log(`Internal group "${g.attributes.name}" gets every build.`); continue; }
+    try {
+      await call('PATCH', `/betaGroups/${g.id}`, { data: { type: 'betaGroups', id: g.id, attributes: { hasAccessToAllBuilds: true } } });
+      console.log(`Internal group "${g.attributes.name}" now gets every build (it did not).`);
+    } catch (e) { warn(`Internal group "${g.attributes.name}" does not get every build and could not be switched: ${e.message}`); }
+  }
   // add to the group (testers get it the moment it is approved)
   await call('POST', `/betaGroups/${group.id}/relationships/builds`, { data: [{ type: 'builds', id: build.id }] });
   console.log(`Added to "${group.attributes.name}".`);
@@ -221,7 +243,7 @@ async function main() {
   if (expireOld && waiting.length) await expire();
 
   // submit for review
-  const fresh = (await call('GET', q)).included?.find((i) => i.type === 'buildBetaDetails')?.attributes.externalBuildState;
+  const fresh = await extState();
   if (['WAITING_FOR_BETA_REVIEW', 'IN_BETA_REVIEW', 'BETA_APPROVED', 'IN_BETA_TESTING'].includes(fresh)) {
     console.log(`Already ${fresh}; nothing to submit.`);
   } else {
@@ -231,7 +253,7 @@ async function main() {
       return warn(`Added ${marketing} (${buildNo}) to "${group.attributes.name}" but Apple refused the review submission: ${e.message}`);
     }
   }
-  const after = (await call('GET', q)).included?.find((i) => i.type === 'buildBetaDetails')?.attributes.externalBuildState;
+  const after = await extState();
   const msg = `${marketing} (${buildNo}) sent to external testers ("${group.attributes.name}"): ${after === 'BETA_APPROVED' || after === 'IN_BETA_TESTING' ? 'approved at once, testers have it now' : `submitted for TestFlight review (${after})`}.`;
   note(msg);
   summary(`### TestFlight external\n${msg}\n\n**What to Test**\n\n\`\`\`\n${text}\n\`\`\``);

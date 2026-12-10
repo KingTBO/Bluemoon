@@ -506,7 +506,7 @@ class QrPainter extends CustomPainter {
 /// phone's own share sheet. Bluemoon: WhatsApp and Messages open with the invite already written (Messages first in the
 /// US and Canada, where most people text, WhatsApp first everywhere else), then Copy and More (the share sheet, where
 /// Instagram, Messenger, Telegram, WeChat and the rest are: they have no way to open a chat with words in it). 轻伴:
-/// 微信 copies 「来轻伴和我一起断食，邀请码 …」 and opens WeChat to paste it (no WeChat SDK yet), 保存二维码 puts the QR code
+/// 微信 copies the invite (download link + code, [cnInviteText]), says how to paste it, then opens WeChat (no WeChat SDK yet), 保存二维码 puts the QR code
 /// in Photos to send in WeChat or show in person, then 复制 and 更多.
 class InviteButtons extends StatefulWidget {
   final Store s;
@@ -520,9 +520,16 @@ class InviteButtons extends StatefulWidget {
 /// The words that go with the link (Share, WhatsApp, Messages), as before.
 String inviteMessage(bool zh, String name, String link) => (zh ? '来轻伴和我一起断食：' : 'Fast with me on Bluemoon: ') + (name.isNotEmpty ? '“$name” ' : '') + link;
 
-/// 轻伴's words for WeChat and Copy: the code, not the link (the link's site is not yet filed in China, and WeChat may
-/// block it; the friend types the code in 朋友 › 我有邀请码).
-String cnInviteText(String code) => '来轻伴和我一起断食，邀请码 ${formatCode(code)}';
+/// Where a friend in China gets 轻伴. While 轻伴 is in testing: the public TestFlight link of the external group
+/// 内部粉丝群; once 轻伴断食 is on the App Store, put its App Store link here. Empty = tell them to search the App Store.
+const cnGetLink = 'https://testflight.apple.com/join/F9PepAvY';
+
+/// 轻伴's words for WeChat, Copy and More: where to get the app, then the code (not our invite link: that site is not
+/// yet filed in China, and WeChat may block it; the friend types the code in 朋友 › 我有邀请码).
+String cnInviteText(String code, {String get = cnGetLink}) =>
+    '来轻伴和我一起断食吧！\n'
+    '① ${get.isEmpty ? '在 App Store 搜索「轻伴断食」下载' : '下载轻伴：$get'}\n'
+    '② 打开轻伴 › 朋友 › 我有邀请码，输入 ${formatCode(code)}';
 
 /// Messages comes first where people text more than they WhatsApp: the US and Canada (by the phone's region).
 bool messagesFirst(String? region) => const {'US', 'CA'}.contains(region?.toUpperCase());
@@ -570,9 +577,12 @@ class _InviteButtonsState extends State<InviteButtons> {
   Future<void> _wechat() async {
     if (!await _copy(cnInviteText(widget.code))) return;
     Stats.log('invite_send');
-    Haptics.play('light');
     if (!mounted) return;
-    Toast.show(context, '邀请已复制，到微信里粘贴给朋友。');
+    // say what to do in WeChat while the phone can still show it, then open WeChat
+    _did('wx');
+    Toast.show(context, '邀请已复制。到微信选朋友，长按粘贴。');
+    await Future.delayed(const Duration(milliseconds: 1400));
+    if (!mounted) return;
     if (!await FrShare.open(Uri.parse('weixin://')) && mounted) Toast.show(context, '邀请已复制，可以粘贴给朋友。');
   }
 
@@ -617,12 +627,12 @@ class _InviteButtonsState extends State<InviteButtons> {
     });
     final more = round('frShare', zh ? '更多' : 'More', grey(_moreD, fill: true), () {
       Stats.log('invite_send');
-      FrShare.share(msg).catchError((_) {});
+      FrShare.share(isChina ? cnInviteText(widget.code) : msg).catchError((_) {});
     });
     final List<Widget> row;
     if (isChina) {
       row = [
-        round('frWx', '微信', const ShareGlyph(ShareApp.wechat), _wechat),
+        round('frWx', done == 'wx' ? '已复制' : '微信', const ShareGlyph(ShareApp.wechat), _wechat),
         round('frSaveQr', done == 'save' ? '已保存' : '保存二维码', grey(done == 'save' ? LineIcon.check : _saveD, stroke: done == 'save' ? 2.2 : 1.8), _saveQr),
         copy,
         more,
