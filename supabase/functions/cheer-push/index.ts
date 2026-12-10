@@ -10,6 +10,11 @@
 // PUSH_SIGNING_KEY (an Edge Function secret; its public half is uploaded to the workload identity pool "push" by
 // mobile/tool/push_setup.sh), trades it at Google's STS, acts as bluemoon-push@bluemoon-fasting for an hour, and sends
 // through Firebase Cloud Messaging (Android and, through Apple's push key in Firebase, iPhone). docs/push.md.
+//
+// Since 0.200.0 it also carries Ramadan's two group notifications (supabase/ramadan_push.sql): { kind: 'suhoor', gid, night }
+// wakes the group before dawn ("Time for suhoor 🌙"), once per group and night, only to the friends who turned on
+// "Wake me for suhoor"; { kind: 'eid', gid, day } sends "Eid Mubarak 🌙" once per sender, group and day to phones that take
+// cheers. Both answer at once with what happened, so the app can say so.
 // Deploy: supabase functions deploy cheer-push --no-verify-jwt   (the token is verified below)
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
@@ -108,6 +113,115 @@ async function cheerCopy(admin: any): Promise<Copy> {
   }
 }
 
+// The words of a Ramadan notification ([key] suhoor_wake or eid) in each language, from notification_copy when there.
+// deno-lint-ignore no-explicit-any
+async function keyCopy(admin: any, key: string): Promise<Copy> {
+  try {
+    const { data } = await admin.from('notification_copy').select('lang, title, body').eq('key', key).eq('active', true);
+    const out: Copy = {};
+    for (const r of (data ?? []) as { lang: string; title: string; body: string }[]) (out[r.lang] ??= []).push({ title: r.title, body: r.body });
+    return out;
+  } catch (_) {
+    return {};
+  }
+}
+
+const BUILT_IN: Record<string, Record<string, { title: string; body: string }>> = {
+  suhoor_wake: { en: { title: 'Time for suhoor 🌙', body: '{name} woke {group}' }, zh: { title: '该吃封斋饭了 🌙', body: '{name} 叫醒了{group}' } },
+  eid: { en: { title: 'Eid Mubarak 🌙', body: 'From {name} · {group}' }, zh: { title: '开斋节快乐 🌙', body: '来自 {name} · {group}' } },
+};
+
+/// A Ramadan notification's words for one phone: Tengbo's own when the row is there, else the built-in ones.
+export function ramWords(key: string, lang: string, name: string, group: string, copy: Copy = {}) {
+  const l = lang === 'zh' ? 'zh' : 'en';
+  const own = (copy[l] ?? []).filter((r) => r.title?.trim());
+  const t = own[0] ?? BUILT_IN[key][l];
+  const fill = (x: string) => x.replace(/\{(name|group)\}/g, (_, k) => (k === 'name' ? name : group));
+  return { title: fill(t.title), body: fill(t.body ?? '') };
+}
+
+type Phone = { token: string; lang: string };
+// Sends one notification to each phone; forgets phones Firebase no longer knows. Returns how many arrived.
+// deno-lint-ignore no-explicit-any
+async function deliver(admin: any, phones: Phone[], make: (p: Phone) => Record<string, unknown>): Promise<number> {
+  const token = await googleToken();
+  let sent = 0;
+  for (const p of phones) {
+    const r = await fetch(`https://fcm.googleapis.com/v1/projects/${PROJECT}/messages:send`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message: { token: p.token, ...make(p) } }),
+    });
+    if (r.ok) { sent++; continue; }
+    const err = await r.text();
+    if (r.status === 404 || err.includes('UNREGISTERED') || (r.status === 400 && err.includes('registration token'))) {
+      await admin.from('push_tokens').delete().eq('token', p.token);
+    } else {
+      console.error('fcm', r.status, err.slice(0, 500));
+    }
+  }
+  return sent;
+}
+
+// The group's other members' phones that want [col] ('suhoor' or 'cheers'), and the sender's name and the group's name.
+// deno-lint-ignore no-explicit-any
+async function groupPhones(admin: any, from: string, gid: string, col: string) {
+  const { data: members } = await admin.from('group_members').select('user_id').eq('group_id', gid);
+  const ids = ((members ?? []) as { user_id: string }[]).map((m) => m.user_id);
+  if (!ids.includes(from)) return null;
+  const others = ids.filter((u) => u !== from);
+  const { data: phones } = others.length ? await admin.from('push_tokens').select('token, lang').in('user_id', others).eq(col, true) : { data: [] };
+  const [{ data: prof }, { data: group }] = await Promise.all([
+    admin.from('profiles').select('display_name').eq('user_id', from).maybeSingle(),
+    admin.from('groups').select('name').eq('id', gid).maybeSingle(),
+  ]);
+  return { phones: (phones ?? []) as Phone[], name: (prof?.display_name ?? '') as string, gname: (group?.name ?? '') as string };
+}
+
+// ---------- the suhoor wake-up: one per group and night ----------
+// deno-lint-ignore no-explicit-any
+async function wake(admin: any, from: string, gid: string, night: string): Promise<Record<string, unknown>> {
+  const g = await groupPhones(admin, from, gid, 'suhoor');
+  if (!g) return { status: 'not_member' };
+  if (!g.name) return { status: 'no_name' };
+  const { error: dup } = await admin.from('suhoor_wakes').insert({ group_id: gid, night, from_user: from });
+  if (dup) {
+    if (dup.code !== '23505') return { status: 'not_ready' }; // the table isn't there yet (ramadan_push.sql not run)
+    const { data: w } = await admin.from('suhoor_wakes').select('from_user').eq('group_id', gid).eq('night', night).maybeSingle();
+    const { data: p } = w ? await admin.from('profiles').select('display_name').eq('user_id', w.from_user).maybeSingle() : { data: null };
+    return { status: 'already', by: w?.from_user === from ? 'me' : (p?.display_name ?? '') };
+  }
+  if (!g.phones.length) return { status: 'sent', n: 0 };
+  const copy = await keyCopy(admin, 'suhoor_wake');
+  // the reminder sound (a ceramic bowl and a water drop, docs/sounds.md) on its own Android channel 'suhoor'
+  const n = await deliver(admin, g.phones, (p) => ({
+    notification: ramWords('suhoor_wake', p.lang, g.name, g.gname, copy),
+    data: { kind: 'suhoor', gid },
+    android: { priority: 'high', notification: { channel_id: 'suhoor', icon: 'ic_cheer', color: '#FFD60A', tag: `suhoor-${gid}` } },
+    apns: { headers: { 'apns-collapse-id': `suhoor-${gid}`.slice(0, 64), 'apns-priority': '10' }, payload: { aps: { sound: 'bm_checkin2.wav', 'thread-id': gid, 'interruption-level': 'time-sensitive' } } },
+  }));
+  return { status: 'sent', n };
+}
+
+// ---------- Eid Mubarak to a group: once per sender, group and day ----------
+// deno-lint-ignore no-explicit-any
+async function eid(admin: any, from: string, gid: string, day: string): Promise<Record<string, unknown>> {
+  const g = await groupPhones(admin, from, gid, 'cheers');
+  if (!g) return { status: 'not_member' };
+  if (!g.name) return { status: 'no_name' };
+  const { error: dup } = await admin.from('eid_pushes').insert({ group_id: gid, from_user: from, day });
+  if (dup) return { status: dup.code === '23505' ? 'already' : 'not_ready' };
+  if (!g.phones.length) return { status: 'sent', n: 0 };
+  const copy = await keyCopy(admin, 'eid');
+  const n = await deliver(admin, g.phones, (p) => ({
+    notification: ramWords('eid', p.lang, g.name, g.gname, copy),
+    data: { kind: 'eid', gid },
+    android: { notification: { channel_id: 'cheers2', icon: 'ic_cheer', color: '#FFD60A', tag: `eid-${gid}-${from}` } },
+    apns: { headers: { 'apns-collapse-id': `eid-${gid}-${from}`.slice(0, 64) }, payload: { aps: { sound: 'bm_cheer2.wav', 'thread-id': gid } } },
+  }));
+  return { status: 'sent', n };
+}
+
 // ---------- one cheer ----------
 // deno-lint-ignore no-explicit-any
 async function send(admin: any, from: string, gid: string, to: string, day: string) {
@@ -175,13 +289,28 @@ Deno.serve(async (req) => {
   const { data, error } = await admin.auth.getUser(jwt);
   if (error || !data?.user) return reply(401, { error: 'signed out' });
 
-  let b: { gid?: string; to?: string; day?: string };
+  let b: { kind?: string; gid?: string; to?: string; day?: string; night?: string };
   try {
     b = await req.json();
   } catch {
     return reply(400, { error: 'body' });
   }
-  const { gid = '', to = '', day = '' } = b;
+  const { kind = 'cheer', gid = '', to = '', day = '', night = '' } = b;
+  const ymd = /^\d{4}-\d{2}-\d{2}$/;
+  // Ramadan's group notifications answer with what happened (sent, already, not_ready, ...)
+  if (kind === 'suhoor' || kind === 'eid') {
+    const d = kind === 'suhoor' ? night : day;
+    if (!uuid.test(gid) || !ymd.test(d)) return reply(400, { error: 'bad' });
+    try {
+      const r = kind === 'suhoor' ? await wake(admin, data.user.id, gid, d) : await eid(admin, data.user.id, gid, d);
+      console.log('cheer-push', kind, JSON.stringify(r));
+      return reply(200, r);
+    } catch (e) {
+      console.error('cheer-push', kind, String(e));
+      return reply(500, { status: 'error' });
+    }
+  }
+  if (kind !== 'cheer') return reply(400, { error: 'bad' });
   if (!uuid.test(gid) || !uuid.test(to) || !/^\d{4}-\d{2}-\d{2}$/.test(day) || to === data.user.id) return reply(400, { error: 'bad' });
 
   // answer at once; the notification waits for the Undo window in the background

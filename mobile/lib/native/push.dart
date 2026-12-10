@@ -43,6 +43,9 @@ class Push {
   /// Me's switch, "Cheers from friends", for this phone.
   bool on = true;
 
+  /// Me's switch "Wake me for suhoor" (0.200.0, Ramadan mode only), for this phone: off until the person turns it on.
+  bool suhoor = false;
+
   /// The system's answer: 'granted', 'denied' or 'unknown' (never asked yet).
   String perm = 'unknown';
   bool asked = false; // Friends asked once (whatever the answer)
@@ -69,7 +72,7 @@ class Push {
       sync();
     });
     _p!.onMessage.listen((data) {
-      if (data['kind'] == 'cheer') _s?.friends.refresh(); // the cheer flies in when Friends is next on screen
+      if (data['kind'] == 'cheer' || data['kind'] == 'suhoor' || data['kind'] == 'eid') _s?.friends.refresh(); // the cheer flies in when Friends is next on screen
     });
     _p!.onOpen.listen(_open);
     final first = await _p!.initial();
@@ -113,6 +116,15 @@ class Push {
     _s?.refresh();
   }
 
+  /// Me's "Wake me for suhoor".
+  Future<void> setSuhoor(bool v) async {
+    suhoor = v;
+    _store();
+    if (v && perm != 'granted') await ask();
+    await sync();
+    _s?.refresh();
+  }
+
   /// Supabase gets this phone's token, or loses it. Only what changed is sent; a failure tries again in a minute.
   Future<void> sync() async {
     final s = _s, p = _p;
@@ -127,10 +139,15 @@ class Push {
     }
     final t = _token;
     if (t == null || t.isEmpty) return;
-    final lang = _zh(s) ? 'zh' : 'en', key = '${cl.auth!.uid}|$t|$lang|$on';
+    final lang = _zh(s) ? 'zh' : 'en', key = '${cl.auth!.uid}|$t|$lang|$on|$suhoor';
     if (key == _saved) return;
     try {
-      await cl.rpc('save_push_token', {'p_token': t, 'p_platform': os(), 'p_lang': lang, 'p_cheers': on});
+      try {
+        await cl.rpc('save_push_token', {'p_token': t, 'p_platform': os(), 'p_lang': lang, 'p_cheers': on, 'p_suhoor': suhoor});
+      } catch (_) {
+        // the database without supabase/ramadan_push.sql yet: save the rest as before
+        await cl.rpc('save_push_token', {'p_token': t, 'p_platform': os(), 'p_lang': lang, 'p_cheers': on});
+      }
       _saved = key;
       _store();
     } catch (_) {
@@ -163,7 +180,7 @@ class Push {
   /// A tapped notification: Friends, on that group.
   Future<void> _open(Map<String, dynamic> data) async {
     final s = _s, gid = data['gid'] as String?;
-    if (s == null || data['kind'] != 'cheer') return;
+    if (s == null || !const {'cheer', 'suhoor', 'eid'}.contains(data['kind'])) return;
     s.goTab?.call(2);
     final f = s.friends;
     if (gid == null) return;
@@ -178,12 +195,13 @@ class Push {
     try {
       final j = jsonDecode(_s?.prefs?.getString(_k) ?? '{}') as Map;
       on = j['on'] != false;
+      suhoor = j['suhoor'] == true;
       asked = j['asked'] == true;
       _saved = j['saved'] as String? ?? '';
     } catch (_) {}
   }
 
-  void _store() => _s?.prefs?.setString(_k, jsonEncode({'on': on, 'asked': asked, 'saved': _saved}));
+  void _store() => _s?.prefs?.setString(_k, jsonEncode({'on': on, 'suhoor': suhoor, 'asked': asked, 'saved': _saved}));
 
   /// Tests: forget everything.
   @visibleForTesting
@@ -191,6 +209,7 @@ class Push {
     _s = null;
     _p = null;
     on = true;
+    suhoor = false;
     perm = 'unknown';
     asked = false;
     _saved = '';

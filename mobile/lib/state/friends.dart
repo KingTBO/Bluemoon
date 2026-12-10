@@ -525,6 +525,53 @@ class Friends extends ChangeNotifier {
     }
   }
 
+  /// Ramadan's suhoor wake-up (0.200.0): before dawn, wake the group's friends who turned on "Wake me for suhoor"
+  /// (supabase/functions/cheer-push, kind 'suhoor'). One per group per [night] (the date of the dawn). Answers 'sent',
+  /// `already:NAME` ('already:me' when it was you), or a failure word ('not_ready', 'error').
+  Future<String> wakeTable(String gid, String night) async {
+    try {
+      final r = await cl.call('/functions/v1/cheer-push', method: 'POST', token: await cl.token(), body: {'kind': 'suhoor', 'gid': gid, 'night': night});
+      final st = r is Map ? r['status'] as String? ?? 'error' : 'error';
+      if (st == 'sent') wokenBy[gid] = (night: night, by: 'me');
+      if (st == 'already') wokenBy[gid] = (night: night, by: r['by'] as String? ?? '');
+      _say();
+      return st == 'already' ? 'already:${r['by'] ?? ''}' : st;
+    } catch (_) {
+      return 'error';
+    }
+  }
+
+  /// Who woke a group for suhoor on a night, as the app last heard: 'me', a friend's name, or nothing.
+  final wokenBy = <String, ({String night, String by})>{};
+
+  /// Ask the server who woke [gid] on [night] (members only); quietly nothing until supabase/ramadan_push.sql has run.
+  Future<void> loadWoken(String gid, String night) async {
+    try {
+      final r = await cl.rpc('suhoor_woken', {'p_gid': gid, 'p_night': night});
+      if (r is String && r.isNotEmpty) {
+        final me = (profile?['display_name'] as String? ?? '') == r;
+        wokenBy[gid] = (night: night, by: me ? 'me' : r);
+        _say();
+      }
+    } catch (_) {}
+  }
+
+  /// Eid Mubarak to every group the person is in (0.200.0, kind 'eid'): once per group and day. Answers the names of
+  /// the groups it reached (already sent counts as reached), or null when none could be reached.
+  Future<List<String>?> eidToGroups(String day) async {
+    final names = <String>[];
+    for (final g in groups) {
+      final gid = g['group_id'] as String?;
+      if (gid == null) continue;
+      try {
+        final r = await cl.call('/functions/v1/cheer-push', method: 'POST', token: await cl.token(), body: {'kind': 'eid', 'gid': gid, 'day': day});
+        final st = r is Map ? r['status'] : null;
+        if (st == 'sent' || st == 'already') names.add(g['name'] as String? ?? '');
+      } catch (_) {}
+    }
+    return names.isEmpty ? null : names;
+  }
+
   void unCheer(FrView v, FrRow x) {
     x['cheered_by_me'] = false;
     v.wk.ch?.removeWhere((c) => c['from_user'] == uid && c['to_user'] == x['user_id']);
