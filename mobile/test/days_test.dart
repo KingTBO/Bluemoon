@@ -97,6 +97,22 @@ void main() {
     expect(find.text('First fast'), findsOneWidget);
   });
 
+  testWidgets('the first fast running: the example stays, Start a fast goes (Tengbo: "有点多余了"), in English and 中文', (t) async {
+    for (final lang in ['en', 'zh']) {
+      final s = await openDays(t, fasts: [], lang: lang);
+      expect(k('goToday'), findsOneWidget);
+      s.set(() => s.cur = CurFast(start: now0 - 2 * H, goalH: 16, planId: '16'));
+      await step(t, 600);
+      expect(k('firstUse'), findsOneWidget, reason: 'nothing is finished yet, so the example week still explains the tab');
+      expect(k('goToday'), findsNothing);
+      expect(find.text(lang == 'zh' ? '开始断食' : 'Start a fast'), findsNothing);
+      // the button comes back if that fast is taken away again
+      s.set(() => s.cur = null);
+      await step(t, 600);
+      expect(k('goToday'), findsOneWidget);
+    }
+  });
+
   testWidgets('the totals: hours with fasts and average under them, then this month with its moon and days fasted, as plain text', (t) async {
     final s = await openDays(t);
     final tt = totals(s.fasts);

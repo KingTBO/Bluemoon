@@ -395,6 +395,9 @@ class DaysState extends State<DaysScreen> with TickerProviderStateMixin {
             ),
           ),
         ),
+        // the way to Today's Start, only while no fast runs: once the first fast has begun it has nothing to do
+        // (Tengbo, 2026-12-11: "开始断食了 … 就不应该再出现 这个开始断食的按键了 有点多余了")
+        if (s.cur == null)
         Pressable(
           key: const ValueKey('goToday'),
           scale: .97,
