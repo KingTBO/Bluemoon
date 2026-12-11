@@ -67,6 +67,12 @@ package ("所有的都必须要打包设计"): `/mnt/project-files/fasting-app/c
   `uInk` in `shaders/orb.frag`), Song digits (`cnSong`, digits added to the Song subset in `tool/cn_fonts.sh`), a small
   seal with the 农历 date beside the disc (`SpringSeal`, `lunarOf`), the flame disc and 开始断食 seal red, the card white
   on the paper. Nothing else goes on the sky, and no 节气 word in the pill ("上面就不用加这个节气这个东西 太满了 真的").
+  The tab bar's icons change with the paper too (0.213.0, "甲 吉祥四物", `lib/ui/spring_icons.dart`): the sun 日 (a ring
+  with a dot, as the oracle bone script writes it) by day and the moon 月 (a crescent with one inner stroke) by night for
+  Today (Tengbo: "今天 我觉得还是要以日月区分开来"), a 黄历 page, 双鱼, a 中国结; the chosen one filled with its details cut
+  out. One set of drawing steps feeds Flutter's painter and `tool/spring_tab_icons.mjs`, which draws the template pictures
+  Apple's own tab bar needs (`ios/Runner/Assets.xcassets/Spring*.imageset`, `img:` names through `NativeTabBar`); run the
+  tool after changing a drawing. Tests: `test/season_tabs_test.dart`.
   元宵 night (`Store.springLanternNight`: noon of
   元宵 to noon the next day, moon up) gives the close-up a full moon, 孔明灯 (`lib/ui/sky_lanterns.dart`) and
   「元宵快乐，月亮圆满。」 (`MoonInfo.lantern`, `greet`).

@@ -16,6 +16,7 @@ import '../state/season.dart';
 import '../ui/icons.dart';
 import '../ui/l10n.dart';
 import '../ui/sky.dart';
+import '../ui/spring_icons.dart';
 import '../ui/tab_swipe.dart';
 import '../ui/theme.dart';
 import '../ui/toast.dart';
@@ -236,6 +237,12 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, SingleTickerPr
         final _Bar skyBar = (ink2: sky.ink2, sel: sky.tabSel, fill: sky.tabFill, glass: sky.glass, ink: sky.ink);
         final _Bar palBar = (ink2: pal.label2, sel: pal.label, fill: pal.fill2, glass: pal.card.withValues(alpha: .72), ink: pal.label);
         final moonIcon = _sky == 'night' || _sky == 'first' || _sky == 'evening';
+        // 轻伴's 节后轻断季 (0.213.0, Tengbo picked "甲 吉祥四物"): the four icons change with the paper, and Today keeps its sun by
+        // day and moon by night ("今天 我觉得还是要以日月区分开来")
+        String springKind(int i) => switch (i) { 0 => moonIcon ? 'moon' : 'sun', 1 => 'days', 2 => 'friends', _ => 'me' };
+        Widget tabIcon(int i, String icon, bool sel, Color color) => paper
+            ? SpringTabIcon(springKind(i), key: ValueKey('springIcon$i'), on: sel, color: color)
+            : LineIcon(icon, size: 24, stroke: sel ? 2.1 : 1.7, color: color);
         // the Friends tab is not there at all for anyone who answered the eating-disorder question (the web app's F.available)
         final fr = widget.store.friends.enabled;
         if (!fr && tab == 2) tab = 0;
@@ -323,18 +330,23 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, SingleTickerPr
                             (
                               id: tb.i,
                               title: tb.label,
-                              symbol: switch (tb.i) {
-                                0 => moonIcon ? 'moon' : 'sun.max',
-                                1 => 'calendar',
-                                2 => 'person.2',
-                                _ => 'person.crop.circle',
-                              },
-                              selectedSymbol: switch (tb.i) {
-                                0 => moonIcon ? 'moon.fill' : 'sun.max.fill',
-                                1 => 'calendar',
-                                2 => 'person.2.fill',
-                                _ => 'person.crop.circle.fill',
-                              },
+                              // in the season, template pictures from the asset catalog (img:, drawn by tool/spring_tab_icons.mjs)
+                              symbol: paper
+                                  ? 'img:${SpringTabIcon.asset(springKind(tb.i), on: false)}'
+                                  : switch (tb.i) {
+                                      0 => moonIcon ? 'moon' : 'sun.max',
+                                      1 => 'calendar',
+                                      2 => 'person.2',
+                                      _ => 'person.crop.circle',
+                                    },
+                              selectedSymbol: paper
+                                  ? 'img:${SpringTabIcon.asset(springKind(tb.i), on: true)}'
+                                  : switch (tb.i) {
+                                      0 => moonIcon ? 'moon.fill' : 'sun.max.fill',
+                                      1 => 'calendar',
+                                      2 => 'person.2.fill',
+                                      _ => 'person.crop.circle.fill',
+                                    },
                             ),
                         ],
                         selected: shown,
@@ -419,7 +431,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, SingleTickerPr
                                                           key: ValueKey('tab${tb.i}'),
                                                           mainAxisAlignment: MainAxisAlignment.center,
                                                           children: [
-                                                            LineIcon(tb.icon, size: 24, stroke: shown == tb.i ? 2.1 : 1.7, color: shown == tb.i ? bar.sel : bar.ink2),
+                                                            tabIcon(tb.i, tb.icon, shown == tb.i, shown == tb.i ? bar.sel : bar.ink2),
                                                             const SizedBox(height: 1),
                                                             Text(
                                                               tb.label,
@@ -513,7 +525,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, SingleTickerPr
                                                     ),
                                                   ),
                                                 ),
-                                                LineIcon(tb.icon, size: 24, stroke: shown == tb.i ? 2.1 : 1.7, color: shown == tb.i ? bar.sel : bar.ink2),
+                                                tabIcon(tb.i, tb.icon, shown == tb.i, shown == tb.i ? bar.sel : bar.ink2),
                                               ],
                                             ),
                                           ),
