@@ -1,0 +1,22 @@
+{
+  "images": [
+    {
+      "idiom": "universal",
+      "filename": "SpringFriendsOn@2x.png",
+      "scale": "2x"
+    },
+    {
+      "idiom": "universal",
+      "filename": "SpringFriendsOn@3x.png",
+      "scale": "3x"
+    }
+  ],
+  "info": {
+    "version": 1,
+    "author": "tool/spring_tab_icons.mjs"
+  },
+  "properties": {
+    "template-rendering-intent": "template",
+    "preserves-vector-representation": false
+  }
+}

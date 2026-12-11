@@ -470,8 +470,8 @@ final class NativeTabBar: NSObject, FlutterPlatformView, UITabBarDelegate {
         symbols = newSymbols
         let items = tabs.enumerated().map { pair -> UITabBarItem in
           let i = pair.offset, t = pair.element
-          let item = UITabBarItem(title: newTitles[i], image: UIImage(systemName: newSymbols[i]),
-                                  selectedImage: UIImage(systemName: (t["selectedSymbol"] as? String) ?? newSymbols[i]))
+          let item = UITabBarItem(title: newTitles[i], image: NativeTabBar.image(newSymbols[i]),
+                                  selectedImage: NativeTabBar.image((t["selectedSymbol"] as? String) ?? newSymbols[i]))
           item.tag = newIds[i]
           item.accessibilityIdentifier = newSymbols[i]
           item.accessibilityLabel = newTitles[i]
@@ -487,5 +487,14 @@ final class NativeTabBar: NSObject, FlutterPlatformView, UITabBarDelegate {
 
   func tabBar(_ tabBar: UITabBar, didSelect item: UITabBarItem) {
     channel.invokeMethod("select", arguments: item.tag)
+  }
+
+  /// An SF Symbol by name, or `img:Name` for a template picture in the asset catalog (轻伴's 节后轻断季 icons, 0.212.0,
+  /// drawn by mobile/tool/spring_tab_icons.mjs); the bar tints it like a symbol.
+  static func image(_ name: String) -> UIImage? {
+    if name.hasPrefix("img:") {
+      return UIImage(named: String(name.dropFirst(4)))?.withRenderingMode(.alwaysTemplate)
+    }
+    return UIImage(systemName: name)
   }
 }
