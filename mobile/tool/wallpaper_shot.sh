@@ -114,11 +114,53 @@ lock_and_home() { # $1 = the name the pictures end with
   sleep 5
   shot "lock-$1"
   adb shell dumpsys window | grep -m2 -i -E 'mDreamingLockscreen|KeyguardShowing|showing=' | tr -d '\r' || true
-  adb shell wm dismiss-keyguard
+  adb logcat -c 2>/dev/null || true
+  if [ "$1" = night ]; then
+    # Tengbo, 2026-12-11: "there's a lag from lock screen to home screen". Film the unlock and time it: how long
+    # from the unlock until the Moon starts to move, and until it rests.
+    adb shell rm -f /sdcard/unlock.mp4
+    adb shell screenrecord --time-limit 5 --size 360x800 /sdcard/unlock.mp4 &
+    rec=$!
+    sleep 1
+    adb shell wm dismiss-keyguard
+    wait $rec || true
+    adb pull /sdcard/unlock.mp4 "$OUT/unlock-night.mp4" >/dev/null 2>&1 || true
+    timing "$OUT/unlock-night.mp4" || echo "::warning::Could not time the unlock from the film."
+  else
+    adb shell wm dismiss-keyguard
+  fi
   # the Moon pulls back as the phone unlocks: one picture on the way, one at rest
   shot "unlocking-$1"
   sleep 6
   shot "home-$1"
+  echo "unlock ($1), what the wallpaper saw:"
+  adb logcat -d -s MoonWallpaper:I 2>/dev/null | grep -i unlock | tr -d '\r' | sed 's/^/  /' || true
+}
+
+timing() { # $1 = the film of an unlock that began 1 s in
+  command -v ffmpeg >/dev/null || { echo "no ffmpeg"; return 1; }
+  [ -s "$1" ] || return 1
+  rm -rf "$OUT/unlock-frames" && mkdir -p "$OUT/unlock-frames"
+  ffmpeg -loglevel error -i "$1" -vf fps=30,scale=90:200,format=gray "$OUT/unlock-frames/%04d.png" || return 1
+  python3 - "$OUT/unlock-frames" <<'PY'
+import os, sys
+from PIL import Image, ImageChops, ImageStat
+d = sys.argv[1]
+names = sorted(os.listdir(d))
+ims = [Image.open(os.path.join(d, n)) for n in names]
+# how much each frame differs from the one before, below the clock (the Moon's part of the screen)
+def part(im):
+    w, h = im.size
+    return im.crop((0, int(h * .3), w, h))
+diffs = [ImageStat.Stat(ImageChops.difference(part(a), part(b))).mean[0] for a, b in zip(ims, ims[1:])]
+moving = [i for i, v in enumerate(diffs) if v > 1.5]
+if not moving:
+    print("unlock film: nothing moved")
+    sys.exit(0)
+first, last = moving[0], moving[-1]
+print("unlock film: %d frames; the screen starts to change at %.2f s, the last change at %.2f s (the unlock was asked at about 1 s)" % (len(ims), (first + 1) / 30, (last + 1) / 30))
+print("unlock film, change per frame: " + " ".join("%.0f" % v for v in diffs[max(0, first - 3): last + 4]))
+PY
 }
 
 # 1. Android's preview, as the close-up's button and Me's row open it: a fast 9 hours into 16, at night
