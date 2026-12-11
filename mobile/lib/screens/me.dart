@@ -197,10 +197,6 @@ class _MeScreenState extends State<MeScreen> {
                   s.setSounds(v);
                   if (v) Sounds.play('start');
                 }),
-                // the quiet hours, said and a choice (Tengbo, 2026-12-10, at 00:15 with sounds on and none playing: "why",
-                // then "add the 22:00 - 07:00 quiet hour a choice"); only while the sounds are on
-                if (s.sounds)
-                  _sw(pal, 'quiet', MeIcon.moon, 'navy', l('Quiet at night', '夜间静音'), s.quietNight, s.setQuietNight, sub: l('22:00 to 07:00', '22:00 至 07:00')),
                 // the running fast on the Lock Screen and the Dynamic Island (iPhone) or in the status bar (Android)
                 // named after what people see on their own phone (Tengbo, 2026-12-01): "Dynamic Island" on iPhones that
                 // have one, Apple's "Live Activity" on the Lock Screen on those that don't, and Android 16's Live Updates
