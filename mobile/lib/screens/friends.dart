@@ -54,7 +54,7 @@ String personCount(int n, bool zh) => zh ? '$n 人' : '$n ${n == 1 ? 'person' : 
 const _kc6 = [[70, 82], [160, 124], [252, 78], [318, 142], [268, 196], [190, 200]];
 const _kc10 = [[48, 76], [118, 116], [188, 76], [258, 116], [318, 76], [314, 176], [244, 212], [174, 176], [104, 212], [40, 176]];
 
-SkyStar _star(FrRow x, List<int> at) => SkyStar(uid: x['user_id'] as String? ?? '', name: x['display_name'] as String? ?? '', avatar: x['avatar'] as String?, disc: frDisc(x), at: at, crown: frCrown(x), streak: frStreak(x));
+SkyStar _star(FrRow x, List<int> at, {bool? lamp}) => SkyStar(uid: x['user_id'] as String? ?? '', name: x['display_name'] as String? ?? '', avatar: x['avatar'] as String?, disc: frDisc(x), at: at, crown: frCrown(x), streak: frStreak(x), lamp: lamp);
 
 class FriendsScreen extends StatefulWidget {
   final Store store;
@@ -1049,7 +1049,7 @@ class _GroupPageState extends State<_GroupPage> with TickerProviderStateMixin {
         if (sel != null) _SelCard(s: widget.s, x: sel),
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
-          child: Text(isChina && widget.s.springLook(Friends.clock()) ? frSpringSummary(b, frDayLong(w, day, zh)) : frSummary(b, frDayLong(w, day, zh), zh, ram: ram && day == w.day), key: const ValueKey('frSum'), style: TextStyle(fontSize: 13, height: 1.35, fontWeight: FontWeight.w500, color: pal.label2, letterSpacing: -.1)),
+          child: Text(isChina && widget.s.springLook(Friends.clock()) ? frSpringSummary(b, frDayLong(w, day, zh), today: day == 6) : frSummary(b, frDayLong(w, day, zh), zh, ram: ram && day == w.day), key: const ValueKey('frSum'), style: TextStyle(fontSize: 13, height: 1.35, fontWeight: FontWeight.w500, color: pal.label2, letterSpacing: -.1)),
         ),
         if (w.err.isNotEmpty)
           Padding(
@@ -1151,7 +1151,8 @@ class _GroupPageState extends State<_GroupPage> with TickerProviderStateMixin {
           key: const ValueKey('frSky'),
           h: created ? 330 : 352,
           spring: SpringSky(day, days, cn),
-          stars: [for (var j = 0; j < people.length; j++) _star(people[j], springSlots[j])],
+          onSign: () => frTermsSheet(context, cn.day),
+          stars: [for (var j = 0; j < people.length; j++) _star(people[j], springSlots[j], lamp: frSpringLit(people[j], today: v.wk.day == 6))],
           seats: people.length >= frMaxMembers ? const [] : [for (var j = people.length; j < math.min(people.length + 2, springSlots.length); j++) springSlots[j]],
           title: '',
           sub: '',

@@ -67,7 +67,10 @@ class SkyStar {
 
   /// Days in a row (2 or more), beside the name on the star's label.
   final int streak;
-  const SkyStar({required this.uid, required this.name, this.avatar, required this.disc, required this.at, this.crown = false, this.streak = 0});
+
+  /// 轻伴's 花灯 only: lit by [frSpringLit] (a running fast today); null elsewhere, where the disc decides.
+  final bool? lamp;
+  const SkyStar({required this.uid, required this.name, this.avatar, required this.disc, required this.at, this.crown = false, this.streak = 0, this.lamp});
 }
 
 /// A child's small lantern on the family table (no account, no tap): the nickname and today's word.
@@ -263,7 +266,7 @@ class _FrSkyState extends State<FrSky> with SingleTickerProviderStateMixin {
           ),
         if (w.cn != null) Positioned.fill(child: IgnorePointer(child: CustomPaint(painter: CnPaper(w.cn!.day.i, ink.dark)))),
         if (w.cn != null) ...cnSkyParts(context, w.cn!, onTerms: w.card ? null : w.onSign),
-        if (w.spring != null) ...springSkyParts(w.spring!),
+        if (w.spring != null) ...springSkyParts(w.spring!, onTerms: w.card ? null : w.onSign),
         Positioned.fill(
           child: IgnorePointer(
             child: ValueListenableBuilder<int>(
@@ -528,7 +531,7 @@ class _Lamp extends StatefulWidget {
   final SkyInk ink;
   final bool on;
 
-  /// 轻伴's 节后轻断季: a red 花灯, lit while the person has a fast on the day (friends_spring.dart).
+  /// 轻伴's 节后轻断季: a red 花灯, lit while the person's fast runs today ([SkyStar.lamp], frSpringLit; friends_spring.dart).
   final bool red;
   final VoidCallback? onTap;
   const _Lamp({required this.s, required this.ink, required this.on, this.red = false, this.onTap});
@@ -540,7 +543,7 @@ class _LampState extends State<_Lamp> {
   bool _down = false;
   @override
   Widget build(BuildContext context) {
-    final s = widget.s, red = widget.red, lit = red ? springLit(s.disc.kind) : s.disc.kind == 'full', rest = s.disc.kind == 'rest';
+    final s = widget.s, red = widget.red, lit = red ? s.lamp ?? false : s.disc.kind == 'full', rest = s.disc.kind == 'rest';
     final body = SizedBox.square(
       dimension: 52,
       child: Stack(clipBehavior: Clip.none, children: [

@@ -1,12 +1,13 @@
 // 轻伴's 「节后轻断季」 on Friends (Tengbo, 2026-12-10, in the 定稿 board jiehou-qingqi-final-v5.png, screen 9 "朋友 ·
 // 红灯笼"): while the season's look is on, a group's sky is a night with a string of red 花灯, one per person: lit while
-// that person has a fast on the day (fasting or done), dark when not, dashed while resting. The day's 节气 stays, in
+// that person's fast runs, out once it is ended (Tengbo, 2026-12-11; frSpringLit), dashed while resting. The day's 节气 stays, in
 // brush on the right; the chip at the bottom left says the season's day. Only in the China edition. The sky is a night
 // in light and dark mode alike (like Ramadan's family table), so it has no second look.
 import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
 
+import '../ui/sheet.dart' show Pressable;
 import '../ui/spring_look.dart';
 import '../core/solar_terms.dart';
 import 'friends_sky_cn.dart';
@@ -122,8 +123,10 @@ class HuaDengPainter extends CustomPainter {
   bool shouldRepaint(HuaDengPainter o) => o.lit != lit || o.rest != rest || o.sel != sel;
 }
 
-/// The 节气 column on the night (in brush, amber), its dates, the seal, and the season's chip at the bottom left.
-List<Widget> springSkyParts(SpringSky sp) {
+/// The 节气 column on the night (in brush, amber), its dates, the seal, and along the bottom left the 「二十四节气 ›」 chip
+/// that opens the year's ring all year round (Tengbo, 2026-12-11: "我们已经应该也让他们看到那个24节气的转盘") with the
+/// season's chip beside it. [onTerms] is null on a group card, which opens nothing.
+List<Widget> springSkyParts(SpringSky sp, {VoidCallback? onTerms}) {
   final d = sp.cn.day, t = sp.cn.term;
   return [
     Positioned(right: 16, top: 18, child: VText(t.zh, step: 50, style: const TextStyle(fontFamily: cnBrush, fontSize: 46, color: _amber))),
@@ -138,23 +141,61 @@ List<Widget> springSkyParts(SpringSky sp) {
     ),
     Positioned(
       left: 12,
-      bottom: 12,
-      child: Container(
-        key: const ValueKey('frSpringChip'),
-        height: 30,
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: const Color(0x26FFFFFF),
-          borderRadius: BorderRadius.circular(15),
-          border: Border.all(color: const Color(0x44FFFFFF), width: .5),
+      right: 12,
+      bottom: onTerms != null ? 5 : 12,
+      child: Row(children: [
+        if (onTerms != null)
+          Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: Semantics(
+              button: true,
+              label: '二十四节气',
+              hint: '看看一年的二十四个节气',
+              excludeSemantics: true,
+              // 44 points to the finger, 30 to the eye, like the season's chip beside it
+              child: Pressable(
+                key: const ValueKey('frSign'),
+                scale: .97,
+                haptic: 'light',
+                onTap: onTerms,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 7),
+                  child: _nightChip(const [
+                    Text('二十四节气', textScaler: TextScaler.noScaling, style: TextStyle(fontFamily: cnSong, fontSize: 13, height: 1.2, color: _cream)),
+                    SizedBox(width: 6),
+                    Text('›', textScaler: TextScaler.noScaling, style: TextStyle(fontSize: 14, height: 1.1, color: Color(0xB3EBEBF5))),
+                  ]),
+                ),
+              ),
+            ),
+          ),
+        // on a phone whose font runs wide the season's chip gives way, never past the sky's edge
+        Flexible(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: _nightChip([
+              Text('节后轻断 · 第 ${sp.day} 天 / ${sp.days}',
+                  textScaler: TextScaler.noScaling, style: const TextStyle(fontSize: 13, height: 1.2, color: _cream, fontFeatures: [FontFeature.tabularFigures()])),
+            ], key: const ValueKey('frSpringChip')),
+          ),
         ),
-        child: Text('节后轻断 · 第 ${sp.day} 天 / ${sp.days}',
-            textScaler: TextScaler.noScaling, style: const TextStyle(fontSize: 13, height: 1.2, color: _cream, fontFeatures: [FontFeature.tabularFigures()])),
-      ),
+      ]),
     ),
   ];
 }
 
-/// Whether a person's 花灯 is lit: a fast on the day, running or done.
-bool springLit(String kind) => kind == 'full' || kind == 'wedge';
+/// A chip on the night: pale glass with a hairline, 30 points high.
+Widget _nightChip(List<Widget> kids, {Key? key}) => Container(
+      key: key,
+      height: 30,
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: const Color(0x26FFFFFF),
+        borderRadius: BorderRadius.circular(15),
+        border: Border.all(color: const Color(0x44FFFFFF), width: .5),
+      ),
+      child: Row(mainAxisSize: MainAxisSize.min, children: kids),
+    );
+

@@ -6,6 +6,11 @@ Categories: **feature**, **fix**, **design**, **copy**, **docs**, **performance*
 
 Bluemoon and the China edition 轻伴 are kept apart for testers (Tengbo, 2026-12-06): a change only to 轻伴 says so in its first sentence (start it with "轻伴 (China edition):" or name the China edition), and Bluemoon's TestFlight "What to Test" leaves it out (`mobile/tool/testflight_external.mjs`). A change to both does not name 轻伴 in its first sentence.
 
+## 0.209.0
+- **design** 轻伴 (China edition): in the 「节后轻断季」 Friends sky a friend's 花灯 now goes out once their fast is ended. It burns while the fast runs, also past the goal, and goes dark as soon as they end it, early or at the goal (it used to stay lit for the rest of the day). Tengbo: "朋友里 如果已经断食完成并结束断食了 灯就要灭了". The line under the sky counts only the lamps that are lit (「N 盏灯亮着」). On an earlier day of the week a lamp stays lit for a fast that day, as on Days, since every fast there has ended.
+- **design** 轻伴 (China edition): the 二十四节气 ring can be opened in the season again. The 「二十四节气 ›」 chip that opens it all year now sits at the bottom left of the season's sky, beside 「节后轻断 · 第 N 天 / 21」 (Tengbo: "朋友这里 我们已经应该也让他们看到那个24节气的转盘"); before, the season's chip had taken its place.
+- Tested: `test/season_friends_test.dart` (11, 3 new: a lamp out after an early end and after an end at the goal, lit past the goal, the rule for today and past days, the ring chip beside the season's chip, 44 pt to tap, and the ring opening on today's term); `friends_test`, `friends_ui_test`, `solar_terms_test`, `ram_table_test` pass; `flutter analyze` clean; looked at in a 轻伴 web build at 393 and 360 pt.
+
 ## 0.207.1
 - **fix** Days no longer shows "Start a fast" (开始断食) once the first fast has begun, in Bluemoon and 轻伴 alike. Before anything is finished Days shows an example week with that button, which takes you to Today's Start; while the first fast was already running it pointed at something already done. Tengbo: "如果用户是第一次断食的时候 然后比如说他开始断食了 那么在bluemoon和轻伴 日子这里 就不应该再出现 这个开始断食的按键了 有点多余了". The example week and its sentence stay until a fast is finished, and the button comes back if that fast is taken away.
 - Tested: `test/days_test.dart` (17, one new: the button goes while the first fast runs and comes back without it, English and 中文); `test/version_test.dart`; `flutter analyze` clean.

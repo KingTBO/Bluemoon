@@ -1,6 +1,6 @@
 // 轻伴's 「节后轻断季」 on Friends (Tengbo, 2026-12-10, the 定稿 board's screen 9 "朋友 · 红灯笼"): a group's sky is a night
-// with a garland of red 花灯, one per person, lit while that person has a fast on the day (running or done), dark when not,
-// dashed while resting; the day's 节气 in brush on the right and 「节后轻断 · 第 N 天 / 21」 at the bottom left; the line
+// with a garland of red 花灯, one per person, lit while that person's fast runs (also past the goal) and out once it is
+// ended (Tengbo, 2026-12-11), dashed while resting; a past day keeps a lamp lit for a fast that day; the day's 节气 in brush on the right and 「节后轻断 · 第 N 天 / 21」 at the bottom left; the line
 // under it counts the lit lanterns. Only while the season's look is on; never in Bluemoon.
 import 'package:fasting_app/cloud/cloud.dart';
 import 'package:fasting_app/core/core.dart';
@@ -50,17 +50,51 @@ void main() {
     Cloud.client = http.Client.new;
   });
 
-  testWidgets('a lantern per person: lit for a fast on the day (running or done), dashed while resting, dark otherwise', (t) async {
+  testWidgets('a lantern per person: lit while the fast runs, out once it is ended, dashed while resting', (t) async {
     await openGroup(t);
     expect(lampOf(t, 'u1'), 'lit', reason: 'fasting');
-    expect(lampOf(t, 'u2'), 'lit', reason: 'reached the goal');
+    expect(lampOf(t, 'u2'), 'lit', reason: 'reached the goal, the fast still running (an older database keeps that)');
     expect(lampOf(t, 'u3'), 'lit', reason: 'fasting');
     expect(lampOf(t, 'u4'), 'rest', reason: 'resting');
     expect(lampOf(t, 'u5'), 'dark', reason: 'no fast');
-    expect(lampOf(t, 'u6'), 'lit', reason: 'fasted');
-    expect(springLit('wedge') && springLit('full') && !springLit('empty') && !springLit('rest'), isTrue);
+    expect(lampOf(t, 'u6'), 'dark', reason: 'ended early: the lamp goes out');
     expect(t.takeException(), isNull);
     await settle(t);
+  });
+
+  testWidgets('a fast ended at the goal puts its lamp out; past the goal and going on keeps it lit', (t) async {
+    editionOverride = Edition.china;
+    CloudCfg.cnForTests = ('https://cn.example.com', 'k');
+    await openFriends(t,
+        fake: FakeFriends(groups: [FakeFriends.g('g1', '节后一起轻断食', 6)], more: {
+          'u2': {'still_fasting': true, 'goal_reached': true},
+          'u6': {'status': 'reached', 'progress': 1.0, 'still_fasting': false, 'goal_reached': true},
+        }),
+        lang: 'zh',
+        extra: {'ramOn': false},
+        prefs: {Store.springPreviewKey: _first(7)});
+    await step(t, 1500);
+    expect(lampOf(t, 'u2'), 'lit', reason: 'past the goal and still fasting');
+    expect(lampOf(t, 'u6'), 'dark', reason: 'reached the goal and ended');
+    expect(t.widget<Text>(k('frSum')).data, contains('3 盏灯亮着 · 1 人休息'));
+    await settle(t);
+  });
+
+  test('the rule: today only a running fast; a past day any fast that day', () {
+    expect(frSpringLit({'status': 'fasting'}), isTrue);
+    expect(frSpringLit({'status': 'reached', 'still_fasting': true}), isTrue);
+    expect(frSpringLit({'status': 'reached'}), isTrue, reason: 'an older database cannot say, so a reached goal keeps it');
+    expect(frSpringLit({'status': 'reached', 'still_fasting': false}), isFalse);
+    expect(frSpringLit({'status': 'fasted'}), isFalse);
+    expect(frSpringLit({'status': 'resting'}) || frSpringLit({'status': 'none'}) || frSpringLit(null), isFalse);
+    for (final st in ['reached', 'fasted', 'fasting']) {
+      expect(frSpringLit({'status': st, 'still_fasting': false}, today: false), isTrue, reason: st);
+    }
+    expect(frSpringLit({'status': 'resting'}, today: false), isFalse);
+    expect(frSpringSummary([
+      {'status': 'fasted'},
+      {'status': 'reached', 'still_fasting': false}
+    ], '周三', today: false), '周三 · 2 盏灯亮着');
   });
 
   testWidgets('the 节气 in brush, the season\'s chip, and the line counts the lit lanterns', (t) async {
@@ -68,12 +102,26 @@ void main() {
     final term = termOfDay();
     expect(find.text('节后轻断 · 第 7 天 / 21'), findsOneWidget);
     expect(find.bySemanticsLabel(RegExp('^${term.term.zh}，')), findsOneWidget);
-    expect(k('frSign'), findsNothing, reason: 'the 二十四节气 chip gives its place to the season\'s');
-    expect(t.widget<Text>(k('frSum')).data, contains('4 盏灯亮着 · 1 人休息'));
+    expect(t.widget<Text>(k('frSum')).data, contains('3 盏灯亮着 · 1 人休息'));
     expect(frSpringSummary([
       {'status': 'fasting'},
       {'status': 'none'}
     ], '今天'), '今天 · 1 盏灯亮着');
+    await settle(t);
+  });
+
+  testWidgets('the 二十四节气 chip stays in the season, beside the season\'s chip, and opens the ring', (t) async {
+    await openGroup(t);
+    final sky = t.getRect(k('frSky')), sign = t.getRect(k('frSign')), chip = t.getRect(k('frSpringChip'));
+    expect(sign.height, greaterThanOrEqualTo(44), reason: 'a full-size place to tap');
+    expect(sign.right, lessThanOrEqualTo(chip.left), reason: 'side by side, the ring first as all year');
+    expect((sign.center.dy - chip.center.dy).abs(), lessThan(1), reason: 'on one line');
+    expect(chip.right, lessThanOrEqualTo(sky.right - 12), reason: 'both fit inside the sky');
+    expect(sign.left, closeTo(sky.left + 12, 1));
+    await t.tap(k('frSign'));
+    await step(t, 1200);
+    expect(k('termRing'), findsOneWidget);
+    expect(k('termCard-${termOfDay().term.k}'), findsOneWidget, reason: 'opens on this term');
     await settle(t);
   });
 
