@@ -112,7 +112,7 @@ class Store extends ChangeNotifier {
 
   static const ramPreviewKey = 'bluemoon:ramPreview';
 
-  /// The preview's demo month (0.220.0, Tengbo 2026-12-11): the days before the preview's own today read as kept, without
+  /// The preview's demo month (0.221.0, Tengbo 2026-12-11): the days before the preview's own today read as kept, without
   /// a fast written, so Moons, the Eid numbers and Me look like a month under way. This phone only, never in a backup.
   String? ramDemoTo;
   static const ramDemoToKey = 'bluemoon:ramDemoTo';

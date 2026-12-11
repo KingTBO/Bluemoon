@@ -85,7 +85,7 @@ extension RamStore on Store {
   String ramMark(String k) =>
       ramMade.containsKey(k) ? 'made' : (ramOff.contains(k) ? 'rest' : (ramKept(k) || _ramDemo(k) ? 'kept' : ''));
 
-  /// A day of the preview's demo month (0.220.0): a pretend day before the day the preview was set to.
+  /// A day of the preview's demo month (0.221.0): a pretend day before the day the preview was set to.
   bool _ramDemo(String k) {
     final to = ramDemoTo;
     return to != null && keyLT(k, to) && _ramPretend(k);

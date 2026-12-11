@@ -125,7 +125,7 @@ void main() {
       p.setRamPreview(31, now);
       expect(p.ramEidOf(now), isNotNull, reason: 'the test page can show Eid: the day after a 30-day preview');
       p.ramAfterSet('six', p.ramPreview!);
-      // a preview pretends its days were kept, writing none, and its demo month has day 6 not fasted (0.220.0)
+      // a preview pretends its days were kept, writing none, and its demo month has day 6 not fasted (0.221.0)
       final tl = p.ramTally(p.ramEidOf(now)!);
       expect((tl.kept, tl.owe), (29, 1));
       expect(p.fasts, isEmpty);
