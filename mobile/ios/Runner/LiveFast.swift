@@ -137,7 +137,7 @@ final class LiveFast: NSObject, FlutterPlugin {
     let flame: Date?
     /// where the stage signs sit on the line, 0 to 1 (-1: not on this plan); empty where there are none
     let marks: [Double]
-    /// the eating window (0.211.0): start = the last fast's end, goal = the planned start of the next fast
+    /// the eating window (0.212.0): start = the last fast's end, goal = the planned start of the next fast
     let win: Bool
     /// the eating window's last fast: its hours, and how full it made the moon (0 to 1)
     let lastH: Double?

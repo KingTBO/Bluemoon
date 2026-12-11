@@ -34,7 +34,7 @@ dev="${dev%% *}"
 [ "$was" = Booted ] || xcrun simctl boot "$dev"
 xcrun simctl bootstatus "$dev" -b >/dev/null
 xcrun simctl install "$dev" "$APP"
-# win*: the eating window's Lock Screen card (0.211.0)
+# win*: the eating window's Lock Screen card (0.212.0)
 for look in moon crescent nearly goal sun ended zh win windue winzh winlight winearly; do
   xcrun simctl terminate "$dev" "$ID" 2>/dev/null || true
   SIMCTL_CHILD_STAND_LOOK="$look" xcrun simctl launch "$dev" "$ID" >/dev/null

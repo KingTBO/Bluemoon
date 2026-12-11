@@ -9,6 +9,7 @@ import '../core/core.dart';
 import '../core/ramadan.dart';
 import '../native/haptics.dart';
 import '../native/sounds.dart';
+import '../core/lunar.dart';
 import '../core/season.dart';
 import '../state/ram.dart';
 import '../state/season.dart';
@@ -25,6 +26,8 @@ import '../ui/orb.dart';
 import '../ui/sheet.dart';
 import '../ui/sky.dart';
 import '../ui/spring_card.dart';
+import '../ui/spring_look.dart';
+import 'friends_sky_cn.dart' show cnSong;
 import '../ui/theme.dart';
 import '../ui/today_parts.dart';
 import '../ui/toast.dart';
@@ -765,22 +768,31 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
                       const Spacer(flex: 4),
                       Padding(
                         padding: const EdgeInsets.only(top: 6),
-                        child: KeyedSubtree(
-                          key: TodayScreen.orbSpot,
-                          child: Orb(
-                            key: const ValueKey('orb'),
-                            size: discSize,
-                            p: tgtP,
-                            // the light lies as the fast left it: nothing wanes on Today (a Ramadan night's real moon can)
-                            moon: rn ? 1 : sk.moon,
-                            night: night,
-                            real: rn,
-                            wane: rn && mph > math.pi,
-                            full: mode == 'fast' && el >= goal,
-                            boost: _boost,
-                            label: orbLabel,
-                            closeUp: _moonInfo,
-                          ),
+                        child: Stack(
+                          clipBehavior: Clip.none,
+                          children: [
+                            KeyedSubtree(
+                              key: TodayScreen.orbSpot,
+                              child: Orb(
+                                key: const ValueKey('orb'),
+                                size: discSize,
+                                p: tgtP,
+                                // the light lies as the fast left it: nothing wanes on Today (a Ramadan night's real moon can)
+                                moon: rn ? 1 : sk.moon,
+                                night: night,
+                                real: rn,
+                                wane: rn && mph > math.pi,
+                                full: mode == 'fast' && el >= goal,
+                                boost: _boost,
+                                label: orbLabel,
+                                closeUp: _moonInfo,
+                                ink: c.paper,
+                              ),
+                            ),
+                            // 轻伴's 节后轻断季: a small seal with the 农历 date at the disc's right, like a painter's mark
+                            if (c.paper && lunarOf(dayKey(t)) != null)
+                              Positioned(left: discSize + 10, top: 2, child: SpringSeal(lunarOf(dayKey(t))!.name)),
+                          ],
                         ),
                       ),
                       const Spacer(flex: 2),
@@ -1171,12 +1183,13 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
 
   Widget _read(SkyTheme c, String k, String alt, String? bigText, int bigSec, bool set, bool greet, double bigSize, ({String txt, bool quiet}) tip, bool nowBtn, double el, CurFast? cur, {String? last, String? clock}) {
     final kStyle = TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: c.ink2, height: 1.3, letterSpacing: .15);
+    // on the season's paper the digits are Song type (轻伴's 节后轻断季, "甲 水墨宣纸"), as a calendar prints them
     final digits = TextStyle(
-      fontFamily: kFont,
+      fontFamily: c.paper ? cnSong : kFont,
       fontSize: bigSize,
-      fontWeight: FontWeight.w300,
+      fontWeight: c.paper ? FontWeight.w400 : FontWeight.w300,
       height: 1,
-      letterSpacing: -.045 * bigSize,
+      letterSpacing: (c.paper ? -.02 : -.045) * bigSize,
       color: set ? c.ink2 : c.ink,
       fontFeatures: const [FontFeature.tabularFigures()],
     );
@@ -1612,7 +1625,8 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
   Widget _actButton(SkyTheme c, String label, bool ending, bool rest, {VoidCallback? tap, bool quiet = false}) {
     final p = Palette.of(context);
     final glass = ending || quiet;
-    final bg = glass ? c.glass : p.tint, fg = glass ? c.ink : p.onTint;
+    // on the season's paper Start is seal red with cream words, as setup's buttons are, and the glass has an ink hairline
+    final bg = glass ? c.glass : (c.paper ? SpringColors.seal : p.tint), fg = glass ? c.ink : (c.paper ? const Color(0xFFFBF6EC) : p.onTint);
     final fill = ending ? c.ink.withValues(alpha: .16) : const Color(0x29000000);
     final btn = AnimatedBuilder(
       animation: _hold,
@@ -1626,7 +1640,7 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
           blur: glass ? 24 : 0,
           saturate: glass ? 1.8 : 1,
           radius: BorderRadius.circular(999),
-          edge: glass ? c.ink.withValues(alpha: .14) : null,
+          edge: glass ? c.ink.withValues(alpha: c.paper ? .3 : .14) : null,
           scale: press,
           child: SizedBox(
             height: 54,

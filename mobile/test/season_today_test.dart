@@ -1,6 +1,8 @@
-// 轻伴's 「节后轻断季」 on Today (Tengbo, 2026-12-10): the sky stays as it is; the one thing the season adds is the cream
-// card 「节后轻断 · 第 N 天」 with a dot for each of its 21 days. It stands where the streak card is and opens what
-// that card opens. Not in Care mode, not with 节日外观 off, never in Bluemoon.
+// 轻伴's 「节后轻断季」 on Today (Tengbo, 2026-12-10): the card 「节后轻断 · 第 N 天」 with a dot for each of its 21 days
+// stands where the streak card is and opens what that card opens. Since 0.211.0 (Tengbo picked "甲 水墨宣纸",
+// 2026-12-11) the whole page is paper for the season: a 宣纸 sky by day and 黛 paper at night, an ink-wash moon and a
+// 朱砂 sun, Song digits, a small seal with the 农历 date beside the disc, a seal-red Start. Nothing else is added to the
+// sky ("上面就不用加这个节气这个东西 太满了"). Not in Care mode, not with 节日外观 off, never in Bluemoon.
 import 'dart:convert';
 
 import 'package:fasting_app/cloud/cloud.dart';
@@ -8,9 +10,12 @@ import 'package:fasting_app/core/core.dart';
 import 'package:fasting_app/core/edition.dart';
 import 'package:fasting_app/core/season.dart';
 import 'package:fasting_app/main.dart';
-import 'package:fasting_app/screens/today.dart' show TodayScreen;
+import 'package:fasting_app/screens/today.dart' show TodayScreen, SkyNow;
 import 'package:fasting_app/state/store.dart';
 import 'package:fasting_app/state/season.dart';
+import 'package:fasting_app/core/lunar.dart';
+import 'package:fasting_app/ui/orb.dart';
+import 'package:fasting_app/ui/sky.dart';
 import 'package:fasting_app/ui/spring_card.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -138,6 +143,84 @@ void main() {
         await t.pumpWidget(const SizedBox());
       }
     }
+  });
+
+  group('甲 水墨宣纸: the page is paper for the season', () {
+    SkyTheme sky(WidgetTester t) => SkyScope.of(t.element(k('orb')));
+
+    testWidgets('paper sky, ink moon or 朱砂 sun, Song digits and the 农历 seal, by day and by night', (t) async {
+      for (final h in [12, 22]) {
+        TodayScreen.clock = () => DateTime(2027, 2, 20, h).millisecondsSinceEpoch;
+        final s = await openToday(t, day: null);
+        await step(t, 1400);
+        final c = sky(t);
+        expect(c.paper, isTrue, reason: 'hour $h');
+        // Today's sky id follows the phone's clock (home.dart), so the paper is dark exactly when the everyday sky is
+        expect(c.dark, SkyTheme.of(SkyNow.of(s, DateTime.now().millisecondsSinceEpoch).sky.id).dark, reason: 'hour $h');
+        expect(t.widget<Orb>(k('orb')).ink, isTrue);
+        final digits = t.widgetList<Text>(find.descendant(of: k('digits'), matching: find.byType(Text)));
+        expect(digits, isNotEmpty);
+        expect(digits.every((w) => w.style?.fontFamily == 'QingbanSong'), isTrue, reason: 'Song digits at $h');
+        expect(k('springSeal'), findsOneWidget);
+        expect(find.descendant(of: k('springSeal'), matching: find.text('正')), findsOneWidget);
+        final seal = lunarOf('2027-02-20')!.name;
+        for (final ch in seal.split('')) {
+          expect(find.descendant(of: k('springSeal'), matching: find.text(ch)), findsWidgets, reason: '$seal has $ch');
+        }
+        expect(find.textContaining('雨水'), findsNothing, reason: 'no 节气 on Today: "太满了"');
+        expect(t.takeException(), isNull);
+        await t.pumpWidget(const SizedBox());
+      }
+    });
+
+    testWidgets('the seal sits at the disc\'s right, inside the screen, on three phones', (t) async {
+      TodayScreen.clock = () => DateTime(2027, 2, 20, 12).millisecondsSinceEpoch;
+      for (final size in const [Size(360, 780), Size(412, 915), Size(430, 932)]) {
+        await openToday(t, day: null, size: size);
+        await step(t, 1400);
+        final o = r(t, 'orb'), seal = r(t, 'springSeal');
+        expect(seal.left, greaterThanOrEqualTo(o.right + 8), reason: '$size');
+        expect(seal.right, lessThanOrEqualTo(size.width - 8), reason: 'inside the screen at $size');
+        expect(seal.top, closeTo(o.top + 2, 1));
+        expect(seal.width, lessThan(40));
+        expect(t.takeException(), isNull);
+        await t.pumpWidget(const SizedBox());
+      }
+    });
+
+    testWidgets('everyday sky with 节日外观 off, outside the season and in Bluemoon', (t) async {
+      TodayScreen.clock = () => DateTime(2027, 2, 20, 12).millisecondsSinceEpoch;
+      await openToday(t, day: null, festive: false);
+      await step(t, 1400);
+      expect(sky(t).paper, isFalse);
+      expect(t.widget<Orb>(k('orb')).ink, isFalse);
+      expect(k('springSeal'), findsNothing);
+      await t.pumpWidget(const SizedBox());
+      TodayScreen.clock = () => DateTime(2027, 3, 8, 12).millisecondsSinceEpoch;
+      await openToday(t, day: null);
+      await step(t, 1400);
+      expect(sky(t).paper, isFalse, reason: 'after 惊蛰');
+      expect(k('springSeal'), findsNothing);
+      await t.pumpWidget(const SizedBox());
+      editionOverride = null;
+      CloudCfg.cnForTests = null;
+      TodayScreen.clock = () => DateTime(2027, 2, 20, 12).millisecondsSinceEpoch;
+      await openToday(t, china: false, day: 7);
+      await step(t, 1400);
+      expect(sky(t).paper, isFalse, reason: 'never in Bluemoon');
+      expect(k('springSeal'), findsNothing);
+    });
+
+    test('the paper themes carry paper through the cross-fade and the seal red is the season\'s', () {
+      expect(SkyTheme.spring('day').paper, isTrue);
+      expect(SkyTheme.spring('day').dark, isFalse);
+      expect(SkyTheme.spring('night').dark, isTrue);
+      expect(SkyTheme.spring('evening').paper, isTrue);
+      expect(SkyTheme.lerp(SkyTheme.of('day'), SkyTheme.spring('day'), .7).paper, isTrue);
+      expect(SkyTheme.lerp(SkyTheme.of('day'), SkyTheme.spring('day'), .3).paper, isFalse);
+      expect(SkyTheme.of('day').paper, isFalse);
+      expect(SkyTheme.night.paper, isFalse);
+    });
   });
 
   group('元宵 night', () {

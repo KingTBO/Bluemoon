@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 import 'body_signs.dart';
 import 'sky.dart';
 import 'platform_look.dart';
+import 'spring_look.dart';
 import 'theme.dart';
 
 /// The web app's stars: 70 dots from the same seeded sequence, in a 390 x 420 box at the top of the screen,
@@ -120,14 +121,15 @@ class TrackPainter extends CustomPainter {
     for (final g in signs) {
       final at = signAt(g.t);
       if (g.state == 2) {
-        final lit = c.dark ? litNight : litDay;
+        // on the season's paper the lit disc is seal red (轻伴's 节后轻断季)
+        final lit = c.paper ? SpringColors.seal : (c.dark ? litNight : litDay);
         if (glow > 0) {
           final r = 14 + 18 * glow;
           canvas.drawCircle(at, r, Paint()..shader = RadialGradient(colors: [const Color(0xFFFFAA3C).withValues(alpha: .55 * glow), const Color(0x00FFAA3C)]).createShader(Rect.fromCircle(center: at, radius: r)));
         }
         canvas.drawCircle(at, 14, Paint()..color = lit.withValues(alpha: .24));
         canvas.drawCircle(at, 10.5, Paint()..color = lit);
-        paintStageSign(canvas, g.id, at, 14, onLit, stroke: 2);
+        paintStageSign(canvas, g.id, at, 14, c.paper ? const Color(0xFFFBF6EC) : onLit, stroke: 2);
       } else {
         paintStageSign(canvas, g.id, at, 16, c.ink.withValues(alpha: g.state == 1 ? .72 : .4));
       }

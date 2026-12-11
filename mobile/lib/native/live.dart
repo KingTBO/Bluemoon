@@ -16,7 +16,7 @@ import 'sounds.dart';
 /// goal is more than 4 hours away ("Goal at 11:00"), counting down in the last 4 hours. The phone decides that by itself
 /// from the start and the goal, so nothing more is sent.
 ///
-/// A running fast is shown, and since 0.211.0 the eating window after it (Tengbo, 2026-12-11: testers "forgot to go back
+/// A running fast is shown, and since 0.212.0 the eating window after it (Tengbo, 2026-12-11: testers "forgot to go back
 /// to the app and to start fasting"; picked "A · Moon rests"): the moon as full as the last fast made it and "Next fast
 /// 20:00" as a clock time, never a countdown, with a quiet Start; at the planned time the phone turns it into "Time to
 /// fast" with a yellow Start by itself. Start opens the app with the fast running (or, more than 15 minutes late, Today's

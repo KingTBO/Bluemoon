@@ -120,7 +120,7 @@ void main() {
     await t.pump();
     expect(calls, isEmpty);
 
-    // ended and kept: the eating window follows on the Lock Screen (0.211.0)
+    // ended and kept: the eating window follows on the Lock Screen (0.212.0)
     final f = s.end(DateTime.now().millisecondsSinceEpoch)!;
     await t.pump();
     expect(calls.last.method, 'show');
@@ -149,7 +149,7 @@ void main() {
     await t.pumpWidget(const SizedBox());
   });
 
-  group('the eating window (0.211.0)', () {
+  group('the eating window (0.212.0)', () {
     // a 16 hour fast that ended at 08:00 Oslo time: 8 hours to eat, the next fast planned for 16:00
     final end = DateTime.utc(2026, 12, 11, 7).millisecondsSinceEpoch, planned = end + 8 * H;
     List<dynamic> last({double h = 16, String plan = '16'}) => [

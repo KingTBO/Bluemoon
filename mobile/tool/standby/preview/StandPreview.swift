@@ -49,7 +49,7 @@ struct Stand: View {
     .ignoresSafeArea()
   }
 
-  /// The eating window's Lock Screen card (WindowLock, 0.211.0), at twice its size on a Lock Screen's colours, the same
+  /// The eating window's Lock Screen card (WindowLock, 0.212.0), at twice its size on a Lock Screen's colours, the same
   /// way round as StandBy's pictures. win: 3 hours into an 8 hour window after a full 16 hour fast; windue: the planned
   /// time has come ("Time to fast"); winzh: the same in 中文; winlight: the window on a light Lock Screen; winearly: after
   /// a fast that ended at 10 hours.

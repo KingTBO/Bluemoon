@@ -103,7 +103,7 @@ object LiveFast {
     private class Fast(
         val start: Long, val goal: Long, val goalH: Double, val zh: Boolean, val sky: List<Pair<Long, Boolean>>,
         val flame: Long, val marks: List<Double>, val ram: Boolean = false,
-        /** The eating window (0.211.0): [start] = the last fast's end, [goal] = the next fast's planned start. */
+        /** The eating window (0.212.0): [start] = the last fast's end, [goal] = the next fast's planned start. */
         val win: Boolean = false, val lastH: Double = 0.0, val until: Long = 0L,
     )
 
@@ -459,7 +459,7 @@ object LiveFast {
     }
 
     /**
-     * The eating window (0.211.0; Tengbo, 2026-12-11: testers "forgot to go back to the app and to start fasting", picked
+     * The eating window (0.212.0; Tengbo, 2026-12-11: testers "forgot to go back to the app and to start fasting", picked
      * "A · Moon rests"): "Next fast 20:00" as a clock time, never a countdown, over "Last fast 16 h", with Start (starting
      * early is fine). At the planned time a quiet alarm turns it into "Time to fast" with Start, without a sound or buzz.
      * It goes once the fast it leads to would have reached its goal. Start opens the app with the fast running.

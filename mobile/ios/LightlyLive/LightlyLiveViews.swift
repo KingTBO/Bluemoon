@@ -25,7 +25,7 @@ struct LightlyLiveActivity: Widget {
         .widgetURL(Live.todayURL)
     } dynamicIsland: { context in
       let a = context.attributes, s = context.state
-      // the eating window (0.211.0): "Next fast 20:00", then "Time to fast" with Start
+      // the eating window (0.212.0): "Next fast 20:00", then "Time to fast" with Start
       if a.win == true { return WindowIsland.island(a: a, s: s, stale: context.isStale) }
       let ph = Phase(s, stale: context.isStale)
       let done = ph == .done
@@ -552,7 +552,7 @@ enum Live {
   /// The app's own link (its id is this extension's id without ".LightlyLive"): Today, where End fast is a hold.
   static var todayURL: URL { link("today") }
 
-  /// Start in the eating window (0.211.0): the app opens with the fast running, or with Today's "Start from 20:00" choice
+  /// Start in the eating window (0.212.0): the app opens with the fast running, or with Today's "Start from 20:00" choice
   /// when the tap comes more than 15 minutes after the planned time (lib/native/live.dart, startFromLink).
   static var startURL: URL { link("start") }
 
@@ -628,7 +628,7 @@ struct Words {
   var goalInDigits: String { ram ? l("Iftar in ", "距开斋 ") : l("Goal in ", "距目标 ") }
   /// StandBy's words over the big number, as Today's (lib/screens/today.dart)
   var timeLeft: String { ram ? l("Iftar in", "离开斋还有") : l("Time left", "剩余时间") }
-  // the eating window (0.211.0): short words for small places, as Tengbo asks for outside the app
+  // the eating window (0.212.0): short words for small places, as Tengbo asks for outside the app
   var eatingWindow: String { l("Eating window", "进食时间") }
   var nextFast: String { l("Next fast", "下次断食") }
   var timeToFast: String { l("Time to fast", "该开始断食了") }
@@ -864,7 +864,7 @@ struct StandGlow: View {
 
 // MARK: - The eating window
 
-/// The eating window outside the app (0.211.0; Tengbo, 2026-12-11: testers "forgot to go back to the app and to start
+/// The eating window outside the app (0.212.0; Tengbo, 2026-12-11: testers "forgot to go back to the app and to start
 /// fasting", and he picked "A · Moon rests" from pictures). As on Today in the eating window: the moon (or sun) as full as
 /// the last fast made it, resting, and when the next fast starts as a clock time, never a countdown, with a quiet Start.
 /// At the planned time the phone redraws it by itself (the content goes stale then) as "Time to fast" with a yellow
