@@ -19,7 +19,7 @@ const { chromium } = (() => {
 })();
 const dart = readFileSync(join(root, 'lib/ui/spring_icons.dart'), 'utf8');
 
-// the Dart constants (_teeth, _fishBody, _fishTail) and the art map, read as text
+// the Dart constants (_teeth, _lantern) and the art map, read as text
 const consts = {};
 for (const m of dart.matchAll(/static const (_\w+) = ((?:'[^']*'\s*)+);/g)) consts[m[1]] = m[2].match(/'([^']*)'/g).map(s => s.slice(1, -1)).join('');
 const fill = s => s.replace(/\$(_\w+)/g, (_, n) => consts[n]);
