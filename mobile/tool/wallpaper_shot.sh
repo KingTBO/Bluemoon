@@ -168,9 +168,10 @@ if tap 'set.?wallpaper|^apply$|^set$'; then
     sleep 5
     shot "lock-waiting-later$1"
     adb shell wm dismiss-keyguard
-    sleep 2
+    # the emulator's software GL pulls the Moon back slowly (two seconds were not enough to see the words at home)
+    sleep 4
     shot "home-waiting$1"
-    sleep 8
+    sleep 7
     shot "home-waiting-later$1"
     adb shell input tap $((W / 2)) $((H * 33 / 100))
     sleep 2
