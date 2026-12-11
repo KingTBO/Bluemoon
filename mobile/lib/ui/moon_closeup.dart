@@ -112,6 +112,11 @@ class MoonCloseUp extends StatefulWidget {
   @visibleForTesting
   static double lastSun = 0;
 
+  /// How much of 轻伴's season ink the ball last showed (the shader's uInk × (1 − uK)): 1 is Today's painting, 0 the real
+  /// Moon or Sun, for tests.
+  @visibleForTesting
+  static double lastInk = 0;
+
   /// The hint goes once someone has turned the moon, until the app starts again.
   static bool _turned = false;
   @visibleForTesting
@@ -126,6 +131,7 @@ class MoonCloseUp extends StatefulWidget {
     lastDisc = null;
     lastTurn = Offset.zero;
     lastSun = 0;
+    lastInk = 0;
   }
 
   /// Told whenever the close-up opens (Today marks its first-time hint for the pull down as done).
@@ -828,6 +834,7 @@ class _MoonPainter extends CustomPainter {
     final side = d.r * 236 / 84, fine = k > .12 ? s._fine : null;
     final sun = (k > .12 ? s._sun : null) ?? a.sun;
     MoonCloseUp.lastSun = sun != null && sun == s._sun ? 1 : 0;
+    MoonCloseUp.lastInk = w.ink ? 1 - light : 0;
     paintOrb(
       canvas,
       area,
@@ -851,6 +858,10 @@ class _MoonPainter extends CustomPainter {
       k: light,
       sun: sun,
       sk: 1,
+      // 轻伴's 节后轻断季 (Tengbo picked "甲 下拉时画变成真月", 2026-12-11): Today's ink-wash moon and 朱砂 sun turn into the
+      // real Moon and Sun while they grow (the shader fades the ink out with uK, so the light and the surface turn
+      // together), and back into the painting on the way down
+      ink: w.ink ? 1 : 0,
     );
   }
 
