@@ -6,7 +6,8 @@ import 'dart:ui' as ui;
 
 import 'package:fasting_app/core/edition.dart';
 import 'package:fasting_app/native/device.dart';
-import 'package:fasting_app/screens/today.dart' show TodayScreen;
+import 'package:fasting_app/screens/today.dart' show SkyNow, TodayScreen;
+import 'package:fasting_app/state/store.dart';
 import 'package:fasting_app/ui/icons.dart';
 import 'package:fasting_app/ui/native_tab_bar.dart';
 import 'package:fasting_app/ui/spring_icons.dart';
@@ -55,11 +56,11 @@ void main() {
     addTearDown(() => debugDefaultTargetPlatformOverride = null);
     for (final h in [12, 22]) {
       TodayScreen.clock = () => DateTime(2027, 2, 20, h).millisecondsSinceEpoch;
-      await openToday(t, day: null);
+      final s = await openToday(t, day: null);
       await step(t, 1400);
       final today = t.widget<SpringTabIcon>(k('springIcon0'));
       // the bar's sun and moon follow the phone's clock, as the everyday icons do
-      final night = (await _everydayMoon(t));
+      final night = _everydayMoon(s);
       expect(today.kind, night ? 'moon' : 'sun', reason: 'hour $h');
       expect(today.on, isTrue, reason: 'Today is the chosen tab');
       expect(t.widget<SpringTabIcon>(k('springIcon1')).kind, 'days');
@@ -83,10 +84,10 @@ void main() {
     addTearDown(() => debugDefaultTargetPlatformOverride = null);
     Device.liquidGlass = true;
     TodayScreen.clock = () => DateTime(2027, 2, 20, 12).millisecondsSinceEpoch;
-    await openToday(t, day: null);
+    final s = await openToday(t, day: null);
     await step(t, 1400);
     final bar = t.widget<NativeTabBar>(find.byType(NativeTabBar));
-    final night = await _everydayMoon(t);
+    final night = _everydayMoon(s);
     expect(bar.tabs.map((x) => x.symbol), ['img:Spring${night ? 'Moon' : 'Sun'}', 'img:SpringDays', 'img:SpringFriends', 'img:SpringMe']);
     expect(bar.tabs.map((x) => x.selectedSymbol), ['img:Spring${night ? 'Moon' : 'Sun'}On', 'img:SpringDaysOn', 'img:SpringFriendsOn', 'img:SpringMeOn']);
     debugDefaultTargetPlatformOverride = null;
@@ -115,8 +116,10 @@ void main() {
   });
 }
 
-/// Whether the everyday bar would show the moon now (the bar's sun and moon follow the phone's own clock, home.dart).
-Future<bool> _everydayMoon(WidgetTester t) async {
-  final h = DateTime.now().toUtc().add(const Duration(hours: 8)).hour; // the test phone is in Asia/Shanghai
-  return h < 6 || h >= 18;
+/// Whether the everyday bar would show the moon now: the bar's sun and moon follow the phone's own clock and the
+/// place's real sunrise and sunset (home.dart), so ask the same sky rather than guess the hours (a guess of 06:00 to
+/// 18:00 failed in the half hour before a December sunrise).
+bool _everydayMoon(Store s) {
+  final id = SkyNow.of(s, DateTime.now().millisecondsSinceEpoch).sky.id;
+  return id == 'night' || id == 'first' || id == 'evening';
 }
