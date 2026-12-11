@@ -119,6 +119,74 @@ void main() {
     });
   });
 
+  group('the preview\'s demo month (Tengbo, 11 Dec 2026: "demo data when its day 13, day 29")', () {
+    int d26(int m, int d, int h, [int min = 0]) => DateTime(2026, m, d, h, min).millisecondsSinceEpoch;
+    Map<String, dynamic> real(int m, int d) => {'id': 'f$m$d', 'start': d26(m, d - 1, 20), 'end': d26(m, d, 14), 'goalH': 18, 'plan': '18'};
+
+    test('day 13: the twelve days before read as kept, day 6 as not fasting; nothing is written and nothing syncs', () async {
+      final now = d26(12, 11, 12);
+      final s = await store(more: {'fasts': [for (var d = 1; d <= 11; d++) real(12, d)]});
+      s.setRamPreview(13, now);
+      s.ramTick(now);
+      final p = s.ramPreview!;
+      expect(p, '2026-11-29');
+      final marks = [for (var i = 0; i < 14; i++) s.ramMark(addDays(p, i))];
+      expect(marks, [for (var n = 1; n <= 14; n++) n == 6 ? 'rest' : (n < 13 ? 'kept' : '')]);
+      expect(s.ramOwed, ['2026-12-04']);
+      expect(s.fasts.where((f) => f.plan == 'ramadan'), isEmpty, reason: 'no pretend fast beside the real ones');
+      expect(s.fasts, hasLength(11));
+      final j = s.cloudJson();
+      expect(j['ramOff'], isEmpty, reason: 'the backup never gets the demo');
+      expect((j['fasts'] as List).length, 11);
+      // after a restart the demo is still there
+      final back = Store();
+      await back.load();
+      expect(back.ramMark(addDays(p, 0)), 'kept');
+      expect(back.ramMark(addDays(p, 5)), 'rest');
+    });
+
+    test('day 29 and Eid fill the month the same way; switching days and ending the preview leave nothing behind', () async {
+      final now = d26(12, 11, 12);
+      final s = await store();
+      s.setRamPreview(13, now);
+      s.setRamPreview(29, now);
+      final p = s.ramPreview!;
+      expect([for (var i = 0; i < 28; i++) s.ramMark(addDays(p, i))].where((m) => m == 'kept'), hasLength(27));
+      expect(s.ramOff, [addDays(p, 5)], reason: 'only this month\'s day 6: the day 13 month left nothing');
+      s.setRamPreview(1, now);
+      expect(s.ramOff, isEmpty, reason: 'day 1 has nothing before it');
+      expect(s.ramMark(s.ramPreview!), '');
+      s.setRamPreview(31, now);
+      final tl = s.ramTally(s.ramEidOf(now)!);
+      expect((tl.kept, tl.owe), (29, 1));
+      s.setRamPreview(null, now);
+      expect(s.ramOff, isEmpty);
+      expect(s.ramDemoTo, isNull);
+      expect(s.fasts, isEmpty);
+      final back = Store();
+      await back.load();
+      expect(back.ramDemoTo, isNull);
+    });
+
+    testWidgets('Moons on day 13 of the preview: 11 kept, 1 not fasting, today waiting', (t) async {
+      final now = d26(12, 11, 12);
+      TodayScreen.clock = () => now;
+      final s = await store(more: {'ramNext': null});
+      s.setRamPreview(13, now);
+      s.ramTick(now);
+      await t.binding.setSurfaceSize(const Size(412, 915));
+      await t.pumpWidget(App(store: s));
+      await settle(t);
+      await t.tap(k('tab1'));
+      await settle(t);
+      expect(k('moons'), findsOneWidget);
+      expect(tile(t, 'kept'), '11');
+      expect(tile(t, 'rest'), '1');
+      expect(t.takeException(), isNull);
+      await t.binding.setSurfaceSize(null);
+    });
+  });
+
   group('your own fast keeps running behind the preview (Tengbo, 10 Dec 2026)', () {
     int d26(int m, int d, int h, [int min = 0]) => DateTime(2026, m, d, h, min).millisecondsSinceEpoch;
 
