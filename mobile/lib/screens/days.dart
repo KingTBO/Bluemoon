@@ -6,16 +6,21 @@ import '../core/core.dart';
 import '../core/edition.dart';
 import '../core/lunar.dart';
 import '../core/ramadan.dart';
+import '../core/season.dart' show springDayOf;
 import '../native/haptics.dart';
 import '../native/health.dart';
 import '../state/ram.dart';
+import '../state/season.dart';
 import '../state/store.dart';
 import '../ui/tab_swipe.dart';
 import '../ui/fmt.dart';
 import '../ui/icons.dart';
 import '../ui/l10n.dart';
 import '../ui/roll.dart';
+import '../ui/papercut.dart';
 import '../ui/sheet.dart';
+import '../ui/spring_days.dart';
+import '../ui/spring_look.dart';
 import '../ui/theme.dart';
 import 'import_sheets.dart';
 import 'moons.dart';
@@ -326,13 +331,16 @@ class DaysState extends State<DaysScreen> with TickerProviderStateMixin {
     );
   }
 
-  Widget _group(Palette pal, Widget child, {Key? key, EdgeInsets padding = EdgeInsets.zero}) => Padding(
+  Widget _group(Palette pal, Widget child, {Key? key, EdgeInsets padding = EdgeInsets.zero, Color? color, Color? edge}) => Padding(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
         child: Container(
           key: key,
           padding: padding,
           clipBehavior: Clip.antiAlias,
-          decoration: BoxDecoration(color: pal.card, borderRadius: BorderRadius.circular(14)),
+          foregroundDecoration: edge == null || edge.a == 0
+              ? null
+              : BoxDecoration(borderRadius: BorderRadius.circular(14), border: Border.all(color: edge, width: .5)),
+          decoration: BoxDecoration(color: color ?? pal.card, borderRadius: BorderRadius.circular(14)),
           child: child,
         ),
       );
@@ -549,8 +557,21 @@ class DaysState extends State<DaysScreen> with TickerProviderStateMixin {
     );
   }
 
+  /// 轻伴's 节后轻断季 on Days: the calendar on paper under a red 黄历 header, lanterns on the season's days.
+  SpringDays? _spring(Palette pal) => s.springLook(_now()) ? SpringDays(SpringColors(pal.dark)) : null;
+
+  /// Whether the month [y]/[m] (0-based) has a day of the season.
+  bool _springMonth(int y, int m) {
+    final dim = DateTime(y, m + 2, 0).day;
+    for (var d = 1; d <= dim; d++) {
+      if (springDayOf('$y-${(m + 1).toString().padLeft(2, '0')}-${d.toString().padLeft(2, '0')}', preview: s.springPreview) != null) return true;
+    }
+    return false;
+  }
+
   Widget _calendar(Palette pal, bool zh, String Function(String, String) l, bool first1) {
     final r = monthRange(), cur = calY * 12 + calM, canPrev = cur > r.$1, canNext = cur < r.$2, many = r.$1 < r.$2;
+    final sp = _spring(pal), ink = sp?.title ?? pal.link;
     Widget arrow(bool prev, bool on) => Semantics(
           button: true,
           enabled: on,
@@ -565,7 +586,7 @@ class DaysState extends State<DaysScreen> with TickerProviderStateMixin {
               child: Center(
                 child: Opacity(
                   opacity: on ? 1 : .25,
-                  child: LineIcon(prev ? 'M12.5 1.5 5.5 9l7 7.5' : 'M5.5 1.5 12.5 9l-7 7.5', size: 18, box: 18, stroke: 2, color: pal.link),
+                  child: LineIcon(prev ? 'M12.5 1.5 5.5 9l7 7.5' : 'M5.5 1.5 12.5 9l-7 7.5', size: 18, box: 18, stroke: 2, color: ink),
                 ),
               ),
             ),
@@ -580,17 +601,15 @@ class DaysState extends State<DaysScreen> with TickerProviderStateMixin {
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               Text(cnMonthTitle(calM),
                   key: const ValueKey('calTitle'),
-                  style: TextStyle(fontFamily: 'QingbanSong', fontSize: 26, height: 1.15, fontWeight: FontWeight.w700, color: pal.label)),
+                  style: TextStyle(fontFamily: 'QingbanSong', fontSize: 26, height: 1.15, fontWeight: FontWeight.w700, letterSpacing: sp == null ? 0 : 4, color: sp?.title ?? pal.label)),
               const SizedBox(height: 2),
               Text(lunarMonthLine(calY, calM),
                   key: const ValueKey('calLunar'),
-                  style: TextStyle(fontSize: 13, height: 1.2, letterSpacing: 1, color: pal.label2, fontFeatures: const [FontFeature.tabularFigures()])),
+                  style: TextStyle(fontSize: 13, height: 1.2, letterSpacing: 1, color: sp?.sub ?? pal.label2, fontFeatures: const [FontFeature.tabularFigures()])),
             ]),
           )
         : Text(monthName(calY, calM, zh), key: const ValueKey('calTitle'), style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: pal.label));
-    final head = Padding(
-      padding: const EdgeInsets.only(bottom: 6),
-      child: Row(children: [
+    final headRow = Row(children: [
         arrow(true, canPrev),
         Expanded(
           child: Center(
@@ -607,7 +626,7 @@ class DaysState extends State<DaysScreen> with TickerProviderStateMixin {
                         child: Row(mainAxisSize: MainAxisSize.min, children: [
                           Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: title)),
                           const SizedBox(width: 6),
-                          LineIcon('M1.5 3.75 6 8.25l4.5-4.5', size: 12, box: 12, stroke: 2, color: pal.link),
+                          LineIcon('M1.5 3.75 6 8.25l4.5-4.5', size: 12, box: 12, stroke: 2, color: ink),
                         ]),
                       ),
                     ),
@@ -616,21 +635,29 @@ class DaysState extends State<DaysScreen> with TickerProviderStateMixin {
           ),
         ),
         arrow(false, canNext),
-      ]),
-    );
-    final narrow = MediaQuery.sizeOf(context).width <= 350;
+      ]);
+    final head = Padding(padding: const EdgeInsets.only(bottom: 6), child: headRow);
+    final narrow = MediaQuery.sizeOf(context).width <= 350, side = narrow ? 8.0 : 16.0;
     return _group(
       pal,
       key: const ValueKey('calCard'),
+      color: sp?.card,
+      edge: sp?.edge,
       Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Opacity(
           opacity: first1 ? .5 : 1,
-          child: Padding(
-            padding: EdgeInsets.fromLTRB(narrow ? 8 : 16, 14, narrow ? 8 : 16, 12),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [head, _pager(pal, zh, narrow)]),
-          ),
+          child: sp == null
+              ? Padding(
+                  padding: EdgeInsets.fromLTRB(side, 14, side, 12),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [head, _pager(pal, zh, narrow)]),
+                )
+              : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  SpringMonthHead(look: sp, child: headRow),
+                  Padding(padding: EdgeInsets.fromLTRB(side, 0, side, 12), child: _pager(pal, zh, narrow)),
+                ]),
         ),
         if (selDay != null) _dayDetail(pal, zh, l),
+        if (sp != null && _springMonth(calY, calM)) _springLine(sp),
         if (!first1) _legend(pal, l),
       ]),
     );
@@ -706,7 +733,7 @@ class DaysState extends State<DaysScreen> with TickerProviderStateMixin {
     final t = dayKey(_now()), lead = (DateTime(y, m + 1, 1).weekday + 6) % 7, dim = DateTime(y, m + 2, 0).day;
     final offK = s.freeKeys(_now()), fm = fastDays(s.fasts), du = pal.dark ? _discUDark : _discU, ds = narrow ? 34.0 : 36.0;
     // 轻伴 writes the 农历 day under each date, all year (Tengbo, 2026-12-10): festivals and 节气 in seal red.
-    final lunar = isChina, cellH = lunar ? 54.0 : 44.0;
+    final lunar = isChina, cellH = lunar ? 54.0 : 44.0, sp = _spring(pal);
     final cells = <Widget>[
       for (final w in wd)
         Center(child: Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: Text(w, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: pal.label2)))),
@@ -727,16 +754,28 @@ class DaysState extends State<DaysScreen> with TickerProviderStateMixin {
         'early' => zh ? '，提前结束' : ', ended early',
         _ => '',
       }}';
+      // a day of 节后轻断季: a lantern, lit by any fast that ended that day
+      final lamp = sp != null && springDayOf(k, preview: s.springPreview) != null;
       cells.add(Semantics(
         button: true,
         selected: sel,
-        label: lbl,
+        label: lamp ? '$lbl${full || early ? '，灯已点亮' : ''}' : lbl,
         excludeSemantics: true,
         child: GestureDetector(
           key: ValueKey('day-$k'),
           behavior: HitTestBehavior.opaque,
           onTap: () => tapDay(k),
-          child: SizedBox(
+          child: lamp
+              ? LanternCell(
+                  key: ValueKey('lamp-$k'),
+                  day: d,
+                  height: cellH,
+                  look: sp,
+                  selected: sel,
+                  lunar: lu,
+                  state: full || early ? LampState.lit : (today ? LampState.today : (fut ? LampState.future : LampState.pale)),
+                )
+              : SizedBox(
             height: cellH,
             child: _withLunar(
               lu,
@@ -779,6 +818,19 @@ class DaysState extends State<DaysScreen> with TickerProviderStateMixin {
     }
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: rows);
   }
+
+  /// Under a month with season days: the plum mark, the season's name and "断食一天，点亮一盏灯".
+  Widget _springLine(SpringDays sp) => Padding(
+        key: const ValueKey('springLine'),
+        padding: const EdgeInsets.fromLTRB(16, 2, 16, 0),
+        child: Row(children: [
+          PaperCut(CutArt.plum, color: sp.c.cut, size: 20),
+          const SizedBox(width: 8),
+          Text('节后轻断季', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: sp.c.red)),
+          const SizedBox(width: 8),
+          Flexible(child: Text('断食一天，点亮一盏灯', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, color: sp.c.label2))),
+        ]),
+      );
 
   // ---------- the tapped day, inside the card under the grid ----------
   Widget _dayDetail(Palette pal, bool zh, String Function(String, String) l) {
