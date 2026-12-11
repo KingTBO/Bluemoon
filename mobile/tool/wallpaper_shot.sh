@@ -142,6 +142,13 @@ if tap 'set.?wallpaper|^apply$|^set$'; then
   # a new Moon and a whole one, then the Sun, a fast past its goal and one in 中文: the wallpaper reads its settings
   # again when Android restarts it. Each lock screen carries the fast's words under the clock (lock-crescent is where
   # they are counted: there the Moon under them is dark).
+  # While a fast runs our own notification is on the lock screen, so Android keeps its clock small at the top and the
+  # time left sits on the Moon's upper face, clear of the fingerprint reader (Tengbo's phone covered it at 76%). One
+  # notification stands in for ours here; it has the tag note1, so step 4 starts from it, and step 3 hides it.
+  adb shell settings put secure lock_screen_show_notifications 1
+  adb shell settings put secure lock_screen_allow_private_notifications 1
+  adb shell pm grant com.android.shell android.permission.POST_NOTIFICATIONS 2>&1 | tr -d '\r' | tail -1
+  adb shell "su shell cmd notification post -S bigtext -t 'Fasting' note1 'Goal 02:00'" 2>&1 | tr -d '\r' | tail -1
   for look in "0 110 crescent" "0 960 goal" "1 720 day" "0 1000 reached" "0 540 night-zh zh"; do
     # shellcheck disable=SC2086
     set -- $look
@@ -154,6 +161,8 @@ if tap 'set.?wallpaper|^apply$|^set$'; then
   # started fasting yet, get ready for your next fasting or your first fasting"; picked "B · The words come and go"):
   # the Moon waits dark. Its words rise as the screen wakes, are gone a few seconds later, show inside the small Moon
   # after the unlock, go again, and come back on a tap on the Moon.
+  # with nothing of ours to show, Android's lock screen has its big clock again
+  adb shell settings put secure lock_screen_show_notifications 0
   adb shell svc power stayon true
   size=$(adb shell wm size | tr -d '\r' | grep -o '[0-9]*x[0-9]*' | tail -1)
   W=${size%x*}
@@ -331,12 +340,17 @@ def bright(name, x0, y0, x1, y1, over=120):
     w, h = im.size
     return sum(im.crop((int(w * x0), int(h * y0), int(w * x1), int(h * y1))).point(lambda v: 1 if v > over else 0).tobytes())
 # while a fast runs the lock screen says "4 h 12 m left" over "Goal 02:00" under the clock (Tengbo picked "A · Time
-# left, one quiet line", 0.217.0): counted on the new Moon, where the face under the words is dark.
-told = bright("lock-crescent", .15, .71, .85, .81)
+# left, one quiet line", 0.217.0): counted on the new Moon, where the face under the words is dark. Since 0.219.x they
+# sit at 55% of the height, out of the band where phones put the fingerprint reader (69% to 87%), which stays empty.
+told = bright("lock-crescent", .15, .50, .85, .61)
 if told is not None:
-    print("running fast: %d bright points where its words sit on lock-crescent, %s on lock-night-zh" % (told, bright("lock-night-zh", .15, .71, .85, .81)))
+    low = bright("lock-crescent", .15, .69, .85, .87)
+    print("running fast: %d bright points where its words sit on lock-crescent, %s on lock-night-zh, %d in the fingerprint band" % (told, bright("lock-night-zh", .15, .50, .85, .61), low))
     if told < 400:
         print("::error::The lock screen says nothing about the running fast (%d bright points under the clock on lock-crescent)." % told)
+        bad = True
+    if low > 150:
+        print("::error::Something bright sits where phones put the fingerprint reader on lock-crescent (%d points): the time left must stay above it." % low)
         bad = True
 face = mean("lock-waiting", .80, .50, .96, .62)
 if face is not None:
