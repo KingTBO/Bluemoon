@@ -8,7 +8,7 @@ import 'package:flutter/services.dart';
 /// no samples, no AI, no song.
 ///
 /// Rules: a sound always lands with its haptic and never stands alone as a nudge; nothing plays past the goal, for the
-/// flame, or for anything a person did not do or receive; quiet hours 22:00 to 07:00 are silent; the iPhone's ring/silent
+/// flame, or for anything a person did not do or receive; no night rule (0.204.0, Tengbo 2026-12-11: the quiet time "will confuse users"); the iPhone's ring/silent
 /// switch and Android's silent and vibrate modes silence them (the phone side checks); Me's Sounds switch turns them off.
 /// The notification versions (Goal reached, the check-in, Time to start, Cheers) are the same files, played by the system.
 class Sounds {
@@ -23,12 +23,8 @@ class Sounds {
   // keeps a channel's sound for good and iPhone finds a notification's sound by its file name.
   static const notify = {'goal': 'bm_goal2.wav', 'checkin': 'bm_checkin2.wav', 'time_to_start': 'bm_start2.wav', 'cheer_get': 'bm_cheer2.wav'};
 
-  /// The Sounds switch in Me. Nothing else may turn the sounds off, apart from the phone's own silent mode and quiet hours.
+  /// The Sounds switch in Me. Nothing else may turn the sounds off, apart from the phone's own silent mode.
   static bool enabled = true;
-
-  /// Me's "Quiet at night" switch (0.189.3, Tengbo 2026-12-10: "add the 22:00 - 07:00 quiet hour a choice"): on by
-  /// default; off, the sounds play at any hour (the phone's silent mode still wins).
-  static bool quietNight = true;
 
   /// The clock, so tests can set the hour.
   static DateTime Function() clock = DateTime.now;
@@ -40,11 +36,10 @@ class Sounds {
   static bool _ready = false;
   static int _lastTick = 0;
 
-  /// 22:00 to 07:00, the same quiet hours as the notifications.
-  static bool quietAt(DateTime t) => t.hour >= 22 || t.hour < 7;
-
-  /// Whether a sound may play now (the phone side still checks the silent switch).
-  static bool get allowed => enabled && !(quietNight && quietAt(clock()));
+  /// Whether a sound may play now (the phone side still checks the silent switch). No hours of the night are kept
+  /// quiet: 0.195.0's "Quiet at night" was taken out again (Tengbo, 2026-12-11: "I dont know if having this quite time
+  /// between 22 - 7 AM makes sense, and I will confuse users as well, let's remove it"). Don't bring a night rule back.
+  static bool get allowed => enabled;
 
   /// Loads the sounds on the phone and puts the notification versions where the system looks for them. Called once at launch.
   static Future<void> init() async {
