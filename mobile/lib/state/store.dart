@@ -120,6 +120,10 @@ class Store extends ChangeNotifier {
   /// Set when sunset keeps the day's fast while Today is open: Today plays the chime once and clears it.
   bool ramChime = false;
 
+  /// The close-up's hint for the Moon wallpaper has been closed, used or is no longer needed (lib/native/wallpaper.dart).
+  /// This phone only: the wallpaper is this phone's.
+  static const wallHintKey = 'bluemoon:wallHint';
+
   /// 轻伴's 「节后轻断季」 (lib/core/season.dart, lib/state/season.dart). The test page's preview: the day that
   /// pretends to be the season's first. This phone only.
   String? springPreview;
@@ -875,6 +879,7 @@ class Store extends ChangeNotifier {
     festive = true;
     _prefs?.remove(springPreviewKey);
     _prefs?.remove(festiveOffKey);
+    _prefs?.remove(wallHintKey);
     unwell = null;
     unlocked = {};
     startedAt = DateTime.now().millisecondsSinceEpoch;

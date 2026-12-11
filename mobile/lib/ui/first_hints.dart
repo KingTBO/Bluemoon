@@ -27,7 +27,11 @@ class HintGlow extends StatefulWidget {
   final bool on, calm;
   final Color ink;
   final VoidCallback? onDone;
-  const HintGlow({super.key, required this.child, required this.on, required this.ink, this.calm = false, this.onDone});
+
+  /// Around a round button instead of Start fast: the line sits this far outside it on every side (the close-up's
+  /// wallpaper button, 0.215.0). Null: Start fast's own place.
+  final double? out;
+  const HintGlow({super.key, required this.child, required this.on, required this.ink, this.calm = false, this.onDone, this.out});
 
   static const leadMs = 700, pulses = 2, pulseMs = 1100, holdMs = 3000, fadeMs = 500;
   @override
@@ -108,10 +112,10 @@ class _HintGlowState extends State<HintGlow> with SingleTickerProviderStateMixin
               Positioned(
                 key: const ValueKey('hintGlow'),
                 // 8 pt outside the button (which sits 16 pt in from the edge): a 6 pt gap of sky, then the line
-                left: 8,
-                right: 8,
-                top: -8,
-                bottom: -8,
+                left: widget.out == null ? 8 : -widget.out!,
+                right: widget.out == null ? 8 : -widget.out!,
+                top: -(widget.out ?? 8),
+                bottom: -(widget.out ?? 8),
                 child: IgnorePointer(
                   child: Opacity(
                     opacity: fade,

@@ -87,6 +87,8 @@ void main() {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(const MethodChannel('app.fasting/wallpaper'), null);
       Wallpaper.i.ready = false;
       Wallpaper.i.on = false;
+      Wallpaper.i.hintFrom(null);
+      Wallpaper.i.hint = false;
     });
 
     Future<void> closeUp(WidgetTester t, {Size size = const Size(393, 852), String lang = 'en'}) async {
@@ -151,6 +153,154 @@ void main() {
       h.dispose();
       await shut(t);
     });
+
+    // The hint (Tengbo, 2026-12-11: "when user pull down the moon, we should give like a small like the hint ... here you
+    // can set your progress with a fasting moon as wallpaper"; picked A's tip under the button with C's ring, no word)
+    Future<SharedPreferences> hinted(WidgetTester t) async {
+      final p = await SharedPreferences.getInstance();
+      Wallpaper.i.hintFrom(p);
+      await t.pump();
+      return p;
+    }
+
+    testWidgets('the hint: a tip under the button and a ring round it that flashes twice; the cross ends it for good on this phone', (t) async {
+      Wallpaper.i.ready = true;
+      final h = t.ensureSemantics();
+      await closeUp(t);
+      expect(k('hintWall'), findsNothing, reason: 'nothing until this phone is known not to have had it');
+      final p = await hinted(t);
+      await step(t, 400);
+      final tip = t.getRect(k('hintWall')), wall = t.getRect(k('moonWall')), close = t.getRect(k('moonClose'));
+      expect(tip.right, closeTo(393 - 16, .5), reason: 'the tip keeps the 16 pt margin');
+      expect(tip.left, greaterThanOrEqualTo(16 - .5));
+      expect(tip.top, closeTo(wall.bottom + 8, .5), reason: 'under the row of buttons, its arrow clear of the ring');
+      expect(tip.width, 264);
+      // its arrow is drawn 74 pt in from the tip's right edge: the middle of the wallpaper button
+      expect(tip.right - 74, closeTo(wall.center.dx, .5));
+      expect(find.text('Live Moon wallpaper'), findsOneWidget);
+      expect(find.text('Your fast, live on your lock and home screen.'), findsOneWidget);
+      expect(find.bySemanticsLabel('Live Moon wallpaper. Your fast, live on your lock and home screen.'), findsOneWidget);
+      expect(t.getSize(k('hintClose')), const Size(44, 44));
+      // nothing of the close-up's own is under it
+      expect(tip.bottom, lessThan(t.getRect(k('moonCap')).top));
+
+      // the ring: 5 pt outside the button, clear of Close
+      final ring = t.getRect(k('hintGlow'));
+      expect(ring, wall.inflate(5));
+      expect(close.left - ring.right, closeTo(3, .5));
+      await step(t, 3200);
+      expect(k('hintGlow'), findsNothing, reason: 'two flashes, then the ring is gone');
+      expect(k('hintWall'), findsOneWidget, reason: 'the tip stays until it is closed or used');
+
+      await t.tap(k('hintClose'));
+      await step(t, 300);
+      expect(k('hintWall'), findsNothing);
+      expect(calls, isNot(contains('open')), reason: 'the cross only closes the tip');
+      expect(p.getBool(Store.wallHintKey), isTrue);
+      expect(k('moonWall'), findsOneWidget, reason: 'the button stays');
+      h.dispose();
+      await shut(t);
+
+      // the close-up again, and the app again: never twice
+      await closeUp(t);
+      Wallpaper.i.hintFrom(p);
+      await step(t, 400);
+      expect(k('hintWall'), findsNothing);
+      expect(k('hintGlow'), findsNothing);
+      await shut(t);
+    });
+
+    testWidgets('the hint: a tap on the tip opens Android\'s preview like the button, and that ends it', (t) async {
+      Wallpaper.i.ready = true;
+      await closeUp(t);
+      final p = await hinted(t);
+      await step(t, 400);
+      await t.tap(find.text('Live Moon wallpaper'));
+      await step(t, 300);
+      expect(calls, contains('open'));
+      expect(k('hintWall'), findsNothing);
+      expect(k('hintGlow'), findsNothing);
+      expect(p.getBool(Store.wallHintKey), isTrue);
+      await shut(t);
+    });
+
+    testWidgets('the hint: the button itself ends it too', (t) async {
+      Wallpaper.i.ready = true;
+      await closeUp(t);
+      final p = await hinted(t);
+      await step(t, 400);
+      expect(k('hintWall'), findsOneWidget);
+      await t.tap(k('moonWall'));
+      await step(t, 300);
+      expect(calls, contains('open'));
+      expect(k('hintWall'), findsNothing);
+      expect(p.getBool(Store.wallHintKey), isTrue);
+      await shut(t);
+    });
+
+    testWidgets('the hint: none once the Moon is the wallpaper, also after it is taken off again; none on iPhone', (t) async {
+      // iPhone: no button, so no tip
+      await closeUp(t);
+      var p = await hinted(t);
+      await step(t, 400);
+      expect(k('hintWall'), findsNothing);
+      await shut(t);
+
+      Wallpaper.i.ready = true;
+      await closeUp(t);
+      p = await hinted(t);
+      await step(t, 400);
+      expect(k('hintWall'), findsOneWidget);
+      // Android says the Moon is the wallpaper now
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(const MethodChannel('app.fasting/wallpaper'), (c) async => c.method == 'active' ? true : null);
+      await Wallpaper.i.check();
+      await step(t, 300);
+      expect(k('hintWall'), findsNothing);
+      expect(k('hintGlow'), findsNothing);
+      expect(k('moonWallOn'), findsOneWidget);
+      expect(p.getBool(Store.wallHintKey), isTrue);
+      Wallpaper.i.on = false;
+      Wallpaper.i.notifyListeners();
+      await step(t, 300);
+      expect(k('hintWall'), findsNothing, reason: 'they know where it is');
+      await shut(t);
+    });
+
+    testWidgets('the hint, Reduce Motion: the ring is a still line that fades, the tip comes without growing', (t) async {
+      t.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(t.platformDispatcher.clearAccessibilityFeaturesTestValue);
+      Wallpaper.i.ready = true;
+      await closeUp(t);
+      await hinted(t);
+      await step(t, 1000);
+      expect(k('hintWall'), findsOneWidget);
+      expect(k('hintGlow'), findsOneWidget);
+      expect(find.descendant(of: k('hintWall'), matching: find.byType(Transform)), findsNothing);
+      await step(t, 4000);
+      expect(k('hintGlow'), findsNothing);
+      expect(k('hintWall'), findsOneWidget);
+      expect(t.takeException(), isNull);
+      await shut(t);
+    });
+
+    for (final w in [360.0, 412.0, 430.0]) {
+      testWidgets('the hint, 中文, $w pt wide: inside the margins, its words whole', (t) async {
+        Wallpaper.i.ready = true;
+        await closeUp(t, size: Size(w, 800), lang: 'zh');
+        await hinted(t);
+        await step(t, 400);
+        final tip = t.getRect(k('hintWall')), wall = t.getRect(k('moonWall'));
+        expect(tip.right, closeTo(w - 16, .5));
+        expect(tip.left, greaterThanOrEqualTo(16 - .5));
+        expect(tip.right - 74, closeTo(wall.center.dx, .5));
+        expect(find.text('动态月亮壁纸'), findsOneWidget);
+        final msg = t.getRect(find.text('把断食进度放上锁屏和桌面。'));
+        expect(msg.left, greaterThanOrEqualTo(tip.left + 14 - .5));
+        expect(msg.right, lessThanOrEqualTo(tip.right - 40 + .5), reason: 'clear of the cross');
+        expect(t.takeException(), isNull);
+        await shut(t);
+      });
+    }
 
     for (final w in [360.0, 412.0, 430.0]) {
       testWidgets('中文, $w pt wide: the pill, the button and Close share the row without touching', (t) async {
