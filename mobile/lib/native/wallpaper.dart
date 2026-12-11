@@ -26,8 +26,11 @@ import 'live.dart';
 /// "Bluemoon · Ready for your first fast" (Tengbo, 2026-12-11: "they get to know that ... this is from blue moon and
 /// you haven't started fasting yet, get ready for your next fasting or your first fasting"; picked "B · The words come
 /// and go"). The words rise, stay five seconds and fade; a tap on the Moon at home brings them back. They are Today's
-/// own ("First fast", "Ready"): a state, never a call to start. During a fast and in the eating window the wallpaper
-/// has no words.
+/// own ("First fast", "Ready"): a state, never a call to start. While a fast runs the lock screen has one quiet line under
+/// the clock, "4 h 12 m left" over "Goal 02:00", counting by the minute (0.217.0; Tengbo, 2026-12-11: "there's no timers
+/// or anything that I can check ... shouldn't we build a timer ... as a live update, part of this live wallpaper on the
+/// lock screen?", picked "A · Time left, one quiet line" over a big number and the goal time alone); the Kotlin words it
+/// from the start, the goal and the language. In the eating window the wallpaper has no words.
 class Wallpaper extends ChangeNotifier {
   Wallpaper._();
   static final i = Wallpaper._();
@@ -105,6 +108,10 @@ class Wallpaper extends ChangeNotifier {
       if (wait && !quiet) 'say': words(zh: zh, first: s.fasts.isEmpty),
       if (c != null) 'start': c.start,
       if (c != null) 'goal': c.start + (c.goalH * H).round(),
+      // the running fast's words on the lock screen: "4 h 12 m left · Goal 02:00" (Tengbo picked "A · Time left, one
+      // quiet line", 2026-12-11); in Ramadan the goal is iftar
+      if (c != null) 'lang': zh ? 'zh' : 'en',
+      if (c != null && c.planId == 'ramadan') 'ram': 1,
       // the eating window: the moon rests as full as the last fast made it (lib/screens/today.dart)
       if (c == null && le != null && le.ended) 'rest': discFill(hours(le), le.goalH),
       if (c == null && le != null && le.ended) 'restUntil': le.end! + (Store.eatH(le) * H).round(),
