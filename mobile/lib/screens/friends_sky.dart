@@ -19,6 +19,7 @@ import '../ui/sheet.dart' show Pressable;
 import '../ui/theme.dart';
 import 'friends_cheer.dart';
 import 'friends_sky_cn.dart';
+import 'friends_spring.dart';
 
 /// The sky's own colours (the web app's --fsky, --fseat ... on .fr-sky), light and dark. The China edition's sky is 宣纸 paper
 /// instead (look A+C, Tengbo, 6 Dec 2026), a little greener in spring, warmer in summer and autumn, greyer in winter.
@@ -121,6 +122,9 @@ class FrSky extends StatefulWidget {
   /// each person's lit at their own iftar, and [kids], the children's small lanterns.
   final bool lantern;
   final List<SkyKid> kids;
+
+  /// 轻伴's 「节后轻断季」 (friends_spring.dart): a night of red 花灯 on a garland, the day's 节气 in brush, the season's chip.
+  final SpringSky? spring;
   const FrSky({
     super.key,
     required this.h,
@@ -148,6 +152,7 @@ class FrSky extends StatefulWidget {
     this.cn,
     this.lantern = false,
     this.kids = const [],
+    this.spring,
   });
   @override
   State<FrSky> createState() => _FrSkyState();
@@ -197,14 +202,15 @@ class _FrSkyState extends State<FrSky> with SingleTickerProviderStateMixin {
   @override
   Widget build(BuildContext context) {
     // the family table is always a night sky (Ramadan's evenings), whatever the phone's look
-    final w = widget, ink = w.lantern ? const SkyInk(true) : SkyInk.of(context), still = MediaQuery.of(context).disableAnimations;
+    final w = widget, lamps = w.lantern || w.spring != null, ink = lamps ? const SkyInk(true) : SkyInk.of(context), still = MediaQuery.of(context).disableAnimations;
     final lk = look == 'auto' && still ? 'lines' : look;
     final at = {for (final s in w.stars) s.uid: Offset(s.at[0].toDouble(), s.at[1].toDouble())};
     final inner = SizedBox(
       width: 358,
       height: w.h,
       child: Stack(clipBehavior: Clip.none, children: [
-        if (w.lantern) Positioned.fill(child: IgnorePointer(child: CustomPaint(painter: _Strings([for (final s in w.stars) s.at, for (final k in w.kids) if (k.from == null) k.at, ...w.seats], [for (final k in w.kids) if (k.from != null) (k.from!, k.at)])))),
+        if (w.spring != null) Positioned.fill(child: IgnorePointer(child: CustomPaint(painter: SpringGarland([for (final s in w.stars) s.at, ...w.seats])))),
+        if (w.lantern && w.spring == null) Positioned.fill(child: IgnorePointer(child: CustomPaint(painter: _Strings([for (final s in w.stars) s.at, for (final k in w.kids) if (k.from == null) k.at, ...w.seats], [for (final k in w.kids) if (k.from != null) (k.from!, k.at)])))),
         if (ink.dark)
           for (final t in _tw)
             if (w.art != null || t[1] < w.h - 20)
@@ -257,6 +263,7 @@ class _FrSkyState extends State<FrSky> with SingleTickerProviderStateMixin {
           ),
         if (w.cn != null) Positioned.fill(child: IgnorePointer(child: CustomPaint(painter: CnPaper(w.cn!.day.i, ink.dark)))),
         if (w.cn != null) ...cnSkyParts(context, w.cn!, onTerms: w.card ? null : w.onSign),
+        if (w.spring != null) ...springSkyParts(w.spring!),
         Positioned.fill(
           child: IgnorePointer(
             child: ValueListenableBuilder<int>(
@@ -267,7 +274,7 @@ class _FrSkyState extends State<FrSky> with SingleTickerProviderStateMixin {
                   if (lk == 'art') o = .28;
                   if (lk == 'auto') o = 1 - .72 * _cycle(((n - w.t0) / 1000 % 14) / 14).$1;
                 }
-                if (w.lantern) return const SizedBox.shrink();
+                if (lamps) return const SizedBox.shrink();
                 if (w.cn != null) return CustomPaint(painter: CnLines(w.cn!.slots, w.cn!.term.edges, w.stars.length, ink.line));
                 return CustomPaint(painter: _Lines([for (final s in w.stars) s.at], w.seats, ink.line, o));
               },
@@ -307,8 +314,8 @@ class _FrSkyState extends State<FrSky> with SingleTickerProviderStateMixin {
             child: CheerBump(
               fx: w.fx,
               uid: s.uid,
-              child: w.lantern
-                  ? _Lamp(s: s, ink: ink, on: w.sel == s.uid, onTap: w.card || w.onStar == null ? null : () => w.onStar!(s.uid))
+              child: lamps
+                  ? _Lamp(s: s, ink: ink, red: w.spring != null, on: w.sel == s.uid, onTap: w.card || w.onStar == null ? null : () => w.onStar!(s.uid))
                   : _Star(s: s, ink: ink, on: w.sel == s.uid, onTap: w.card || w.onStar == null ? null : () => w.onStar!(s.uid)),
             ),
           ),
@@ -319,7 +326,7 @@ class _FrSkyState extends State<FrSky> with SingleTickerProviderStateMixin {
         if (w.fx != null) Positioned.fill(key: const ValueKey('frFlightsAt'), child: CheerFlights(key: const ValueKey('frCheerFlights'), fx: w.fx!, at: at, top: 8.0 - w.up)),
         // the sign's name: on a group's own sky it opens the year's twelve skies (the chevron says it can be tapped); the
         // China edition's paper has its chip and the term's column instead
-        if (w.cn == null)
+        if (w.cn == null && w.spring == null)
         Positioned(
           left: 8,
           bottom: 6,
@@ -520,8 +527,11 @@ class _Lamp extends StatefulWidget {
   final SkyStar s;
   final SkyInk ink;
   final bool on;
+
+  /// 轻伴's 节后轻断季: a red 花灯, lit while the person has a fast on the day (friends_spring.dart).
+  final bool red;
   final VoidCallback? onTap;
-  const _Lamp({required this.s, required this.ink, required this.on, this.onTap});
+  const _Lamp({required this.s, required this.ink, required this.on, this.red = false, this.onTap});
   @override
   State<_Lamp> createState() => _LampState();
 }
@@ -530,11 +540,11 @@ class _LampState extends State<_Lamp> {
   bool _down = false;
   @override
   Widget build(BuildContext context) {
-    final s = widget.s, lit = s.disc.kind == 'full', rest = s.disc.kind == 'rest';
+    final s = widget.s, red = widget.red, lit = red ? springLit(s.disc.kind) : s.disc.kind == 'full', rest = s.disc.kind == 'rest';
     final body = SizedBox.square(
       dimension: 52,
       child: Stack(clipBehavior: Clip.none, children: [
-        Positioned(left: 6, top: 6, child: CustomPaint(key: ValueKey('frLamp-${s.uid}-${lit ? 'lit' : rest ? 'rest' : 'dark'}'), size: const Size(40, 40), painter: LampPainter(lit: lit, rest: rest, sel: widget.on))),
+        Positioned(left: 6, top: 6, child: CustomPaint(key: ValueKey('frLamp-${s.uid}-${lit ? 'lit' : rest ? 'rest' : 'dark'}'), size: const Size(40, 40), painter: red ? HuaDengPainter(lit: lit, rest: rest, sel: widget.on) : LampPainter(lit: lit, rest: rest, sel: widget.on))),
         Positioned(left: -16, right: -16, top: 50, child: Center(child: _lampLabel(widget.ink, s.name, widget.on))),
       ]),
     );
