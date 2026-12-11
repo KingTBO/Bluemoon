@@ -140,13 +140,20 @@ if tap 'set.?wallpaper|^apply$|^set$'; then
   sleep 14
   adb shell settings put secure lock_screen_show_notifications 1
   adb shell settings put secure lock_screen_allow_private_notifications 1
+  # Android's own test command posts them. The first run's lock screens came out with none, and the command's answer
+  # had been thrown away, so the cause is not known: now it is asked as the shell user (this script's adb is root),
+  # its answer is printed, and the notifications Android holds are counted before each picture
+  adb shell pm grant com.android.shell android.permission.POST_NOTIFICATIONS 2>&1 | tr -d '\r' | tail -1
   have=0
   for n in 1 3 6; do
     for i in $(seq $((have + 1)) "$n"); do
-      adb shell cmd notification post -S bigtext -t "Message\ $i" "note$i" "Are\ we\ still\ on\ for\ dinner\ tonight" >/dev/null 2>&1 || echo "::warning::Could not post notification $i."
+      adb shell "su shell cmd notification post -S bigtext -t 'Message $i' note$i 'Are we still on for dinner tonight'" 2>&1 | tr -d '\r' | tail -1
     done
     have=$n
-    sleep 2
+    sleep 3
+    there=$(adb shell dumpsys notification --noredact 2>/dev/null | grep -c 'NotificationRecord(.*pkg=com.android.shell')
+    echo "notifications from the shell: $there of $n"
+    [ "$there" -ge "$n" ] || echo "::warning::Only $there of $n test notifications are there: lock-notes-$n does not show what it says."
     adb shell input keyevent 26
     sleep 3
     adb shell input keyevent 224
