@@ -6,6 +6,8 @@
 // uSk is 1 when the sun's surface is the real Sun, from NASA's whole-Sun map (tool/bake_sun.py) in uSun, and 0 when that
 // picture could not be read: the sun is then drawn here, from nothing. uSun is grey, the Sun's brightness; its gold is
 // given here.
+// uInk is 1 for 轻伴's 节后轻断季 on Today (Tengbo picked "甲 水墨宣纸", 2026-12-11): the same real surfaces, but the sun
+// is a 朱砂 vermilion disc and the moon an ink wash, pale with grey seas, on paper. The close-up (uK = 1) stays real.
 #version 460 core
 #include <flutter/runtime_effect.glsl>
 
@@ -27,6 +29,7 @@ uniform float uSw;
 uniform float uK;
 uniform vec3 uL;
 uniform float uSk;
+uniform float uInk;
 uniform sampler2D uAlb;
 uniform sampler2D uRel;
 uniform sampler2D uSun;
@@ -50,6 +53,9 @@ void main(){
  float fall=exp(-max(r-1.,0.)*5.2)*smoothstep(1.43,1.02,r);
  // against the close-up's dark the sun's glow is a deeper orange: Today's pale gold would turn to khaki over night blue
  vec3 gc=mix(mix(vec3(1.,.74,.30),vec3(1.,.55,.13),uK),vec3(.86,.90,1.),uMoon);float ga=mix(uGlow*.5,uHalo*.42,uMoon)*fall*(1.-edge);
+ float ink=uInk*(1.-uK);
+ // on paper the glow is faint: a warm vermilion breath round the sun, a soft cream halo round the moon
+ gc=mix(gc,mix(vec3(.88,.36,.22),vec3(.96,.92,.86),uMoon),ink);ga*=1.-.45*ink;
  if(edge<=0.){fragColor=vec4(gc*ga,ga);return;}
  float z=sqrt(max(1.-r*r,0.));vec3 n=vec3(q,z);
  float aa=fract(atan(q.x,q.y)/6.2831853+1.);if(uSw<0.)aa=1.-aa;float ws=clamp(((1.-uMoon)*1.22-aa)/.22,0.,1.);ws=ws*ws*(3.-2.*ws);float mm=uSw==0.?uMoon:1.-ws;
@@ -67,6 +73,12 @@ void main(){
  // the small moon is lifted a little toward white, so its seas don't read as unlit when the wedge of light lies on them
  vec3 moon=mix(c,vec3(1.),.22)*1.08*shade*1.12*vec3(1.,.985,.955);
  moon*=1.-.18*pow(1.-z,2.5);
+ if(ink>0.){
+  // the ink moon: the map's brightness becomes a wash from grey seas to pale paper, with little of the ball's shading
+  float lum=clamp((dot(c,vec3(.3333))-.06)/.5,0.,1.);lum=pow(lum,.8);
+  vec3 wash=mix(vec3(.56,.54,.51),vec3(.98,.95,.89),lum)*(.86+.14*clamp(shade,0.,1.));
+  moon=mix(moon,wash,ink);
+ }
  if(uK>0.){
   // real moonlight. The Moon's dust sends light back the way it came, so a full moon is evenly bright to its rim, not
   // shaded like a ball; toward the edge of the light each slope counts for more
@@ -94,10 +106,18 @@ void main(){
    vec3 sn=sb<.5?mix(vec3(.93,.40,.04),vec3(1.,.74,.28),sb*2.):mix(vec3(1.,.74,.28),vec3(1.,.97,.84),sb*2.-1.);
    float lb=pow(z,.45);sun=mix(sun,sn*(.64+.36*lb)+vec3(.10,.02,0.)*(1.-lb),uSk);
   }
+  if(ink>0.){
+   // the 朱砂 sun: the Sun's own grain, in vermilion from a deep red to a warm orange-red
+   float sbb=mix(.5+.1*gr,sb,uSk);
+   vec3 zs=mix(vec3(.70,.14,.09),vec3(.93,.38,.22),sbb)*(.88+.12*pow(z,.45));
+   sun=mix(sun,zs,ink);
+  }
  }
  vec3 ball=mix(sun,moon,mm);
  vec3 un=mix(mix(vec3(.30,.31,.33),c*vec3(.42,.5,.7),mm),mix(vec3(.9),c*vec3(.62,.72,1.),mm),uNight);
  float ua=mix(.07,.11,uNight)*(.6+.4*mm)+pow(1.-z,3.)*mix(.2,.3,uNight);
+ // on paper the unlit part is a thin wash of the ink (cream ink at night), as a brush would leave it
+ un=mix(un,mix(vec3(.165,.133,.11),vec3(.95,.92,.86),uNight),ink);ua=mix(ua,mix(.09,.12,uNight)+pow(1.-z,3.)*.12,ink);
  vec3 col=mix(un,ball,lit);float a=mix(ua,1.,lit)*edge*uAlpha;
  fragColor=vec4(clamp(col,0.,1.)*a+gc*ga*(1.-a),a+ga*(1.-a));
 }

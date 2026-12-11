@@ -83,6 +83,9 @@ class Orb extends StatefulWidget {
   final bool real;
   /// What the close-up shows beside the moon or the sun. Null, or holding null: a tap opens nothing (no fast).
   final ValueListenable<MoonInfo?>? closeUp;
+  /// 轻伴's 节后轻断季 on Today (0.211.0): a 朱砂 sun and an ink-wash moon on paper (shaders/orb.frag, uInk).
+  final bool ink;
+
   /// Me, 3D moon and sun off: the flat disc everywhere.
   static bool flat = false;
   const Orb({
@@ -98,6 +101,7 @@ class Orb extends StatefulWidget {
     this.direct = false,
     this.real = false,
     this.closeUp,
+    this.ink = false,
   });
   @override
   State<Orb> createState() => OrbState();
@@ -129,6 +133,7 @@ void paintOrb(
   double k = 0,
   ui.Image? sun,
   double sk = 0,
+  double ink = 0,
 }) {
   // the close-up's light: a real phase. None of the ball is lit at p = 0 and all of it at 1; a growing moon is lit from
   // the right, as it is seen from the north, and the light is taken away to the left
@@ -144,6 +149,7 @@ void paintOrb(
     p, wane ? -1 : 1, moon, t, night, 1, glow, halo, 0, k, // uP uW uMoon uTime uNight uAlpha uGlow uHalo uSw uK
     x, y, z, // uL
     sun == null ? 0 : sk, // uSk
+    ink, // uInk
   ];
   for (var i = 0; i < v.length; i++) {
     sh.setFloat(i, v[i]);
@@ -350,6 +356,7 @@ class _OrbPainter extends CustomPainter {
       k: w.real ? 1 : 0,
       sun: a.sun,
       sk: 1,
+      ink: w.ink ? 1 : 0,
     );
   }
 
@@ -375,8 +382,9 @@ class _FlatPainter extends CustomPainter {
     if (p <= .001) return;
     final rect = Rect.fromCircle(center: ctr, radius: r);
     Shader grad(List<Color> cs, Alignment at) => RadialGradient(center: at, radius: .78, colors: cs, stops: const [0, .55, 1]).createShader(rect);
-    final moon = Paint()..shader = grad(const [Color(0xFFFFFFFF), Color(0xFFEEE8D9), Color(0xFFCFC7B2)], const Alignment(-.24, -.32));
-    final sun = Paint()..shader = grad(const [Color(0xFFFFF6C2), Color(0xFFFFD21F), Color(0xFFF5A800)], const Alignment(-.2, -.28));
+    // the season's paper (w.ink): an ink-wash moon and a 朱砂 sun
+    final moon = Paint()..shader = grad(w.ink ? const [Color(0xFFF8F3EA), Color(0xFFE4DCCD), Color(0xFFB8AE9E)] : const [Color(0xFFFFFFFF), Color(0xFFEEE8D9), Color(0xFFCFC7B2)], const Alignment(-.24, -.32));
+    final sun = Paint()..shader = grad(w.ink ? const [Color(0xFFE8613F), Color(0xFFC8321E), Color(0xFF9E2416)] : const [Color(0xFFFFF6C2), Color(0xFFFFD21F), Color(0xFFF5A800)], const Alignment(-.2, -.28));
     final path = Path();
     if (p >= .999) {
       path.addOval(rect);
