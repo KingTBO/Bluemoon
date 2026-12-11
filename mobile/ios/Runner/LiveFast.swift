@@ -25,6 +25,8 @@ struct LightlyFastAttributes: ActivityAttributes {
   var goalH: Double
   var lang: String
   var ram: Bool?
+  var win: Bool?
+  var lastH: Double?
 }
 
 /// The iPhone side of lib/native/live.dart: the running fast as a Live Activity (the Dynamic Island and the Lock Screen).
@@ -135,6 +137,13 @@ final class LiveFast: NSObject, FlutterPlugin {
     let flame: Date?
     /// where the stage signs sit on the line, 0 to 1 (-1: not on this plan); empty where there are none
     let marks: [Double]
+    /// the eating window (0.212.0): start = the last fast's end, goal = the planned start of the next fast
+    let win: Bool
+    /// the eating window's last fast: its hours, and how full it made the moon (0 to 1)
+    let lastH: Double?
+    let lastP: Double
+    /// when "Time to fast" goes: the fast it leads to would have reached its goal
+    let until: Date?
   }
 
   private static func ms(_ v: Any?) -> Date? {
@@ -148,7 +157,8 @@ final class LiveFast: NSObject, FlutterPlugin {
     let sky = (d["sky"] as? [[NSNumber]] ?? []).map { $0.map(\.doubleValue) }
     return Fast(start: start, goal: goal, goalH: (d["goalH"] as? NSNumber)?.doubleValue ?? 16,
                 lang: d["lang"] as? String ?? "en", ram: d["ram"] as? Bool ?? false, sky: sky, flame: ms(d["flame"]),
-                marks: (d["marks"] as? [NSNumber] ?? []).map(\.doubleValue))
+                marks: (d["marks"] as? [NSNumber] ?? []).map(\.doubleValue), win: d["win"] as? Bool ?? false,
+                lastH: (d["lastH"] as? NSNumber)?.doubleValue, lastP: (d["lastP"] as? NSNumber)?.doubleValue ?? 1, until: ms(d["until"]))
   }
 
   /// Sun between the last sunrise and the next sunset, from the turns the app sent (polar day or night: the one marker).
@@ -161,6 +171,11 @@ final class LiveFast: NSObject, FlutterPlugin {
 
   @available(iOS 16.2, *)
   private static func state(_ f: Fast, at now: Date) -> LightlyFastAttributes.ContentState {
+    if f.win {
+      // the moon rests as the last fast left it; the one redraw of its own is at the planned start ("Time to fast")
+      return .init(progress: min(max(f.lastP, 0), 1), sun: sun(f, at: now), reached: now >= f.goal, ended: nil,
+                   near: nil, goalSun: nil, lit: nil, next: f.goal > now ? 4 : 0, marks: nil, hour: nil)
+    }
     let total = f.goal.timeIntervalSince(f.start)
     let p = total > 0 ? now.timeIntervalSince(f.start) / total : 1
     // what the phone's one redraw of its own will stand for (two moments can fall together: on a 16 hour plan the flame
@@ -185,6 +200,7 @@ final class LiveFast: NSObject, FlutterPlugin {
   /// by itself" over a server, 2026-12-04): until then the small island's countdown runs on past 0:00.
   private static func staleDate(_ f: Fast, at now: Date) -> Date? {
     guard f.goal > now else { return nil }
+    if f.win { return f.goal }
     return ([f.flame, f.goal.addingTimeInterval(-nearSpan), f.goal.addingTimeInterval(-hourSpan), f.goal] as [Date?])
       .compactMap { $0 }.filter { $0 > now }.min()
   }
@@ -204,9 +220,11 @@ final class LiveFast: NSObject, FlutterPlugin {
   private static func apply(start mayStart: Bool, fresh: Bool = false, retry: Bool = true) async {
     guard let f = saved else { return }
     let now = Date()
+    // the eating window's "Time to fast" goes once the fast it leads to would have reached its goal
+    if f.win, let until = f.until, now >= until { return await clear() }
     let st = state(f, at: now)
     let live = Activity<LightlyFastAttributes>.activities.filter { $0.activityState == .active || $0.activityState == .stale }
-    let mine = live.filter { $0.attributes.start == f.start && $0.attributes.goal == f.goal && $0.attributes.lang == f.lang && $0.attributes.goalH == f.goalH && ($0.attributes.ram ?? false) == f.ram }
+    let mine = live.filter { $0.attributes.start == f.start && $0.attributes.goal == f.goal && $0.attributes.lang == f.lang && $0.attributes.goalH == f.goalH && ($0.attributes.ram ?? false) == f.ram && ($0.attributes.win ?? false) == f.win }
     // a different fast, or the goal or language changed (the attributes cannot change): those go at once
     for a in live where !mine.contains(where: { $0.id == a.id }) {
       await a.end(nil, dismissalPolicy: .immediate)
@@ -223,13 +241,14 @@ final class LiveFast: NSObject, FlutterPlugin {
         await a.end(nil, dismissalPolicy: .immediate)
       }
       do {
-        let a = try Activity.request(attributes: LightlyFastAttributes(start: f.start, goal: f.goal, goalH: f.goalH, lang: f.lang, ram: f.ram),
+        let a = try Activity.request(attributes: LightlyFastAttributes(start: f.start, goal: f.goal, goalH: f.goalH, lang: f.lang, ram: f.ram,
+                                                                          win: f.win ? true : nil, lastH: f.win ? f.lastH : nil),
                                      content: content, pushType: nil)
         var b = began.filter { id, _ in Activity<LightlyFastAttributes>.activities.contains { $0.id == id } }
         b[a.id] = now.timeIntervalSince1970
         began = b
         // a Live Activity that starts after the goal shows it already: no alert for it
-        if st.reached { UserDefaults.standard.set(f.start.timeIntervalSince1970, forKey: alertedKey) }
+        if st.reached && !f.win { UserDefaults.standard.set(f.start.timeIntervalSince1970, forKey: alertedKey) }
       } catch {
         // the app may still be on its way to the front: one more try a moment later
         guard retry else { return }
@@ -242,7 +261,8 @@ final class LiveFast: NSObject, FlutterPlugin {
     }
     guard let a = current else { return }
     let alerted = UserDefaults.standard.double(forKey: alertedKey) == f.start.timeIntervalSince1970
-    if st.reached && !alerted {
+    // the eating window changes to "Time to fast" quietly: no alert, sound or buzz (never a nudge)
+    if st.reached && !alerted && !f.win {
       UserDefaults.standard.set(f.start.timeIntervalSince1970, forKey: alertedKey)
       // shown once, and only when the app is not open (in the app, Today shows the goal itself)
       if UIApplication.shared.applicationState != .active {
@@ -299,6 +319,15 @@ final class LiveFast: NSObject, FlutterPlugin {
     // only while a Live Activity is there to update (iPhone ends one after 8 hours; the app starts a new one when it opens)
     guard Activity<LightlyFastAttributes>.activities.contains(where: { $0.activityState == .active || $0.activityState == .stale }) else { return }
     let now = Date()
+    if f.win {
+      // the eating window: at the planned start ("Time to fast"), then when it goes
+      guard let next = [f.goal, f.until].compactMap({ $0 }).filter({ $0 > now }).min() else { return }
+      let r = BGAppRefreshTaskRequest(identifier: refreshTask)
+      r.earliestBeginDate = next
+      BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: refreshTask)
+      try? BGTaskScheduler.shared.submit(r)
+      return
+    }
     // also at the start of the last 4 hours, so the goal moment can then be set as the next redraw
     let near = f.goal.addingTimeInterval(-nearSpan)
     var next = f.goal > now ? min(f.goal, now.addingTimeInterval(15 * 60)) : now.addingTimeInterval(30 * 60)

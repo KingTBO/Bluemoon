@@ -23,6 +23,8 @@ struct Stand: View {
     let look = ProcessInfo.processInfo.environment["STAND_LOOK"] ?? "moon"
     if look == "lab" {
       Lab()
+    } else if look.hasPrefix("win") {
+      window(look)
     } else {
       stand(look)
     }
@@ -41,6 +43,37 @@ struct Stand: View {
       }
       .frame(width: long, height: short)
       // the simulator stands upright: the screen is drawn turned, and preview.sh turns the picture back
+      .rotationEffect(.degrees(g.size.height > g.size.width ? 90 : 0))
+      .position(x: g.size.width / 2, y: g.size.height / 2)
+    }
+    .ignoresSafeArea()
+  }
+
+  /// The eating window's Lock Screen card (WindowLock, 0.212.0), at twice its size on a Lock Screen's colours, the same
+  /// way round as StandBy's pictures. win: 3 hours into an 8 hour window after a full 16 hour fast; windue: the planned
+  /// time has come ("Time to fast"); winzh: the same in 中文; winlight: the window on a light Lock Screen; winearly: after
+  /// a fast that ended at 10 hours.
+  private func window(_ look: String) -> some View {
+    let now = Date(), h = 3600.0
+    let due = look == "windue" || look == "winzh"
+    let start = now.addingTimeInterval(due ? -8.4 * h : -3 * h)
+    let early = look == "winearly"
+    let a = LightlyFastAttributes(start: start, goal: start.addingTimeInterval(8 * h), goalH: 8, lang: look == "winzh" ? "zh" : "en",
+                                  win: true, lastH: early ? 10 : 16)
+    let s = LightlyFastAttributes.ContentState(progress: early ? 10.0 / 16 : 1, sun: false, reached: due)
+    let light = look == "winlight"
+    return GeometryReader { g in
+      let long = max(g.size.width, g.size.height), short = min(g.size.width, g.size.height)
+      ZStack {
+        LinearGradient(colors: light ? [Color(white: 0.92), Color(white: 0.8)] : [Color(red: 0.16, green: 0.15, blue: 0.31), Color(red: 0.03, green: 0.04, blue: 0.1)],
+                       startPoint: .top, endPoint: .bottom)
+        WindowLock(a: a, s: s, stale: false)
+          .frame(width: short - 16)
+          .background(RoundedRectangle(cornerRadius: 22).fill(light ? Color.white.opacity(0.55) : Color.white.opacity(0.08)))
+          .environment(\.colorScheme, light ? .light : .dark)
+          .scaleEffect(2)
+      }
+      .frame(width: long, height: short)
       .rotationEffect(.degrees(g.size.height > g.size.width ? 90 : 0))
       .position(x: g.size.width / 2, y: g.size.height / 2)
     }

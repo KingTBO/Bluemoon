@@ -425,6 +425,25 @@ class Store extends ChangeNotifier {
   }
 
   static double eatH(Fast f) => f.goalH >= 24 ? 12 : (24 - f.goalH).clamp(1, 24).toDouble();
+
+  /// When the next fast is planned to start: the end of the last fast's eating window. Null with no fast yet or one running.
+  int? nextPlanned() {
+    final le = lastFast;
+    if (cur != null || le == null || !le.ended) return null;
+    return le.end! + (eatH(le) * H).round();
+  }
+
+  /// The planned start when it has passed and nothing was started (Tengbo, 2026-12-11: testers "forgot to go back to
+  /// the app and to start fasting"): Today then offers to count the fast from it. Only while the fast it would have been is
+  /// still short of its goal, and only for an everyday plan (a 24 or 36 hour fast keeps its own checks).
+  int? missedStart(int now) {
+    final a = nextPlanned();
+    final p = plan;
+    if (a == null || p.long || planId == 'ramadan') return null;
+    if (now <= a || now >= a + (p.fast * H).round()) return null;
+    return a;
+  }
+
   /// Days that keep the streak without a fast or a cheat day: a break's days and birthdays.
   List<String> bdays(int now) => bdayKeys(bday, bdayAt, now);
   /// Ramadan's days hold the regular streak too (it pauses, never breaks: core/ramadan.dart ramadanHold).

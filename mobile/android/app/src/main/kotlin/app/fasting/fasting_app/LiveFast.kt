@@ -103,6 +103,8 @@ object LiveFast {
     private class Fast(
         val start: Long, val goal: Long, val goalH: Double, val zh: Boolean, val sky: List<Pair<Long, Boolean>>,
         val flame: Long, val marks: List<Double>, val ram: Boolean = false,
+        /** The eating window (0.212.0): [start] = the last fast's end, [goal] = the next fast's planned start. */
+        val win: Boolean = false, val lastH: Double = 0.0, val until: Long = 0L,
     )
 
     private fun prefs(ctx: Context) = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -122,6 +124,9 @@ object LiveFast {
             .put("sky", sky)
             .put("flame", (a["flame"] as? Number)?.toLong() ?: 0L)
             .put("marks", JSONArray().apply { (a["marks"] as? List<*>)?.forEach { put(((it as? Number)?.toDouble()) ?: -1.0) } })
+            .put("win", a["win"] == true)
+            .put("lastH", (a["lastH"] as? Number)?.toDouble() ?: 0.0)
+            .put("until", (a["until"] as? Number)?.toLong() ?: 0L)
         prefs(ctx).edit().putString("fast", o.toString()).apply()
     }
 
@@ -133,7 +138,10 @@ object LiveFast {
             val sky = (0 until arr.length()).map { arr.getJSONArray(it).let { p -> p.getLong(0) to (p.getInt(1) == 1) } }
             // a fast saved by a build before 0.141.0 has neither
             val marks = o.optJSONArray("marks")?.let { m -> (0 until m.length()).map { m.optDouble(it, -1.0) } } ?: emptyList()
-            Fast(o.getLong("start"), o.getLong("goal"), o.getDouble("goalH"), o.getString("lang") == "zh", sky, o.optLong("flame", 0L), marks, o.optBoolean("ram", false))
+            Fast(
+                o.getLong("start"), o.getLong("goal"), o.getDouble("goalH"), o.getString("lang") == "zh", sky, o.optLong("flame", 0L), marks,
+                o.optBoolean("ram", false), o.optBoolean("win", false), o.optDouble("lastH", 0.0), o.optLong("until", 0L),
+            )
         } catch (e: Exception) {
             null
         }
@@ -179,10 +187,10 @@ object LiveFast {
         if (Build.VERSION.SDK_INT >= 26) Notification.Builder(ctx, CHANNEL) else @Suppress("DEPRECATION") Notification.Builder(ctx)
 
     /** Today, where End fast is a hold: the app's own link, handled in lib/native/live.dart. */
-    private fun today(ctx: Context, code: Int): PendingIntent {
+    private fun today(ctx: Context, code: Int, host: String = "today"): PendingIntent {
         val i = Intent(ctx, MainActivity::class.java).apply {
             action = Intent.ACTION_VIEW
-            data = Uri.parse("${ctx.packageName}://today")
+            data = Uri.parse("${ctx.packageName}://$host")
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
         }
         return PendingIntent.getActivity(ctx, code, i, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
@@ -202,6 +210,7 @@ object LiveFast {
 
     fun post(ctx: Context) {
         val f = saved(ctx) ?: return
+        if (f.win) return postWindow(ctx, f)
         val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         schedule(ctx, f)
         if (!allowed(ctx)) return
@@ -449,6 +458,46 @@ object LiveFast {
         close()
     }
 
+    /**
+     * The eating window (0.212.0; Tengbo, 2026-12-11: testers "forgot to go back to the app and to start fasting", picked
+     * "A · Moon rests"): "Next fast 20:00" as a clock time, never a countdown, over "Last fast 16 h", with Start (starting
+     * early is fine). At the planned time a quiet alarm turns it into "Time to fast" with Start, without a sound or buzz.
+     * It goes once the fast it leads to would have reached its goal. Start opens the app with the fast running.
+     */
+    private fun postWindow(ctx: Context, f: Fast) {
+        val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        val now = System.currentTimeMillis()
+        if (f.until in 1..now) return clear(ctx)
+        schedule(ctx, f)
+        if (!allowed(ctx)) return
+        channel(ctx, f.zh)
+        val zh = f.zh
+        val due = now >= f.goal
+        val sun = sun(f, now)
+        val icon = if (sun) R.drawable.ic_live_sun else R.drawable.ic_live_moon
+        val ball = Icon.createWithResource(ctx, if (sun) R.drawable.live_sun_3d else R.drawable.live_moon_3d)
+        val accent = if (sun) Color.rgb(0xF2, 0xA2, 0x1F) else Color.rgb(0xCF, 0xC3, 0xA6)
+        val pub = builder(ctx).setSmallIcon(icon).setShowWhen(false).setContentTitle(ctx.getString(R.string.app_name)).build()
+        val last = if (f.lastH > 0) l(zh, "Last fast ${hours(f.lastH, zh)}", "上次断食 ${hours(f.lastH, zh)}") else ""
+        val b = builder(ctx)
+            .setSmallIcon(icon)
+            .setColor(accent)
+            .setLargeIcon(ball)
+            .setShowWhen(false)
+            .setUsesChronometer(false)
+            .setContentTitle(if (due) l(zh, "Time to fast", "该开始断食了") else l(zh, "Next fast ${hm(f.goal)}", "下次断食 ${hm(f.goal)}"))
+            .setContentText(if (due) l(zh, "Planned ${hm(f.goal)}", "计划 ${hm(f.goal)}") else last)
+            .setSubText(if (due) null else l(zh, "Eating window", "进食时间"))
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setCategory(Notification.CATEGORY_REMINDER)
+            .setVisibility(Notification.VISIBILITY_PRIVATE)
+            .setPublicVersion(pub)
+            .setContentIntent(today(ctx, 1))
+            .addAction(Notification.Action.Builder(Icon.createWithResource(ctx, icon), l(zh, "Start", "开始"), today(ctx, 3, "start")).build())
+        nm.notify(ID, b.build())
+    }
+
     /** The fast ended and was kept: how long it was, for 15 minutes, then it goes by itself. */
     private fun ended(ctx: Context, a: Map<String, Any?>) {
         prefs(ctx).edit().remove("fast").apply()
@@ -494,6 +543,13 @@ object LiveFast {
         val am = ctx.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         val now = System.currentTimeMillis()
         val pi = alarm(ctx)
+        if (f.win) {
+            // the eating window: on time at the planned start ("Time to fast"), then when it goes
+            val at = listOf(f.goal, f.until).filter { it > now }.minOrNull() ?: return
+            if (Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms()) am.setExactAndAllowWhileIdle(AlarmManager.RTC, at, pi)
+            else am.setWindow(AlarmManager.RTC, at, 60 * 1000L, pi)
+            return
+        }
         // the next moment that should show on time: the flame lighting, or the goal (the countdown turns into "Goal reached")
         val moment = listOf(f.flame, f.goal).filter { it > now }.minOrNull()
         if (moment != null && moment - now <= 15 * 60 * 1000L) {

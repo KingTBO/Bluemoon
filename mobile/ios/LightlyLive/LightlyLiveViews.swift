@@ -25,6 +25,8 @@ struct LightlyLiveActivity: Widget {
         .widgetURL(Live.todayURL)
     } dynamicIsland: { context in
       let a = context.attributes, s = context.state
+      // the eating window (0.212.0): "Next fast 20:00", then "Time to fast" with Start
+      if a.win == true { return WindowIsland.island(a: a, s: s, stale: context.isStale) }
       let ph = Phase(s, stale: context.isStale)
       let done = ph == .done
       let lit = !done && Live.lit(s, stale: context.isStale)
@@ -548,9 +550,15 @@ enum Live {
   static func locale(_ lang: String) -> Locale { Locale(identifier: lang == "zh" ? "zh-Hans" : "en") }
 
   /// The app's own link (its id is this extension's id without ".LightlyLive"): Today, where End fast is a hold.
-  static var todayURL: URL {
+  static var todayURL: URL { link("today") }
+
+  /// Start in the eating window (0.212.0): the app opens with the fast running, or with Today's "Start from 20:00" choice
+  /// when the tap comes more than 15 minutes after the planned time (lib/native/live.dart, startFromLink).
+  static var startURL: URL { link("start") }
+
+  private static func link(_ host: String) -> URL {
     let id = (Bundle.main.bundleIdentifier ?? "app.bluemoon.fasting.LightlyLive").replacingOccurrences(of: ".LightlyLive", with: "")
-    return URL(string: "\(id)://today")!
+    return URL(string: "\(id)://\(host)")!
   }
 
   /// The big number: time left until the goal (counting itself down), then time fasted (counting up), as on Today.
@@ -620,6 +628,13 @@ struct Words {
   var goalInDigits: String { ram ? l("Iftar in ", "距开斋 ") : l("Goal in ", "距目标 ") }
   /// StandBy's words over the big number, as Today's (lib/screens/today.dart)
   var timeLeft: String { ram ? l("Iftar in", "离开斋还有") : l("Time left", "剩余时间") }
+  // the eating window (0.212.0): short words for small places, as Tengbo asks for outside the app
+  var eatingWindow: String { l("Eating window", "进食时间") }
+  var nextFast: String { l("Next fast", "下次断食") }
+  var timeToFast: String { l("Time to fast", "该开始断食了") }
+  var start: String { l("Start", "开始") }
+  func lastFast(_ h: Double) -> String { l("Last fast \(hours(h))", "上次断食 \(hours(h))") }
+  func planned(_ hm: String) -> String { l("Planned \(hm)", "计划 \(hm)") }
   func fastedFor(_ secs: TimeInterval) -> String { l("Fasted \(duration(secs))", "已断食 \(duration(secs))") }
   func hours(_ h: Double) -> String {
     let n = h == h.rounded() ? String(Int(h)) : String(format: "%.1f", h)
@@ -643,7 +658,9 @@ struct LockOrStand: View {
   let stale: Bool
 
   var body: some View {
-    if #available(iOS 17.0, *) {
+    if a.win == true {
+      WindowLock(a: a, s: s, stale: stale)
+    } else if #available(iOS 17.0, *) {
       StandAware(a: a, s: s, stale: stale)
     } else {
       LockView(a: a, s: s, stale: stale)
@@ -842,5 +859,157 @@ struct StandGlow: View {
         .frame(width: r * 2.3, height: r * 2.3)
         .position(x: g.size.width / 2, y: g.size.height / 2)
     }
+  }
+}
+
+// MARK: - The eating window
+
+/// The eating window outside the app (0.212.0; Tengbo, 2026-12-11: testers "forgot to go back to the app and to start
+/// fasting", and he picked "A · Moon rests" from pictures). As on Today in the eating window: the moon (or sun) as full as
+/// the last fast made it, resting, and when the next fast starts as a clock time, never a countdown, with a quiet Start.
+/// At the planned time the phone redraws it by itself (the content goes stale then) as "Time to fast" with a yellow
+/// Start. No line, nothing that runs down, no alert or sound. Start opens the app with the fast running.
+enum WindowLook {
+  /// the planned time has come
+  static func due(_ s: LightlyFastAttributes.ContentState, stale: Bool) -> Bool { s.reached || stale }
+}
+
+/// The Lock Screen card (and StandBy, and the banner on iPhones without the island).
+struct WindowLock: View {
+  let a: LightlyFastAttributes
+  let s: LightlyFastAttributes.ContentState
+  let stale: Bool
+  @Environment(\.colorScheme) private var scheme
+
+  var body: some View {
+    let t = Words(a.lang)
+    let due = WindowLook.due(s, stale: stale)
+    let dark = scheme == .dark
+    let unlit = dark ? Live.unlitIsland : Color(red: 0xE3 / 255, green: 0xDE / 255, blue: 0xD2 / 255)
+    VStack(alignment: .leading, spacing: 0) {
+      HStack(spacing: 7) {
+        Disc(p: s.progress, sun: s.sun, unlit: unlit)
+          .frame(width: 18, height: 18)
+        Text(due ? t.planned(Live.hm(a.goal)) : t.eatingWindow)
+          .font(.system(size: 13, weight: .medium))
+          .foregroundStyle(.secondary)
+          .lineLimit(1)
+        Spacer(minLength: 8)
+        if let h = a.lastH {
+          Text(t.lastFast(h))
+            .font(.system(size: 13, weight: .medium))
+            .monospacedDigit()
+            .foregroundStyle(.secondary)
+            .lineLimit(1)
+        }
+      }
+      HStack(spacing: 10) {
+        WindowHeadline(a: a, t: t, due: due, quiet: Color.secondary)
+          .font(.system(size: 22, weight: .semibold))
+          .lineLimit(1)
+          .minimumScaleFactor(0.7)
+        Spacer(minLength: 0)
+        WindowStart(t: t, due: due, quiet: Color.primary.opacity(0.12), ink: Color.primary, height: 36)
+      }
+      .padding(.top, 6)
+    }
+    .padding(14)
+  }
+}
+
+/// "Next fast 20:00" (the words quiet, the time bright), then "Time to fast".
+struct WindowHeadline: View {
+  let a: LightlyFastAttributes
+  let t: Words
+  let due: Bool
+  let quiet: Color
+
+  var body: some View {
+    if due {
+      Text(t.timeToFast)
+    } else {
+      (Text(t.nextFast + " ").foregroundColor(quiet) + Text(Live.hm(a.goal))).monospacedDigit()
+    }
+  }
+}
+
+/// Start: quiet glass while the window lasts (starting early is fine), the sun's yellow from the planned time on.
+struct WindowStart: View {
+  let t: Words
+  let due: Bool
+  let quiet: Color
+  let ink: Color
+  let height: CGFloat
+
+  var body: some View {
+    Link(destination: Live.startURL) {
+      Text(t.start)
+        .font(.system(size: 15, weight: .semibold))
+        .foregroundStyle(due ? Color.black : ink)
+        .lineLimit(1)
+        .padding(.horizontal, 18)
+        .frame(height: height)
+        .background(Capsule().fill(due ? Live.sunYellow : quiet))
+    }
+  }
+}
+
+enum WindowIsland {
+  static func island(a: LightlyFastAttributes, s: LightlyFastAttributes.ContentState, stale: Bool) -> DynamicIsland {
+    let t = Words(a.lang)
+    let due = WindowLook.due(s, stale: stale)
+    return DynamicIsland {
+      DynamicIslandExpandedRegion(.leading) {
+        HStack(spacing: 7) {
+          Disc(p: s.progress, sun: s.sun, unlit: Live.unlitIsland)
+            .frame(width: 20, height: 20)
+          Text(due ? t.planned(Live.hm(a.goal)) : t.eatingWindow)
+            .font(.system(size: 13, weight: .medium))
+            .foregroundStyle(Live.dim)
+            .lineLimit(1)
+        }
+        .padding(.leading, 6)
+      }
+      DynamicIslandExpandedRegion(.trailing) {
+        if let h = a.lastH {
+          Text(t.lastFast(h))
+            .font(.system(size: 13, weight: .medium))
+            .monospacedDigit()
+            .foregroundStyle(Live.dim)
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
+            .padding(.trailing, 6)
+        }
+      }
+      DynamicIslandExpandedRegion(.bottom) {
+        // 38 pt like End fast: the opened island cuts off what does not fit (see the fast's island above)
+        HStack(spacing: 12) {
+          WindowHeadline(a: a, t: t, due: due, quiet: Live.dim)
+            .font(.system(size: 19, weight: .semibold))
+            .foregroundStyle(.white)
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+          Spacer(minLength: 0)
+          WindowStart(t: t, due: due, quiet: Color.white.opacity(0.15), ink: .white, height: 38)
+        }
+        .padding(.horizontal, 6)
+        .environment(\.locale, Live.locale(a.lang))
+      }
+    } compactLeading: {
+      Disc(p: s.progress, sun: s.sun, unlit: Live.unlitIsland)
+        .frame(width: 22, height: 22)
+    } compactTrailing: {
+      // the next fast's clock time, still; from the planned time "Start" in yellow
+      Text(due ? t.start : Live.hm(a.goal))
+        .font(.system(size: 15, weight: .semibold))
+        .monospacedDigit()
+        .lineLimit(1)
+        .foregroundStyle(due ? Live.sunYellow : Live.cream)
+    } minimal: {
+      Disc(p: s.progress, sun: s.sun, unlit: Live.unlitIsland)
+        .frame(width: 22, height: 22)
+    }
+    .widgetURL(Live.todayURL)
+    .keylineTint(Live.cream)
   }
 }
