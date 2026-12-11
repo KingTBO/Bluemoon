@@ -20,8 +20,17 @@ struct StandPreviewApp: App {
 
 struct Stand: View {
   var body: some View {
-    let (a, s) = Stand.fast(ProcessInfo.processInfo.environment["STAND_LOOK"] ?? "moon")
-    GeometryReader { g in
+    let look = ProcessInfo.processInfo.environment["STAND_LOOK"] ?? "moon"
+    if look == "lab" {
+      Lab()
+    } else {
+      stand(look)
+    }
+  }
+
+  private func stand(_ look: String) -> some View {
+    let (a, s) = Stand.fast(look)
+    return GeometryReader { g in
       let long = max(g.size.width, g.size.height), short = min(g.size.width, g.size.height)
       ZStack {
         Color.black
@@ -61,5 +70,36 @@ struct Stand: View {
     let a = LightlyFastAttributes(start: now.addingTimeInterval(-into), goal: now.addingTimeInterval(goalH * h - into), goalH: goalH, lang: lang)
     let s = LightlyFastAttributes.ContentState(progress: min(into / (goalH * h), 1), sun: sun, reached: reached, ended: ended)
     return (a, s)
+  }
+}
+
+/// What iPhone's own progress bar really is, on white: the shadow on the Moon is made of these (MoonShadow), so its
+/// height, its colours and what scaling does to it decide how dark and how even the shadow comes out. Yellow is each
+/// sample's own frame. From the top: a plain bar; one stretched to four times its height; three rows as MoonShadow
+/// stacks them; a bar on a timer; a timer bar in the shadow's own colour.
+struct Lab: View {
+  var body: some View {
+    let now = Date(), span = now.addingTimeInterval(-3600)...now.addingTimeInterval(3600)
+    ZStack {
+      Color.white
+      VStack(alignment: .leading, spacing: 12) {
+        ProgressView(value: 0.5).tint(.black).frame(width: 60).background(Color.yellow)
+        ProgressView(value: 0.5).tint(.black).scaleEffect(x: 1, y: 4, anchor: .center).frame(width: 60).background(Color.yellow)
+        VStack(spacing: 0) {
+          ForEach(0..<3, id: \.self) { _ in
+            ProgressView(value: 0.5).progressViewStyle(.linear).tint(.black)
+              .scaleEffect(x: 1, y: 4, anchor: .center)
+              .frame(width: 60, height: 4)
+              .clipped()
+          }
+        }
+        .background(Color.yellow)
+        ProgressView(timerInterval: span, countsDown: true, label: { EmptyView() }, currentValueLabel: { EmptyView() })
+          .tint(.black).frame(width: 60).background(Color.yellow)
+        ProgressView(timerInterval: span, countsDown: true, label: { EmptyView() }, currentValueLabel: { EmptyView() })
+          .tint(Live.moonDark).frame(width: 60).background(Color.yellow)
+      }
+    }
+    .ignoresSafeArea()
   }
 }

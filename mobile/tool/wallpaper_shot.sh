@@ -8,8 +8,8 @@
 #   tool/wallpaper_shot.sh <the test .apk> [<folder for the pictures>]
 #
 # The pictures land in the folder as PNG, and small JPEGs are printed in the log between "=====SHOT name" and
-# "=====END" lines (base64), for reading without downloading anything. It fails only when the emulator ran and the
-# preview shows no Moon; a runner that cannot start an emulator gives a warning and no pictures.
+# "=====END" lines (base64), for reading without downloading anything. It fails when the emulator does not start or
+# the preview shows no Moon; only a runner with no KVM at all gives a warning and no pictures.
 set -uo pipefail
 
 APK="${1:?the test .apk}"
@@ -24,17 +24,22 @@ mkdir -p "$OUT"
 [ -w /dev/kvm ] || { echo "::warning::This runner has no KVM, so the emulator cannot start: no wallpaper pictures."; exit 0; }
 yes | sdkmanager --licenses >/dev/null 2>&1
 sdkmanager --install "emulator" "platform-tools" "$IMG" >/dev/null || { echo "::warning::Could not install the emulator: no wallpaper pictures."; exit 0; }
-echo no | avdmanager create avd --force -n moon -k "$IMG" -d pixel_6 >/dev/null
+# avdmanager and the emulator must agree on where the phone is kept (on GitHub's machines they did not: run 48795893557)
+export ANDROID_AVD_HOME="$HOME/.android/avd"
+mkdir -p "$ANDROID_AVD_HOME"
+echo no | avdmanager create avd --force -n moon -k "$IMG" -d pixel_6 2>&1 | tail -3
 emulator -avd moon -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -camera-back none -camera-front none >"$OUT/emulator.log" 2>&1 &
+EMU=$!
 trap 'adb emu kill >/dev/null 2>&1' EXIT
 
-timeout 240 adb wait-for-device
 booted=
-for _ in $(seq 150); do
+for _ in $(seq 180); do
+  kill -0 "$EMU" 2>/dev/null || break
   [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && { booted=1; break; }
   sleep 2
 done
-[ -n "$booted" ] || { echo "::warning::The emulator did not start in 5 minutes: no wallpaper pictures."; tail -20 "$OUT/emulator.log"; exit 0; }
+# an emulator that was asked for and did not come up is a failure: a green check with no pictures proves nothing
+[ -n "$booted" ] || { echo "::error::The emulator did not start: no wallpaper pictures."; tail -30 "$OUT/emulator.log"; exit 1; }
 adb root >/dev/null; sleep 2; adb wait-for-device
 adb shell input keyevent 82
 sleep 5

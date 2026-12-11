@@ -350,7 +350,11 @@ jobs:
         run: |
           for f in *.png; do
             [ -e "$f" ] || continue
-            sips -Z 1300 -s format jpeg -s formatOptions 70 "$f" --out "${f%.png}.jpg" >/dev/null
+            # "-full" pictures are small cuts kept at the screen's own sharpness
+            case "$f" in
+              *-full.png) sips -s format jpeg -s formatOptions 92 "$f" --out "${f%.png}.jpg" >/dev/null ;;
+              *) sips -Z 1300 -s format jpeg -s formatOptions 70 "$f" --out "${f%.png}.jpg" >/dev/null ;;
+            esac
             echo "=====SHOT ${f%.png}"
             base64 -i "${f%.png}.jpg" | fold -w 20000
             echo "=====END"

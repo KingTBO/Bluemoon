@@ -42,6 +42,20 @@ for look in moon crescent nearly goal sun ended zh; do
   sips -r 270 "$OUT/standby-$look.png" >/dev/null
   echo "took standby-$look"
 done
+# the Moon alone at the screen's own sharpness (the card's 336 points sit in the middle, the ball 142 of them, all doubled)
+for look in moon crescent; do
+  w="$(sips -g pixelWidth "$OUT/standby-$look.png" | awk '/pixelWidth/ {print $2}')"
+  h="$(sips -g pixelHeight "$OUT/standby-$look.png" | awk '/pixelHeight/ {print $2}')"
+  sips -c 852 852 --cropOffset $(((h - 852) / 2)) $(((w - 2016) / 2)) "$OUT/standby-$look.png" --out "$OUT/standby-$look-ball-full.png" >/dev/null
+done
+# iPhone's own progress bar on white, which the Moon's shadow is made of (Lab in preview/StandPreview.swift)
+xcrun simctl terminate "$dev" "$ID" 2>/dev/null || true
+SIMCTL_CHILD_STAND_LOOK=lab xcrun simctl launch "$dev" "$ID" >/dev/null
+sleep 6
+xcrun simctl io "$dev" screenshot "$OUT/standby-lab.png" >/dev/null 2>&1
+sips -c 600 400 "$OUT/standby-lab.png" --out "$OUT/standby-lab-full.png" >/dev/null
+rm "$OUT/standby-lab.png"
+echo "took the lab"
 xcrun simctl terminate "$dev" "$ID" 2>/dev/null || true
 xcrun simctl uninstall "$dev" "$ID" || true
 # leave the Mac as it was: only a simulator this script started is shut down
