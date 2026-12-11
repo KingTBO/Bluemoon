@@ -100,6 +100,15 @@ String frSummary(List<Map> rows, String label, bool zh, {bool ram = false}) {
   return parts.join(' · ');
 }
 
+/// 轻伴's 「节后轻断季」: the day's line under the sky of 花灯, "今天 · 3 盏灯亮着 · 2 人休息" (a lantern is lit by a fast on
+/// the day, running or done).
+String frSpringSummary(List<Map> rows, String label) {
+  final n = frCounts(rows), lit = n['fasting']! + n['reached']! + n['fasted']!, parts = [label];
+  if (lit > 0) parts.add('$lit 盏灯亮着');
+  if (n['resting']! > 0) parts.add('${n['resting']} 人休息');
+  return parts.join(' · ');
+}
+
 /// How a disc is drawn: wedge (counter-clockwise from 12, fill 0..1), full, rest (dashed ring) or empty.
 /// Always measured against that person's own plan, always a sun, and it stops at full.
 typedef FrDisc = ({String kind, double fill});
