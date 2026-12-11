@@ -9,8 +9,8 @@
 #
 # The pictures land in the folder as PNG, and small JPEGs are printed in the log between "=====SHOT name" and
 # "=====END" lines (base64), for reading without downloading anything. It fails when the emulator does not start, when
-# the preview shows no Moon or one lit all over, or when the day brings no Sun; only a runner with no KVM at all gives a
-# warning and no pictures.
+# the preview shows no Moon or one lit all over, when the day brings no Sun, or when the whole Moon at home is not in the
+# middle of the screen; only a runner with no KVM at all gives a warning and no pictures.
 set -uo pipefail
 
 APK="${1:?the test .apk}"
@@ -186,5 +186,22 @@ if day is not None and night is not None:
     if day[0] - day[2] < 40:
         print("::error::By day the wallpaper did not turn to the Sun: it did not read the new sky after Android started it again.")
         bad = True
+# at home the whole Moon rests in the middle of the screen (Tengbo, 2026-12-11: "the moon isn't positioned right in the
+# middle"; it leaned with the home pages and rested 7% of the width to the right on the first page). Measured on the
+# full Moon at the goal, in the sky between the search bar and the apps.
+f = os.path.join(out, "home-goal.png")
+if os.path.exists(f):
+    im = Image.open(f).convert("L")
+    w, h = im.size
+    band = im.crop((0, int(h * .20), w, int(h * .50))).point(lambda v: 255 if v > 70 else 0)
+    xs = [i for i, v in enumerate(band.resize((w, 1), Image.BOX).tobytes()) if v > 8]
+    if xs:
+        mid, wide = (xs[0] + xs[-1] + 1) / 2 / w, (xs[-1] - xs[0] + 1) / w
+        print("home screen: the full Moon's middle at %.1f%% of the width, the Moon %.1f%% wide" % (mid * 100, wide * 100))
+        if abs(mid - .5) > .015:
+            print("::error::The Moon on the home screen is not in the middle: its middle is at %.1f%% of the width." % (mid * 100))
+            bad = True
+    else:
+        print("::warning::No full Moon found on the home screen at the goal: look at the pictures.")
 sys.exit(1 if bad else 0)
 PY
