@@ -111,6 +111,11 @@ class Store extends ChangeNotifier {
   String? ramPreview;
 
   static const ramPreviewKey = 'bluemoon:ramPreview';
+
+  /// The preview's demo month (0.220.0, Tengbo 2026-12-11): the days before the preview's own today read as kept, without
+  /// a fast written, so Moons, the Eid numbers and Me look like a month under way. This phone only, never in a backup.
+  String? ramDemoTo;
+  static const ramDemoToKey = 'bluemoon:ramDemoTo';
   /// Ramadan mode as it was before the preview switched it on ('1' or '0'), this phone only.
   static const ramOnWasKey = 'bluemoon:ramOnWas';
 
@@ -209,6 +214,7 @@ class Store extends ChangeNotifier {
     }
     startedAt ??= DateTime.now().millisecondsSinceEpoch;
     ramPreview = _prefs!.getString(ramPreviewKey);
+    ramDemoTo = ramPreview == null ? null : _prefs!.getString(ramDemoToKey);
     springPreview = _prefs!.getString(springPreviewKey);
     festive = _prefs!.getBool(festiveOffKey) != true;
     visitAt = DateTime.now().millisecondsSinceEpoch;
@@ -863,6 +869,8 @@ class Store extends ChangeNotifier {
     prayAdj = {};
     suhoorRem = false;
     ramPreview = null;
+    ramDemoTo = null;
+    _prefs?.remove(ramDemoToKey);
     springPreview = null;
     festive = true;
     _prefs?.remove(springPreviewKey);
