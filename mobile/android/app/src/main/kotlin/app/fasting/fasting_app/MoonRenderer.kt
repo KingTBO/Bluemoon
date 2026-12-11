@@ -352,13 +352,14 @@ internal class MoonRenderer(private val ctx: Context) {
     }
 }
 
-/// The waiting Moon's words as a picture: the app's name small and spaced out, and one line under it, both centred,
+/// The Moon's words as a picture: the app's name small and spaced out, one line under it, and for the running fast a
+/// third small line (the goal time), all centred,
 /// white on nothing (the wallpaper gives them their colour). Instrument Sans, the app's own type, for Latin letters;
 /// the phone's own font for Chinese, as in the app.
 internal object MoonWords {
-    fun make(ctx: Context, brand: String, line: String, dp: Float, small: Float, big: Float, gap: Float): Bitmap? {
+    fun make(ctx: Context, brand: String, line: String, dp: Float, small: Float, big: Float, gap: Float, foot: String? = null): Bitmap? {
         return try {
-            val cjk = (brand + line).any { it.code >= 0x2E80 }
+            val cjk = (brand + line + (foot ?: "")).any { it.code >= 0x2E80 }
             val top = if (cjk) brand else brand.uppercase(java.util.Locale.ROOT)
             val a = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
                 color = Color.WHITE
@@ -377,16 +378,26 @@ internal object MoonWords {
                 letterSpacing = if (cjk) .04f else -.005f
                 textAlign = Paint.Align.CENTER
             }
+            // a third, small line under the big one (the running fast's goal time): the small type, plainly spaced
+            val d = if (foot == null) null else Paint(a).apply {
+                textSize = (small + 2) * dp
+                typeface = face(ctx, cjk, false)
+                letterSpacing = .02f
+            }
             val ma = a.fontMetrics
             val mb = b.fontMetrics
+            val md = d?.fontMetrics
             val pad = ceil(2 * dp)
-            val wide = ceil(max(a.measureText(top), b.measureText(line))) + 2 * pad
+            val wide = ceil(max(max(a.measureText(top), b.measureText(line)), d?.measureText(foot!!) ?: 0f)) + 2 * pad
             val baseA = pad - ma.ascent
             val baseB = baseA + ma.descent + gap * dp - mb.ascent
-            val bmp = Bitmap.createBitmap(wide.toInt(), ceil(baseB + mb.descent + pad).toInt(), Bitmap.Config.ARGB_8888)
+            val baseD = if (md == null) baseB else baseB + mb.descent + gap * dp - md.ascent
+            val tall = if (md == null) baseB + mb.descent + pad else baseD + md.descent + pad
+            val bmp = Bitmap.createBitmap(wide.toInt(), ceil(tall).toInt(), Bitmap.Config.ARGB_8888)
             val c = Canvas(bmp)
             c.drawText(top, wide / 2f, baseA, a)
             c.drawText(line, wide / 2f, baseB, b)
+            if (d != null) c.drawText(foot!!, wide / 2f, baseD, d)
             bmp
         } catch (e: Throwable) {
             Log.w("MoonWallpaper", "words: $e")

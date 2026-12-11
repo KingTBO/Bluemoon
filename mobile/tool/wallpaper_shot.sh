@@ -52,11 +52,11 @@ adb install -r "$APK" >/dev/null || { echo "::error::The test APK does not insta
 echo "Android $(adb shell getprop ro.build.version.release | tr -d '\r'), screen $(adb shell wm size | tr -d '\r'), $(adb shell wm density | tr -d '\r')"
 
 # What the app hands the wallpaper (lib/native/wallpaper.dart, Wallpaper.payload): $1 = 0 night, 1 day; $2 = minutes
-# into a 16 hour fast. Written straight into the app's settings file, which the emulator's root may do.
+# into a 16 hour fast; $3 = the language (en). Written straight into the app's settings file, which the emulator's root may do.
 state() {
   local now
   now=$(($(adb shell date +%s | tr -d '\r') * 1000))
-  hand "{\"start\":$((now - $2 * 60000)),\"goal\":$((now + (960 - $2) * 60000)),\"sky\":[[$((now - 3600000)),$1]]}"
+  hand "{\"start\":$((now - $2 * 60000)),\"goal\":$((now + (960 - $2) * 60000)),\"lang\":\"${3:-en}\",\"sky\":[[$((now - 3600000)),$1]]}"
 }
 
 # No fast and no eating window, as the app hands it over before a fast starts: the Moon waits, with its words.
@@ -139,11 +139,13 @@ if tap 'set.?wallpaper|^apply$|^set$'; then
   sleep 6
   shot home-first
   lock_and_home night
-  # a new Moon and a whole one, then the Sun: the wallpaper reads its settings again when Android restarts it
-  for look in "0 110 crescent" "0 960 goal" "1 720 day"; do
+  # a new Moon and a whole one, then the Sun, a fast past its goal and one in 中文: the wallpaper reads its settings
+  # again when Android restarts it. Each lock screen carries the fast's words under the clock (lock-crescent is where
+  # they are counted: there the Moon under them is dark).
+  for look in "0 110 crescent" "0 960 goal" "1 720 day" "0 1000 reached" "0 540 night-zh zh"; do
     # shellcheck disable=SC2086
     set -- $look
-    state "$1" "$2"
+    state "$1" "$2" "${4:-en}"
     adb shell "kill \$(pidof $PKG)" 2>/dev/null
     sleep 14
     lock_and_home "$3"
@@ -166,9 +168,10 @@ if tap 'set.?wallpaper|^apply$|^set$'; then
     sleep 5
     shot "lock-waiting-later$1"
     adb shell wm dismiss-keyguard
-    sleep 2
+    # the emulator's software GL pulls the Moon back slowly (two seconds were not enough to see the words at home)
+    sleep 4
     shot "home-waiting$1"
-    sleep 8
+    sleep 7
     shot "home-waiting-later$1"
     adb shell input tap $((W / 2)) $((H * 33 / 100))
     sleep 2
@@ -327,6 +330,14 @@ def bright(name, x0, y0, x1, y1, over=120):
     im = Image.open(f).convert("L")
     w, h = im.size
     return sum(im.crop((int(w * x0), int(h * y0), int(w * x1), int(h * y1))).point(lambda v: 1 if v > over else 0).tobytes())
+# while a fast runs the lock screen says "4 h 12 m left" over "Goal 02:00" under the clock (Tengbo picked "A · Time
+# left, one quiet line", 0.217.0): counted on the new Moon, where the face under the words is dark.
+told = bright("lock-crescent", .15, .71, .85, .81)
+if told is not None:
+    print("running fast: %d bright points where its words sit on lock-crescent, %s on lock-night-zh" % (told, bright("lock-night-zh", .15, .71, .85, .81)))
+    if told < 400:
+        print("::error::The lock screen says nothing about the running fast (%d bright points under the clock on lock-crescent)." % told)
+        bad = True
 face = mean("lock-waiting", .80, .50, .96, .62)
 if face is not None:
     said, later = bright("lock-waiting", .15, .72, .85, .80), bright("lock-waiting-later", .15, .72, .85, .80)
