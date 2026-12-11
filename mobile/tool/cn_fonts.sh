@@ -9,6 +9,7 @@ python3 - <<'PY' > /tmp/qb_song.txt
 import re
 src = open('lib/core/solar_terms.dart').read() + open('lib/screens/friends_sky_cn.dart').read()
 s = set(c for c in src if '　' <= c <= '鿿' or '＀' <= c <= '￯') | set('節氣〇一二三四五六七八九十廿月日至')  # 一…十 and 月 also make the Days calendar's month title (lib/screens/days.dart)
+s |= set('0123456789:初正冬腊闰')  # 节后轻断季 on Today (0.211.0): the Song digits of the timer and the seal's 农历 date (lib/core/lunar.dart)
 print(''.join(sorted(s)))
 PY
 python3 - <<'PY' > /tmp/qb_brush.txt
