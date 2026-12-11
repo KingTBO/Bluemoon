@@ -1,6 +1,7 @@
 package app.fasting.fasting_app
 
 import android.app.KeyguardManager
+import android.app.WallpaperColors
 import android.app.WallpaperManager
 import android.content.BroadcastReceiver
 import android.content.ComponentName
@@ -8,213 +9,396 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.SharedPreferences
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.LinearGradient
 import android.graphics.Paint
-import android.graphics.Rect
-import android.graphics.RectF
 import android.graphics.Shader
-import android.graphics.Typeface
 import android.os.Build
 import android.os.Handler
+import android.os.HandlerThread
 import android.os.Looper
+import android.os.PowerManager
+import android.os.SystemClock
+import android.provider.Settings
 import android.service.wallpaper.WallpaperService
+import android.view.Choreographer
 import android.view.SurfaceHolder
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodChannel
 import org.json.JSONObject
-import kotlin.math.acos
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.cos
-import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
 import kotlin.math.sin
-import kotlin.math.sqrt
+import kotlin.random.Random
 
-/// The Moon wallpaper (Tengbo picked "C · Android live wallpaper" from pictures, 2026-12-11): the real Moon, or the Sun by
-/// day, behind the lock screen and the home screen, lit as far as the fast has come, as in the app's close-up
-/// (lib/ui/moon_closeup.dart). It runs without the app: the app hands it the fast's start and goal, how full the last fast
-/// left the moon and until when, the language and the next sunrises and sunsets (lib/native/wallpaper.dart), and it works
-/// out the light from the clock, once a minute while it shows. On the lock screen alone a small "Time left" sits low down.
-/// The pictures are NASA's maps in the app's colours (tool/standby/render_discs.py).
+/// The Moon wallpaper (Tengbo, 2026-12-11: "this shall be the live wallpaper ... and it shall be moving by itself"): the
+/// app's close-up behind the lock screen and the home screen, drawn by the close-up's own light (MoonRenderer.kt,
+/// res/raw/moon_wall.frag) on NASA's maps. On the lock screen the Moon rises from below, close; unlocked it pulls back
+/// into the sky as a whole Moon, so the apps sit on dark sky. It sways slowly, its stars breathe and now and then one
+/// falls, it leans with the home pages, and by day it is the Sun. It runs without the app: the app hands it the fast's
+/// start and goal, how full the last fast left the moon and until when, and the next sunrises and sunsets
+/// (lib/native/wallpaper.dart), and the light follows the clock. No words on it: the time left is in the fast's own
+/// notification. It draws only while it shows, and stands still when the phone's animations are off or it saves battery.
 class MoonWallpaper : WallpaperService() {
     override fun onCreateEngine(): Engine = MoonEngine()
 
     inner class MoonEngine : Engine(), SharedPreferences.OnSharedPreferenceChangeListener {
         private val main = Handler(Looper.getMainLooper())
-        private var visible = false
+        private val thread = HandlerThread("moon-wallpaper")
+        private lateinit var gl: Handler
+
+        // everything below is touched on the drawing thread only
+        private val egl = MoonEgl()
+        private var paint: MoonRenderer? = null
+        private var plain = false
+        private var ch: Choreographer? = null
+        private val f = MoonFrame()
         private var w = 0
         private var h = 0
-        private var albedo: IntArray? = null
-        private var albedoN = 0
-        private var lit: Bitmap? = null
-        private var litKey = ""
-        private var sunBmp: Bitmap? = null
-        private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-        private val text = Paint(Paint.ANTI_ALIAS_FLAG)
-        private val tick = object : Runnable {
-            override fun run() {
-                draw()
-                if (visible) main.postDelayed(this, 60_000)
+        private var sky = Sky.parse(null)
+        private var showing = false
+        private var still = false
+        private var home = 0.0
+        private var homeV = 0.0
+        private var homeT = 0.0
+        private var moon = 1.0
+        private var moonV = 0.0
+        private var wake = 0.0
+        private var wakeV = 0.0
+        private var par = 0.0
+        private var parV = 0.0
+        private var parT = 0.0
+        private var last = 0L
+        private var lockSeen = 0L
+        private var shootAt = 0.0
+        private var shootT0 = -1.0
+        private val shoot = FloatArray(3)
+        private var first = true
+        @Volatile private var day = false
+
+        private val frame = object : Choreographer.FrameCallback {
+            override fun doFrame(nanos: Long) {
+                if (!showing || paint == null || !egl.attached) return
+                val dt = if (last == 0L) 0.0 else min((nanos - last) / 1e9, .05)
+                last = nanos
+                if (nanos - lockSeen > 2_000_000_000L) {
+                    lockSeen = nanos
+                    homeT = if (locked()) 0.0 else 1.0
+                }
+                val moving = step(dt)
+                paint?.draw(f)
+                egl.swap()
+                when {
+                    still -> gl.postDelayed(minute, 60_000)
+                    moving -> ch?.postFrameCallback(this)
+                    // nothing but the slow sway and the stars: some twenty pictures a second are enough
+                    else -> ch?.postFrameCallbackDelayed(this, 34)
+                }
             }
         }
-        private val wake = object : BroadcastReceiver() {
-            override fun onReceive(c: Context?, i: Intent?) = draw()
+        private val minute = Runnable { kick() }
+
+        private val events = object : BroadcastReceiver() {
+            override fun onReceive(c: Context?, i: Intent?) {
+                val a = i?.action ?: return
+                gl.post {
+                    when (a) {
+                        // the screen comes back from black: there is nothing to pull back from, only to wake into
+                        Intent.ACTION_SCREEN_OFF -> { wake = 0.0; wakeV = 0.0 }
+                        Intent.ACTION_SCREEN_ON -> {
+                            homeT = if (locked()) 0.0 else 1.0
+                            home = homeT; homeV = 0.0
+                        }
+                        Intent.ACTION_USER_PRESENT -> homeT = 1.0
+                    }
+                    calm()
+                    kick()
+                }
+            }
         }
 
         override fun onCreate(holder: SurfaceHolder) {
             super.onCreate(holder)
+            thread.start()
+            gl = Handler(thread.looper)
+            gl.post {
+                ch = Choreographer.getInstance()
+                sky = Sky.parse(prefs(this@MoonWallpaper).getString("state", null))
+            }
             prefs(this@MoonWallpaper).registerOnSharedPreferenceChangeListener(this)
-            val f = IntentFilter().apply {
+            val on = IntentFilter().apply {
                 addAction(Intent.ACTION_USER_PRESENT)
                 addAction(Intent.ACTION_SCREEN_ON)
+                addAction(Intent.ACTION_SCREEN_OFF)
                 addAction(Intent.ACTION_TIME_CHANGED)
                 addAction(Intent.ACTION_TIMEZONE_CHANGED)
+                addAction(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED)
             }
-            if (Build.VERSION.SDK_INT >= 33) registerReceiver(wake, f, Context.RECEIVER_NOT_EXPORTED) else registerReceiver(wake, f)
-            text.typeface = try {
-                Typeface.createFromAsset(assets, "flutter_assets/assets/fonts/InstrumentSans-Medium.ttf")
-            } catch (e: Exception) {
-                Typeface.DEFAULT
-            }
+            if (Build.VERSION.SDK_INT >= 33) registerReceiver(events, on, Context.RECEIVER_NOT_EXPORTED) else registerReceiver(events, on)
+            setOffsetNotificationsEnabled(true)
         }
 
         override fun onDestroy() {
-            main.removeCallbacks(tick)
             prefs(this@MoonWallpaper).unregisterOnSharedPreferenceChangeListener(this)
-            try { unregisterReceiver(wake) } catch (_: Exception) {}
-            lit?.recycle(); sunBmp?.recycle()
+            try { unregisterReceiver(events) } catch (_: Exception) {}
+            onGl {
+                showing = false
+                ch?.removeFrameCallback(frame)
+                gl.removeCallbacks(minute)
+                egl.stop()
+                paint = null
+            }
+            thread.quitSafely()
             super.onDestroy()
         }
 
-        override fun onSharedPreferenceChanged(p: SharedPreferences?, key: String?) = draw()
+        override fun onSharedPreferenceChanged(p: SharedPreferences?, key: String?) {
+            val s = p?.getString("state", null)
+            gl.post {
+                sky = Sky.parse(s)
+                kick()
+            }
+        }
 
         override fun onVisibilityChanged(v: Boolean) {
-            visible = v
-            main.removeCallbacks(tick)
-            if (v) tick.run()
+            gl.post {
+                showing = v
+                if (v) {
+                    homeT = if (locked()) 0.0 else 1.0
+                    calm()
+                    last = 0L
+                    kick()
+                } else {
+                    ch?.removeFrameCallback(frame)
+                    gl.removeCallbacks(minute)
+                }
+            }
+            if (v && plain) plainSky()
         }
 
         override fun onSurfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
             super.onSurfaceChanged(holder, format, width, height)
-            w = width; h = height
-            draw()
+            onGl {
+                w = width
+                h = height
+                if (!plain && paint == null) {
+                    if (egl.start() && egl.attach(holder.surface)) {
+                        val r = MoonRenderer(this@MoonWallpaper)
+                        if (r.start()) paint = r else { egl.stop(); plain = true }
+                    } else {
+                        egl.stop()
+                        plain = true
+                    }
+                } else if (!plain) {
+                    egl.attach(holder.surface)
+                }
+                kick()
+            }
+            if (plain) plainSky()
         }
 
         override fun onSurfaceDestroyed(holder: SurfaceHolder) {
-            visible = false
-            main.removeCallbacks(tick)
+            // the window must be let go before this returns
+            onGl {
+                ch?.removeFrameCallback(frame)
+                gl.removeCallbacks(minute)
+                egl.detach()
+            }
             super.onSurfaceDestroyed(holder)
         }
 
-        private fun draw() {
-            if (w == 0 || h == 0) return
+        override fun onOffsetsChanged(xOffset: Float, yOffset: Float, xStep: Float, yStep: Float, xPixels: Int, yPixels: Int) {
+            if (isPreview) return
+            gl.post {
+                // a home screen of one page says .5 or 0 for ever: no lean then
+                val t = if (xStep > 0f && xStep < 1f) (xOffset - .5) * 2 else 0.0
+                if (t != parT) {
+                    parT = t
+                    kick()
+                }
+            }
+        }
+
+        override fun onComputeColors(): WallpaperColors? {
+            if (Build.VERSION.SDK_INT < 27) return null
+            val a = Color.valueOf(if (day) 0xFF1D3E66.toInt() else 0xFF0B1030.toInt())
+            val b = Color.valueOf(if (day) 0xFFE8A23C.toInt() else 0xFF9A968C.toInt())
+            return if (Build.VERSION.SDK_INT >= 31) WallpaperColors(a, b, null, 2 /* HINT_SUPPORTS_DARK_THEME */) else WallpaperColors(a, b, null)
+        }
+
+        /// Runs [work] on the drawing thread and waits for it, a second at most.
+        private fun onGl(work: () -> Unit) {
+            if (!thread.isAlive) return
+            val done = CountDownLatch(1)
+            gl.post {
+                try { work() } finally { done.countDown() }
+            }
+            try { done.await(1, TimeUnit.SECONDS) } catch (_: InterruptedException) {}
+        }
+
+        private fun kick() {
+            ch?.removeFrameCallback(frame)
+            gl.removeCallbacks(minute)
+            if (showing && egl.attached) ch?.postFrameCallback(frame)
+        }
+
+        /// The lock screen is up (Android's own preview shows that look too, and so does a wallpaper set for the lock
+        /// screen alone).
+        private fun locked(): Boolean {
+            if (isPreview) return true
+            if (Build.VERSION.SDK_INT >= 34 && wallpaperFlags == WallpaperManager.FLAG_LOCK) return true
+            val km = getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager ?: return false
+            return km.isKeyguardLocked
+        }
+
+        /// Still when the phone's animations are turned off or it is saving battery: one picture a minute.
+        private fun calm() {
+            val off = try {
+                Settings.Global.getFloat(contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
+            } catch (_: Exception) {
+                false
+            }
+            val save = (getSystemService(Context.POWER_SERVICE) as? PowerManager)?.isPowerSaveMode == true
+            still = off || save
+        }
+
+        /// Moves everything on by [dt] seconds and fills in the picture. True while something is on its way somewhere.
+        private fun step(dt: Double): Boolean {
+            val p = paint ?: return false
+            val now = System.currentTimeMillis()
+            val sun = sky.sun(now)
+            val moonT = if (sun) 0.0 else 1.0
+            if (sun != day) {
+                day = sun
+                if (Build.VERSION.SDK_INT >= 27) main.post { notifyColorsChanged() }
+            }
+            // only the maps of what is in the sky, or on its way there
+            p.need(moon = !sun || moon > .001, sun = sun || moon < .999)
+            if (first) {
+                // straight to where things are, then wake into it
+                first = false
+                home = homeT
+                moon = moonT
+                wake = 0.0
+            }
+            if (still) {
+                home = homeT; homeV = 0.0
+                moon = moonT; moonV = 0.0
+                wake = 1.0; wakeV = 0.0
+                par = parT; parV = 0.0
+            } else {
+                spring(home, homeV, homeT, .62, dt).let { home = it[0]; homeV = it[1] }
+                spring(moon, moonV, moonT, 1.1, dt).let { moon = it[0]; moonV = it[1] }
+                spring(wake, wakeV, 1.0, .9, dt).let { wake = it[0]; wakeV = it[1] }
+                spring(par, parV, parT, .28, dt).let { par = it[0]; parV = it[1] }
+            }
+            val m = moon.coerceIn(0.0, 1.0)
+            val k = home.coerceIn(0.0, 1.0)
+            val light = sky.p(now)
+            // the lock screen: the Moon rises from below, its limb across the lower part, sky and clock above it.
+            // the home screen: the whole Moon, small, in the clear sky above the apps
+            val s = min(w.toDouble(), h * .56)
+            val ar = 1.02 * s
+            val ax = w * .5 - .16 * s * (1 - 2 * light) * m
+            val ay = h * .40 + ar
+            val br = .27 * s
+            val bx = w * .5
+            val by = h * .33
+            // the size changes by the same share in each equal step, and the middle goes with the size
+            val r = ar * (br / ar).pow(home)
+            val e = (r - ar) / (br - ar)
+            val t = SystemClock.elapsedRealtime() / 1000.0
+            f.w = w
+            f.h = h
+            f.r = r.toFloat()
+            f.cx = (ax + (bx - ax) * e - par * .07 * w * k).toFloat()
+            f.cy = (ay + (by - ay) * e + (1 - wake) * .05 * h).toFloat()
+            f.p = light
+            f.moon = m.toFloat()
+            f.glow = ((1 - m) * .8).toFloat()
+            f.halo = (((light - .985) / .015).coerceIn(0.0, 1.0) * .5 * m).toFloat()
+            for (i in 0..2) {
+                f.sky0[i] = (DAY0[i] + (NIGHT0[i] - DAY0[i]) * m).toFloat()
+                f.sky1[i] = (DAY1[i] + (NIGHT1[i] - DAY1[i]) * m).toFloat()
+            }
+            f.stars = m.toFloat()
+            f.dp = resources.displayMetrics.density
+            f.dim = (.35 + .65 * wake.coerceIn(0.0, 1.0)).toFloat()
+            f.time = if (still) 0f else (t % 3600.0).toFloat()
+            f.libX = (.03 + (if (still) 0.0 else .075 * sin(2 * PI * t / 47)) + par * .12 * k).toFloat()
+            f.libY = if (still) 0f else (.045 * sin(2 * PI * t / 61 + 1.3)).toFloat()
+            // a falling star, now and then, at night
+            f.shoot[3] = 0f
+            if (!still && m > .6) {
+                if (shootAt == 0.0) shootAt = t + 6 + 30 * Random.nextDouble()
+                if (shootT0 < 0 && t > shootAt) {
+                    shootT0 = t
+                    shoot[0] = (w * (.1 + .5 * Random.nextDouble())).toFloat()
+                    shoot[1] = (h * (.04 + .16 * Random.nextDouble())).toFloat()
+                    shoot[2] = (.35 + .3 * Random.nextDouble()).toFloat()
+                }
+                if (shootT0 >= 0) {
+                    val age = (t - shootT0) / .9
+                    if (age >= 1) {
+                        shootT0 = -1.0
+                        shootAt = t + 40 + 50 * Random.nextDouble()
+                    } else {
+                        val gone = 300 * f.dp * age
+                        f.shoot[0] = (shoot[0] + cos(shoot[2].toDouble()) * gone).toFloat()
+                        f.shoot[1] = (shoot[1] + sin(shoot[2].toDouble()) * gone).toFloat()
+                        f.shoot[2] = shoot[2]
+                        f.shoot[3] = age.toFloat()
+                    }
+                }
+            }
+            return shootT0 >= 0 || far(home, homeV, homeT) || far(moon, moonV, moonT) || far(wake, wakeV, 1.0) || far(par, parV, parT)
+        }
+
+        private fun far(x: Double, v: Double, to: Double) = abs(x - to) > .0005 || abs(v) > .0005
+
+        /// A phone that cannot run the picture (no OpenGL ES 3) still gets the close-up's night sky.
+        private fun plainSky() {
             val holder = surfaceHolder
-            val c = try { holder.lockCanvas() } catch (_: Exception) { null } ?: return
+            val c: Canvas = try { holder.lockCanvas() } catch (_: Exception) { null } ?: return
             try {
-                paintSky(c, now = System.currentTimeMillis())
+                val bg = Paint().apply {
+                    shader = LinearGradient(0f, 0f, 0f, c.height.toFloat(), rgb(NIGHT0), rgb(NIGHT1), Shader.TileMode.CLAMP)
+                }
+                c.drawRect(0f, 0f, c.width.toFloat(), c.height.toFloat(), bg)
             } finally {
                 try { holder.unlockCanvasAndPost(c) } catch (_: Exception) {}
             }
         }
-
-        private fun paintSky(c: Canvas, now: Long) {
-            val s = Sky.read(prefs(this@MoonWallpaper), now)
-            // the night blue of the close-up, a little lighter in the middle
-            val bg = Paint().apply {
-                shader = LinearGradient(0f, 0f, 0f, h.toFloat(), intArrayOf(0xFF0A0E26.toInt(), 0xFF141B3F.toInt(), 0xFF0A0E26.toInt()), floatArrayOf(0f, .55f, 1f), Shader.TileMode.CLAMP)
-            }
-            c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), bg)
-            // as in the pictures: the ball's middle on the left edge, so its lit side (the right) fills the screen
-            val r = w * .86f
-            val cx = 0f
-            val cy = h * .40f
-            val dst = RectF(cx - r, cy - r, cx + r, cy + r)
-            val bmp = if (s.sun) sun() else moon(s.p)
-            if (bmp != null) c.drawBitmap(bmp, null, dst, paint)
-            // the lock screen alone says how long is left; the home screen keeps the Moon alone, for its icons
-            val km = getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
-            val words = s.words()
-            if (km.isKeyguardLocked && words != null) {
-                text.textAlign = Paint.Align.CENTER
-                text.color = Color.argb(150, 244, 239, 226)
-                text.textSize = w * .038f
-                c.drawText(words.first, w / 2f, h * .84f, text)
-                text.color = Color.rgb(244, 239, 226)
-                text.textSize = w * .085f
-                c.drawText(words.second, w / 2f, h * .84f + w * .1f, text)
-            }
-        }
-
-        /// The Sun has no phase (as in the close-up): whole and lit.
-        private fun sun(): Bitmap? {
-            if (sunBmp == null) sunBmp = BitmapFactory.decodeResource(resources, R.drawable.wp_sun)
-            return sunBmp
-        }
-
-        /// The Moon lit from the right as far as [p] (0 dark, 1 full), worked out again only when the light moves by 1/250
-        /// (a 16 hour fast: about every 4 minutes; the eye can't see a smaller step on the terminator): the
-        /// close-up's moonlight (shaders/orb.frag, "real moonlight") on NASA's whole Moon, and the dark part in faint night blue.
-        private fun moon(p: Double): Bitmap? {
-            val q = Math.round(p * 250) / 250.0
-            val key = q.toString()
-            if (key == litKey && lit != null) return lit
-            if (albedo == null) {
-                val b = BitmapFactory.decodeResource(resources, R.drawable.wp_moon) ?: return null
-                albedoN = b.width
-                albedo = IntArray(b.width * b.height).also { b.getPixels(it, 0, b.width, 0, 0, b.width, b.height) }
-                b.recycle()
-            }
-            val n = albedoN
-            val src = albedo!!
-            val out = IntArray(n * n)
-            val th = acos((2 * q - 1).coerceIn(-1.0, 1.0))
-            val lx = sin(th)
-            val lz = cos(th)
-            val half = n / 2.0
-            for (j in 0 until n) {
-                val ny = (j + .5 - half) / half
-                for (i in 0 until n) {
-                    val k = j * n + i
-                    val a = src[k]
-                    val alpha = a ushr 24
-                    if (alpha == 0) continue
-                    val nx = (i + .5 - half) / half
-                    val nz = sqrt(max(0.0, 1 - nx * nx - ny * ny))
-                    val m0 = nx * lx + nz * lz
-                    val mu = max(m0, 0.0)
-                    val day = .25 * mu + .75 * min(2 * mu / (mu + nz + 1e-4), 1.6)
-                    val on = day.pow(.72) * smooth(-.02, .07, m0)
-                    val off = 1 - smooth(-.02, .12, m0)
-                    val rr = (a shr 16 and 255) / 255.0
-                    val gg = (a shr 8 and 255) / 255.0
-                    val bb = (a and 255) / 255.0
-                    val r = rr * on + rr * .17 * off
-                    val g = gg * on + gg * .21 * off
-                    val bl = bb * on + bb * .40 * off
-                    out[k] = (alpha shl 24) or (ch(r) shl 16) or (ch(g) shl 8) or ch(bl)
-                }
-            }
-            val bmp = lit?.takeIf { it.width == n } ?: Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888)
-            bmp.setPixels(out, 0, n, 0, 0, n, n)
-            lit = bmp
-            litKey = key
-            return bmp
-        }
     }
 
     companion object {
-        private fun prefs(c: Context): SharedPreferences = c.getSharedPreferences("bluemoon_wallpaper", Context.MODE_PRIVATE)
+        // the close-up's night (lib/ui/moon_closeup.dart): Today's night taken toward the deep; by day a deep daylight
+        // blue, so the clock and the names of the apps stay white
+        private val NIGHT0 = doubleArrayOf(.0337, .0484, .1212)
+        private val NIGHT1 = doubleArrayOf(.0738, .0968, .2314)
+        private val DAY0 = doubleArrayOf(.0627, .1608, .2902)
+        private val DAY1 = doubleArrayOf(.2275, .4157, .5961)
 
-        private fun smooth(e0: Double, e1: Double, x: Double): Double {
-            val t = ((x - e0) / (e1 - e0)).coerceIn(0.0, 1.0)
-            return t * t * (3 - 2 * t)
+        private fun rgb(c: DoubleArray): Int = Color.rgb((c[0] * 255 + .5).toInt(), (c[1] * 255 + .5).toInt(), (c[2] * 255 + .5).toInt())
+
+        /// One step of a spring that never overshoots and can be turned round at any moment: [resp] is how many seconds it
+        /// takes, about. Gives back where it is now and how fast it goes.
+        internal fun spring(x: Double, v: Double, to: Double, resp: Double, dt: Double): DoubleArray {
+            if (dt <= 0) return doubleArrayOf(x, v)
+            val o = 2 * PI / resp
+            val g = 1 + 2 * dt * o
+            val hoo = dt * o * o
+            val det = 1 / (g + dt * hoo)
+            return doubleArrayOf((g * x + dt * v + dt * hoo * to) * det, (v + hoo * (to - x)) * det)
         }
 
-        private fun ch(v: Double): Int = (v.coerceIn(0.0, 1.0) * 255 + .5).toInt()
+        private fun prefs(c: Context): SharedPreferences = c.getSharedPreferences("bluemoon_wallpaper", Context.MODE_PRIVATE)
 
         /// The app's side (lib/native/wallpaper.dart): it keeps the state here, asks whether this is the phone's wallpaper,
         /// and opens Android's own preview with its Set wallpaper button.
@@ -253,40 +437,51 @@ class MoonWallpaper : WallpaperService() {
     }
 }
 
-/// What the wallpaper shows at a moment, from what the app last handed it.
-class Sky(val p: Double, val sun: Boolean, private val left: Long?, private val zh: Boolean, private val ram: Boolean) {
-    /// The lock screen's two lines, or none between fasts. Hours and minutes: the picture is redrawn once a minute.
-    fun words(): Pair<String, String>? {
-        val l = left ?: return null
-        if (l <= 0) return Pair(if (zh) (if (ram) "开斋时间到" else "目标达成") else (if (ram) "Iftar time" else "Goal reached"), "")
-        val m = (l + 59_999) / 60_000
-        val top = if (ram) (if (zh) "离开斋还有" else "Iftar in") else (if (zh) "剩余时间" else "Time left")
-        return Pair(top, "%d:%02d".format(m / 60, m % 60))
+/// What the app last handed the wallpaper (lib/native/wallpaper.dart, Wallpaper.payload), and what the sky is at a moment.
+internal class Sky(
+    private val start: Long,
+    private val goal: Long,
+    private val rest: Double,
+    private val restUntil: Long,
+    private val turns: LongArray,
+    private val suns: BooleanArray,
+) {
+    /// How much of the ball is lit: as far as the running fast has come; in the eating window as full as the last fast
+    /// made it; otherwise whole (as on Today).
+    fun p(now: Long): Double {
+        if (start > 0 && goal > 0) return if (goal > start) ((now - start).toDouble() / (goal - start)).coerceIn(0.0, 1.0) else 1.0
+        if (rest >= 0 && now < restUntil) return rest.coerceIn(0.0, 1.0)
+        return 1.0
+    }
+
+    /// Moon or sun: the last sunrise or sunset before now (the app sends a day back to three days ahead); none known, the moon.
+    fun sun(now: Long): Boolean {
+        var s = false
+        for (i in turns.indices) if (turns[i] <= now) s = suns[i]
+        return s
     }
 
     companion object {
-        fun read(prefs: SharedPreferences, now: Long): Sky {
-            val j = try { JSONObject(prefs.getString("state", null) ?: "{}") } catch (_: Exception) { JSONObject() }
-            val zh = j.optString("lang") == "zh"
-            // moon or sun: the last sunrise or sunset before now (a day ago to three days ahead); none known, the moon
-            var sun = false
+        fun parse(state: String?): Sky {
+            val j = try { JSONObject(state ?: "{}") } catch (_: Exception) { JSONObject() }
             val sky = j.optJSONArray("sky")
-            if (sky != null) {
-                for (i in 0 until sky.length()) {
-                    val t = sky.optJSONArray(i) ?: continue
-                    if (t.optLong(0) <= now) sun = t.optInt(1) == 1
-                }
+            val n = sky?.length() ?: 0
+            val turns = LongArray(n)
+            val suns = BooleanArray(n)
+            for (i in 0 until n) {
+                val t = sky?.optJSONArray(i)
+                turns[i] = t?.optLong(0) ?: Long.MAX_VALUE
+                suns[i] = t?.optInt(1) == 1
             }
-            val ram = j.optBoolean("ram", false)
-            if (j.has("start") && j.has("goal")) {
-                val a = j.getLong("start")
-                val b = j.getLong("goal")
-                val p = if (b > a) ((now - a).toDouble() / (b - a)).coerceIn(0.0, 1.0) else 1.0
-                return Sky(p, sun, b - now, zh, ram)
-            }
-            // the eating window: the moon rests as full as the last fast made it; after it, whole and lit (as on Today)
-            if (j.has("rest") && now < j.optLong("restUntil", 0)) return Sky(j.getDouble("rest").coerceIn(0.0, 1.0), sun, null, zh, false)
-            return Sky(1.0, sun, null, zh, false)
+            val running = j.has("start") && j.has("goal")
+            return Sky(
+                if (running) j.optLong("start") else 0,
+                if (running) j.optLong("goal") else 0,
+                if (j.has("rest")) j.optDouble("rest", -1.0) else -1.0,
+                j.optLong("restUntil", 0),
+                turns,
+                suns,
+            )
         }
     }
 }

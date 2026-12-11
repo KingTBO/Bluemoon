@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import '../native/haptics.dart';
+import '../native/wallpaper.dart';
 import 'icons.dart';
 import 'l10n.dart';
 import 'orb.dart';
@@ -584,28 +585,72 @@ class _MoonCloseUpState extends State<MoonCloseUp> with TickerProviderStateMixin
                   ),
                 ),
                 const SizedBox(width: 12),
-                Semantics(
-                  container: true,
-                  button: true,
-                  label: zh ? '关闭' : 'Close',
-                  excludeSemantics: true,
-                  child: GestureDetector(
-                    key: const ValueKey('moonClose'),
-                    behavior: HitTestBehavior.opaque,
-                    onTap: () {
-                      Haptics.play('light');
-                      _go(0);
-                    },
-                    child: Glass(
-                      color: glass,
-                      radius: BorderRadius.circular(999),
-                      child: SizedBox(
-                        width: 44,
-                        height: 44,
-                        child: Center(child: LineIcon(LineIcon.close, size: 22, stroke: 2, color: ink)),
+                // the buttons stay together at the right edge
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    // Android: make this the phone's wallpaper (Tengbo, 2026-12-11: "when we pull down the sun or moon, they
+                    // have an option to choose if they want to make it as a live wallpaper ... on the top right corner").
+                    // It opens Android's own preview, which has the Set wallpaper button; filled once it is the wallpaper
+                    if (Wallpaper.i.ready) ...[
+                      ListenableBuilder(
+                        listenable: Wallpaper.i,
+                        builder: (context, _) => Semantics(
+                          container: true,
+                          button: true,
+                          label: Wallpaper.i.on ? (zh ? '月亮壁纸，已开启' : 'Moon wallpaper, on') : (zh ? '设为月亮壁纸' : 'Set as Moon wallpaper'),
+                          excludeSemantics: true,
+                          child: GestureDetector(
+                            key: const ValueKey('moonWall'),
+                            behavior: HitTestBehavior.opaque,
+                            onTap: () {
+                              Haptics.play('light');
+                              Wallpaper.i.open();
+                            },
+                            child: Glass(
+                              color: glass,
+                              radius: BorderRadius.circular(999),
+                              child: SizedBox(
+                                width: 44,
+                                height: 44,
+                                child: Stack(
+                                  alignment: Alignment.center,
+                                  children: [
+                                    LineIcon(LineIcon.wallpaper, size: 22, stroke: 1.9, color: ink),
+                                    if (Wallpaper.i.on) LineIcon(LineIcon.wallpaperOn, key: const ValueKey('moonWallOn'), size: 22, stroke: 1.9, color: ink, fill: true),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                    ],
+                    Semantics(
+                      container: true,
+                      button: true,
+                      label: zh ? '关闭' : 'Close',
+                      excludeSemantics: true,
+                      child: GestureDetector(
+                        key: const ValueKey('moonClose'),
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () {
+                          Haptics.play('light');
+                          _go(0);
+                        },
+                        child: Glass(
+                          color: glass,
+                          radius: BorderRadius.circular(999),
+                          child: SizedBox(
+                            width: 44,
+                            height: 44,
+                            child: Center(child: LineIcon(LineIcon.close, size: 22, stroke: 2, color: ink)),
+                          ),
+                        ),
                       ),
                     ),
-                  ),
+                  ],
                 ),
               ],
             ),
