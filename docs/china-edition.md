@@ -67,6 +67,9 @@ package ("所有的都必须要打包设计"): `/mnt/project-files/fasting-app/c
   `uInk` in `shaders/orb.frag`), Song digits (`cnSong`, digits added to the Song subset in `tool/cn_fonts.sh`), a small
   seal with the 农历 date beside the disc (`SpringSeal`, `lunarOf`), the flame disc and 开始断食 seal red, the card white
   on the paper. Nothing else goes on the sky, and no 节气 word in the pill ("上面就不用加这个节气这个东西 太满了 真的").
+  The pull-down and the close-up stay the real Moon and Sun; the painting turns into them as the disc grows and back as
+  it shrinks (0.214.0, Tengbo picked "甲 下拉时画变成真月" over leaving the small disc real or painting the close-up too):
+  the close-up passes `ink` to `paintOrb` and the shader fades it out with `uK`. Don't paint the close-up in ink.
   The tab bar's icons change with the paper too (0.213.0, "甲 吉祥四物", `lib/ui/spring_icons.dart`): the sun 日 (a ring
   with a dot, as the oracle bone script writes it) by day and the moon 月 (a crescent with one inner stroke) by night for
   Today (Tengbo: "今天 我觉得还是要以日月区分开来"), a 黄历 page, 双鱼, a 中国结; the chosen one filled with its details cut
