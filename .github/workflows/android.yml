@@ -137,3 +137,54 @@ jobs:
         env:
           PLAY_TOKEN: ${{ steps.google.outputs.access_token }}
         run: tool/play_upload.sh app.bluemoon.fasting "../lightly-${{ steps.v.outputs.version }}-play.aab" internal "${{ steps.v.outputs.version }} (${{ github.run_number }})"
+
+  # Photographs the real Moon wallpaper on an Android emulator (mobile/tool/wallpaper_shot.sh): Android's preview, the
+  # home screen and the lock screen, by night and by day, from the test APK built above. The first wallpaper was shipped
+  # without anyone seeing it run (0.205.0, Tengbo: "so bad"), so its look is never taken on trust again. It runs when a
+  # pull request touches what draws the wallpaper or has the label wallpaper-shot, and when this workflow is run by
+  # hand. The pictures are the run's artifact "moon-wallpaper-pictures" and are printed small in the log. It uses no secret.
+  wallpaper:
+    needs: test-and-build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: Does this change touch the wallpaper?
+        id: ok
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+        run: |
+          go=false
+          if [ "${{ github.event_name }}" = workflow_dispatch ]; then go=true; fi
+          if [ "${{ github.event_name }}" = pull_request ]; then
+            gh api "repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}/files" --paginate --jq '.[].filename' > "$RUNNER_TEMP/files.txt" || true
+            if grep -Eq 'MoonWallpaper\.kt|MoonRenderer\.kt|moon_wall\.frag|moon_wallpaper\.xml|wallpaper_shot\.sh' "$RUNNER_TEMP/files.txt"; then go=true; fi
+            if printf '%s' "$LABELS" | grep -q '"wallpaper-shot"'; then go=true; fi
+          fi
+          echo "go=$go" >> "$GITHUB_OUTPUT"
+          [ "$go" = true ] || echo "::notice::The Moon wallpaper was not photographed: this change does not touch it."
+      - uses: actions/download-artifact@v4
+        if: steps.ok.outputs.go == 'true'
+        with:
+          pattern: lightly-android-*
+          merge-multiple: true
+          path: apk
+      - name: Let the emulator use this machine's processor
+        if: steps.ok.outputs.go == 'true'
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Photograph the wallpaper
+        if: steps.ok.outputs.go == 'true'
+        run: mobile/tool/wallpaper_shot.sh apk/*.apk shots
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.ok.outputs.go == 'true'
+        with:
+          name: moon-wallpaper-pictures
+          path: shots
+          retention-days: 30
