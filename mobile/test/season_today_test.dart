@@ -129,7 +129,7 @@ void main() {
         final c = r(t, 'springCard'), dots = r(t, 'springDots'), act = r(t, 'act');
         expect(c.left, closeTo(16, .5), reason: '$size');
         expect(c.right, closeTo(size.width - 16, .5), reason: '$size');
-        expect(c.height, greaterThanOrEqualTo(62));
+        expect(c.height, greaterThanOrEqualTo(62 - 1e-9), reason: 'at least 62 pt (its edges can carry float noise)');
         expect(dots.left, greaterThanOrEqualTo(c.left + 14 - .5));
         expect(dots.right, lessThanOrEqualTo(c.right - 14 + .5));
         expect(c.bottom, lessThanOrEqualTo(act.top - 8), reason: 'clear of the button at $size');

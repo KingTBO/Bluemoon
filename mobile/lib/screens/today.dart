@@ -478,7 +478,7 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
       k = _l('Planned start', '计划开始');
       clock = clockMs(late);
       final fin = clockMs(late + (p.fast * H).round());
-      tip = _tip(_l('Count from ${clockMs(late)} and you finish at $fin.', '从 ${clockMs(late)} 算起，$fin 结束。'), always: true);
+      tip = _tip(_l('From ${clockMs(late)}, you finish at $fin.', '从 ${clockMs(late)} 算起，$fin 结束。'), always: true);
       act = _l('Start from ${clockMs(late)}', '从 ${clockMs(late)} 开始');
     } else if (mode == 'idle') {
       k = s.fasts.isNotEmpty ? _l('Ready', '准备好了') : _l('First fast', '首次断食');

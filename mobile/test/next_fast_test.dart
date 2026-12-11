@@ -57,7 +57,7 @@ void main() {
     expect(s.missedStart(DateTime.now().millisecondsSinceEpoch), planned);
     expect(t.widget<Text>(k('readK')).data, 'Planned start');
     expect(digits(t), clockMs(planned));
-    expect(find.text('Count from ${clockMs(planned)} and you finish at ${clockMs(planned + 16 * H)}.'), findsOneWidget);
+    expect(find.text('From ${clockMs(planned)}, you finish at ${clockMs(planned + 16 * H)}.'), findsOneWidget);
     expect(actLabel(t), 'Start from ${clockMs(planned)}');
     expect(k('startNow'), findsOneWidget);
     expect(find.text('Start now instead'), findsOneWidget);
