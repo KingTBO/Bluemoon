@@ -72,7 +72,7 @@ package ("所有的都必须要打包设计"): `/mnt/project-files/fasting-app/c
   the close-up passes `ink` to `paintOrb` and the shader fades it out with `uK`. Don't paint the close-up in ink.
   The tab bar's icons change with the paper too (0.213.0, "甲 吉祥四物", `lib/ui/spring_icons.dart`): the sun 日 (a ring
   with a dot, as the oracle bone script writes it) by day and the moon 月 (a crescent with one inner stroke) by night for
-  Today (Tengbo: "今天 我觉得还是要以日月区分开来"), a 黄历 page, 双鱼, a 中国结; the chosen one filled with its details cut
+  Today (Tengbo: "今天 我觉得还是要以日月区分开来"), a 黄历 page, a round 灯笼 on its string for Friends (0.218.0, Tengbo: "朋友这一块儿，我觉得改成灯笼吧"; 双鱼 until then), a 中国结; the chosen one filled with its details cut
   out. One set of drawing steps feeds Flutter's painter and `tool/spring_tab_icons.mjs`, which draws the template pictures
   Apple's own tab bar needs (`ios/Runner/Assets.xcassets/Spring*.imageset`, `img:` names through `NativeTabBar`); run the
   tool after changing a drawing. Tests: `test/season_tabs_test.dart`.
