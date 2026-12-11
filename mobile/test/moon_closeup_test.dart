@@ -25,6 +25,7 @@ Future<ValueNotifier<MoonInfo?>> moon(
   MoonInfo? say = info,
   double amt = 1,
   SkyTheme sky = SkyTheme.night,
+  bool ink = false,
 }) async {
   MoonCloseUp.reset();
   Orb.flat = false;
@@ -46,7 +47,7 @@ Future<ValueNotifier<MoonInfo?>> moon(
             c: sky,
             child: Align(
               alignment: const Alignment(0, -.55),
-              child: Orb(key: const ValueKey('orb'), p: p, wane: wane, moon: amt, night: sky.dark, full: false, boost: 0, label: 'Fast progress: 31%', closeUp: n),
+              child: Orb(key: const ValueKey('orb'), p: p, wane: wane, moon: amt, night: sky.dark, full: false, boost: 0, label: 'Fast progress: 31%', closeUp: n, ink: ink),
             ),
           ),
         ),
@@ -117,6 +118,46 @@ void main() {
     expect(last, closeTo(r0, 1), reason: 'the last frame was the moon at its own size');
     expect((disc().c - home.center).distance, lessThan(1), reason: 'in its own place');
     expect(orbShown(t), isTrue, reason: 'and Today\'s moon is back');
+  });
+
+  testWidgets('轻伴\'s season: the ink painting turns into the real Moon as it grows, and back as it shrinks', (t) async {
+    // Tengbo picked "甲 下拉时画变成真月" (2026-12-11): Today keeps the ink-wash moon and 朱砂 sun, the close-up stays the real
+    // Moon and Sun, and the way between them is the cross-fade, so nothing jumps between the two looks
+    await moon(t, ink: true);
+    await t.tap(k('orb'));
+    await t.pump();
+    expect(MoonCloseUp.lastInk, 1, reason: 'the first frame is Today\'s own painting');
+    var last = MoonCloseUp.lastInk, fading = 0;
+    for (var i = 0; i < 120; i++) {
+      await t.pump(const Duration(milliseconds: 16));
+      final now = MoonCloseUp.lastInk;
+      expect(now, lessThanOrEqualTo(last + 1e-9), reason: 'frame $i: the ink only goes out on the way up');
+      if (now > 0 && now < 1) fading++;
+      last = now;
+    }
+    expect(MoonCloseUp.lastInk, 0, reason: 'the large moon is the real Moon');
+    expect(fading, greaterThanOrEqualTo(4), reason: 'and the ink went out over several frames, not in one step: $fading');
+
+    await t.tapAt(const Offset(120, 420));
+    await t.pump();
+    last = MoonCloseUp.lastInk;
+    for (var i = 0; i < 120 && k('moonCloseUp').evaluate().isNotEmpty; i++) {
+      await t.pump(const Duration(milliseconds: 16));
+      if (k('moonCloseUp').evaluate().isEmpty) break;
+      final now = MoonCloseUp.lastInk;
+      expect(now, greaterThanOrEqualTo(last - 1e-9), reason: 'frame $i: the ink only comes back on the way down');
+      last = now;
+    }
+    expect(last, 1, reason: 'the last frame was the painting again, as Today shows it');
+
+    // Bluemoon and 轻伴 outside the season: never any ink
+    await t.pumpWidget(const SizedBox());
+    await moon(t);
+    await t.tap(k('orb'));
+    await t.pump();
+    expect(MoonCloseUp.lastInk, 0);
+    await t.pump(const Duration(seconds: 1));
+    expect(MoonCloseUp.lastInk, 0);
   });
 
   testWidgets('a tap while it is still growing turns it round from where it is, and the close button closes it', (t) async {

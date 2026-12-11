@@ -7,7 +7,8 @@
 // picture could not be read: the sun is then drawn here, from nothing. uSun is grey, the Sun's brightness; its gold is
 // given here.
 // uInk is 1 for 轻伴's 节后轻断季 on Today (Tengbo picked "甲 水墨宣纸", 2026-12-11): the same real surfaces, but the sun
-// is a 朱砂 vermilion disc and the moon an ink wash, pale with grey seas, on paper. The close-up (uK = 1) stays real.
+// is a 朱砂 vermilion disc and the moon an ink wash, pale with grey seas, on paper. The ink goes out with uK, so in the
+// close-up the painting turns into the real Moon or Sun as it grows, and back on the way down (0.214.0).
 #version 460 core
 #include <flutter/runtime_effect.glsl>
 
