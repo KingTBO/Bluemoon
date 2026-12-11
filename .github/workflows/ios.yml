@@ -296,3 +296,62 @@ jobs:
       - name: Remove the key
         if: always()
         run: rm -rf "$RUNNER_TEMP/asc"
+
+  # Photographs StandBy's screen for a running fast in an iPhone simulator (mobile/tool/standby/preview.sh): the Live
+  # Activity's own StandView, drawn the way StandBy shows it, at seven moments of a fast. The first StandBy screen was
+  # shipped without anyone seeing it drawn (0.205.0: a grey box in a thin band; Tengbo: "extraordinary bad"), and a
+  # branch reaches TestFlight only once merged, so this is how its look is seen before a merge. It runs when a pull
+  # request touches the Live Activity or its pictures, or has the label standby-shot, and when this workflow is run by
+  # hand. The pictures are the run's artifact "standby-pictures" and are printed small in the log. It uses no secret.
+  standby-gate:
+    if: github.event_name != 'workflow_dispatch' || inputs.send_build == ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      pull-requests: read
+    outputs:
+      go: ${{ steps.ok.outputs.go }}
+    steps:
+      - name: Does this change touch StandBy?
+        id: ok
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+        run: |
+          go=false
+          if [ "${{ github.event_name }}" = workflow_dispatch ]; then go=true; fi
+          if [ "${{ github.event_name }}" = pull_request ]; then
+            gh api "repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}/files" --paginate --jq '.[].filename' > "$RUNNER_TEMP/files.txt" || true
+            if grep -Eq '^mobile/ios/LightlyLive/|^mobile/tool/standby/' "$RUNNER_TEMP/files.txt"; then go=true; fi
+            if printf '%s' "$LABELS" | grep -q '"standby-shot"'; then go=true; fi
+          fi
+          echo "go=$go" >> "$GITHUB_OUTPUT"
+          [ "$go" = true ] || echo "::notice::StandBy was not photographed: this change does not touch it."
+
+  standby:
+    needs: [mac, standby-gate]
+    if: needs.standby-gate.outputs.go == 'true'
+    runs-on: ${{ fromJSON(needs.mac.outputs.runs-on) }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Photograph StandBy
+        run: mobile/tool/standby/preview.sh "$RUNNER_TEMP/standby"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: standby-pictures
+          path: ${{ runner.temp }}/standby
+          retention-days: 30
+      # small copies in the log too, for reading the result where artifacts can't be fetched
+      - name: Small copies
+        if: always()
+        working-directory: ${{ runner.temp }}/standby
+        run: |
+          for f in *.png; do
+            [ -e "$f" ] || continue
+            sips -Z 1300 -s format jpeg -s formatOptions 70 "$f" --out "${f%.png}.jpg" >/dev/null
+            echo "=====SHOT ${f%.png}"
+            base64 -i "${f%.png}.jpg" | fold -w 20000
+            echo "=====END"
+          done

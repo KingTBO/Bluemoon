@@ -10,13 +10,14 @@ import '../state/store.dart';
 import 'live.dart';
 
 /// The Moon wallpaper on Android (Tengbo picked "C · Android live wallpaper" from pictures, 2026-12-11, after asking for
-/// the Moon as the phone's screensaver): the real Moon, or the Sun by day, behind the lock screen and the home screen,
-/// lit as far as the fast has come. The person picks it once, from Me; the drawing is MoonWallpaper.kt, which runs
-/// without the app and works out the light from the clock.
+/// the Moon as the phone's screensaver, then asked for it to be the close-up itself, moving, set from the close-up): the
+/// real Moon, or the Sun by day, behind the lock screen and the home screen, lit as far as the fast has come. The person
+/// sets it from the close-up's top right button or from Me; the drawing is MoonWallpaper.kt, which runs without the app
+/// and works out the light from the clock.
 ///
 /// The app only hands it what Today knows: a running fast's start and goal, how full the last fast left the moon and
-/// until when (the eating window: the moon rests, as on Today), the language, and the next sunrises and sunsets. It stays
-/// on the phone. Nothing about weight, plans, streaks or friends.
+/// until when (the eating window: the moon rests, as on Today), and the next sunrises and sunsets. It stays on the
+/// phone. Nothing about weight, plans, streaks or friends, and no words: the wallpaper shows none.
 class Wallpaper extends ChangeNotifier {
   Wallpaper._();
   static final i = Wallpaper._();
@@ -49,12 +50,9 @@ class Wallpaper extends ChangeNotifier {
   /// What the wallpaper draws from, for this state at [now].
   static Map<String, dynamic> payload(Store s, int now) {
     final c = s.cur, le = s.lastFast;
-    final zh = s.lang == null ? WidgetsBinding.instance.platformDispatcher.locale.languageCode == 'zh' : s.lang == 'zh';
     return {
-      'lang': zh ? 'zh' : 'en',
       if (c != null) 'start': c.start,
       if (c != null) 'goal': c.start + (c.goalH * H).round(),
-      if (c != null && (c.planId == 'ramadan' || c.planId == 'sunna')) 'ram': true,
       // the eating window: the moon rests as full as the last fast made it (lib/screens/today.dart)
       if (c == null && le != null && le.ended) 'rest': discFill(hours(le), le.goalH),
       if (c == null && le != null && le.ended) 'restUntil': le.end! + (Store.eatH(le) * H).round(),

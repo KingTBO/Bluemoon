@@ -520,9 +520,8 @@ struct Wedge: Shape {
 
 enum Live {
   static let cream = Color(red: 0xF4 / 255, green: 0xEF / 255, blue: 0xE2 / 255)
-  /// StandBy's sky, the night blue of the app's close-up
-  static let night = Color(red: 0x14 / 255, green: 0x1A / 255, blue: 0x3A / 255)
-  static let nightLow = Color(red: 0x07 / 255, green: 0x0A / 255, blue: 0x1A / 255)
+  /// StandBy's shadow on the Moon (MoonShadow): multiplied onto the picture, it leaves the seas faintly showing in night blue
+  static let moonDark = Color(red: 0.09, green: 0.105, blue: 0.15)
   static let unlitIsland = Color(red: 0x3A / 255, green: 0x3A / 255, blue: 0x3C / 255)
   /// the countdown's colour: the sun's yellow on the black island and a dark Lock Screen, a deep amber on a light one
   static let sunYellow = Color(red: 1, green: 0xD0 / 255, blue: 0x45 / 255)
@@ -636,7 +635,8 @@ struct Words {
 
 /// The Lock Screen card, or the whole screen in StandBy, an iPhone charging on its side (Tengbo picked "A · StandBy, full
 /// screen" from pictures, 2026-12-11, after asking for the Moon as the phone's screensaver: iPhone lets no app set the
-/// wallpaper, and StandBy is the one place a fast can fill the screen). iPhones before iOS 17 have no StandBy.
+/// wallpaper or take the Lock Screen over as a music player's cover does, and StandBy is the one place a fast can fill
+/// the screen). iPhones before iOS 17 have no StandBy.
 struct LockOrStand: View {
   let a: LightlyFastAttributes
   let s: LightlyFastAttributes.ContentState
@@ -660,108 +660,173 @@ struct StandAware: View {
 
   var body: some View {
     if full {
+      // black to the screen's edges, like Apple's own StandBy screens: iPhone spreads the card's colour over the whole
+      // screen (0.205.0 painted a blue of its own inside the card, which stayed a band across the middle)
       StandView(a: a, s: s, stale: stale)
+        .activityBackgroundTint(Color.black)
     } else {
       LockView(a: a, s: s, stale: stale)
     }
   }
 }
 
-/// StandBy: the real Moon on the left, as large as the screen allows, lit as far as the fast has come (a real phase, as
-/// in the app's close-up), and the time left on the right, counting by itself. By day the Sun, whole and lit, as in the
-/// close-up. Nothing else: no route, signs or button (the phone is across the room). StandBy's own night mode turns it
-/// red in the dark by itself.
+/// StandBy (Tengbo picked "The Moon leads" from pictures, 2026-12-11, after 0.205.0's first try showed a grey box in a
+/// thin band): on black, the real Moon as large as the card allows, lit as far as the fast has come, and beside it the
+/// time left in the phone's own type, large enough for across the room. By day the Sun, whole. Nothing else: no route,
+/// signs or button. StandBy shows the Lock Screen card at twice its size, so every size here is half of what is seen.
+/// The card takes its full height, 160 points (a view that asks for none is given a strip), and its pictures are small
+/// enough for iPhone to draw (tool/standby/render_discs.py). StandBy's night mode turns it red in the dark by itself.
 struct StandView: View {
   let a: LightlyFastAttributes
   let s: LightlyFastAttributes.ContentState
   let stale: Bool
 
+  /// the ball's width on the card, the size its pictures are made for
+  static let ball: CGFloat = 142
+
   var body: some View {
     let t = Words(a.lang, ram: a.ram ?? false)
-    let ph = Phase(s, stale: stale)
-    let done = ph == .done
-    GeometryReader { g in
-      let d = min(g.size.height * 0.9, g.size.width * 0.46)
-      HStack(spacing: g.size.width * 0.06) {
-        StandOrb(p: done ? 1 : s.progress, sun: s.sun)
-          .frame(width: d, height: d)
-        VStack(alignment: .leading, spacing: d * 0.03) {
-          Group {
-            if s.ended != nil {
-              Text(t.ended)
-            } else if done {
-              Text(t.reached).foregroundStyle(Live.green)
-            } else {
-              Text(t.timeLeft)
-            }
+    let done = Phase(s, stale: stale) == .done
+    let quiet = Live.cream.opacity(0.62)
+    HStack(spacing: 24) {
+      StandOrb(a: a, s: s, done: done)
+        .frame(width: StandView.ball, height: StandView.ball)
+      VStack(alignment: .leading, spacing: 2) {
+        Group {
+          if s.ended != nil {
+            Text(t.ended).foregroundStyle(quiet)
+          } else if done {
+            Text(t.reached).foregroundStyle(Live.green)
+          } else {
+            Text(t.timeLeft).foregroundStyle(quiet)
           }
-          .font(.system(size: d * 0.085, weight: .medium))
-          .foregroundStyle(Live.cream.opacity(0.62))
-          Group {
-            if let e = s.ended {
-              Text(t.duration(e.timeIntervalSince(a.start)))
-            } else {
-              Live.big(a, done: done)
-            }
-          }
-          .font(.system(size: d * 0.27, weight: .regular))
-          .monospacedDigit()
-          .foregroundStyle(Live.cream)
-          .lineLimit(1)
-          .minimumScaleFactor(0.4)
-          Text("\(t.goal) \(Live.hm(a.goal))")
-            .font(.system(size: d * 0.085, weight: .medium))
-            .monospacedDigit()
-            .foregroundStyle(Live.cream.opacity(0.62))
         }
-        Spacer(minLength: 0)
+        .font(.system(size: 12, weight: .semibold))
+        .lineLimit(1)
+        Group {
+          if let e = s.ended {
+            Text(t.duration(e.timeIntervalSince(a.start)))
+          } else {
+            Live.big(a, done: done)
+          }
+        }
+        .font(.system(size: 42, weight: .medium))
+        .monospacedDigit()
+        .foregroundStyle(Live.cream)
+        .lineLimit(1)
+        .minimumScaleFactor(0.5)
+        Text("\(t.goal) \(Live.hm(a.goal))")
+          .font(.system(size: 12, weight: .semibold))
+          .monospacedDigit()
+          .foregroundStyle(quiet)
+          .lineLimit(1)
+      }
+      // a time that counts by itself asks for all the width there is and would push the Moon to the edge: a column of
+      // its own width keeps the two together in the middle
+      .frame(width: 170, alignment: .leading)
+    }
+    .frame(maxWidth: .infinity)
+    .frame(height: 160)
+  }
+}
+
+/// StandBy's Moon or Sun. The Moon is lit from the right as far as the fast has come, and its shadow moves by itself
+/// (MoonShadow); once the goal is reached it is whole, with a pale ring of light. The Sun has no phase.
+struct StandOrb: View {
+  let a: LightlyFastAttributes
+  let s: LightlyFastAttributes.ContentState
+  let done: Bool
+
+  var body: some View {
+    let whole = (done && s.ended == nil) || a.goal <= a.start
+    ZStack {
+      if s.sun {
+        StandGlow(color: Color(red: 1, green: 0.55, blue: 0.13), strength: 0.5)
+        StandBall(name: "StandSun")
+      } else {
+        if whole { StandGlow(color: Color(red: 0.86, green: 0.9, blue: 1), strength: 0.34) }
+        StandBall(name: "StandMoon")
+        if !whole { MoonShadow(a: a, fixed: s.ended == nil ? nil : s.progress) }
+      }
+    }
+  }
+}
+
+/// One whole picture of the ball and, over it, the same ball as four quarters at twice the sharpness, since StandBy
+/// shows everything at twice its size and iPhone refuses any one picture larger than the card. Should a hairline ever
+/// open between the quarters, the whole picture under them shows through, in the same colours.
+struct StandBall: View {
+  let name: String
+
+  var body: some View {
+    ZStack {
+      part("")
+      VStack(spacing: 0) {
+        HStack(spacing: 0) { part("1"); part("2") }
+        HStack(spacing: 0) { part("3"); part("4") }
+      }
+    }
+    .clipShape(Circle())
+  }
+
+  private func part(_ n: String) -> some View {
+    Image(name + n).resizable().interpolation(.high)
+  }
+}
+
+/// The part of the Moon the light has not reached. iPhone redraws a Live Activity only now and then, and the only
+/// things that move between are its own clocks and progress bars, so the shadow is made of those: one thin bar across
+/// each strip of the ball, as wide as the ball is there, emptying from the right as the fast goes on. Side by side their
+/// ends draw the curved edge of a real phase, and it reaches the left rim at the goal. Multiplied onto the picture, the
+/// shadow keeps the Moon's seas faintly showing in night blue, as in the close-up. [fixed] is for a fast that has
+/// ended: the shadow stays where the fast left it.
+struct MoonShadow: View {
+  let a: LightlyFastAttributes
+  let fixed: Double?
+  private let row: CGFloat = 4
+
+  var body: some View {
+    GeometryReader { g in
+      let d = min(g.size.width, g.size.height)
+      VStack(spacing: 0) {
+        ForEach(0..<Int((d / row).rounded(.up)), id: \.self) { i in
+          let y = (CGFloat(i) + 0.5) * row / d * 2 - 1
+          bar
+            .progressViewStyle(.linear)
+            .tint(Live.moonDark)
+            .scaleEffect(x: 1, y: 4, anchor: .center)
+            .frame(width: max(d * max(1 - y * y, 0).squareRoot(), 1), height: row)
+            .clipped()
+        }
       }
       .frame(width: g.size.width, height: g.size.height)
     }
-    .padding(.horizontal, 8)
-    .background(LinearGradient(colors: [Live.night, Live.nightLow], startPoint: .topLeading, endPoint: .bottomTrailing))
+    .blur(radius: 2)
+    .clipShape(Circle())
+    .blendMode(.multiply)
+  }
+
+  @ViewBuilder private var bar: some View {
+    if let fixed {
+      ProgressView(value: 1 - min(max(fixed, 0), 1))
+    } else {
+      ProgressView(timerInterval: a.start...a.goal, countsDown: true, label: { EmptyView() }, currentValueLabel: { EmptyView() })
+    }
   }
 }
 
-/// The Moon (or the Sun) of StandBy: pictures of the whole Moon and Sun from NASA's maps in the app's colours
-/// (tool/standby/render_discs.py). The Moon's dark part shows faintly in night blue, as in the close-up; the lit part
-/// is a real phase, the light coming from the right.
-struct StandOrb: View {
-  let p: Double
-  let sun: Bool
+/// A soft ring of light just outside the ball: the Sun's glow, and the full Moon's once the goal is reached. It ends
+/// inside the card's height.
+struct StandGlow: View {
+  let color: Color
+  let strength: Double
 
   var body: some View {
-    let img = Image(sun ? "StandSun" : "StandMoon").resizable().interpolation(.high).aspectRatio(1, contentMode: .fit)
-    if sun {
-      img
-    } else {
-      ZStack {
-        img.colorMultiply(Color(red: 0.17, green: 0.21, blue: 0.40)).opacity(0.9)
-        img.mask(Terminator(p: min(max(p, 0), 1)).fill(Color.white).blur(radius: 1.5))
-      }
+    GeometryReader { g in
+      let r = min(g.size.width, g.size.height) / 2
+      RadialGradient(colors: [color.opacity(strength), color.opacity(0)], center: .center, startRadius: r * 0.97, endRadius: r * 1.12)
+        .frame(width: r * 2.3, height: r * 2.3)
+        .position(x: g.size.width / 2, y: g.size.height / 2)
     }
-  }
-}
-
-/// The lit part of a ball lit from the right, [p] of it (0 dark, 0.5 half, 1 full): the right half's rim, then back up
-/// along the shadow's edge, which a ball shows as half an ellipse.
-struct Terminator: Shape {
-  var p: Double
-  func path(in r: CGRect) -> Path {
-    let c = CGPoint(x: r.midX, y: r.midY), rad = min(r.width, r.height) / 2
-    var path = Path()
-    if p <= 0 { return path }
-    if p >= 1 { return Path(ellipseIn: CGRect(x: c.x - rad, y: c.y - rad, width: rad * 2, height: rad * 2)) }
-    let k = 1 - 2 * p
-    path.move(to: CGPoint(x: c.x, y: c.y - rad))
-    // with y pointing down, "clockwise: false" turns clockwise on screen: top, right, bottom
-    path.addArc(center: c, radius: rad, startAngle: .degrees(-90), endAngle: .degrees(90), clockwise: false)
-    let n = 64
-    for i in 0...n {
-      let y = 1 - 2 * Double(i) / Double(n)
-      path.addLine(to: CGPoint(x: c.x + k * (1 - y * y).squareRoot() * rad, y: c.y + y * rad))
-    }
-    path.closeSubpath()
-    return path
   }
 }
