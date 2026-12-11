@@ -29,7 +29,7 @@ class HintGlow extends StatefulWidget {
   final VoidCallback? onDone;
 
   /// Around a round button instead of Start fast: the line sits this far outside it on every side (the close-up's
-  /// wallpaper button, 0.214.0). Null: Start fast's own place.
+  /// wallpaper button, 0.215.0). Null: Start fast's own place.
   final double? out;
   const HintGlow({super.key, required this.child, required this.on, required this.ink, this.calm = false, this.onDone, this.out});
 
