@@ -81,7 +81,18 @@ extension RamStore on Store {
   bool ramKept(String k) => ramKeptFast(k) != null;
 
   /// A day's mark: 'made' (made up), 'rest' (not fasting), 'kept', or '' (not yet).
-  String ramMark(String k) => ramMade.containsKey(k) ? 'made' : (ramOff.contains(k) ? 'rest' : (ramKept(k) ? 'kept' : ''));
+  /// In the preview, the demo month's days before its today read as kept (no fast is written for them).
+  String ramMark(String k) =>
+      ramMade.containsKey(k) ? 'made' : (ramOff.contains(k) ? 'rest' : (ramKept(k) || _ramDemo(k) ? 'kept' : ''));
+
+  /// A day of the preview's demo month (0.221.0): a pretend day before the day the preview was set to.
+  bool _ramDemo(String k) {
+    final to = ramDemoTo;
+    return to != null && keyLT(k, to) && _ramPretend(k);
+  }
+
+  /// The demo month's one day not fasted (day 6), so "to make up" shows too.
+  static const ramDemoRest = 6;
 
   bool ramOffToday(int now) => ramOff.contains(dayKey(now));
 
@@ -301,6 +312,8 @@ extension RamStore on Store {
     if (day == null) _ramUnpark();
     ramPreview = day == null ? null : addDays(dayKey(now), 1 - day);
     if (day == null) {
+      ramDemoTo = null;
+      prefs?.remove(Store.ramDemoToKey);
       prefs?.remove(Store.ramPreviewKey);
       // Ramadan mode goes back to how it was before the preview (Tengbo, 2026-12-10: it stayed on, on both phones)
       final was = prefs?.getString(Store.ramOnWasKey);
@@ -313,6 +326,14 @@ extension RamStore on Store {
       // the pretend days before today stay unmarked: a ramNext left from earlier (the web app's) once filled them all
       // as kept, beside the real fasts of those days (0.190.0)
       if (old == null || ramNext == null || keyLT(ramNext!, dayKey(now))) ramNext = dayKey(now);
+      // the demo month (Tengbo, 2026-12-11: "demo data when its day 13, day 29"): the days before today read as kept and
+      // day 6 was not fasted, so it is one to make up. Nothing is written into the fasts: no totals, no backup.
+      if (old != ramPreview) {
+        ramDemoTo = dayKey(now);
+        prefs?.setString(Store.ramDemoToKey, ramDemoTo!);
+        final rest = addDays(ramPreview!, ramDemoRest - 1);
+        if (day > ramDemoRest && _ramPretend(rest) && !ramOff.contains(rest)) ramOff = [...ramOff, rest];
+      }
     }
     save(quiet: quiet);
   }
