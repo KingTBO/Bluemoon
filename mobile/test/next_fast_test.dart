@@ -1,6 +1,6 @@
 // "I forgot to start" (Tengbo, 2026-12-11: testers "forgot to go back to the app and to start fasting"; picked
-// "A · Planned time first"). When the app opens after the planned start of the next fast (the end of the last eating
-// window) and nothing was started, Today keeps the planned time as its large number and the yellow button counts the
+// "A · Planned time first"). When the app opens after the planned start of the next fast (the usual start time from
+// setup, else the end of the last eating window) and nothing was started, Today keeps the planned time as its large number and the yellow button counts the
 // fast from it, with a quiet "Start now instead" under it. Inline on Today, never a popup; only until the fast it would
 // have been reaches its goal; never a start later than now.
 import 'dart:convert';
@@ -117,6 +117,63 @@ void main() {
     expect(actLabel(t), '从 $p 开始');
     expect(find.text('改为现在开始'), findsOneWidget);
     expect(find.text('从 $p 算起，${clockMs(s.nextPlanned()! + 16 * H)} 结束。'), findsOneWidget);
+  });
+
+  // The usual start from setup (Tengbo, 2026-12-11: "base on when they set up, when do they usually stop eating"):
+  // the planned start is that clock time, not the end of the plan's eating window.
+  group('the usual start time decides the planned start', () {
+    String hm(int ms) => clockMs(ms);
+    Store mk(int end, double goalH, String? usual, {String plan = '16'}) => Store()
+      ..usualStart = usual
+      ..fasts.add(Fast.fromJson({'id': 'a', 'start': end - (goalH * H).round(), 'end': end, 'goalH': goalH, 'plan': plan}));
+    int at(int d, int h, [int m = 0]) => DateTime(2026, 12, 10 + d, h, m).millisecondsSinceEpoch;
+
+    test('a 16:8 fast that ended at 13:00 with a usual 20:00 start: 20:00 the same day', () {
+      final s = mk(at(0, 13), 16, '20:00');
+      expect(hm(s.nextPlanned()!), '20:00');
+      expect(s.nextPlanned(), at(0, 20));
+    });
+    test('ended late, at 15:30: still 20:00, sooner than the 8 hour window', () {
+      expect(mk(at(0, 15, 30), 16, '20:00').nextPlanned(), at(0, 20));
+    });
+    test('ended at 19:00, less than 2 hours before it: the next day at 20:00', () {
+      expect(mk(at(0, 19), 16, '20:00').nextPlanned(), at(1, 20));
+    });
+    test('ended at 21:00, after it: the next day at 20:00', () {
+      expect(mk(at(0, 21), 16, '20:00').nextPlanned(), at(1, 20));
+    });
+    test('a usual start after midnight: 00:30 follows a fast that ended at 18:00', () {
+      expect(mk(at(0, 18), 16, '00:30').nextPlanned(), at(1, 0, 30));
+    });
+    test("no usual start: the plan's eating window, as before", () {
+      expect(mk(at(0, 13), 16, null).nextPlanned(), at(0, 21));
+    });
+    test('a Ramadan fast keeps its own window', () {
+      expect(mk(at(0, 17), 13, '20:00', plan: 'ramadan').nextPlanned(), at(0, 17) + 11 * H);
+    });
+  });
+
+  testWidgets("Today: the usual start has passed while the plan's window still runs: Start from the usual time", (t) async {
+    final now = DateTime.now().millisecondsSinceEpoch, u = DateTime.fromMillisecondsSinceEpoch(now - H);
+    final usual = '${u.hour.toString().padLeft(2, '0')}:${u.minute.toString().padLeft(2, '0')}';
+    // a 16 hour fast that ended 5 hours ago: its 8 hour window has 3 hours to go, the usual start was an hour ago
+    final s = await late(t, lateH: -3, more: {'prefs': {'usualStart': usual}});
+    final planned = s.nextPlanned()!;
+    expect(clockMs(planned), usual);
+    expect(t.widget<Text>(k('readK')).data, 'Planned start');
+    expect(actLabel(t), 'Start from $usual');
+    expect(k('startNow'), findsOneWidget);
+  });
+
+  testWidgets('Today: before the usual start the eating window counts to it', (t) async {
+    final now = DateTime.now().millisecondsSinceEpoch, u = DateTime.fromMillisecondsSinceEpoch(now + 2 * H);
+    final usual = '${u.hour.toString().padLeft(2, '0')}:${u.minute.toString().padLeft(2, '0')}';
+    // the fast ended 3 hours ago: the plan's window would end in 5 hours, the usual start comes in 2
+    final s = await late(t, lateH: -5, more: {'prefs': {'usualStart': usual}});
+    expect(clockMs(s.nextPlanned()!), usual);
+    expect(t.widget<Text>(k('readK')).data, 'Next fast');
+    expect(find.text(usual), findsWidgets);
+    expect(k('startNow'), findsNothing);
   });
 
   for (final w in [360.0, 412.0, 430.0]) {

@@ -430,11 +430,30 @@ class Store extends ChangeNotifier {
 
   static double eatH(Fast f) => f.goalH >= 24 ? 12 : (24 - f.goalH).clamp(1, 24).toDouble();
 
-  /// When the next fast is planned to start: the end of the last fast's eating window. Null with no fast yet or one running.
+  /// Hours from the end of [f] to the planned start of the next fast. With a usual start time from setup or Me
+  /// (Tengbo, 2026-12-11: base it on "when they set up, when do they usually stop eating") it is the first such time at
+  /// least [eatMin] hours after the fast ended; without one, or after a Ramadan or sunna fast, the plan's own window.
+  double eatFor(Fast f) {
+    final us = usualStart, end = f.end;
+    if (us == null || end == null || f.plan == 'ramadan' || f.plan == 'sunna') return eatH(f);
+    final parts = us.split(':'), hh = int.tryParse(parts[0]), mm = parts.length > 1 ? int.tryParse(parts[1]) ?? 0 : 0;
+    if (hh == null) return eatH(f);
+    final e = DateTime.fromMillisecondsSinceEpoch(end);
+    for (var d = 0; d < 3; d++) {
+      final at = DateTime(e.year, e.month, e.day + d, hh, mm).millisecondsSinceEpoch;
+      if (at >= end + (eatMin * H).round()) return (at - end) / H;
+    }
+    return eatH(f);
+  }
+
+  /// A fast that ends close to the usual start leaves at least this long to eat: the planned start moves to the next day.
+  static const eatMin = 2.0;
+
+  /// When the next fast is planned to start: the usual start time after the last fast (see [eatFor]), else the end of its eating window. Null with no fast yet or one running.
   int? nextPlanned() {
     final le = lastFast;
     if (cur != null || le == null || !le.ended) return null;
-    return le.end! + (eatH(le) * H).round();
+    return le.end! + (eatFor(le) * H).round();
   }
 
   /// The planned start when it has passed and nothing was started (Tengbo, 2026-12-11: testers "forgot to go back to
@@ -484,7 +503,7 @@ class Store extends ChangeNotifier {
   ({int a, int b})? cheatSpan(String k) {
     final le = lastFast;
     if (le?.end == null || cur != null) return null;
-    final a = le!.end! + (eatH(le) * H).round();
+    final a = le!.end! + (eatFor(le) * H).round();
     if (dayKey(a + (plan.fast * H).round()) != k) return null;
     final d = DateTime.fromMillisecondsSinceEpoch(a);
     return (a: a, b: DateTime(d.year, d.month, d.day + 1, d.hour, d.minute).millisecondsSinceEpoch);
