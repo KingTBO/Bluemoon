@@ -403,17 +403,20 @@ class DaysState extends State<DaysScreen> with TickerProviderStateMixin {
             ),
           ),
         ),
-        Pressable(
-          key: const ValueKey('goToday'),
-          scale: .97,
-          onTap: widget.onGoToday,
-          child: Container(
-            constraints: const BoxConstraints(minHeight: 52),
-            alignment: Alignment.center,
-            decoration: BoxDecoration(color: pal.fill, borderRadius: BorderRadius.circular(999)),
-            child: Text(l('Start a fast', '开始断食'), style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: pal.label)),
+        // the way to Today's Start, only while no fast runs: once the first fast has begun it has nothing to do
+        // (Tengbo, 2026-12-11: "开始断食了 … 就不应该再出现 这个开始断食的按键了 有点多余了")
+        if (s.cur == null)
+          Pressable(
+            key: const ValueKey('goToday'),
+            scale: .97,
+            onTap: widget.onGoToday,
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 52),
+              alignment: Alignment.center,
+              decoration: BoxDecoration(color: pal.fill, borderRadius: BorderRadius.circular(999)),
+              child: Text(l('Start a fast', '开始断食'), style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: pal.label)),
+            ),
           ),
-        ),
         // only while nothing is logged at all: bring the old fasts over instead
         if (s.fasts.isEmpty && !isChina)
           Pressable(
