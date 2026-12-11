@@ -1468,6 +1468,9 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
     final lit = {for (var i = 1; i <= se.days; i++) if (fd.containsKey(addDays(se.first, i - 1))) i};
     final lantern = lanternDays.contains(dayKey(now)) || (s.springPreview != null && n == 7);
     final head = st > 0 ? '$st 天连续' : (none ? '还没有连续记录' : '目前没有连续记录');
+    // the right side says the cheat days, as the everyday streak row does (Tengbo, 2026-12-12: "banner 最好也能加上，就是
+    // 还有一个弹性日"); on 元宵 the night comes first
+    final cheat = _cheatLine();
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
       child: SpringCard(
@@ -1475,10 +1478,22 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
         day: n,
         days: se.days,
         lit: lit,
-        note: lantern ? '今晚元宵' : '共 ${se.days} 天',
+        note: lantern ? '今晚元宵 · $cheat' : cheat,
         onTap: open ? () => streakSheet(context, s, head, dots) : null,
       ),
     );
+  }
+
+  /// The cheat days in one line, under the streak and on the season's card: one set ahead for tomorrow is the news;
+  /// otherwise how many are left.
+  String _cheatLine() {
+    final b = s.flex.bank ?? 0;
+    final span = s.cheatTomorrow(now) ? s.cheatSpan(addDays(dayKey(now), 1)) : null;
+    return s.cheatTomorrow(now)
+        ? (span != null ? _l('Cheat day until ${nearTxt(span.b, now, false)}', '弹性日到${nearTxt(span.b, now, true)}') : _l('Cheat day tomorrow', '明天是弹性日'))
+        : b == 0
+        ? _l('No cheat days left', '弹性日已用完')
+        : _l('$b cheat ${b == 1 ? 'day' : 'days'} left', '还有 $b 个弹性日');
   }
 
   Widget _streak(SkyTheme c, int st, bool cm, List<({String status, bool today})> dots, bool offOn, bool none) {
@@ -1489,14 +1504,7 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
         : none
         ? _l('No streak yet', '还没有连续记录')
         : _l('No streak running', '目前没有连续记录');
-    final open = !offOn && !cm, b = s.flex.bank ?? 0;
-    // one set ahead for tomorrow is the news; otherwise how many are left
-    final span = s.cheatTomorrow(now) ? s.cheatSpan(addDays(dayKey(now), 1)) : null;
-    final sub = s.cheatTomorrow(now)
-        ? (span != null ? _l('Cheat day until ${nearTxt(span.b, now, false)}', '弹性日到${nearTxt(span.b, now, true)}') : _l('Cheat day tomorrow', '明天是弹性日'))
-        : b == 0
-        ? _l('No cheat days left', '弹性日已用完')
-        : _l('$b cheat ${b == 1 ? 'day' : 'days'} left', '还有 $b 个弹性日');
+    final open = !offOn && !cm, sub = _cheatLine();
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
       child: Semantics(

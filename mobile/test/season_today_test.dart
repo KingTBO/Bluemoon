@@ -65,7 +65,9 @@ void main() {
     final s = await openToday(t);
     expect(k('springCard'), findsOneWidget);
     expect(t.widget<Text>(k('springCardDay')).data, '节后轻断 · 第 7 天');
-    expect(t.widget<Text>(k('springCardNote')).data, '今晚元宵', reason: 'day 7 is 元宵');
+    final note = t.widget<Text>(k('springCardNote')).data!;
+    expect(note, startsWith('今晚元宵 · '), reason: 'day 7 is 元宵');
+    expect(note, contains('弹性日'), reason: 'and the cheat days are there, as under the everyday streak');
     final card = t.widget<SpringCard>(k('springCard'));
     expect(card.days, 21);
     // the three fasts of the seeded days, each on the day it ended
@@ -76,17 +78,19 @@ void main() {
     expect(t.takeException(), isNull);
   });
 
-  testWidgets('on another day the note is the length of the season', (t) async {
-    await openToday(t, day: 9);
+  testWidgets('on another day the note is the cheat days alone, the everyday streak row\'s own words', (t) async {
+    final s = await openToday(t, day: 9);
     expect(t.widget<Text>(k('springCardDay')).data, '节后轻断 · 第 9 天');
-    expect(t.widget<Text>(k('springCardNote')).data, '共 21 天');
+    final b = s.flex.bank ?? 0;
+    expect(t.widget<Text>(k('springCardNote')).data, b == 0 ? '弹性日已用完' : '还有 $b 个弹性日');
+    expect(find.textContaining('元宵'), findsNothing);
   });
 
   testWidgets('in the real season, 20 February 2027 is day 7 and 元宵', (t) async {
     TodayScreen.clock = () => DateTime(2027, 2, 20, 12).millisecondsSinceEpoch;
     await openToday(t, day: null);
     expect(t.widget<Text>(k('springCardDay')).data, '节后轻断 · 第 7 天');
-    expect(t.widget<Text>(k('springCardNote')).data, '今晚元宵');
+    expect(t.widget<Text>(k('springCardNote')).data, startsWith('今晚元宵 · '));
     expect(t.widget<SpringCard>(k('springCard')).lit, isEmpty, reason: 'the seeded fasts are not in February 2027');
   });
 
