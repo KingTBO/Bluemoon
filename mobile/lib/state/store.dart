@@ -586,18 +586,6 @@ class Store extends ChangeNotifier {
     return null;
   }
 
-  /// Edit a saved fast's start and end. Returns an error key, or null when saved.
-  String? editFast(String id, int s, int e, int now) {
-    if (e > now) e = now;
-    if (e <= s) return 'order';
-    if (e - s > 72 * H) return 'long';
-    if (fasts.any((f) => f.id != id && f.ended && s < f.end! && e > f.start)) return 'clash';
-    if (cur != null && e > cur!.start) return 'clash';
-    fasts = [for (final f in fasts) f.id == id ? f.copyWith(start: s, end: e) : f];
-    save();
-    return null;
-  }
-
   /// Save a fast from Days' Edit fast or Add a fast (the web app's fastSave). [id] null adds a new one.
   /// Returns an error key ('order', 'long', 'goal', 'clash') or null when saved.
   String? saveFast(String? id, int s, int e, int goal, String? feel, int now, {bool keepFeel = false}) {

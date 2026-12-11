@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/physics.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
@@ -199,6 +200,17 @@ class _MoonCloseUpState extends State<MoonCloseUp> with TickerProviderStateMixin
   void initState() {
     super.initState();
     _shader = widget.orb.assets?.program.fragmentShader();
+    widget.info.addListener(_onInfo);
+    MoonCloseUp._live = this;
+  }
+
+  /// The Moon's fine maps, only when the Moon shows (0.215.1): by day the close-up is the Sun, which never reads them,
+  /// and the two maps are 4096 x 2048 each (32 MB apiece once opened), so a day's close-up opened slower and held them
+  /// for nothing.
+  bool _moonAsked = false;
+  void _askMoon() {
+    if (_moonAsked || widget.orb.widget.moon <= .001) return;
+    _moonAsked = true;
     OrbAssets.fine().then((f) {
       if (!mounted) {
         f?.albedo.dispose();
@@ -208,8 +220,6 @@ class _MoonCloseUpState extends State<MoonCloseUp> with TickerProviderStateMixin
       _fine = f;
       _loaded.value++;
     });
-    widget.info.addListener(_onInfo);
-    MoonCloseUp._live = this;
   }
 
   void _askSun() {
@@ -229,6 +239,7 @@ class _MoonCloseUpState extends State<MoonCloseUp> with TickerProviderStateMixin
   void didChangeDependencies() {
     super.didChangeDependencies();
     _reduce = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    _askMoon();
     _askSun();
     if (_started) return;
     _started = true;
@@ -435,6 +446,10 @@ class _MoonCloseUpState extends State<MoonCloseUp> with TickerProviderStateMixin
 
   void _panStart(DragStartDetails d) {
     if (_to == 0 || _pulling) return;
+    // A frame between the start and the finger's next move: Flutter sums a pan's moves by frame, and with no frame in
+    // between, the first move would also carry the distance the finger went before the pan was recognised, and the moon
+    // would jump by it. Today's moon used to keep a frame coming all the time; it rests now (0.215.1).
+    SchedulerBinding.instance.scheduleFrame();
     // up sends the moon back the way it came, with the finger; any other way turns the Moon
     final m = d.globalPosition - _down;
     if (m.dy < 0 && m.dy.abs() > m.dx.abs()) {
