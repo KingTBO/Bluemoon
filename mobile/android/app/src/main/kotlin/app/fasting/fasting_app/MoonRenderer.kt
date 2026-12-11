@@ -5,7 +5,11 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.BitmapRegionDecoder
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
 import android.graphics.Rect
+import android.graphics.Typeface
 import android.opengl.EGL14
 import android.opengl.EGLConfig
 import android.opengl.EGLContext
@@ -50,6 +54,17 @@ internal class MoonFrame {
     var dim = 1f
     val shoot = FloatArray(4)
     var earth = .7f
+    /// The waiting Moon's words: how clear they are (0 none, 1 all there) in their lock screen and home screen forms,
+    /// where the middle of each stands (pixels, y down), and their colour.
+    var sayLock = 0f
+    var sayHome = 0f
+    var lockX = 0f
+    var lockY = 0f
+    var homeX = 0f
+    var homeY = 0f
+    val ink = FloatArray(3)
+    /// How much firmer than on the dark Moon the letters stand (1 = as drawn): on the Sun they need it.
+    var firm = 1f
 }
 
 /// Draws the wallpaper with OpenGL ES 3 (res/raw/moon_wall.frag): the app's close-up, with the same maps of the Moon and
@@ -60,6 +75,12 @@ internal class MoonRenderer(private val ctx: Context) {
     private val u = HashMap<String, Int>()
     private val tex = IntArray(3)
     private val have = BooleanArray(3)
+    // the waiting Moon's words, drawn over the picture: a small program of their own and one picture for each form
+    private var say = 0
+    private val su = HashMap<String, Int>()
+    private val sayTex = IntArray(2)
+    private val sayW = IntArray(2)
+    private val sayH = IntArray(2)
     private var crop0 = 0f
     private var cropK = 1f
     private var aniso = false
@@ -78,6 +99,7 @@ internal class MoonRenderer(private val ctx: Context) {
         prog = GLES30.glCreateProgram()
         GLES30.glAttachShader(prog, vs)
         GLES30.glAttachShader(prog, fs)
+        GLES30.glBindAttribLocation(prog, 0, "aPos")
         GLES30.glLinkProgram(prog)
         val ok = IntArray(1)
         GLES30.glGetProgramiv(prog, GLES30.GL_LINK_STATUS, ok, 0)
@@ -92,9 +114,8 @@ internal class MoonRenderer(private val ctx: Context) {
         GLES30.glGenBuffers(1, buf, 0)
         GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, buf[0])
         GLES30.glBufferData(GLES30.GL_ARRAY_BUFFER, 32, quad, GLES30.GL_STATIC_DRAW)
-        val a = GLES30.glGetAttribLocation(prog, "aPos")
-        GLES30.glEnableVertexAttribArray(a)
-        GLES30.glVertexAttribPointer(a, 2, GLES30.GL_FLOAT, false, 0, 0)
+        GLES30.glEnableVertexAttribArray(0)
+        GLES30.glVertexAttribPointer(0, 2, GLES30.GL_FLOAT, false, 0, 0)
         for (n in NAMES) u[n] = GLES30.glGetUniformLocation(prog, n)
         aniso = (GLES30.glGetString(GLES30.GL_EXTENSIONS) ?: "").contains("GL_EXT_texture_filter_anisotropic")
         val m = IntArray(1)
@@ -112,7 +133,85 @@ internal class MoonRenderer(private val ctx: Context) {
         GLES30.glUniform1i(u["uSun"]!!, 2)
         GLES30.glDisable(GLES30.GL_BLEND)
         GLES30.glDisable(GLES30.GL_DEPTH_TEST)
+        startWords()
+        GLES30.glUseProgram(prog)
         return true
+    }
+
+    /// The words' own small program: a picture of them laid over the sky where [MoonFrame] says. A phone that cannot
+    /// build it shows the Moon without words.
+    private fun startWords() {
+        val vs = shader(
+            GLES30.GL_VERTEX_SHADER,
+            "#version 300 es\nin vec2 aPos;uniform vec4 uRect;uniform vec2 uSize;out vec2 vUv;\n" +
+                "void main(){vec2 t=vec2(aPos.x*.5+.5,.5-aPos.y*.5);vUv=t;vec2 p=mix(uRect.xy,uRect.zw,t);" +
+                "gl_Position=vec4(p.x/uSize.x*2.-1.,1.-p.y/uSize.y*2.,0.,1.);}",
+        )
+        val fs = shader(
+            GLES30.GL_FRAGMENT_SHADER,
+            "#version 300 es\nprecision mediump float;in vec2 vUv;uniform sampler2D uTex;uniform vec4 uInk;uniform float uFirm;out vec4 o;\n" +
+                "void main(){float a=min(texture(uTex,vUv).a*uFirm,1.)*uInk.a;o=vec4(uInk.rgb*a,a);}",
+        )
+        if (vs == 0 || fs == 0) return
+        val p = GLES30.glCreateProgram()
+        GLES30.glAttachShader(p, vs)
+        GLES30.glAttachShader(p, fs)
+        GLES30.glBindAttribLocation(p, 0, "aPos")
+        GLES30.glLinkProgram(p)
+        val ok = IntArray(1)
+        GLES30.glGetProgramiv(p, GLES30.GL_LINK_STATUS, ok, 0)
+        if (ok[0] == 0) {
+            Log.w(TAG, "words: " + GLES30.glGetProgramInfoLog(p))
+            return
+        }
+        say = p
+        for (n in arrayOf("uRect", "uSize", "uTex", "uInk", "uFirm")) su[n] = GLES30.glGetUniformLocation(p, n)
+        GLES30.glGenTextures(2, sayTex, 0)
+        GLES30.glUseProgram(p)
+        GLES30.glUniform1i(su["uTex"]!!, 3)
+    }
+
+    /// Takes the words' two pictures (the lock screen's and the home screen's), or none: the Moon has nothing to say.
+    fun words(lock: Bitmap?, home: Bitmap?) {
+        val both = arrayOf(lock, home)
+        for (i in 0..1) {
+            val b = both[i]
+            sayW[i] = 0
+            sayH[i] = 0
+            if (b == null || say == 0) {
+                b?.recycle()
+                continue
+            }
+            GLES30.glActiveTexture(GLES30.GL_TEXTURE3)
+            GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, sayTex[i])
+            GLUtils.texImage2D(GLES30.GL_TEXTURE_2D, 0, b, 0)
+            GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_LINEAR)
+            GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_LINEAR)
+            GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_S, GLES30.GL_CLAMP_TO_EDGE)
+            GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_T, GLES30.GL_CLAMP_TO_EDGE)
+            sayW[i] = b.width
+            sayH[i] = b.height
+            b.recycle()
+        }
+    }
+
+    /// One form of the words, its middle at ([x], [y]), on whole pixels so the letters stay sharp.
+    private fun drawWords(f: MoonFrame, i: Int, x: Float, y: Float, a: Float) {
+        if (say == 0 || sayW[i] == 0 || a < .004f) return
+        val x0 = Math.round(x - sayW[i] / 2f).toFloat()
+        val y0 = Math.round(y - sayH[i] / 2f).toFloat()
+        GLES30.glUseProgram(say)
+        GLES30.glEnable(GLES30.GL_BLEND)
+        GLES30.glBlendFunc(GLES30.GL_ONE, GLES30.GL_ONE_MINUS_SRC_ALPHA)
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE3)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, sayTex[i])
+        GLES30.glUniform2f(su["uSize"]!!, f.w.toFloat(), f.h.toFloat())
+        GLES30.glUniform4f(su["uRect"]!!, x0, y0, x0 + sayW[i], y0 + sayH[i])
+        GLES30.glUniform4f(su["uInk"]!!, f.ink[0], f.ink[1], f.ink[2], a.coerceIn(0f, 1f))
+        GLES30.glUniform1f(su["uFirm"]!!, f.firm)
+        GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
+        GLES30.glDisable(GLES30.GL_BLEND)
+        GLES30.glUseProgram(prog)
     }
 
     /// Has the Moon's maps in memory when [moon], the Sun's when [sun], and lets go of the ones not asked for.
@@ -211,6 +310,9 @@ internal class MoonRenderer(private val ctx: Context) {
         GLES30.glUniform1f(u["uEarth"]!!, f.earth)
         GLES30.glUniform2f(u["uCrop"]!!, crop0, cropK)
         GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
+        // the wake's dimming takes the words with it
+        drawWords(f, 0, f.lockX, f.lockY, f.sayLock * f.dim)
+        drawWords(f, 1, f.homeX, f.homeY, f.sayHome * f.dim)
     }
 
     private fun shader(type: Int, src: String): Int {
@@ -247,6 +349,59 @@ internal class MoonRenderer(private val ctx: Context) {
             val n = sqrt(x * x + y * y + z * z)
             return floatArrayOf((x / n).toFloat(), (y / n).toFloat(), (z / n).toFloat())
         }
+    }
+}
+
+/// The waiting Moon's words as a picture: the app's name small and spaced out, and one line under it, both centred,
+/// white on nothing (the wallpaper gives them their colour). Instrument Sans, the app's own type, for Latin letters;
+/// the phone's own font for Chinese, as in the app.
+internal object MoonWords {
+    fun make(ctx: Context, brand: String, line: String, dp: Float, small: Float, big: Float, gap: Float): Bitmap? {
+        return try {
+            val cjk = (brand + line).any { it.code >= 0x2E80 }
+            val top = if (cjk) brand else brand.uppercase(java.util.Locale.ROOT)
+            val a = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
+                color = Color.WHITE
+                alpha = 158
+                // Chinese characters need a point more at this size than capitals do
+                textSize = small * (if (cjk) 1.1f else 1f) * dp
+                typeface = face(ctx, cjk, true)
+                letterSpacing = .2f
+                textAlign = Paint.Align.CENTER
+            }
+            val b = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
+                color = Color.WHITE
+                alpha = 240
+                textSize = big * dp
+                typeface = face(ctx, cjk, false)
+                letterSpacing = if (cjk) .04f else -.005f
+                textAlign = Paint.Align.CENTER
+            }
+            val ma = a.fontMetrics
+            val mb = b.fontMetrics
+            val pad = ceil(2 * dp)
+            val wide = ceil(max(a.measureText(top), b.measureText(line))) + 2 * pad
+            val baseA = pad - ma.ascent
+            val baseB = baseA + ma.descent + gap * dp - mb.ascent
+            val bmp = Bitmap.createBitmap(wide.toInt(), ceil(baseB + mb.descent + pad).toInt(), Bitmap.Config.ARGB_8888)
+            val c = Canvas(bmp)
+            c.drawText(top, wide / 2f, baseA, a)
+            c.drawText(line, wide / 2f, baseB, b)
+            bmp
+        } catch (e: Throwable) {
+            Log.w("MoonWallpaper", "words: $e")
+            null
+        }
+    }
+
+    private fun face(ctx: Context, cjk: Boolean, strong: Boolean): Typeface {
+        if (!cjk) {
+            try {
+                return Typeface.createFromAsset(ctx.assets, "flutter_assets/assets/fonts/InstrumentSans-" + (if (strong) "SemiBold" else "Medium") + ".ttf")
+            } catch (_: Exception) {
+            }
+        }
+        return if (Build.VERSION.SDK_INT >= 28) Typeface.create(Typeface.DEFAULT, if (strong) 600 else 500, false) else Typeface.create("sans-serif-medium", Typeface.NORMAL)
     }
 }
 
