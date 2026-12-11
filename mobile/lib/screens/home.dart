@@ -6,11 +6,13 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/physics.dart';
 import 'package:flutter/services.dart';
 
+import '../core/edition.dart';
 import '../native/device.dart';
 import '../ui/native_tab_bar.dart';
 import '../native/haptics.dart';
 import '../state/store.dart';
 import '../state/ram.dart';
+import '../state/season.dart';
 import '../ui/icons.dart';
 import '../ui/l10n.dart';
 import '../ui/sky.dart';
@@ -139,7 +141,8 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, SingleTickerPr
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _sky = SkyNow.of(widget.store, DateTime.now().millisecondsSinceEpoch).sky.id;
+    final nowMs = DateTime.now().millisecondsSinceEpoch;
+    _sky = SkyNow.of(widget.store, nowMs).sky.id;
     // opened from a friend's invite link: the app starts on Friends, with the group ready to join (the web app's landTab)
     if (widget.store.onboarded && _invite) tab = 2;
     _near = tab;
@@ -211,7 +214,10 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, SingleTickerPr
   Widget build(BuildContext context) {
     final zh = Lang.of(context), pal = Palette.of(context);
     String l(String en, String z) => zh ? z : en;
-    _sky = SkyNow.of(widget.store, DateTime.now().millisecondsSinceEpoch).sky.id;
+    final nowMs = DateTime.now().millisecondsSinceEpoch;
+    _sky = SkyNow.of(widget.store, nowMs).sky.id;
+    // 轻伴's 节后轻断季 (0.211.0): Today's sky is paper for the season; the cross-fade below carries it in and out
+    final paper = isChina && widget.store.springLook(TodayScreen.clock());
     // the China edition's gate: signed out (or signed out later in Me) means the welcome, with only 手机号登录
     if ((!widget.store.onboarded || widget.store.cloud.mustSignIn) && !_setupUp) {
       _setupUp = true;
@@ -222,7 +228,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, SingleTickerPr
       move: _swipeMove,
       end: _swipeEnd,
       child: TweenAnimationBuilder<SkyTheme>(
-      tween: SkyTween(end: SkyTheme.of(_sky)),
+      tween: SkyTween(end: paper ? SkyTheme.spring(_sky) : SkyTheme.of(_sky)),
       duration: const Duration(milliseconds: 1200),
       curve: Curves.ease,
       builder: (context, sky, _) {

@@ -218,7 +218,7 @@ class MoonWallpaper : WallpaperService() {
             if (isPreview) return
             gl.post {
                 // The Moon rests in the middle of every page. Turning a page only nudges it the way the page goes, and
-                // it settles back. (Until 0.210.1 it leaned with the pages for good, counted from the middle page, so
+                // it settles back. (Until 0.211.1 it leaned with the pages for good, counted from the middle page, so
                 // on the first page, where phones open, it rested 7% of the width right of the middle.) A home
                 // screen of one page says .5 or 0 for ever: nothing to nudge then.
                 val pages = if (xStep > 0f && xStep < 1f && !lastOff.isNaN()) ((xOffset - lastOff) / xStep).toDouble() else 0.0

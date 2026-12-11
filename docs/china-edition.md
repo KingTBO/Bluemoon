@@ -35,9 +35,10 @@ package ("所有的都必须要打包设计"): `/mnt/project-files/fasting-app/c
   Tengbo has picked its dates. `lib/state/season.dart` asks the edition and the person's switch (`springDay`,
   `springLook`).
 - **Look:** cream paper and seal red (`lib/ui/spring_look.dart`), and the 窗花 "月与梅" he picked (`CutArt` in
-  `lib/ui/papercut.dart`: cut paper drawn in code, a ring and a middle that can be drawn apart). Setup is on the paper;
-  inside the app the sky stays as it is. Tengbo turned down decorations on Today's sky three times ("太丑", "多余",
-  "太满") and lanterns, gold flecks and coloured tiles on Me ("有点cheap"): keep it to paper, red and one 窗花.
+  `lib/ui/papercut.dart`: cut paper drawn in code, a ring and a middle that can be drawn apart). Setup is on the paper,
+  and since 0.211.0 Today is too (`SkyTheme.spring`, below); Days and Friends keep their own skies. Tengbo turned down
+  decorations on Today's sky three times ("太丑", "多余", "太满"), a 节气 word in Today's pill ("太满了 真的") and
+  lanterns, gold flecks and coloured tiles on Me ("有点cheap"): keep it to paper, red and one 窗花.
 - **Dark mode** ("乙 夜里的白窗花", Tengbo picked it from real-app pictures after finding a warm black page with a
   bright red 窗花 "奇怪"): the page and cards stay the everyday black and grey, the large 窗花 is the colour of cream
   paper (`SpringColors.window`), line icons are cream, and red stays only on small things (a switch that is on, the
@@ -59,7 +60,14 @@ package ("所有的都必须要打包设计"): `/mnt/project-files/fasting-app/c
   brush or Song type need `tool/cn_fonts.sh` (the season's are listed there). Tests: `test/season_setup_test.dart`.
 - **Today** (0.201.0, `lib/ui/spring_card.dart`, `_spring` in `today.dart`): only the cream card 「节后轻断 · 第 N
   天」 with 21 dots (lit = a day a fast ended, today ringed), in the streak row's place and opening the same sheet
-  (Tengbo picked "甲 只放小卡"); none in Care mode. Nothing on the sky. 元宵 night (`Store.springLanternNight`: noon of
+  (Tengbo picked "甲 只放小卡"); none in Care mode. Since 0.211.0 ("甲 水墨宣纸", Tengbo 2026-12-11, after finding a
+  first round "只是改背景": "要体现出差异化 … 今天的月亮和太阳要不太一样") the page itself is paper for the season:
+  `SkyTheme.spring(id)` in `lib/ui/sky.dart` (`paperDay`, `paperNight`, `paper: true`; `home.dart` picks it while
+  `springLook` holds, through the usual cross-fade), the moon washed in light ink and the sun 朱砂 red (`Orb.ink`,
+  `uInk` in `shaders/orb.frag`), Song digits (`cnSong`, digits added to the Song subset in `tool/cn_fonts.sh`), a small
+  seal with the 农历 date beside the disc (`SpringSeal`, `lunarOf`), the flame disc and 开始断食 seal red, the card white
+  on the paper. Nothing else goes on the sky, and no 节气 word in the pill ("上面就不用加这个节气这个东西 太满了 真的").
+  元宵 night (`Store.springLanternNight`: noon of
   元宵 to noon the next day, moon up) gives the close-up a full moon, 孔明灯 (`lib/ui/sky_lanterns.dart`) and
   「元宵快乐，月亮圆满。」 (`MoonInfo.lantern`, `greet`).
 - **Days** (0.206.0, `lib/ui/spring_days.dart`, `_spring`/`_springMonth`/`_springLine` in `days.dart`): the calendar card
