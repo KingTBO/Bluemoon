@@ -12,6 +12,12 @@ Bluemoon and the China edition 轻伴 are kept apart for testers (Tengbo, 2026-1
 - **chore**: The iPhone check "widgets" draws the widgets' own views in a simulator and prints the pictures (`mobile/tool/widgets/preview.sh`), and `mobile/tool/widgets/discs/render.mjs` draws their Moon and Sun pictures from the app's own shader.
 - Tested: `flutter test test/home_widgets_test.dart test/version_test.dart`, `flutter analyze`; the iPhone builds and the simulator pictures of the "widgets" check read before the merge.
 
+## 0.218.1
+
+- **fix**: The Moon wallpaper's time left ("14 h 2 m left" over "Goal 13:35") moved up from 76% of the lock screen's height to 55%, onto the Moon's upper dark face. On Tengbo's phone the fingerprint icon sat right over it ("Check this LMAO", with a picture where only "Goal 13:35" could be read): phones put the under-screen reader somewhere between about 69% and 87% of the height and a wallpaper cannot ask where, so the words now stay clear of that whole band. While a fast runs our own notification is on the lock screen, so Android's clock is small at the top and 55% is free.
+- **chore**: The emulator photographs show the running fast with one notification up (as ours always is), count the words at their new place, and fail if anything bright sits in the fingerprint band.
+- Tested: Kotlin compiled against stubs; `moon_wallpaper_test`, `version_test` pass; placements drawn on a copy of Tengbo's lock screen (`screensaver/v8-fingerprint/`); the emulator photographs come from this pull request's "wallpaper" job.
+
 ## 0.218.0
 - **design** 轻伴 (China edition): in the 「节后轻断季」 the Friends tab's icon is now a round red lantern on its string, with its two ribs, a foot and a tassel, in place of the two fish of 0.213.0. Tengbo: "那个下面的那个图标啊，就是朋友这一块儿，我觉得改成灯笼吧，灯笼更比较合适一点" (the Friends sky of the season is a night of 花灯, so the tab now says the same thing). Line when not chosen, filled with the ribs cut out when chosen; the same drawing on Android's bar, the older iPhones' bar and Apple's own tab bar (template pictures redrawn by `tool/spring_tab_icons.mjs`). Everything else as before.
 - Tested: `test/season_tabs_test.dart` (4), `season_today_test`, `tab_swipe_test`, `alignment_test`, `version_test` pass; `flutter analyze` clean; looked at in a 轻伴 web build by day and by night, chosen and not.
