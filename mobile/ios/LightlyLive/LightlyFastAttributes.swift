@@ -42,4 +42,11 @@ struct LightlyFastAttributes: ActivityAttributes {
   var lang: String
   /// a Ramadan fast (0.196.0): Fajr to Iftar in the words, and no End fast. Nil in a Live Activity from an older build.
   var ram: Bool?
+  /// The eating window, not a fast (0.211.0, Tengbo picked "A · Moon rests", 2026-12-11): `start` is when the last fast
+  /// ended, `goal` when the next fast is planned to start, `goalH` the window's hours. "Next fast 20:00" with a quiet
+  /// Start until `goal`, then "Time to fast" with a yellow Start (the content goes stale there, or is `reached`).
+  /// `progress` is how full the last fast made the moon; it rests and never drains. Nil: a fast.
+  var win: Bool?
+  /// the eating window's last fast, in hours ("Last fast 16 h")
+  var lastH: Double?
 }

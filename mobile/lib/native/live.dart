@@ -4,7 +4,10 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import '../core/core.dart';
+import '../state/ram.dart';
 import '../state/store.dart';
+import 'haptics.dart';
+import 'sounds.dart';
 
 /// The running fast outside the app: a Live Activity on iPhone (the Dynamic Island and the Lock Screen,
 /// ios/LightlyLive) and a Live Update on Android (an ongoing notification with a status bar chip, LiveFast.kt).
@@ -13,7 +16,11 @@ import '../state/store.dart';
 /// goal is more than 4 hours away ("Goal at 11:00"), counting down in the last 4 hours. The phone decides that by itself
 /// from the start and the goal, so nothing more is sent.
 ///
-/// Only a running fast is shown, never the eating window or a rest day. The phone counts the time itself; the disc (a wedge
+/// A running fast is shown, and since 0.211.0 the eating window after it (Tengbo, 2026-12-11: testers "forgot to go back
+/// to the app and to start fasting"; picked "A · Moon rests"): the moon as full as the last fast made it and "Next fast
+/// 20:00" as a clock time, never a countdown, with a quiet Start; at the planned time the phone turns it into "Time to
+/// fast" with a yellow Start by itself. Start opens the app with the fast running (or, more than 15 minutes late, Today's
+/// "Start from 20:00" choice). Never on a rest day, a cheat day, in Ramadan mode or after a Ramadan or sunset fast. The phone counts the time itself; the disc (a wedge
 /// like Today's flat disc) and moon or sun move when the app or the phone's background refresh updates them. Nothing leaves
 /// the phone: no plan name, weight, streak or friends, only the start, the goal, the language, the next sunrises and sunsets,
 /// and where the stage signs of "Your body now" sit on the line.
@@ -33,6 +40,9 @@ class LiveFast {
     s.cloud.onLink = (u) {
       if (u.host == 'today') {
         s.goTab?.call(0); // End fast in the Live Activity or the notification: Today, ready to hold
+      } else if (u.host == 'start') {
+        s.goTab?.call(0); // Start in the eating window's Live Activity or notification
+        startFromLink(s, DateTime.now().millisecondsSinceEpoch);
       } else {
         before?.call(u);
       }
@@ -44,10 +54,55 @@ class LiveFast {
     sync(fresh: true);
   }
 
+  /// How late a tap on Start outside the app may be and still start the fast at once. Later than this, Today offers
+  /// "Start from 20:00" or "Start now instead" (Store.missedStart), so a late tap never loses the hours already fasted.
+  static const lateTap = 15 * 60 * 1000;
+
+  /// Start, tapped on the Lock Screen, the Dynamic Island or the notification: starts the fast now, as Today's Start
+  /// would, unless something needs Today first (a break, a long fast's check, a plan not open yet, Ramadan mode, or a
+  /// tap more than 15 minutes after the planned time). Returns whether it started.
+  static bool startFromLink(Store s, int now) {
+    if (s.cur != null || s.offNow(now) != null || s.ramMode(now)) return false;
+    final p = s.plan;
+    if (p.long || !s.planOk(s.planId)) return false;
+    final m = s.missedStart(now);
+    if (m != null && now - m > lateTap) return false;
+    s.hintDo('start');
+    s.start(p, now);
+    Haptics.play('medium');
+    Sounds.play('start');
+    return true;
+  }
+
+  /// The eating window outside the app: from the end of the last fast until the fast it leads to would have reached its
+  /// goal (with "Time to fast" from the planned start on). Null when there is nothing to show.
+  static Map<String, dynamic>? window(Store s, int now) {
+    final le = s.lastFast, a = s.nextPlanned();
+    if (le == null || a == null || !s.liveOn) return null;
+    if (le.plan == 'ramadan' || le.plan == 'sunna' || s.ramMode(now) || s.offNow(now) != null) return null;
+    final p = s.plan, until = a + ((p.long ? 16 : p.fast) * H).round();
+    if (now < le.end! || now >= until) return null;
+    // a cheat day today, or one that skips the fast this window leads to (Store.cheatSpan's rule)
+    if (s.cheatToday(now) || s.flex.used.contains(dayKey(a + (p.fast * H).round()))) return null;
+    final h = hours(le);
+    return {
+      'win': true,
+      'start': le.end,
+      'goal': a,
+      'goalH': Store.eatH(le),
+      'lastH': (h * 10).round() / 10,
+      'lastP': discFill(h, le.goalH),
+      'until': until,
+      'lang': _zh(s) ? 'zh' : 'en',
+      'sky': skyTurns(s.place, now),
+    };
+  }
+
   /// What the phone should show for this state: null = nothing.
   static Map<String, dynamic>? payload(Store s, int now) {
     final c = s.cur;
-    if (c == null || !s.liveOn) return null;
+    if (c == null) return window(s, now);
+    if (!s.liveOn) return null;
     final zh = _zh(s);
     // "Your body now" outside the app (Tengbo, 2026-12-03): where the stage signs sit on the line, and when the flame
     // lights. As in the app: none in Care mode or for a Ramadan fast, and no flame on a plan of 12 hours or less.
@@ -114,7 +169,7 @@ class LiveFast {
         return;
       }
       _shown = p['start'] as int;
-      final key = '${p['start']} ${p['goal']} ${p['lang']} ${p['ram']} ${p['flame']} ${p['marks']} ${s.place.toJson()}';
+      final key = '${p['start']} ${p['goal']} ${p['lang']} ${p['ram']} ${p['flame']} ${p['marks']} ${p['win']} ${p['lastP']} ${p['until']} ${s.place.toJson()}';
       _keepTicking();
       if (key == _sent && !fresh) return;
       _sent = key;
