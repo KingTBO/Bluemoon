@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
@@ -188,6 +189,15 @@ class OrbState extends State<Orb> with SingleTickerProviderStateMixin {
   ui.FragmentShader? _shader;
   double shownP = -1, tiltX = 0, tiltY = 0, tgtX = 0, tgtY = 0, boost = 0, fullS = 0, night = 0, lx = 0, ly = 0, t = 0;
   Duration _last = Duration.zero;
+  // Resting (0.215.1): once nothing moves but the slow drift of the light, the ticker stops and [_rest] steps the drift
+  // four times a second instead. The drift is drawn in steps of a thousandth, which change at most about three times a
+  // second, so the moon looks the same, but the phone no longer makes a new frame on every refresh of the screen
+  // (60 to 120 a second) for as long as Today is open. Anything that moves (a new fast, a finger, the goal's bloom,
+  // sunrise) wakes the ticker again. [_base] is where the clock was when the ticker last started, so it runs on.
+  Timer? _rest;
+  bool _tried = false; // the shader and the maps have been asked for (null on a phone that can't run it: the flat disc)
+  Duration _base = Duration.zero, _seen = Duration.zero;
+  static const _restStep = Duration(milliseconds: 250);
   String _key = '';
   int _boostSeen = 0;
 
@@ -202,10 +212,32 @@ class OrbState extends State<Orb> with SingleTickerProviderStateMixin {
         setState(() {
           _assets = a;
           _shader = a?.program.fragmentShader();
+          _tried = true;
         });
+        _wake();
       }
     });
     _ticker.start();
+  }
+
+  /// Something may move: the ticker draws every frame again until it has settled.
+  void _wake() {
+    _rest?.cancel();
+    _rest = null;
+    if (!_ticker.isActive && mounted) {
+      _base = _seen;
+      _ticker.start();
+    }
+  }
+
+  /// Nothing moves but the drift: the ticker stops and the drift is stepped by [_rest].
+  void _sleep() {
+    _ticker.stop();
+    _rest ??= Timer.periodic(_restStep, (_) {
+      // a hidden page (another tab, a page under the close-up's own) has its ticker muted: nothing to draw
+      if (!mounted || _ticker.muted) return;
+      _onTick(_seen - _base + _restStep);
+    });
   }
 
   @override
@@ -215,17 +247,23 @@ class OrbState extends State<Orb> with SingleTickerProviderStateMixin {
       _boostSeen = widget.boost;
       boost = 1;
     }
+    final o = oldWidget, w = widget;
+    if ((o.p - w.p).abs() > .0004 || o.moon != w.moon || o.night != w.night || o.full != w.full || o.wane != w.wane || o.real != w.real || o.ink != w.ink || o.direct != w.direct || boost > 0) {
+      _wake();
+    }
   }
 
   @override
   void dispose() {
+    _rest?.cancel();
     _ticker.dispose();
     _frame.dispose();
     _shader?.dispose();
     super.dispose();
   }
 
-  void _onTick(Duration e) {
+  void _onTick(Duration e0) {
+    final e = _seen = _base + e0;
     final dt = math.min((e - _last).inMicroseconds / 1e6, .05);
     _last = e;
     t = e.inMicroseconds / 1e6;
@@ -240,6 +278,7 @@ class OrbState extends State<Orb> with SingleTickerProviderStateMixin {
     night += ((widget.night ? 1 : 0) - night) * math.min(dt * 3, 1);
     lx = reduce ? 0 : math.sin(t * .07) * .05;
     ly = reduce ? 0 : math.sin(t * .05 + 1) * .035;
+    final flicker = !reduce && _assets != null && !Orb.flat && _assets!.sun == null && widget.moon < .99;
     final k = [
       shownP.toStringAsFixed(4),
       widget.wane,
@@ -252,13 +291,34 @@ class OrbState extends State<Orb> with SingleTickerProviderStateMixin {
       boost.toStringAsFixed(3),
       lx.toStringAsFixed(3),
       ly.toStringAsFixed(3),
-      // only the sun the shader draws by itself flickers; NASA's Sun is a picture and rests like the Moon
-      reduce || _assets?.sun != null ? 0 : (widget.moon < .99 ? (t * 10).floor() : 0),
+      // only the sun the shader draws by itself flickers; NASA's Sun is a picture and rests like the Moon (and the flat
+      // disc has no surface to flicker)
+      flicker ? (t * 10).floor() : 0,
       _assets != null && !Orb.flat,
     ].join();
-    if (k == _key) return;
-    _key = k;
-    _frame.ping();
+    if (k != _key) {
+      _key = k;
+      _frame.ping();
+    }
+    // at rest? Settled values are set exactly, so the frames they would still creep by are not needed
+    double near(double v, double to) => (v - to).abs() < 1e-4 ? to : v;
+    tiltX = near(tiltX, tgtX);
+    tiltY = near(tiltY, tgtY);
+    fullS = near(fullS, widget.full ? 1 : 0);
+    night = near(night, widget.night ? 1 : 0);
+    final still = _tried &&
+        shownP == tgt &&
+        tiltX == tgtX &&
+        tiltY == tgtY &&
+        boost == 0 &&
+        fullS == (widget.full ? 1 : 0) &&
+        night == (widget.night ? 1 : 0) &&
+        !flicker;
+    if (still) {
+      if (_ticker.isActive) _sleep();
+    } else if (!_ticker.isActive) {
+      _wake();
+    }
   }
 
   void _pos(Offset o) {
@@ -266,9 +326,13 @@ class OrbState extends State<Orb> with SingleTickerProviderStateMixin {
     final s = widget.size;
     tgtX = ((o.dx / s - .5) * 2).clamp(-1.0, 1.0) * 14;
     tgtY = ((o.dy / s - .5) * 2).clamp(-1.0, 1.0) * -14;
+    _wake();
   }
 
-  void _up() => tgtX = tgtY = 0;
+  void _up() {
+    tgtX = tgtY = 0;
+    _wake();
+  }
 
   bool get _opens => widget.closeUp?.value != null && _assets != null && !Orb.flat;
 
