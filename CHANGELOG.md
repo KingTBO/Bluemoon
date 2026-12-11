@@ -9,6 +9,7 @@ Bluemoon and the China edition 轻伴 are kept apart for testers (Tengbo, 2026-1
 ## 0.204.1
 - **fix** Days no longer shows "Start a fast" (开始断食) once the first fast has begun, in Bluemoon and 轻伴 alike. Before anything is finished Days shows an example week with that button, which takes you to Today's Start; while the first fast was already running it pointed at something already done. Tengbo: "如果用户是第一次断食的时候 然后比如说他开始断食了 那么在bluemoon和轻伴 日子这里 就不应该再出现 这个开始断食的按键了 有点多余了". The example week and its sentence stay until a fast is finished, and the button comes back if that fast is taken away.
 - Tested: `test/days_test.dart` (17, one new: the button goes while the first fast runs and comes back without it, English and 中文); `test/version_test.dart`; `flutter analyze` clean.
+
 ## 0.204.0
 - **design** Me no longer has "Quiet at night · 22:00 to 07:00", and the app's sounds now play at any hour. 0.195.0 had turned the old night quiet time into a switch; Tengbo took it out altogether: "I dont know if having this quite time between 22 - 7 AM makes sense, and I will confuse users as well, let's remove it". Me > Sounds and the phone's silent mode still turn the sounds off. A choice saved under 0.195.0 is dropped. Notifications keep their own night rule (Goal reached comes without sound, the check-in waits for 07:00).
 - Tested: `test/sounds_test.dart` (11: sounds at 23:00 and 03:00 like at noon, the Sounds switch still wins, Me has no Quiet at night row and an old saved choice is dropped), `test/me_test.dart` (24), `flutter analyze` clean.
