@@ -20,6 +20,13 @@
 	<string>$(MARKETING_VERSION)</string>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<!-- 轻伴's widgets (HomeWidgets.swift): Song digits and seals, brush 节气 names; the same cut fonts as the app
+	     (assets/fonts, tool/cn_fonts.sh) -->
+	<key>UIAppFonts</key>
+	<array>
+		<string>QingbanSong-700.ttf</string>
+		<string>QingbanBrush.ttf</string>
+	</array>
 	<key>NSExtension</key>
 	<dict>
 		<key>NSExtensionPointIdentifier</key>

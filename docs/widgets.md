@@ -1,6 +1,21 @@
 # Home-screen and lock-screen widgets
 
-Status: **design and plan only.** Nothing here is built. The designs are on the concept page at `concept/widgets/` (live: https://bluemoonfast.com/concept/widgets/), and PNGs of every widget, light and dark, English and 中文, are in the Figma handoff pack (`widgets/`). Written 2026-11-02 for TEEBO.
+Status: **轻伴's iPhone widgets are built (0.220.0); Bluemoon's are not yet.** The sections after "Built" are the first plan of 2026-11-02, kept for its reasoning; where they differ, "Built" wins.
+
+## Built: 轻伴's widgets (0.220.0)
+
+Tengbo (2026-12-11) asked for 轻伴's own widgets, a bit different from Bluemoon's, picked "甲 夜空" from three drawn options but with "乙"'s current 节气 and its seal instead of the lunar date ("不太喜欢正月初二初三的表达 ... 更喜欢乙的当下节气和节气小印 每十五天换一次"), then said to build them in 轻伴 first ("可以先做一下看看"); Bluemoon's come later, in the native-app work. Designs: Figma file a0rcHT2Y09NCRVbC9MebXs, page "10 轻伴 小组件"; board `qingban-widgets-final.png` in the project files.
+
+- **Where:** `mobile/ios/LightlyLive/HomeWidgets.swift`, in the same extension as the Live Activity. 轻伴 is iPhone only in China, so there is no Android version of these. In Bluemoon the widget offers no sizes (nothing in its gallery) until its own views are added.
+- **Sizes:** small and medium on the Home Screen; circular, rectangular and inline on the Lock Screen.
+- **Look:** everyday = Today's night sky with stars or day sky, the real Moon or Sun with Today's wedge (pictures from the app's own orb shader, `mobile/tool/widgets/discs/render.mjs`), the current 节气 in brush with a red 節氣 seal (small: top left; medium: top right), Song digits ("4小时12分", "20:00", "16+8"). From 14 February to 6 March (节后轻断季, with Me's 节日外观 on) it wears Today's paper: the ink moon by night, the 朱砂 sun by day, the seal says 轻断, on 元宵 night "今晚元宵 · 还剩", and the medium widget shows "节后轻断 · 第 N 天" with the 21 days (not in Care mode). The Lock Screen has no paper or red (iPhone draws it in one colour), always the real Moon or Sun, a ring for the fast, and in the season a third line "节后轻断 · 第 N 天".
+- **States:** fasting ("断食中 · 还剩", time left by the minute, "目标 02:00"); past the goal ("已到目标 · 已断食", the hours fasted, the same colours); the eating window (the disc rests as full as the last fast left it, "下一次断食 20:00", a clock time, never a countdown); ready ("准备好了" or "准备开始", the plan, the waiting moon: whole and dim); time off or a cheat day ("今天 休息", no Start).
+- **Rules kept:** no End button anywhere (ending is a hold in the app); Start only on the medium widget, only when nothing runs and not on time off; no plan name on the Lock Screen; nothing changes colour after the goal; minutes, never seconds; the whole widget opens Today.
+- **What the app hands over:** `mobile/lib/native/home_widgets.dart` (`HomeWidgets.payload`): the running fast's start and goal, the last fast's rest and until when, its length, the next planned start, the plan as written ("16+8") and its hours, whether there has been a fast yet, quiet (time off, cheat day, Ramadan's days), the sunrises and sunsets (`LiveFast.skyTurns`), and in 轻伴 the current and next two 节气 and the season's days (which had a fast, 元宵, Care). Never weight, streaks, friends, the city or coordinates, or the account. Tested by `mobile/test/home_widgets_test.dart`.
+- **Where it lives on iPhone:** not an App Group (the app has none) but a keychain item in the access group `app.fasting.widgets`, which both targets' entitlements list (the app keeps its own group first, so nothing else moves). It is filed under the app's id, so Bluemoon and 轻伴 on one phone never read each other's, readable after the first unlock, never backed up (`HomeWidgetsBridge` in `AppDelegate.swift`; the team prefix comes from `AppIdentifierPrefix` in the app's Info.plist). The channel is `app.fasting/widgets`, method `state`; Android does not answer yet, which the app ignores.
+- **Timeline:** while a fast runs, an entry on every minute the words change for the next hour, then a new timeline; otherwise entries at sunrise and sunset, the 节气's and the season's first days, midnight, the end of the eating window and the planned start, asking again at least every 6 hours. The app also asks the widgets to redraw whenever its state changes.
+- **Seeing it:** `mobile/tool/widgets/preview.sh` draws the widgets' own views in an iPhone simulator (the iPhone job "widgets" runs it on a pull request that touches them, or with the label `widget-shot`). It cannot show iPhone's one-colour Lock Screen treatment or iOS 18's tinted Home Screen: check those on a phone from TestFlight.
+- **Bluemoon next:** its own views and the Android widgets (an `AppWidgetProvider`, the snapshot in `SharedPreferences`, the same channel) are the native-app work's, on top of this.
 
 ## 1. The short answer
 
@@ -77,7 +92,7 @@ Everything else is derived on the phone widget side: elapsed = now − startMs, 
 
 **Never in the snapshot:** weight, name, email, the user's photo, coordinates, safety or unwell flags, break reason (only "Rest" or "Break"), friends, account state.
 
-**Where it lives.** Android: the app's private `SharedPreferences` (not exported). iPhone: an App Group container shared only with the app's own widget extension. Android and iOS widgets are signed with the app, so no other app can read them.
+**Where it lives.** Android: the app's private `SharedPreferences` (not exported). iPhone: a keychain item shared only with the app's own widget extension (built that way in 0.220.0, see "Built"). Android and iOS widgets are signed with the app, so no other app can read them.
 
 ## 5. How it gets built
 

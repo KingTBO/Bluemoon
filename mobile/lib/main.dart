@@ -9,6 +9,7 @@ import 'native/live.dart';
 import 'native/notify.dart';
 import 'native/push.dart';
 import 'native/sounds.dart';
+import 'native/home_widgets.dart';
 import 'native/wallpaper.dart';
 import 'screens/home.dart';
 import 'state/stats.dart';
@@ -67,6 +68,8 @@ Future<void> main() async {
   Push.i.attach(store);
   // the Moon wallpaper (Android): hands it the fast and the sky; nothing is set until the person picks it in Me
   Wallpaper.i.attach(store);
+  // the Home Screen and Lock Screen widgets (轻伴 first; docs/widgets.md): hands them the fast, the sky and the 节气
+  HomeWidgets.attach(store);
   // the app's sounds (docs/sounds.md), and their notification versions where the system looks for them, before any is planned
   await Sounds.init();
   Notify.i.attach(store);

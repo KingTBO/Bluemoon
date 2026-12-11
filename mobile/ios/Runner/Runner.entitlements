@@ -20,6 +20,14 @@
 	     when it signs a TestFlight or App Store build -->
 	<key>aps-environment</key>
 	<string>development</string>
+	<!-- The Home Screen widgets (HomeWidgetsBridge in AppDelegate.swift, ios/LightlyLive/HomeWidgets.swift) read the
+	     app's snapshot from a keychain item in a group both share. The app's own group stays first, so everything else
+	     the app keeps in the keychain stays where it was -->
+	<key>keychain-access-groups</key>
+	<array>
+		<string>$(AppIdentifierPrefix)$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+		<string>$(AppIdentifierPrefix)app.fasting.widgets</string>
+	</array>
 	<key>com.apple.developer.applesignin</key>
 	<array>
 		<string>Default</string>

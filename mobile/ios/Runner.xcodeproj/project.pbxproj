@@ -13,6 +13,9 @@
 		A1B2C3D4E5F6000000000002 /* LightlyLiveBundle.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000000000007 /* LightlyLiveBundle.swift */; };
 		A1B2C3D4E5F6000000000003 /* LightlyLiveViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000000000008 /* LightlyLiveViews.swift */; };
 		A1B2C3D4E5F6000000000004 /* LightlyFastAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000000000009 /* LightlyFastAttributes.swift */; };
+		A1B2C3D4E5F6000000000030 /* HomeWidgets.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000000000031 /* HomeWidgets.swift */; };
+		A1B2C3D4E5F6000000000032 /* QingbanSong-700.ttf in Resources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000000000033 /* QingbanSong-700.ttf */; };
+		A1B2C3D4E5F6000000000034 /* QingbanBrush.ttf in Resources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000000000035 /* QingbanBrush.ttf */; };
 		A1B2C3D4E5F6000000000005 /* LightlyLive.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F600000000000B /* LightlyLive.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		4C1A0E5B2F00000000000001 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = 4C1A0E5B2F00000000000002 /* InfoPlist.strings */; };
 		1498D2341E8E89220040F4C2 /* GeneratedPluginRegistrant.m in Sources */ = {isa = PBXBuildFile; fileRef = 1498D2331E8E89220040F4C2 /* GeneratedPluginRegistrant.m */; };
@@ -74,6 +77,10 @@
 		A1B2C3D4E5F6000000000007 /* LightlyLiveBundle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LightlyLiveBundle.swift; sourceTree = "<group>"; };
 		A1B2C3D4E5F6000000000008 /* LightlyLiveViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LightlyLiveViews.swift; sourceTree = "<group>"; };
 		A1B2C3D4E5F6000000000009 /* LightlyFastAttributes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LightlyFastAttributes.swift; sourceTree = "<group>"; };
+		A1B2C3D4E5F6000000000031 /* HomeWidgets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeWidgets.swift; sourceTree = "<group>"; };
+		A1B2C3D4E5F6000000000033 /* QingbanSong-700.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; name = "QingbanSong-700.ttf"; path = "../assets/fonts/QingbanSong-700.ttf"; sourceTree = SOURCE_ROOT; };
+		A1B2C3D4E5F6000000000035 /* QingbanBrush.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; name = QingbanBrush.ttf; path = ../assets/fonts/QingbanBrush.ttf; sourceTree = SOURCE_ROOT; };
+		A1B2C3D4E5F6000000000036 /* LightlyLive.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = LightlyLive.entitlements; sourceTree = "<group>"; };
 		A1B2C3D4E5F600000000000A /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		A1B2C3D4E5F600000000000B /* LightlyLive.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = LightlyLive.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		4C1A0E5B2F00000000000003 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/InfoPlist.strings; sourceTree = "<group>"; };
@@ -123,7 +130,11 @@
 				A1B2C3D4E5F6000000000007 /* LightlyLiveBundle.swift */,
 				A1B2C3D4E5F6000000000008 /* LightlyLiveViews.swift */,
 				A1B2C3D4E5F6000000000009 /* LightlyFastAttributes.swift */,
+				A1B2C3D4E5F6000000000031 /* HomeWidgets.swift */,
 				A1B2C3D4E5F600000000000A /* Info.plist */,
+				A1B2C3D4E5F6000000000036 /* LightlyLive.entitlements */,
+				A1B2C3D4E5F6000000000033 /* QingbanSong-700.ttf */,
+				A1B2C3D4E5F6000000000035 /* QingbanBrush.ttf */,
 				A1B2C3D4E5F6000000000019 /* Assets.xcassets */,
 			);
 			path = LightlyLive;
@@ -305,6 +316,8 @@
 			buildActionMask = 2147483647;
 			files = (
 				A1B2C3D4E5F6000000000018 /* Assets.xcassets in Resources */,
+				A1B2C3D4E5F6000000000032 /* QingbanSong-700.ttf in Resources */,
+				A1B2C3D4E5F6000000000034 /* QingbanBrush.ttf in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -371,6 +384,7 @@
 				A1B2C3D4E5F6000000000002 /* LightlyLiveBundle.swift in Sources */,
 				A1B2C3D4E5F6000000000003 /* LightlyLiveViews.swift in Sources */,
 				A1B2C3D4E5F6000000000004 /* LightlyFastAttributes.swift in Sources */,
+				A1B2C3D4E5F6000000000030 /* HomeWidgets.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -445,6 +459,7 @@
 			buildSettings = {
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				CLANG_ENABLE_MODULES = YES;
+				CODE_SIGN_ENTITLEMENTS = LightlyLive/LightlyLive.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = "$(FLUTTER_BUILD_NUMBER)";
 				GENERATE_INFOPLIST_FILE = NO;
@@ -472,6 +487,7 @@
 			buildSettings = {
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				CLANG_ENABLE_MODULES = YES;
+				CODE_SIGN_ENTITLEMENTS = LightlyLive/LightlyLive.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = "$(FLUTTER_BUILD_NUMBER)";
 				GENERATE_INFOPLIST_FILE = NO;
@@ -499,6 +515,7 @@
 			buildSettings = {
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				CLANG_ENABLE_MODULES = YES;
+				CODE_SIGN_ENTITLEMENTS = LightlyLive/LightlyLive.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = "$(FLUTTER_BUILD_NUMBER)";
 				GENERATE_INFOPLIST_FILE = NO;

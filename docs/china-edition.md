@@ -93,6 +93,10 @@ package ("所有的都必须要打包设计"): `/mnt/project-files/fasting-app/c
   轻断 seal, and along the bottom 「二十四节气 ›」 (opens the ring, as all year) beside 「节后轻断 · 第 N 天 / 21」; the line under the sky says 「N 盏灯亮着 · M 人休息」 (`frSpringSummary`). Nothing
   is ranked or counted beyond that. Group cards (two or more groups) stay everyday. Tests: `test/season_friends_test.dart`.
 
+## Home Screen and Lock Screen widgets (0.220.0)
+
+轻伴 has its own iPhone widgets, a bit different from Bluemoon's (Tengbo, 2026-12-11): Today's night or day sky with the real Moon or Sun, the current 节气 in brush with a red 節氣 seal that changes with each term (Tengbo did not want the lunar date: "不太喜欢正月初二初三的表达"), and Song digits. In 节后轻断季 they wear Today's paper (ink moon, 朱砂 sun, the seal 轻断, the 21 days on the medium one, 今晚元宵 on 元宵 night) and change back by the date. Small and medium on the Home Screen, circular, rectangular and inline on the Lock Screen; no End button, Start only on the medium one when nothing runs. Everything else (sizes, states, what the app hands over, the keychain group, the preview pictures): `docs/widgets.md`, "Built". New words on the widgets use the phone's own Chinese font except the digits, the seals and the 节气 names, which come from the cut Song and brush fonts (`tool/cn_fonts.sh`); a new character in those three places must be added there.
+
 ## Friends under the 24 solar terms
 
 Tengbo, 2026-12-06: "朋友这个功能 在国外…设计星座对吧 但是在国内 可以是中国的24节气！" and "要有中国元素的特色设计 要体现出东方的艺术美学
