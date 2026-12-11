@@ -8,8 +8,9 @@
 #   tool/wallpaper_shot.sh <the test .apk> [<folder for the pictures>]
 #
 # The pictures land in the folder as PNG, and small JPEGs are printed in the log between "=====SHOT name" and
-# "=====END" lines (base64), for reading without downloading anything. It fails when the emulator does not start or
-# the preview shows no Moon; only a runner with no KVM at all gives a warning and no pictures.
+# "=====END" lines (base64), for reading without downloading anything. It fails when the emulator does not start, when
+# the preview shows no Moon or one lit all over, or when the day brings no Sun; only a runner with no KVM at all gives a
+# warning and no pictures.
 set -uo pipefail
 
 APK="${1:?the test .apk}"
@@ -53,10 +54,13 @@ state() {
   now=$(($(adb shell date +%s | tr -d '\r') * 1000))
   json="{\"start\":$((now - $2 * 60000)),\"goal\":$((now + (960 - $2) * 60000)),\"sky\":[[$((now - 3600000)),$1]]}"
   dir="/data/data/$PKG/shared_prefs"
-  printf "<?xml version='1.0' encoding='utf-8' standalone='yes' ?>\n<map>\n    <string name=\"state\">%s</string>\n</map>\n" "${json//\"/&quot;}" >"$OUT/state.xml"
+  # sed, not bash's own ${json//\"/&quot;}: since bash 5.2 an & there means "what was matched", and the wallpaper was
+  # handed {"quot;start"quot;..., read nothing from it and drew a whole Moon whatever the fast (run 48800352330)
+  printf "<?xml version='1.0' encoding='utf-8' standalone='yes' ?>\n<map>\n    <string name=\"state\">%s</string>\n</map>\n" "$(printf '%s' "$json" | sed 's/"/\&quot;/g')" >"$OUT/state.xml"
   adb push "$OUT/state.xml" /data/local/tmp/bw.xml >/dev/null
   own=$(adb shell stat -c %u:%g "/data/data/$PKG" | tr -d '\r')
-  adb shell "mkdir -p $dir && cp /data/local/tmp/bw.xml $dir/bluemoon_wallpaper.xml && chown -R $own $dir && chmod 771 $dir && chmod 660 $dir/bluemoon_wallpaper.xml && restorecon -R $dir"
+  adb shell "mkdir -p $dir && cp /data/local/tmp/bw.xml $dir/bluemoon_wallpaper.xml && chown -R $own $dir && chmod 771 $dir && chmod 660 $dir/bluemoon_wallpaper.xml && chcon -R \$(stat -c %C /data/data/$PKG) $dir"
+  echo "handed over: $(adb shell cat "$dir/bluemoon_wallpaper.xml" | tr -d '\r' | grep -o '<string.*')"
 }
 
 shot() {
@@ -92,9 +96,9 @@ lock_and_home() { # $1 = the name the pictures end with
   adb shell input keyevent 224
   sleep 5
   shot "lock-$1"
+  adb shell dumpsys window | grep -m2 -i -E 'mDreamingLockscreen|KeyguardShowing|showing=' | tr -d '\r' || true
   adb shell wm dismiss-keyguard
   # the Moon pulls back as the phone unlocks: one picture on the way, one at rest
-  sleep 0.4
   shot "unlocking-$1"
   sleep 6
   shot "home-$1"
@@ -107,7 +111,9 @@ sleep 12
 shot preview-night
 adb shell dumpsys activity activities | grep -m1 -i "resumedactivity" || true
 
-# 2. Set it, then the home screen and the lock screen for real
+# 2. Set it, then the home screen and the lock screen for real. An emulator comes with its lock screen turned off
+# (the first pictures of "the lock screen" were the home screen): turn it on, the swipe kind, no PIN.
+adb shell locksettings set-disabled false 2>&1 | tr -d '\r' | tail -1
 if tap 'set.?wallpaper|^apply$|^set$'; then
   sleep 3
   tap 'home screen and lock|home and lock|^both' || tap 'home screen' || true
@@ -151,14 +157,34 @@ for f in sorted(glob.glob(os.path.join(out, "*.png"))):
         print(s[i:i + 20000])
     print("=====END")
 
-# Is the Moon there? 9 hours into 16, the lit side fills the right of the screen below the middle; the sky above stays dark.
-im = Image.open(os.path.join(out, "preview-night.png")).convert("L")
-w, h = im.size
-def mean(x0, y0, x1, y1):
-    return ImageStat.Stat(im.crop((int(w * x0), int(h * y0), int(w * x1), int(h * y1)))).mean[0]
-moon, sky = mean(.62, .46, .92, .58), mean(.1, .12, .9, .22)
-print("preview: the Moon's lit side %.0f, the sky above it %.0f (of 255)" % (moon, sky))
+# Is the Moon there, and lit as far as the fast has come? 9 hours into 16, the lit side fills the right of the screen
+# below the middle, the left of the ball is still in the dark, and the sky above stays dark.
+def mean(name, x0, y0, x1, y1, mode="L"):
+    f = os.path.join(out, name + ".png")
+    if not os.path.exists(f):
+        return None
+    im = Image.open(f).convert(mode)
+    w, h = im.size
+    return ImageStat.Stat(im.crop((int(w * x0), int(h * y0), int(w * x1), int(h * y1)))).mean
+bad = False
+moon, dark, sky = mean("preview-night", .62, .46, .92, .58)[0], mean("preview-night", .06, .50, .24, .60)[0], mean("preview-night", .1, .12, .9, .22)[0]
+print("preview: the Moon's lit side %.0f, its dark side %.0f, the sky above it %.0f (of 255)" % (moon, dark, sky))
 if moon < 50 or moon < sky + 25:
     print("::error::The preview shows no Moon where it should rise (lit side %.0f, sky %.0f): look at the pictures." % (moon, sky))
-    sys.exit(1)
+    bad = True
+elif dark > moon * .5:
+    print("::error::The preview's Moon is lit all over, 9 hours into a fast of 16 (lit side %.0f, dark side %.0f): the wallpaper did not read the fast." % (moon, dark))
+    bad = True
+# the lock screen for real: the same rising Moon as the preview. An emulator that shows no lock screen is only a warning.
+lock = mean("lock-night", .62, .46, .92, .58)
+if lock is not None and lock[0] < 50:
+    print("::warning::The lock screen picture has no rising Moon (%.0f where its lit side should be): the emulator may have shown no lock screen." % lock[0])
+# by day the ball above the apps is the Sun: warm, where the Moon at night is grey
+day, night = mean("home-day", .42, .30, .58, .36, "RGB"), mean("home-night", .42, .30, .58, .36, "RGB")
+if day is not None and night is not None:
+    print("home screen: the ball by night %.0f %.0f %.0f, by day %.0f %.0f %.0f (red green blue)" % (*night, *day))
+    if day[0] - day[2] < 40:
+        print("::error::By day the wallpaper did not turn to the Sun: it did not read the new sky after Android started it again.")
+        bad = True
+sys.exit(1 if bad else 0)
 PY

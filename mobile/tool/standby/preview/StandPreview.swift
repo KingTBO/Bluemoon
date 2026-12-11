@@ -76,8 +76,21 @@ struct Stand: View {
 /// What iPhone's own progress bar really is, on white: the shadow on the Moon is made of these (MoonShadow), so its
 /// height, its colours and what scaling does to it decide how dark and how even the shadow comes out. Yellow is each
 /// sample's own frame. From the top: a plain bar; one stretched to four times its height; three rows as MoonShadow
-/// stacks them; a bar on a timer; a timer bar in the shadow's own colour.
+/// stacks them; a bar on a timer; a timer bar in the shadow's own colour. Then, on grey, the same three rows softened
+/// and multiplied the two ways: each row by itself (pale and striped, what MoonShadow first did), and as one picture
+/// (compositingGroup, what it does now: an even night blue).
 struct Lab: View {
+  private var strips: some View {
+    VStack(spacing: 0) {
+      ForEach(0..<3, id: \.self) { _ in
+        ProgressView(value: 0.5).progressViewStyle(.linear).tint(Live.moonDark)
+          .scaleEffect(x: 1, y: 4, anchor: .center)
+          .frame(width: 60, height: 4)
+          .clipped()
+      }
+    }
+  }
+
   var body: some View {
     let now = Date(), span = now.addingTimeInterval(-3600)...now.addingTimeInterval(3600)
     ZStack {
@@ -98,6 +111,10 @@ struct Lab: View {
           .tint(.black).frame(width: 60).background(Color.yellow)
         ProgressView(timerInterval: span, countsDown: true, label: { EmptyView() }, currentValueLabel: { EmptyView() })
           .tint(Live.moonDark).frame(width: 60).background(Color.yellow)
+        strips.blur(radius: 2).blendMode(.multiply)
+          .frame(width: 60, height: 12).background(Color(white: 0.6))
+        strips.compositingGroup().blur(radius: 2).compositingGroup().blendMode(.multiply)
+          .frame(width: 60, height: 12).background(Color(white: 0.6))
       }
     }
     .ignoresSafeArea()

@@ -521,7 +521,7 @@ struct Wedge: Shape {
 enum Live {
   static let cream = Color(red: 0xF4 / 255, green: 0xEF / 255, blue: 0xE2 / 255)
   /// StandBy's shadow on the Moon (MoonShadow): multiplied onto the picture, it leaves the seas faintly showing in night blue
-  static let moonDark = Color(red: 0.09, green: 0.105, blue: 0.15)
+  static let moonDark = Color(red: 0.10, green: 0.115, blue: 0.17)
   static let unlitIsland = Color(red: 0x3A / 255, green: 0x3A / 255, blue: 0x3C / 255)
   /// the countdown's colour: the sun's yellow on the black island and a dark Lock Screen, a deep amber on a light one
   static let sunYellow = Color(red: 1, green: 0xD0 / 255, blue: 0x45 / 255)
@@ -780,29 +780,43 @@ struct StandBall: View {
 /// ends draw the curved edge of a real phase, and it reaches the left rim at the goal. Multiplied onto the picture, the
 /// shadow keeps the Moon's seas faintly showing in night blue, as in the close-up. [fixed] is for a fast that has
 /// ended: the shadow stays where the fast left it.
+///
+/// The strips are made one picture (compositingGroup) before they are softened and multiplied. Without that iPhone
+/// softens and multiplies each strip by itself: every strip fades toward its neighbours, the shadow comes out a third as
+/// bright as the lit side instead of a tenth, grey, and striped (the simulator's pictures of run 48800352330). Each
+/// strip also reaches [over] points past the ball on both sides, and one strip past it above and below, so the
+/// softened edge of the picture falls outside the ball and no pale line is left along the dark rim; the same reach
+/// takes the shadow wholly off the ball at the goal.
 struct MoonShadow: View {
   let a: LightlyFastAttributes
   let fixed: Double?
   private let row: CGFloat = 4
+  private let over: CGFloat = 4
 
   var body: some View {
     GeometryReader { g in
       let d = min(g.size.width, g.size.height)
+      let n = Int((d / row).rounded(.up)) + 2
+      let top = (d - CGFloat(n) * row) / 2
       VStack(spacing: 0) {
-        ForEach(0..<Int((d / row).rounded(.up)), id: \.self) { i in
-          let y = (CGFloat(i) + 0.5) * row / d * 2 - 1
+        ForEach(0..<n, id: \.self) { i in
+          // where this strip's middle is on the ball, -1 at the top and 1 at the bottom; the strips beyond the ball
+          // are as wide as the nearest one on it
+          let y = min(max((top + (CGFloat(i) + 0.5) * row) / d * 2 - 1, -1 + row / d), 1 - row / d)
           bar
             .progressViewStyle(.linear)
             .tint(Live.moonDark)
             .scaleEffect(x: 1, y: 4, anchor: .center)
-            .frame(width: max(d * max(1 - y * y, 0).squareRoot(), 1), height: row)
+            .frame(width: d * max(1 - y * y, 0).squareRoot() + 2 * over, height: row)
             .clipped()
         }
       }
       .frame(width: g.size.width, height: g.size.height)
     }
+    .compositingGroup()
     .blur(radius: 2)
     .clipShape(Circle())
+    .compositingGroup()
     .blendMode(.multiply)
   }
 

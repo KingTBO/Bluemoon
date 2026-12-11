@@ -50,6 +50,9 @@ void main(){
   vec3 c=texture(uAlb,st).rgb;vec2 g=texture(uRel,st).rg-.5;float sb=texture(uSun,st).r;
   vec3 E=normalize(vec3(o.z,0.,-o.x)+vec3(0.,0.,.0001));vec3 N=cross(o,E);
   vec3 np=normalize(o-1.6*(g.x*E+g.y*N));
+  // one thing more than orb.frag: a slope never tips past the horizon. The lock screen shows the rim this large, and a
+  // full Moon had black specks along it, where a crater wall near the pole faced away
+  if(np.z<.06)np=normalize(np+vec3(0.,0.,.06-np.z));
   // real moonlight: the Moon's dust sends light back the way it came, so a full moon is evenly bright to its rim
   float m0=dot(o,uL),mu=clamp(dot(np,uL),0.,1.),v1=clamp(np.z,0.,1.);
   float day=.25*mu+.75*min(2.*mu/(mu+v1+.0001),1.6);
