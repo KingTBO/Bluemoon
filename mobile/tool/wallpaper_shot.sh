@@ -3,7 +3,8 @@
 # emulator, so nobody has to take its look on trust (Tengbo, 2026-12-11, about the first wallpaper, which was shipped
 # unseen: "so bad"). It installs the test APK, hands the wallpaper a fast 9 hours into 16 the way the app does
 # (the phone's own settings file bluemoon_wallpaper), opens Android's preview as the close-up's button does, sets the
-# wallpaper there, and takes pictures of the preview, the home screen and the lock screen, by night and by day.
+# wallpaper there, and takes pictures of the preview, the home screen and the lock screen, by night and by day, and of
+# the lock screen under 1, 3 and 6 notifications.
 #
 #   tool/wallpaper_shot.sh <the test .apk> [<folder for the pictures>]
 #
@@ -130,6 +131,36 @@ if tap 'set.?wallpaper|^apply$|^set$'; then
     adb shell "kill \$(pidof $PKG)" 2>/dev/null
     sleep 14
     lock_and_home "$3"
+  done
+  # 3. The lock screen with notifications piled up (Tengbo, 2026-12-11: "a lot of times that there are a lot of
+  # notifications ... on the lock screen, they will probably cover the moon"). A wallpaper cannot know how many there
+  # are, so these pictures are how we know what is left of the Moon under 1, 3 and 6 of them: lock-notes-1, -3, -6.
+  state 0 540
+  adb shell "kill \$(pidof $PKG)" 2>/dev/null
+  sleep 14
+  adb shell settings put secure lock_screen_show_notifications 1
+  adb shell settings put secure lock_screen_allow_private_notifications 1
+  # Android's own test command posts them. The first run's lock screens came out with none, and the command's answer
+  # had been thrown away, so the cause is not known: now it is asked as the shell user (this script's adb is root),
+  # its answer is printed, and the notifications Android holds are counted before each picture
+  adb shell pm grant com.android.shell android.permission.POST_NOTIFICATIONS 2>&1 | tr -d '\r' | tail -1
+  have=0
+  for n in 1 3 6; do
+    for i in $(seq $((have + 1)) "$n"); do
+      adb shell "su shell cmd notification post -S bigtext -t 'Message $i' note$i 'Are we still on for dinner tonight'" 2>&1 | tr -d '\r' | tail -1
+    done
+    have=$n
+    sleep 3
+    there=$(adb shell dumpsys notification --noredact 2>/dev/null | grep -c 'NotificationRecord(.*pkg=com.android.shell')
+    echo "notifications from the shell: $there of $n"
+    [ "$there" -ge "$n" ] || echo "::warning::Only $there of $n test notifications are there: lock-notes-$n does not show what it says."
+    adb shell input keyevent 26
+    sleep 3
+    adb shell input keyevent 224
+    sleep 5
+    shot "lock-notes-$n"
+    adb shell wm dismiss-keyguard
+    sleep 3
   done
 else
   echo "::warning::Android's preview had no Set wallpaper button this script knows: only the preview was photographed."

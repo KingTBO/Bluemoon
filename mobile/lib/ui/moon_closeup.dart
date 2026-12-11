@@ -9,6 +9,7 @@ import 'package:flutter/widgets.dart';
 
 import '../native/haptics.dart';
 import '../native/wallpaper.dart';
+import 'first_hints.dart';
 import 'icons.dart';
 import 'l10n.dart';
 import 'orb.dart';
@@ -493,6 +494,13 @@ class _MoonCloseUpState extends State<MoonCloseUp> with TickerProviderStateMixin
     _spin(_ay, (_rawY + vy * glide).clamp(-_maxY, _maxY), vy);
   }
 
+  /// The wallpaper button, or its tip: Android's own preview opens, and the hint has done its work.
+  void _wall() {
+    Haptics.play('light');
+    Wallpaper.i.hintDone();
+    Wallpaper.i.open();
+  }
+
   @override
   void dispose() {
     widget.info.removeListener(_onInfo);
@@ -624,22 +632,26 @@ class _MoonCloseUpState extends State<MoonCloseUp> with TickerProviderStateMixin
                           child: GestureDetector(
                             key: const ValueKey('moonWall'),
                             behavior: HitTestBehavior.opaque,
-                            onTap: () {
-                              Haptics.play('light');
-                              Wallpaper.i.open();
-                            },
-                            child: Glass(
-                              color: glass,
-                              radius: BorderRadius.circular(999),
-                              child: SizedBox(
-                                width: 44,
-                                height: 44,
-                                child: Stack(
-                                  alignment: Alignment.center,
-                                  children: [
-                                    LineIcon(LineIcon.wallpaper, size: 22, stroke: 1.9, color: ink),
-                                    if (Wallpaper.i.on) LineIcon(LineIcon.wallpaperOn, key: const ValueKey('moonWallOn'), size: 22, stroke: 1.9, color: ink, fill: true),
-                                  ],
+                            onTap: _wall,
+                            // the hint: a ring that flashes twice round the button, with the tip under it
+                            child: HintGlow(
+                              on: Wallpaper.i.hintOn,
+                              ink: ink,
+                              calm: _reduce,
+                              out: 5,
+                              child: Glass(
+                                color: glass,
+                                radius: BorderRadius.circular(999),
+                                child: SizedBox(
+                                  width: 44,
+                                  height: 44,
+                                  child: Stack(
+                                    alignment: Alignment.center,
+                                    children: [
+                                      LineIcon(LineIcon.wallpaper, size: 22, stroke: 1.9, color: ink),
+                                      if (Wallpaper.i.on) LineIcon(LineIcon.wallpaperOn, key: const ValueKey('moonWallOn'), size: 22, stroke: 1.9, color: ink, fill: true),
+                                    ],
+                                  ),
                                 ),
                               ),
                             ),
@@ -676,6 +688,35 @@ class _MoonCloseUpState extends State<MoonCloseUp> with TickerProviderStateMixin
               ],
             ),
           ),
+          // Android, until it has been closed or used or the Moon is the wallpaper: Apple's tip under the wallpaper
+          // button, its arrow at the button's middle (Tengbo picked "A · A tip under the button" plus the ring, 2026-12-11)
+          if (Wallpaper.i.ready)
+            ListenableBuilder(
+              listenable: Wallpaper.i,
+              builder: (context, _) {
+                if (!Wallpaper.i.hintOn) return const SizedBox.shrink();
+                final tipW = math.min(264.0, mq.size.width - 32);
+                return Positioned(
+                  right: 16,
+                  // 8 pt under the buttons, so the arrow's point stays clear of the ring
+                  top: top + 44 + 8,
+                  width: tipW,
+                  child: HintTip(
+                    key: const ValueKey('hintWall'),
+                    c: c.dark ? c : SkyTheme.first,
+                    title: zh ? '动态月亮壁纸' : 'Live Moon wallpaper',
+                    message: zh ? '把断食进度放上锁屏和桌面。' : 'Your fast, live on your lock and home screen.',
+                    // the button's middle: Close (44) and the 8 pt between them lie to its right
+                    arrowX: tipW - (44 + 8 + 22),
+                    onTap: _wall,
+                    onClose: () {
+                      Haptics.play('light');
+                      Wallpaper.i.hintDone();
+                    },
+                  ),
+                );
+              },
+            ),
           Positioned(
             left: 24,
             right: 24,
