@@ -94,6 +94,8 @@ class MoonWallpaper : WallpaperService() {
         private var sayV = 0.0
         private var sayUntil = 0.0
         private var words: Array<String>? = null
+        // a running fast's time left is on the lock screen (it sits higher than the waiting Moon's words)
+        private var ticking = false
         private var lastOff = Float.NaN
         private var last = 0L
         private var lockSeen = 0L
@@ -338,6 +340,7 @@ class MoonWallpaper : WallpaperService() {
             // while a fast runs the lock screen has the time left under the clock, worded again each minute
             val tick = if (says == null) sky.tick(now) else null
             val want = says ?: tick
+            ticking = tick != null
             if (!want.contentEquals(words)) {
                 words = want
                 val dp = resources.displayMetrics.density
@@ -421,7 +424,7 @@ class MoonWallpaper : WallpaperService() {
             f.sayLock = (up * (1 - 2.2 * k).coerceIn(0.0, 1.0)).toFloat()
             f.sayHome = (up * (2.2 * k - 1.2).coerceIn(0.0, 1.0)).toFloat()
             f.lockX = w * .5f
-            f.lockY = (h * LOCK_WORDS + (1 - wake) * .05 * h + drop).toFloat()
+            f.lockY = (h * (if (ticking) LOCK_TIMER else LOCK_WORDS) + (1 - wake) * .05 * h + drop).toFloat()
             f.homeX = f.cx
             f.homeY = (f.cy + drop).toFloat()
             for (i in 0..2) f.ink[i] = (INK_DAY[i] + (INK_NIGHT[i] - INK_DAY[i]) * m).toFloat()
@@ -493,6 +496,11 @@ class MoonWallpaper : WallpaperService() {
         /// Where the words sit on the lock screen, as a share of the height: under Android's large clock (which ends
         /// near 65%) and above the lock at the bottom (87%).
         private const val LOCK_WORDS = .76
+
+        /// Where a running fast's time left sits (0.219.x; Tengbo, 2026-12-11, a phone whose fingerprint icon covered it at
+        /// 76%): on the Moon's upper dark face, clear of every phone's under-screen fingerprint reader (about 69% to 87%).
+        /// Our own notification shows all through a fast, so Android's clock is small at the top and leaves this free.
+        private const val LOCK_TIMER = .555
 
         private fun rgb(c: DoubleArray): Int = Color.rgb((c[0] * 255 + .5).toInt(), (c[1] * 255 + .5).toInt(), (c[2] * 255 + .5).toInt())
 
