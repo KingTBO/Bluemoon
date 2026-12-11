@@ -19,6 +19,7 @@ import '../native/haptics.dart';
 import '../native/push.dart';
 import '../state/friends.dart';
 import '../state/ram.dart';
+import '../state/season.dart';
 import '../state/store.dart';
 import '../ui/avatars.dart';
 import '../ui/crown.dart';
@@ -33,6 +34,7 @@ import 'friends_cheer.dart';
 import 'friends_sky.dart';
 import 'ram_table.dart';
 import 'friends_sky_cn.dart';
+import 'friends_spring.dart';
 import '../core/qr.dart';
 import '../ui/tab_swipe.dart';
 
@@ -1047,7 +1049,7 @@ class _GroupPageState extends State<_GroupPage> with TickerProviderStateMixin {
         if (sel != null) _SelCard(s: widget.s, x: sel),
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
-          child: Text(frSummary(b, frDayLong(w, day, zh), zh, ram: ram && day == w.day), key: const ValueKey('frSum'), style: TextStyle(fontSize: 13, height: 1.35, fontWeight: FontWeight.w500, color: pal.label2, letterSpacing: -.1)),
+          child: Text(isChina && widget.s.springLook(Friends.clock()) ? frSpringSummary(b, frDayLong(w, day, zh)) : frSummary(b, frDayLong(w, day, zh), zh, ram: ram && day == w.day), key: const ValueKey('frSum'), style: TextStyle(fontSize: 13, height: 1.35, fontWeight: FontWeight.w500, color: pal.label2, letterSpacing: -.1)),
         ),
         if (w.err.isNotEmpty)
           Padding(
@@ -1137,8 +1139,40 @@ class _GroupPageState extends State<_GroupPage> with TickerProviderStateMixin {
     );
   }
 
+  /// 轻伴's 「节后轻断季」: the group's sky is a night of red 花灯, one per person (friends_spring.dart).
+  Widget _springSky(BuildContext context, List<FrRow> rows, bool created, int day, int days) {
+    final cn = CnSky.of(termOfDay(f.today()));
+    v.sign = 'spring-${cn.term.k}';
+    final people = f.ordered(rows, v).take(springSlots.length).toList();
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+      child: Center(
+        child: FrSky(
+          key: const ValueKey('frSky'),
+          h: created ? 330 : 352,
+          spring: SpringSky(day, days, cn),
+          stars: [for (var j = 0; j < people.length; j++) _star(people[j], springSlots[j])],
+          seats: people.length >= frMaxMembers ? const [] : [for (var j = people.length; j < math.min(people.length + 2, springSlots.length); j++) springSlots[j]],
+          title: '',
+          sub: '',
+          sel: v.sel,
+          t0: widget.t0,
+          onStar: (u) {
+            Haptics.play('select');
+            setState(() => v.sel = v.sel == u ? null : u);
+          },
+          onSeat: () => frInviteSheet(context, widget.s, v.id, v.name),
+          glints: v.wk.day == 6 ? f.cheerGlints() : const {},
+          fx: f.fx,
+        ),
+      ),
+    );
+  }
+
   Widget _sky(BuildContext context, List<FrRow> rows, bool created) {
     if (!isChina && widget.s.ramMode(Friends.clock())) return _lanterns(context, rows, created);
+    final now = Friends.clock();
+    if (isChina && widget.s.springLook(now)) return _springSky(context, rows, created, widget.s.springDay(now)!, widget.s.springSeason(now)!.days);
     final zh = Lang.of(context), sg = signAt(f.today()), lay = signLayout(sg, created ? 24 : 0);
     // 轻伴: the solar term's paper sky in place of the star sign (Tengbo, 6 Dec 2026)
     final cn = isChina ? CnSky.of(termOfDay(f.today()), created ? 24 : 0) : null;
