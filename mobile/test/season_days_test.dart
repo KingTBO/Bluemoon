@@ -1,0 +1,130 @@
+// 轻伴's 「节后轻断季」 on Days (Tengbo, 2026-12-10, picked "丙 黄历加灯笼"): the calendar on cream paper under a red
+// 黄历 header with a toothed edge, each day of the season a lantern on a small gold hook (lit for a day with a fast, pale for a
+// day without one, dashed for a day to come, today ringed), and "断食一天，点亮一盏灯" under the month. The 农历 line
+// stays under every date. Only while the season's look is on; never in Bluemoon.
+import 'package:fasting_app/cloud/cloud.dart';
+import 'package:fasting_app/core/core.dart';
+import 'package:fasting_app/core/edition.dart';
+import 'package:fasting_app/core/lunar.dart';
+import 'package:fasting_app/core/season.dart';
+import 'package:fasting_app/state/store.dart';
+import 'package:fasting_app/ui/papercut.dart';
+import 'package:fasting_app/ui/spring_days.dart';
+import 'package:fasting_app/ui/spring_look.dart';
+import 'package:flutter/cupertino.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+
+import 'me_test.dart' show step, k;
+import 'season_today_test.dart' show openToday;
+
+Future<Store> openDays(WidgetTester t, {int? day = 7, bool festive = true, bool china = true, bool dark = false, Size size = const Size(412, 915)}) async {
+  if (!china) editionOverride = null;
+  final s = await openToday(t, day: day, festive: festive, china: china, dark: dark, size: size);
+  await t.tap(k('tab1'));
+  await step(t, 1500);
+  return s;
+}
+
+/// The season's days in the month the calendar opens on (this month).
+List<String> seasonDaysHere(Store s) {
+  final now = DateTime.now(), dim = DateTime(now.year, now.month + 1, 0).day;
+  return [
+    for (var d = 1; d <= dim; d++)
+      if (springDayOf(dayKey(DateTime(now.year, now.month, d, 12).millisecondsSinceEpoch), preview: s.springPreview) != null)
+        dayKey(DateTime(now.year, now.month, d, 12).millisecondsSinceEpoch),
+  ];
+}
+
+void main() {
+  tearDown(() {
+    editionOverride = null;
+    CloudCfg.cnForTests = null;
+    Cloud.client = http.Client.new;
+  });
+
+  testWidgets('a lantern for each season day of the month, lit by a fast, today ringed, days to come dashed; 农历 under each', (t) async {
+    final s = await openDays(t);
+    final here = seasonDaysHere(s), today = dayKey(DateTime.now().millisecondsSinceEpoch);
+    expect(here, contains(today));
+    expect(find.byType(LanternCell), findsNWidgets(here.length));
+    final lit = {for (final f in s.fasts) dayKey(f.end!)};
+    for (final key in here) {
+      final c = t.widget<LanternCell>(k('lamp-$key'));
+      final want = lit.contains(key) ? LampState.lit : (key == today ? LampState.today : (keyLT(today, key) ? LampState.future : LampState.pale));
+      expect(c.state, want, reason: key);
+      expect(c.lunar?.text, lunarLabel(key)?.text, reason: 'the 农历 line stays under the date');
+      expect(t.getSize(k('day-$key')).height, greaterThanOrEqualTo(44));
+      if (c.state == LampState.lit) expect(t.getSemantics(k('day-$key')).label, contains('灯已点亮'));
+    }
+    expect(here.where(lit.contains), isNotEmpty, reason: 'the seeded fasts light their lanterns');
+    // a day outside the season keeps its disc
+    final now = DateTime.now(), dim = DateTime(now.year, now.month + 1, 0).day;
+    final outside = [
+      for (var d = 1; d <= dim; d++) dayKey(DateTime(now.year, now.month, d, 12).millisecondsSinceEpoch)
+    ].where((x) => !here.contains(x));
+    for (final key in outside) {
+      expect(k('lamp-$key'), findsNothing);
+      expect(k('day-$key'), findsOneWidget);
+    }
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('the card is cream paper under the red 黄历 header, the month in cream; the line under the month', (t) async {
+    await openDays(t);
+    expect(k('springHead'), findsOneWidget);
+    expect(k('springTeeth'), findsOneWidget);
+    final card = t.widget<Container>(k('calCard'));
+    expect((card.decoration! as BoxDecoration).color, const Color(0xFFFBF6EC));
+    expect(t.widget<Text>(k('calTitle')).style!.color, springCream);
+    expect(k('springLine'), findsOneWidget);
+    expect(find.text('断食一天，点亮一盏灯'), findsOneWidget);
+    expect(find.text('节后轻断季'), findsOneWidget);
+  });
+
+  testWidgets('a tapped lantern is ringed and opens the day as before', (t) async {
+    final s = await openDays(t);
+    final key = dayKey(s.fasts.first.end!);
+    await t.tap(k('day-$key'));
+    await step(t, 800);
+    expect(t.widget<LanternCell>(k('lamp-$key')).selected, isTrue);
+    expect(k('dd-${s.fasts.first.id}'), findsOneWidget);
+  });
+
+  testWidgets('dark (Tengbo picked "乙 只留一条红线"): the everyday dark card, cream type, one seal line, no red band', (t) async {
+    await openDays(t, dark: true);
+    expect((t.widget<Container>(k('calCard')).decoration! as BoxDecoration).color, const Color(0xFF1C1C1E));
+    expect(k('springHead'), findsNothing);
+    expect(k('springTeeth'), findsOneWidget);
+    expect(t.widget<Text>(k('calTitle')).style!.color, const SpringColors(true).red);
+  });
+
+  testWidgets('everyday calendar with 节日外观 off, outside the season, and always in Bluemoon', (t) async {
+    for (final (festive, day, china) in [(false, 7, true), (true, null, true), (true, 7, false)]) {
+      await openDays(t, festive: festive, day: day, china: china);
+      expect(find.byType(LanternCell), findsNothing, reason: '$festive $day $china');
+      expect(k('springHead'), findsNothing);
+      expect(k('springLine'), findsNothing);
+    }
+  });
+
+  for (final w in [360.0, 412.0, 430.0]) {
+    for (final dark in [false, true]) {
+      testWidgets('alignment at $w pt, ${dark ? 'dark' : 'light'}: lanterns inside their cells, 16 pt margins, no overflow', (t) async {
+        final s = await openDays(t, dark: dark, size: Size(w, 915));
+        final cardR = t.getRect(k('calCard'));
+        expect(cardR.left, 16);
+        expect(w - cardR.right, 16);
+        for (final key in seasonDaysHere(s)) {
+          final cell = t.getRect(k('day-$key')), lamp = t.getRect(k('lamp-$key'));
+          expect(cell.left <= lamp.left && lamp.right <= cell.right + .01, isTrue, reason: key);
+          expect(lamp.height, greaterThanOrEqualTo(44), reason: 'the same tap target as the everyday cell');
+        }
+        final line = t.getRect(k('springLine')), mark = t.getRect(find.descendant(of: k('springLine'), matching: find.byType(PaperCut)));
+        expect(mark.left - cardR.left, 16);
+        expect(line.right, lessThanOrEqualTo(cardR.right));
+        expect(t.takeException(), isNull);
+      });
+    }
+  }
+}
