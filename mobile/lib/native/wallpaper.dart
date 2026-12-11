@@ -7,6 +7,8 @@ import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/core.dart';
+import '../core/edition.dart';
+import '../state/ram.dart';
 import '../state/store.dart';
 import 'live.dart';
 
@@ -17,8 +19,15 @@ import 'live.dart';
 /// and works out the light from the clock.
 ///
 /// The app only hands it what Today knows: a running fast's start and goal, how full the last fast left the moon and
-/// until when (the eating window: the moon rests, as on Today), and the next sunrises and sunsets. It stays on the
-/// phone. Nothing about weight, plans, streaks or friends, and no words: the wallpaper shows none.
+/// until when (the eating window: the moon rests, as on Today), the next sunrises and sunsets, and the few words the
+/// waiting Moon says before a fast starts. It stays on the phone. Nothing about weight, plans, streaks or friends.
+///
+/// Before a fast starts the Moon waits dark, and when the screen wakes it says whose Moon it is and how things stand:
+/// "Bluemoon · Ready for your first fast" (Tengbo, 2026-12-11: "they get to know that ... this is from blue moon and
+/// you haven't started fasting yet, get ready for your next fasting or your first fasting"; picked "B · The words come
+/// and go"). The words rise, stay five seconds and fade; a tap on the Moon at home brings them back. They are Today's
+/// own ("First fast", "Ready"): a state, never a call to start. During a fast and in the eating window the wallpaper
+/// has no words.
 class Wallpaper extends ChangeNotifier {
   Wallpaper._();
   static final i = Wallpaper._();
@@ -76,10 +85,24 @@ class Wallpaper extends ChangeNotifier {
     check();
   }
 
+  /// The waiting Moon's words: the app's name, the line on the lock screen, and the short one inside the small Moon
+  /// at home (Today's own words at rest).
+  static List<String> words({required bool zh, required bool first}) => zh
+      ? ['轻伴', first ? '准备开始首次断食' : '准备开始下一次断食', first ? '首次断食' : '准备好了']
+      : ['Bluemoon', first ? 'Ready for your first fast' : 'Ready for your next fast', first ? 'First fast' : 'Ready'];
+
   /// What the wallpaper draws from, for this state at [now].
   static Map<String, dynamic> payload(Store s, int now) {
     final c = s.cur, le = s.lastFast;
+    // Ramadan's fasts begin by themselves at dawn, and its nights show the real moon on Today: no waiting Moon there
+    final wait = !s.ramMode(now);
+    // on time off and on a cheat day the Moon still waits, but says nothing: nobody is getting ready for a fast
+    final quiet = s.offNow(now) != null || s.cheatToday(now);
+    final zh = isChina || (s.lang == null ? WidgetsBinding.instance.platformDispatcher.locale.languageCode == 'zh' : s.lang == 'zh');
     return {
+      // with no fast and no eating window the Moon waits dark, and the light comes when the fast starts
+      if (wait) 'wait': 1,
+      if (wait && !quiet) 'say': words(zh: zh, first: s.fasts.isEmpty),
       if (c != null) 'start': c.start,
       if (c != null) 'goal': c.start + (c.goalH * H).round(),
       // the eating window: the moon rests as full as the last fast made it (lib/screens/today.dart)

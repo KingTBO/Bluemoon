@@ -3,15 +3,18 @@
 # emulator, so nobody has to take its look on trust (Tengbo, 2026-12-11, about the first wallpaper, which was shipped
 # unseen: "so bad"). It installs the test APK, hands the wallpaper a fast 9 hours into 16 the way the app does
 # (the phone's own settings file bluemoon_wallpaper), opens Android's preview as the close-up's button does, sets the
-# wallpaper there, and takes pictures of the preview, the home screen and the lock screen, by night and by day, and of
-# the lock screen under 1, 3 and 6 notifications.
+# wallpaper there, and takes pictures of the preview, the home screen and the lock screen, by night and by day, of
+# the lock screen under 1, 3 and 6 notifications, and of the Moon that waits before a fast starts: dark, with its words
+# as the screen wakes ("Bluemoon · Ready for your first fast"), without them a few seconds later, inside the small Moon
+# at home after the unlock and after a tap, by day on the Sun, in 中文, and under notifications from several apps.
 #
 #   tool/wallpaper_shot.sh <the test .apk> [<folder for the pictures>]
 #
 # The pictures land in the folder as PNG, and small JPEGs are printed in the log between "=====SHOT name" and
 # "=====END" lines (base64), for reading without downloading anything. It fails when the emulator does not start, when
-# the preview shows no Moon or one lit all over, when the day brings no Sun, or when the whole Moon at home is not in the
-# middle of the screen; only a runner with no KVM at all gives a warning and no pictures.
+# the preview shows no Moon or one lit all over, when the day brings no Sun, when the whole Moon at home is not in the
+# middle of the screen, or when the waiting Moon is lit, says nothing as the screen wakes or still says it eight
+# seconds later; only a runner with no KVM at all gives a warning and no pictures.
 set -uo pipefail
 
 APK="${1:?the test .apk}"
@@ -51,9 +54,22 @@ echo "Android $(adb shell getprop ro.build.version.release | tr -d '\r'), screen
 # What the app hands the wallpaper (lib/native/wallpaper.dart, Wallpaper.payload): $1 = 0 night, 1 day; $2 = minutes
 # into a 16 hour fast. Written straight into the app's settings file, which the emulator's root may do.
 state() {
-  local now json dir own
+  local now
   now=$(($(adb shell date +%s | tr -d '\r') * 1000))
-  json="{\"start\":$((now - $2 * 60000)),\"goal\":$((now + (960 - $2) * 60000)),\"sky\":[[$((now - 3600000)),$1]]}"
+  hand "{\"start\":$((now - $2 * 60000)),\"goal\":$((now + (960 - $2) * 60000)),\"sky\":[[$((now - 3600000)),$1]]}"
+}
+
+# No fast and no eating window, as the app hands it over before a fast starts: the Moon waits, with its words.
+# $1 = 0 night, 1 day; $2 = the three words, as JSON.
+waiting() {
+  local now
+  now=$(($(adb shell date +%s | tr -d '\r') * 1000))
+  hand "{\"wait\":1,\"say\":$2,\"sky\":[[$((now - 3600000)),$1]]}"
+}
+
+hand() {
+  local json dir own
+  json="$1"
   dir="/data/data/$PKG/shared_prefs"
   # sed, not bash's own ${json//\"/&quot;}: since bash 5.2 an & there means "what was matched", and the wallpaper was
   # handed {"quot;start"quot;..., read nothing from it and drew a whole Moon whatever the fast (run 48800352330)
@@ -132,7 +148,47 @@ if tap 'set.?wallpaper|^apply$|^set$'; then
     sleep 14
     lock_and_home "$3"
   done
-  # 3. The lock screen with notifications piled up (Tengbo, 2026-12-11: "a lot of times that there are a lot of
+  # 3. Before a fast starts (Tengbo, 2026-12-11: "they get to know that ... this is from blue moon and you haven't
+  # started fasting yet, get ready for your next fasting or your first fasting"; picked "B · The words come and go"):
+  # the Moon waits dark. Its words rise as the screen wakes, are gone a few seconds later, show inside the small Moon
+  # after the unlock, go again, and come back on a tap on the Moon.
+  adb shell svc power stayon true
+  size=$(adb shell wm size | tr -d '\r' | grep -o '[0-9]*x[0-9]*' | tail -1)
+  W=${size%x*}
+  H=${size#*x}
+  wait_shots() { # $1 = the name the pictures end with
+    adb shell input keyevent 26
+    sleep 3
+    adb shell input keyevent 224
+    sleep 2
+    shot "lock-waiting$1"
+    # the words stay five seconds; Android's lock screen goes dark by itself after ten
+    sleep 5
+    shot "lock-waiting-later$1"
+    adb shell wm dismiss-keyguard
+    sleep 2
+    shot "home-waiting$1"
+    sleep 8
+    shot "home-waiting-later$1"
+    adb shell input tap $((W / 2)) $((H * 33 / 100))
+    sleep 2
+    shot "home-waiting-tap$1"
+    sleep 6
+  }
+  waiting 0 '["Bluemoon","Ready for your first fast","First fast"]'
+  adb shell "kill \$(pidof $PKG)" 2>/dev/null
+  sleep 14
+  wait_shots ""
+  waiting 1 '["Bluemoon","Ready for your next fast","Ready"]'
+  adb shell "kill \$(pidof $PKG)" 2>/dev/null
+  sleep 14
+  wait_shots "-day"
+  waiting 0 '["轻伴","准备开始下一次断食","准备好了"]'
+  adb shell "kill \$(pidof $PKG)" 2>/dev/null
+  sleep 14
+  wait_shots "-zh"
+
+  # 4. The lock screen with notifications piled up (Tengbo, 2026-12-11: "a lot of times that there are a lot of
   # notifications ... on the lock screen, they will probably cover the moon"). A wallpaper cannot know how many there
   # are, so these pictures are how we know what is left of the Moon under 1, 3 and 6 of them: lock-notes-1, -3, -6.
   state 0 540
@@ -162,6 +218,33 @@ if tap 'set.?wallpaper|^apply$|^set$'; then
     adb shell wm dismiss-keyguard
     sleep 3
   done
+  # 5. The waiting Moon's words under a pile of notifications from several apps (Tengbo: "most of the people, they
+  # have all the notification piled up"). Android puts one app's notifications into one card (lock-notes-3 and -6
+  # above, which stay up here), so each of these is posted as another app that came with the phone: its own card, as
+  # on a real phone.
+  waiting 0 '["Bluemoon","Ready for your first fast","First fast"]'
+  adb shell "kill \$(pidof $PKG)" 2>/dev/null
+  sleep 14
+  n=0
+  for app in com.android.dialer com.android.contacts com.android.messaging com.android.calendar com.android.deskclock com.android.gallery3d com.android.camera2 com.android.email com.android.music com.android.documentsui; do
+    uid=$(adb shell pm list packages -U "$app" | tr -d '\r' | sed -n "s/^package:$app uid:\([0-9]*\)$/\1/p" | head -1)
+    [ -n "$uid" ] || continue
+    adb shell pm grant "$app" android.permission.POST_NOTIFICATIONS >/dev/null 2>&1
+    n=$((n + 1))
+    echo "as $app ($uid): $(adb shell "su $uid cmd notification post -S bigtext -t 'Message $n' pile$n 'Are we still on for dinner tonight'" 2>&1 | tr -d '\r' | tail -1)"
+    [ "$n" -ge 5 ] && break
+  done
+  sleep 3
+  apps=$(adb shell dumpsys notification --noredact 2>/dev/null | grep -o 'NotificationRecord([^)]*' | grep -o 'pkg=[^ ]*' | sort -u | grep -c -v -E 'pkg=(android|com\.android\.systemui|com\.android\.shell)$')
+  echo "notifications from other apps: $apps of $n"
+  [ "$apps" -ge 3 ] || echo "::warning::Only $apps apps have a notification up: lock-waiting-pile does not show a real pile."
+  adb shell input keyevent 26
+  sleep 3
+  adb shell input keyevent 224
+  sleep 2
+  shot lock-waiting-pile
+  adb shell wm dismiss-keyguard
+  sleep 3
 else
   echo "::warning::Android's preview had no Set wallpaper button this script knows: only the preview was photographed."
   head -c 6000 "$OUT/ui.xml"
@@ -234,5 +317,37 @@ if os.path.exists(f):
             bad = True
     else:
         print("::warning::No full Moon found on the home screen at the goal: look at the pictures.")
+# before a fast starts the Moon waits dark, and its words come and go (Tengbo picked "B · The words come and go").
+# The words are the only bright thing between Android's clock and the lock at the bottom: counted there as points
+# brighter than the dark Moon can be.
+def bright(name, x0, y0, x1, y1, over=120):
+    f = os.path.join(out, name + ".png")
+    if not os.path.exists(f):
+        return None
+    im = Image.open(f).convert("L")
+    w, h = im.size
+    return sum(im.crop((int(w * x0), int(h * y0), int(w * x1), int(h * y1))).point(lambda v: 1 if v > over else 0).tobytes())
+face = mean("lock-waiting", .80, .50, .96, .62)
+if face is not None:
+    said, later = bright("lock-waiting", .15, .72, .85, .80), bright("lock-waiting-later", .15, .72, .85, .80)
+    print("waiting Moon: its face %.0f (a lit one is over 50), its words %d bright points as the screen wakes, %d eight seconds later" % (face[0], said, later or 0))
+    if face[0] > 45:
+        print("::error::The waiting Moon is lit (%.0f): before a fast starts it should be dark." % face[0])
+        bad = True
+    if said < 400:
+        print("::error::The waiting Moon said nothing as the screen woke (%d bright points where its words should be)." % said)
+        bad = True
+    dark = mean("lock-waiting-later", 0, 0, 1, 1)
+    if dark is not None and dark[0] < 3:
+        print("::warning::The screen had gone dark before lock-waiting-later was taken: it does not show whether the words went.")
+    if later is not None and later > said * .2:
+        print("::error::The waiting Moon's words are still there eight seconds after the screen woke (%d bright points)." % later)
+        bad = True
+    for name in ("home-waiting", "home-waiting-tap"):
+        got, gone = bright(name, .32, .30, .68, .36), bright("home-waiting-later", .32, .30, .68, .36)
+        if got is not None:
+            print("%s: %d bright points inside the small Moon (%d once the words have gone)" % (name, got, gone or 0))
+            if got < 150:
+                print("::warning::%s shows no words inside the small Moon: look at the pictures." % name)
 sys.exit(1 if bad else 0)
 PY

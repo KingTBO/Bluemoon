@@ -15,6 +15,7 @@ import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Shader
 import android.os.Build
+import android.os.Bundle
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.Looper
@@ -43,9 +44,16 @@ import kotlin.random.Random
 /// into the sky as a whole Moon, so the apps sit on dark sky. It sways slowly, its stars breathe and now and then one
 /// falls, a turn of the home pages nudges it and it settles back in the middle of the screen, and by day it is the Sun.
 /// It runs without the app: the app hands it the fast's start and goal, how full the last fast left the moon and until
-/// when, and the next sunrises and sunsets (lib/native/wallpaper.dart), and the light follows the clock. No words on
-/// it: the time left is in the fast's own notification. It draws only while it shows, and stands still when the
-/// phone's animations are off or it saves battery.
+/// when, and the next sunrises and sunsets (lib/native/wallpaper.dart), and the light follows the clock. During a fast
+/// and in the eating window there are no words on it: the time left is in the fast's own notification. It draws only
+/// while it shows, and stands still when the phone's animations are off or it saves battery.
+///
+/// Before a fast starts (Tengbo, 2026-12-11: "they get to know that ... this is from blue moon and you haven't started
+/// fasting yet, get ready for your next fasting or your first fasting"; picked "B · The words come and go"): the Moon
+/// waits dark, none of it lit, in the middle of the screen, and the light arrives when the fast starts. When the screen
+/// wakes or the phone unlocks, "Bluemoon · Ready for your first fast" (or "next fast") rises on its dark face, stays
+/// five seconds and fades; at home the short form sits inside the small Moon, and a tap on the Moon brings it back.
+/// The words say how things stand, never to start, and the rest of the time the Moon is clean.
 class MoonWallpaper : WallpaperService() {
     override fun onCreateEngine(): Engine = MoonEngine()
 
@@ -74,6 +82,15 @@ class MoonWallpaper : WallpaperService() {
         private var wakeV = 0.0
         private var par = 0.0
         private var parV = 0.0
+        // how much of the ball is lit, 1 while the Moon waits for a fast, and how far its words have risen
+        private var lit = 1.0
+        private var litV = 0.0
+        private var rest = 0.0
+        private var restV = 0.0
+        private var say = 0.0
+        private var sayV = 0.0
+        private var sayUntil = 0.0
+        private var words: Array<String>? = null
         private var lastOff = Float.NaN
         private var last = 0L
         private var lockSeen = 0L
@@ -96,7 +113,8 @@ class MoonWallpaper : WallpaperService() {
                 paint?.draw(f)
                 egl.swap()
                 when {
-                    still -> gl.postDelayed(minute, 60_000)
+                    // standing still: one picture a minute, and one more when the words are due to go
+                    still -> gl.postDelayed(minute, if (sayUntil > 0.0) ((sayUntil - clock()) * 1000).toLong().coerceIn(50L, 60_000L) else 60_000L)
                     moving -> ch?.postFrameCallback(this)
                     // nothing but the slow sway and the stars: some twenty pictures a second are enough
                     else -> ch?.postFrameCallbackDelayed(this, 34)
@@ -111,12 +129,13 @@ class MoonWallpaper : WallpaperService() {
                 gl.post {
                     when (a) {
                         // the screen comes back from black: there is nothing to pull back from, only to wake into
-                        Intent.ACTION_SCREEN_OFF -> { wake = 0.0; wakeV = 0.0 }
+                        Intent.ACTION_SCREEN_OFF -> { wake = 0.0; wakeV = 0.0; say = 0.0; sayV = 0.0; sayUntil = 0.0 }
                         Intent.ACTION_SCREEN_ON -> {
                             homeT = if (locked()) 0.0 else 1.0
                             home = homeT; homeV = 0.0
+                            hello()
                         }
-                        Intent.ACTION_USER_PRESENT -> homeT = 1.0
+                        Intent.ACTION_USER_PRESENT -> { homeT = 1.0; hello() }
                     }
                     calm()
                     kick()
@@ -230,6 +249,21 @@ class MoonWallpaper : WallpaperService() {
             }
         }
 
+        /// A tap on the waiting Moon at home brings its words back for another five seconds.
+        override fun onCommand(action: String?, x: Int, y: Int, z: Int, extras: Bundle?, resultRequested: Boolean): Bundle? {
+            if (action == WallpaperManager.COMMAND_TAP) {
+                gl.post {
+                    val dx = x - f.cx
+                    val dy = y - f.cy
+                    if (home > .9 && words != null && dx * dx + dy * dy < f.r * f.r * 1.3f) {
+                        hello()
+                        kick()
+                    }
+                }
+            }
+            return super.onCommand(action, x, y, z, extras, resultRequested)
+        }
+
         override fun onComputeColors(): WallpaperColors? {
             if (Build.VERSION.SDK_INT < 27) return null
             val a = Color.valueOf(if (day) 0xFF1D3E66.toInt() else 0xFF0B1030.toInt())
@@ -251,6 +285,14 @@ class MoonWallpaper : WallpaperService() {
             ch?.removeFrameCallback(frame)
             gl.removeCallbacks(minute)
             if (showing && egl.attached) ch?.postFrameCallback(frame)
+        }
+
+        private fun clock() = SystemClock.elapsedRealtime() / 1000.0
+
+        /// The screen woke, the phone was unlocked or the Moon was tapped: the waiting Moon says its words (if it has
+        /// any to say) for five seconds, and the time they take to rise.
+        private fun hello() {
+            sayUntil = clock() + SAY
         }
 
         /// The lock screen is up (Android's own preview shows that look too, and so does a wallpaper set for the lock
@@ -285,32 +327,60 @@ class MoonWallpaper : WallpaperService() {
             }
             // only the maps of what is in the sky, or on its way there
             p.need(moon = !sun || moon > .001, sun = sun || moon < .999)
+            // before a fast starts the Moon waits dark, and has a few words for when the screen wakes
+            val waits = sky.waits(now)
+            val litT = sky.p(now)
+            val restT = if (waits) 1.0 else 0.0
+            val says = if (waits) sky.say else null
+            if (!says.contentEquals(words)) {
+                words = says
+                val dp = resources.displayMetrics.density
+                p.words(
+                    says?.let { MoonWords.make(this@MoonWallpaper, it[0], it[1], dp, 11f, 17f, 7f) },
+                    says?.let { MoonWords.make(this@MoonWallpaper, it[0], it[2], dp, 9f, 14f, 5f) },
+                )
+            }
+            val t = clock()
+            // a wallpaper just set (or Android's preview of it) says its words once, too
+            if (first && says != null && sayUntil == 0.0) hello()
+            if (sayUntil > 0.0 && t >= sayUntil) sayUntil = 0.0
+            val sayT = if (says != null && sayUntil > 0.0) 1.0 else 0.0
             if (first) {
                 // straight to where things are, then wake into it
                 first = false
                 home = homeT
                 moon = moonT
+                lit = litT
+                rest = restT
                 wake = 0.0
             }
             if (still) {
                 home = homeT; homeV = 0.0
                 moon = moonT; moonV = 0.0
+                lit = litT; litV = 0.0
+                rest = restT; restV = 0.0
+                say = sayT; sayV = 0.0
                 wake = 1.0; wakeV = 0.0
                 par = 0.0; parV = 0.0
             } else {
                 spring(home, homeV, homeT, .62, dt).let { home = it[0]; homeV = it[1] }
                 spring(moon, moonV, moonT, 1.1, dt).let { moon = it[0]; moonV = it[1] }
+                spring(lit, litV, litT, 1.4, dt).let { lit = it[0]; litV = it[1] }
+                spring(rest, restV, restT, 1.1, dt).let { rest = it[0]; restV = it[1] }
+                spring(say, sayV, sayT, .9, dt).let { say = it[0]; sayV = it[1] }
                 spring(wake, wakeV, 1.0, .9, dt).let { wake = it[0]; wakeV = it[1] }
                 spring(par, parV, 0.0, .28, dt).let { par = it[0]; parV = it[1] }
             }
             val m = moon.coerceIn(0.0, 1.0)
             val k = home.coerceIn(0.0, 1.0)
-            val light = sky.p(now)
+            val light = lit.coerceIn(0.0, 1.0)
+            val idle = rest.coerceIn(0.0, 1.0)
             // the lock screen: the Moon rises from below, its limb across the lower part, sky and clock above it.
             // the home screen: the whole Moon, small, in the clear sky above the apps
             val s = min(w.toDouble(), h * .56)
             val ar = 1.02 * s
-            val ax = w * .5 - .16 * s * (1 - 2 * light) * m
+            // a Moon with a fast leans away from its light; the waiting one has none and sits in the middle
+            val ax = w * .5 - .16 * s * (1 - 2 * light) * m * (1 - idle)
             val ay = h * .40 + ar
             val br = .27 * s
             val bx = w * .5
@@ -318,7 +388,6 @@ class MoonWallpaper : WallpaperService() {
             // the size changes by the same share in each equal step, and the middle goes with the size
             val r = ar * (br / ar).pow(home)
             val e = (r - ar) / (br - ar)
-            val t = SystemClock.elapsedRealtime() / 1000.0
             f.w = w
             f.h = h
             f.r = r.toFloat()
@@ -334,6 +403,21 @@ class MoonWallpaper : WallpaperService() {
             }
             f.stars = m.toFloat()
             f.dp = resources.displayMetrics.density
+            // the dark of the Moon is a little clearer while there is next to no light on it: the waiting Moon, and the
+            // first hour of a fast, so that Start never makes the Moon darker
+            f.earth = (.7 + .45 * (1 - light / .08).coerceIn(0.0, 1.0)).toFloat()
+            // the words: on the lock screen below the clock, on the Moon's dark face; at home inside the small Moon.
+            // They rise a few points as they come, and by day they are dark on the Sun
+            val up = say.coerceIn(0.0, 1.0)
+            val drop = if (still) 0.0 else (1 - up) * 6 * f.dp
+            f.sayLock = (up * (1 - 2.2 * k).coerceIn(0.0, 1.0)).toFloat()
+            f.sayHome = (up * (2.2 * k - 1.2).coerceIn(0.0, 1.0)).toFloat()
+            f.lockX = w * .5f
+            f.lockY = (h * LOCK_WORDS + (1 - wake) * .05 * h + drop).toFloat()
+            f.homeX = f.cx
+            f.homeY = (f.cy + drop).toFloat()
+            for (i in 0..2) f.ink[i] = (INK_DAY[i] + (INK_NIGHT[i] - INK_DAY[i]) * m).toFloat()
+            f.firm = (1.3 - .3 * m).toFloat()
             f.dim = (.35 + .65 * wake.coerceIn(0.0, 1.0)).toFloat()
             f.time = if (still) 0f else (t % 3600.0).toFloat()
             f.libX = (.03 + (if (still) 0.0 else .075 * sin(2 * PI * t / 47)) + par * .12 * k).toFloat()
@@ -362,7 +446,8 @@ class MoonWallpaper : WallpaperService() {
                     }
                 }
             }
-            return shootT0 >= 0 || far(home, homeV, homeT) || far(moon, moonV, moonT) || far(wake, wakeV, 1.0) || far(par, parV, 0.0)
+            return shootT0 >= 0 || far(home, homeV, homeT) || far(moon, moonV, moonT) || far(wake, wakeV, 1.0) || far(par, parV, 0.0) ||
+                far(lit, litV, litT) || far(rest, restV, restT) || far(say, sayV, sayT)
         }
 
         private fun far(x: Double, v: Double, to: Double) = abs(x - to) > .0005 || abs(v) > .0005
@@ -389,6 +474,17 @@ class MoonWallpaper : WallpaperService() {
         private val NIGHT1 = doubleArrayOf(.0738, .0968, .2314)
         private val DAY0 = doubleArrayOf(.0627, .1608, .2902)
         private val DAY1 = doubleArrayOf(.2275, .4157, .5961)
+
+        // the waiting Moon's words: warm white on the dark Moon, deep brown on the Sun
+        private val INK_NIGHT = doubleArrayOf(.957, .937, .886)
+        private val INK_DAY = doubleArrayOf(.118, .039, 0.0)
+
+        /// How long the words stay once called: five seconds, and the time they take to rise.
+        private const val SAY = 5.6
+
+        /// Where the words sit on the lock screen, as a share of the height: under Android's large clock (which ends
+        /// near 65%) and above the lock at the bottom (87%).
+        private const val LOCK_WORDS = .76
 
         private fun rgb(c: DoubleArray): Int = Color.rgb((c[0] * 255 + .5).toInt(), (c[1] * 255 + .5).toInt(), (c[2] * 255 + .5).toInt())
 
@@ -450,13 +546,20 @@ internal class Sky(
     private val restUntil: Long,
     private val turns: LongArray,
     private val suns: BooleanArray,
+    private val wait: Boolean = false,
+    /// The waiting Moon's words: the app's name, the line for the lock screen and the short one for the home screen.
+    val say: Array<String>? = null,
 ) {
+    /// No fast runs and none has just ended: the Moon waits, dark (when the app says so: not in Ramadan mode, and not
+    /// from a state an older version of the app left behind).
+    fun waits(now: Long): Boolean = wait && !(start > 0 && goal > 0) && !(rest >= 0 && now < restUntil)
+
     /// How much of the ball is lit: as far as the running fast has come; in the eating window as full as the last fast
-    /// made it; otherwise whole (as on Today).
+    /// made it; none of it while the Moon waits for a fast; otherwise whole.
     fun p(now: Long): Double {
         if (start > 0 && goal > 0) return if (goal > start) ((now - start).toDouble() / (goal - start)).coerceIn(0.0, 1.0) else 1.0
         if (rest >= 0 && now < restUntil) return rest.coerceIn(0.0, 1.0)
-        return 1.0
+        return if (wait) 0.0 else 1.0
     }
 
     /// Moon or sun: the last sunrise or sunset before now (the app sends a day back to three days ahead); none known, the moon.
@@ -479,6 +582,8 @@ internal class Sky(
                 suns[i] = t?.optInt(1) == 1
             }
             val running = j.has("start") && j.has("goal")
+            val w = j.optJSONArray("say")
+            val say = if (w != null && w.length() >= 3) Array(3) { w.optString(it) } else null
             return Sky(
                 if (running) j.optLong("start") else 0,
                 if (running) j.optLong("goal") else 0,
@@ -486,6 +591,8 @@ internal class Sky(
                 j.optLong("restUntil", 0),
                 turns,
                 suns,
+                j.optInt("wait", 0) == 1,
+                if (say != null && say.all { it.isNotBlank() }) say else null,
             )
         }
     }

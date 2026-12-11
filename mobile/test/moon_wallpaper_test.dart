@@ -1,12 +1,14 @@
 // The Moon wallpaper on Android (lib/native/wallpaper.dart, MoonWallpaper.kt; Tengbo picked "C · Android live wallpaper",
 // 2026-12-11, then asked for the close-up itself, moving, set from the close-up's top right corner): what the app hands
 // it, the button in the close-up and the Me row that open Android's preview. Only the fast's start and goal, how full
-// the last fast left the moon and until when, and the sky's turns ever reach it. No words: the wallpaper shows none.
+// the last fast left the moon and until when, the sky's turns, and the few words the waiting Moon says before a fast
+// starts ever reach it (Tengbo picked "B · The words come and go", 2026-12-11).
 import 'dart:convert';
 
 import 'package:fasting_app/core/core.dart';
 import 'package:fasting_app/main.dart';
 import 'package:fasting_app/native/wallpaper.dart';
+import 'package:fasting_app/state/ram.dart';
 import 'package:fasting_app/state/store.dart';
 import 'package:fasting_app/ui/moon_closeup.dart';
 import 'package:fasting_app/ui/orb.dart';
@@ -20,7 +22,7 @@ import 'today_pull_test.dart' show nightPlace;
 
 final now = DateTime.utc(2026, 11, 29, 12).millisecondsSinceEpoch;
 
-Future<Store> store({Map<String, dynamic>? cur, List<Map<String, dynamic>> fasts = const [], String lang = 'en'}) async {
+Future<Store> store({Map<String, dynamic>? cur, List<Map<String, dynamic>> fasts = const [], String lang = 'en', Map<String, dynamic> more = const {}}) async {
   SharedPreferences.setMockInitialValues({
     'lightly:v1': jsonEncode({
       'v': 1,
@@ -32,6 +34,7 @@ Future<Store> store({Map<String, dynamic>? cur, List<Map<String, dynamic>> fasts
       'cur': cur,
       'fasts': fasts,
       'prefs': <String, dynamic>{},
+      ...more,
     }),
   });
   deviceZoneName = 'Europe/Oslo';
@@ -43,20 +46,22 @@ Future<Store> store({Map<String, dynamic>? cur, List<Map<String, dynamic>> fasts
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  test('a running fast: its start and goal and the sky, nothing else', () async {
+  test('a running fast: its start and goal and the sky, and the words for when the Moon waits again', () async {
     final s = await store(cur: {'start': now - 3 * H, 'goalH': 16, 'planId': '16'}, lang: 'zh');
     final p = Wallpaper.payload(s, now);
-    expect(p.keys.toSet(), {'start', 'goal', 'sky'});
+    expect(p.keys.toSet(), {'start', 'goal', 'sky', 'wait', 'say'});
     expect(p['start'], now - 3 * H);
     expect(p['goal'], now - 3 * H + 16 * H);
     expect((p['sky'] as List).isNotEmpty, isTrue, reason: 'the sunrises and sunsets pick moon or sun while the app sleeps');
   });
 
-  test('no words on the wallpaper, so neither the language nor Ramadan is handed over', () async {
-    final s = await store(cur: {'start': now - 3 * H, 'goalH': 14, 'planId': 'ramadan'}, lang: 'zh');
+  test('nothing about the person goes with the words: no plan, no streak, no place, no Ramadan', () async {
+    final s = await store(cur: {'start': now - 3 * H, 'goalH': 14, 'planId': '16'}, lang: 'zh');
     final p = Wallpaper.payload(s, now);
     expect(p.containsKey('ram'), isFalse);
     expect(p.containsKey('lang'), isFalse);
+    expect(p.containsKey('plan'), isFalse);
+    expect(jsonEncode(p).contains('Oslo'), isFalse);
   });
 
   test('the eating window: the moon rests as full as the last fast made it, until the window ends (as on Today)', () async {
@@ -67,11 +72,69 @@ void main() {
     expect(p.containsKey('start'), isFalse);
     expect(p['rest'], closeTo(12 / 16, 1e-9));
     expect(p['restUntil'], now - 2 * H + 8 * H, reason: 'a 16 hour plan leaves an 8 hour window');
+    expect(p['wait'], 1, reason: 'once the window is over the Moon waits dark, without the app being opened');
+    expect(p['say'], ['Bluemoon', 'Ready for your next fast', 'Ready']);
   });
 
-  test('before a first fast: only the sky (the wallpaper shows the whole Moon)', () async {
-    final p = Wallpaper.payload(await store(), now);
-    expect(p.keys.toSet(), {'sky'});
+  group('before a fast starts the Moon waits dark and has a few words (Tengbo picked "B · The words come and go")', () {
+    test('before a first fast: the sky, the waiting Moon and "Ready for your first fast"', () async {
+      final p = Wallpaper.payload(await store(), now);
+      expect(p.keys.toSet(), {'sky', 'wait', 'say'});
+      expect(p['wait'], 1);
+      expect(p['say'], ['Bluemoon', 'Ready for your first fast', 'First fast'], reason: "Today's own words at rest: a state, never a call to start");
+    });
+
+    test('after a fast: "Ready for your next fast", and "Ready" inside the small Moon at home', () async {
+      final s = await store(fasts: [
+        {'id': 'a', 'start': now - 40 * H, 'end': now - 24 * H, 'goalH': 16},
+      ]);
+      final p = Wallpaper.payload(s, now);
+      expect(p['restUntil'] as int, lessThan(now), reason: 'the eating window is long over: the wallpaper reads that from the clock and lets the Moon wait');
+      expect(p['say'], ['Bluemoon', 'Ready for your next fast', 'Ready']);
+    });
+
+    test('中文: 轻伴 and Today\'s own words', () async {
+      expect(Wallpaper.payload(await store(lang: 'zh'), now)['say'], ['轻伴', '准备开始首次断食', '首次断食']);
+      final s = await store(lang: 'zh', fasts: [
+        {'id': 'a', 'start': now - 40 * H, 'end': now - 24 * H, 'goalH': 16},
+      ]);
+      expect(Wallpaper.payload(s, now)['say'], ['轻伴', '准备开始下一次断食', '准备好了']);
+    });
+
+    test('the words never tell anyone to start', () {
+      for (final zh in [false, true]) {
+        for (final first in [false, true]) {
+          final w = Wallpaper.words(zh: zh, first: first);
+          expect(w.length, 3);
+          for (final line in w) {
+            expect(line.toLowerCase().contains('start'), isFalse, reason: line);
+            expect(line.contains('现在') || line.contains('马上') || line.contains('!') || line.contains('！'), isFalse, reason: line);
+          }
+        }
+      }
+    });
+
+    test('on time off the Moon waits but says nothing', () async {
+      final s = await store(more: {
+        'off': [
+          {'id': 'o1', 'kind': 'travel', 'start': now - D, 'days': 4},
+        ],
+      });
+      expect(s.offNow(now), isNotNull, reason: 'the test wrote time off the way the app keeps it');
+      final p = Wallpaper.payload(s, now);
+      expect(p['wait'], 1);
+      expect(p.containsKey('say'), isFalse);
+    });
+
+    test('in Ramadan mode the wallpaper stays as it was: no waiting Moon, no words', () async {
+      final s = await store();
+      s.ramOn = true;
+      s.setRamPreview(5, now, quiet: true);
+      expect(s.ramMode(now), isTrue);
+      final p = Wallpaper.payload(s, now);
+      expect(p.containsKey('wait'), isFalse);
+      expect(p.containsKey('say'), isFalse);
+    });
   });
 
   group('the close-up: a button at the top right, beside Close, makes it the wallpaper (Android only)', () {
