@@ -6,7 +6,8 @@ import 'dart:ui' as ui;
 
 import 'package:fasting_app/core/edition.dart';
 import 'package:fasting_app/native/device.dart';
-import 'package:fasting_app/screens/today.dart' show TodayScreen;
+import 'package:fasting_app/screens/home.dart' show Home;
+import 'package:fasting_app/screens/today.dart' show SkyNow, TodayScreen;
 import 'package:fasting_app/ui/icons.dart';
 import 'package:fasting_app/ui/native_tab_bar.dart';
 import 'package:fasting_app/ui/spring_icons.dart';
@@ -115,8 +116,10 @@ void main() {
   });
 }
 
-/// Whether the everyday bar would show the moon now (the bar's sun and moon follow the phone's own clock, home.dart).
+/// Whether the everyday bar would show the moon now: the bar's sun and moon follow the phone's own clock and place
+/// (home.dart reads `SkyNow` with the real time), so ask the same thing rather than guess the sunrise.
 Future<bool> _everydayMoon(WidgetTester t) async {
-  final h = DateTime.now().toUtc().add(const Duration(hours: 8)).hour; // the test phone is in Asia/Shanghai
-  return h < 6 || h >= 18;
+  final s = t.widget<Home>(find.byType(Home)).store;
+  final id = SkyNow.of(s, DateTime.now().millisecondsSinceEpoch).sky.id;
+  return id == 'night' || id == 'first' || id == 'evening';
 }
