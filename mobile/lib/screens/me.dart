@@ -9,6 +9,7 @@ import '../cloud/cloud.dart';
 import '../core/core.dart';
 import '../core/edition.dart';
 import '../core/friends.dart' show frBase;
+import '../native/wallpaper.dart';
 import '../native/haptics.dart';
 import '../native/sounds.dart';
 import '../native/health.dart';
@@ -129,7 +130,7 @@ class _MeScreenState extends State<MeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return ListenableBuilder(listenable: Listenable.merge([s, s.cloud, HealthLink.i, Notify.i]), builder: (context, _) => _build(context));
+    return ListenableBuilder(listenable: Listenable.merge([s, s.cloud, HealthLink.i, Notify.i, Wallpaper.i]), builder: (context, _) => _build(context));
   }
 
   Widget _build(BuildContext context) {
@@ -215,6 +216,10 @@ class _MeScreenState extends State<MeScreen> {
                   // (2026-12-02, where the curved line also left the status bar); only an iPhone without an island says where
                   sub: androidLook || hasIsland(mq) ? null : l('On the Lock Screen', '显示在锁屏'),
                 ),
+                // the Moon wallpaper (Android, lib/native/wallpaper.dart; Tengbo picked "C · Android live wallpaper", 2026-12-11):
+                // opens Android's own preview with its Set wallpaper button; "On" once it is the phone's wallpaper
+                if (Wallpaper.i.ready)
+                  _row(pal, 'wallpaper', MeIcon.moon, 'navy', l('Moon wallpaper', '月亮壁纸'), value: Wallpaper.i.on ? l('On', '已开启') : null, onTap: Wallpaper.i.open),
                 // Notifications (0.152.0): one row that opens a switch per kind (notify_sheet.dart); replaces the single
                 // "Cheers from friends" switch. Only on phones where notifications can be set up
                 if (Notify.i.ready || Push.i.ready)
