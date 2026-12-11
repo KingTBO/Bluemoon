@@ -4,6 +4,7 @@ import 'dart:io' show Platform;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/core.dart';
 import '../state/store.dart';
@@ -29,14 +30,42 @@ class Wallpaper extends ChangeNotifier {
   /// It is the phone's wallpaper now.
   bool on = false;
 
+  /// The close-up still owes its hint for the button (Tengbo, 2026-12-11: "when user pull down the moon, we should give
+  /// like a small like the hint ... here you can set your progress with a fasting moon as wallpaper"; picked "A · A tip
+  /// under the button" with C's ring, without C's word). Shown in the close-up only, until its cross or the tip or the
+  /// button is tapped, or the Moon is the wallpaper; then never again on this phone.
+  bool hint = false;
+
+  /// The hint shows now: a phone that can have the wallpaper, has not got it, and has not been told.
+  bool get hintOn => ready && hint && !on;
+  SharedPreferences? _prefs;
+
   Store? _s;
   String _sent = '';
+
+  /// Reads whether this phone has had the hint.
+  void hintFrom(SharedPreferences? p) {
+    _prefs = p;
+    final v = p?.getBool(Store.wallHintKey) != true;
+    if (v == hint) return;
+    hint = v;
+    notifyListeners();
+  }
+
+  /// The hint has done its work: closed, used, or the wallpaper is set.
+  void hintDone() {
+    if (!hint) return;
+    hint = false;
+    _prefs?.setBool(Store.wallHintKey, true);
+    notifyListeners();
+  }
 
   /// Called once when the app opens.
   void attach(Store s) {
     if (kIsWeb || !Platform.isAndroid) return;
     _s = s;
     ready = true;
+    hintFrom(s.prefs);
     s.addListener(sync);
     AppLifecycleListener(onResume: () {
       _sent = '';
@@ -64,6 +93,8 @@ class Wallpaper extends ChangeNotifier {
   Future<void> sync() async {
     final s = _s;
     if (s == null) return;
+    // an erased phone starts over, the hint with it
+    hintFrom(s.prefs);
     final now = DateTime.now().millisecondsSinceEpoch;
     final p = payload(s, now);
     final key = jsonEncode({...p, 'sky': null, 'day': now ~/ D});
@@ -86,6 +117,8 @@ class Wallpaper extends ChangeNotifier {
         on = v;
         notifyListeners();
       }
+      // the Moon is the wallpaper: nothing left to hint at, also if it is taken off again later
+      if (v) hintDone();
     } on MissingPluginException {
       // tests
     } on PlatformException {
