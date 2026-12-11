@@ -6,8 +6,8 @@ import 'svg_path.dart';
 
 /// 轻伴's 「节后轻断季」 tab bar icons (0.213.0): Tengbo picked "甲 吉祥四物" from pictures (2026-12-11) and asked that Today
 /// keep its sun and moon apart ("今天 我觉得还是要以日月区分开来"), so the four are the sun 日 (as the oracle bone writes it:
-/// a ring with a dot) by day and the moon 月 (a crescent with its one inner stroke) by night, a 黄历 page for Days, 双鱼 for
-/// Friends and a 中国结 for Me. Line icons at Apple's weight; the chosen tab's is filled, with its details cut out.
+/// a ring with a dot) by day and the moon 月 (a crescent with its one inner stroke) by night, a 黄历 page for Days, a 灯笼 for
+/// Friends (0.218.0, Tengbo: "改成灯笼吧"; it was 双鱼) and a 中国结 for Me. Line icons at Apple's weight; the chosen tab's is filled, with its details cut out.
 ///
 /// Each icon is a small list of drawing steps in a 29-point box centred on 0 (`-14.5` to `14.5`), written once here and
 /// read by both the painter below and `tool/spring_tab_icons.mjs`, which draws the same steps into the template pictures
@@ -25,8 +25,8 @@ class SpringTabIcon extends StatelessWidget {
 
   static const _teeth = 'M-8.5 -5 L-7.44 -3.3 L-6.375 -5 L-5.315 -3.3 L-4.25 -5 L-3.19 -3.3 L-2.125 -5 L-1.065 -3.3 L0 -5 '
       'L1.06 -3.3 L2.125 -5 L3.185 -3.3 L4.25 -5 L5.31 -3.3 L6.375 -5 L7.435 -3.3 L8.5 -5';
-  static const _fishBody = 'M-7 0 Q-3 -4.6 2.5 -3.2 Q5.5 -1.5 7.5 0 Q5.5 1.5 2.5 3.2 Q-3 4.6 -7 0Z';
-  static const _fishTail = 'M-7 0 L-10.5 -3.2 L-9.3 0 L-10.5 3.2Z';
+  // the lantern's body: a round belly, a little flatter at the caps
+  static const _lantern = 'M-9.2 -1.8 C-9.2 -6.4 -5.4 -9.3 0 -9.3 C5.4 -9.3 9.2 -6.4 9.2 -1.8 C9.2 2.8 5.4 5.7 0 5.7 C-5.4 5.7 -9.2 2.8 -9.2 -1.8Z';
 
   /// The drawings, off (a line) and on (filled).
   static const Map<String, (String, String)> art = {
@@ -43,10 +43,11 @@ class SpringTabIcon extends StatelessWidget {
       'f:M-8.2 -11 H8.2 Q9.5 -11 9.5 -9.7 V-8.3 Q9.5 -7 8.2 -7 H-8.2 Q-9.5 -7 -9.5 -8.3 V-9.7 Q-9.5 -11 -8.2 -11Z|x:-5 -9 1.1|x:5 -9 1.1|'
           'f:M-8.5 -5 H8.5 V11 H-8.5Z|k1.1:$_teeth|k1.6:M-4.5 2 H4.5 M-4.5 6 H1.5',
     ),
-    // 双鱼: two fish nose to tail (年年有余; friends swimming together)
+    // 灯笼: a round red lantern on its string (Tengbo, 2026-12-11: "朋友这一块儿，我觉得改成灯笼吧"; the fish of 0.213.0
+    // went): a cap, the body with its two ribs (cut short of the rim when filled, so the body stays one piece), a foot and a tassel
     'friends': (
-      '@0,-4.8,8 s:$_fishBody|@0,-4.8,8 s:$_fishTail|@0,-4.8,8 o:4.3 -.7 .9|@0,4.8,188 s:$_fishBody|@0,4.8,188 s:$_fishTail|@0,4.8,188 o:4.3 -.7 .9',
-      '@0,-4.8,8 f:$_fishBody|@0,-4.8,8 f:$_fishTail|@0,-4.8,8 x:4.3 -.7 .9|@0,4.8,188 f:$_fishBody|@0,4.8,188 f:$_fishTail|@0,4.8,188 x:4.3 -.7 .9',
+      's:M0 -13.5 V-11|s2.2:M-4.2 -10.2 H4.2|s:$_lantern|s1.2:M-4 -7.9 Q-5.9 -1.8 -4 4.3 M4 -7.9 Q5.9 -1.8 4 4.3|s2.2:M-4.2 6.6 H4.2|s:M0 7.8 V10.2|s1.4:M0 10.2 L-1.7 13.8 M0 10.2 V14 M0 10.2 L1.7 13.8',
+      's:M0 -13.5 V-11|s2.2:M-4.2 -10.2 H4.2|f:$_lantern|k1.1:M-4 -7.4 Q-5.9 -1.8 -4 3.8 M4 -7.4 Q5.9 -1.8 4 3.8|s2.2:M-4.2 6.6 H4.2|s:M0 7.8 V10.2|s1.4:M0 10.2 L-1.7 13.8 M0 10.2 V14 M0 10.2 L1.7 13.8',
     ),
     // 中国结: a square knot on its point with two tassels
     'me': (
