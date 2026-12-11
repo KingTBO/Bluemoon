@@ -88,7 +88,7 @@
                 <category android:name="android.intent.category.HEALTH_PERMISSIONS"/>
             </intent-filter>
         </activity-alias>
-        <!-- The Moon wallpaper (MoonWallpaper.kt, lib/native/wallpaper.dart, docs/moon-screens.md): picked from Me -->
+        <!-- The Moon wallpaper (MoonWallpaper.kt, lib/native/wallpaper.dart, docs/moon-screens.md): set from the close-up's button or from Me -->
         <service
             android:name=".MoonWallpaper"
             android:exported="true"
