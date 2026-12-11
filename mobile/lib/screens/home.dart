@@ -237,7 +237,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, SingleTickerPr
         final _Bar skyBar = (ink2: sky.ink2, sel: sky.tabSel, fill: sky.tabFill, glass: sky.glass, ink: sky.ink);
         final _Bar palBar = (ink2: pal.label2, sel: pal.label, fill: pal.fill2, glass: pal.card.withValues(alpha: .72), ink: pal.label);
         final moonIcon = _sky == 'night' || _sky == 'first' || _sky == 'evening';
-        // 轻伴's 节后轻断季 (0.212.0, Tengbo picked "甲 吉祥四物"): the four icons change with the paper, and Today keeps its sun by
+        // 轻伴's 节后轻断季 (0.213.0, Tengbo picked "甲 吉祥四物"): the four icons change with the paper, and Today keeps its sun by
         // day and moon by night ("今天 我觉得还是要以日月区分开来")
         String springKind(int i) => switch (i) { 0 => moonIcon ? 'moon' : 'sun', 1 => 'days', 2 => 'friends', _ => 'me' };
         Widget tabIcon(int i, String icon, bool sel, Color color) => paper

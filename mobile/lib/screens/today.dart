@@ -78,6 +78,8 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
       }
     });
   bool _holding = false, _swallow = false;
+  /// the missed planned start Today offers to count from (see build), or null
+  int? _late;
   String _tipTxt = '';
   int _tipUntil = 0, _tipHr = -1, _lastHour = -1, _boost = 0;
   ({double p, int until})? _endHold;
@@ -154,7 +156,8 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
   }
 
   // ---------- start and end ----------
-  void startFlow() {
+  /// [from]: the planned start this fast counts from, when it was missed (Today's "Start from 20:00"); null = now.
+  void startFlow({int? from}) {
     final t = now;
     // a cheat day never blocks Start: a fast begun on it ends, and counts, on the next day (Tengbo, 2026-12-01)
     if (s.offNow(t) != null) {
@@ -182,23 +185,30 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
       longSafety(context, s, this, p);
       return;
     }
-    beginFast(p);
+    beginFast(p, from: from);
   }
 
-  void beginFast(Plan p) {
+  void beginFast(Plan p, {int? from}) {
     final t = now;
     if (s.offNow(t) != null) return;
+    // never later than now, and only a start Today offered (the planned one, still before its goal)
+    final at = from != null && from <= t && from == s.missedStart(t) ? from : t;
     s.hintDo('start');
     _upWait = true;
     _upTimer?.cancel();
     _upTimer = Timer(const Duration(milliseconds: 3600), () {
       if (mounted) setState(() => _upWait = false);
     });
-    s.start(p, t);
+    s.start(p, at);
     Haptics.play('medium');
     Sounds.play('start');
     _lastHour = -1;
-    Toast.show(context, _l('Fast started. Hold the button when you want to end it.', '断食开始了。想结束时按住按钮。'));
+    Toast.show(
+      context,
+      at < t
+          ? _l('Fast counted from ${clockMs(at)}. Hold the button when you want to end it.', '断食从 ${clockMs(at)} 算起。想结束时按住按钮。')
+          : _l('Fast started. Hold the button when you want to end it.', '断食开始了。想结束时按住按钮。'),
+    );
     setState(() {});
   }
 
@@ -391,6 +401,13 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
     final sunF = cur?.planId == 'sunna'; // a sunset fast after Ramadan (0.196.0)
     final chip = rmd || ramF ? _ramChip(t, rp) : (sunF ? _l('Sunset', '日落') : '${cur != null ? planById(cur.planId, cur.goalH).fast : p.fast}${_l('h', '小时')}');
 
+    // The planned start has passed and nothing was started (Tengbo, 2026-12-11: people "forgot to go back to the app and
+    // to start fasting"; picked "A · Planned time first"): Today keeps the planned time as its large number and the
+    // yellow button counts the fast from it, with "Start now instead" under it. Inline, never a popup; only until the fast
+    // it would have been reaches its goal, and not on a break, a cheat day, a birthday, in Ramadan mode or a sunset fast's day.
+    final late = mode == 'idle' && !brk && !chd && !rmd && !s.birthday(t) && s.ramSunnaDay(t) == null ? s.missedStart(t) : null;
+    _late = late;
+
     // the readout
     String k = '', alt = '';
     String? bigText;
@@ -460,6 +477,12 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
       k = _l('Dawn to sunset', '黎明到日落');
       bigText = _l('Ready', '准备好了');
       tip = _tip(_l('The fast ends at sunset, ${clockMs(rp!.d.iftar)}.', '斋戒在日落时结束，${clockMs(rp.d.iftar)}。'), always: true);
+    } else if (late != null) {
+      k = _l('Planned start', '计划开始');
+      clock = clockMs(late);
+      final fin = clockMs(late + (p.fast * H).round());
+      tip = _tip(_l('From ${clockMs(late)}, you finish at $fin.', '从 ${clockMs(late)} 算起，$fin 结束。'), always: true);
+      act = _l('Start from ${clockMs(late)}', '从 ${clockMs(late)} 开始');
     } else if (mode == 'idle') {
       k = s.fasts.isNotEmpty ? _l('Ready', '准备好了') : _l('First fast', '首次断食');
       bigSec = p.fast * 3600;
@@ -555,10 +578,10 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
     // the timeline
     // a Ramadan day runs from Fajr to iftar, its night from sunset to Fajr; neither end is edited by hand
     final rday = (rmd || ramF) && !rn;
-    final a0 = rn ? rp.a0 : (ramF ? cur!.start : (rday && rp != null ? rp.d.dawn : (mode == 'eat' ? le!.end! : (mode == 'fast' ? cur!.start : t))));
+    final a0 = rn ? rp.a0 : (ramF ? cur!.start : (rday && rp != null ? rp.d.dawn : (mode == 'eat' ? le!.end! : (mode == 'fast' ? cur!.start : late ?? t))));
     final a1 = rn
         ? rp.a1
-        : (ramF ? cur!.start + (goal * H).round() : (rday && rp != null ? rp.d.iftar : (mode == 'eat' ? le!.end! + (eatLen * H).round() : (mode == 'fast' ? cur!.start + (goal * H).round() : t + (p.fast * H).round()))));
+        : (ramF ? cur!.start + (goal * H).round() : (rday && rp != null ? rp.d.iftar : (mode == 'eat' ? le!.end! + (eatLen * H).round() : (mode == 'fast' ? cur!.start + (goal * H).round() : (late ?? t) + (p.fast * H).round()))));
     final n = math.min((rn || rday ? (a1 - a0) / H : (mode == 'eat' ? eatLen : goal)).round(), 36).clamp(1, 36);
     final tt = rn ? ((t - a0) / (a1 - a0)).clamp(0.0, 1.0) : (mode == 'fast' ? math.min(el / goal, 1.0) : (mode == 'eat' ? math.min(eatEl / eatLen, 1.0) : 0.0));
     final edA = (mode == 'fast' || mode == 'eat') && !rday;
@@ -705,7 +728,7 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
           builder: (context, box) {
             final top = math.max(mq.padding.top, 14.0), bottom = tabBarRoom(mq) + 12;
             final trackW = w - 32, trackH = 64 * trackW / 342;
-            final fixed = top + 48 + (offBar ? 52 : 0) + 6 + 4 + 20 + bigSize + 6 + 48 + 12 + trackH + 48 + (streakOn ? (streakOpen ? 70 : 60) : 0) + (spN != null ? 74 : 0) + 14 + (hint == 'body' || words ? 48 : 0) + 54 + (sun0 != null ? 62 : 0) + bottom;
+            final fixed = top + 48 + (offBar ? 52 : 0) + 6 + 4 + 20 + bigSize + 6 + 48 + 12 + trackH + 48 + (streakOn ? (streakOpen ? 70 : 60) : 0) + (spN != null ? 74 : 0) + 14 + (hint == 'body' || words ? 48 : 0) + 54 + (sun0 != null ? 62 : 0) + (late != null ? 52 : 0) + bottom;
             final ds = ((box.maxHeight - fixed) / 236).clamp(.4, 1.0);
             final discSize = 236 * ds;
             final discTop = top + 48 + (offBar ? 52 : 0) + 6;
@@ -785,7 +808,7 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
                         capB,
                         gA,
                         gB,
-                        edA || rday || rn ? clockMs(a0) : _l('Now', '现在'),
+                        edA || rday || rn || late != null ? clockMs(a0) : _l('Now', '现在'),
                         clockMs(a1),
                         edA,
                         mode,
@@ -838,6 +861,10 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
                           maintainState: true,
                           child: _actButton(c, act, ending, brk || chd, tap: ramTap, quiet: ramTap != null && !breakAsk),
                         )),
+                      if (late != null) ...[
+                        const SizedBox(height: 8),
+                        _nowInstead(c),
+                      ],
                       if (sun0 != null) ...[
                         const SizedBox(height: 8),
                         _sunnaButton(c, sunLabel, _l('From dawn, ${clockMs(sun0.d.dawn)}, to sunset, ${clockMs(sun0.d.iftar)}.', '从黎明 ${clockMs(sun0.d.dawn)} 到日落 ${clockMs(sun0.d.iftar)}。')),
@@ -1523,6 +1550,36 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
 
   /// [tap] replaces Start and the hold (Ramadan's buttons are plain taps); [quiet] draws it as glass, like End.
   /// "Fast until sunset" (0.196.0): quiet glass under the main button; a plain tap starts the day's fast from dawn.
+  /// Under "Start from 20:00": the quiet way to count from now instead, for someone who ate after the planned time.
+  Widget _nowInstead(SkyTheme c) {
+    final label = _l('Start now instead', '改为现在开始');
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Semantics(
+        button: true,
+        label: label,
+        excludeSemantics: true,
+        child: Pressable(
+          key: const ValueKey('startNow'),
+          scale: .97,
+          onTap: startFlow,
+          child: SizedBox(
+            height: 44,
+            width: double.infinity,
+            child: Center(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500, color: c.ink, letterSpacing: -.3),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _sunnaButton(SkyTheme c, String label, String hint) => Padding(
     padding: const EdgeInsets.symmetric(horizontal: 16),
     child: Semantics(
@@ -1619,7 +1676,7 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
         button: true,
         label: label,
         excludeSemantics: true,
-        onTap: tap ?? (ending ? _endAsk : startFlow),
+        onTap: tap ?? (ending ? _endAsk : () => startFlow(from: _late)),
         child: tap != null
             ? GestureDetector(behavior: HitTestBehavior.opaque, onTap: tap, child: btn)
             : GestureDetector(
@@ -1634,7 +1691,7 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
                     _swallow = false;
                     return;
                   }
-                  startFlow();
+                  startFlow(from: _late);
                 },
           child: btn,
         ),

@@ -4,7 +4,7 @@ import 'package:flutter/widgets.dart';
 
 import 'svg_path.dart';
 
-/// 轻伴's 「节后轻断季」 tab bar icons (0.212.0): Tengbo picked "甲 吉祥四物" from pictures (2026-12-11) and asked that Today
+/// 轻伴's 「节后轻断季」 tab bar icons (0.213.0): Tengbo picked "甲 吉祥四物" from pictures (2026-12-11) and asked that Today
 /// keep its sun and moon apart ("今天 我觉得还是要以日月区分开来"), so the four are the sun 日 (as the oracle bone writes it:
 /// a ring with a dot) by day and the moon 月 (a crescent with its one inner stroke) by night, a 黄历 page for Days, 双鱼 for
 /// Friends and a 中国结 for Me. Line icons at Apple's weight; the chosen tab's is filled, with its details cut out.

@@ -489,7 +489,7 @@ final class NativeTabBar: NSObject, FlutterPlatformView, UITabBarDelegate {
     channel.invokeMethod("select", arguments: item.tag)
   }
 
-  /// An SF Symbol by name, or `img:Name` for a template picture in the asset catalog (轻伴's 节后轻断季 icons, 0.212.0,
+  /// An SF Symbol by name, or `img:Name` for a template picture in the asset catalog (轻伴's 节后轻断季 icons, 0.213.0,
   /// drawn by mobile/tool/spring_tab_icons.mjs); the bar tints it like a symbol.
   static func image(_ name: String) -> UIImage? {
     if name.hasPrefix("img:") {
