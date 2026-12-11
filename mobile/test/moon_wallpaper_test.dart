@@ -49,7 +49,8 @@ void main() {
   test('a running fast: its start and goal and the sky, and the words for when the Moon waits again', () async {
     final s = await store(cur: {'start': now - 3 * H, 'goalH': 16, 'planId': '16'}, lang: 'zh');
     final p = Wallpaper.payload(s, now);
-    expect(p.keys.toSet(), {'start', 'goal', 'sky', 'wait', 'say'});
+    expect(p.keys.toSet(), {'start', 'goal', 'lang', 'sky', 'wait', 'say'});
+    expect(p['lang'], 'zh', reason: 'the lock screen words the time left in the app\'s language');
     expect(p['start'], now - 3 * H);
     expect(p['goal'], now - 3 * H + 16 * H);
     expect((p['sky'] as List).isNotEmpty, isTrue, reason: 'the sunrises and sunsets pick moon or sun while the app sleeps');
@@ -58,10 +59,18 @@ void main() {
   test('nothing about the person goes with the words: no plan, no streak, no place, no Ramadan', () async {
     final s = await store(cur: {'start': now - 3 * H, 'goalH': 14, 'planId': '16'}, lang: 'zh');
     final p = Wallpaper.payload(s, now);
-    expect(p.containsKey('ram'), isFalse);
-    expect(p.containsKey('lang'), isFalse);
+    expect(p.containsKey('ram'), isFalse, reason: 'an everyday fast says Goal, not Iftar');
     expect(p.containsKey('plan'), isFalse);
+    expect(p.containsKey('goalH'), isFalse);
     expect(jsonEncode(p).contains('Oslo'), isFalse);
+  });
+
+  test('a Ramadan fast: the lock screen says Iftar instead of Goal, nothing more (0.217.0)', () async {
+    final s = await store(cur: {'start': now - 3 * H, 'goalH': 12, 'planId': 'ramadan'});
+    final p = Wallpaper.payload(s, now);
+    expect(p['ram'], 1);
+    expect(p['lang'], 'en');
+    expect(p.containsKey('wait'), isTrue, reason: 'a Ramadan fast outside Ramadan mode is just a fast');
   });
 
   test('the eating window: the moon rests as full as the last fast made it, until the window ends (as on Today)', () async {

@@ -44,9 +44,12 @@ import kotlin.random.Random
 /// into the sky as a whole Moon, so the apps sit on dark sky. It sways slowly, its stars breathe and now and then one
 /// falls, a turn of the home pages nudges it and it settles back in the middle of the screen, and by day it is the Sun.
 /// It runs without the app: the app hands it the fast's start and goal, how full the last fast left the moon and until
-/// when, and the next sunrises and sunsets (lib/native/wallpaper.dart), and the light follows the clock. During a fast
-/// and in the eating window there are no words on it: the time left is in the fast's own notification. It draws only
-/// while it shows, and stands still when the phone's animations are off or it saves battery.
+/// when, and the next sunrises and sunsets (lib/native/wallpaper.dart), and the light follows the clock. While a fast
+/// runs the lock screen has one quiet line under the clock, "4 h 12 m left" over "Goal 02:00", counting by the minute
+/// (0.217.0; Tengbo, 2026-12-11: "there's no timers or anything that I can check ... shouldn't we build a timer ... as a
+/// live update, part of this live wallpaper on the lock screen?"; picked "A · Time left, one quiet line"); past the goal
+/// it says so and counts the hours fasted. Nothing at home, and nothing in the eating window. It draws only while it
+/// shows, and stands still when the phone's animations are off or it saves battery.
 ///
 /// Before a fast starts (Tengbo, 2026-12-11: "they get to know that ... this is from blue moon and you haven't started
 /// fasting yet, get ready for your next fasting or your first fasting"; picked "B · The words come and go"): the Moon
@@ -332,11 +335,15 @@ class MoonWallpaper : WallpaperService() {
             val litT = sky.p(now)
             val restT = if (waits) 1.0 else 0.0
             val says = if (waits) sky.say else null
-            if (!says.contentEquals(words)) {
-                words = says
+            // while a fast runs the lock screen has the time left under the clock, worded again each minute
+            val tick = if (says == null) sky.tick(now) else null
+            val want = says ?: tick
+            if (!want.contentEquals(words)) {
+                words = want
                 val dp = resources.displayMetrics.density
                 p.words(
-                    says?.let { MoonWords.make(this@MoonWallpaper, it[0], it[1], dp, 11f, 17f, 7f) },
+                    says?.let { MoonWords.make(this@MoonWallpaper, it[0], it[1], dp, 11f, 17f, 7f) }
+                        ?: tick?.let { MoonWords.make(this@MoonWallpaper, it[0], it[1], dp, 11f, 19f, 7f, it[2]) },
                     says?.let { MoonWords.make(this@MoonWallpaper, it[0], it[2], dp, 9f, 14f, 5f) },
                 )
             }
@@ -344,7 +351,8 @@ class MoonWallpaper : WallpaperService() {
             // a wallpaper just set (or Android's preview of it) says its words once, too
             if (first && says != null && sayUntil == 0.0) hello()
             if (sayUntil > 0.0 && t >= sayUntil) sayUntil = 0.0
-            val sayT = if (says != null && sayUntil > 0.0) 1.0 else 0.0
+            // the waiting Moon's words come and go; the running fast's stay (and rise in when the screen wakes)
+            val sayT = if (says != null && sayUntil > 0.0 || tick != null) 1.0 else 0.0
             if (first) {
                 // straight to where things are, then wake into it
                 first = false
@@ -549,7 +557,29 @@ internal class Sky(
     private val wait: Boolean = false,
     /// The waiting Moon's words: the app's name, the line for the lock screen and the short one for the home screen.
     val say: Array<String>? = null,
+    /// The app's language, for the running fast's words.
+    private val zh: Boolean = false,
+    /// A Ramadan fast: its goal is iftar.
+    private val ram: Boolean = false,
 ) {
+    /// The running fast's words for the lock screen, or none: the app's name, "4 h 12 m left" (past the goal, "Goal
+    /// reached") and "Goal 02:00" (past it, the hours fasted). Minutes, never seconds, so they change once a minute.
+    fun tick(now: Long): Array<String>? {
+        if (start <= 0 || goal <= 0) return null
+        val brand = if (zh) "轻伴" else "Bluemoon"
+        val left = goal - now
+        val at = java.text.SimpleDateFormat("HH:mm", java.util.Locale.ROOT).format(java.util.Date(goal))
+        return if (left > 0) {
+            val m = ((left + 59_999) / 60_000).toInt()
+            val span = if (zh) (if (m >= 60) "还剩 ${m / 60} 小时 ${m % 60} 分" else "还剩 $m 分") else (if (m >= 60) "${m / 60} h ${m % 60} m left" else "$m m left")
+            arrayOf(brand, span, (if (ram) (if (zh) "开斋 " else "Iftar ") else (if (zh) "目标 " else "Goal ")) + at)
+        } else {
+            val m = ((now - start) / 60_000).toInt()
+            val done = if (ram) (if (zh) "开斋时间到" else "Iftar time") else (if (zh) "目标达成" else "Goal reached")
+            arrayOf(brand, done, if (zh) "已断食 ${m / 60} 小时 ${m % 60} 分" else "${m / 60} h ${m % 60} m fasted")
+        }
+    }
+
     /// No fast runs and none has just ended: the Moon waits, dark (when the app says so: not in Ramadan mode, and not
     /// from a state an older version of the app left behind).
     fun waits(now: Long): Boolean = wait && !(start > 0 && goal > 0) && !(rest >= 0 && now < restUntil)
@@ -593,6 +623,8 @@ internal class Sky(
                 suns,
                 j.optInt("wait", 0) == 1,
                 if (say != null && say.all { it.isNotBlank() }) say else null,
+                j.optString("lang") == "zh",
+                j.optInt("ram", 0) == 1,
             )
         }
     }
