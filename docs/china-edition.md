@@ -70,9 +70,10 @@ package ("所有的都必须要打包设计"): `/mnt/project-files/fasting-app/c
   plum mark, 节后轻断季, 「断食一天，点亮一盏灯」. Dark mode is "乙 只留一条红线": no red band, the month in cream
   Song type over a thin seal line with teeth, the everyday dark card. Tests: `test/season_days_test.dart`.
 - **Friends** (0.207.0, `lib/screens/friends_spring.dart`, `_springSky` in `friends.dart`): a group's sky is a night of red
-  花灯 on a gold garland, one per person, lit while that person is fasting or has finished today's fast, dark otherwise,
-  dashed while resting (Tengbo's pick). The 节气 column stays on the right with its brush name and dates, a 轻断 seal, and
-  a chip 「节后轻断 · 第 N 天 / 21」; the line under the sky says 「N 盏灯亮着 · M 人休息」 (`frSpringSummary`). Nothing
+  花灯 on a gold garland, one per person, lit while that person's fast runs (also past the goal), out once it is ended
+  (0.209.0, Tengbo 2026-12-11: "如果已经断食完成并结束断食了 灯就要灭了"; `frSpringLit`; a past day keeps a lamp lit for a
+  fast that day), dashed while resting (Tengbo's pick). The 节气 column stays on the right with its brush name and dates, a
+  轻断 seal, and along the bottom 「二十四节气 ›」 (opens the ring, as all year) beside 「节后轻断 · 第 N 天 / 21」; the line under the sky says 「N 盏灯亮着 · M 人休息」 (`frSpringSummary`). Nothing
   is ranked or counted beyond that. Group cards (two or more groups) stay everyday. Tests: `test/season_friends_test.dart`.
 
 ## Friends under the 24 solar terms

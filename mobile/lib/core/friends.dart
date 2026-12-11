@@ -100,10 +100,17 @@ String frSummary(List<Map> rows, String label, bool zh, {bool ram = false}) {
   return parts.join(' · ');
 }
 
-/// 轻伴's 「节后轻断季」: the day's line under the sky of 花灯, "今天 · 3 盏灯亮着 · 2 人休息" (a lantern is lit by a fast on
-/// the day, running or done).
-String frSpringSummary(List<Map> rows, String label) {
-  final n = frCounts(rows), lit = n['fasting']! + n['reached']! + n['fasted']!, parts = [label];
+/// 轻伴's 「节后轻断季」: whether a person's 花灯 is lit (Tengbo, 2026-12-11: "如果已经断食完成并结束断食了 灯就要灭了").
+/// Today it burns only while the fast runs, also past the goal (the crown's rule), and goes out once the fast is ended,
+/// early or at the goal. A past day keeps a lamp lit for a fast that day, as Days does, since every fast there has ended.
+bool frSpringLit(Map? row, {bool today = true}) {
+  final s = row?['status'];
+  return today ? s == 'fasting' || frCrown(row) : s == 'fasting' || s == 'reached' || s == 'fasted';
+}
+
+/// The day's line under the sky of 花灯, "今天 · 3 盏灯亮着 · 2 人休息", counting the lamps [frSpringLit] lights.
+String frSpringSummary(List<Map> rows, String label, {bool today = true}) {
+  final n = frCounts(rows), lit = rows.where((r) => frSpringLit(r, today: today)).length, parts = [label];
   if (lit > 0) parts.add('$lit 盏灯亮着');
   if (n['resting']! > 0) parts.add('${n['resting']} 人休息');
   return parts.join(' · ');
