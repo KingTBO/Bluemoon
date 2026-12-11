@@ -41,10 +41,11 @@ import kotlin.random.Random
 /// app's close-up behind the lock screen and the home screen, drawn by the close-up's own light (MoonRenderer.kt,
 /// res/raw/moon_wall.frag) on NASA's maps. On the lock screen the Moon rises from below, close; unlocked it pulls back
 /// into the sky as a whole Moon, so the apps sit on dark sky. It sways slowly, its stars breathe and now and then one
-/// falls, it leans with the home pages, and by day it is the Sun. It runs without the app: the app hands it the fast's
-/// start and goal, how full the last fast left the moon and until when, and the next sunrises and sunsets
-/// (lib/native/wallpaper.dart), and the light follows the clock. No words on it: the time left is in the fast's own
-/// notification. It draws only while it shows, and stands still when the phone's animations are off or it saves battery.
+/// falls, a turn of the home pages nudges it and it settles back in the middle of the screen, and by day it is the Sun.
+/// It runs without the app: the app hands it the fast's start and goal, how full the last fast left the moon and until
+/// when, and the next sunrises and sunsets (lib/native/wallpaper.dart), and the light follows the clock. No words on
+/// it: the time left is in the fast's own notification. It draws only while it shows, and stands still when the
+/// phone's animations are off or it saves battery.
 class MoonWallpaper : WallpaperService() {
     override fun onCreateEngine(): Engine = MoonEngine()
 
@@ -73,7 +74,7 @@ class MoonWallpaper : WallpaperService() {
         private var wakeV = 0.0
         private var par = 0.0
         private var parV = 0.0
-        private var parT = 0.0
+        private var lastOff = Float.NaN
         private var last = 0L
         private var lockSeen = 0L
         private var shootAt = 0.0
@@ -216,10 +217,14 @@ class MoonWallpaper : WallpaperService() {
         override fun onOffsetsChanged(xOffset: Float, yOffset: Float, xStep: Float, yStep: Float, xPixels: Int, yPixels: Int) {
             if (isPreview) return
             gl.post {
-                // a home screen of one page says .5 or 0 for ever: no lean then
-                val t = if (xStep > 0f && xStep < 1f) (xOffset - .5) * 2 else 0.0
-                if (t != parT) {
-                    parT = t
+                // The Moon rests in the middle of every page. Turning a page only nudges it the way the page goes, and
+                // it settles back. (Until 0.210.1 it leaned with the pages for good, counted from the middle page, so
+                // on the first page, where phones open, it rested 7% of the width right of the middle.) A home
+                // screen of one page says .5 or 0 for ever: nothing to nudge then.
+                val pages = if (xStep > 0f && xStep < 1f && !lastOff.isNaN()) ((xOffset - lastOff) / xStep).toDouble() else 0.0
+                lastOff = xOffset
+                if (pages != 0.0 && !still) {
+                    par = (par + pages * .5).coerceIn(-1.0, 1.0)
                     kick()
                 }
             }
@@ -291,12 +296,12 @@ class MoonWallpaper : WallpaperService() {
                 home = homeT; homeV = 0.0
                 moon = moonT; moonV = 0.0
                 wake = 1.0; wakeV = 0.0
-                par = parT; parV = 0.0
+                par = 0.0; parV = 0.0
             } else {
                 spring(home, homeV, homeT, .62, dt).let { home = it[0]; homeV = it[1] }
                 spring(moon, moonV, moonT, 1.1, dt).let { moon = it[0]; moonV = it[1] }
                 spring(wake, wakeV, 1.0, .9, dt).let { wake = it[0]; wakeV = it[1] }
-                spring(par, parV, parT, .28, dt).let { par = it[0]; parV = it[1] }
+                spring(par, parV, 0.0, .28, dt).let { par = it[0]; parV = it[1] }
             }
             val m = moon.coerceIn(0.0, 1.0)
             val k = home.coerceIn(0.0, 1.0)
@@ -357,7 +362,7 @@ class MoonWallpaper : WallpaperService() {
                     }
                 }
             }
-            return shootT0 >= 0 || far(home, homeV, homeT) || far(moon, moonV, moonT) || far(wake, wakeV, 1.0) || far(par, parV, parT)
+            return shootT0 >= 0 || far(home, homeV, homeT) || far(moon, moonV, moonT) || far(wake, wakeV, 1.0) || far(par, parV, 0.0)
         }
 
         private fun far(x: Double, v: Double, to: Double) = abs(x - to) > .0005 || abs(v) > .0005
