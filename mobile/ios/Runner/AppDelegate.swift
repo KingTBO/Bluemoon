@@ -55,7 +55,7 @@ import WidgetKit
 /// the app's own id, so Bluemoon and 轻伴 on one phone never read each other's, readable after the first unlock (the
 /// widgets redraw on a locked phone) and never backed up or moved to another phone. Then the widgets redraw.
 ///
-/// Start and End tapped on the widget come back the other way (`command`, since 0.231.0): each tap is kept on the phone
+/// Start and End tapped on the widget come back the other way (`command`, since 0.233.0): each tap is kept on the phone
 /// with its time, the snapshot is changed at once so the widget shows it, and Dart is asked to apply it
 /// (HomeWidgets.apply). A tap Dart has not answered stays kept, and Dart takes it ("pending") when it starts.
 final class HomeWidgetsBridge: NSObject, FlutterPlugin {

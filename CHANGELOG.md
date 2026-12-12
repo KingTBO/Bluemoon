@@ -6,13 +6,17 @@ Categories: **feature**, **fix**, **design**, **copy**, **docs**, **performance*
 
 Bluemoon and the China edition 轻伴 are kept apart for testers (Tengbo, 2026-12-06): a change only to 轻伴 says so in its first sentence (start it with "轻伴 (China edition):" or name the China edition), and Bluemoon's TestFlight "What to Test" leaves it out (`mobile/tool/testflight_external.mjs`). A change to both does not name 轻伴 in its first sentence.
 
-## 0.231.0
+## 0.233.0
 
 - **feature**: 轻伴 (China edition): the medium widget now starts and ends a fast by itself. Tengbo: "我们widget上没有按键 可以直接通过widget来用 就是用来开始或者结束 断食", and picked "开始直接开始，结束要点两下". 开始断食 starts the fast from the moment of the tap without opening the app (when something needs Today first, such as a long plan's check or a tap long after the planned start, it opens Today as before). While a fast runs a quiet 结束 sits at the bottom right: the first tap turns it into 「再点一下结束」 for six seconds, the second ends the fast at that moment, so a touch in a pocket never ends one. Never red, and none for a Ramadan fast. iPhone runs the tap in the app in the background, so the Live Activity and notifications follow; a tap the app could not take at once is applied with its own time when the app next opens. iOS 17 and later. Bluemoon's widgets are unchanged.
-- **design**: 轻伴 (China edition): in 节后轻断季 the widgets' sun is the 金乌 gold of Today (Tengbo picked "甲 金乌" after testers read the 朱砂 sun as a 血月), drawn again from the new shader of 0.232.0's Today; it was still red on the widgets.
+- **design**: 轻伴 (China edition): in 节后轻断季 the widgets' sun is the 金乌 gold of Today (Tengbo picked "甲 金乌" after testers read the 朱砂 sun as a 血月), drawn again from 0.232.0's shader; it was still red on the widgets.
 - **docs**: CLAUDE.md, AGENTS.md, docs/widgets.md and docs/china-edition.md: the old rule "no End button on widgets" now holds for Bluemoon only.
 - **chore**: the iPhone check "widgets" photographs two more boards ("buttons", "buttons2"): 结束 and 「再点一下结束」 by night, by day and in 节后轻断季, Start, and no 结束 for a Ramadan fast.
 - Tested: `home_widgets_test` (5 new: Start from the tap, a late Start left to Today, End at the tap, taps the app has moved past, a plan that needs Today), `flutter analyze`; the Swift is built and photographed by this pull request's iPhone jobs (no Swift toolchain here). Not provable on a simulator: the tap reaching the app in the background on a real iPhone.
+
+## 0.232.0
+- **design** 轻伴 (China edition): in the 节后轻断季 the sun on Today is now a 金乌, gold and ochre like 藤黄 and 赭石 in an ink painting, instead of 朱砂 red. Testers told Tengbo the red disc with a part of it in shadow looked like a blood moon ("太阳的红色 非常像血月 … 非常的不合理还有不吉利"); he picked "甲 金乌" from pictures over a pale gold with a 朱砂 rim and the everyday real Sun. The glow round it is gold too, the Reduce Motion painting matches, and the moon, the seal and the red Start are unchanged.
+- Tested: `test/season_today_test.dart` (12), `test/moon_closeup_test.dart` (21), `test/version_test.dart`; `flutter analyze` clean; looked at in a 轻伴 web build at 9 h and 15.5 h into a fast by day.
 
 ## 0.230.1
 

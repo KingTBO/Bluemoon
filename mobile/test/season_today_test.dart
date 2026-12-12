@@ -1,7 +1,7 @@
 // 轻伴's 「节后轻断季」 on Today (Tengbo, 2026-12-10): the card 「节后轻断 · 第 N 天」 with a dot for each of its 21 days
 // stands where the streak card is and opens what that card opens. Since 0.211.0 (Tengbo picked "甲 水墨宣纸",
 // 2026-12-11) the whole page is paper for the season: a 宣纸 sky by day and 黛 paper at night, an ink-wash moon and a
-// 朱砂 sun, Song digits, a small seal with the 农历 date beside the disc, a seal-red Start. Nothing else is added to the
+// 金乌 sun (gold; 朱砂 red until 0.232.0), Song digits, a small seal with the 农历 date beside the disc, a seal-red Start. Nothing else is added to the
 // sky ("上面就不用加这个节气这个东西 太满了"). Not in Care mode, not with 节日外观 off, never in Bluemoon.
 import 'dart:convert';
 
@@ -152,7 +152,7 @@ void main() {
   group('甲 水墨宣纸: the page is paper for the season', () {
     SkyTheme sky(WidgetTester t) => SkyScope.of(t.element(k('orb')));
 
-    testWidgets('paper sky, ink moon or 朱砂 sun, Song digits and the 农历 seal, by day and by night', (t) async {
+    testWidgets('paper sky, ink moon or 金乌 sun, Song digits and the 农历 seal, by day and by night', (t) async {
       for (final h in [12, 22]) {
         TodayScreen.clock = () => DateTime(2027, 2, 20, h).millisecondsSinceEpoch;
         final s = await openToday(t, day: null);

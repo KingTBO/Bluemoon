@@ -64,7 +64,9 @@ package ("所有的都必须要打包设计"): `/mnt/project-files/fasting-app/c
   (0.227.0, Tengbo: "banner 最好也能加上，就是还有一个弹性日"); none in Care mode. Since 0.211.0 ("甲 水墨宣纸", Tengbo 2026-12-11, after finding a
   first round "只是改背景": "要体现出差异化 … 今天的月亮和太阳要不太一样") the page itself is paper for the season:
   `SkyTheme.spring(id)` in `lib/ui/sky.dart` (`paperDay`, `paperNight`, `paper: true`; `home.dart` picks it while
-  `springLook` holds, through the usual cross-fade), the moon washed in light ink and the sun 朱砂 red (`Orb.ink`,
+  `springLook` holds, through the usual cross-fade), the moon washed in light ink and the sun 金乌 gold and ochre (0.232.0; it was 朱砂 red, which testers read as a
+  血月: "非常像血月 … 不合理还有不吉利", Tengbo 2026-12-12, who picked "甲 金乌" over a pale gold with a 朱砂 rim and the
+  everyday real Sun; no red sun disc again) (`Orb.ink`,
   `uInk` in `shaders/orb.frag`), Song digits (`cnSong`, digits added to the Song subset in `tool/cn_fonts.sh`), a small
   seal with the 农历 date beside the disc (`SpringSeal`, `lunarOf`), the flame disc and 开始断食 seal red, the card white
   on the paper. Nothing else goes on the sky, and no 节气 word in the pill ("上面就不用加这个节气这个东西 太满了 真的").
@@ -96,7 +98,7 @@ package ("所有的都必须要打包设计"): `/mnt/project-files/fasting-app/c
 
 ## Home Screen and Lock Screen widgets (0.228.0)
 
-轻伴 has its own iPhone widgets, a bit different from Bluemoon's (Tengbo, 2026-12-11): Today's night or day sky with the real Moon or Sun, the current 节气 in brush with a red 節氣 seal that changes with each term (Tengbo did not want the lunar date: "不太喜欢正月初二初三的表达"), and Song digits. In 节后轻断季 they wear Today's paper (ink moon, the 金乌 gold sun (0.231.0; it was 朱砂 red), the seal 轻断, the 21 days on the medium one, 今晚元宵 on 元宵 night) and change back by the date. Small and medium on the Home Screen, circular, rectangular and inline on the Lock Screen; Start only on the medium one when nothing runs. Since 0.231.0 (Tengbo, 2026-12-12: "开始直接开始，结束要点两下") that Start starts the fast without opening the app, and while a fast runs the medium one has 结束, which needs two taps: the first shows 「再点一下结束」 for six seconds, the second ends the fast (iOS 17+; none for a Ramadan fast, which 轻伴 doesn't have anyway). Everything else (sizes, states, what the app hands over, the keychain group, the preview pictures): `docs/widgets.md`, "Built". New words on the widgets use the phone's own Chinese font except the digits, the seals and the 节气 names, which come from the cut Song and brush fonts (`tool/cn_fonts.sh`); a new character in those three places must be added there.
+轻伴 has its own iPhone widgets, a bit different from Bluemoon's (Tengbo, 2026-12-11): Today's night or day sky with the real Moon or Sun, the current 节气 in brush with a red 節氣 seal that changes with each term (Tengbo did not want the lunar date: "不太喜欢正月初二初三的表达"), and Song digits. In 节后轻断季 they wear Today's paper (ink moon, the 金乌 gold sun (0.233.0; it was 朱砂 red), the seal 轻断, the 21 days on the medium one, 今晚元宵 on 元宵 night) and change back by the date. Small and medium on the Home Screen, circular, rectangular and inline on the Lock Screen; Start only on the medium one when nothing runs. Since 0.233.0 (Tengbo, 2026-12-12: "开始直接开始，结束要点两下") that Start starts the fast without opening the app, and while a fast runs the medium one has 结束, which needs two taps: the first shows 「再点一下结束」 for six seconds, the second ends the fast (iOS 17+; none for a Ramadan fast, which 轻伴 doesn't have anyway). Everything else (sizes, states, what the app hands over, the keychain group, the preview pictures): `docs/widgets.md`, "Built". New words on the widgets use the phone's own Chinese font except the digits, the seals and the 节气 names, which come from the cut Song and brush fonts (`tool/cn_fonts.sh`); a new character in those three places must be added there.
 
 ## Friends under the 24 solar terms
 

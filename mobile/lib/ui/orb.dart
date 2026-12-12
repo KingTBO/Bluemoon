@@ -84,7 +84,7 @@ class Orb extends StatefulWidget {
   final bool real;
   /// What the close-up shows beside the moon or the sun. Null, or holding null: a tap opens nothing (no fast).
   final ValueListenable<MoonInfo?>? closeUp;
-  /// 轻伴's 节后轻断季 on Today (0.211.0): a 朱砂 sun and an ink-wash moon on paper (shaders/orb.frag, uInk).
+  /// 轻伴's 节后轻断季 on Today (0.211.0): a gold 金乌 sun (0.232.0; 朱砂 red read as a 血月) and an ink-wash moon on paper (shaders/orb.frag, uInk).
   final bool ink;
 
   /// Me, 3D moon and sun off: the flat disc everywhere.
@@ -446,9 +446,9 @@ class _FlatPainter extends CustomPainter {
     if (p <= .001) return;
     final rect = Rect.fromCircle(center: ctr, radius: r);
     Shader grad(List<Color> cs, Alignment at) => RadialGradient(center: at, radius: .78, colors: cs, stops: const [0, .55, 1]).createShader(rect);
-    // the season's paper (w.ink): an ink-wash moon and a 朱砂 sun
+    // the season's paper (w.ink): an ink-wash moon and a gold 金乌 sun
     final moon = Paint()..shader = grad(w.ink ? const [Color(0xFFF8F3EA), Color(0xFFE4DCCD), Color(0xFFB8AE9E)] : const [Color(0xFFFFFFFF), Color(0xFFEEE8D9), Color(0xFFCFC7B2)], const Alignment(-.24, -.32));
-    final sun = Paint()..shader = grad(w.ink ? const [Color(0xFFE8613F), Color(0xFFC8321E), Color(0xFF9E2416)] : const [Color(0xFFFFF6C2), Color(0xFFFFD21F), Color(0xFFF5A800)], const Alignment(-.2, -.28));
+    final sun = Paint()..shader = grad(w.ink ? const [Color(0xFFFCD166), Color(0xFFE0A33A), Color(0xFFC27A1C)] : const [Color(0xFFFFF6C2), Color(0xFFFFD21F), Color(0xFFF5A800)], const Alignment(-.2, -.28));
     final path = Path();
     if (p >= .999) {
       path.addOval(rect);

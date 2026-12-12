@@ -29,7 +29,7 @@ import 'live.dart';
 /// Both platforms call the same channel; a phone whose side is not built yet (Android, until the Bluemoon thread adds
 /// it) just doesn't answer.
 ///
-/// Start and End on 轻伴's medium widget (since 0.231.0, Tengbo 2026-12-12: "开始直接开始，结束要点两下") come back on
+/// Start and End on 轻伴's medium widget (since 0.233.0, Tengbo 2026-12-12: "开始直接开始，结束要点两下") come back on
 /// the same channel as "command" ({op: start|end, at: ms}), and taps kept while the app was not running come with
 /// "pending" when it opens. [apply] does what Today's Start and hold-to-end do, at the time of the tap.
 class HomeWidgets {

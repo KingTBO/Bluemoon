@@ -15,7 +15,7 @@ import WidgetKit
 //
 // Rules kept from Bluemoon's design (docs/widgets.md): Start only on the medium widget when nothing runs; no plan name on
 // the Lock Screen; nothing changes colour after the goal; the eating window shows a clock time, never a countdown. Since
-// 0.231.0 (Tengbo, 2026-12-12, picked "开始直接开始，结束要点两下") 轻伴's medium widget starts a fast without opening the app
+// 0.233.0 (Tengbo, 2026-12-12, picked "开始直接开始，结束要点两下") 轻伴's medium widget starts a fast without opening the app
 // and, while one runs, has 结束: the first tap arms it (「再点一下结束」 for a few seconds, ArmEndIntent below), the second
 // ends the fast (WidgetIntents.swift). Bluemoon's widgets keep no End.
 
@@ -381,7 +381,7 @@ enum QB {
 }
 
 /// The sky or paper at one moment: everyday = Today's own night sky or day sky with the real Moon or Sun; 节后轻断季 =
-/// Today's paper (SkyTheme.paperNight / paperDay) with the ink moon or the 金乌 sun (gold, since 0.231.0; it was 朱砂 red).
+/// Today's paper (SkyTheme.paperNight / paperDay) with the ink moon or the 金乌 sun (gold, since 0.233.0; it was 朱砂 red).
 struct QBLook {
   let night: Bool
   let spring: Bool
