@@ -79,6 +79,7 @@ If a rule here and an older line in AGENTS.md disagree, this page is newer. Fix 
 
 - **No builds after a push?** The builds run through pull request #339. If `main` has drifted and conflicts with the native branch, no builds start. Merge `main` into the native branch (keep `main`'s privacy and terms text), through a pull request.
 - **Version clashes** between pull requests that were open at the same time (see release rule 2).
+- **Google Play on pull requests:** the build number Play sees is the workflow's run number, not the version, so a re-run of an older run is refused once a later run has published ("does not allow any existing users to upgrade"). Since 0.238.2 a pull request only gets a notice for that, and an expired edit is tried again (`mobile/tool/play_upload.sh`). Renumbering the version does not change it.
 - **Secrets:** never paste a key or token into a chat, an issue or a file. If one leaks, tell Tengbo so it can be revoked.
 
 @AGENTS.md
