@@ -1,4 +1,5 @@
-# The Flutter app (mobile/): checks its rules against the web app, then builds an Android test app you can install on a phone.
+# The Flutter app (mobile/): checks its rules against the web app and runs the tests ("test-and-build", the name kept so the
+# check stays the same), and at the same time builds an Android test app you can install on a phone ("apk").
 # Runs on pull requests and pushes to main that touch mobile/ (or the web app's rules it is compared with).
 # The APK is attached to the run as "lightly-android-<version>": open the run in the Actions tab, scroll to Artifacts,
 # download it, unzip, and open the .apk on the phone. The test APK uses no secret.
@@ -34,9 +35,6 @@ jobs:
           flutter-version: 3.47.9
           channel: stable
           cache: true
-      - name: Version
-        id: v
-        run: echo "version=$(sed -E "s/.*'([0-9.]+)'.*/\1/" ../js/version.js)" >> "$GITHUB_OUTPUT"
       - run: flutter pub get
       - name: The goldens still match the web app's rules (js/core.js)
         run: |
@@ -49,6 +47,31 @@ jobs:
       - run: flutter analyze
       - name: Tests (same answers as the web app, Today)
         run: TZ=Europe/Oslo flutter test
+
+  # The test APK, built at the same time as the tests run (0.236.1): the two used to run one after the other in one job,
+  # so every run waited about 3 minutes of tests before the 7-minute build even began. The tests still have to pass
+  # before anything reaches testers: "play" waits for them.
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.47.9
+          channel: stable
+          cache: true
+      - name: Version
+        id: v
+        run: echo "version=$(sed -E "s/.*'([0-9.]+)'.*/\1/" ../js/version.js)" >> "$GITHUB_OUTPUT"
+      - run: flutter pub get
       - name: Build the test APK
         run: flutter build apk --release
       - name: Name the APK
@@ -144,7 +167,7 @@ jobs:
   # pull request touches what draws the wallpaper or has the label wallpaper-shot, and when this workflow is run by
   # hand. The pictures are the run's artifact "moon-wallpaper-pictures" and are printed small in the log. It uses no secret.
   wallpaper:
-    needs: test-and-build
+    needs: [test-and-build, apk]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -192,7 +215,7 @@ jobs:
   # Bluemoon's Home Screen widgets (HomeWidgets.kt), drawn in an emulator and photographed: look before merging
   # (docs/widgets.md). Runs when a pull request touches them, has the label widget-shot, or by hand.
   widgets:
-    needs: test-and-build
+    needs: [test-and-build, apk]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
