@@ -15,7 +15,7 @@ class SpringCard extends StatelessWidget {
   /// The numbers of the days that have a fast.
   final Set<int> lit;
 
-  /// The quiet words at the right: the cheat days, as under the everyday streak (0.224.0, Tengbo: "banner 最好也能加上，
+  /// The quiet words at the right: the cheat days, as under the everyday streak (0.227.0, Tengbo: "banner 最好也能加上，
   /// 就是还有一个弹性日"), with 「今晚元宵」 first on that night.
   final String note;
   final VoidCallback? onTap;

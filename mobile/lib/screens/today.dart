@@ -357,7 +357,7 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
     if (s.ramEidNow(t)) return EidMoment(key: const ValueKey('eid'), s: s, now: t);
     final sk = SkyNow.of(s, t), sun = sk.sun, hp = sk.hp;
     final cur = s.cur, le = s.lastFast, p = s.plan;
-    var mode = cur != null ? 'fast' : (le != null && le.ended && t - le.end! < Store.eatH(le) * H ? 'eat' : 'idle');
+    var mode = cur != null ? 'fast' : (le != null && le.ended && t - le.end! < s.eatFor(le) * H ? 'eat' : 'idle');
     final offA = s.offNow(t), brk = offA != null && cur == null, chd = s.cheatToday(t) && cur == null; // a running fast shows as a fast
     if (brk || chd) mode = 'idle';
     // Ramadan by the hour (design B): [rp] the phase with the night's or day's two ends; [rw] the calendar's day 1 when
@@ -374,7 +374,7 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
     // tonight's real moon on a Ramadan night: its lit share and whether it is waning
     final mph = rn ? moonPhase(t) : 0.0;
     final goal = cur != null ? cur.goalH : (mode == 'eat' ? le!.goalH : p.fast.toDouble());
-    final eatLen = le != null ? Store.eatH(le) : 0.0, eatEl = mode == 'eat' ? (t - le!.end!) / H : 0.0;
+    final eatLen = le != null ? s.eatFor(le) : 0.0, eatEl = mode == 'eat' ? (t - le!.end!) / H : 0.0;
     final el = cur != null ? (t - cur.start) / H : 0.0;
     // In the eating window the moon rests (Tengbo, 2026-12-03, picked "B · Clock time, moon rests"): it stays as full as
     // the last fast made it, a full moon after a goal reached and a part moon after an early end, and no longer drains
