@@ -16,6 +16,10 @@ import WidgetKit
     LiveFast.registerBackground() // the running fast's Live Activity, refreshed in the background
     // the phone-made notifications (lib/native/notify.dart, flutter_local_notifications) and Cheers (firebase_messaging)
     UNUserNotificationCenter.current().delegate = self as UNUserNotificationCenterDelegate
+    // Start and End tapped on 轻伴's medium widget (ios/LightlyLive/WidgetIntents.swift): the system runs them here
+    if #available(iOS 17.0, *) {
+      WidgetCommands.handler = { op, at in await HomeWidgetsBridge.command(op, at: at) }
+    }
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }
 
@@ -50,21 +54,116 @@ import WidgetKit
 /// share (the access group "app.fasting.widgets" in both entitlements; there is no App Group). The item is filed under
 /// the app's own id, so Bluemoon and 轻伴 on one phone never read each other's, readable after the first unlock (the
 /// widgets redraw on a locked phone) and never backed up or moved to another phone. Then the widgets redraw.
+///
+/// Start and End tapped on the widget come back the other way (`command`, since 0.233.0): each tap is kept on the phone
+/// with its time, the snapshot is changed at once so the widget shows it, and Dart is asked to apply it
+/// (HomeWidgets.apply). A tap Dart has not answered stays kept, and Dart takes it ("pending") when it starts.
 final class HomeWidgetsBridge: NSObject, FlutterPlugin {
   static let service = "app.fasting.widgets"
+  static let queueKey = "bluemoon:widgetTaps"
+  private static var channel: FlutterMethodChannel?
 
   static func register(with registrar: FlutterPluginRegistrar) {
-    registrar.addMethodCallDelegate(HomeWidgetsBridge(), channel: FlutterMethodChannel(name: "app.fasting/widgets", binaryMessenger: registrar.messenger()))
+    let ch = FlutterMethodChannel(name: "app.fasting/widgets", binaryMessenger: registrar.messenger())
+    channel = ch
+    registrar.addMethodCallDelegate(HomeWidgetsBridge(), channel: ch)
   }
 
   func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
-    guard call.method == "state", let json = call.arguments as? String, let data = json.data(using: .utf8) else {
+    switch call.method {
+    case "state":
+      guard let json = call.arguments as? String, let data = json.data(using: .utf8) else {
+        result(FlutterMethodNotImplemented)
+        return
+      }
+      let ok = HomeWidgetsBridge.save(data)
+      WidgetCenter.shared.reloadTimelines(ofKind: "HomeWidget")
+      result(ok)
+    case "pending":
+      // taps Dart never answered: handed over once, oldest first
+      let q = UserDefaults.standard.array(forKey: HomeWidgetsBridge.queueKey) ?? []
+      UserDefaults.standard.removeObject(forKey: HomeWidgetsBridge.queueKey)
+      result(q)
+    default:
       result(FlutterMethodNotImplemented)
-      return
     }
-    let ok = HomeWidgetsBridge.save(data)
-    WidgetCenter.shared.reloadTimelines(ofKind: "HomeWidget")
-    result(ok)
+  }
+
+  /// A Start ("start") or End ("end") tapped on the widget at `at`.
+  static func command(_ op: String, at: Date) async {
+    let tap: [String: Any] = ["op": op, "at": Int64(at.timeIntervalSince1970 * 1000)]
+    await MainActor.run {
+      var q = UserDefaults.standard.array(forKey: queueKey) ?? []
+      q.append(tap)
+      UserDefaults.standard.set(q, forKey: queueKey)
+      patch(op, at: at)
+      WidgetCenter.shared.reloadTimelines(ofKind: "HomeWidget")
+    }
+    // Dart may still be starting (the app was opened in the background for this tap): ask for a few seconds
+    for _ in 0..<12 {
+      if await deliver(tap) {
+        await MainActor.run {
+          let q = (UserDefaults.standard.array(forKey: queueKey) ?? []).filter { e in
+            guard let d = e as? [String: Any] else { return true }
+            return !((d["op"] as? String) == op && (d["at"] as? NSNumber)?.int64Value == tap["at"] as? Int64)
+          }
+          UserDefaults.standard.set(q, forKey: queueKey)
+        }
+        return
+      }
+      try? await Task.sleep(nanoseconds: 500_000_000)
+    }
+  }
+
+  /// Hands one tap to Dart; true once Dart has answered (whether or not it could apply it).
+  private static func deliver(_ tap: [String: Any]) async -> Bool {
+    await withCheckedContinuation { (k: CheckedContinuation<Bool, Never>) in
+      DispatchQueue.main.async {
+        guard let ch = channel else { k.resume(returning: false); return }
+        ch.invokeMethod("command", arguments: tap) { r in
+          k.resume(returning: r is Bool)
+        }
+      }
+    }
+  }
+
+  /// The snapshot as the tap leaves it, until Dart sends the real one: a fast from `at` to the plan's hours, or the
+  /// eating window after one.
+  private static func patch(_ op: String, at: Date) {
+    guard let old = load(), var o = (try? JSONSerialization.jsonObject(with: old)) as? [String: Any] else { return }
+    let ms = at.timeIntervalSince1970 * 1000, h = 3_600_000.0
+    if op == "start" {
+      guard o["start"] == nil else { return }
+      let planH = (o["planH"] as? NSNumber)?.doubleValue ?? 16
+      o["start"] = Int64(ms)
+      o["goal"] = Int64(ms + planH * h)
+      for k in ["rest", "restUntil", "lastMin"] { o.removeValue(forKey: k) }
+    } else {
+      guard let a = (o["start"] as? NSNumber)?.doubleValue, let g = (o["goal"] as? NSNumber)?.doubleValue, ms > a, g > a else { return }
+      for k in ["start", "goal", "ram", "next"] { o.removeValue(forKey: k) }
+      if ms - a >= h / 6 { // under 10 minutes a fast is not kept
+        let goalH = (g - a) / h
+        o["rest"] = min((ms - a) / (g - a), 1)
+        o["restUntil"] = Int64(ms + (goalH >= 24 ? 12 : max(24 - goalH, 0)) * h)
+        o["lastMin"] = Int64(((ms - a) / 60_000).rounded())
+        o.removeValue(forKey: "first")
+      }
+    }
+    if let d = try? JSONSerialization.data(withJSONObject: o) { save(d) }
+  }
+
+  private static func load() -> Data? {
+    guard let group, let id = Bundle.main.bundleIdentifier else { return nil }
+    let q: [String: Any] = [
+      kSecClass as String: kSecClassGenericPassword,
+      kSecAttrService as String: service,
+      kSecAttrAccount as String: id,
+      kSecAttrAccessGroup as String: group,
+      kSecReturnData as String: true,
+      kSecMatchLimit as String: kSecMatchLimitOne,
+    ]
+    var out: CFTypeRef?
+    return SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess ? out as? Data : nil
   }
 
   /// The team's prefix comes from Info.plist (AppIdentifierPrefix, filled in when the app is signed).
