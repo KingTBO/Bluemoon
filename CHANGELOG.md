@@ -6,7 +6,7 @@ Categories: **feature**, **fix**, **design**, **copy**, **docs**, **performance*
 
 Bluemoon and the China edition 轻伴 are kept apart for testers (Tengbo, 2026-12-06): a change only to 轻伴 says so in its first sentence (start it with "轻伴 (China edition):" or name the China edition), and Bluemoon's TestFlight "What to Test" leaves it out (`mobile/tool/testflight_external.mjs`). A change to both does not name 轻伴 in its first sentence.
 
-## 0.235.0
+## 0.238.0
 - **design** On Android 16 and newer phones a running fast is an Android Live Update again: a small pill in the status bar and on the lock screen with the goal time (and, in the last 4 hours, Android's own countdown), which opens Bluemoon when tapped, and in the notification Android's own straight bar with the Moon or Sun riding it and marks at sunrise and sunset. Tengbo asked how people get back to the app from the lock screen ("when I am on lock screen, I dont have any widget on to make me shortcut to the app") and picked "A · Pill, Android's own bar" over keeping the curved line, which Android does not let be a Live Update. Phones before Android 16 keep the curved line, and the eating window's notification is unchanged.
 - Tested: `test/version_test.dart`; the Live Update code is the one built in 0.129.0 and kept behind the switch since the curve pick of 2 Dec, unchanged here; the Android 16 pill itself needs a real Android 16 phone (the emulator check does not run a fast's notification).
 ## 0.233.0
