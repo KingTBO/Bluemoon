@@ -14,6 +14,8 @@
 		A1B2C3D4E5F6000000000003 /* LightlyLiveViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000000000008 /* LightlyLiveViews.swift */; };
 		A1B2C3D4E5F6000000000004 /* LightlyFastAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000000000009 /* LightlyFastAttributes.swift */; };
 		A1B2C3D4E5F6000000000030 /* HomeWidgets.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000000000031 /* HomeWidgets.swift */; };
+		A1B2C3D4E5F6000000000050 /* WidgetIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000000000051 /* WidgetIntents.swift */; };
+		A1B2C3D4E5F6000000000052 /* WidgetIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000000000051 /* WidgetIntents.swift */; };
 		A1B2C3D4E5F6000000000032 /* QingbanSong-700.ttf in Resources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000000000033 /* QingbanSong-700.ttf */; };
 		A1B2C3D4E5F6000000000034 /* QingbanBrush.ttf in Resources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000000000035 /* QingbanBrush.ttf */; };
 		A1B2C3D4E5F6000000000040 /* InstrumentSans-Medium.ttf in Resources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000000000041 /* InstrumentSans-Medium.ttf */; };
@@ -80,6 +82,7 @@
 		A1B2C3D4E5F6000000000008 /* LightlyLiveViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LightlyLiveViews.swift; sourceTree = "<group>"; };
 		A1B2C3D4E5F6000000000009 /* LightlyFastAttributes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LightlyFastAttributes.swift; sourceTree = "<group>"; };
 		A1B2C3D4E5F6000000000031 /* HomeWidgets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeWidgets.swift; sourceTree = "<group>"; };
+		A1B2C3D4E5F6000000000051 /* WidgetIntents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetIntents.swift; sourceTree = "<group>"; };
 		A1B2C3D4E5F6000000000033 /* QingbanSong-700.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; name = "QingbanSong-700.ttf"; path = "../assets/fonts/QingbanSong-700.ttf"; sourceTree = SOURCE_ROOT; };
 		A1B2C3D4E5F6000000000035 /* QingbanBrush.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; name = QingbanBrush.ttf; path = ../assets/fonts/QingbanBrush.ttf; sourceTree = SOURCE_ROOT; };
 		A1B2C3D4E5F6000000000041 /* InstrumentSans-Medium.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; name = "InstrumentSans-Medium.ttf"; path = "../assets/fonts/InstrumentSans-Medium.ttf"; sourceTree = SOURCE_ROOT; };
@@ -135,6 +138,7 @@
 				A1B2C3D4E5F6000000000008 /* LightlyLiveViews.swift */,
 				A1B2C3D4E5F6000000000009 /* LightlyFastAttributes.swift */,
 				A1B2C3D4E5F6000000000031 /* HomeWidgets.swift */,
+				A1B2C3D4E5F6000000000051 /* WidgetIntents.swift */,
 				A1B2C3D4E5F600000000000A /* Info.plist */,
 				A1B2C3D4E5F6000000000036 /* LightlyLive.entitlements */,
 				A1B2C3D4E5F6000000000033 /* QingbanSong-700.ttf */,
@@ -393,6 +397,7 @@
 				A1B2C3D4E5F6000000000003 /* LightlyLiveViews.swift in Sources */,
 				A1B2C3D4E5F6000000000004 /* LightlyFastAttributes.swift in Sources */,
 				A1B2C3D4E5F6000000000030 /* HomeWidgets.swift in Sources */,
+				A1B2C3D4E5F6000000000050 /* WidgetIntents.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -413,6 +418,7 @@
 				7884E8682EC3CC0700C636F2 /* SceneDelegate.swift in Sources */,
 				A1B2C3D4E5F6000000000001 /* LiveFast.swift in Sources */,
 				A1B2C3D4E5F6000000000021 /* OneTapSkin.swift in Sources */,
+				A1B2C3D4E5F6000000000052 /* WidgetIntents.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
