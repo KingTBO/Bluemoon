@@ -1,8 +1,8 @@
 # Home-screen and lock-screen widgets
 
-Status: **轻伴's iPhone widgets are built (0.226.0); Bluemoon's are not yet.** The sections after "Built" are the first plan of 2026-11-02, kept for its reasoning; where they differ, "Built" wins.
+Status: **轻伴's iPhone widgets are built (0.228.0); Bluemoon's are not yet.** The sections after "Built" are the first plan of 2026-11-02, kept for its reasoning; where they differ, "Built" wins.
 
-## Built: 轻伴's widgets (0.226.0)
+## Built: 轻伴's widgets (0.228.0)
 
 Tengbo (2026-12-11) asked for 轻伴's own widgets, a bit different from Bluemoon's, picked "甲 夜空" from three drawn options but with "乙"'s current 节气 and its seal instead of the lunar date ("不太喜欢正月初二初三的表达 ... 更喜欢乙的当下节气和节气小印 每十五天换一次"), then said to build them in 轻伴 first ("可以先做一下看看"); Bluemoon's come later, in the native-app work. Designs: Figma file a0rcHT2Y09NCRVbC9MebXs, page "10 轻伴 小组件"; board `qingban-widgets-final.png` in the project files.
 
@@ -92,7 +92,7 @@ Everything else is derived on the phone widget side: elapsed = now − startMs, 
 
 **Never in the snapshot:** weight, name, email, the user's photo, coordinates, safety or unwell flags, break reason (only "Rest" or "Break"), friends, account state.
 
-**Where it lives.** Android: the app's private `SharedPreferences` (not exported). iPhone: a keychain item shared only with the app's own widget extension (built that way in 0.226.0, see "Built"). Android and iOS widgets are signed with the app, so no other app can read them.
+**Where it lives.** Android: the app's private `SharedPreferences` (not exported). iPhone: a keychain item shared only with the app's own widget extension (built that way in 0.228.0, see "Built"). Android and iOS widgets are signed with the app, so no other app can read them.
 
 ## 5. How it gets built
 
