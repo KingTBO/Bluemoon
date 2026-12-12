@@ -60,7 +60,8 @@ package ("所有的都必须要打包设计"): `/mnt/project-files/fasting-app/c
   brush or Song type need `tool/cn_fonts.sh` (the season's are listed there). Tests: `test/season_setup_test.dart`.
 - **Today** (0.201.0, `lib/ui/spring_card.dart`, `_spring` in `today.dart`): only the cream card 「节后轻断 · 第 N
   天」 with 21 dots (lit = a day a fast ended, today ringed), in the streak row's place and opening the same sheet
-  (Tengbo picked "甲 只放小卡"); none in Care mode. Since 0.211.0 ("甲 水墨宣纸", Tengbo 2026-12-11, after finding a
+  (Tengbo picked "甲 只放小卡"); at its right the cheat days in the everyday row's words, 「今晚元宵 · …」 on that night
+  (0.227.0, Tengbo: "banner 最好也能加上，就是还有一个弹性日"); none in Care mode. Since 0.211.0 ("甲 水墨宣纸", Tengbo 2026-12-11, after finding a
   first round "只是改背景": "要体现出差异化 … 今天的月亮和太阳要不太一样") the page itself is paper for the season:
   `SkyTheme.spring(id)` in `lib/ui/sky.dart` (`paperDay`, `paperNight`, `paper: true`; `home.dart` picks it while
   `springLook` holds, through the usual cross-fade), the moon washed in light ink and the sun 朱砂 red (`Orb.ink`,
