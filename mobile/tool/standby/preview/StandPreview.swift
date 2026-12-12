@@ -101,11 +101,12 @@ struct Stand: View {
   private func island() -> some View {
     let rows: [(Double, Bool, String)] = [(8, false, "8 h"), (13, false, "13 h"), (13, true, "13 h 中文"), (14.6, false, "14.6 h"),
                                           (15.4, false, "15.4 h"), (16.4, false, "16.4 h")]
+    RingDisc.still = true
     return GeometryReader { g in
       let long = max(g.size.width, g.size.height), short = min(g.size.width, g.size.height)
       ZStack {
         LinearGradient(colors: [Color(red: 0.17, green: 0.21, blue: 0.31), Color(red: 0.1, green: 0.13, blue: 0.2)], startPoint: .top, endPoint: .bottom)
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 6) {
           ForEach(rows.indices, id: \.self) { i in
             let (into, zh, name) = rows[i]
             let (a, s) = Stand.at(into, zh: zh)
@@ -124,7 +125,7 @@ struct Stand: View {
             }
           }
         }
-        .scaleEffect(2)
+        .scaleEffect(1.5)
       }
       .frame(width: long, height: short)
       .rotationEffect(.degrees(g.size.height > g.size.width ? 90 : 0))

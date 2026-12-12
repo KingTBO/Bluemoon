@@ -501,21 +501,31 @@ struct RingDisc: View {
   let phase: Phase
   /// the flame is lit: it takes the Moon's place inside the ring, so the time on the other side stands alone
   var lit = false
+  /// Only for the preview app (tool/standby/preview): outside a Live Activity iPhone draws a timed circular progress
+  /// view as a spinner, so the preview draws the ring as it stands. Never set in the app.
+  static var still = false
 
   var body: some View {
     let done = phase == .done
     let tint = done ? (s.ended == nil ? Live.green : Live.cream) : phase == .far ? Live.cream : Live.sunYellow
     ZStack {
-      Group {
-        if done || a.goal <= a.start {
-          ProgressView(value: 1)
-        } else {
-          ProgressView(timerInterval: a.start...a.goal, countsDown: false, label: { EmptyView() }, currentValueLabel: { EmptyView() })
+      if RingDisc.still {
+        let p = done || a.goal <= a.start ? 1 : min(max(Date().timeIntervalSince(a.start) / a.goal.timeIntervalSince(a.start), 0), 1)
+        Circle().stroke(tint.opacity(0.25), lineWidth: 3).padding(1.5)
+        Circle().trim(from: 0, to: p).stroke(tint, style: StrokeStyle(lineWidth: 3, lineCap: .round)).padding(1.5)
+          .rotationEffect(.degrees(-90)).scaleEffect(x: -1, y: 1)
+      } else {
+        Group {
+          if done || a.goal <= a.start {
+            ProgressView(value: 1)
+          } else {
+            ProgressView(timerInterval: a.start...a.goal, countsDown: false, label: { EmptyView() }, currentValueLabel: { EmptyView() })
+          }
         }
+        .progressViewStyle(.circular)
+        .tint(tint)
+        .scaleEffect(x: -1, y: 1)
       }
-      .progressViewStyle(.circular)
-      .tint(tint)
-      .scaleEffect(x: -1, y: 1)
       if lit && !done {
         FlameIcon(size: 14)
       } else {

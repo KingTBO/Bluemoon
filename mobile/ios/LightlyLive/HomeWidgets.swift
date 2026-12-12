@@ -684,7 +684,7 @@ struct QBRect: View {
         let g = s.goal.map { QB.hm($0) } ?? ""
         let day = s.season(t).flatMap { $0.care ? nil : "节后轻断 · 第 \(WidgetState.day($0, t)) 天" }
         return done
-          ? ("已到目标 · 达成于 \(g)", Text("已断食 ").font(QB.label(14, .semibold)) + QB.time(fasted, 15), day)
+          ? ("达成于 \(g)", Text("已断食 ").font(QB.label(14, .semibold)) + QB.time(fasted, 15), day)
           : ("断食中 · 结束于 \(g)", Text("还剩 ").font(QB.label(14, .semibold)) + QB.time(left, 15), day)
       case .eat(_, let next):
         return ("进食窗口", Text("下一次断食 ").font(QB.label(14, .semibold)) + Text(QB.hm(next)).font(QB.song(15)), nil)
