@@ -35,7 +35,6 @@ import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.min
-import kotlin.math.pow
 import kotlin.math.sin
 import kotlin.random.Random
 
@@ -410,24 +409,19 @@ class MoonWallpaper : WallpaperService() {
             val k = home.coerceIn(0.0, 1.0)
             val light = lit.coerceIn(0.0, 1.0)
             val idle = rest.coerceIn(0.0, 1.0)
-            // the lock screen: the Moon rises from below, its limb across the lower part, sky and clock above it.
-            // the home screen: the whole Moon, small, in the clear sky above the apps
+            // the Moon rises from below, its limb across the lower part, sky and clock above it, on the lock screen and
+            // at home alike: it no longer pulls back to a small whole Moon above the apps (Tengbo, 2026-12-12: "to them
+            // its just a sun with no information ... maybe we shall just keep it below as always?"). A turned home page
+            // only nudges it.
             val s = min(w.toDouble(), h * .56)
-            val ar = 1.02 * s
+            val r = 1.02 * s
             // a Moon with a fast leans away from its light; the waiting one has none and sits in the middle
             val ax = w * .5 - .16 * s * (1 - 2 * light) * m * (1 - idle)
-            val ay = h * .40 + ar
-            val br = .27 * s
-            val bx = w * .5
-            val by = h * .33
-            // the size changes by the same share in each equal step, and the middle goes with the size
-            val r = ar * (br / ar).pow(home)
-            val e = (r - ar) / (br - ar)
             f.w = w
             f.h = h
             f.r = r.toFloat()
-            f.cx = (ax + (bx - ax) * e - par * .07 * w * k).toFloat()
-            f.cy = (ay + (by - ay) * e + (1 - wake) * .05 * h).toFloat()
+            f.cx = (ax - par * .07 * w * k).toFloat()
+            f.cy = (h * .40 + r + (1 - wake) * .05 * h).toFloat()
             f.p = light
             f.moon = m.toFloat()
             f.glow = ((1 - m) * .8).toFloat()
@@ -441,12 +435,13 @@ class MoonWallpaper : WallpaperService() {
             // the dark of the Moon is a little clearer while there is next to no light on it: the waiting Moon, and the
             // first hour of a fast, so that Start never makes the Moon darker
             f.earth = (.7 + .45 * (1 - light / .08).coerceIn(0.0, 1.0)).toFloat()
-            // the words: on the lock screen below the clock, on the Moon's dark face; at home inside the small Moon.
+            // the words: below the clock, on the Moon's face, on the lock screen and at home.
             // They rise a few points as they come, and by day they are dark on the Sun
             val up = say.coerceIn(0.0, 1.0)
             val drop = if (still) 0.0 else (1 - up) * 6 * f.dp
-            f.sayLock = (up * (1 - 2.2 * k).coerceIn(0.0, 1.0)).toFloat()
-            f.sayHome = (up * (2.2 * k - 1.2).coerceIn(0.0, 1.0)).toFloat()
+            // the same words in the same place at home as on the lock screen, since the Moon no longer moves
+            f.sayLock = up.toFloat()
+            f.sayHome = 0f
             f.lockX = w * .5f
             f.lockY = (h * (if (ticking) LOCK_TIMER else LOCK_WORDS) + (1 - wake) * .05 * h + drop).toFloat()
             f.homeX = f.cx
