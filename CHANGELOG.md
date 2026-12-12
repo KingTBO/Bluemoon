@@ -6,10 +6,14 @@ Categories: **feature**, **fix**, **design**, **copy**, **docs**, **performance*
 
 Bluemoon and the China edition 轻伴 are kept apart for testers (Tengbo, 2026-12-06): a change only to 轻伴 says so in its first sentence (start it with "轻伴 (China edition):" or name the China edition), and Bluemoon's TestFlight "What to Test" leaves it out (`mobile/tool/testflight_external.mjs`). A change to both does not name 轻伴 in its first sentence.
 
-## 0.243.1
+## 0.243.2
 
 - **docs**: a draft brief for the membership (会员), `docs/membership.md`, for Varun to review: what always stays free (everything people can do today), which paid ideas add new value, the line between general information (free) and personal insight (paid), where an offer may and may never appear (never on Today, in setup, Care mode, Ramadan mode or a notification), the store path for iPhone, Android and 轻伴, and the open questions, each with a file and line or marked 待确认. Tengbo asked for it before any membership code is written ("先核实可行性，不要动手写功能"). Nothing in the app changes.
 - Tested: every cited file and line checked against the code; `version_test.dart`.
+
+## 0.243.1
+- **copy** 轻伴 (China edition): in the 节后轻断季 the red seal on the Friends sky and on the season's widgets now says 轻伴, the app's name, instead of 轻断. Tengbo, 2026-12-12: "朋友里有个红字是 轻断 我觉得应该改成轻伴": a seal on a painting carries a name, and 轻断 alone read as half a word. The 節氣 seal of the rest of the year is unchanged.
+- Tested: `test/season_friends_test.dart`, `test/version_test.dart`; `flutter analyze` clean; the Friends sky looked at in a 轻伴 web build and the widgets in the "widgets" check's pictures.
 
 ## 0.243.0
 - **feature**: on Android, two quick taps on the Moon wallpaper at home open Bluemoon (Tengbo, 2026-12-12: "when I go to home screen, and i double tap the moon on the home screen ... doesn't open the app tho"). One tap still brings back the waiting Moon's words. Taps on app icons stay the launcher's; this works on the Moon's empty space.

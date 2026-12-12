@@ -131,7 +131,7 @@ List<Widget> springSkyParts(SpringSky sp, {VoidCallback? onTerms}) {
   return [
     Positioned(right: 16, top: 18, child: VText(t.zh, step: 50, style: const TextStyle(fontFamily: cnBrush, fontSize: 46, color: _amber))),
     Positioned(right: 66, top: 22, child: VText(termDates(d), step: 14.5, style: const TextStyle(fontFamily: cnSong, fontSize: 12, color: Color(0xB3EBEBF5)))),
-    const Positioned(right: 24, top: 124, child: ExcludeSemantics(child: CnSeal('轻\n断'))),
+    const Positioned(right: 24, top: 124, child: ExcludeSemantics(child: CnSeal('轻\n伴'))),
     Positioned(
       right: 0,
       top: 0,
