@@ -60,8 +60,9 @@ class LiveFast {
 
   /// Start, tapped on the Lock Screen, the Dynamic Island or the notification: starts the fast now, as Today's Start
   /// would, unless something needs Today first (a break, a long fast's check, a plan not open yet, Ramadan mode, or a
-  /// tap more than 15 minutes after the planned time). Returns whether it started.
-  static bool startFromLink(Store s, int now) {
+  /// tap more than 15 minutes after the planned time). Returns whether it started. [quiet]: no buzz or sound (轻伴's
+  /// widget, whose tap is felt on the Home Screen, not in the app).
+  static bool startFromLink(Store s, int now, {bool quiet = false}) {
     if (s.cur != null || s.offNow(now) != null || s.ramMode(now)) return false;
     final p = s.plan;
     if (p.long || !s.planOk(s.planId)) return false;
@@ -69,6 +70,7 @@ class LiveFast {
     if (m != null && now - m > lateTap) return false;
     s.hintDo('start');
     s.start(p, now);
+    if (quiet) return true;
     Haptics.play('medium');
     Sounds.play('start');
     return true;
