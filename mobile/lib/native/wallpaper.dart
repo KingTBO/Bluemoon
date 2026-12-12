@@ -114,7 +114,7 @@ class Wallpaper extends ChangeNotifier {
       if (c != null && c.planId == 'ramadan') 'ram': 1,
       // the eating window: the moon rests as full as the last fast made it (lib/screens/today.dart)
       if (c == null && le != null && le.ended) 'rest': discFill(hours(le), le.goalH),
-      if (c == null && le != null && le.ended) 'restUntil': le.end! + (Store.eatH(le) * H).round(),
+      if (c == null && le != null && le.ended) 'restUntil': le.end! + (s.eatFor(le) * H).round(),
       'sky': LiveFast.skyTurns(s.place, now),
     };
   }
