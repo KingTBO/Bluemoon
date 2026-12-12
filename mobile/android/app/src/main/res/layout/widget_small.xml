@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Bluemoon's small Home Screen widget (HomeWidgets.kt): Today's sky with the Moon or Sun as one picture, and at the
+     bottom left what is happening, the big number (written again each minute while a fast runs, never seconds) and a quiet
+     line. Sizes and places are the design's (158 points): docs/widgets.md. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/wg_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:layoutDirection="ltr">
+
+    <ImageView
+        android:id="@+id/wg_sky"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no"
+        android:scaleType="centerCrop" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom"
+        android:orientation="vertical"
+        android:paddingStart="16dp"
+        android:paddingEnd="12dp"
+        android:paddingBottom="14dp">
+
+        <TextView
+            android:id="@+id/wg_cap"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:alpha="0.62"
+            android:fontFamily="@font/instrument_sans_semibold"
+            android:letterSpacing="0.12"
+            android:maxLines="1"
+            android:textSize="11sp" />
+
+        <TextView
+            android:id="@+id/wg_big"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="3dp"
+            android:fontFamily="@font/instrument_sans_semibold"
+            android:letterSpacing="-0.01"
+            android:maxLines="1"
+            android:textSize="21sp" />
+
+        <TextView
+            android:id="@+id/wg_sub"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:alpha="0.7"
+            android:fontFamily="@font/instrument_sans_medium"
+            android:maxLines="1"
+            android:textSize="12sp" />
+
+        <!-- not used by the small widget; here so one set of ids serves both layouts -->
+        <TextView
+            android:id="@+id/wg_line"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:visibility="gone" />
+    </LinearLayout>
+</FrameLayout>
