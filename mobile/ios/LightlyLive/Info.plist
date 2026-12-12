@@ -26,6 +26,8 @@
 	<array>
 		<string>QingbanSong-700.ttf</string>
 		<string>QingbanBrush.ttf</string>
+		<string>InstrumentSans-Medium.ttf</string>
+		<string>InstrumentSans-SemiBold.ttf</string>
 	</array>
 	<key>NSExtension</key>
 	<dict>

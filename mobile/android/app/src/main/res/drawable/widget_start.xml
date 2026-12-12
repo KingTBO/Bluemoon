@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Start fast on the medium widget: the app's yellow, the same pill as Today's Start -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="#F2C94C" />
+    <corners android:radius="12dp" />
+</shape>

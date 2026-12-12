@@ -36,6 +36,8 @@ struct WidgetState {
   var plan = "16+8"
   var planH = 16
   var quiet = false
+  /// a Ramadan fast: its goal is Iftar
+  var ram = false
   /// sunrises (true) and sunsets (false), oldest first
   var sky: [(Date, Bool)] = []
   /// the 节气 from their first day: (start, name)
@@ -83,6 +85,7 @@ struct WidgetState {
     plan = o["plan"] as? String ?? plan
     planH = (o["planH"] as? NSNumber)?.intValue ?? planH
     quiet = o["quiet"] != nil
+    ram = o["ram"] != nil
     sky = (o["sky"] as? [[Any]] ?? []).compactMap { e in
       guard e.count == 2, let t = date(e[0]), let k = e[1] as? NSNumber else { return nil }
       return (t, k.intValue == 1)
@@ -251,8 +254,8 @@ struct HomeWidget: Widget {
     }
     .configurationDisplayName(WidgetState.china ? "轻伴" : "Bluemoon")
     .description(WidgetState.china ? "断食的月亮和剩下的时间，跟着节气换印。" : "Your fast's Moon and the time left.")
-    // Bluemoon's own views are not built yet (docs/widgets.md): no sizes there, so its gallery shows nothing
-    .supportedFamilies(WidgetState.china ? [.systemSmall, .systemMedium, .accessoryCircular, .accessoryRectangular, .accessoryInline] : [])
+    // the same five sizes in both apps: 轻伴's views (QBWidget) and Bluemoon's own (BMWidget, since 0.229.0)
+    .supportedFamilies([.systemSmall, .systemMedium, .accessoryCircular, .accessoryRectangular, .accessoryInline])
     .qbMarginsOff()
   }
 }
@@ -501,6 +504,14 @@ struct QBWidget: View {
   var own = false
 
   var body: some View {
+    if !s.cn {
+      BMWidget(s: s, t: t, family: family, own: own)
+    } else {
+      qb
+    }
+  }
+
+  @ViewBuilder private var qb: some View {
     switch family {
     case .systemMedium: medium.widgetURL(Live.todayURL)
     case .accessoryCircular: QBCircular(s: s, t: t).widgetURL(Live.todayURL)
@@ -733,6 +744,257 @@ struct QBInline: View {
     }()
     return HStack(spacing: 4) {
       Image(systemName: night ? "moon.fill" : "sun.max.fill")
+      Text(words)
+    }
+    .qbBackground(own: false) { Color.clear }
+  }
+}
+
+// MARK: - Bluemoon's look
+
+// Bluemoon's widgets (Tengbo, 2026-12-11: 轻伴's first, then Bluemoon's; designs in Figma "09 Widgets" and
+// /mnt/project-files/fasting-app/widgets-v2/): Today's night or day sky with the real Moon or Sun and Today's wedge,
+// Instrument Sans, English or 中文 as the app. The same rules as 轻伴's: no End button, Start only on the medium widget
+// when nothing runs, minutes never seconds, nothing changes colour after the goal, a clock time in the eating window,
+// no plan name on the Lock Screen. Android draws the same two Home Screen widgets (HomeWidgets.kt).
+
+enum BM {
+  static let yellow = QB.hex(0xF2C94C)
+  static func font(_ size: CGFloat, _ w: Font.Weight = .medium) -> Font {
+    .custom(w == .semibold || w == .bold ? "InstrumentSans-SemiBold" : "InstrumentSans-Medium", fixedSize: size)
+  }
+
+  static func l(_ s: WidgetState, _ en: String, _ zh: String) -> String { s.zh ? zh : en }
+
+  /// "4 h 12 m" / "4 小时 12 分"
+  static func span(_ minutes: Int, zh: Bool) -> String {
+    let h = minutes / 60, m = minutes % 60
+    if zh { return h == 0 ? "\(m) 分" : "\(h) 小时 \(m) 分" }
+    return h == 0 ? "\(m) m" : "\(h) h \(m) m"
+  }
+
+  /// before the goal's clock time: "Ends at 02:00", past it "Reached 02:00"; never "Goal 02:00", which reads like a
+  /// timer (Tengbo, 2026-12-12, picked "Ends at 13:35")
+  static func goalAt(_ s: WidgetState, done: Bool) -> String {
+    done ? l(s, "Reached", "达成于") : s.ram ? l(s, "Iftar at", "开斋") : l(s, "Ends at", "结束于")
+  }
+}
+
+struct BMWidget: View {
+  let s: WidgetState
+  let t: Date
+  let family: WidgetFamily
+  var own = false
+
+  var body: some View {
+    switch family {
+    case .systemMedium: medium.widgetURL(Live.todayURL)
+    case .accessoryCircular: BMCircular(s: s, t: t).widgetURL(Live.todayURL)
+    case .accessoryRectangular: BMRect(s: s, t: t).widgetURL(Live.todayURL)
+    case .accessoryInline: BMInline(s: s, t: t).widgetURL(Live.todayURL)
+    default: small.widgetURL(Live.todayURL)
+    }
+  }
+
+  private var look: QBLook { QBLook(night: s.night(t), spring: false) }
+  private var phase: WidgetPhase { WidgetPhase.of(s, t) }
+
+  private var orbP: Double? {
+    switch phase {
+    case .fast(let p, _, _, _): return p
+    case .eat(let p, _): return p
+    default: return nil
+    }
+  }
+
+  /// what is happening (small capitals), the big line and a quiet line under it
+  private func lines(medium: Bool) -> (String, String, String) {
+    switch phase {
+    case .fast(_, let left, let done, let fasted):
+      let g = s.goal.map { "\(BM.goalAt(s, done: done)) \(QB.hm($0))" } ?? ""
+      let n = BM.span(done ? fasted : left, zh: s.zh)
+      if s.zh { return (done ? "已到目标 · 已断食" : "断食中 · 还剩", n, g) }
+      if medium { return (done ? "GOAL REACHED" : "FASTING", n, "\(done ? "fasted" : "left") · \(g)") }
+      return (done ? "GOAL REACHED" : "FASTING", done ? "\(n) fasted" : "\(n) left", g)
+    case .eat(_, let next):
+      if medium { return (BM.l(s, "EATING WINDOW", "进食窗口"), QB.hm(next), BM.l(s, "Next fast", "下一次断食")) }
+      let last = s.lastMin.map { BM.l(s, "Last fast \(BM.span($0, zh: false))", "上次 \(BM.span($0, zh: true))") } ?? ""
+      return (BM.l(s, "NEXT FAST", "下一次断食"), QB.hm(next), last)
+    case .ready:
+      return (s.first ? BM.l(s, "FIRST FAST", "首次断食") : BM.l(s, "READY", "准备好了"), s.plan, BM.l(s, "\(s.planH) hours", "\(s.planH) 小时"))
+    case .quiet:
+      return (BM.l(s, "TODAY", "今天"), BM.l(s, "Rest", "休息"), BM.l(s, "No fast today", "今天不用断食"))
+    }
+  }
+
+  private func block(big: CGFloat, medium: Bool, ink: Color) -> some View {
+    let (cap, num, sub) = lines(medium: medium)
+    return VStack(alignment: .leading, spacing: 0) {
+      Text(cap).font(BM.font(11, .semibold)).tracking(s.zh ? 0.4 : 1.4).opacity(0.62).lineLimit(1)
+      Text(num).font(BM.font(big, medium ? .medium : .semibold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
+        .padding(.top, medium ? 4 : 3)
+      if !sub.isEmpty {
+        Text(sub).font(BM.font(medium ? 13 : 12)).opacity(0.7).lineLimit(1).minimumScaleFactor(0.8).padding(.top, medium ? 6 : 3)
+      }
+    }
+    .foregroundColor(ink)
+  }
+
+  // Small: the disc top right (centre 114, 44; radius 34, of 158), clear of the three lines bottom left (at 40 its foot
+  // ran into the top line, "GOAL REACHED", on the emulator's pictures).
+  private var small: some View {
+    let lk = look
+    return GeometryReader { g in
+      let k = g.size.width / 158
+      ZStack(alignment: .topLeading) {
+        QBOrb(look: lk, p: orbP)
+          .frame(width: 68 * k, height: 68 * k)
+          .position(x: 114 * k, y: 44 * k)
+        block(big: 21, medium: false, ink: lk.ink)
+          .padding(.leading, 16).padding(.bottom, 14).padding(.trailing, 12)
+          .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+      }
+    }
+    .qbBackground(own: own) { lk.background }
+  }
+
+  // Medium: the disc on the left (centre 84, 79; radius 56), the lines from 160 points; Start only here, and only when
+  // nothing runs (the eating window or ready, never on time off).
+  private var medium: some View {
+    let lk = look, ph = phase
+    return GeometryReader { g in
+      let k = g.size.height / 158
+      ZStack(alignment: .topLeading) {
+        QBOrb(look: lk, p: orbP)
+          .frame(width: 112 * k, height: 112 * k)
+          .position(x: 84 * k, y: g.size.height / 2)
+        VStack(alignment: .leading, spacing: 0) {
+          block(big: 32, medium: true, ink: lk.ink)
+          extra(ph, lk)
+        }
+        .padding(.leading, 160 * k).padding(.trailing, 18)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+      }
+    }
+    .qbBackground(own: own) { lk.background }
+  }
+
+  @ViewBuilder private func extra(_ ph: WidgetPhase, _ lk: QBLook) -> some View {
+    switch ph {
+    case .fast:
+      if let a = s.start {
+        let same = s.goal.map { Int(($0.timeIntervalSince(a) / 3600).rounded()) == s.planH } ?? false
+        let w = BM.l(s, "Started \(QB.hm(a))", "\(QB.hm(a)) 开始")
+        Text(same && !s.ram ? "\(w) · \(s.plan)" : w)
+          .font(BM.font(12)).foregroundColor(lk.ink).opacity(0.55).lineLimit(1).padding(.top, 14)
+      }
+    case .eat, .ready:
+      Link(destination: Live.startURL) {
+        Text(BM.l(s, "Start fast", "开始断食")).font(BM.font(14, .semibold))
+          .foregroundColor(lk.night ? QB.hex(0x1A1200) : QB.hex(0xF6E7B0))
+          .padding(.horizontal, 14).frame(height: 34)
+          .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(lk.night ? BM.yellow : QB.hex(0x1A1200)))
+          .widgetAccentable()
+      }
+      .padding(.top, 12)
+    case .quiet:
+      EmptyView()
+    }
+  }
+}
+
+// Lock Screen: one tint, so the Moon is its shape and light; a ring for the fast; time left only, no plan name.
+
+struct BMCircular: View {
+  let s: WidgetState
+  let t: Date
+  var body: some View {
+    GeometryReader { g in
+      let d = min(g.size.width, g.size.height), lw = 3.2 * d / 72
+      ZStack {
+        AccessoryWidgetBackground()
+        Circle().inset(by: lw / 2 + 1.5 * d / 72).stroke(Color.white.opacity(0.28), lineWidth: lw)
+        switch WidgetPhase.of(s, t) {
+        case .fast(let p, _, _, _):
+          Circle().inset(by: lw / 2 + 1.5 * d / 72).trim(from: 0, to: p)
+            .stroke(Color.white, style: StrokeStyle(lineWidth: lw, lineCap: .round)).rotationEffect(.degrees(-90))
+          lockOrb(s, t, p).frame(width: d * 50 / 72)
+        case .eat(_, let next):
+          VStack(spacing: d * 0.03) {
+            lockOrb(s, t, 1).frame(width: d * 30 / 72)
+            Text(QB.hm(next)).font(BM.font(13 * d / 72, .semibold)).foregroundColor(.white).lineLimit(1).minimumScaleFactor(0.6)
+          }
+        default:
+          lockOrb(s, t, nil).frame(width: d * 50 / 72)
+        }
+      }
+      .frame(width: d, height: d)
+      .position(x: g.size.width / 2, y: g.size.height / 2)
+    }
+    .qbBackground(own: false) { Color.clear }
+  }
+}
+
+struct BMRect: View {
+  let s: WidgetState
+  let t: Date
+  var body: some View {
+    let ph = WidgetPhase.of(s, t)
+    let (top, big): (String, String) = {
+      switch ph {
+      case .fast(_, let left, let done, let fasted):
+        // "Ends at 02:00" over "4 h 12 m left"; past the goal "Goal reached" over the hours fasted
+        let g = s.goal.map { "\(BM.goalAt(s, done: false)) \(QB.hm($0))" } ?? ""
+        return done
+          ? (BM.l(s, "Goal reached", "已到目标"), BM.l(s, "\(BM.span(fasted, zh: false)) fasted", "已断食 \(BM.span(fasted, zh: true))"))
+          : (g, BM.l(s, "\(BM.span(left, zh: false)) left", "还剩 \(BM.span(left, zh: true))"))
+      case .eat(_, let next):
+        return (BM.l(s, "Eating window", "进食窗口"), BM.l(s, "Next fast \(QB.hm(next))", "下一次断食 \(QB.hm(next))"))
+      case .ready:
+        return ("Bluemoon", s.first ? BM.l(s, "First fast", "首次断食") : BM.l(s, "Ready", "准备好了"))
+      case .quiet:
+        return ("Bluemoon", BM.l(s, "Rest today", "今天休息"))
+      }
+    }()
+    let p: Double? = {
+      switch ph {
+      case .fast(let p, _, _, _): return p
+      case .eat: return 1
+      default: return nil
+      }
+    }()
+    return HStack(spacing: 8) {
+      lockOrb(s, t, p).frame(width: 30, height: 30)
+      VStack(alignment: .leading, spacing: 1) {
+        Text(top).font(BM.font(11, .semibold)).opacity(0.78).lineLimit(1).minimumScaleFactor(0.85)
+        Text(big).font(BM.font(15, .semibold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.75)
+      }
+      Spacer(minLength: 0)
+    }
+    .foregroundColor(.white)
+    .padding(.horizontal, 6)
+    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+    .background(AccessoryWidgetBackground().clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous)))
+    .qbBackground(own: false) { Color.clear }
+  }
+}
+
+struct BMInline: View {
+  let s: WidgetState
+  let t: Date
+  var body: some View {
+    let words: String = {
+      switch WidgetPhase.of(s, t) {
+      case .fast(_, let left, let done, let fasted):
+        return done ? BM.l(s, "\(BM.span(fasted, zh: false)) fasted", "已断食 \(BM.span(fasted, zh: true))")
+          : BM.l(s, "\(BM.span(left, zh: false)) left", "还剩 \(BM.span(left, zh: true))")
+      case .eat(_, let next): return BM.l(s, "Next fast \(QB.hm(next))", "下一次断食 \(QB.hm(next))")
+      case .ready: return BM.l(s, "Bluemoon · Ready", "轻伴 · 准备好了")
+      case .quiet: return BM.l(s, "Bluemoon · Rest today", "轻伴 · 今天休息")
+      }
+    }()
+    return HStack(spacing: 4) {
+      Image(systemName: s.night(t) ? "moon.fill" : "sun.max.fill")
       Text(words)
     }
     .qbBackground(own: false) { Color.clear }

@@ -23,6 +23,8 @@ class MainActivity : FlutterFragmentActivity() {
         Compass.attach(this, flutterEngine.dartExecutor.binaryMessenger)
         // the Moon wallpaper: the state it draws from, and opening Android's preview (lib/native/wallpaper.dart)
         MoonWallpaper.attach(this, flutterEngine.dartExecutor.binaryMessenger)
+        // the Home Screen widgets: the state they draw from (lib/native/home_widgets.dart)
+        HomeWidgets.attach(applicationContext, flutterEngine.dartExecutor.binaryMessenger)
         // Cheer notifications (lib/native/push.dart): their channel, named in the app's language. Firebase posts them on
         // the channel "cheers2" (supabase/functions/cheer-push); before this runs once, Android would use its "Other" channel
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "app.fasting/push").setMethodCallHandler { call, result ->

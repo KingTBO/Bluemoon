@@ -101,6 +101,23 @@
         </service>
         <!-- Moves the running fast's bar and moon or sun while the app sleeps (LiveFast.kt) -->
         <receiver android:name=".LiveTick" android:exported="false"/>
+        <!-- Bluemoon's Home Screen widgets (HomeWidgets.kt, docs/widgets.md): small and medium -->
+        <receiver android:name=".HomeWidgetSmall" android:exported="true" android:label="@string/widget_small_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_small"/>
+        </receiver>
+        <receiver android:name=".HomeWidgetMedium" android:exported="true" android:label="@string/widget_medium_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_medium"/>
+        </receiver>
+        <receiver android:name=".WidgetTick" android:exported="false"/>
+        <!-- Draws the widgets' own views on a plain screen for the emulator pictures (tool/widget_shot.sh); not exported,
+             so only adb as root can open it -->
+        <activity android:name=".WidgetPreviewActivity" android:exported="false" android:theme="@android:style/Theme.NoTitleBar.Fullscreen"/>
         <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver"/>
         <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationBootReceiver">
             <intent-filter>

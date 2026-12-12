@@ -10,6 +10,13 @@ Bluemoon and the China edition 轻伴 are kept apart for testers (Tengbo, 2026-1
 
 - **design** The goal's clock time no longer reads like a timer outside the app. Tengbo: "Goal 13:35 ... Lots of people could think this is a timer, not a clock format", and picked "Ends at 13:35" without a clock icon. The Lock Screen card, StandBy, the Android notification, the Moon wallpaper's lock-screen line and 轻伴's widgets now say "Ends at 13:35" (结束于 13:35; a Ramadan fast "Iftar at"), "Ends" under the time at the end of the route, and "Reached 13:35" (达成) once the goal has passed. The small Dynamic Island says "Ends 13:35", and since flame plus words was "too packed", the flame now sits inside the ring on the left in the Moon's place from 12 hours (Tengbo picked "A · Flame inside the ring"). Rule in CLAUDE.md and AGENTS.md.
 - Tested: Kotlin compile of LiveFast.kt and MoonWallpaper.kt, version and wallpaper tests; the standby, widgets and wallpaper jobs photograph the new words on this pull request.
+## 0.229.0
+
+- **feature**: Bluemoon's own Home Screen and Lock Screen widgets, on iPhone and Android. Tengbo asked to recreate the widget designs (2026-12-11), had them put into Figma ("09 Widgets") and said Bluemoon's could follow 轻伴's in the native-app work ("Blue Moon 也可以做"). Today's night or day sky with the real Moon or Sun filling with Today's wedge, Instrument Sans, English or 中文: small (time left and goal), medium (the same with when it started, or the next fast at a clock time with Start fast when nothing runs), and on iPhone's Lock Screen a ring round the Moon, a wide one and one line by the date. No End button, Start only on the medium widget, minutes never seconds, nothing changes colour after the goal, no plan name on the Lock Screen. On Android the widget is drawn again on each minute its words change while a fast runs, by an alarm that does not wake the phone.
+- **copy**: The widgets say the goal's clock time as "Ends at 02:00" (结束于 02:00) and, past the goal, "Reached 02:00", never "Goal 02:00", which Tengbo found reads like a timer (2026-12-12, picked "Ends at 13:35").
+- **design**: The small widget's Moon is a little smaller and higher (radius 34 of 158, centre 114, 44), so it no longer runs into the top line ("GOAL REACHED", 断食中 · 还剩) as it did on the emulator's pictures.
+- **chore**: The Android emulator job "widgets" photographs the Android widgets in nine states, and the iPhone job "widgets" has three Bluemoon boards.
+- Tested: Kotlin compiled against stubs; `version_test`, `home_widgets_test` pass; the pictures come from this pull request's two "widgets" jobs.
 
 ## 0.228.0
 

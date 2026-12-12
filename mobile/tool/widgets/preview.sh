@@ -7,7 +7,7 @@
 #
 # One picture per board: home (everyday: night, day, eating window, ready; medium fasting and eating window), home2
 # (past the goal, time off, the first fast, medium ready and by day), spring (节后轻断季 on 元宵 night and by day) and
-# lock (the Lock Screen's circular, rectangular and inline widgets). It checks nothing by itself: someone looks.
+# lock (the Lock Screen's circular, rectangular and inline widgets); bm, bm2 and bmlock the same for Bluemoon. It checks nothing by itself: someone looks.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 OUT="${1:-widget-shots}"
@@ -24,7 +24,7 @@ xcrun -sdk iphonesimulator swiftc -target "$(uname -m)-apple-ios17.0-simulator" 
 xcrun actool ios/LightlyLive/Assets.xcassets --compile "$APP" --platform iphonesimulator --minimum-deployment-target 17.0 \
   --target-device iphone --output-partial-info-plist "$B/assets.plist" >/dev/null
 cp tool/widgets/preview/Info.plist "$APP/Info.plist"
-cp assets/fonts/QingbanSong-700.ttf assets/fonts/QingbanBrush.ttf "$APP/"
+cp assets/fonts/QingbanSong-700.ttf assets/fonts/QingbanBrush.ttf assets/fonts/InstrumentSans-Medium.ttf assets/fonts/InstrumentSans-SemiBold.ttf "$APP/"
 codesign --force --sign - "$APP" >/dev/null 2>&1 || true
 
 # the newest iPhone Pro this Mac has (393 points wide: the widgets are 158 and 338 points there)
@@ -34,7 +34,7 @@ dev="${dev%% *}"
 [ "$was" = Booted ] || xcrun simctl boot "$dev"
 xcrun simctl bootstatus "$dev" -b >/dev/null
 xcrun simctl install "$dev" "$APP"
-for look in home home2 spring lock; do
+for look in home home2 spring lock bm bm2 bmlock; do
   xcrun simctl terminate "$dev" "$ID" 2>/dev/null || true
   SIMCTL_CHILD_WIDGET_LOOK="$look" xcrun simctl launch "$dev" "$ID" >/dev/null
   sleep 6
