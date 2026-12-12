@@ -6,7 +6,7 @@
 # wallpaper there, and takes pictures of the preview, the home screen and the lock screen, by night and by day, of
 # the lock screen under 1, 3 and 6 notifications, and of the Moon that waits before a fast starts: dark, with its words
 # as the screen wakes ("Bluemoon · Ready for your first fast"), without them a few seconds later, at home (where the
-# Moon stays as it rose, since 0.237.0) after the unlock and after a tap, by day on the Sun, in 中文, and under
+# Moon stays as it rose, since 0.239.0) after the unlock and after a tap, by day on the Sun, in 中文, and under
 # notifications from several apps.
 #
 #   tool/wallpaper_shot.sh <the test .apk> [<folder for the pictures>]
@@ -189,7 +189,7 @@ if tap 'set.?wallpaper|^apply$|^set$'; then
     shot "home-waiting$1"
     sleep 7
     shot "home-waiting-later$1"
-    # on the Moon's face, clear of the home screen's icons (the Moon stays low at home since 0.237.0)
+    # on the Moon's face, clear of the home screen's icons (the Moon stays low at home since 0.239.0)
     adb shell input tap $((W / 2)) $((H * 60 / 100))
     sleep 2
     shot "home-waiting-tap$1"
@@ -324,7 +324,7 @@ elif dark > moon * .5:
 lock = mean("lock-night", .62, .46, .92, .58)
 if lock is not None and lock[0] < 50:
     print("::warning::The lock screen picture has no rising Moon (%.0f where its lit side should be): the emulator may have shown no lock screen." % lock[0])
-# by day the rising disc is the Sun: warm, where the Moon at night is grey. Since 0.237.0 the home screen keeps the lock
+# by day the rising disc is the Sun: warm, where the Moon at night is grey. Since 0.239.0 the home screen keeps the lock
 # screen's rising Moon (Tengbo, 2026-12-12: "maybe we shall just keep it below as always?"), so it is measured where
 # the lock screen's is
 day, night = mean("home-day", .30, .48, .70, .58, "RGB"), mean("home-night", .30, .48, .70, .58, "RGB")
@@ -333,7 +333,7 @@ if day is not None and night is not None:
     if day[0] - day[2] < 40:
         print("::error::By day the wallpaper did not turn to the Sun: it did not read the new sky after Android started it again.")
         bad = True
-# at home the Moon stays as it rose on the lock screen (0.237.0): its lit side where the lock screen's is, and no small
+# at home the Moon stays as it rose on the lock screen (0.239.0): its lit side where the lock screen's is, and no small
 # whole Moon in the sky above the apps any more
 homelit, homesky = mean("home-night", .62, .46, .92, .58), mean("home-goal", .30, .20, .70, .34)
 if homelit is not None:
@@ -385,7 +385,7 @@ if face is not None:
     if later is not None and later > max(shone, 400) * .2:
         print("::error::The waiting Moon's words are still there eight seconds after the screen woke (%d bright points)." % later)
         bad = True
-    # at home the same words in the same place as on the lock screen (0.237.0)
+    # at home the same words in the same place as on the lock screen (0.239.0)
     for name in ("home-waiting", "home-waiting-tap"):
         got = lifted(name, "home-waiting-later", .15, .72, .85, .80)
         if got is not None:
