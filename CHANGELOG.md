@@ -9,6 +9,7 @@ Bluemoon and the China edition 轻伴 are kept apart for testers (Tengbo, 2026-1
 ## 0.230.0
 
 - **design** The goal's clock time no longer reads like a timer outside the app. Tengbo: "Goal 13:35 ... Lots of people could think this is a timer, not a clock format", and picked "Ends at 13:35" without a clock icon. The Lock Screen card, StandBy, the Android notification, the Moon wallpaper's lock-screen line and 轻伴's widgets now say "Ends at 13:35" (结束于 13:35; a Ramadan fast "Iftar at"), "Ends" under the time at the end of the route, and "Reached 13:35" (达成) once the goal has passed. The small Dynamic Island says "Ends 13:35", and since flame plus words was "too packed", the flame now sits inside the ring on the left in the Moon's place from 12 hours (Tengbo picked "A · Flame inside the ring"). Rule in CLAUDE.md and AGENTS.md.
+- **fix** Past the goal, the time fasted on the small island has room for all its digits (it showed "16:24:…" on the simulator).
 - Tested: Kotlin compile of LiveFast.kt and MoonWallpaper.kt, version and wallpaper tests; the standby, widgets and wallpaper jobs photograph the new words on this pull request.
 ## 0.229.0
 
