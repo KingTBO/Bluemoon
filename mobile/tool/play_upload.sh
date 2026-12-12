@@ -4,7 +4,7 @@
 # no service account key exists anywhere. Usage: play_upload.sh <package> <file.aab> <track> <release name>
 # with PLAY_TOKEN in the environment. Google's answers are printed on failure; they never contain the token.
 #
-# Several pull requests often upload at once, which Play answers in two ways (0.236.4):
+# Several pull requests often upload at once, which Play answers in two ways (0.238.2):
 # - "This edit has expired": another upload's edit replaced ours while the bundle was going up. The whole edit is tried
 #   again, up to three times.
 # - "does not allow any existing users to upgrade": a build with a higher number (a newer run, since the build number

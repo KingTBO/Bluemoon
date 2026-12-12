@@ -1,3 +1,4 @@
+import ActivityKit
 import AudioToolbox
 import CoreLocation
 import CoreMotion
@@ -81,7 +82,7 @@ final class HomeWidgetsBridge: NSObject, FlutterPlugin {
       result(ok)
     case "pending":
       // taps Dart never answered: handed over once, oldest first
-      let q = UserDefaults.standard.array(forKey: HomeWidgetsBridge.queueKey) ?? []
+      let q = (UserDefaults.standard.array(forKey: HomeWidgetsBridge.queueKey) ?? []) + WidgetSnapshot.takeTaps()
       UserDefaults.standard.removeObject(forKey: HomeWidgetsBridge.queueKey)
       result(q)
     default:
@@ -96,7 +97,7 @@ final class HomeWidgetsBridge: NSObject, FlutterPlugin {
       var q = UserDefaults.standard.array(forKey: queueKey) ?? []
       q.append(tap)
       UserDefaults.standard.set(q, forKey: queueKey)
-      patch(op, at: at)
+      WidgetSnapshot.patchStored(op, at: at)
       WidgetCenter.shared.reloadTimelines(ofKind: "HomeWidget")
     }
     // Dart may still be starting (the app was opened in the background for this tap): ask for a few seconds
@@ -108,6 +109,14 @@ final class HomeWidgetsBridge: NSObject, FlutterPlugin {
             return !((d["op"] as? String) == op && (d["at"] as? NSNumber)?.int64Value == tap["at"] as? Int64)
           }
           UserDefaults.standard.set(q, forKey: queueKey)
+        }
+        // a started fast's Live Activity may only begin while this intent runs (the app is in the background): give Dart's
+        // LiveFast a moment to ask for it before the intent ends
+        if op == "start", #available(iOS 16.2, *), ActivityAuthorizationInfo().areActivitiesEnabled {
+          for _ in 0..<8 {
+            if Activity<LightlyFastAttributes>.activities.contains(where: { abs($0.attributes.start.timeIntervalSince(at)) < 1.5 }) { break }
+            try? await Task.sleep(nanoseconds: 300_000_000)
+          }
         }
         return
       }
@@ -125,45 +134,6 @@ final class HomeWidgetsBridge: NSObject, FlutterPlugin {
         }
       }
     }
-  }
-
-  /// The snapshot as the tap leaves it, until Dart sends the real one: a fast from `at` to the plan's hours, or the
-  /// eating window after one.
-  private static func patch(_ op: String, at: Date) {
-    guard let old = load(), var o = (try? JSONSerialization.jsonObject(with: old)) as? [String: Any] else { return }
-    let ms = at.timeIntervalSince1970 * 1000, h = 3_600_000.0
-    if op == "start" {
-      guard o["start"] == nil else { return }
-      let planH = (o["planH"] as? NSNumber)?.doubleValue ?? 16
-      o["start"] = Int64(ms)
-      o["goal"] = Int64(ms + planH * h)
-      for k in ["rest", "restUntil", "lastMin"] { o.removeValue(forKey: k) }
-    } else {
-      guard let a = (o["start"] as? NSNumber)?.doubleValue, let g = (o["goal"] as? NSNumber)?.doubleValue, ms > a, g > a else { return }
-      for k in ["start", "goal", "ram", "next"] { o.removeValue(forKey: k) }
-      if ms - a >= h / 6 { // under 10 minutes a fast is not kept
-        let goalH = (g - a) / h
-        o["rest"] = min((ms - a) / (g - a), 1)
-        o["restUntil"] = Int64(ms + (goalH >= 24 ? 12 : max(24 - goalH, 0)) * h)
-        o["lastMin"] = Int64(((ms - a) / 60_000).rounded())
-        o.removeValue(forKey: "first")
-      }
-    }
-    if let d = try? JSONSerialization.data(withJSONObject: o) { save(d) }
-  }
-
-  private static func load() -> Data? {
-    guard let group, let id = Bundle.main.bundleIdentifier else { return nil }
-    let q: [String: Any] = [
-      kSecClass as String: kSecClassGenericPassword,
-      kSecAttrService as String: service,
-      kSecAttrAccount as String: id,
-      kSecAttrAccessGroup as String: group,
-      kSecReturnData as String: true,
-      kSecMatchLimit as String: kSecMatchLimitOne,
-    ]
-    var out: CFTypeRef?
-    return SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess ? out as? Data : nil
   }
 
   /// The team's prefix comes from Info.plist (AppIdentifierPrefix, filled in when the app is signed).
