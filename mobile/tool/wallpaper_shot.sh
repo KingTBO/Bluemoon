@@ -54,18 +54,25 @@ echo "Android $(adb shell getprop ro.build.version.release | tr -d '\r'), screen
 
 # What the app hands the wallpaper (lib/native/wallpaper.dart, Wallpaper.payload): $1 = 0 night, 1 day; $2 = minutes
 # into a 16 hour fast; $3 = the language (en). Written straight into the app's settings file, which the emulator's root may do.
+# Each hand-over writes a new settings file, so the wallpaper's count of the line about the double tap starts again.
 state() {
   local now
   now=$(($(adb shell date +%s | tr -d '\r') * 1000))
-  hand "{\"start\":$((now - $2 * 60000)),\"goal\":$((now + (960 - $2) * 60000)),\"lang\":\"${3:-en}\",\"sky\":[[$((now - 3600000)),$1]]}"
+  hand "{\"start\":$((now - $2 * 60000)),\"goal\":$((now + (960 - $2) * 60000)),\"lang\":\"${3:-en}\",\"sky\":[[$((now - 3600000)),$1]],\"tap\":\"$(tapline "${3:-en}")\"}"
+}
+
+# The line about the double tap on the Moon at home (lib/native/wallpaper.dart, Wallpaper.tapWords).
+tapline() {
+  if [ "$1" = zh ]; then printf '双击月亮，打开轻伴'; else printf 'Double-tap the Moon to open'; fi
 }
 
 # No fast and no eating window, as the app hands it over before a fast starts: the Moon waits, with its words.
-# $1 = 0 night, 1 day; $2 = the three words, as JSON.
+# $1 = 0 night, 1 day; $2 = the three words, as JSON (or null: the Moon waits without words, as on time off);
+# $3 = the language of the line about the double tap (en).
 waiting() {
   local now
   now=$(($(adb shell date +%s | tr -d '\r') * 1000))
-  hand "{\"wait\":1,\"say\":$2,\"sky\":[[$((now - 3600000)),$1]]}"
+  hand "{\"wait\":1,\"say\":$2,\"sky\":[[$((now - 3600000)),$1]],\"tap\":\"$(tapline "${3:-en}")\"}"
 }
 
 hand() {
@@ -121,7 +128,11 @@ lock_and_home() { # $1 = the name the pictures end with
   adb shell wm dismiss-keyguard
   # the Moon pulls back as the phone unlocks: one picture on the way, one at rest
   shot "unlocking-$1"
-  sleep 6
+  # the first times the home screen shows, a line under the words says a double tap on the Moon opens Bluemoon
+  # (photographed once it has risen: at 2 s the emulator was still pulling back and the line was half there)
+  sleep 3.5
+  shot "home-hint-$1"
+  sleep 4
   shot "home-$1"
   echo "unlock ($1), what the wallpaper saw:"
   adb logcat -d -s MoonWallpaper:I 2>/dev/null | grep -i unlock | tr -d '\r' | sed 's/^/  /' || true
@@ -207,7 +218,7 @@ if tap 'set.?wallpaper|^apply$|^set$'; then
   adb shell settings put secure lock_screen_show_notifications 0
   wait_shots "-day"
   adb shell settings put secure lock_screen_show_notifications 1
-  waiting 0 '["轻伴","准备开始下一次断食","准备好了"]'
+  waiting 0 '["轻伴","准备开始下一次断食","准备好了"]' zh
   adb shell "kill \$(pidof $PKG)" 2>/dev/null
   sleep 14
   wait_shots "-zh"
@@ -224,6 +235,25 @@ if tap 'set.?wallpaper|^apply$|^set$'; then
   shot "home-double-tap"
   adb shell input keyevent 3
   sleep 3
+
+  # 3b. The line about the double tap (Tengbo asked "how do we let people know this", 2026-12-12, and picked "B · The
+  # Moon tells you"): under the words, the first three times the home screen shows on the phone, then never again.
+  # Measured on a Moon that waits without words (as on time off), where the line is the only bright thing at 55%.
+  # A new settings file starts the count at 0; Android starting the wallpaper again may use one of the three.
+  adb logcat -c 2>/dev/null || true
+  waiting 0 null
+  adb shell "kill \$(pidof $PKG)" 2>/dev/null
+  sleep 14
+  for i in 1 2 3 4 5; do
+    adb shell am start -a android.settings.SETTINGS >/dev/null 2>&1
+    sleep 3
+    adb shell input keyevent 3
+    sleep 2
+    shot "home-tap-hint-$i"
+    sleep 7
+  done
+  shot "home-tap-hint-later"
+  adb logcat -d -s MoonWallpaper:I 2>/dev/null | grep -i "double tap hint" | tr -d '\r' | tee "$OUT/taphint.txt" | sed 's/^/  /' || true
 
   # 4. The lock screen with notifications piled up (Tengbo, 2026-12-11: "a lot of times that there are a lot of
   # notifications ... on the lock screen, they will probably cover the moon"). A wallpaper cannot know how many there
@@ -417,6 +447,20 @@ if face is not None:
                 bad = True
             if got < 400:
                 print("::warning::%s shows no words: look at the pictures." % name)
+# the line about the double tap: there on the first home screens, gone on the later ones, three times in all
+said = [lifted("home-tap-hint-%d" % i, "home-tap-hint-later", .15, .50, .85, .61) for i in range(1, 6)]
+if said[0] is not None:
+    told = open(os.path.join(out, "taphint.txt")).read().count("hint shown") if os.path.exists(os.path.join(out, "taphint.txt")) else -1
+    print("double tap line at home, visits 1 to 5: %s points brighter than after it went; the wallpaper says it showed it %d times" % (said, told))
+    if said[0] < 300:
+        print("::error::The first home screen after setting says nothing about the double tap (%d points at 55%%)." % said[0])
+        bad = True
+    if max(said[3:]) > 150:
+        print("::error::The line about the double tap is still there on the 4th or 5th home screen (%s): it shows three times only." % said[3:])
+        bad = True
+    if told != 3:
+        print("::error::The wallpaper showed the line about the double tap %d times; it should be 3." % told)
+        bad = True
 tap = os.path.join(out, "doubletap.txt")
 if os.path.exists(tap):
     said = open(tap).read().strip()

@@ -49,7 +49,7 @@ void main() {
   test('a running fast: its start and goal and the sky, and the words for when the Moon waits again', () async {
     final s = await store(cur: {'start': now - 3 * H, 'goalH': 16, 'planId': '16'}, lang: 'zh');
     final p = Wallpaper.payload(s, now);
-    expect(p.keys.toSet(), {'start', 'goal', 'lang', 'sky', 'wait', 'say'});
+    expect(p.keys.toSet(), {'start', 'goal', 'lang', 'sky', 'wait', 'say', 'tap'});
     expect(p['lang'], 'zh', reason: 'the lock screen words the time left in the app\'s language');
     expect(p['start'], now - 3 * H);
     expect(p['goal'], now - 3 * H + 16 * H);
@@ -85,10 +85,19 @@ void main() {
     expect(p['say'], ['Bluemoon', 'Ready for your next fast', 'Ready']);
   });
 
+  test('the double tap is told on the Moon, in the app\'s language, in every state (Tengbo picked "B · The Moon tells you")', () async {
+    expect(Wallpaper.payload(await store(), now)['tap'], 'Double-tap the Moon to open');
+    expect(Wallpaper.payload(await store(lang: 'zh'), now)['tap'], '双击月亮，打开轻伴');
+    final s = await store(cur: {'start': now - 3 * H, 'goalH': 16, 'planId': '16'});
+    expect(Wallpaper.payload(s, now)['tap'], 'Double-tap the Moon to open', reason: 'during a fast too: the line sits under the time left');
+    // only the words: how often it shows is the wallpaper's own count, kept on the phone
+    expect(Wallpaper.tapWords(zh: false).contains(RegExp(r'\d')), isFalse);
+  });
+
   group('before a fast starts the Moon waits dark and has a few words (Tengbo picked "B · The words come and go")', () {
     test('before a first fast: the sky, the waiting Moon and "Ready for your first fast"', () async {
       final p = Wallpaper.payload(await store(), now);
-      expect(p.keys.toSet(), {'sky', 'wait', 'say'});
+      expect(p.keys.toSet(), {'sky', 'wait', 'say', 'tap'});
       expect(p['wait'], 1);
       expect(p['say'], ['Bluemoon', 'Ready for your first fast', 'First fast'], reason: "Today's own words at rest: a state, never a call to start");
     });
