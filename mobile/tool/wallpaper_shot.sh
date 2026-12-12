@@ -166,7 +166,7 @@ if tap 'set.?wallpaper|^apply$|^set$'; then
   done
   # 3. Before a fast starts (Tengbo, 2026-12-11: "they get to know that ... this is from blue moon and you haven't
   # started fasting yet, get ready for your next fasting or your first fasting"; picked "B · The words come and go"):
-  # the Moon waits dark. Its words rise as the screen wakes, are gone a few seconds later, show inside the small Moon
+  # the Moon waits dark. Its words rise as the screen wakes, are gone a few seconds later, show again in the same place
   # after the unlock, go again, and come back on a tap on the Moon.
   # with nothing of ours to show, Android's lock screen has its big clock again
   adb shell settings put secure lock_screen_show_notifications 0
@@ -189,7 +189,8 @@ if tap 'set.?wallpaper|^apply$|^set$'; then
     shot "home-waiting$1"
     sleep 7
     shot "home-waiting-later$1"
-    adb shell input tap $((W / 2)) $((H * 33 / 100))
+    # on the Moon's face, clear of the home screen's icons (the Moon stays low at home since 0.236.0)
+    adb shell input tap $((W / 2)) $((H * 60 / 100))
     sleep 2
     shot "home-waiting-tap$1"
     sleep 6
