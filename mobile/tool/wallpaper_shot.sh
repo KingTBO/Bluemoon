@@ -211,6 +211,19 @@ if tap 'set.?wallpaper|^apply$|^set$'; then
   adb shell "kill \$(pidof $PKG)" 2>/dev/null
   sleep 14
   wait_shots "-zh"
+  # Two quick taps on the Moon at home open Bluemoon (Tengbo, 2026-12-12: "i double tap the moon on the home screen
+  # ... doesn't open the app tho"). `cmd input` taps without starting a new process each time, so the two land well
+  # inside the wallpaper's 350 ms.
+  adb logcat -c 2>/dev/null || true
+  adb shell "cmd input tap $((W / 2)) $((H * 60 / 100)); cmd input tap $((W / 2)) $((H * 60 / 100))"
+  sleep 4
+  top=$(adb shell dumpsys activity activities | tr -d '\r' | grep -m1 -i "resumedactivity" || true)
+  echo "after a double tap: $top"
+  adb logcat -d -s MoonWallpaper:I MoonWallpaper:W ActivityTaskManager:W 2>/dev/null | grep -i "double tap\|background activity" | tr -d '\r' | sed 's/^/  /' || true
+  case "$top" in *"$PKG"*) echo opened > "$OUT/doubletap.txt" ;; *) echo "not opened: $top" > "$OUT/doubletap.txt" ;; esac
+  shot "home-double-tap"
+  adb shell input keyevent 3
+  sleep 3
 
   # 4. The lock screen with notifications piled up (Tengbo, 2026-12-11: "a lot of times that there are a lot of
   # notifications ... on the lock screen, they will probably cover the moon"). A wallpaper cannot know how many there
@@ -404,5 +417,12 @@ if face is not None:
                 bad = True
             if got < 400:
                 print("::warning::%s shows no words: look at the pictures." % name)
+tap = os.path.join(out, "doubletap.txt")
+if os.path.exists(tap):
+    said = open(tap).read().strip()
+    print("double tap on the Moon at home: " + said)
+    if said != "opened":
+        print("::error::Two taps on the Moon at home did not open Bluemoon (%s)." % said)
+        bad = True
 sys.exit(1 if bad else 0)
 PY
