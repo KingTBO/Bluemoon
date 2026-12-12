@@ -1,1 +1,1 @@
-window.LIGHTLY_VERSION='0.243.0';
+window.LIGHTLY_VERSION='0.243.1';

@@ -6,6 +6,10 @@ Categories: **feature**, **fix**, **design**, **copy**, **docs**, **performance*
 
 Bluemoon and the China edition 轻伴 are kept apart for testers (Tengbo, 2026-12-06): a change only to 轻伴 says so in its first sentence (start it with "轻伴 (China edition):" or name the China edition), and Bluemoon's TestFlight "What to Test" leaves it out (`mobile/tool/testflight_external.mjs`). A change to both does not name 轻伴 in its first sentence.
 
+## 0.243.1
+- **copy** 轻伴 (China edition): in the 节后轻断季 the red seal on the Friends sky and on the season's widgets now says 轻伴, the app's name, instead of 轻断. Tengbo, 2026-12-12: "朋友里有个红字是 轻断 我觉得应该改成轻伴": a seal on a painting carries a name, and 轻断 alone read as half a word. The 節氣 seal of the rest of the year is unchanged.
+- Tested: `test/season_friends_test.dart`, `test/version_test.dart`; `flutter analyze` clean; the Friends sky looked at in a 轻伴 web build and the widgets in the "widgets" check's pictures.
+
 ## 0.243.0
 - **feature**: on Android, two quick taps on the Moon wallpaper at home open Bluemoon (Tengbo, 2026-12-12: "when I go to home screen, and i double tap the moon on the home screen ... doesn't open the app tho"). One tap still brings back the waiting Moon's words. Taps on app icons stay the launcher's; this works on the Moon's empty space.
 - Tested: the Kotlin compiles (local kotlinc against android-all); the "wallpaper" emulator check now double-taps the Moon at home and fails unless Bluemoon comes to the front.
