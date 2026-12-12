@@ -471,17 +471,23 @@ struct QBDays: View {
   let sp: WidgetState.Spring
   let today: Int
   let night: Bool
+  /// the width the row may take: the dots shrink to fit it (21 dots at 5 pt overflowed the medium widget's column and
+  /// pushed the 节气 off its right edge)
+  var width: CGFloat = 160
   var body: some View {
-    HStack(spacing: 3) {
+    let n = CGFloat(max(sp.days, 1))
+    let d = min(5, max(3, width / (n + 0.6 * (n - 1))))
+    HStack(spacing: d * 0.6) {
       ForEach(1...max(sp.days, 1), id: \.self) { i in
         if i == today {
-          Circle().strokeBorder(night ? QB.hex(0xF3EADB) : QB.hex(0x2A221C), lineWidth: 1.3).frame(width: 5, height: 5)
+          Circle().strokeBorder(night ? QB.hex(0xF3EADB) : QB.hex(0x2A221C), lineWidth: d < 4.5 ? 1.1 : 1.3).frame(width: d, height: d)
         } else {
           Circle().fill(sp.lit.contains(i) ? QB.seal : (night ? QB.hex(0xF3EADB).opacity(0.16) : QB.seal.opacity(0.16)))
-            .frame(width: 5, height: 5)
+            .frame(width: d, height: d)
         }
       }
     }
+    .fixedSize()
   }
 }
 
@@ -554,9 +560,10 @@ struct QBWidget: View {
     return GeometryReader { g in
       let k = g.size.width / 158
       ZStack(alignment: .topLeading) {
+        // 70 pt, its bottom at 79 pt: clear of the first line even when it is long ("已到目标 · 已断食", "今晚元宵 · 还剩")
         QBOrb(look: lk, p: orbP(phase))
-          .frame(width: 78 * k, height: 78 * k)
-          .position(x: g.size.width - 50 * k, y: 50 * k)
+          .frame(width: 70 * k, height: 70 * k)
+          .position(x: g.size.width - 46 * k, y: 44 * k)
         HStack(alignment: .bottom, spacing: 4) {
           QBTerm(name: s.term(t), size: 21, ink: lk.ink)
           QBSeal(text: sealText)
@@ -588,7 +595,7 @@ struct QBWidget: View {
         .frame(maxWidth: .infinity, alignment: .topTrailing)
         VStack(alignment: .leading, spacing: 0) {
           block(34, small: false, ink: lk.ink)
-          extra(ph, lk)
+          extra(ph, lk, width: max(0, g.size.width - 160 * k - 44))
         }
         .padding(.leading, 160 * k).padding(.trailing, 44)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
@@ -597,7 +604,7 @@ struct QBWidget: View {
     .qbBackground(own: own) { lk.background }
   }
 
-  @ViewBuilder private func extra(_ ph: WidgetPhase, _ lk: QBLook) -> some View {
+  @ViewBuilder private func extra(_ ph: WidgetPhase, _ lk: QBLook, width: CGFloat) -> some View {
     switch ph {
     case .fast:
       if let sp = s.season(t), !sp.care {
@@ -608,7 +615,7 @@ struct QBWidget: View {
         }
         .foregroundColor(lk.dayInk)
         .padding(.top, 12)
-        QBDays(sp: sp, today: n, night: lk.night).padding(.top, 6)
+        QBDays(sp: sp, today: n, night: lk.night, width: width).padding(.top, 6)
       } else if let a = s.start {
         let same = s.goal.map { Int(($0.timeIntervalSince(a) / 3600).rounded()) == s.planH } ?? false
         Text(same ? "\(QB.hm(a)) 开始 · \(s.plan)" : "\(QB.hm(a)) 开始")
