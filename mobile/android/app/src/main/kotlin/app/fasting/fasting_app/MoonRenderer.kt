@@ -54,8 +54,8 @@ internal class MoonFrame {
     var dim = 1f
     val shoot = FloatArray(4)
     var earth = .7f
-    /// The waiting Moon's words: how clear they are (0 none, 1 all there) in their lock screen and home screen forms,
-    /// where the middle of each stands (pixels, y down), and their colour.
+    /// The Moon's words and, at home the first three times, the line about the double tap under them: how clear each
+    /// is (0 none, 1 all there), where the middle of each stands (pixels, y down), and their colour.
     var sayLock = 0f
     var sayHome = 0f
     var lockX = 0f
@@ -171,7 +171,8 @@ internal class MoonRenderer(private val ctx: Context) {
         GLES30.glUniform1i(su["uTex"]!!, 3)
     }
 
-    /// Takes the words' two pictures (the lock screen's and the home screen's), or none: the Moon has nothing to say.
+    /// Takes the words' two pictures (the words, and the home screen's line about the double tap), or none: the Moon
+    /// has nothing to say.
     fun words(lock: Bitmap?, home: Bitmap?) {
         val both = arrayOf(lock, home)
         for (i in 0..1) {
@@ -398,6 +399,30 @@ internal object MoonWords {
             c.drawText(top, wide / 2f, baseA, a)
             c.drawText(line, wide / 2f, baseB, b)
             if (d != null) c.drawText(foot!!, wide / 2f, baseD, d)
+            bmp
+        } catch (e: Throwable) {
+            Log.w("MoonWallpaper", "words: $e")
+            null
+        }
+    }
+
+    /// One quiet line on its own (the one about the double tap at home), centred, white on nothing.
+    fun one(ctx: Context, text: String, dp: Float, size: Float): Bitmap? {
+        return try {
+            val cjk = text.any { it.code >= 0x2E80 }
+            val a = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
+                color = Color.WHITE
+                alpha = 200
+                textSize = size * (if (cjk) 1.05f else 1f) * dp
+                typeface = face(ctx, cjk, false)
+                letterSpacing = if (cjk) .04f else .01f
+                textAlign = Paint.Align.CENTER
+            }
+            val m = a.fontMetrics
+            val pad = ceil(2 * dp)
+            val wide = ceil(a.measureText(text)) + 2 * pad
+            val bmp = Bitmap.createBitmap(wide.toInt(), ceil(pad * 2 - m.ascent + m.descent).toInt(), Bitmap.Config.ARGB_8888)
+            Canvas(bmp).drawText(text, wide / 2f, pad - m.ascent, a)
             bmp
         } catch (e: Throwable) {
             Log.w("MoonWallpaper", "words: $e")

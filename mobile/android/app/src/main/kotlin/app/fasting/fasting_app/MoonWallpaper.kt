@@ -97,6 +97,14 @@ class MoonWallpaper : WallpaperService() {
         private var tapX = 0
         private var tapY = 0
         private var words: Array<String>? = null
+        // the line that tells people a double tap on the Moon opens Bluemoon: under the words, the first three times
+        // the home screen shows (Tengbo picked "B · The Moon tells you", 2026-12-12)
+        private var hint = 0.0
+        private var hintV = 0.0
+        private var hintUntil = 0.0
+        private var hintSaid: String? = null
+        private var wordsTall = 0
+        private var hintTall = 0
         // a running fast's time left is on the lock screen (it sits higher than the waiting Moon's words)
         private var ticking = false
         private var lastOff = Float.NaN
@@ -127,7 +135,7 @@ class MoonWallpaper : WallpaperService() {
                 egl.swap()
                 when {
                     // standing still: one picture a minute, and one more when the words are due to go
-                    still -> gl.postDelayed(minute, if (sayUntil > 0.0) ((sayUntil - clock()) * 1000).toLong().coerceIn(50L, 60_000L) else 60_000L)
+                    still -> gl.postDelayed(minute, due().let { if (it > 0.0) ((it - clock()) * 1000).toLong().coerceIn(50L, 60_000L) else 60_000L })
                     moving -> ch?.postFrameCallback(this)
                     // nothing but the slow sway and the stars: some twenty pictures a second are enough
                     else -> ch?.postFrameCallbackDelayed(this, 34)
@@ -142,11 +150,12 @@ class MoonWallpaper : WallpaperService() {
                 gl.post {
                     when (a) {
                         // the screen comes back from black: there is nothing to pull back from, only to wake into
-                        Intent.ACTION_SCREEN_OFF -> { wake = 0.0; wakeV = 0.0; say = 0.0; sayV = 0.0; sayUntil = 0.0 }
+                        Intent.ACTION_SCREEN_OFF -> { wake = 0.0; wakeV = 0.0; say = 0.0; sayV = 0.0; sayUntil = 0.0; hint = 0.0; hintV = 0.0; hintUntil = 0.0 }
                         Intent.ACTION_SCREEN_ON -> {
                             homeT = if (locked()) 0.0 else 1.0
                             home = homeT; homeV = 0.0
                             hello()
+                            if (homeT > .5) tellTap()
                         }
                         Intent.ACTION_USER_PRESENT -> { unlocked("user present"); hello() }
                     }
@@ -204,6 +213,8 @@ class MoonWallpaper : WallpaperService() {
                 showing = v
                 if (v) {
                     homeT = if (locked()) 0.0 else 1.0
+                    // back on the home screen from an app: one of the first three times, the line about the double tap
+                    if (homeT > .5) tellTap()
                     calm()
                     last = 0L
                     kick()
@@ -319,6 +330,9 @@ class MoonWallpaper : WallpaperService() {
             try {
                 startActivity(go)
                 Log.i(TAG, "double tap: opening the app")
+                // found it: the line about the double tap is not needed again
+                prefs(this@MoonWallpaper).edit().putInt(TAP_HINT, HINT_TIMES).apply()
+                hintUntil = 0.0
             } catch (e: Exception) {
                 Log.w(TAG, "double tap: the app could not be opened: $e")
             }
@@ -339,6 +353,8 @@ class MoonWallpaper : WallpaperService() {
             if (homeT < .5) {
                 unlockAt = now
                 Log.i(TAG, "unlock seen ($by)")
+                homeT = 1.0
+                tellTap()
             } else if (by != "poll" && unlockAt > 0 && now - unlockAt < 5000) {
                 Log.i(TAG, "unlock also seen ($by), ${now - unlockAt} ms later")
             }
@@ -348,6 +364,24 @@ class MoonWallpaper : WallpaperService() {
         private fun hello() {
             sayUntil = clock() + SAY
         }
+
+        /// The home screen shows: the first three times on this phone, the line about the double tap rises under the
+        /// words, stays as long as they do and fades; then never again, and never once the double tap has been used.
+        private fun tellTap() {
+            if (isPreview || sky.tap == null) return
+            val t = clock()
+            // the screen waking, the unlock and the wallpaper coming back into view all say the same arrival
+            if (hintUntil > t) return
+            val pr = prefs(this@MoonWallpaper)
+            val n = pr.getInt(TAP_HINT, 0)
+            if (n >= HINT_TIMES) return
+            pr.edit().putInt(TAP_HINT, n + 1).apply()
+            hintUntil = t + SAY
+            Log.i(TAG, "double tap hint shown (${n + 1} of $HINT_TIMES)")
+        }
+
+        /// When the words or the line about the double tap are next due to go (0: nothing is waiting to go).
+        private fun due(): Double = listOf(sayUntil, hintUntil).filter { it > 0.0 }.minOrNull() ?: 0.0
 
         /// The lock screen is up (Android's own preview shows that look too, and so does a wallpaper set for the lock
         /// screen alone).
@@ -390,19 +424,25 @@ class MoonWallpaper : WallpaperService() {
             val tick = if (says == null) sky.tick(now) else null
             val want = says ?: tick
             ticking = tick != null
-            if (!want.contentEquals(words)) {
+            if (!want.contentEquals(words) || sky.tap != hintSaid) {
                 words = want
+                hintSaid = sky.tap
                 val dp = resources.displayMetrics.density
-                p.words(
-                    says?.let { MoonWords.make(this@MoonWallpaper, it[0], it[1], dp, 11f, 17f, 7f) }
-                        ?: tick?.let { MoonWords.make(this@MoonWallpaper, it[0], it[1], dp, 11f, 19f, 7f, it[2]) },
-                    says?.let { MoonWords.make(this@MoonWallpaper, it[0], it[2], dp, 9f, 14f, 5f) },
-                )
+                val lock = says?.let { MoonWords.make(this@MoonWallpaper, it[0], it[1], dp, 11f, 17f, 7f) }
+                    ?: tick?.let { MoonWords.make(this@MoonWallpaper, it[0], it[1], dp, 11f, 19f, 7f, it[2]) }
+                // the second picture, once the waiting Moon's words inside the small Moon at home (the Moon no longer
+                // moves there, 0.242.0), is the line about the double tap
+                val tap = sky.tap?.let { MoonWords.one(this@MoonWallpaper, it, dp, 13f) }
+                wordsTall = lock?.height ?: 0
+                hintTall = tap?.height ?: 0
+                p.words(lock, tap)
             }
             val t = clock()
             // a wallpaper just set (or Android's preview of it) says its words once, too
             if (first && says != null && sayUntil == 0.0) hello()
             if (sayUntil > 0.0 && t >= sayUntil) sayUntil = 0.0
+            if (hintUntil > 0.0 && t >= hintUntil) hintUntil = 0.0
+            val hintT = if (hintUntil > 0.0 && homeT > .5 && hintTall > 0) 1.0 else 0.0
             // the waiting Moon's words come and go; the running fast's stay (and rise in when the screen wakes)
             val sayT = if (says != null && sayUntil > 0.0 || tick != null) 1.0 else 0.0
             if (first) {
@@ -420,6 +460,7 @@ class MoonWallpaper : WallpaperService() {
                 lit = litT; litV = 0.0
                 rest = restT; restV = 0.0
                 say = sayT; sayV = 0.0
+                hint = hintT; hintV = 0.0
                 wake = 1.0; wakeV = 0.0
                 par = 0.0; parV = 0.0
             } else {
@@ -428,6 +469,7 @@ class MoonWallpaper : WallpaperService() {
                 spring(lit, litV, litT, 1.4, dt).let { lit = it[0]; litV = it[1] }
                 spring(rest, restV, restT, 1.1, dt).let { rest = it[0]; restV = it[1] }
                 spring(say, sayV, sayT, .9, dt).let { say = it[0]; sayV = it[1] }
+                spring(hint, hintV, hintT, .9, dt).let { hint = it[0]; hintV = it[1] }
                 spring(wake, wakeV, 1.0, .9, dt).let { wake = it[0]; wakeV = it[1] }
                 spring(par, parV, 0.0, .28, dt).let { par = it[0]; parV = it[1] }
             }
@@ -467,13 +509,17 @@ class MoonWallpaper : WallpaperService() {
             val drop = if (still) 0.0 else (1 - up) * 6 * f.dp
             // the same words in the same place at home as on the lock screen, since the Moon no longer moves
             f.sayLock = up.toFloat()
-            f.sayHome = 0f
+            val tell = hint.coerceIn(0.0, 1.0)
+            f.sayHome = (tell * k).toFloat()
             f.lockX = w * .5f
             // every word sits on the Moon's upper face at 55%, the waiting Moon's too: at 76% they were under the
             // fingerprint reader (Tengbo, 2026-12-12: "its also covered by the fingerprint") and, at home, on the apps
             f.lockY = (h * WORDS_AT + (1 - wake) * .05 * h + drop).toFloat()
-            f.homeX = f.cx
-            f.homeY = (f.cy + drop).toFloat()
+            // the line about the double tap: under the words (on its own where there are none, in the eating window),
+            // rising a few points as it comes, as they do
+            f.homeX = f.lockX
+            f.homeY = (h * WORDS_AT + (1 - wake) * .05 * h + (if (words != null) wordsTall / 2.0 + 8 * f.dp + hintTall / 2.0 else 0.0) +
+                (if (still) 0.0 else (1 - tell) * 6 * f.dp)).toFloat()
             for (i in 0..2) f.ink[i] = (INK_DAY[i] + (INK_NIGHT[i] - INK_DAY[i]) * m).toFloat()
             f.firm = (1.3 - .3 * m).toFloat()
             f.dim = (.35 + .65 * wake.coerceIn(0.0, 1.0)).toFloat()
@@ -505,7 +551,7 @@ class MoonWallpaper : WallpaperService() {
                 }
             }
             return shootT0 >= 0 || far(home, homeV, homeT) || far(moon, moonV, moonT) || far(wake, wakeV, 1.0) || far(par, parV, 0.0) ||
-                far(lit, litV, litT) || far(rest, restV, restT) || far(say, sayV, sayT)
+                far(lit, litV, litT) || far(rest, restV, restT) || far(say, sayV, sayT) || far(hint, hintV, hintT)
         }
 
         private fun far(x: Double, v: Double, to: Double) = abs(x - to) > .0005 || abs(v) > .0005
@@ -539,6 +585,11 @@ class MoonWallpaper : WallpaperService() {
 
         /// How long the words stay once called: five seconds, and the time they take to rise.
         private const val SAY = 5.6
+
+        /// How many times the home screen tells of the double tap, and where the phone counts them (in the wallpaper's
+        /// own settings file, never in the backup).
+        private const val HINT_TIMES = 3
+        private const val TAP_HINT = "tapHint"
 
         /// Two taps closer together than this open the app.
         private const val DOUBLE_TAP_MS = 350L
@@ -622,6 +673,8 @@ internal class Sky(
     private val zh: Boolean = false,
     /// A Ramadan fast: its goal is iftar.
     private val ram: Boolean = false,
+    /// The line that tells people a double tap on the Moon at home opens the app, in the app's language.
+    val tap: String? = null,
 ) {
     /// The running fast's words for the lock screen, or none: the app's name, "4 h 12 m left" (past the goal, "Goal
     /// reached") and "Ends at 02:00" (past it, the hours fasted; never "Goal 02:00", which reads like a timer, Tengbo
@@ -687,6 +740,7 @@ internal class Sky(
                 if (say != null && say.all { it.isNotBlank() }) say else null,
                 j.optString("lang") == "zh",
                 j.optInt("ram", 0) == 1,
+                j.optString("tap").takeIf { it.isNotBlank() },
             )
         }
     }
