@@ -25,6 +25,10 @@ struct Stand: View {
       Lab()
     } else if look.hasPrefix("win") {
       window(look)
+    } else if look == "island" {
+      island()
+    } else if look.hasPrefix("lock") {
+      lock(look)
     } else {
       stand(look)
     }
@@ -71,6 +75,78 @@ struct Stand: View {
           .frame(width: short - 16)
           .background(RoundedRectangle(cornerRadius: 22).fill(light ? Color.white.opacity(0.55) : Color.white.opacity(0.08)))
           .environment(\.colorScheme, light ? .light : .dark)
+          .scaleEffect(2)
+      }
+      .frame(width: long, height: short)
+      .rotationEffect(.degrees(g.size.height > g.size.width ? 90 : 0))
+      .position(x: g.size.width / 2, y: g.size.height / 2)
+    }
+    .ignoresSafeArea()
+  }
+
+  /// A 16 hour fast `into` hours along, with the flame lit from 12 hours, as the app sends it (lib/native/live.dart).
+  static func at(_ into: Double, zh: Bool = false) -> (LightlyFastAttributes, LightlyFastAttributes.ContentState) {
+    let now = Date(), h = 3600.0, goalH = 16.0
+    let a = LightlyFastAttributes(start: now.addingTimeInterval(-into * h), goal: now.addingTimeInterval((goalH - into) * h),
+                                  goalH: goalH, lang: zh ? "zh" : "en")
+    let s = LightlyFastAttributes.ContentState(progress: min(into / goalH, 1), sun: false, reached: into >= goalH,
+                                               near: into >= goalH - 4, lit: into >= 12, next: 4,
+                                               marks: [4 / goalH, 8 / goalH, 12 / goalH], hour: into >= goalH - 1 && into < goalH)
+    return (a, s)
+  }
+
+  /// The small Dynamic Island (0.230.0: "Ends 13:35" on the right, the flame inside the ring from 12 hours), drawn as
+  /// iPhone lays it out: the ring, the camera's black in the middle, the right side; at twice its size, one row per
+  /// moment: 8 hours into 16, 13 hours (flame), the same in 中文, the last 4 hours, the last hour, past the goal.
+  private func island() -> some View {
+    let rows: [(Double, Bool, String)] = [(8, false, "8 h"), (13, false, "13 h"), (13, true, "13 h 中文"), (14.6, false, "14.6 h"),
+                                          (15.4, false, "15.4 h"), (16.4, false, "16.4 h")]
+    RingDisc.still = true
+    return GeometryReader { g in
+      let long = max(g.size.width, g.size.height), short = min(g.size.width, g.size.height)
+      ZStack {
+        LinearGradient(colors: [Color(red: 0.17, green: 0.21, blue: 0.31), Color(red: 0.1, green: 0.13, blue: 0.2)], startPoint: .top, endPoint: .bottom)
+        VStack(alignment: .leading, spacing: 6) {
+          ForEach(rows.indices, id: \.self) { i in
+            let (into, zh, name) = rows[i]
+            let (a, s) = Stand.at(into, zh: zh)
+            let ph = Phase(s, stale: false)
+            HStack(spacing: 14) {
+              HStack(spacing: 0) {
+                RingDisc(a: a, s: s, phase: ph, lit: ph != .done && Live.lit(s, stale: false))
+                Spacer(minLength: 126)
+                CompactEnd(a: a, s: s, phase: ph, t: Words(a.lang))
+              }
+              .padding(.leading, 5).padding(.trailing, 10)
+              .frame(height: 37)
+              .background(Capsule().fill(.black))
+              .fixedSize()
+              Text(name).font(.system(size: 11, weight: .medium)).foregroundStyle(.white.opacity(0.6))
+            }
+          }
+        }
+        .scaleEffect(1.5)
+      }
+      .frame(width: long, height: short)
+      .rotationEffect(.degrees(g.size.height > g.size.width ? 90 : 0))
+      .position(x: g.size.width / 2, y: g.size.height / 2)
+    }
+    .ignoresSafeArea()
+  }
+
+  /// The Lock Screen card (LockView) at twice its size on a Lock Screen's colours: lock 9 hours into 16, lockflame 13
+  /// hours (the flame and "Fat burning"), lockzh the same in 中文, lockgoal past the goal.
+  private func lock(_ look: String) -> some View {
+    let into: Double = look == "lock" ? 9 : look == "lockgoal" ? 16.4 : 13
+    let (a, s) = Stand.at(into, zh: look == "lockzh")
+    return GeometryReader { g in
+      let long = max(g.size.width, g.size.height), short = min(g.size.width, g.size.height)
+      ZStack {
+        LinearGradient(colors: [Color(red: 0.16, green: 0.15, blue: 0.31), Color(red: 0.03, green: 0.04, blue: 0.1)], startPoint: .top, endPoint: .bottom)
+        LockView(a: a, s: s, stale: false)
+          .frame(width: short - 16)
+          .background(RoundedRectangle(cornerRadius: 22).fill(Color.white.opacity(0.08)))
+          .environment(\.colorScheme, .dark)
           .scaleEffect(2)
       }
       .frame(width: long, height: short)

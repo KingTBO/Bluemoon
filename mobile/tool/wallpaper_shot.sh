@@ -154,7 +154,7 @@ if tap 'set.?wallpaper|^apply$|^set$'; then
   adb shell settings put secure lock_screen_show_notifications 1
   adb shell settings put secure lock_screen_allow_private_notifications 1
   adb shell pm grant com.android.shell android.permission.POST_NOTIFICATIONS 2>&1 | tr -d '\r' | tail -1
-  adb shell "su shell cmd notification post -S bigtext -t 'Fasting' note1 'Goal 02:00'" 2>&1 | tr -d '\r' | tail -1
+  adb shell "su shell cmd notification post -S bigtext -t 'Fasting' note1 'Ends at 02:00'" 2>&1 | tr -d '\r' | tail -1
   for look in "0 110 crescent" "0 960 goal" "1 720 day" "0 1000 reached" "0 540 night-zh zh"; do
     # shellcheck disable=SC2086
     set -- $look
@@ -345,7 +345,7 @@ def bright(name, x0, y0, x1, y1, over=120):
     im = Image.open(f).convert("L")
     w, h = im.size
     return sum(im.crop((int(w * x0), int(h * y0), int(w * x1), int(h * y1))).point(lambda v: 1 if v > over else 0).tobytes())
-# while a fast runs the lock screen says "4 h 12 m left" over "Goal 02:00" under the clock (Tengbo picked "A · Time
+# while a fast runs the lock screen says "4 h 12 m left" over "Ends at 02:00" under the clock (Tengbo picked "A · Time
 # left, one quiet line", 0.217.0): counted on the new Moon, where the face under the words is dark. Since 0.219.x they
 # sit at 55% of the height, out of the band where phones put the fingerprint reader (69% to 87%), which stays empty.
 told = bright("lock-crescent", .15, .50, .85, .61)

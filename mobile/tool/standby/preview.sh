@@ -7,7 +7,8 @@
 #   tool/standby/preview.sh [<folder for the pictures>]
 #
 # One picture per moment: moon (9 hours into 16), crescent, nearly, goal, sun, ended, zh, and the eating window's card
-# (win, windue, winzh, winlight, winearly). It checks nothing by itself:
+# (win, windue, winzh, winlight, winearly), the small Dynamic Island (island) and the Lock Screen card (lock,
+# lockflame, lockzh, lockgoal). It checks nothing by itself:
 # someone has to look at the pictures, and at StandBy on a real iPhone once the build is in TestFlight.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
@@ -34,8 +35,8 @@ dev="${dev%% *}"
 [ "$was" = Booted ] || xcrun simctl boot "$dev"
 xcrun simctl bootstatus "$dev" -b >/dev/null
 xcrun simctl install "$dev" "$APP"
-# win*: the eating window's Lock Screen card (0.212.0)
-for look in moon crescent nearly goal sun ended zh win windue winzh winlight winearly; do
+# win*: the eating window's Lock Screen card (0.212.0); island and lock*: the running fast's small island and card (0.230.0)
+for look in moon crescent nearly goal sun ended zh win windue winzh winlight winearly island lock lockflame lockzh lockgoal; do
   xcrun simctl terminate "$dev" "$ID" 2>/dev/null || true
   SIMCTL_CHILD_STAND_LOOK="$look" xcrun simctl launch "$dev" "$ID" >/dev/null
   sleep 6

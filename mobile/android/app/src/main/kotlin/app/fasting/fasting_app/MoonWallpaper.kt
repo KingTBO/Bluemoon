@@ -46,7 +46,7 @@ import kotlin.random.Random
 /// falls, a turn of the home pages nudges it and it settles back in the middle of the screen, and by day it is the Sun.
 /// It runs without the app: the app hands it the fast's start and goal, how full the last fast left the moon and until
 /// when, and the next sunrises and sunsets (lib/native/wallpaper.dart), and the light follows the clock. While a fast
-/// runs the lock screen has one quiet line under the clock, "4 h 12 m left" over "Goal 02:00", counting by the minute
+/// runs the lock screen has one quiet line under the clock, "4 h 12 m left" over "Ends at 02:00", counting by the minute
 /// (0.217.0; Tengbo, 2026-12-11: "there's no timers or anything that I can check ... shouldn't we build a timer ... as a
 /// live update, part of this live wallpaper on the lock screen?"; picked "A · Time left, one quiet line"); past the goal
 /// it says so and counts the hours fasted. Nothing at home, and nothing in the eating window. It draws only while it
@@ -600,7 +600,8 @@ internal class Sky(
     private val ram: Boolean = false,
 ) {
     /// The running fast's words for the lock screen, or none: the app's name, "4 h 12 m left" (past the goal, "Goal
-    /// reached") and "Goal 02:00" (past it, the hours fasted). Minutes, never seconds, so they change once a minute.
+    /// reached") and "Ends at 02:00" (past it, the hours fasted; never "Goal 02:00", which reads like a timer, Tengbo
+    /// 2026-12-12). Minutes, never seconds, so they change once a minute.
     fun tick(now: Long): Array<String>? {
         if (start <= 0 || goal <= 0) return null
         val brand = if (zh) "轻伴" else "Bluemoon"
@@ -609,7 +610,7 @@ internal class Sky(
         return if (left > 0) {
             val m = ((left + 59_999) / 60_000).toInt()
             val span = if (zh) (if (m >= 60) "还剩 ${m / 60} 小时 ${m % 60} 分" else "还剩 $m 分") else (if (m >= 60) "${m / 60} h ${m % 60} m left" else "$m m left")
-            arrayOf(brand, span, (if (ram) (if (zh) "开斋 " else "Iftar ") else (if (zh) "目标 " else "Goal ")) + at)
+            arrayOf(brand, span, (if (ram) (if (zh) "开斋 " else "Iftar at ") else (if (zh) "结束于 " else "Ends at ")) + at)
         } else {
             val m = ((now - start) / 60_000).toInt()
             val done = if (ram) (if (zh) "开斋时间到" else "Iftar time") else (if (zh) "目标达成" else "Goal reached")
