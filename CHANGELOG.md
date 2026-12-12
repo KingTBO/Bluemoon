@@ -6,11 +6,14 @@ Categories: **feature**, **fix**, **design**, **copy**, **docs**, **performance*
 
 Bluemoon and the China edition 轻伴 are kept apart for testers (Tengbo, 2026-12-06): a change only to 轻伴 says so in its first sentence (start it with "轻伴 (China edition):" or name the China edition), and Bluemoon's TestFlight "What to Test" leaves it out (`mobile/tool/testflight_external.mjs`). A change to both does not name 轻伴 in its first sentence.
 
-## 0.242.2
+## 0.243.1
 
 - **docs**: a draft brief for the membership (会员), `docs/membership.md`, for Varun to review: what always stays free (everything people can do today), which paid ideas add new value, the line between general information (free) and personal insight (paid), where an offer may and may never appear (never on Today, in setup, Care mode, Ramadan mode or a notification), the store path for iPhone, Android and 轻伴, and the open questions, each with a file and line or marked 待确认. Tengbo asked for it before any membership code is written ("先核实可行性，不要动手写功能"). Nothing in the app changes.
 - Tested: every cited file and line checked against the code; `version_test.dart`.
 
+## 0.243.0
+- **feature**: on Android, two quick taps on the Moon wallpaper at home open Bluemoon (Tengbo, 2026-12-12: "when I go to home screen, and i double tap the moon on the home screen ... doesn't open the app tho"). One tap still brings back the waiting Moon's words. Taps on app icons stay the launcher's; this works on the Moon's empty space.
+- Tested: the Kotlin compiles (local kotlinc against android-all); the "wallpaper" emulator check now double-taps the Moon at home and fails unless Bluemoon comes to the front.
 ## 0.242.1
 
 - **docs**: AGENTS.md, the rule book every Claude and Codex session reads in full, goes from 60,557 to 17,181 bytes. Tengbo asked for a count of what is in it ("按上面的表执行拆分"), and it showed 57% design history, 28% the frozen web app and only 12% hard rules. Nothing was rewritten: the design decisions moved word for word to the new `docs/design-decisions.md`, by part of the app, newest first (read a part's section before changing it); everything about the web app (its file notes, its 47 test commands, its design rules, the website's deploy and tag steps) moved word for word to the new `docs/web-app.md`. AGENTS.md keeps the hard rules, the release rules and the product guardrails as they were, points to both files, and gains "Hard limits from design decisions": 24 sentences copied word for word from the decisions (privacy in groups and Ramadan, notification rules, Android sound channels, what the widgets and the wallpaper may hold, the flame's limits), so a session that never opens the decisions still keeps them. RELEASING.md is now called the web app's guide, as CLAUDE.md's release rules win (they disagreed). CLAUDE.md still imports AGENTS.md and docs/working-together.md, not the decisions. CHANGELOG.md was left whole: the TestFlight "What to Test" and the release notes on `main` read it, and no session loads it. Nothing in the app changes.
