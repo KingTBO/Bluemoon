@@ -13,6 +13,7 @@ import '../state/ram.dart';
 import '../state/season.dart';
 import '../state/store.dart';
 import 'live.dart';
+import '../core/now.dart';
 
 /// The Home Screen and Lock Screen widgets (轻伴 first, Tengbo 2026-12-11: picked "甲 夜空" with "乙"'s 节气 and its
 /// seal, changing every 15 days; designs on the Figma page "10 轻伴 小组件"). The drawing is the widget extension's
@@ -46,7 +47,7 @@ class HomeWidgets {
       if (call.method != 'command') return null;
       final a = call.arguments;
       if (a is! Map) return false;
-      final ok = apply(s, '${a['op']}', (a['at'] as num?)?.toInt() ?? DateTime.now().millisecondsSinceEpoch);
+      final ok = apply(s, '${a['op']}', (a['at'] as num?)?.toInt() ?? Now.ms());
       // the phone already drew the tap on the widget: hand it the real state either way (a tap that did nothing goes back)
       _sent = '';
       sync();
@@ -87,7 +88,7 @@ class HomeWidgets {
     if (op == 'start') {
       final le = s.lastFast;
       if (le != null && le.end != null && at < le.end!) return false;
-      if (at > DateTime.now().millisecondsSinceEpoch + 60000) return false;
+      if (at > Now.ms() + 60000) return false;
       return LiveFast.startFromLink(s, at, quiet: true);
     }
     if (op == 'end') {
@@ -181,7 +182,7 @@ class HomeWidgets {
   static Future<void> sync() async {
     final s = _s;
     if (s == null) return;
-    final now = DateTime.now().millisecondsSinceEpoch;
+    final now = Now.ms();
     final p = payload(s, now);
     final key = jsonEncode({...p, 'sky': null, 'day': dayKey(now)});
     if (key == _sent) return;
