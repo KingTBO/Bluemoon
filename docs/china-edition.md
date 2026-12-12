@@ -93,7 +93,7 @@ package ("所有的都必须要打包设计"): `/mnt/project-files/fasting-app/c
   花灯 on a gold garland, one per person, lit while that person's fast runs (also past the goal), out once it is ended
   (0.209.0, Tengbo 2026-12-11: "如果已经断食完成并结束断食了 灯就要灭了"; `frSpringLit`; a past day keeps a lamp lit for a
   fast that day), dashed while resting (Tengbo's pick). The 节气 column stays on the right with its brush name and dates, a
-  轻伴 seal (0.242.3; it said 轻断 until Tengbo asked for the name), and along the bottom 「二十四节气 ›」 (opens the ring, as all year) beside 「节后轻断 · 第 N 天 / 21」; the line under the sky says 「N 盏灯亮着 · M 人休息」 (`frSpringSummary`). Nothing
+  轻伴 seal (0.243.1; it said 轻断 until Tengbo asked for the name), and along the bottom 「二十四节气 ›」 (opens the ring, as all year) beside 「节后轻断 · 第 N 天 / 21」; the line under the sky says 「N 盏灯亮着 · M 人休息」 (`frSpringSummary`). Nothing
   is ranked or counted beyond that. Group cards (two or more groups) stay everyday. Tests: `test/season_friends_test.dart`.
 
 ## Home Screen and Lock Screen widgets (0.228.0)

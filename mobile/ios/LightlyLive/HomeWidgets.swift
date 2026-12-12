@@ -469,7 +469,7 @@ struct QBOrb: View {
   }
 }
 
-/// The red seal: 節氣 all year, 轻伴 in the season (0.242.3; it said 轻断, which Tengbo found should be the name). Two characters stacked, cream in a fine frame.
+/// The red seal: 節氣 all year, 轻伴 in the season (0.243.1; it said 轻断, which Tengbo found should be the name). Two characters stacked, cream in a fine frame.
 struct QBSeal: View {
   let text: String
   var body: some View {
