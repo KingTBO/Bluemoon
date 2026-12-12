@@ -159,6 +159,8 @@ jobs:
         if: steps.ok.outputs.go == 'true'
         env:
           PLAY_TOKEN: ${{ steps.google.outputs.access_token }}
+          # a pull request's build that a later run has overtaken is not a failure (tool/play_upload.sh)
+          PLAY_NEWER_OK: ${{ github.event_name == 'pull_request' && '1' || '0' }}
         run: tool/play_upload.sh app.bluemoon.fasting "../lightly-${{ steps.v.outputs.version }}-play.aab" internal "${{ steps.v.outputs.version }} (${{ github.run_number }})"
 
   # Photographs the real Moon wallpaper on an Android emulator (mobile/tool/wallpaper_shot.sh): Android's preview, the

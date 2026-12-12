@@ -6,6 +6,10 @@ Categories: **feature**, **fix**, **design**, **copy**, **docs**, **performance*
 
 Bluemoon and the China edition 轻伴 are kept apart for testers (Tengbo, 2026-12-06): a change only to 轻伴 says so in its first sentence (start it with "轻伴 (China edition):" or name the China edition), and Bluemoon's TestFlight "What to Test" leaves it out (`mobile/tool/testflight_external.mjs`). A change to both does not name 轻伴 in its first sentence.
 
+## 0.236.4
+- **chore**: Google Play uploads from pull requests stop failing when several run at once. Play answered in two ways: "This edit has expired" (another upload's edit replaced ours while the bundle went up), now tried again up to three times; and "does not allow any existing users to upgrade" (a later run's build, with a higher build number, is already on internal testing), which on a pull request is now a notice instead of a red check, since testers get the newer build anyway. Merges into the native branch still fail on it. The build number on Play is the run number, not the version, so renumbering a pull request never helped with the second one; a fresh push does.
+- Tested: `bash -n` on the script and the workflow read as valid YAML; the three answers it acts on are the ones Play gave this afternoon on PRs 489, 491 and 493.
+
 ## 0.236.1
 
 - **chore**: each Android build finishes about 6 minutes sooner, with every test still run before anything reaches testers. The tests and the test app used to be made one after the other in one job (about 3 minutes of tests, then about 7 minutes of building), and the Google Play build waited for both. Now the test app is built in its own job ("apk") while the tests run, and the Play build starts as soon as the tests pass. Tengbo asked for a check of the tests' upkeep and picked "统一时钟 + 测试和打包同时跑" over running only some tests on pull requests, because every merge goes straight to testers. The check "test-and-build" keeps its name; the wallpaper and widget pictures wait for both jobs as before.
