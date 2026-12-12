@@ -129,7 +129,8 @@ lock_and_home() { # $1 = the name the pictures end with
   # the Moon pulls back as the phone unlocks: one picture on the way, one at rest
   shot "unlocking-$1"
   # the first times the home screen shows, a line under the words says a double tap on the Moon opens Bluemoon
-  sleep 2
+  # (photographed once it has risen: at 2 s the emulator was still pulling back and the line was half there)
+  sleep 3.5
   shot "home-hint-$1"
   sleep 4
   shot "home-$1"
