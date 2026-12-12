@@ -6,6 +6,10 @@ Categories: **feature**, **fix**, **design**, **copy**, **docs**, **performance*
 
 Bluemoon and the China edition 轻伴 are kept apart for testers (Tengbo, 2026-12-06): a change only to 轻伴 says so in its first sentence (start it with "轻伴 (China edition):" or name the China edition), and Bluemoon's TestFlight "What to Test" leaves it out (`mobile/tool/testflight_external.mjs`). A change to both does not name 轻伴 in its first sentence.
 
+## 0.245.0
+- **feature**: after a fast that ran 24 hours or more, the sheet that opens when it ends and "Your last fast" now carry a small card, "Eating again" (重新开始吃): start small (soup, eggs, yoghurt, fruit or rice), eat slowly, and keep fried, very sweet or spicy food and alcohol for later, with its source at the foot. In English and 中文, in Bluemoon and 轻伴; never on Today, no popup, none in Care mode or for a Ramadan fast (Tengbo, 2026-12-12, after the point that long fasts were guarded on the way in and said nothing on the way out; picked "甲 · 摘要里一张卡片" from pictures).
+- Tested: `test/eat_again_test.dart` (8 new: who gets the card, both sheets, 中文 on a 360 pt phone with larger text, Care mode), `last_fast_sheet_test.dart`, `save_card_test.dart`, `today_test.dart`; `flutter analyze` clean; the real screens looked at in English and 中文, light and dark.
+
 ## 0.243.1
 - **copy** 轻伴 (China edition): in the 节后轻断季 the red seal on the Friends sky and on the season's widgets now says 轻伴, the app's name, instead of 轻断. Tengbo, 2026-12-12: "朋友里有个红字是 轻断 我觉得应该改成轻伴": a seal on a painting carries a name, and 轻断 alone read as half a word. The 節氣 seal of the rest of the year is unchanged.
 - Tested: `test/season_friends_test.dart`, `test/version_test.dart`; `flutter analyze` clean; the Friends sky looked at in a 轻伴 web build and the widgets in the "widgets" check's pictures.
