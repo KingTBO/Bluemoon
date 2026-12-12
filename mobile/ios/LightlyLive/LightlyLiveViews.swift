@@ -14,8 +14,9 @@ import WidgetKit
 /// "Your body now" comes along (Tengbo's pick "B", 3 Dec 2026): the stage signs sit under the line (calm waves at 4
 /// hours, the sugar ring at 8, the flame at 12), and from 12 hours "Fasting" gives way to the flame and "Fat burning"
 /// (Tengbo's words for this small place; the app keeps "Fat burning speeds up"), and the small island shows the flame
-/// beside its time. Until the goal only: after it everything is as before. No flame on a plan of 12 hours or less, and
-/// neither flame nor signs in Care mode or for a Ramadan fast (the app sends none then).
+/// inside its ring (0.230.0; beside its time until then). Until the goal only: after it everything is as before. No
+/// flame on a plan of 12 hours or less, and neither flame nor signs in Care mode or for a Ramadan fast (the app sends
+/// none then).
 struct LightlyLiveActivity: Widget {
   var body: some WidgetConfiguration {
     ActivityConfiguration(for: LightlyFastAttributes.self) { context in
@@ -64,7 +65,7 @@ struct LightlyLiveActivity: Widget {
               Route(a: a, full: done, line: Live.cream, unlit: Live.unlitIsland, rise: 13,
                     marks: marks, lit: lit, sign: Live.cream.opacity(0.55))
                 .padding(.top, marks == nil ? 0 : 4)
-              RouteEnd(time: Live.hm(a.goal), label: t.goal, trailing: true)
+              RouteEnd(time: Live.hm(a.goal), label: done ? t.hit : t.ends, trailing: true)
             }
             HStack(spacing: 12) {
               Headline(a: a, s: s, phase: ph, t: t, accent: Live.sunYellow, won: Live.green)
@@ -88,40 +89,56 @@ struct LightlyLiveActivity: Widget {
           .environment(\.locale, loc)
         }
       } compactLeading: {
-        RingDisc(a: a, s: s, phase: ph)
+        RingDisc(a: a, s: s, phase: ph, lit: lit)
       } compactTrailing: {
-        // Before the goal: the goal time, nothing ticking, in yellow once the goal is near. In the last hour: minutes and
-        // seconds counting down (0.153.0, Tengbo, 2026-12-04: "within an hour, we can do the countdown with mins and
-        // secs"). After the goal: time fasted. From 12 hours the flame stands before the time. (0.144.0, Tengbo picked
-        // "A · Flame and goal time": the short countdown of 0.141.0 came out on a phone as "−3 ho…", iOS writing hours out
-        // in words. Under an hour the plain timer style has no hours to write, so it stays "47:12".)
-        HStack(spacing: 4) {
-          if lit, ph != .done { FlameIcon(size: 15) }
-          if ph == .far || ph == .near {
-            Text(Live.hm(a.goal))
-          } else if ph == .hour {
-            // counts down to the goal and, should the app not get to update it there, on past it
-            Text(a.goal, style: .timer)
-              .multilineTextAlignment(.trailing)
-              .frame(maxWidth: 52)
-          } else {
-            Live.big(a, done: true)
-              .multilineTextAlignment(.trailing)
-              .frame(maxWidth: 64)
-          }
-        }
-        .font(.system(size: 15, weight: .semibold))
-        .monospacedDigit()
-        .lineLimit(1)
-        // past the goal the time fasted counts up in green, so it reads apart from the goal time before it (Tengbo,
-        // 2026-12-04: "after the goal reached, then timer color shall be green, to make a difference")
-        .foregroundStyle(ph == .near || ph == .hour ? Live.sunYellow : done && s.ended == nil ? Live.green : Live.cream)
+        CompactEnd(a: a, s: s, phase: ph, t: t)
       } minimal: {
-        RingDisc(a: a, s: s, phase: ph)
+        RingDisc(a: a, s: s, phase: ph, lit: lit)
       }
       .widgetURL(Live.todayURL)
       .keylineTint(Live.cream)
     }
+  }
+}
+
+/// The small island's right side (its own view so the preview app can draw it, tool/standby/preview).
+struct CompactEnd: View {
+  let a: LightlyFastAttributes
+  let s: LightlyFastAttributes.ContentState
+  let phase: Phase
+  let t: Words
+
+  var body: some View {
+    let ph = phase
+    let done = ph == .done
+    // Before the goal: the goal time, nothing ticking, in yellow once the goal is near. In the last hour: minutes and
+    // seconds counting down (0.153.0, Tengbo, 2026-12-04: "within an hour, we can do the countdown with mins and
+    // secs"). After the goal: time fasted. From 12 hours the flame is in the ring on the left (0.230.0). (0.144.0,
+    // Tengbo picked "A · Flame and goal time": the short countdown of 0.141.0 came out on a phone as "−3 ho…", iOS
+    // writing hours out in words. Under an hour the plain timer style has no hours to write, so it stays "47:12".)
+    HStack(spacing: 4) {
+      if ph == .far || ph == .near {
+        // "Ends 13:35": a word before the clock time, so it is not taken for a timer (Tengbo, 2026-12-12). The
+        // flame has moved into the ring on the left to keep this side to one thing.
+        Text(t.ends).font(.system(size: 12, weight: .medium)).opacity(0.72)
+        Text(Live.hm(a.goal))
+      } else if ph == .hour {
+        // counts down to the goal and, should the app not get to update it there, on past it
+        Text(a.goal, style: .timer)
+          .multilineTextAlignment(.trailing)
+          .frame(maxWidth: 52)
+      } else {
+        Live.big(a, done: true)
+          .multilineTextAlignment(.trailing)
+          .frame(maxWidth: 64)
+      }
+    }
+    .font(.system(size: 15, weight: .semibold))
+    .monospacedDigit()
+    .lineLimit(1)
+    // past the goal the time fasted counts up in green, so it reads apart from the goal time before it (Tengbo,
+    // 2026-12-04: "after the goal reached, then timer color shall be green, to make a difference")
+    .foregroundStyle(ph == .near || ph == .hour ? Live.sunYellow : done && s.ended == nil ? Live.green : Live.cream)
   }
 }
 
@@ -184,7 +201,7 @@ struct LockView: View {
         Text(Live.hm(a.start)).font(.system(size: 15, weight: .semibold))
         Text(t.started).font(.system(size: 13, weight: .medium)).foregroundStyle(.secondary)
         Spacer(minLength: 8)
-        Text(s.ended != nil ? t.ended : t.goal).font(.system(size: 13, weight: .medium)).foregroundStyle(.secondary)
+        Text(s.ended != nil ? t.ended : done ? t.hit : t.endsAt).font(.system(size: 13, weight: .medium)).foregroundStyle(.secondary)
         Text(Live.hm(s.ended ?? a.goal)).font(.system(size: 15, weight: .semibold))
       }
       .monospacedDigit()
@@ -482,6 +499,8 @@ struct RingDisc: View {
   let a: LightlyFastAttributes
   let s: LightlyFastAttributes.ContentState
   let phase: Phase
+  /// the flame is lit: it takes the Moon's place inside the ring, so the time on the other side stands alone
+  var lit = false
 
   var body: some View {
     let done = phase == .done
@@ -497,8 +516,12 @@ struct RingDisc: View {
       .progressViewStyle(.circular)
       .tint(tint)
       .scaleEffect(x: -1, y: 1)
-      Disc(p: done ? 1 : s.progress, sun: s.sun, unlit: Live.unlitIsland)
-        .padding(5)
+      if lit && !done {
+        FlameIcon(size: 14)
+      } else {
+        Disc(p: done ? 1 : s.progress, sun: s.sun, unlit: Live.unlitIsland)
+          .padding(5)
+      }
     }
     .frame(width: 27, height: 27)
   }
@@ -615,7 +638,13 @@ struct Words {
   }
   private func l(_ en: String, _ zh: String) -> String { self.zh ? zh : en }
   var reached: String { ram ? l("Iftar time", "开斋时间到") : l("Goal reached", "目标达成") }
-  var goal: String { ram ? l("Iftar", "开斋") : l("Goal", "目标") }
+  /// The goal's clock time is said as a time of day, never "Goal 13:35", which reads like a timer of 13 minutes 35
+  /// seconds (Tengbo, 2026-12-12, picked "Ends at 13:35" without a clock icon). Under or before a time on its own:
+  var ends: String { ram ? l("Iftar", "开斋") : l("Ends", "结束") }
+  /// in a line: "Ends at 13:35" / "结束于 13:35"
+  var endsAt: String { ram ? l("Iftar at", "开斋") : l("Ends at", "结束于") }
+  /// once the goal has passed and the fast still runs: "Reached 13:35" / "达成 13:35"
+  var hit: String { ram ? l("Iftar", "开斋") : l("Reached", "达成") }
   var end: String { ram ? l("Open", "打开") : l("End fast", "结束断食") }
   var fasted: String { l("Fasted", "已断食") }
   var fasting: String { ram ? l("Ramadan", "斋月") : l("Fasting", "断食中") }
@@ -732,7 +761,7 @@ struct StandView: View {
         .foregroundStyle(Live.cream)
         .lineLimit(1)
         .minimumScaleFactor(0.5)
-        Text("\(t.goal) \(Live.hm(a.goal))")
+        Text("\(done ? t.hit : t.endsAt) \(Live.hm(a.goal))")
           .font(.system(size: 12, weight: .semibold))
           .monospacedDigit()
           .foregroundStyle(quiet)

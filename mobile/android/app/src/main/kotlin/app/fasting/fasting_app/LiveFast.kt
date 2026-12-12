@@ -250,7 +250,7 @@ object LiveFast {
             .setLargeIcon(ball)
             .setContentTitle(
                 if (ram) (if (reached) l(zh, "Iftar time", "开斋时间到") else l(zh, "Iftar at ${hm(f.goal)}", "开斋 ${hm(f.goal)}"))
-                else if (reached) l(zh, "Goal reached", "目标达成") else l(zh, "Goal at ${hm(f.goal)}", "目标 ${hm(f.goal)}")
+                else if (reached) l(zh, "Goal reached", "目标达成") else l(zh, "Ends at ${hm(f.goal)}", "结束于 ${hm(f.goal)}")
             )
             .setContentText(
                 if (ram) l(zh, "Fajr ${hm(f.start)} · Iftar ${hm(f.goal)}", "晨礼 ${hm(f.start)} · 开斋 ${hm(f.goal)}")
@@ -298,7 +298,7 @@ object LiveFast {
             val said = (if (lit) l(zh, "$burning. ", "$burning。") else "") +
                 if (ram) l(zh, "Fajr ${hm(f.start)}. Iftar ${hm(f.goal)}.", "晨礼 ${hm(f.start)}。开斋 ${hm(f.goal)}。")
                 else if (reached) l(zh, "Goal reached, ${hm(f.goal)}. Started ${hm(f.start)}.", "目标达成，${hm(f.goal)}。${hm(f.start)} 开始。")
-                else l(zh, "Goal at ${hm(f.goal)}. Started ${hm(f.start)}.", "目标 ${hm(f.goal)}。${hm(f.start)} 开始。")
+                else l(zh, "Ends at ${hm(f.goal)}. Started ${hm(f.start)}.", "结束于 ${hm(f.goal)}。${hm(f.start)} 开始。")
             // the signs only in the opened notification (the closed one has no room under its line), and only until the goal
             fun views(layout: Int, width: Int, rise: Int, marks: List<Double>? = null) = RemoteViews(ctx.packageName, layout).apply {
                 setImageViewBitmap(R.id.live_curve, curve(ctx, width, rise, p / MAX.toFloat(), night, ballRes, marks, lit))
@@ -308,7 +308,7 @@ object LiveFast {
             }
             val big = views(R.layout.live_curve_big, wide, 14, f.marks.takeIf { !reached && it.isNotEmpty() }).apply {
                 setTextViewText(R.id.live_start_label, if (ram) l(zh, "Fajr", "晨礼") else l(zh, "Started", "开始"))
-                setTextViewText(R.id.live_goal_label, if (ram) l(zh, "Iftar", "开斋") else l(zh, "Goal", "目标"))
+                setTextViewText(R.id.live_goal_label, if (ram) l(zh, "Iftar", "开斋") else if (reached) l(zh, "Reached", "达成") else l(zh, "Ends", "结束"))
             }
             b.setStyle(Notification.DecoratedCustomViewStyle())
                 // the closed notification has the times beside the line, so the line is shorter and flatter

@@ -13,7 +13,7 @@ import 'sounds.dart';
 /// ios/LightlyLive) and a Live Update on Android (an ongoing notification with a status bar chip, LiveFast.kt).
 /// Design: https://claude.ai/artifact/F2dir1xPKLEKE5sPhT5iYe (Tengbo picked 1B, 2A, 3A on 29 Nov 2026).
 /// Since 2 Dec 2026 it is drawn as a journey (Tengbo's pick "A · Route"): a line from the start to the goal, quiet while the
-/// goal is more than 4 hours away ("Goal at 11:00"), counting down in the last 4 hours. The phone decides that by itself
+/// goal is more than 4 hours away ("Ends at 11:00"), counting down in the last 4 hours. The phone decides that by itself
 /// from the start and the goal, so nothing more is sent.
 ///
 /// A running fast is shown, and since 0.212.0 the eating window after it (Tengbo, 2026-12-11: testers "forgot to go back

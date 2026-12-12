@@ -532,7 +532,8 @@ struct QBWidget: View {
   private func lines(_ big: CGFloat, small: Bool) -> (String, Text, String) {
     switch phase {
     case .fast(_, let left, let done, let fasted):
-      let g = s.goal.map { "目标 \(QB.hm($0))" } ?? ""
+      // a clock time with a word before it, never "目标 13:35", which reads like a timer (Tengbo, 2026-12-12)
+      let g = s.goal.map { (done ? "达成于 " : "结束于 ") + QB.hm($0) } ?? ""
       return done ? ("已到目标 · 已断食", QB.time(fasted, big), g) : (fastWord, QB.time(left, big), g)
     case .eat(_, let next):
       if small { return ("下一次断食", Text(QB.hm(next)).font(QB.song(big)), s.lastMin.map { "上次 \(QB.leftWords($0, zh: true))" } ?? "") }
@@ -683,8 +684,8 @@ struct QBRect: View {
         let g = s.goal.map { QB.hm($0) } ?? ""
         let day = s.season(t).flatMap { $0.care ? nil : "节后轻断 · 第 \(WidgetState.day($0, t)) 天" }
         return done
-          ? ("已到目标 · 目标 \(g)", Text("已断食 ").font(QB.label(14, .semibold)) + QB.time(fasted, 15), day)
-          : ("断食中 · 目标 \(g)", Text("还剩 ").font(QB.label(14, .semibold)) + QB.time(left, 15), day)
+          ? ("已到目标 · 达成于 \(g)", Text("已断食 ").font(QB.label(14, .semibold)) + QB.time(fasted, 15), day)
+          : ("断食中 · 结束于 \(g)", Text("还剩 ").font(QB.label(14, .semibold)) + QB.time(left, 15), day)
       case .eat(_, let next):
         return ("进食窗口", Text("下一次断食 ").font(QB.label(14, .semibold)) + Text(QB.hm(next)).font(QB.song(15)), nil)
       case .ready:
