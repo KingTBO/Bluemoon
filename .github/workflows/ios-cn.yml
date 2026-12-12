@@ -1,0 +1,401 @@
+# The China edition 轻伴 for iPhone (docs/china-edition.md): the same Flutter code built as its own app,
+# app.bluemoon.fasting.cn (its own App Store Connect record, mainland China only), uploaded to that app's TestFlight.
+#  - `dart run tool/apply_brand.dart --edition cn` swaps the bundle id, the name under the icon (轻伴 in every language)
+#    and the app's own link to the China ones on the runner only; the repo always holds the global app.
+#  - `--dart-define=EDITION=cn` turns on the China edition in the code (lib/core/edition.dart): phone number sign-in
+#    (and Apple), no Google, no email link, no Firebase (Cheer notifications stay off until China push is built).
+#  - The China server (Alibaba Cloud RDS Supabase) comes from the repository variables CN_CLOUD_URL and CN_CLOUD_KEY
+#    (its URL and publishable key, public like the global ones). Until they are set the build has no sign-in;
+#    everything else works signed out.
+# Uploads run for the native app's own branch (like the global app), and for a pull request with the label
+# "china-testflight", so a China change can be tried on a phone before it merges. The Apple secrets are the same
+# four as the global app's (.github/workflows/ios.yml). Builds of the native app's own branch also go to 轻伴's external
+# testers (job "external", Tengbo 2026-12-09); pull request builds stay with the internal testers.
+# The Mac jobs run on Tengbo's MacBook Pro when it is online, else on GitHub's Xcode 27 Macs (mac-runner.yml,
+# docs/mac-runner.md).
+name: iPhone app (China edition)
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled]
+    paths: ['mobile/**', 'js/version.js', '.github/workflows/ios-cn.yml', '.github/workflows/mac-runner.yml']
+  workflow_dispatch:
+    inputs:
+      runner:
+        description: 'Which Mac for this run: auto (Tengbo''s when it is online), mac (Tengbo''s) or hosted (GitHub''s); empty = repository variable IOS_RUNNER'
+        required: false
+        default: ''
+      preview:
+        description: 'Only photograph the one-tap sheet in the iPhone simulator (no build for TestFlight)'
+        type: boolean
+        default: false
+      styles:
+        description: 'Preview: the looks to photograph, space separated: app (dark), light, plain (without ios/Runner/OneTapSkin.swift)'
+        default: 'app'
+      send_build:
+        description: 'Only send this already uploaded build number (e.g. 164) to the testers: both groups, then TestFlight review. No new build.'
+        default: ''
+      send_version:
+        description: "With send_build: that build's app version (as in Me), for What to Test; empty = this branch's"
+        required: false
+        default: ''
+permissions:
+  contents: read
+# A pull request gets one run per label added; a run for any label other than china-testflight does nothing, so it
+# gets a group of its own: in the shared group it cancelled the real upload (PR 369 and 371, 2026-12-06).
+concurrency:
+  group: ios-cn-${{ github.ref }}${{ github.event.action == 'labeled' && github.event.label.name != 'china-testflight' && format('-{0}', github.run_id) || '' }}
+  cancel-in-progress: true
+jobs:
+  mac:
+    uses: ./.github/workflows/mac-runner.yml
+    with:
+      runner: ${{ inputs.runner || '' }}
+    secrets:
+      RUNNER_STATUS_TOKEN: ${{ secrets.RUNNER_STATUS_TOKEN }}
+
+  testflight:
+    needs: mac
+    runs-on: ${{ fromJSON(needs.mac.outputs.runs-on) }}
+    timeout-minutes: 130 # 60 for the job, plus up to 70 waiting for the signing lock
+    permissions:
+      contents: read
+      actions: read # the signing lock reads which signing jobs are running
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      marketing: ${{ steps.v.outputs.marketing }}
+    # the same signing lock as the global app (step "Wait for our turn to sign", ios.yml): each run removes the API-made
+    # development certificates, and a shared concurrency group cancelled waiting uploads instead of queueing them
+    if: >-
+      !inputs.preview && !inputs.send_build &&
+      (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) &&
+      (github.event.action != 'labeled' || github.event.label.name == 'china-testflight') &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.head_ref || github.ref_name) == (vars.TESTFLIGHT_EXTERNAL_BRANCH || 'claude/project-thread-k4bkq4') ||
+       contains(github.event.pull_request.labels.*.name, 'china-testflight'))
+    defaults:
+      run:
+        working-directory: mobile
+    env:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+    steps:
+      - name: Are the Apple secrets there?
+        id: ok
+        working-directory: .
+        run: |
+          if [ -n "$ASC_KEY_ID" ] && [ -n "$ASC_ISSUER_ID" ] && [ -n "$ASC_PRIVATE_KEY" ] && [ -n "$APPLE_TEAM_ID" ]; then
+            echo "go=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::China TestFlight upload skipped: the Apple secrets are not set (docs/android-app.md)."
+          fi
+      - uses: actions/checkout@v4
+        if: steps.ok.outputs.go == 'true'
+      - uses: subosito/flutter-action@v2
+        if: steps.ok.outputs.go == 'true'
+        with:
+          flutter-version: 3.47.9
+          channel: stable
+          cache: true
+      # one signing job at a time across Bluemoon and 轻伴, first come first served: waits, never cancels (mobile/tool/signing_lock.mjs)
+      - name: Wait for our turn to sign
+        if: steps.ok.outputs.go == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node tool/signing_lock.mjs
+      # "marketing" is the version TestFlight shows. 轻伴 has external testers since 2026-12-09, and Apple fully reviews the
+      # first build of each version for them (hours), so like the global app every upload shares one version (a
+      # TestFlight "train"): the one in mobile/ios_cn_testflight_version; only the build number goes up. Change that file
+      # only when Tengbo asks for a new TestFlight version; empty or gone = the app's own version each build.
+      # The app itself (我) and What to Test still show the real version from js/version.js.
+      - name: Version
+        if: steps.ok.outputs.go == 'true'
+        id: v
+        run: |
+          v="$(sed -E "s/.*'([0-9.]+)'.*/\1/" ../js/version.js)"
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          train="$(tr -d '[:space:]' < ios_cn_testflight_version 2>/dev/null || true)"
+          echo "marketing=${train:-$v}" >> "$GITHUB_OUTPUT"
+      - name: Make it the China edition (on this runner only)
+        if: steps.ok.outputs.go == 'true'
+        run: |
+          flutter pub get
+          dart run tool/apply_brand.dart --edition cn
+          flutter pub get   # again: the edition adds ali_auth (本机号码一键登录, lib/cn/one_tap.dart) and drops Firebase
+          if grep -q 'firebase' pubspec.lock; then echo '::error::Firebase is still in the China build (brand.json "noFirebase")'; exit 1; fi
+          grep -q 'PRODUCT_BUNDLE_IDENTIFIER = app.bluemoon.fasting.cn;' ios/Runner.xcodeproj/project.pbxproj
+      - name: The App Store Connect key
+        if: steps.ok.outputs.go == 'true'
+        run: |
+          mkdir -p "$RUNNER_TEMP/asc"
+          printf '%s' "$ASC_PRIVATE_KEY" > "$RUNNER_TEMP/asc/AuthKey_$ASC_KEY_ID.p8"
+          chmod 600 "$RUNNER_TEMP/asc/AuthKey_$ASC_KEY_ID.p8"
+      - name: Free a certificate place
+        if: steps.ok.outputs.go == 'true'
+        continue-on-error: true
+        run: node tool/asc_dev_certs.mjs "$RUNNER_TEMP/asc/AuthKey_$ASC_KEY_ID.p8"
+      - name: Build
+        if: steps.ok.outputs.go == 'true'
+        env:
+          CN_CLOUD_URL: ${{ vars.CN_CLOUD_URL }}
+          CN_CLOUD_KEY: ${{ vars.CN_CLOUD_KEY }}
+          # Alibaba 号码认证 SDK key for 本机号码一键登录 (认证方案, iOS, Bundle ID app.bluemoon.fasting.cn); without it the
+          # sign-in sheet goes straight to the text code
+          CN_ONETAP_IOS_KEY: ${{ vars.CN_ONETAP_IOS_KEY }}
+        run: |
+          [ -n "$CN_CLOUD_URL" ] || echo "::notice::No China server yet (repository variables CN_CLOUD_URL, CN_CLOUD_KEY): this build has no sign-in."
+          flutter build ios --release --no-codesign --build-name "${{ steps.v.outputs.marketing }}" --build-number "${{ github.run_number }}" \
+            --dart-define=EDITION=cn --dart-define=CN_CLOUD_URL="$CN_CLOUD_URL" --dart-define=CN_CLOUD_KEY="$CN_CLOUD_KEY" \
+            --dart-define=CN_ONETAP_IOS_KEY="$CN_ONETAP_IOS_KEY" --dart-define=CN_ONETAP_DIAG=true
+      # Tengbo's Mac (self-hosted) only: Xcode puts this run's new signing key in the default keychain, and his login
+      # keychain could not take it from the runner's background service ("User interaction is not allowed", 轻伴 run
+      # 48439984776, 2026-12-10). So the run gets a keychain of its own, unlocked, the default only until the step
+      # "Put the Mac's keychains back" (docs/mac-runner.md). GitHub's Macs skip this, as before.
+      - name: A keychain for this run (Tengbo's Mac)
+        if: steps.ok.outputs.go == 'true' && runner.environment == 'self-hosted'
+        working-directory: .
+        run: |
+          kc="$RUNNER_TEMP/signing.keychain-db"
+          pw="$(uuidgen)"
+          echo "::add-mask::$pw"
+          echo "MAC_KEYCHAINS=$(security list-keychains -d user | tr -d '" ' | tr '\n' ' ')" >> "$GITHUB_ENV"
+          echo "MAC_DEFAULT_KEYCHAIN=$(security default-keychain -d user | tr -d '" ')" >> "$GITHUB_ENV"
+          security delete-keychain "$kc" 2>/dev/null || true
+          security create-keychain -p "$pw" "$kc"
+          security set-keychain-settings -lut 7200 "$kc"
+          security unlock-keychain -p "$pw" "$kc"
+          security list-keychains -d user -s "$kc" $(security list-keychains -d user | tr -d '"')
+          security default-keychain -d user -s "$kc"
+          echo "SIGNING_KEYCHAIN=$kc" >> "$GITHUB_ENV"
+      # automatic signing also registers the Live Activity extension's id (app.bluemoon.fasting.cn.LightlyLive) the
+      # first time, through the same key
+      - name: Archive and sign
+        if: steps.ok.outputs.go == 'true'
+        run: |
+          xcodebuild -workspace ios/Runner.xcworkspace -scheme Runner -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/Runner.xcarchive" archive \
+            DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CODE_SIGN_STYLE=Automatic \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$RUNNER_TEMP/asc/AuthKey_$ASC_KEY_ID.p8" \
+            -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+      - name: Upload to TestFlight (轻伴)
+        if: steps.ok.outputs.go == 'true'
+        run: |
+          cat > "$RUNNER_TEMP/export.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>teamID</key><string>$APPLE_TEAM_ID</string>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+            <key>uploadSymbols</key><true/>
+          </dict></plist>
+          PLIST
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/Runner.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/export.plist" -exportPath "$RUNNER_TEMP/out" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$RUNNER_TEMP/asc/AuthKey_$ASC_KEY_ID.p8" \
+            -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+          echo "::notice::Uploaded 轻伴 ${{ steps.v.outputs.version }} as ${{ steps.v.outputs.marketing }} (${{ github.run_number }}) to TestFlight. Apple takes 5 to 30 minutes to process it."
+      # APP备案 (China's app filing) asks for the iPhone app's Bundle ID and its signing certificate's public key and
+      # fingerprints. The build is signed by Apple's cloud-managed distribution certificate, which no one holds as a
+      # file, so export the same archive once more as an .ipa and read them off the signed app. Never fails the upload.
+      - name: Certificate facts for the filing (备案)
+        if: steps.ok.outputs.go == 'true'
+        continue-on-error: true
+        run: |
+          sed 's#<string>upload</string>#<string>export</string>#' "$RUNNER_TEMP/export.plist" > "$RUNNER_TEMP/export-ipa.plist"
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/Runner.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/export-ipa.plist" -exportPath "$RUNNER_TEMP/ipa" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$RUNNER_TEMP/asc/AuthKey_$ASC_KEY_ID.p8" \
+            -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" >/dev/null
+          bash tool/cert_info.sh "$(ls "$RUNNER_TEMP"/ipa/*.ipa | head -1)" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Remove this run's development certificate
+        if: always() && steps.ok.outputs.go == 'true'
+        continue-on-error: true
+        run: node tool/asc_dev_certs.mjs "$RUNNER_TEMP/asc/AuthKey_$ASC_KEY_ID.p8"
+      - name: Put the Mac's keychains back
+        if: always() && runner.environment == 'self-hosted'
+        working-directory: .
+        run: |
+          [ -n "$MAC_DEFAULT_KEYCHAIN" ] && security default-keychain -d user -s "$MAC_DEFAULT_KEYCHAIN"
+          [ -n "$MAC_KEYCHAINS" ] && security list-keychains -d user -s $MAC_KEYCHAINS
+          [ -n "$SIGNING_KEYCHAIN" ] && security delete-keychain "$SIGNING_KEYCHAIN" 2>/dev/null || true
+      - name: Remove the key
+        if: always()
+        working-directory: .
+        run: rm -rf "$RUNNER_TEMP/asc"
+
+  # Sends the build to 轻伴's external testers once Apple has processed it, as the global app does (ios.yml, job
+  # "external"; mobile/tool/testflight_external.mjs with EDITION=cn): What to Test in 中文 from CHANGELOG.md (轻伴's own
+  # lines and the shared ones, never what only Bluemoon has), added to the external group, submitted for TestFlight
+  # review, older builds still waiting for review expired. Only builds of the native app's own branch go out, so internal
+  # and external testers get the same build. Repository variable CN_TESTFLIGHT_GROUP names the group, needed only if
+  # 轻伴 has several external groups. Never fails the upload.
+  external:
+    needs: testflight
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    if: >-
+      needs.testflight.outputs.marketing != '' &&
+      github.event_name != 'workflow_dispatch' &&
+      (github.head_ref || github.ref_name) == (vars.TESTFLIGHT_EXTERNAL_BRANCH || 'claude/project-thread-k4bkq4')
+    env:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+      TESTFLIGHT_GROUP: ${{ vars.CN_TESTFLIGHT_GROUP }}
+      EXPIRE_SUPERSEDED: ${{ vars.TESTFLIGHT_EXPIRE_SUPERSEDED }}
+      EDITION: cn
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Send to 轻伴's external testers
+        run: |
+          mkdir -p "$RUNNER_TEMP/asc"
+          printf '%s' "$ASC_PRIVATE_KEY" > "$RUNNER_TEMP/asc/AuthKey_$ASC_KEY_ID.p8"
+          chmod 600 "$RUNNER_TEMP/asc/AuthKey_$ASC_KEY_ID.p8"
+          bundle="$(jq -r .editions.cn.appId mobile/design/brand.json)"
+          node mobile/tool/testflight_external.mjs "$RUNNER_TEMP/asc/AuthKey_$ASC_KEY_ID.p8" "$bundle" \
+            "${{ needs.testflight.outputs.marketing }}" "${{ github.run_number }}" "${{ needs.testflight.outputs.version }}"
+      - name: Remove the key
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/asc"
+
+  # The same send-out by hand, for a build that is already in App Store Connect (Run workflow, "send_build" = its number):
+  # 2026-12-09 the valid 0.184.0 builds reached neither group on their own. Its TestFlight version is the train's.
+  send:
+    if: github.event_name == 'workflow_dispatch' && inputs.send_build != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+      TESTFLIGHT_GROUP: ${{ vars.CN_TESTFLIGHT_GROUP }}
+      EXPIRE_SUPERSEDED: ${{ vars.TESTFLIGHT_EXPIRE_SUPERSEDED }}
+      EDITION: cn
+      SEND_VERSION: ${{ inputs.send_version }}
+      WAIT_MINUTES: '20'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Send build ${{ inputs.send_build }} to 轻伴's testers
+        run: |
+          case "${{ inputs.send_build }}" in *[!0-9]*) echo "::error::send_build is a build number"; exit 1;; esac
+          mkdir -p "$RUNNER_TEMP/asc"
+          printf '%s' "$ASC_PRIVATE_KEY" > "$RUNNER_TEMP/asc/AuthKey_$ASC_KEY_ID.p8"
+          chmod 600 "$RUNNER_TEMP/asc/AuthKey_$ASC_KEY_ID.p8"
+          bundle="$(jq -r .editions.cn.appId mobile/design/brand.json)"
+          v="$SEND_VERSION"
+          case "$v" in '') v="$(sed -E "s/.*'([0-9.]+)'.*/\1/" js/version.js)";; *[!0-9.]*) echo "::error::send_version is like 0.189.0"; exit 1;; esac
+          train="$(tr -d '[:space:]' < mobile/ios_cn_testflight_version 2>/dev/null || true)"
+          node mobile/tool/testflight_external.mjs "$RUNNER_TEMP/asc/AuthKey_$ASC_KEY_ID.p8" "$bundle" "${train:-$v}" "${{ inputs.send_build }}" "$v"
+      - name: Remove the key
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/asc"
+
+  # Pictures of 轻伴's one-tap sheet as Alibaba's SDK really draws it, without a phone in China: the app's preview start
+  # (lib/cn/one_tap_preview.dart) in the iPhone simulator, with the plugin patched on this machine to open the SDK's
+  # "debug the sign-in page" call (tool/onetap_preview_patch.py). Run by hand: Run workflow, tick "preview".
+  # No signing, no upload; the pictures are the run's artifact "one-tap".
+  preview:
+    needs: mac
+    if: github.event_name == 'workflow_dispatch' && inputs.preview
+    runs-on: ${{ fromJSON(needs.mac.outputs.runs-on) }}
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.47.9
+          channel: stable
+          cache: true
+      - name: Make it the China edition, with the preview patch (on this runner only)
+        run: |
+          flutter pub get
+          dart run tool/apply_brand.dart --edition cn
+          flutter pub get
+          pkg="$(python3 -c "import json; print(next(p['rootUri'] for p in json.load(open('.dart_tool/package_config.json'))['packages'] if p['name'] == 'ali_auth').replace('file://', ''))")"
+          python3 tool/onetap_preview_patch.py "$pkg"
+      - name: Build for the simulator
+        run: |
+          flutter build ios --simulator --debug -t lib/cn/one_tap_preview.dart \
+            --dart-define=EDITION=cn --dart-define=CN_ONETAP_IOS_KEY=preview
+      - name: Photograph
+        env:
+          STYLES: ${{ inputs.styles }}
+        run: |
+          app=app.bluemoon.fasting.cn
+          mkdir -p "$RUNNER_TEMP/shots"
+          ready() {  # boots a simulator and puts the app on it
+            xcrun simctl boot "$1"
+            xcrun simctl bootstatus "$1" -b
+            xcrun simctl ui "$1" appearance dark
+            xcrun simctl status_bar "$1" override --time 9:41 --dataNetwork 5g --cellularMode active --cellularBars 4 --batteryState charged --batteryLevel 100
+            xcrun simctl install "$1" build/ios/iphonesimulator/Runner.app
+          }
+          shot() {  # name, look, what to press, seconds to wait
+            xcrun simctl terminate "$dev" "$app" 2>/dev/null || true
+            case "$2" in *light*) xcrun simctl ui "$dev" appearance light ;; *) xcrun simctl ui "$dev" appearance dark ;; esac
+            SIMCTL_CHILD_ONETAP_STYLE="$2" SIMCTL_CHILD_ONETAP_TAP="$3" xcrun simctl launch "$dev" "$app"
+            sleep "$4"
+            xcrun simctl io "$dev" screenshot "$RUNNER_TEMP/shots/$1.png"
+          }
+          dev="$(xcrun simctl list devices available -j | python3 -c "import json, sys; d = json.load(sys.stdin)['devices']; c = sorted((r, x['name'], x['udid']) for r, v in d.items() if 'iOS' in r for x in v if x['name'].startswith('iPhone') and x['name'].endswith(' Pro')); print(c[-1][2]); print(c[-1][:2], file=sys.stderr)")"
+          ready "$dev"
+          shot warm-up app "" 25
+          rm "$RUNNER_TEMP/shots/warm-up.png"
+          for s in $STYLES; do
+            shot "$s" "$s" "" 12
+            shot "$s-tick" "$s" tick 16
+            shot "$s-agree" "$s" login 16
+            if [ "$s" = app ]; then  # our own two buttons: the app must hear them (the picture shows what it heard)
+              shot "$s-other" "$s" other 16
+              shot "$s-close" "$s" close 16
+            fi
+          done
+          said() { xcrun simctl spawn "$dev" log show --last 15m --style compact --predicate 'eventMessage CONTAINS "onetap-preview" OR eventMessage CONTAINS "flutter: one-tap" OR eventMessage CONTAINS "qingban one-tap"' | tail -120 || true; }
+          said
+          xcrun simctl shutdown "$dev" || true
+          # the smallest iPhone the system still runs on (375 pt wide, no home indicator), for the tight fit
+          dev="$(xcrun simctl create qingban-small "iPhone SE (3rd generation)" 2>/dev/null || true)"
+          if [ -n "$dev" ]; then
+            ready "$dev"
+            shot warm-up app "" 30
+            rm "$RUNNER_TEMP/shots/warm-up.png"
+            shot small app "" 12
+            shot small-agree app login 16
+            said
+            xcrun simctl shutdown "$dev" || true
+            xcrun simctl delete "$dev" || true   # made fresh each run; on Tengbo's Mac it would pile up
+          else
+            echo "no iPhone SE simulator on this machine"
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: one-tap
+          path: ${{ runner.temp }}/shots
+      # small copies in the log too, for reading the result where artifacts can't be fetched
+      - name: Small copies
+        if: always()
+        working-directory: ${{ runner.temp }}/shots
+        run: |
+          for f in *.png; do
+            sips -Z 1100 -s format jpeg -s formatOptions 60 "$f" --out "${f%.png}.jpg" >/dev/null
+            echo "=====SHOT ${f%.png}"
+            base64 -i "${f%.png}.jpg" | fold -w 20000
+            echo "=====END"
+          done

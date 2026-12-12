@@ -1,0 +1,352 @@
+{
+ "now": 1795780800000,
+ "have": [
+  {
+   "id": "h1",
+   "start": 1795197600000,
+   "end": 1795255200000,
+   "goalH": 16,
+   "plan": "16"
+  }
+ ],
+ "gone": [
+  "zero:f"
+ ],
+ "cases": [
+  {
+   "text": "{\"fasts\":[{\"id\":\"a\",\"data\":{\"id\":\"a\",\"start\":\"2026-11-01T19:00:00.000Z\",\"endWithSeconds\":\"2026-11-02T11:05:31.123Z\",\"goal\":{\"hours\":16},\"isEnded\":true}},{\"id\":\"b\",\"data\":{\"id\":\"b\",\"start\":\"2026-11-02T19:00:00Z\",\"end\":\"soon\",\"goal\":{\"hours\":18}}},{\"id\":\"c\",\"data\":{\"id\":\"c\",\"start\":1762282800,\"end\":1762344000,\"goal\":{\"hours\":13}}},{\"id\":\"d\",\"data\":{\"id\":\"d\",\"start\":\"2026-11-05T19:00:00Z\",\"isEnded\":false}},{\"id\":\"e\",\"data\":{\"id\":\"e\",\"start\":\"2026-11-20T18:10:00Z\",\"end\":\"2026-11-21T09:00:00Z\",\"goal\":{\"hours\":16}}},{\"id\":\"f\",\"data\":{\"id\":\"f\",\"start\":\"2026-11-21T20:00:00Z\",\"end\":\"2026-11-22T13:00:00Z\",\"goal\":{\"hours\":16.6}}},{\"id\":\"g\",\"data\":{\"id\":\"g\",\"start\":\"2026-11-26T20:00:00Z\",\"end\":\"2026-11-28T13:00:00Z\",\"goal\":{\"hours\":16}}},{\"id\":\"h\",\"data\":{\"id\":\"h\",\"start\":\"2026-11-10T20:00:00Z\",\"end\":\"2026-11-10T20:05:00Z\",\"goal\":{\"hours\":16}}}]}",
+   "res": {
+    "source": "Zero",
+    "open": 2,
+    "n": 6
+   },
+   "plan": {
+    "source": "Zero",
+    "add": [
+     {
+      "id": "zero:c",
+      "start": 1762282800000,
+      "end": 1762344000000,
+      "goalH": 13,
+      "plan": "custom"
+     },
+     {
+      "id": "zero:a",
+      "start": 1793559600000,
+      "end": 1793617531123,
+      "goalH": 16,
+      "plan": "16"
+     }
+    ],
+    "dup": 2,
+    "overlap": 0,
+    "bad": 1,
+    "open": 2,
+    "future": 1,
+    "first": 1762282800000,
+    "last": 1793617531123
+   }
+  },
+  {
+   "text": "{\"fast_data\":[{\"FastID\":11,\"StartDTM\":\"2026-10-01 20:00:00\",\"EndDTM\":\"2026-10-02 12:30:00\",\"GoalHours\":16,\"IsEnded\":true},{\"FastID\":12,\"StartDTM\":\"2026-10-03 20:00:00.123456\",\"EndDTM\":\"2026-10-04 14:00:00\",\"GoalHours\":18},{\"FastID\":13,\"StartDTM\":\"2026-10-05 20:00:00\",\"EndDTM\":null,\"GoalHours\":16,\"IsEnded\":false},{\"FastID\":14,\"StartDTM\":\"2026-10-06T20:00:00+02:00\",\"EndDTM\":\"2026-10-07T21:00:00+02:00\",\"GoalHours\":24}]}",
+   "res": {
+    "source": "Zero",
+    "open": 1,
+    "n": 3
+   },
+   "plan": {
+    "source": "Zero",
+    "add": [
+     {
+      "id": "zero:11",
+      "start": 1790877600000,
+      "end": 1790937000000,
+      "goalH": 16,
+      "plan": "16"
+     },
+     {
+      "id": "zero:12",
+      "start": 1791050400123,
+      "end": 1791115200000,
+      "goalH": 18,
+      "plan": "custom"
+     },
+     {
+      "id": "zero:14",
+      "start": 1791309600000,
+      "end": 1791399600000,
+      "goalH": 24,
+      "plan": "24"
+     }
+    ],
+    "dup": 0,
+    "overlap": 0,
+    "bad": 0,
+    "open": 1,
+    "future": 0,
+    "first": 1790877600000,
+    "last": 1791399600000
+   }
+  },
+  {
+   "text": "{\"v\":1,\"fasts\":[{\"id\":\"x1\",\"start\":1795600800000,\"end\":1795658400000,\"goalH\":16,\"plan\":\"16\",\"feel\":\"easy\"},{\"id\":\"h1\",\"start\":1795197600000,\"end\":1795255200000,\"goalH\":16}]}",
+   "res": {
+    "source": "Lightly",
+    "open": 0,
+    "n": 2
+   },
+   "plan": {
+    "source": "Lightly",
+    "add": [
+     {
+      "id": "x1",
+      "start": 1795600800000,
+      "end": 1795658400000,
+      "goalH": 16,
+      "plan": "16",
+      "feel": "easy"
+     }
+    ],
+    "dup": 1,
+    "overlap": 0,
+    "bad": 0,
+    "open": 0,
+    "future": 0,
+    "first": 1795600800000,
+    "last": 1795658400000
+   }
+  },
+  {
+   "text": "start,end,goal_hours,felt\n2026-09-01 20:00,2026-09-02 12:00,16,okay\n2026-09-03 20:00,2026-09-04 14:30,\"18\",Hard\n2026-09-05 20:00,,16,\n",
+   "res": {
+    "source": "import",
+    "open": 1,
+    "n": 2
+   },
+   "plan": {
+    "source": "import",
+    "add": [
+     {
+      "id": "imp:1788285600000",
+      "start": 1788285600000,
+      "end": 1788343200000,
+      "goalH": 16,
+      "plan": "16",
+      "feel": "ok"
+     },
+     {
+      "id": "imp:1788458400000",
+      "start": 1788458400000,
+      "end": 1788525000000,
+      "goalH": 18,
+      "plan": "custom",
+      "feel": "hard"
+     }
+    ],
+    "dup": 0,
+    "overlap": 0,
+    "bad": 0,
+    "open": 1,
+    "future": 0,
+    "first": 1788285600000,
+    "last": 1788525000000
+   }
+  },
+  {
+   "text": "﻿Start Time;End Time;Target\n2026-08-01T20:00;2026-08-02T13:00;16h\n2026-08-03T20:00;2026-08-04T10:00;abc\n",
+   "res": {
+    "source": "import",
+    "open": 0,
+    "n": 2
+   },
+   "plan": {
+    "source": "import",
+    "add": [
+     {
+      "id": "imp:1785607200000",
+      "start": 1785607200000,
+      "end": 1785668400000,
+      "goalH": 16,
+      "plan": "16"
+     },
+     {
+      "id": "imp:1785780000000",
+      "start": 1785780000000,
+      "end": 1785830400000,
+      "goalH": 14,
+      "plan": "custom"
+     }
+    ],
+    "dup": 0,
+    "overlap": 0,
+    "bad": 0,
+    "open": 0,
+    "future": 0,
+    "first": 1785607200000,
+    "last": 1785830400000
+   }
+  },
+  {
+   "text": "id\tbegin\tstop\n7\t1754000000000\t1754057600000\n8\t1754100000\t1754160000\n",
+   "res": {
+    "source": "import",
+    "open": 0,
+    "n": 2
+   },
+   "plan": {
+    "source": "import",
+    "add": [
+     {
+      "id": "import:7",
+      "start": 1754000000000,
+      "end": 1754057600000,
+      "goalH": 16,
+      "plan": "16"
+     },
+     {
+      "id": "import:8",
+      "start": 1754100000000,
+      "end": 1754160000000,
+      "goalH": 17,
+      "plan": "custom"
+     }
+    ],
+    "dup": 0,
+    "overlap": 0,
+    "bad": 0,
+    "open": 0,
+    "future": 0,
+    "first": 1754000000000,
+    "last": 1754160000000
+   }
+  },
+  {
+   "text": "[{\"started\":\"2026-11-26T06:00:00.000Z\",\"ended\":\"2026-11-26T22:00:00.000Z\",\"hours\":16,\"id\":\"q\"},{\"started\":\"2026-11-24T04:00:00.000Z\",\"ended\":\"2026-11-25T00:00:00.000Z\"}]",
+   "res": {
+    "source": "import",
+    "open": 0,
+    "n": 2
+   },
+   "plan": {
+    "source": "import",
+    "add": [
+     {
+      "id": "imp:1795492800000",
+      "start": 1795492800000,
+      "end": 1795564800000,
+      "goalH": 20,
+      "plan": "custom"
+     },
+     {
+      "id": "import:q",
+      "start": 1795672800000,
+      "end": 1795730400000,
+      "goalH": 16,
+      "plan": "16"
+     }
+    ],
+    "dup": 0,
+    "overlap": 0,
+    "bad": 0,
+    "open": 0,
+    "future": 0,
+    "first": 1795492800000,
+    "last": 1795730400000
+   }
+  },
+  {
+   "text": "{\"records\":[{\"from\":\"2026-07-01\",\"to\":\"2026-07-02\",\"feeling\":\"easy\"}]}",
+   "res": {
+    "source": "import",
+    "open": 0,
+    "n": 1
+   },
+   "plan": {
+    "source": "import",
+    "add": [
+     {
+      "id": "imp:1782864000000",
+      "start": 1782864000000,
+      "end": 1782950400000,
+      "goalH": 24,
+      "plan": "24",
+      "feel": "easy"
+     }
+    ],
+    "dup": 0,
+    "overlap": 0,
+    "bad": 0,
+    "open": 0,
+    "future": 0,
+    "first": 1782864000000,
+    "last": 1782950400000
+   }
+  },
+  {
+   "text": "not a csv",
+   "res": {
+    "error": "format"
+   },
+   "plan": null
+  },
+  {
+   "text": "{bad json",
+   "res": {
+    "error": "json"
+   },
+   "plan": null
+  },
+  {
+   "text": "   ",
+   "res": {
+    "error": "empty"
+   },
+   "plan": null
+  },
+  {
+   "text": "start,end\n",
+   "res": {
+    "error": "format"
+   },
+   "plan": null
+  }
+ ],
+ "exp": [
+  {
+   "id": "e2",
+   "start": 1795672800000,
+   "end": 1795732200000,
+   "goalH": 16.5,
+   "plan": "custom",
+   "feel": "ok"
+  },
+  {
+   "id": "e1",
+   "start": 1795492800000,
+   "end": 1795550460000,
+   "goalH": 16,
+   "plan": "16",
+   "feel": "hard"
+  },
+  {
+   "id": "e3",
+   "start": 1795744800000,
+   "end": 1795748400000,
+   "goalH": 0,
+   "plan": "a, \"b\""
+  },
+  {
+   "id": "e4",
+   "start": 1795762800000,
+   "end": null,
+   "goalH": 16
+  },
+  {
+   "id": "e5",
+   "start": 1795770000000,
+   "end": 1795766400000,
+   "goalH": 16
+  }
+ ],
+ "csv": "﻿start,end,duration_hours,goal_hours,reached_goal,plan_name,felt\r\n2026-11-24 05:00,2026-11-24 21:01,16.02,16,yes,16,hard\r\n2026-11-26 07:00,2026-11-26 23:30,16.50,16.5,yes,custom,okay\r\n2026-11-27 03:00,2026-11-27 04:00,1.00,,,\"a, \"\"b\"\"\",\r\n"
+}

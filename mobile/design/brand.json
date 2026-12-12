@@ -1,0 +1,13 @@
+{
+  "_note": "Everything the creative team may still change: the name, the package id, the icon, and (in tokens.json) the colours, spacing and radii. After editing, run from mobile/:  dart run tool/apply_brand.dart  and then  dart run flutter_launcher_icons  if the icon changed. The appId can never change once the app is on Google Play, so pick the final one right before the first Play upload.",
+  "appId": "app.bluemoon.fasting",
+  "name": { "en": "Bluemoon", "zh": "轻伴" },
+  "icon": "icon.png",
+  "iconBackground": "#0E1430",
+  "launchBackground": "#0E1430",
+  "_editions": "Other store listings built from the same code. Only CI applies them (dart run tool/apply_brand.dart --edition cn, .github/workflows/ios-cn.yml); the files in the repo always hold the global app above.",
+  "editions": {
+    "cn": { "appId": "app.bluemoon.fasting.cn", "name": { "en": "轻伴", "zh": "轻伴" }, "zhOnly": true, "oneTap": true,
+      "noFirebase": true }
+  }
+}

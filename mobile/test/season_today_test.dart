@@ -1,0 +1,247 @@
+// 轻伴's 「节后轻断季」 on Today (Tengbo, 2026-12-10): the card 「节后轻断 · 第 N 天」 with a dot for each of its 21 days
+// stands where the streak card is and opens what that card opens. Since 0.211.0 (Tengbo picked "甲 水墨宣纸",
+// 2026-12-11) the whole page is paper for the season: a 宣纸 sky by day and 黛 paper at night, an ink-wash moon and a
+// 金乌 sun (gold; 朱砂 red until 0.232.0), Song digits, a small seal with the 农历 date beside the disc, a seal-red Start. Nothing else is added to the
+// sky ("上面就不用加这个节气这个东西 太满了"). Not in Care mode, not with 节日外观 off, never in Bluemoon.
+import 'dart:convert';
+
+import 'package:fasting_app/cloud/cloud.dart';
+import 'package:fasting_app/core/core.dart';
+import 'package:fasting_app/core/edition.dart';
+import 'package:fasting_app/core/season.dart';
+import 'package:fasting_app/main.dart';
+import 'package:fasting_app/screens/today.dart' show TodayScreen, SkyNow;
+import 'package:fasting_app/state/store.dart';
+import 'package:fasting_app/state/season.dart';
+import 'package:fasting_app/core/lunar.dart';
+import 'package:fasting_app/ui/orb.dart';
+import 'package:fasting_app/ui/sky.dart';
+import 'package:fasting_app/ui/spring_card.dart';
+import 'package:flutter/cupertino.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'account_test.dart' show FakeSupabase, signedIn;
+import 'me_test.dart' show seeded, step, k, r;
+
+Future<Store> openToday(WidgetTester t,
+    {int? day = 7, bool festive = true, bool china = true, bool care = false, bool dark = false, Size size = const Size(412, 915)}) async {
+  if (china) {
+    editionOverride = Edition.china;
+    CloudCfg.cnForTests = ('https://cn.example.com', 'k');
+  }
+  Cloud.client = FakeSupabase().client;
+  final now = DateTime.now().millisecondsSinceEpoch;
+  SharedPreferences.setMockInitialValues({
+    'lightly:v1': seeded(lang: china ? 'zh' : 'en', extra: {
+      'ramOn': false,
+      'theme': dark ? 'dark' : 'light',
+      if (care) 'profile': {'fastedBefore': true, 'safety': true},
+    }),
+    'lightly:auth': jsonEncode({...signedIn, 'email': '', 'phone': '8613800138000'}),
+    if (day != null) Store.springPreviewKey: addDays(dayKey(now), 1 - day),
+    if (!festive) Store.festiveOffKey: true,
+  });
+  deviceZoneName = 'Asia/Shanghai';
+  final s = Store();
+  await s.load();
+  await t.binding.setSurfaceSize(size);
+  await t.pumpWidget(App(store: s));
+  await step(t, 800);
+  return s;
+}
+
+void main() {
+  final clock = TodayScreen.clock;
+  tearDown(() {
+    editionOverride = null;
+    CloudCfg.cnForTests = null;
+    Cloud.client = http.Client.new;
+    TodayScreen.clock = clock;
+  });
+
+  testWidgets('the card says the day, lights the days that have a fast and rings today; the streak row gives it its place', (t) async {
+    final s = await openToday(t);
+    expect(k('springCard'), findsOneWidget);
+    expect(t.widget<Text>(k('springCardDay')).data, '节后轻断 · 第 7 天');
+    final note = t.widget<Text>(k('springCardNote')).data!;
+    expect(note, startsWith('今晚元宵 · '), reason: 'day 7 is 元宵');
+    expect(note, contains('弹性日'), reason: 'and the cheat days are there, as under the everyday streak');
+    final card = t.widget<SpringCard>(k('springCard'));
+    expect(card.days, 21);
+    // the three fasts of the seeded days, each on the day it ended
+    final want = {for (final f in s.fasts) springDayOf(dayKey(f.end!), preview: s.springPreview)}.whereType<int>().toSet();
+    expect(want, isNotEmpty);
+    expect(card.lit, want);
+    expect(k('streak'), findsNothing, reason: 'one card in that place');
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('on another day the note is the cheat days alone, the everyday streak row\'s own words', (t) async {
+    final s = await openToday(t, day: 9);
+    expect(t.widget<Text>(k('springCardDay')).data, '节后轻断 · 第 9 天');
+    final b = s.flex.bank ?? 0;
+    expect(t.widget<Text>(k('springCardNote')).data, b == 0 ? '弹性日已用完' : '还有 $b 个弹性日');
+    expect(find.textContaining('元宵'), findsNothing);
+  });
+
+  testWidgets('in the real season, 20 February 2027 is day 7 and 元宵', (t) async {
+    TodayScreen.clock = () => DateTime(2027, 2, 20, 12).millisecondsSinceEpoch;
+    await openToday(t, day: null);
+    expect(t.widget<Text>(k('springCardDay')).data, '节后轻断 · 第 7 天');
+    expect(t.widget<Text>(k('springCardNote')).data, startsWith('今晚元宵 · '));
+    expect(t.widget<SpringCard>(k('springCard')).lit, isEmpty, reason: 'the seeded fasts are not in February 2027');
+  });
+
+  testWidgets('a tap opens what the streak card opens', (t) async {
+    await openToday(t);
+    await t.tap(k('springCard'));
+    await step(t, 800);
+    expect(find.textContaining('弹性日'), findsWidgets);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('the moon keeps its size: the card takes the streak row\'s place, nothing more', (t) async {
+    await openToday(t, festive: false);
+    final everyday = r(t, 'orb');
+    expect(k('streak'), findsOneWidget);
+    await t.pumpWidget(const SizedBox());
+    await openToday(t);
+    final season = r(t, 'orb');
+    expect(season.width, closeTo(everyday.width, 6));
+  });
+
+  testWidgets('not in Care mode, not with 节日外观 off, not outside the season, never in Bluemoon', (t) async {
+    await openToday(t, care: true);
+    expect(k('springCard'), findsNothing, reason: 'Care mode counts no days');
+    await t.pumpWidget(const SizedBox());
+    await openToday(t, festive: false);
+    expect(k('springCard'), findsNothing);
+    expect(k('streak'), findsOneWidget);
+    await t.pumpWidget(const SizedBox());
+    await openToday(t, day: null);
+    expect(k('springCard'), findsNothing);
+    await t.pumpWidget(const SizedBox());
+    editionOverride = null;
+    CloudCfg.cnForTests = null;
+    TodayScreen.clock = () => DateTime(2027, 2, 20, 12).millisecondsSinceEpoch;
+    await openToday(t, china: false, day: 7);
+    expect(k('springCard'), findsNothing);
+    expect(k('streak'), findsOneWidget);
+  });
+
+  testWidgets('alignment on three phones, light and dark: 16 pt margins, the dots inside the card, above the button', (t) async {
+    for (final size in const [Size(360, 780), Size(412, 915), Size(430, 932)]) {
+      for (final dark in [false, true]) {
+        await openToday(t, size: size, dark: dark);
+        final c = r(t, 'springCard'), dots = r(t, 'springDots'), act = r(t, 'act');
+        expect(c.left, closeTo(16, .5), reason: '$size');
+        expect(c.right, closeTo(size.width - 16, .5), reason: '$size');
+        expect(c.height, greaterThanOrEqualTo(62 - 1e-9), reason: 'at least 62 pt (its edges can carry float noise)');
+        expect(dots.left, greaterThanOrEqualTo(c.left + 14 - .5));
+        expect(dots.right, lessThanOrEqualTo(c.right - 14 + .5));
+        expect(c.bottom, lessThanOrEqualTo(act.top - 8), reason: 'clear of the button at $size');
+        expect(r(t, 'springCardNote').right, lessThanOrEqualTo(c.right - 14 + .5));
+        expect(t.takeException(), isNull);
+        await t.pumpWidget(const SizedBox());
+      }
+    }
+  });
+
+  group('甲 水墨宣纸: the page is paper for the season', () {
+    SkyTheme sky(WidgetTester t) => SkyScope.of(t.element(k('orb')));
+
+    testWidgets('paper sky, ink moon or 金乌 sun, Song digits and the 农历 seal, by day and by night', (t) async {
+      for (final h in [12, 22]) {
+        TodayScreen.clock = () => DateTime(2027, 2, 20, h).millisecondsSinceEpoch;
+        final s = await openToday(t, day: null);
+        await step(t, 1400);
+        final c = sky(t);
+        expect(c.paper, isTrue, reason: 'hour $h');
+        // Today's sky id follows the phone's clock (home.dart), so the paper is dark exactly when the everyday sky is
+        expect(c.dark, SkyTheme.of(SkyNow.of(s, DateTime.now().millisecondsSinceEpoch).sky.id).dark, reason: 'hour $h');
+        expect(t.widget<Orb>(k('orb')).ink, isTrue);
+        final digits = t.widgetList<Text>(find.descendant(of: k('digits'), matching: find.byType(Text)));
+        expect(digits, isNotEmpty);
+        expect(digits.every((w) => w.style?.fontFamily == 'QingbanSong'), isTrue, reason: 'Song digits at $h');
+        expect(k('springSeal'), findsOneWidget);
+        expect(find.descendant(of: k('springSeal'), matching: find.text('正')), findsOneWidget);
+        final seal = lunarOf('2027-02-20')!.name;
+        for (final ch in seal.split('')) {
+          expect(find.descendant(of: k('springSeal'), matching: find.text(ch)), findsWidgets, reason: '$seal has $ch');
+        }
+        expect(find.textContaining('雨水'), findsNothing, reason: 'no 节气 on Today: "太满了"');
+        expect(t.takeException(), isNull);
+        await t.pumpWidget(const SizedBox());
+      }
+    });
+
+    testWidgets('the seal sits at the disc\'s right, inside the screen, on three phones', (t) async {
+      TodayScreen.clock = () => DateTime(2027, 2, 20, 12).millisecondsSinceEpoch;
+      for (final size in const [Size(360, 780), Size(412, 915), Size(430, 932)]) {
+        await openToday(t, day: null, size: size);
+        await step(t, 1400);
+        final o = r(t, 'orb'), seal = r(t, 'springSeal');
+        expect(seal.left, greaterThanOrEqualTo(o.right + 8), reason: '$size');
+        expect(seal.right, lessThanOrEqualTo(size.width - 8), reason: 'inside the screen at $size');
+        expect(seal.top, closeTo(o.top + 2, 1));
+        expect(seal.width, lessThan(40));
+        expect(t.takeException(), isNull);
+        await t.pumpWidget(const SizedBox());
+      }
+    });
+
+    testWidgets('everyday sky with 节日外观 off, outside the season and in Bluemoon', (t) async {
+      TodayScreen.clock = () => DateTime(2027, 2, 20, 12).millisecondsSinceEpoch;
+      await openToday(t, day: null, festive: false);
+      await step(t, 1400);
+      expect(sky(t).paper, isFalse);
+      expect(t.widget<Orb>(k('orb')).ink, isFalse);
+      expect(k('springSeal'), findsNothing);
+      await t.pumpWidget(const SizedBox());
+      TodayScreen.clock = () => DateTime(2027, 3, 8, 12).millisecondsSinceEpoch;
+      await openToday(t, day: null);
+      await step(t, 1400);
+      expect(sky(t).paper, isFalse, reason: 'after 惊蛰');
+      expect(k('springSeal'), findsNothing);
+      await t.pumpWidget(const SizedBox());
+      editionOverride = null;
+      CloudCfg.cnForTests = null;
+      TodayScreen.clock = () => DateTime(2027, 2, 20, 12).millisecondsSinceEpoch;
+      await openToday(t, china: false, day: 7);
+      await step(t, 1400);
+      expect(sky(t).paper, isFalse, reason: 'never in Bluemoon');
+      expect(k('springSeal'), findsNothing);
+    });
+
+    test('the paper themes carry paper through the cross-fade and the seal red is the season\'s', () {
+      expect(SkyTheme.spring('day').paper, isTrue);
+      expect(SkyTheme.spring('day').dark, isFalse);
+      expect(SkyTheme.spring('night').dark, isTrue);
+      expect(SkyTheme.spring('evening').paper, isTrue);
+      expect(SkyTheme.lerp(SkyTheme.of('day'), SkyTheme.spring('day'), .7).paper, isTrue);
+      expect(SkyTheme.lerp(SkyTheme.of('day'), SkyTheme.spring('day'), .3).paper, isFalse);
+      expect(SkyTheme.of('day').paper, isFalse);
+      expect(SkyTheme.night.paper, isFalse);
+    });
+  });
+
+  group('元宵 night', () {
+    testWidgets('from noon of 元宵 to noon the next day, with the moon up, in the season\'s look only', (t) async {
+      final s = await openToday(t, day: null);
+      int at(int d, int h) => DateTime(2027, 2, d, h).millisecondsSinceEpoch;
+      expect(s.springLanternNight(at(20, 21), true), isTrue);
+      expect(s.springLanternNight(at(21, 4), true), isTrue, reason: 'after midnight it is still 元宵 night');
+      expect(s.springLanternNight(at(20, 21), false), isFalse, reason: 'not by day');
+      expect(s.springLanternNight(at(21, 21), true), isFalse);
+      expect(s.springLanternNight(at(19, 21), true), isFalse);
+      s.setFestive(false);
+      expect(s.springLanternNight(at(20, 21), true), isFalse, reason: '节日外观 off');
+      editionOverride = null;
+      s.setFestive(true);
+      expect(s.springLanternNight(at(20, 21), true), isFalse, reason: 'never in Bluemoon');
+    });
+
+  });
+}

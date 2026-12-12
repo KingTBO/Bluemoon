@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 桌面小组件 (HomeWidgets.kt)。与 strings.xml 分开：那个文件由 tool/apply_brand.dart 生成。 -->
+<resources>
+    <string name="widget_small_label">断食</string>
+    <string name="widget_small_desc">断食的月亮和剩下的时间。</string>
+    <string name="widget_medium_label">断食与开始</string>
+    <string name="widget_medium_desc">断食的月亮、剩下的时间，没在断食时可以开始。</string>
+</resources>

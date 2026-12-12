@@ -1,0 +1,117 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- the team's prefix, for the keychain item the widgets read (HomeWidgetsBridge in AppDelegate.swift) -->
+	<key>AppIdentifierPrefix</key>
+	<string>$(AppIdentifierPrefix)</string>
+	<key>CADisableMinimumFrameDurationOnPhone</key>
+	<true/>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>$(DEVELOPMENT_LANGUAGE)</string>
+	<key>CFBundleDisplayName</key>
+	<string>Bluemoon</string>
+	<key>CFBundleExecutable</key>
+	<string>$(EXECUTABLE_NAME)</string>
+	<key>CFBundleIdentifier</key>
+	<string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<!-- Bluemoon only ever asks "while using the app"; this second line is there because Apple checks that the location library has one -->
+	<key>NSHealthShareUsageDescription</key>
+	<string>Bluemoon reads your weight from your scale, and your sleep and resting heart rate during fasts, only if you turn them on in Me. It stays on this phone and is never shared with friends.</string>
+	<key>NSHealthUpdateUsageDescription</key>
+	<string>Bluemoon saves the weight you enter to Apple Health, only if you turn it on in Me.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Scan a friend’s invite QR code. Nothing is recorded or saved.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Save a group’s invite QR code to Photos. Nothing else is read or added.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Bluemoon never reads your photos. It only adds an invite QR code when you save one.</string>
+	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+	<string>Bluemoon matches your timer to your own sunrise and sunset. Only your city is used, and it stays on this phone.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Bluemoon matches your timer to your own sunrise and sunset. Only your city is used, and it stays on this phone.</string>
+	<key>CFBundleName</key>
+	<string>Bluemoon</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>$(FLUTTER_BUILD_NAME)</string>
+	<key>CFBundleSignature</key>
+	<string>????</string>
+	<key>CFBundleVersion</key>
+	<string>$(FLUTTER_BUILD_NUMBER)</string>
+	<!-- The way back from an email sign-in link or Google's page: app.bluemoon.fasting://auth?code=... (lib/cloud/cloud.dart) -->
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>app.bluemoon.fasting.auth</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>app.bluemoon.fasting</string>
+			</array>
+		</dict>
+	</array>
+	<!-- the link goes to lib/cloud/cloud.dart (app_links), not to Flutter's page navigation -->
+	<key>FlutterDeepLinkingEnabled</key>
+	<false/>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
+	<key>LSRequiresIPhoneOS</key>
+	<true/>
+	<key>UIApplicationSceneManifest</key>
+	<dict>
+		<key>UIApplicationSupportsMultipleScenes</key>
+		<false/>
+		<key>UISceneConfigurations</key>
+		<dict>
+			<key>UIWindowSceneSessionRoleApplication</key>
+			<array>
+				<dict>
+					<key>UISceneClassName</key>
+					<string>UIWindowScene</string>
+					<key>UISceneConfigurationName</key>
+					<string>flutter</string>
+					<key>UISceneDelegateClassName</key>
+					<string>$(PRODUCT_MODULE_NAME).SceneDelegate</string>
+					<key>UISceneStoryboardFile</key>
+					<string>Main</string>
+				</dict>
+			</array>
+		</dict>
+	</dict>
+	<key>UIApplicationSupportsIndirectInputEvents</key>
+	<true/>
+	<key>UILaunchStoryboardName</key>
+	<string>LaunchScreen</string>
+	<key>UIMainStoryboardFile</key>
+	<string>Main</string>
+	<key>UISupportedInterfaceOrientations</key>
+	<array>
+		<string>UIInterfaceOrientationPortrait</string>
+		<string>UIInterfaceOrientationLandscapeLeft</string>
+		<string>UIInterfaceOrientationLandscapeRight</string>
+	</array>
+	<key>UISupportedInterfaceOrientations~ipad</key>
+	<array>
+		<string>UIInterfaceOrientationPortrait</string>
+		<string>UIInterfaceOrientationPortraitUpsideDown</string>
+		<string>UIInterfaceOrientationLandscapeLeft</string>
+		<string>UIInterfaceOrientationLandscapeRight</string>
+	</array>
+	<key>NSSupportsLiveActivities</key>
+	<true/>
+	<key>BGTaskSchedulerPermittedIdentifiers</key>
+	<array>
+		<string>lightly.live.refresh</string>
+	</array>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>fetch</string>
+		<!-- Cheer notifications (Firebase Cloud Messaging asks for it to deliver its token and messages reliably) -->
+		<string>remote-notification</string>
+	</array>
+</dict>
+</plist>

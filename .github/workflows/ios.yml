@@ -1,0 +1,423 @@
+# The Flutter app (mobile/) for iPhone: builds it on a Mac on every change, so the iPhone version never falls behind Android.
+# The rules and tests run in "Android app" (same code); this only builds.
+# The unsigned app is attached to the run as "lightly-iphone-<version>-unsigned". An iPhone only installs it after it is signed:
+# with a free Apple ID through Sideloadly or AltStore (it then stops opening after 7 days), or later through TestFlight
+# with the Apple Developer Program (docs/android-app.md, "Try it on an iPhone"). Nothing here uses a secret.
+# The Mac jobs run on Tengbo's MacBook Pro when it is online, else on GitHub's Xcode 27 Macs (mac-runner.yml,
+# docs/mac-runner.md).
+name: iPhone app
+on:
+  pull_request:
+    paths: ['mobile/**', 'js/version.js', '.github/workflows/ios.yml', '.github/workflows/mac-runner.yml']
+  push:
+    branches: [main]
+    paths: ['mobile/**', 'js/version.js', '.github/workflows/ios.yml', '.github/workflows/mac-runner.yml']
+  workflow_dispatch:
+    inputs:
+      runner:
+        description: 'Which Mac for this run: auto (Tengbo''s when it is online), mac (Tengbo''s) or hosted (GitHub''s); empty = repository variable IOS_RUNNER'
+        required: false
+        default: ''
+      send_build:
+        description: 'Send a build already in App Store Connect to the testers (its build number); nothing is built'
+        required: false
+        default: ''
+      send_version:
+        description: "With send_build: that build's app version (as in Me), for What to Test; empty = this branch's"
+        required: false
+        default: ''
+permissions:
+  contents: read
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  mac:
+    uses: ./.github/workflows/mac-runner.yml
+    with:
+      runner: ${{ inputs.runner || '' }}
+    secrets:
+      RUNNER_STATUS_TOKEN: ${{ secrets.RUNNER_STATUS_TOKEN }}
+
+  build:
+    if: github.event_name != 'workflow_dispatch' || inputs.send_build == ''
+    needs: mac
+    runs-on: ${{ fromJSON(needs.mac.outputs.runs-on) }}
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.47.9
+          channel: stable
+          cache: true
+      - name: Version
+        id: v
+        run: echo "version=$(sed -E "s/.*'([0-9.]+)'.*/\1/" ../js/version.js)" >> "$GITHUB_OUTPUT"
+      - run: flutter pub get
+      - name: Build the iPhone app (unsigned)
+        run: flutter build ios --release --no-codesign
+      - name: Pack it as an .ipa
+        run: |
+          rm -rf Payload && mkdir Payload
+          cp -R build/ios/iphoneos/Runner.app Payload/
+          zip -qry "../lightly-${{ steps.v.outputs.version }}-iphone-unsigned.ipa" Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lightly-iphone-${{ steps.v.outputs.version }}-unsigned
+          path: lightly-${{ steps.v.outputs.version }}-iphone-unsigned.ipa
+          retention-days: 30
+
+  # Uploads a signed build to TestFlight. It skips itself until the four Apple secrets are added in the repository's
+  # Settings > Secrets and variables > Actions (docs/android-app.md, "Try it on an iPhone"):
+  #   ASC_KEY_ID, ASC_ISSUER_ID, ASC_PRIVATE_KEY (a Team key with the Admin role, the .p8 file's text), APPLE_TEAM_ID.
+  # Signing is automatic: Xcode creates and renews the certificate and profile through that key, so no certificate
+  # files are kept anywhere. The build number is this workflow's run number, so every upload is newer than the last.
+  testflight:
+    needs: [build, mac]
+    runs-on: ${{ fromJSON(needs.mac.outputs.runs-on) }}
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      marketing: ${{ steps.v.outputs.marketing }}
+    # one signing job at a time across every branch and both apps: each run removes the API-made development certificates
+    # before and after it archives, so two at once took each other's certificate ("Your team has no current certificates",
+    # run 37). The step "Wait for our turn to sign" queues them; a concurrency group did too, but GitHub keeps only one
+    # pending job per group and cancelled the rest (runs 268 and 273, 2026-12-10). The wait counts in the time limit.
+    permissions:
+      contents: read
+      actions: read # the signing lock reads which signing jobs are running
+    timeout-minutes: 130
+    # only the native app's own branch uploads (Tengbo, 2026-12-05: "the internal group and external group shall always
+    # have the same build to test"); a feature branch is built above but reaches TestFlight only once merged
+    if: >-
+      (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) &&
+      (github.head_ref || github.ref_name) == (vars.TESTFLIGHT_EXTERNAL_BRANCH || 'claude/project-thread-k4bkq4')
+    defaults:
+      run:
+        working-directory: mobile
+    env:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+    steps:
+      - name: Are the Apple secrets there?
+        id: ok
+        working-directory: .
+        run: |
+          if [ -n "$ASC_KEY_ID" ] && [ -n "$ASC_ISSUER_ID" ] && [ -n "$ASC_PRIVATE_KEY" ] && [ -n "$APPLE_TEAM_ID" ]; then
+            echo "go=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::TestFlight upload skipped: the Apple secrets are not set yet (docs/android-app.md)."
+          fi
+      - uses: actions/checkout@v4
+        if: steps.ok.outputs.go == 'true'
+      - uses: subosito/flutter-action@v2
+        if: steps.ok.outputs.go == 'true'
+        with:
+          flutter-version: 3.47.9
+          channel: stable
+          cache: true
+      # one signing job at a time across Bluemoon and 轻伴, first come first served: waits, never cancels (mobile/tool/signing_lock.mjs)
+      - name: Wait for our turn to sign
+        if: steps.ok.outputs.go == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node tool/signing_lock.mjs
+      # "marketing" is the version TestFlight shows: the one in mobile/ios_testflight_version (or the repository variable
+      # IOS_TESTFLIGHT_VERSION, which wins), so every upload shares that version (a TestFlight "train") and only the build
+      # number goes up. Apple fully reviews the first build of each version for external testers; later builds of an
+      # approved version usually pass in minutes. Tengbo picked this on 2026-12-05 and says when the version changes:
+      # then edit that file. With the file empty or gone it falls back to the app's version (a new one every build).
+      # The app itself (Me) and What to Test still show the real version from version.dart / js/version.js.
+      - name: Version
+        if: steps.ok.outputs.go == 'true'
+        id: v
+        env:
+          TRAIN: ${{ vars.IOS_TESTFLIGHT_VERSION }}
+        run: |
+          v="$(sed -E "s/.*'([0-9.]+)'.*/\1/" ../js/version.js)"
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          [ -n "$TRAIN" ] || TRAIN="$(tr -d '[:space:]' < ios_testflight_version 2>/dev/null || true)"
+          echo "marketing=${TRAIN:-$v}" >> "$GITHUB_OUTPUT"
+      - name: The App Store Connect key
+        if: steps.ok.outputs.go == 'true'
+        run: |
+          mkdir -p "$RUNNER_TEMP/asc"
+          printf '%s' "$ASC_PRIVATE_KEY" > "$RUNNER_TEMP/asc/AuthKey_$ASC_KEY_ID.p8"
+          chmod 600 "$RUNNER_TEMP/asc/AuthKey_$ASC_KEY_ID.p8"
+      # every archive on a fresh runner makes a new development certificate, and Apple allows only a few: remove the ones
+      # earlier runs left (only those "Created via API"), so the archive always has a place (mobile/tool/asc_dev_certs.mjs)
+      - name: Free a certificate place
+        if: steps.ok.outputs.go == 'true'
+        continue-on-error: true
+        run: node tool/asc_dev_certs.mjs "$RUNNER_TEMP/asc/AuthKey_$ASC_KEY_ID.p8"
+      - name: Build
+        if: steps.ok.outputs.go == 'true'
+        run: |
+          flutter pub get
+          flutter build ios --release --no-codesign --build-name "${{ steps.v.outputs.marketing }}" --build-number "${{ github.run_number }}"
+      # Tengbo's Mac (self-hosted) only: Xcode puts this run's new signing key in the default keychain, and his login
+      # keychain could not take it from the runner's background service ("User interaction is not allowed", 轻伴 run
+      # 48439984776, 2026-12-10). So the run gets a keychain of its own, unlocked, the default only until the step
+      # "Put the Mac's keychains back" (docs/mac-runner.md). GitHub's Macs skip this, as before.
+      - name: A keychain for this run (Tengbo's Mac)
+        if: steps.ok.outputs.go == 'true' && runner.environment == 'self-hosted'
+        working-directory: .
+        run: |
+          kc="$RUNNER_TEMP/signing.keychain-db"
+          pw="$(uuidgen)"
+          echo "::add-mask::$pw"
+          echo "MAC_KEYCHAINS=$(security list-keychains -d user | tr -d '" ' | tr '\n' ' ')" >> "$GITHUB_ENV"
+          echo "MAC_DEFAULT_KEYCHAIN=$(security default-keychain -d user | tr -d '" ')" >> "$GITHUB_ENV"
+          security delete-keychain "$kc" 2>/dev/null || true
+          security create-keychain -p "$pw" "$kc"
+          security set-keychain-settings -lut 7200 "$kc"
+          security unlock-keychain -p "$pw" "$kc"
+          security list-keychains -d user -s "$kc" $(security list-keychains -d user | tr -d '"')
+          security default-keychain -d user -s "$kc"
+          echo "SIGNING_KEYCHAIN=$kc" >> "$GITHUB_ENV"
+      - name: Archive and sign
+        if: steps.ok.outputs.go == 'true'
+        run: |
+          xcodebuild -workspace ios/Runner.xcworkspace -scheme Runner -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/Runner.xcarchive" archive \
+            DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CODE_SIGN_STYLE=Automatic \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$RUNNER_TEMP/asc/AuthKey_$ASC_KEY_ID.p8" \
+            -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+      - name: Upload to TestFlight
+        if: steps.ok.outputs.go == 'true'
+        run: |
+          cat > "$RUNNER_TEMP/export.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>teamID</key><string>$APPLE_TEAM_ID</string>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+            <key>uploadSymbols</key><true/>
+          </dict></plist>
+          PLIST
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/Runner.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/export.plist" -exportPath "$RUNNER_TEMP/out" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$RUNNER_TEMP/asc/AuthKey_$ASC_KEY_ID.p8" \
+            -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+          echo "::notice::Uploaded ${{ steps.v.outputs.version }} as ${{ steps.v.outputs.marketing }} (${{ github.run_number }}) to TestFlight. Apple takes 5 to 30 minutes to process it."
+      - name: Remove this run's development certificate
+        if: always() && steps.ok.outputs.go == 'true'
+        continue-on-error: true
+        run: node tool/asc_dev_certs.mjs "$RUNNER_TEMP/asc/AuthKey_$ASC_KEY_ID.p8"
+      - name: Put the Mac's keychains back
+        if: always() && runner.environment == 'self-hosted'
+        working-directory: .
+        run: |
+          [ -n "$MAC_DEFAULT_KEYCHAIN" ] && security default-keychain -d user -s "$MAC_DEFAULT_KEYCHAIN"
+          [ -n "$MAC_KEYCHAINS" ] && security list-keychains -d user -s $MAC_KEYCHAINS
+          [ -n "$SIGNING_KEYCHAIN" ] && security delete-keychain "$SIGNING_KEYCHAIN" 2>/dev/null || true
+      - name: Remove the key
+        if: always()
+        working-directory: .
+        run: rm -rf "$RUNNER_TEMP/asc"
+
+  # Sends the build to the external testers once Apple has processed it: What to Test from CHANGELOG.md, added to the
+  # external group, submitted for TestFlight review, and older builds still waiting for review expired so the newest one
+  # is the one Apple looks at (mobile/tool/testflight_external.mjs). Only builds of the native app's own branch go out
+  # (repository variable TESTFLIGHT_EXTERNAL_BRANCH, default the branch of PR 339); feature branches stay internal.
+  # It waits on a Linux runner, so no Mac is held while Apple processes. A newer push cancels it, and the newer build goes.
+  # Repository variables, all optional: TESTFLIGHT_GROUP (the external group's name, needed only if there are several),
+  # TESTFLIGHT_EXPIRE_SUPERSEDED=false (leave older waiting builds alone), IOS_TESTFLIGHT_VERSION (see "Version" above).
+  external:
+    needs: testflight
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    if: >-
+      needs.testflight.outputs.marketing != '' &&
+      (github.head_ref || github.ref_name) == (vars.TESTFLIGHT_EXTERNAL_BRANCH || 'claude/project-thread-k4bkq4')
+    env:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+      TESTFLIGHT_GROUP: ${{ vars.TESTFLIGHT_GROUP }}
+      EXPIRE_SUPERSEDED: ${{ vars.TESTFLIGHT_EXPIRE_SUPERSEDED }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Send to external testers
+        run: |
+          mkdir -p "$RUNNER_TEMP/asc"
+          printf '%s' "$ASC_PRIVATE_KEY" > "$RUNNER_TEMP/asc/AuthKey_$ASC_KEY_ID.p8"
+          chmod 600 "$RUNNER_TEMP/asc/AuthKey_$ASC_KEY_ID.p8"
+          bundle="$(jq -r .appId mobile/design/brand.json)"
+          node mobile/tool/testflight_external.mjs "$RUNNER_TEMP/asc/AuthKey_$ASC_KEY_ID.p8" "$bundle" \
+            "${{ needs.testflight.outputs.marketing }}" "${{ github.run_number }}" "${{ needs.testflight.outputs.version }}"
+      - name: Remove the key
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/asc"
+
+  # Run by hand (Run workflow, send_build = a build number): the same send-out as "external" for a build that is already
+  # in App Store Connect, when its own run was cancelled or gave up waiting. Nothing is built or merged.
+  send:
+    if: github.event_name == 'workflow_dispatch' && inputs.send_build != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+      TESTFLIGHT_GROUP: ${{ vars.TESTFLIGHT_GROUP }}
+      EXPIRE_SUPERSEDED: ${{ vars.TESTFLIGHT_EXPIRE_SUPERSEDED }}
+      SEND_VERSION: ${{ inputs.send_version }}
+      WAIT_MINUTES: '20'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Send build ${{ inputs.send_build }} to Bluemoon's testers
+        run: |
+          case "${{ inputs.send_build }}" in *[!0-9]*) echo "::error::send_build is a build number"; exit 1;; esac
+          mkdir -p "$RUNNER_TEMP/asc"
+          printf '%s' "$ASC_PRIVATE_KEY" > "$RUNNER_TEMP/asc/AuthKey_$ASC_KEY_ID.p8"
+          chmod 600 "$RUNNER_TEMP/asc/AuthKey_$ASC_KEY_ID.p8"
+          bundle="$(jq -r .appId mobile/design/brand.json)"
+          v="$SEND_VERSION"
+          case "$v" in '') v="$(sed -E "s/.*'([0-9.]+)'.*/\1/" js/version.js)";; *[!0-9.]*) echo "::error::send_version is like 0.189.0"; exit 1;; esac
+          train="$(tr -d '[:space:]' < mobile/ios_testflight_version 2>/dev/null || true)"
+          node mobile/tool/testflight_external.mjs "$RUNNER_TEMP/asc/AuthKey_$ASC_KEY_ID.p8" "$bundle" "${train:-$v}" "${{ inputs.send_build }}" "$v"
+      - name: Remove the key
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/asc"
+
+  # Photographs StandBy's screen for a running fast in an iPhone simulator (mobile/tool/standby/preview.sh): the Live
+  # Activity's own StandView, drawn the way StandBy shows it, at seven moments of a fast. The first StandBy screen was
+  # shipped without anyone seeing it drawn (0.205.0: a grey box in a thin band; Tengbo: "extraordinary bad"), and a
+  # branch reaches TestFlight only once merged, so this is how its look is seen before a merge. It runs when a pull
+  # request touches the Live Activity or its pictures, or has the label standby-shot, and when this workflow is run by
+  # hand. The pictures are the run's artifact "standby-pictures" and are printed small in the log. It uses no secret.
+  standby-gate:
+    if: github.event_name != 'workflow_dispatch' || inputs.send_build == ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      pull-requests: read
+    outputs:
+      go: ${{ steps.ok.outputs.go }}
+    steps:
+      - name: Does this change touch StandBy?
+        id: ok
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+        run: |
+          go=false
+          if [ "${{ github.event_name }}" = workflow_dispatch ]; then go=true; fi
+          if [ "${{ github.event_name }}" = pull_request ]; then
+            gh api "repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}/files" --paginate --jq '.[].filename' > "$RUNNER_TEMP/files.txt" || true
+            if grep -Eq '^mobile/ios/LightlyLive/|^mobile/tool/standby/' "$RUNNER_TEMP/files.txt"; then go=true; fi
+            if printf '%s' "$LABELS" | grep -q '"standby-shot"'; then go=true; fi
+          fi
+          echo "go=$go" >> "$GITHUB_OUTPUT"
+          [ "$go" = true ] || echo "::notice::StandBy was not photographed: this change does not touch it."
+
+  standby:
+    needs: [mac, standby-gate]
+    if: needs.standby-gate.outputs.go == 'true'
+    runs-on: ${{ fromJSON(needs.mac.outputs.runs-on) }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Photograph StandBy
+        run: mobile/tool/standby/preview.sh "$RUNNER_TEMP/standby"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: standby-pictures
+          path: ${{ runner.temp }}/standby
+          retention-days: 30
+      # small copies in the log too, for reading the result where artifacts can't be fetched
+      - name: Small copies
+        if: always()
+        working-directory: ${{ runner.temp }}/standby
+        run: |
+          for f in *.png; do
+            [ -e "$f" ] || continue
+            # "-full" pictures are small cuts kept at the screen's own sharpness
+            case "$f" in
+              *-full.png) sips -s format jpeg -s formatOptions 92 "$f" --out "${f%.png}.jpg" >/dev/null ;;
+              *) sips -Z 1300 -s format jpeg -s formatOptions 70 "$f" --out "${f%.png}.jpg" >/dev/null ;;
+            esac
+            echo "=====SHOT ${f%.png}"
+            base64 -i "${f%.png}.jpg" | fold -w 20000
+            echo "=====END"
+          done
+
+  # Photographs the Home Screen and Lock Screen widgets (ios/LightlyLive/HomeWidgets.swift) in an iPhone simulator
+  # (mobile/tool/widgets/preview.sh): their own views at their real sizes on a wallpaper, everyday, 节后轻断季 and the Lock
+  # Screen. It runs when a pull request touches the widgets, their pictures or fonts, or has the label widget-shot, and
+  # when this workflow is run by hand. The pictures are the run's artifact "widget-pictures" and are printed small in
+  # the log. It uses no secret.
+  widgets-gate:
+    if: github.event_name != 'workflow_dispatch' || inputs.send_build == ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      pull-requests: read
+    outputs:
+      go: ${{ steps.ok.outputs.go }}
+    steps:
+      - name: Does this change touch the widgets?
+        id: ok
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+        run: |
+          go=false
+          if [ "${{ github.event_name }}" = workflow_dispatch ]; then go=true; fi
+          if [ "${{ github.event_name }}" = pull_request ]; then
+            gh api "repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}/files" --paginate --jq '.[].filename' > "$RUNNER_TEMP/files.txt" || true
+            if grep -Eq '^mobile/ios/LightlyLive/(HomeWidgets|WidgetIntents|LightlyLiveViews|Assets)|^mobile/tool/widgets/|^mobile/assets/fonts/Qingban' "$RUNNER_TEMP/files.txt"; then go=true; fi
+            if printf '%s' "$LABELS" | grep -q '"widget-shot"'; then go=true; fi
+          fi
+          echo "go=$go" >> "$GITHUB_OUTPUT"
+          [ "$go" = true ] || echo "::notice::The widgets were not photographed: this change does not touch them."
+
+  widgets:
+    needs: [mac, widgets-gate]
+    if: needs.widgets-gate.outputs.go == 'true'
+    runs-on: ${{ fromJSON(needs.mac.outputs.runs-on) }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Photograph the widgets
+        run: mobile/tool/widgets/preview.sh "$RUNNER_TEMP/widgets"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: widget-pictures
+          path: ${{ runner.temp }}/widgets
+          retention-days: 30
+      # small copies in the log too, for reading the result where artifacts can't be fetched
+      - name: Small copies
+        if: always()
+        working-directory: ${{ runner.temp }}/widgets
+        run: |
+          for f in *.png; do
+            [ -e "$f" ] || continue
+            # "-full" pictures are small cuts kept at the screen's own sharpness
+            case "$f" in
+              *-full.png) sips -s format jpeg -s formatOptions 92 "$f" --out "${f%.png}.jpg" >/dev/null ;;
+              *) sips -Z 1300 -s format jpeg -s formatOptions 70 "$f" --out "${f%.png}.jpg" >/dev/null ;;
+            esac
+            echo "=====SHOT ${f%.png}"
+            base64 -i "${f%.png}.jpg" | fold -w 20000
+            echo "=====END"
+          done

@@ -1,0 +1,280 @@
+# The China edition: 轻伴 for mainland China
+
+Tengbo picked a separate China edition on 5 Dec 2026 (plan with costs and the China filing:
+https://claude.ai/artifact/57yTMdjy7K4HAcnK5CPahw). It is the same Flutter code as the global Bluemoon, built as its
+own app with its own store listing and, later, its own server in mainland China. A plain build is always the global
+Bluemoon; China work must not change it.
+
+| | Global Bluemoon | China edition 轻伴 |
+| --- | --- | --- |
+| App id (iPhone and Android) | `app.bluemoon.fasting` | `app.bluemoon.fasting.cn` |
+| Live Activity extension | `app.bluemoon.fasting.LightlyLive` | `app.bluemoon.fasting.cn.LightlyLive` (registered by the first build) |
+| Name under the icon | Bluemoon (中文: 轻伴) | 轻伴 in every language |
+| Language | English and 中文 (Me, Language) | 中文 only (Tengbo, 2026-12-06): no Language row, the phone's prompts in 中文 too (`Store.lang`, brand.json `zhOnly`) |
+| Plan names | 16:8, 18:6 (also in 中文) | 16+8, 18+6, the way plans are written in China (Tengbo, 2026-12-10, "only in 轻伴"): `ratio()` in `lib/core/plans.dart` |
+| Days calendar | the date in its disc | the date plus a small 农历 line under it all year: the 农历 day, the month's name on 初一, 节气 and 节日 (除夕 春节 元宵 端午 七夕 中秋 重阳 腊八) in seal red (Tengbo, 2026-12-10). `lunarLabel()` in `lib/core/lunar.dart` (table 1999 to 2100, checked day by day against the Purple Mountain Observatory calendar); the month title is the month in 宋体 over "2027 · 丁未年正月" (`lunarMonthLine()`), the season header without its red (Tengbo, 2026-12-10); the season's festive Days page reuses both |
+| App's own link | `app.bluemoon.fasting://` | `app.bluemoon.fasting.cn://` |
+| Sign-in | optional (Apple, Google, email link) | REQUIRED before the app opens (Tengbo, 2026-12-06, picked "A · Sign in first, on the welcome"): phone number (+86) only, no Sign in with Apple (Tengbo, 2026-12-07), 本机号码一键登录 first where the phone allows it (below); only once the China server is set (`Cloud.mustSignIn`) |
+| Server | Supabase in Ireland | its own small Supabase on one Alibaba Cloud ECS in Hangzhou (`docs/china-server.md`, `supabase/china/install.sh`) |
+| Import from other apps | yes | none (no app sold in mainland China exports its fasts; Zero is not there; checked 2026-12-06) |
+| Ramadan mode, prayer times, Qibla | yes | none (religious content online needs a licence in mainland China; `Store.ramOn`) |
+| Cheer notifications | Firebase | off for now (Google is blocked in mainland China; later Apple's push direct and the phone makers' push) |
+| Friends sky | the month's western star sign (engraved figures) | the 24 solar terms (二十四节气) on 宣纸 paper (Tengbo, 2026-12-06, look "A+C"): see below |
+| Store | every country but mainland China | mainland China only |
+
+## 节后轻断季: the season after Spring Festival
+
+Tengbo, 2026-12-10: 轻伴 launches on Sunday 14 February 2027, the first workday after the Spring Festival holiday, and
+gets a season of its own for the three weeks that follow, "节后轻断季" (first drawn as 节后轻启季; Tengbo renamed it
+on 2026-12-10, so older pictures and file names still say 轻启), to 惊蛰 on 6 March (21 days). It comes and goes
+by the date, like Ramadan mode in Bluemoon, and Bluemoon never has it. He settled every screen from pictures, as one
+package ("所有的都必须要打包设计"): `/mnt/project-files/fasting-app/china/spring-season/jiehou-qingqi-final-v5.png`
+(HTML sources beside it in `src/`).
+
+- **Dates:** `lib/core/season.dart` (`springSeasons`, `springDayOf`, `lanternDays`); a new year is a new line there once
+  Tengbo has picked its dates. `lib/state/season.dart` asks the edition and the person's switch (`springDay`,
+  `springLook`).
+- **Look:** cream paper and seal red (`lib/ui/spring_look.dart`), and the 窗花 "月与梅" he picked (`CutArt` in
+  `lib/ui/papercut.dart`: cut paper drawn in code, a ring and a middle that can be drawn apart). Setup is on the paper,
+  and since 0.211.0 Today is too (`SkyTheme.spring`, below); Days and Friends keep their own skies. Tengbo turned down
+  decorations on Today's sky three times ("太丑", "多余", "太满"), a 节气 word in Today's pill ("太满了 真的") and
+  lanterns, gold flecks and coloured tiles on Me ("有点cheap"): keep it to paper, red and one 窗花.
+- **Dark mode** ("乙 夜里的白窗花", Tengbo picked it from real-app pictures after finding a warm black page with a
+  bright red 窗花 "奇怪"): the page and cards stay the everyday black and grey, the large 窗花 is the colour of cream
+  paper (`SpringColors.window`), line icons are cream, and red stays only on small things (a switch that is on, the
+  plum mark). Don't tint the dark page or light the red up, and show the dark form of a screen before building it.
+- **Me** (0.197.0, "甲 窗花纸页"): the page on paper with the 窗花 at the top right, and the group 节后轻断季 with the
+  switch 节日外观 (`Store.festive`, this phone only). Off, every screen is the everyday one; the dates go on.
+- **Words:** no guilt (never 减掉年肥 or 赎罪), no long fasts, nothing about weight between people, and nothing the
+  advertising law minds (no medical or weight-loss promise, no 最 or 第一). Chen reads the season's words before a
+  build goes to the store.
+- **Before February:** Me, the version line, 节后轻断季预览 pretends today is day 1, 7 (元宵) or 21
+  (`Store.springPreview`, this phone only, changes no fast).
+- **Setup** (0.201.0, `lib/screens/setup_spring.dart`, a part of `setup.dart`): the questions on paper
+  (`_Ink.paper`), the opening page (brush 轻伴, the 窗花, 「节后轻断季」, the dates, one sentence), the four reasons
+  (`_springWhy`: `lose`, `rhythm`, `snack`, `habit`), one line on the plan step. The 窗花 plays the part of setup's
+  moon (`SetupState.springOn`, `_springTick`, `_springLayer`): its ring turns and follows a finger, the button folds
+  it into a paper moon in the header that waxes with each step, and on the last step the ring stays behind and only
+  the middle becomes the real moon or sun (Tengbo: "the outer ring must not come along"; motion approved from a
+  prototype, "OK 完美了"). No banner on the last screen. The season is fixed when setup opens. New characters in the
+  brush or Song type need `tool/cn_fonts.sh` (the season's are listed there). Tests: `test/season_setup_test.dart`.
+- **Today** (0.201.0, `lib/ui/spring_card.dart`, `_spring` in `today.dart`): only the cream card 「节后轻断 · 第 N
+  天」 with 21 dots (lit = a day a fast ended, today ringed), in the streak row's place and opening the same sheet
+  (Tengbo picked "甲 只放小卡"); at its right the cheat days in the everyday row's words, 「今晚元宵 · …」 on that night
+  (0.227.0, Tengbo: "banner 最好也能加上，就是还有一个弹性日"); none in Care mode. Since 0.211.0 ("甲 水墨宣纸", Tengbo 2026-12-11, after finding a
+  first round "只是改背景": "要体现出差异化 … 今天的月亮和太阳要不太一样") the page itself is paper for the season:
+  `SkyTheme.spring(id)` in `lib/ui/sky.dart` (`paperDay`, `paperNight`, `paper: true`; `home.dart` picks it while
+  `springLook` holds, through the usual cross-fade), the moon washed in light ink and the sun 金乌 gold and ochre (0.232.0; it was 朱砂 red, which testers read as a
+  血月: "非常像血月 … 不合理还有不吉利", Tengbo 2026-12-12, who picked "甲 金乌" over a pale gold with a 朱砂 rim and the
+  everyday real Sun; no red sun disc again) (`Orb.ink`,
+  `uInk` in `shaders/orb.frag`), Song digits (`cnSong`, digits added to the Song subset in `tool/cn_fonts.sh`), a small
+  seal with the 农历 date beside the disc (`SpringSeal`, `lunarOf`), the flame disc and 开始断食 seal red, the card white
+  on the paper. Nothing else goes on the sky, and no 节气 word in the pill ("上面就不用加这个节气这个东西 太满了 真的").
+  The pull-down and the close-up stay the real Moon and Sun; the painting turns into them as the disc grows and back as
+  it shrinks (0.214.0, Tengbo picked "甲 下拉时画变成真月" over leaving the small disc real or painting the close-up too):
+  the close-up passes `ink` to `paintOrb` and the shader fades it out with `uK`. Don't paint the close-up in ink.
+  The tab bar's icons change with the paper too (0.213.0, "甲 吉祥四物", `lib/ui/spring_icons.dart`): the sun 日 (a ring
+  with a dot, as the oracle bone script writes it) by day and the moon 月 (a crescent with one inner stroke) by night for
+  Today (Tengbo: "今天 我觉得还是要以日月区分开来"), a 黄历 page, a round 灯笼 on its string for Friends (0.218.0, Tengbo: "朋友这一块儿，我觉得改成灯笼吧"; 双鱼 until then), a 中国结; the chosen one filled with its details cut
+  out. One set of drawing steps feeds Flutter's painter and `tool/spring_tab_icons.mjs`, which draws the template pictures
+  Apple's own tab bar needs (`ios/Runner/Assets.xcassets/Spring*.imageset`, `img:` names through `NativeTabBar`); run the
+  tool after changing a drawing. Tests: `test/season_tabs_test.dart`.
+  元宵 night (`Store.springLanternNight`: noon of
+  元宵 to noon the next day, moon up) gives the close-up a full moon, 孔明灯 (`lib/ui/sky_lanterns.dart`) and
+  「元宵快乐，月亮圆满。」 (`MoonInfo.lantern`, `greet`).
+- **Days** (0.206.0, `lib/ui/spring_days.dart`, `_spring`/`_springMonth`/`_springLine` in `days.dart`): the calendar card
+  on cream paper; a month with season days gets the red 黄历 band with a toothed edge (Tengbo's "丙 黄历加灯笼"), and each
+  season day is a lantern (`LanternCell`): lit for a day with a fast, pale without one, dashed for days to come, today
+  ringed, the 农历 still under it. Each lantern hangs from a small gold hook, with no string across the row (Tengbo:
+  the gold line "真的很不好看", picked "乙 小金钩"; don't bring strings back). Under the calendar one line:
+  plum mark, 节后轻断季, 「断食一天，点亮一盏灯」. Dark mode is "乙 只留一条红线": no red band, the month in cream
+  Song type over a thin seal line with teeth, the everyday dark card. Tests: `test/season_days_test.dart`.
+- **Friends** (0.207.0, `lib/screens/friends_spring.dart`, `_springSky` in `friends.dart`): a group's sky is a night of red
+  花灯 on a gold garland, one per person, lit while that person's fast runs (also past the goal), out once it is ended
+  (0.209.0, Tengbo 2026-12-11: "如果已经断食完成并结束断食了 灯就要灭了"; `frSpringLit`; a past day keeps a lamp lit for a
+  fast that day), dashed while resting (Tengbo's pick). The 节气 column stays on the right with its brush name and dates, a
+  轻断 seal, and along the bottom 「二十四节气 ›」 (opens the ring, as all year) beside 「节后轻断 · 第 N 天 / 21」; the line under the sky says 「N 盏灯亮着 · M 人休息」 (`frSpringSummary`). Nothing
+  is ranked or counted beyond that. Group cards (two or more groups) stay everyday. Tests: `test/season_friends_test.dart`.
+
+## Home Screen and Lock Screen widgets (0.228.0)
+
+轻伴 has its own iPhone widgets, a bit different from Bluemoon's (Tengbo, 2026-12-11): Today's night or day sky with the real Moon or Sun, the current 节气 in brush with a red 節氣 seal that changes with each term (Tengbo did not want the lunar date: "不太喜欢正月初二初三的表达"), and Song digits. In 节后轻断季 they wear Today's paper (ink moon, the 金乌 gold sun (0.233.0; it was 朱砂 red), the seal 轻断, the 21 days on the medium one, 今晚元宵 on 元宵 night) and change back by the date. Small and medium on the Home Screen, circular, rectangular and inline on the Lock Screen; Start only on the medium one when nothing runs. Since 0.233.0 (Tengbo, 2026-12-12: "开始直接开始，结束要点两下") that Start starts the fast without opening the app, and while a fast runs the medium one has 结束, which needs two taps: the first shows 「再点一下结束」 for six seconds, the second ends the fast (iOS 17+; none for a Ramadan fast, which 轻伴 doesn't have anyway). Everything else (sizes, states, what the app hands over, the keychain group, the preview pictures): `docs/widgets.md`, "Built". New words on the widgets use the phone's own Chinese font except the digits, the seals and the 节气 names, which come from the cut Song and brush fonts (`tool/cn_fonts.sh`); a new character in those three places must be added there.
+
+## Friends under the 24 solar terms
+
+Tengbo, 2026-12-06: "朋友这个功能 在国外…设计星座对吧 但是在国内 可以是中国的24节气！" and "要有中国元素的特色设计 要体现出东方的艺术美学
+还有就是要有中国本土特色". He picked look "A+C" from pictures (all 24: /mnt/project-files/fasting-app/china/solar-terms-all-24.png).
+
+- **Which term:** `lib/core/solar_terms.dart` works out the sun's apparent longitude (Meeus, low accuracy, within about a
+  quarter of an hour of the published moments; a term that begins within minutes of midnight could land on the
+  neighbouring day). A term starts every 15° from 立春 at 315°, by Beijing time; a day belongs to the term in force at its
+  end, as calendars count it. Each term has its three pentads (七十二候, one every 5°) with a plain gloss; the five that
+  are ancient beliefs (鹰化为鸠, 田鼠化为鴽, 腐草为萤, 雀入大水为蛤, 雉入大水为蜃) say 古人以为…. Nothing about luck, fate or 宜忌.
+- **Which mansion:** the 宿 the sun passes through in that term, from the mansions' determinative stars (Stellarium's
+  Chinese sky culture). Each term has its own, 24 of the 28 (虚, 觜, 角 and 心 are too narrow to fill a term; 小雪 is 房).
+  The ten places on the panel follow the mansion's real pattern, opened up so six names fit beside the term's column
+  (`test/solar_terms_test.dart` checks they never overlap); friends take them in join order and the mansion's lines join
+  them, dotted where a place is open.
+- **The look:** paper in the season's tint (春 green, 夏 warm, 秋 ochre, 冬 grey; a dark paper at night), the term's name
+  in vertical brush script with a 節氣 seal, its dates in Chinese numerals, the pentad's line in vertical 宋体 with its
+  gloss, a faint dotted 黄道, the mansion's name and a 二十四节气 › chip that opens the year's ring of 24
+  (`lib/screens/friends_sky_cn.dart`). Group cards show the term's name as their pill.
+- **Fonts:** Ma Shan Zheng (brush) and Noto Serif SC (宋体), SIL OFL 1.1, cut down to the characters used
+  (`assets/fonts/Qingban*.ttf`, about 300 KB together). After changing any word in those two files run
+  `tool/cn_fonts.sh` with the full fonts; the test fails if a character is missing.
+
+## How a China build is made
+
+Two switches, both only at build time, never committed:
+
+1. `dart run tool/apply_brand.dart --edition cn` (from `mobile/`) swaps the app id, the name and the app's own link to
+   the China ones from `mobile/design/brand.json` ("editions", "cn"). It rewrites files in the working copy, so it runs
+   only on a CI runner. Never commit its result: `mobile/test/china_edition_test.dart` fails if the repo holds the China
+   ids.
+2. `--dart-define=EDITION=cn` turns on the China edition in the code (`mobile/lib/core/edition.dart`), with
+   `--dart-define=CN_CLOUD_URL=… --dart-define=CN_CLOUD_KEY=…` for the China server.
+
+## iPhone: TestFlight
+
+`.github/workflows/ios-cn.yml` ("iPhone app (China edition)") builds 轻伴 on a Mac, signs it with the same App Store
+Connect key as the global app and uploads it to the TestFlight of the 轻伴 app record in App Store Connect (Tengbo made it
+on 6 Dec 2026, same individual developer account). It runs:
+
+- for every merge into the native app's branch, like the global app;
+- for a pull request with the label `china-testflight`, so a China change can be tried before it merges.
+
+Builds of the native app's branch also go to 轻伴's **external testers** by themselves (Tengbo made the external group on
+9 Dec 2026: "以后你也请帮忙把同步的test"): job `external` runs `mobile/tool/testflight_external.mjs` with `EDITION=cn`,
+which waits for Apple to process the build, writes What to Test in 中文 (轻伴's own CHANGELOG lines and the shared ones,
+never what only Bluemoon has, such as Ramadan, Android, Google or WhatsApp), adds the build to the external group,
+submits it for TestFlight review and expires older builds still waiting for review. Pull request builds
+(`china-testflight`) stay internal. If 轻伴 ever has more than one external group, set the repository variable
+`CN_TESTFLIGHT_GROUP` to its name.
+
+Its TestFlight version is pinned in `mobile/ios_cn_testflight_version` (0.184.0 from v0.184.1), like the global app's
+`mobile/ios_testflight_version`: Apple fully reviews the first build of each version for external testers (hours), later
+builds of an approved version usually in minutes. Change the file only when Tengbo asks for a new TestFlight version.
+The app's own version (我, What to Test) still comes from `js/version.js`. The build number counts this workflow's runs.
+The TestFlight gate on pull requests watches only the global app's review.
+
+**Apple's reviewers need a way in.** 轻伴 asks for a mainland number before anything else, so on the server run
+`bash install.sh review` once: pick a number nobody uses (for example one starting 1999) and a 6-digit code. That number
+then signs in with that code and no text is sent. Put both in App Store Connect > 轻伴 > TestFlight > Test Information >
+Sign-in required (and later in the App Review information of the store submission). `bash install.sh review off`
+removes it.
+
+Owner steps:
+
+1. App Store Connect, 轻伴, TestFlight: make an internal group (for example "轻伴 Team") and add yourself, with
+   "Enable automatic distribution" on. Builds reach no one until a tester is in a group.
+2. Once the China server exists: GitHub, Settings, Secrets and variables, Actions, **Variables** (not secrets, the
+   values are public): `CN_CLOUD_URL` and `CN_CLOUD_KEY`. Until then the China build has no sign-in.
+
+## 本机号码一键登录 (one-tap with the phone's own number)
+
+Tengbo, 2026-12-07 (a friend's screenshot of 贝壳): "本机号码直接读取 不需要用户自己再去填写了"; he picked "A · 弹窗里一键登录"
+(`/mnt/project-files/fasting-app/china/one-tap/one-tap-options.png`). Tapping 手机号登录 first shows the carrier's own
+sheet with the phone's number half hidden (139 **** 8762), 本机号码一键登录 and 其他手机号登录. 其他手机号登录, a phone
+where the number can't be read (no cellular data, no SIM, a SIM from abroad, roaming outside mainland China, a carrier
+that refuses), or a sign-in the server can't finish, all go to the usual number + text code sheet.
+
+- **SDK:** Alibaba Cloud 号码认证 (the same service as our texts), Flutter package `ali_auth` 1.4.0 (bundles
+  ATAuthSDK). Only 轻伴 carries it: `tool/apply_brand.dart --edition cn` ("oneTap" in brand.json) adds the package and
+  `assets/cn/` and copies `lib/cn/one_tap_ali.dart` over the no-SDK `lib/cn/one_tap_impl.dart`, on the build machine
+  only. The carriers require their own sheet, so the SDK draws it; its look is ours (see "Look" below).
+- **Agreement:** never pre-ticked; the line names 《用户协议》, 《隐私政策》 and the carrier's own terms (the SDK adds them
+  by carrier). The SDK must be listed under third-party SDKs in the privacy policy and in the APP备案.
+- **Server:** the SDK's one-time token goes to `/functions/v1/one-tap`; the helper asks Alibaba for the number
+  (GetMobile, the RAM user `sms` already may) and signs it in through Supabase Auth's own phone code, catching that code
+  in its Send SMS hook instead of texting it (`docs/china-server.md`). One-tap is never held back by the limits on
+  texts (0.183.0). While the server works the app says 正在登录…; if it can't finish, the code sheet opens with one line
+  saying one-tap didn't work this time. `bash install.sh onetap` on the server shows what happened.
+- **Owner steps:** 号码认证 console → 号码认证服务 → 认证方案管理 → 新增认证方案, iOS, Bundle ID
+  `app.bluemoon.fasting.cn`; copy the scheme's 秘钥 into the GitHub Actions **variable** `CN_ONETAP_IOS_KEY` (it ships
+  inside the app by design). Then re-run `bash install.sh` on the server for the new helper. Until the variable is set
+  the sheet goes straight to the text code.
+- **Testing** needs a phone in mainland China with a Chinese SIM and cellular data on.
+- **Cost:** about 0.03 to 0.05 元 per successful one-tap (Alibaba packages, 2026).
+
+Why it didn't come up (test builds): `ios-cn.yml` builds with `--dart-define=CN_ONETAP_DIAG=true`, so when one-tap
+is unavailable the code sheet shows the SDK's result codes in small grey letters under the agreement line
+("一键登录 · 600024 600008 …"; "timeout 12s" when the carrier's sheet never came). **Remove that define before the
+App Store build.** The ali_auth plugin on iPhone never answers `initSdk` (when it goes ahead), `login`, `quitPage` or
+`hideLoading` directly: never `await` them (0.175.1).
+
+
+Look (0.183.0; Tengbo, 2026-12-09: "UI 实在太难看了 根本没有设计完整"): the sheet is Tengbo's pick "A", drawn like
+the app's own sheets, and it is set **natively**, not through the plugin's settings (those could not do it: 0.180.1 was
+sent to a phone in China unseen and its "agree first" card came out broken).
+
+- `mobile/ios/Runner/OneTapSkin.swift` hooks the plugin's `+[PNSBuildModelUtils buildModelWithStyle:target:selector:]`
+  and, when the settings carry `qbLook` (sent by `lib/cn/one_tap_ali.dart`), sets Alibaba's page model (TXCustomModel)
+  by name: the title bar hidden, the sheet's colour and 34 pt top corners, the number, the carrier's line, a yellow
+  capsule, the round tick, the two-line agreement, the "agree first" card (同意并登录 ticks and signs in), and our own
+  views on top: grabber, 登录 and its line, ✕ (tag 1) and the grey 其他手机号登录 (tag 2). Those two answer through the
+  plugin's button event, code 700005 with the tag; pulling the sheet down counts as ✕. `isHideToast` in the settings
+  makes the plugin close the page itself on either. A name a later SDK drops is skipped and logged, never a crash.
+- It links against nothing: Bluemoon compiles the same file and never runs it (no plugin class to find).
+- **See it before shipping it.** Actions → "iPhone app (China edition)" → Run workflow → tick *preview* (looks:
+  `app light plain`). The job builds for the simulator with `lib/cn/one_tap_preview.dart` as the start,
+  `tool/onetap_preview_patch.py` makes the plugin open the SDK's own debug page (made-up number 000****0000, no SIM), and
+  pictures of the sheet, the ticked state, the card, and the result of pressing ✕ and 其他手机号登录 are uploaded
+  (artifact `one-tap`, small copies in the log). It uploads nothing to TestFlight but does use up a build number.
+- What the simulator can't show: a real number, the carrier's real terms name, and the token going to our server. That
+  part is checked on the server with `bash install.sh onetap` (docs/china-server.md) and by a phone in mainland China.
+
+## Anonymous usage numbers (0.180.0)
+
+Tengbo, 2026-12-09: 轻伴 counts how people use it, but with no outside analytics SDK (no TelemetryDeck, no Umeng), so
+nothing new goes on the filing's SDK list and the data stays in mainland China. `lib/state/stats.dart` sends about a dozen
+anonymous events to our own server in Hangzhou (`/functions/v1/events`, see docs/china-server.md):
+
+| Event | When | Extra |
+|---|---|---|
+| `app_open` | the app opens or comes back (at most once per 30 min) | |
+| `setup_done` | setup finished | plan id |
+| `fast_start_first`, `fast_start_second` | the first and second fast start | plan id |
+| `fast_end_first`, `fast_end` | a fast ends | plan id, `goal` or `early` |
+| `group_make`, `group_join`, `invite_send`, `cheer_send` | Friends | |
+| `care_on`, `cheat_day` | Care mode turned on, a cheat day used | |
+| `sign_in` | signed in | `phone` or `onetap` |
+| `live_on` | a fast starts with the Live Activity on (once a day) | |
+
+Plus crash reports (error and stack, cut short, at most 5 a day per phone) to `/functions/v1/crash`. No Ramadan event
+(no Ramadan in 轻伴). Later: paywall seen, trial started.
+
+Each phone gets a random id (32 hex, made on the phone, not the account, the number or the device). Never sent: weight,
+food, how many hours a fast ran, city, phone number, names, anything a friend wrote. Nothing is sent before the person
+agreed to the privacy policy, which in 轻伴 is the tick on the required phone sign-in. Events wait on the phone (at most
+200) and go in batches of 50. Bluemoon sends nothing from here. The server keeps the event list too: change both together.
+The privacy policy on qingbanapp.com must say this (匿名使用统计, 崩溃信息).
+
+## Cheer notifications without Firebase (0.181.0)
+
+`design/brand.json` "noFirebase": `apply_brand --edition cn` takes firebase_core and firebase_messaging out of
+pubspec.yaml and copies `lib/native/push_impl_cn.dart` over `push_impl.dart`, so Push uses `ApnsPort`
+(`lib/native/push_apns.dart`): the iPhone side is `ApnsBridge` in `ios/Runner/AppDelegate.swift` (channel
+`app.fasting/apns`, active only in a bundle id ending in .cn). The token goes to the China server like Bluemoon's, and the
+server sends to Apple (docs/china-server.md). ios-cn.yml stops if Firebase is ever in the China build again. Apple's push
+service is part of iOS, so the filing's SDK list doesn't change; the privacy policy should say push tokens are kept on our
+server in China.
+
+## Android
+
+Not built yet. Mainland Android stores (Huawei, Xiaomi, OPPO, vivo, Tencent) each need the filing number first; the
+build will use the same two switches with `flutter build apk`.
+
+## App Review note for the required sign-in
+
+Apple's guideline 5.1.1(v) asks apps without significant account-based features to work without a login, unless the law
+requires it. When 轻伴 is submitted, the review notes should say: the account is a mainland China mobile number, verified
+by a text code, as China's Cybersecurity Law (网络安全法, Article 24) requires real identity information for services where
+people publish information (Friends: names, groups and cheers); and the backup lives on servers in mainland China. If App
+Review still rejects it, the fallback is the global rule: the app opens signed out, and Friends asks for the phone number.
+
+## Still to do before a China release
+
+The China server and its sign-in settings (`docs/sign-in.md`), the APP备案 filing in Tengbo's name on Alibaba Cloud
+and its number in App Store Connect, a China privacy policy (it must say that 意见反馈 messages are shared with the team's
+飞书 group, run in mainland China, since 0.192.1), China push, and keeping mainland China unticked in the
+global Bluemoon's availability.

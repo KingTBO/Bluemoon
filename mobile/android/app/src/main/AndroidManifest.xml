@@ -1,0 +1,159 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Vibration for taps, the wheels and a reached goal; it keeps working in silent mode (docs/haptics.md) -->
+    <uses-permission android:name="android.permission.VIBRATE"/>
+    <!-- Setup's "Use my location": a rough, city-level fix for the sunrise and sunset; it stays on the phone -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
+    <!-- Signing in and the backup (Supabase): only when the person signs in; everything else works offline -->
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- The running fast in the status bar and on the lock screen (LiveFast.kt). Android 13+ asks once, when the first fast
+         starts; the Me tab's "Show in status bar" switch turns it off. Android 16 can promote it to a Live Update. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS"/>
+    <!-- Goal reached on the minute and the other phone-made notifications (lib/native/notify.dart): exact alarms are asked
+         for once, when the first fast starts; boot completed puts them back after a restart -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+    <!-- Me, Health Connect (lib/native/health.dart): each is asked only when its switch is turned on. Weight from a scale
+         (and the weight typed into Bluemoon, saved back), sleep and resting heart rate during fasts. Read on the phone only. -->
+    <uses-permission android:name="android.permission.health.READ_WEIGHT"/>
+    <uses-permission android:name="android.permission.health.WRITE_WEIGHT"/>
+    <uses-permission android:name="android.permission.health.READ_SLEEP"/>
+    <uses-permission android:name="android.permission.health.READ_RESTING_HEART_RATE"/>
+    <application
+        android:label="@string/app_name"
+        android:allowBackup="false"
+        android:name="${applicationName}"
+        android:icon="@mipmap/ic_launcher">
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:launchMode="singleTop"
+            android:taskAffinity=""
+            android:theme="@style/LaunchTheme"
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"
+            android:hardwareAccelerated="true"
+            android:windowSoftInputMode="adjustResize">
+            <!-- Specifies an Android theme to apply to this Activity as soon as
+                 the Android process has started. This theme is visible to the user
+                 while the Flutter UI initializes. After that, this theme continues
+                 to determine the Window background behind the Flutter UI. -->
+            <meta-data
+              android:name="io.flutter.embedding.android.NormalTheme"
+              android:resource="@style/NormalTheme"
+              />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+            <!-- The way back from an email sign-in link or Google's page: app.bluemoon.fasting://auth?code=...
+                 (lib/cloud/cloud.dart). The code is useless without the secret this phone kept, so no other app can use it. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="app.bluemoon.fasting" android:host="auth"/>
+            </intent-filter>
+            <!-- The invite page's Open in Bluemoon button: app.bluemoon.fasting://join?join=CODE (lib/state/friends.dart, takeLink) -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="app.bluemoon.fasting" android:host="join"/>
+            </intent-filter>
+            <!-- A friend's invite link (https://<the web app>/join/?join=CODE) opens the app instead of the browser. Android checks
+                 the site's .well-known/assetlinks.json, which names this app and its signing key (lib/state/friends.dart, takeLink). -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="https" android:host="bluemoonfast.com" android:pathPrefix="/join"/>
+                <data android:scheme="https" android:host="www.bluemoonfast.com" android:pathPrefix="/join"/>
+                <data android:scheme="https" android:host="lightly-fasting-app.tengbo-zhuang.workers.dev" android:pathPrefix="/join"/>
+            </intent-filter>
+            <!-- Health Connect's "why does Bluemoon ask" link opens the app (Me has the Privacy Policy) -->
+            <intent-filter>
+                <action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE"/>
+            </intent-filter>
+            <!-- the link goes to lib/cloud/cloud.dart (app_links), not to Flutter's page navigation -->
+            <meta-data android:name="flutter_deeplinking_enabled" android:value="false"/>
+        </activity>
+        <!-- Android 14+: the same "privacy policy" link from the system's Health Connect settings -->
+        <activity-alias
+            android:name="ViewPermissionUsageActivity"
+            android:exported="true"
+            android:targetActivity=".MainActivity"
+            android:permission="android.permission.START_VIEW_PERMISSION_USAGE">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW_PERMISSION_USAGE"/>
+                <category android:name="android.intent.category.HEALTH_PERMISSIONS"/>
+            </intent-filter>
+        </activity-alias>
+        <!-- The Moon wallpaper (MoonWallpaper.kt, lib/native/wallpaper.dart, docs/moon-screens.md): set from the close-up's button or from Me -->
+        <service
+            android:name=".MoonWallpaper"
+            android:exported="true"
+            android:label="@string/wp_label"
+            android:permission="android.permission.BIND_WALLPAPER">
+            <intent-filter>
+                <action android:name="android.service.wallpaper.WallpaperService"/>
+            </intent-filter>
+            <meta-data android:name="android.service.wallpaper" android:resource="@xml/moon_wallpaper"/>
+        </service>
+        <!-- Moves the running fast's bar and moon or sun while the app sleeps (LiveFast.kt) -->
+        <receiver android:name=".LiveTick" android:exported="false"/>
+        <!-- Bluemoon's Home Screen widgets (HomeWidgets.kt, docs/widgets.md): small and medium -->
+        <receiver android:name=".HomeWidgetSmall" android:exported="true" android:label="@string/widget_small_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_small"/>
+        </receiver>
+        <receiver android:name=".HomeWidgetMedium" android:exported="true" android:label="@string/widget_medium_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_medium"/>
+        </receiver>
+        <receiver android:name=".WidgetTick" android:exported="false"/>
+        <!-- Draws the widgets' own views on a plain screen for the emulator pictures (tool/widget_shot.sh); not exported,
+             so only adb as root can open it -->
+        <activity android:name=".WidgetPreviewActivity" android:exported="false" android:theme="@android:style/Theme.NoTitleBar.Fullscreen"/>
+        <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver"/>
+        <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationBootReceiver">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED"/>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+                <action android:name="android.intent.action.QUICKBOOT_POWERON"/>
+                <action android:name="com.htc.intent.action.QUICKBOOT_POWERON"/>
+            </intent-filter>
+        </receiver>
+        <!-- Cheer notifications (lib/native/push.dart): the spark icon in gold, on the channel "cheers" -->
+        <meta-data android:name="com.google.firebase.messaging.default_notification_icon" android:resource="@drawable/ic_cheer"/>
+        <meta-data android:name="com.google.firebase.messaging.default_notification_color" android:resource="@color/cheer_gold"/>
+        <meta-data android:name="com.google.firebase.messaging.default_notification_channel_id" android:value="cheers"/>
+        <!-- no analytics: Firebase is only used for Cloud Messaging -->
+        <meta-data android:name="firebase_analytics_collection_deactivated" android:value="true"/>
+        <meta-data android:name="google_analytics_adid_collection_enabled" android:value="false"/>
+        <!-- Don't delete the meta-data below.
+             This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
+        <meta-data
+            android:name="flutterEmbedding"
+            android:value="2" />
+    </application>
+    <!-- Required to query activities that can process text, see:
+         https://developer.android.com/training/package-visibility and
+         https://developer.android.com/reference/android/content/Intent#ACTION_PROCESS_TEXT.
+
+         In particular, this is used by the Flutter engine in io.flutter.plugin.text.ProcessTextPlugin. -->
+    <queries>
+        <!-- is Health Connect on this phone (Android 13 and older need its app) -->
+        <package android:name="com.google.android.apps.healthdata"/>
+        <intent>
+            <action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE"/>
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.PROCESS_TEXT"/>
+            <data android:mimeType="text/plain"/>
+        </intent>
+    </queries>
+</manifest>

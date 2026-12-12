@@ -1,0 +1,66 @@
+# Picks the Mac for the iPhone jobs (ios.yml, ios-cn.yml): Tengbo's MacBook Pro, a self-hosted runner with the label
+# "bluemoon-mac" (Tengbo, 2026-12-09: "Let's use my own mac", after GitHub's shared Macs queued and cancelled every
+# iPhone build that day), or GitHub's own Mac with Xcode 27 (label xcode-27) when his Mac is off. docs/mac-runner.md says how the Mac is set up.
+# Awake = the Mac, asleep = GitHub's (Tengbo, 2026-12-09); a job keeps the Mac awake while it runs (a runner hook there).
+#  - A pull request from a fork always gets GitHub's Mac: this repository is public, and a stranger's code must never
+#    run on Tengbo's laptop.
+#  - Repository variable IOS_RUNNER: "auto" (or unset) = the Mac when it is online, else GitHub's; "mac" = always the
+#    Mac (jobs wait for it while it sleeps); "hosted" = always GitHub's.
+#  - "auto" can only see whether the Mac is online with the repository secret RUNNER_STATUS_TOKEN (a fine-grained token
+#    for this repository with "Administration: Read-only"; GitHub's own token for a run cannot list runners). Without
+#    it, "auto" picks the Mac, and a job waits until the Mac is awake (GitHub cancels it after 24 hours).
+# The answer is a runs-on value as JSON, for `runs-on: ${{ fromJSON(needs.mac.outputs.runs-on) }}`. This job never fails.
+name: Pick the Mac
+on:
+  workflow_call:
+    inputs:
+      runner:
+        description: 'auto, mac or hosted for this run only (a Run workflow choice); empty = IOS_RUNNER'
+        type: string
+        required: false
+        default: ''
+    secrets:
+      RUNNER_STATUS_TOKEN:
+        required: false
+    outputs:
+      runs-on:
+        value: ${{ jobs.pick.outputs.runs-on }}
+permissions:
+  contents: read
+jobs:
+  pick:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    outputs:
+      runs-on: ${{ steps.pick.outputs.runs-on }}
+    steps:
+      - name: Which Mac?
+        id: pick
+        env:
+          GH_TOKEN: ${{ secrets.RUNNER_STATUS_TOKEN }}
+          MODE: ${{ inputs.runner || vars.IOS_RUNNER }}
+          FORK: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
+        run: |
+          mac='["self-hosted","macOS","ARM64","bluemoon-mac"]'
+          # GitHub's Xcode 27 image (macOS 27, arm64), not macos-latest: Apple wants the iOS 27 SDK from April 2027
+          # (ITMS-90725 on 轻伴 164, built on macos-latest with Xcode 26.5), and Tengbo's Mac has Xcode 27 too
+          hosted='"xcode-27"'
+          case "${MODE:-auto}" in
+            hosted) use=hosted; why="asked for: hosted (IOS_RUNNER or Run workflow)" ;;
+            mac)    use=mac;    why="asked for: mac (IOS_RUNNER or Run workflow)" ;;
+            *)
+              if [ -z "$GH_TOKEN" ]; then
+                use=mac; why="no RUNNER_STATUS_TOKEN to see whether it is online, so the job waits for it"
+              else
+                n="$(gh api "repos/$GITHUB_REPOSITORY/actions/runners" \
+                  --jq '[.runners[] | select(.status == "online" and any(.labels[]; .name == "bluemoon-mac"))] | length' 2>/dev/null || echo '?')"
+                if [ "$n" = '?' ]; then use=mac; why="RUNNER_STATUS_TOKEN could not list the runners (expired?), so the job waits for the Mac"
+                elif [ "$n" -gt 0 ]; then use=mac; why="it is online"
+                else use=hosted; why="Tengbo's Mac is offline"
+                fi
+              fi ;;
+          esac
+          if [ "$FORK" = true ]; then use=hosted; why="a pull request from a fork never runs on Tengbo's Mac"; fi
+          if [ "$use" = mac ]; then v="$mac"; who="Tengbo's Mac (bluemoon-mac)"; else v="$hosted"; who="GitHub's Mac with Xcode 27 (xcode-27)"; fi
+          echo "runs-on=$v" >> "$GITHUB_OUTPUT"
+          echo "::notice::iPhone jobs run on $who: $why."
