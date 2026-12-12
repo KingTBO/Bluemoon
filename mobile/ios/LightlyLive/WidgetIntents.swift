@@ -15,7 +15,7 @@ import WidgetKit
 // the notifications and Friends follow. If Dart is not running yet, the tap waits on the phone and Dart applies it, with
 // the time of the tap, when the app next opens.
 //
-// 0.236.1 (Tengbo on a real iPhone, 2026-12-12: "我按开始断食 啥也没有发生 ... 灵动岛没有出来"): since iOS 27 an intent built
+// 0.236.2 (Tengbo on a real iPhone, 2026-12-12: "我按开始断食 啥也没有发生 ... 灵动岛没有出来"): since iOS 27 an intent built
 // into more than one target may run in any of them unless it says where (`allowedExecutionTargets`), and his tap ran in the
 // widget extension, where there is no app to hand it to, so nothing happened. Both intents now ask for the app (`.main`).
 // Should one still run in the extension (an older iPhone deciding otherwise), the extension keeps the tap inside the
