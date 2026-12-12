@@ -13,6 +13,7 @@ import '../state/store.dart';
 import 'push.dart';
 import 'sounds.dart';
 import '../ui/fmt.dart' show clockMs;
+import '../core/now.dart';
 
 /// The notifications the phone makes by itself (0.154.0, plan: https://claude.ai/artifact/Xui4Zap624745izRNPgV2M,
 /// Tengbo's answers 2026-12-04): Goal reached, the long-fast check-in and Time to start; since 0.163.0 also Breaks: a
@@ -38,7 +39,7 @@ class Notify extends ChangeNotifier {
   static NotifyPort Function() port = () => LocalPort();
   static bool Function() enabled = () => !kIsWeb;
   static String Function() os = () => Platform.isIOS ? 'ios' : 'android';
-  static int Function() clock = () => DateTime.now().millisecondsSinceEpoch;
+  static int Function() clock = () => Now.ms();
 
   /// The switches in Me, Notifications, and how each starts (Tengbo kept the proposed defaults, 2026-12-04).
   /// 'breaks' (0.163.0, issue #366): the take-care note when someone marks themselves unwell, and the morning note after a break.

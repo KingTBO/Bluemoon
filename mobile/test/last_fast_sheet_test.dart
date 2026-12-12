@@ -4,6 +4,7 @@
 import 'dart:convert';
 
 import 'package:fasting_app/core/core.dart';
+import 'package:fasting_app/core/now.dart';
 import 'package:fasting_app/main.dart';
 import 'package:fasting_app/screens/last_fast_sheet.dart';
 import 'package:fasting_app/state/store.dart';
@@ -12,6 +13,8 @@ import 'package:fasting_app/ui/fmt.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'support/clock.dart';
 
 Future<void> settle(WidgetTester t, [int ms = 1200]) async {
   for (var i = 0; i < ms ~/ 100; i++) {
@@ -22,9 +25,11 @@ Future<void> settle(WidgetTester t, [int ms = 1200]) async {
 Finder k(String key) => find.byKey(ValueKey(key));
 final title = find.text('Your last fast');
 
-/// Today in the eating window: a fast of [fastH] hours (goal [goalH]) that ended [agoH] hours ago.
-Future<Store> eating(WidgetTester t, {double fastH = 16.5, double goalH = 16, double agoH = 2.5, bool zh = false, bool care = false, String? plan, String? feel, bool reduce = false}) async {
-  final now = DateTime.now().millisecondsSinceEpoch, end = now - (agoH * H).round();
+/// Today in the eating window: a fast of [fastH] hours (goal [goalH]) that ended [agoH] hours ago, seen [at] (a
+/// Tuesday afternoon unless a test says otherwise, so it reads the same on any day at any hour).
+Future<Store> eating(WidgetTester t, {double fastH = 16.5, double goalH = 16, double agoH = 2.5, bool zh = false, bool care = false, String? plan, String? feel, bool reduce = false, DateTime? at}) async {
+  pinNow(at ?? DateTime(2026, 12, 15, 14), t);
+  final now = Now.ms(), end = now - (agoH * H).round();
   SharedPreferences.setMockInitialValues({
     'lightly:v1': jsonEncode({
       'v': 1,
@@ -48,10 +53,10 @@ Future<Store> eating(WidgetTester t, {double fastH = 16.5, double goalH = 16, do
   return s;
 }
 
-/// Today's line under the timer speaks for 6 seconds before the "Last fast" line takes its place.
+/// Today's line under the timer speaks for 6 seconds before the "Last fast" line takes its place. The pinned clock
+/// moves with the pumps, so this takes no real time (it waited 6.3 real seconds each time until 0.238.2).
 Future<void> tipGoesQuiet(WidgetTester t) async {
-  await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 6300)));
-  await settle(t, 1100);
+  await settle(t, 7400);
 }
 
 Fast fast(double h, double goalH) => Fast(id: 'x', start: 0, end: (h * H).round(), goalH: goalH, plan: '${goalH.round()}');

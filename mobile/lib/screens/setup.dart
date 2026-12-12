@@ -30,6 +30,7 @@ import 'friends_sky_cn.dart' show cnBrush, cnSong;
 import 'phone_sign_in.dart' show phoneSignInSheet;
 import 'import_sheets.dart';
 import 'today.dart';
+import '../core/now.dart';
 
 part 'setup_spring.dart';
 part 'setup_steps.dart';
@@ -66,8 +67,8 @@ class SetupAnswers {
   // the birthday on the starting point (it gives the age): the wheel starts on a made-up date and nothing is set until
   // it has been turned, so Continue waits for it
   DateTime? bday;
-  DateTime bdDraft = DateTime(DateTime.now().year - 30, 1, 1);
-  int? get ageNow => bday == null ? null : ageOn(_ymd(bday!), DateTime.now());
+  DateTime bdDraft = DateTime(Now.dt().year - 30, 1, 1);
+  int? get ageNow => bday == null ? null : ageOn(_ymd(bday!), Now.dt());
 
 
   bool has(String k) => why.contains(k);
@@ -437,7 +438,7 @@ class SetupState extends State<SetupScreen> with TickerProviderStateMixin {
 
   /// what the sky is doing where you are right now: the sun by day, the moon by night
   ({bool sun, String sky}) _skyNow() {
-    final now = DateTime.now().millisecondsSinceEpoch, pi = placeInfo(s.place, now), hp = placeHour(pi, now), sun = sunTimes(pi, now);
+    final now = Now.ms(), pi = placeInfo(s.place, now), hp = placeHour(pi, now), sun = sunTimes(pi, now);
     final k = skyAt(hp, sun).id, day = moonAmt(hp, sun) < .5;
     return (sun: day, sky: day ? (['dawn', 'morning', 'day', 'sunset'].contains(k) ? k : 'day') : 'night');
   }
@@ -605,7 +606,7 @@ class SetupState extends State<SetupScreen> with TickerProviderStateMixin {
     Map<String, dynamic>? body;
     if (!risky && ob.has('lose') && ob.bodyDone && !ob.skip && weightFit(age: ob.ageNow, kg: ob.kg)) {
       final g = goalVal();
-      body = {'age': ob.ageNow, 'kg': (ob.kg * 10).round() / 10, 'unit': ob.unit, 'at': DateTime.now().millisecondsSinceEpoch, if (g != null) 'goal': (ob.goal! * 10).round() / 10};
+      body = {'age': ob.ageNow, 'kg': (ob.kg * 10).round() / 10, 'unit': ob.unit, 'at': Now.ms(), if (g != null) 'goal': (ob.goal! * 10).round() / 10};
     }
     final from = _now();
     leaving = true; // before the store says setup is done, so the welcome's sign-in path doesn't take it for a backup

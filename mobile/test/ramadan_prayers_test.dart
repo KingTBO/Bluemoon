@@ -6,6 +6,7 @@
 import 'dart:convert';
 import 'dart:math' as math;
 
+import 'package:fasting_app/core/now.dart';
 import 'package:fasting_app/core/core.dart';
 import 'package:fasting_app/main.dart';
 import 'package:fasting_app/native/notify.dart';
@@ -56,7 +57,7 @@ Future<Store> today(WidgetTester t, int now, {Map<String, dynamic> more = const 
 }
 
 void main() {
-  tearDown(() => TodayScreen.clock = () => DateTime.now().millisecondsSinceEpoch);
+  tearDown(() => TodayScreen.clock = Now.ms);
 
   group('the rules', () {
     test('the sun path stays inside its card in every season, Oslo winter too (Tengbo, 10 Dec 2026)', () async {

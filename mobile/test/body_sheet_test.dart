@@ -2,6 +2,7 @@
 // It stays information: nothing beyond the plan, nothing in Care mode, no numbers read off the picture.
 import 'dart:convert';
 
+import 'package:fasting_app/core/now.dart';
 import 'package:fasting_app/core/core.dart';
 import 'package:fasting_app/main.dart';
 import 'package:fasting_app/screens/body_sheet.dart';
@@ -12,6 +13,8 @@ import 'package:fasting_app/ui/today_parts.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'support/clock.dart';
 
 Future<void> settle(WidgetTester t, [int ms = 1200]) async {
   for (var i = 0; i < ms ~/ 100; i++) {
@@ -24,13 +27,15 @@ Finder k(String key) => find.byKey(ValueKey(key));
 /// A time as the sheet says it: the clock alone today, with its day on another one ("tomorrow 00:17", "Last night
 /// 23:10"). Every clock time a test reads goes through this, so the tests hold at any hour of the day.
 String when(int ms, {bool zh = false, bool cap = false}) {
-  final now = DateTime.now().millisecondsSinceEpoch;
+  final now = Now.ms();
   return dayKey(ms) == dayKey(now) ? clockMs(ms) : nearTxt(ms, now, zh, cap: cap);
 }
 
-/// Today during a fast that began [inH] hours ago with a goal of [goalH].
-Future<Store> fasting(WidgetTester t, double inH, {double goalH = 16, bool zh = false, bool care = false, bool reduce = false, String? plan, bool lit = false, int wait = 1000, Size size = const Size(412, 915)}) async {
-  final now = DateTime.now().millisecondsSinceEpoch;
+/// Today during a fast that began [inH] hours ago with a goal of [goalH], seen [at] (a Tuesday afternoon unless a
+/// test says otherwise, so the sheet's "tomorrow 00:17" and the stages read the same on any day at any hour).
+Future<Store> fasting(WidgetTester t, double inH, {double goalH = 16, bool zh = false, bool care = false, bool reduce = false, String? plan, bool lit = false, int wait = 1000, Size size = const Size(412, 915), DateTime? at}) async {
+  pinNow(at ?? DateTime(2026, 12, 15, 14), t);
+  final now = Now.ms();
   SharedPreferences.setMockInitialValues({
     'lightly:v1': jsonEncode({
       'v': 1,
@@ -164,16 +169,19 @@ void main() {
     expect(find.textContaining('Natalucci'), findsOneWidget, reason: 'every claim keeps its source');
   });
 
-  testWidgets('a stage that the goal cuts short counts up to the goal, not past it', (t) async {
-    final s = await fasting(t, 13.5);
-    await t.tap(find.text('fat burning speeds up'));
-    await settle(t);
-    expect(t.widget<Text>(k('bodyStage')).data, 'Fat burning speeds up');
-    expect(find.text('Goal ${when(s.cur!.start + 16 * H)}'), findsOneWidget);
-    expect(find.textContaining('Next about'), findsNothing);
-    final bar = t.widget<FractionallySizedBox>(find.descendant(of: k('bodyBar'), matching: find.byType(FractionallySizedBox)));
-    expect(bar.widthFactor, closeTo(1.5 / 4, .01));
-  });
+  // at 22:00 the goal falls after midnight, so the sheet says it with its day ("tomorrow 00:30"): both, on purpose
+  for (final at in [DateTime(2026, 12, 15, 14), DateTime(2026, 12, 15, 22)]) {
+    testWidgets('a stage that the goal cuts short counts up to the goal, not past it (${at.hour}:00)', (t) async {
+      final s = await fasting(t, 13.5, at: at);
+      await t.tap(find.text('fat burning speeds up'));
+      await settle(t);
+      expect(t.widget<Text>(k('bodyStage')).data, 'Fat burning speeds up');
+      expect(find.text('Goal ${when(s.cur!.start + 16 * H)}'), findsOneWidget);
+      expect(find.textContaining('Next about'), findsNothing);
+      final bar = t.widget<FractionallySizedBox>(find.descendant(of: k('bodyBar'), matching: find.byType(FractionallySizedBox)));
+      expect(bar.widthFactor, closeTo(1.5 / 4, .01));
+    });
+  }
 
   testWidgets('past the goal the picture runs on to now, and a stage reached beyond the plan is listed', (t) async {
     final s = await fasting(t, 19);

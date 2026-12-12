@@ -11,6 +11,7 @@ import '../core/edition.dart';
 import '../state/ram.dart';
 import '../state/store.dart';
 import 'live.dart';
+import '../core/now.dart';
 
 /// The Moon wallpaper on Android (Tengbo picked "C · Android live wallpaper" from pictures, 2026-12-11, after asking for
 /// the Moon as the phone's screensaver, then asked for it to be the close-up itself, moving, set from the close-up): the
@@ -125,7 +126,7 @@ class Wallpaper extends ChangeNotifier {
     if (s == null) return;
     // an erased phone starts over, the hint with it
     hintFrom(s.prefs);
-    final now = DateTime.now().millisecondsSinceEpoch;
+    final now = Now.ms();
     final p = payload(s, now);
     final key = jsonEncode({...p, 'sky': null, 'day': now ~/ D});
     if (key == _sent) return;

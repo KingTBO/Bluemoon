@@ -23,8 +23,9 @@ import '../ui/theme.dart';
 import 'body_sheet.dart' show FuelColors, nowTx;
 import 'save_card.dart';
 import 'today_sheets.dart' show editFastSheet;
+import '../core/now.dart';
 
-int _now() => DateTime.now().millisecondsSinceEpoch;
+int _now() => Now.ms();
 
 /// The fast the sheet looks back on: the last one that ended, while no fast runs. Null where there is nothing to show
 /// (no fast yet, a fast running, or a Ramadan fast).

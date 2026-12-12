@@ -67,7 +67,7 @@ const _ramadan = [
 
 /// when Ramadan mode starts: "On now" during the season, otherwise the next first day, "From Feb 8"
 String ramFromTxt(bool zh) {
-  final today = dayKey(DateTime.now().millisecondsSinceEpoch);
+  final today = dayKey(Now.ms());
   for (final r in _ramadan) {
     final st = r[0] as String, end = addDays(st, (r[1] as int) - 1);
     if (today.compareTo(st) >= 0 && today.compareTo(end) <= 0) return zh ? '进行中' : 'On now';
@@ -679,8 +679,8 @@ extension _Steps on SetupState {
         _pk('obBd', l('Birthday', '生日'), ob.bday == null ? l('Add', '添加') : DateWheel.label(ob.bday!, zh), ink, DateWheel(
           key: const ValueKey('obBdW'),
           value: ob.bdDraft,
-          minYear: DateTime.now().year - 100,
-          maxYear: DateTime.now().year - 13,
+          minYear: Now.dt().year - 100,
+          maxYear: Now.dt().year - 13,
           zh: zh,
           band: ink.fill,
           ink: ink.label,
@@ -726,7 +726,7 @@ extension _Steps on SetupState {
     final sp = springOn ? SpringColors(pal.dark) : null; // 节后轻断季: the sun's walk is drawn on the paper
     final ink = sp != null ? _Ink.paper(sp) : _Ink.sky(pal);
     final p = s.place, hereOk = p.key == 'here' && !hereStale(p), picked = p.key != 'here' && p.key != 'zone', set = hereOk || picked;
-    final now = DateTime.now().millisecondsSinceEpoch, sun = sunTimes(placeInfo(p, now), now), pol = sun.polar != null;
+    final now = Now.ms(), sun = sunTimes(placeInfo(p, now), now), pol = sun.polar != null;
     // once the place is known the line is the city alone, as a weather app shows it (Tengbo, 2 Dec 2026); a shared
     // location takes the arrow that marks where you are. Only a spot with no listed city near keeps the old words.
     final city = hereOk ? hereCity(p, zh) : (picked ? placeName(p, zh) : null);
@@ -826,7 +826,7 @@ extension _Steps on SetupState {
     final pid = rk && ob.plan != 'custom' ? '13' : (ob.plan ?? (ob.before ? '16' : '13'));
     final pl = planById(pid, ch);
     final a = ob.start.split(':'), uh = int.parse(a[0]) + int.parse(a[1]) / 60;
-    final now = DateTime.now().millisecondsSinceEpoch, pi = placeInfo(s.place, now), hp = placeHour(pi, now), sun = sunTimes(pi, now);
+    final now = Now.ms(), pi = placeInfo(s.place, now), hp = placeHour(pi, now), sun = sunTimes(pi, now);
     final moon = moonAmt(uh, sun) >= .5;
     // 中文 has no spaces: the sentence comes in two halves that wrap as wholes, so a line never breaks inside 第一轮
     List<String> first;

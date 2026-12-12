@@ -4,6 +4,7 @@
 // Ramadan 1448 = 8 February to 8 March 2027 (29 days), so Eid is 9 March; Shawwal 1448 runs to 7 April.
 import 'dart:convert';
 
+import 'package:fasting_app/core/now.dart';
 import 'package:fasting_app/core/core.dart';
 import 'package:fasting_app/core/ramadan.dart';
 import 'package:fasting_app/main.dart';
@@ -57,7 +58,7 @@ Future<Store> open(WidgetTester t, int now, {Map<String, dynamic> more = const {
 }
 
 void main() {
-  tearDown(() => TodayScreen.clock = () => DateTime.now().millisecondsSinceEpoch);
+  tearDown(() => TodayScreen.clock = Now.ms);
 
   group('the rules', () {
     test('Eid is the day after the last day, and it follows the person\'s own month', () async {
