@@ -38,9 +38,10 @@ import java.util.Locale
  * It is drawn as a journey (Tengbo's pick "A · Route", 2 Dec 2026), from the time the fast started to its goal: the app's
  * own curved line, as on iPhone, with a dot at each end and the moon or sun riding it, between the start and goal times.
  * A notification can't draw, so the line is a picture made here and shown in the app's own layout.
- * That layout is why it is not a Live Update on Android 16 and newer: only Android's own styles may be one, and with it
- * goes the chip in the status bar. Tengbo chose the curve over the chip (CURVE_EVERYWHERE); the Live Update, with
- * Android's straight bar and marks at sunrise and sunset, is still here behind that switch.
+ * Only Android's own styles may be a Live Update, so on Android 16 and newer the fast is one instead (Tengbo, 12 Dec
+ * 2026, picked "A · Pill, Android's own bar" after asking how people get back to the app from the lock screen): a pill
+ * in the status bar and on the lock screen that opens the app, and Android's straight bar with marks at sunrise and
+ * sunset. Older phones keep the curved line (CURVE_EVERYWHERE).
  * Quiet at the start, a countdown near the end: with more than 4 hours left nothing counts; in the last 4 hours the
  * notification's own countdown runs (it counts by itself). The line and the moon or sun move when the app ticks (every minute while it is open) or when a quiet alarm
  * wakes it (about every 15 minutes, when the last 4 hours begin, and at the goal). At the goal it changes to "Goal
@@ -60,11 +61,11 @@ object LiveFast {
     /** The last stretch before the goal, when the countdown shows. */
     private const val NEAR = 4 * 60 * 60 * 1000L
     /**
-     * The app's own curved line on Android 16 and newer too, which gives up the Live Update and its status bar chip.
-     * Tengbo's pick on 2 Dec 2026 ("B · Curved line everywhere", knowing the chip goes). False brings the chip back,
-     * with Android's straight bar and a dot at each end.
+     * True would draw the app's own curved line on Android 16 and newer too, giving up the Live Update and its status
+     * bar pill (Tengbo's pick of 2 Dec 2026, "B · Curved line everywhere"). Tengbo turned that round on 12 Dec 2026 and
+     * picked "A · Pill, Android's own bar": the pill is the way back to the app from the lock screen.
      */
-    private const val CURVE_EVERYWHERE = true
+    private const val CURVE_EVERYWHERE = false
 
     private var activity: Activity? = null
 
