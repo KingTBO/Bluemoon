@@ -1,6 +1,7 @@
 // Today answers a finger up and down (Tengbo, 2026-12-03: "people swipe up, down, left and right ... instead of tap on
 // the moon, users pull to increase the full size of the moon"). Down pulls the moon out of its place, up pulls the
 // "What is happening now" sheet from the bottom, and both follow the finger.
+import 'package:fasting_app/core/now.dart';
 import 'package:fasting_app/core/core.dart';
 import 'package:fasting_app/screens/days.dart';
 import 'package:fasting_app/screens/today.dart';
@@ -27,7 +28,7 @@ Map<String, dynamic> nightPlace() {
     ('Asia/Tokyo', 9, 135.0),
     ('Pacific/Guadalcanal', 11, 165.0),
   ];
-  final utc = DateTime.now().toUtc(), h = utc.hour + utc.minute / 60;
+  final utc = Now.dt().toUtc(), h = utc.hour + utc.minute / 60;
   double far(int off) {
     final d = ((h + off - 1) % 24 + 24) % 24; // hours past 1 at night
     return d > 12 ? 24 - d : d;
@@ -41,7 +42,7 @@ Future<Store> today(WidgetTester t, {bool care = false, bool fasting = true, Map
   MoonCloseUp.reset();
   Orb.flat = false;
   await t.runAsync(OrbAssets.load);
-  final now = DateTime.now().millisecondsSinceEpoch;
+  final now = Now.ms();
   final s = await openMe(
     t,
     size: const Size(393, 852),

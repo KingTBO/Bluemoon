@@ -8,6 +8,7 @@ import 'package:adhan_dart/adhan_dart.dart' as a;
 
 import 'dates.dart';
 import 'sun.dart';
+import 'now.dart';
 
 /// Iftar is never sooner than this many minutes after sunset, whatever the method says.
 const int safeMaghribMin = 2;
@@ -159,7 +160,7 @@ PrayerDay prayerDay(PlaceInfo pi, String? method, {int? at, bool? hanafi, bool r
   // Inside the polar circle (Tromsø in winter) the times come from the nearest latitude where the sun rises and sets.
   p.polarCircleResolution = a.PolarCircleResolution.aqrabBalad;
   if (ramadan && m.id == 'uqa') p.ishaInterval = 120;
-  final local = DateTime.fromMillisecondsSinceEpoch((at ?? DateTime.now().millisecondsSinceEpoch) + (pi.off * H).round(), isUtc: true);
+  final local = DateTime.fromMillisecondsSinceEpoch((at ?? Now.ms()) + (pi.off * H).round(), isUtc: true);
   final t = a.PrayerTimes(
       date: DateTime.utc(local.year, local.month, local.day), coordinates: a.Coordinates(pi.lat, pi.lon), calculationParameters: p);
   int ms(DateTime d) => d.millisecondsSinceEpoch;

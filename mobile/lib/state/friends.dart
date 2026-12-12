@@ -21,6 +21,7 @@ import '../screens/friends_cheer.dart' show FrFx, FrFly;
 import 'ram.dart';
 import 'store.dart';
 import 'stats.dart';
+import '../core/now.dart';
 
 typedef FrRow = Map<String, dynamic>;
 
@@ -63,7 +64,7 @@ class Friends extends ChangeNotifier {
   Friends(this.s);
 
   static const _k = 'lightly:friends';
-  static int Function() clock = () => DateTime.now().millisecondsSinceEpoch;
+  static int Function() clock = () => Now.ms();
 
   List<FrRow> groups = [];
   FrRow? profile; // {display_name, avatar}: the name for groups, never taken from the email address
