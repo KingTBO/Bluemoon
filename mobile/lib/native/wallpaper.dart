@@ -95,6 +95,11 @@ class Wallpaper extends ChangeNotifier {
       ? ['轻伴', first ? '准备开始首次断食' : '准备开始下一次断食', first ? '首次断食' : '准备好了']
       : ['Bluemoon', first ? 'Ready for your first fast' : 'Ready for your next fast', first ? 'First fast' : 'Ready'];
 
+  /// The line that tells people a double tap on the Moon at home opens the app (Tengbo asked "how do we let people
+  /// know this", 2026-12-12, and picked "B · The Moon tells you"): the wallpaper shows it under its words the first
+  /// three times the home screen shows, then never again on that phone (MoonWallpaper.kt, `tapHint`).
+  static String tapWords({required bool zh}) => zh ? '双击月亮，打开轻伴' : 'Double-tap the Moon to open';
+
   /// What the wallpaper draws from, for this state at [now].
   static Map<String, dynamic> payload(Store s, int now) {
     final c = s.cur, le = s.lastFast;
@@ -117,6 +122,7 @@ class Wallpaper extends ChangeNotifier {
       if (c == null && le != null && le.ended) 'rest': discFill(hours(le), le.goalH),
       if (c == null && le != null && le.ended) 'restUntil': le.end! + (s.eatFor(le) * H).round(),
       'sky': LiveFast.skyTurns(s.place, now),
+      'tap': tapWords(zh: zh),
     };
   }
 
