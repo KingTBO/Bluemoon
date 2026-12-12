@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import '../core/now.dart';
 
 /// The app's sounds, the set "Light" (Tengbo picked it, 2026-12-07; listening page
 /// https://claude.ai/artifact/AajobSzr383csfh2rCRHRK, docs/sounds.md). One material (soft-struck glass with a slow
@@ -27,7 +28,7 @@ class Sounds {
   static bool enabled = true;
 
   /// The clock, so tests can set the hour.
-  static DateTime Function() clock = DateTime.now;
+  static DateTime Function() clock = Now.dt;
 
   /// What reached the phone side, for tests.
   @visibleForTesting

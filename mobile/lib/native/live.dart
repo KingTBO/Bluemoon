@@ -8,6 +8,7 @@ import '../state/ram.dart';
 import '../state/store.dart';
 import 'haptics.dart';
 import 'sounds.dart';
+import '../core/now.dart';
 
 /// The running fast outside the app: a Live Activity on iPhone (the Dynamic Island and the Lock Screen,
 /// ios/LightlyLive) and a Live Update on Android (an ongoing notification with a status bar chip, LiveFast.kt).
@@ -42,7 +43,7 @@ class LiveFast {
         s.goTab?.call(0); // End fast in the Live Activity or the notification: Today, ready to hold
       } else if (u.host == 'start') {
         s.goTab?.call(0); // Start in the eating window's Live Activity or notification
-        startFromLink(s, DateTime.now().millisecondsSinceEpoch);
+        startFromLink(s, Now.ms());
       } else {
         before?.call(u);
       }
@@ -154,7 +155,7 @@ class LiveFast {
   static Future<void> sync({bool fresh = false}) async {
     final s = _s;
     if (s == null) return;
-    final now = DateTime.now().millisecondsSinceEpoch;
+    final now = Now.ms();
     final p = payload(s, now);
     try {
       if (p == null) {

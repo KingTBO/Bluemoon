@@ -5,6 +5,7 @@
 // TZ=Europe/Oslo (as CI does). Ramadan 1448 starts 8 February 2027; Eid is 9 March.
 import 'dart:convert';
 
+import 'package:fasting_app/core/now.dart';
 import 'package:fasting_app/cloud/cloud.dart';
 import 'package:fasting_app/core/fasts.dart';
 import 'package:fasting_app/screens/friends_sheets.dart';
@@ -58,8 +59,8 @@ void main() {
   });
   tearDown(() {
     Cloud.client = http.Client.new;
-    Friends.clock = () => DateTime.now().millisecondsSinceEpoch;
-    TodayScreen.clock = () => DateTime.now().millisecondsSinceEpoch;
+    Friends.clock = Now.ms;
+    TodayScreen.clock = Now.ms;
   });
 
   /// The dawn of 21 February 2027 in Oslo (day 14), read off the app's own prayer engine.

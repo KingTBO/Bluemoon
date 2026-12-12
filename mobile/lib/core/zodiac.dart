@@ -2,6 +2,7 @@
 // person's own local date. Every sign has ten slots along its figure, in the order people join (you first), and an engraved
 // figure (assets/sky/*.webp, from Sidney Hall's Urania's Mirror, 1825, public domain).
 import 'dart:math' as math;
+import 'now.dart';
 
 class Sign {
   final String k, en, zh;
@@ -30,7 +31,7 @@ const _mon = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oc
 /// "2026-11-08" -> the sign that month and day fall in.
 Sign signAt(String day) {
   final m = RegExp(r'^(\d{4})-(\d{2})-(\d{2})').firstMatch(day);
-  final now = DateTime.now();
+  final now = Now.dt();
   final mo = m == null ? now.month : int.parse(m[2]!), d = m == null ? now.day : int.parse(m[3]!);
   final v = mo * 100 + d;
   for (final s in signs) {

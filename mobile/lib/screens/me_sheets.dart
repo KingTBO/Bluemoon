@@ -16,11 +16,12 @@ import '../ui/wheel.dart';
 import '../ui/toast.dart';
 import 'import_sheets.dart';
 import 'me.dart';
+import '../core/now.dart';
 
 // The sheets that open from Me, built like the web app's (js/app.js): choiceSheet, placeSheet and placeFind, timeOffSheet,
 // offTravelSheet and offUnwellSheet, careSheet and careConfirm, bodySheet, and Erase everything.
 
-int _now() => DateTime.now().millisecondsSinceEpoch;
+int _now() => Now.ms();
 const _spr = Cubic(.2, 1, .3, 1); // the web app's --spr
 
 String themeLabel(String t, bool zh) => switch (t) {
@@ -1104,7 +1105,7 @@ class _AboutYouState extends State<_AboutYou> {
     builder: (c, _) {
       final b = s.body, zh = Lang.of(c), pal = Palette.of(c);
       String l(String en, String z) => zh ? z : en;
-      final now = DateTime.now();
+      final now = Now.dt();
       // 斤 is offered in Chinese only (Tengbo, 2026-11-30): in English a 斤 weight shows in kg
       final units = zh ? const ['kg', 'lb', 'jin'] : const ['kg', 'lb'];
       final saved = b?['unit'] as String? ?? 'kg', u = units.contains(saved) ? saved : 'kg';

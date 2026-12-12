@@ -43,6 +43,7 @@ import 'phone_sign_in.dart';
 import 'today.dart' show TodayScreen;
 import 'today_sheets.dart';
 import '../ui/platform_look.dart';
+import '../core/now.dart';
 
 // Me, built like the web app's renderMe (js/app.js): the account card, then grouped rows with a coloured icon tile each
 // (gold for fasting and care, navy for the app, grey for data and about, red for erase).
@@ -167,7 +168,7 @@ class _MeScreenState extends State<MeScreen> {
               if (!care && (s.ramOn || s.ramOwed.isNotEmpty)) ...[
                 _gh(pal, l('Why you fast', '你为什么断食')),
                 _group(pal, key: const ValueKey('grpWhy'), [
-                  if (s.ramOn) _sw(pal, 'ramon', MeIcon.moon, 'navy', l('Ramadan mode', '斋月模式'), s.ramOn, (v) => s.ramSetOn(v, DateTime.now().millisecondsSinceEpoch)),
+                  if (s.ramOn) _sw(pal, 'ramon', MeIcon.moon, 'navy', l('Ramadan mode', '斋月模式'), s.ramOn, (v) => s.ramSetOn(v, Now.ms())),
                   // in season, the prayer times and their settings (0.188.0)
                   if (s.ramMode(now)) _row(pal, 'pray', MeIcon.clock, 'navy', l('Prayer times', '礼拜时间'), value: prayMethodShort(s.prayM, zh), onTap: () => prayerSheet(context, s)),
                   // after Ramadan (0.196.0): through Shawwal, and while Monday and Thursday carries on

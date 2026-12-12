@@ -7,6 +7,7 @@
 // in quiet hours), once per break, and a note at 08:00 the morning after a break ends; neither in Care mode.
 import 'dart:convert';
 
+import 'package:fasting_app/core/now.dart';
 import 'package:fasting_app/core/core.dart' show deviceZoneName;
 import 'package:fasting_app/native/notify.dart';
 import 'package:fasting_app/native/push.dart';
@@ -155,7 +156,7 @@ void main() {
     Notify.port = () => p;
     Notify.enabled = () => true;
     Notify.os = () => 'android';
-    Notify.clock = () => DateTime.now().millisecondsSinceEpoch;
+    Notify.clock = Now.ms;
     await Notify.i.attach(s);
     expect(p.asks, 0, reason: 'nothing is asked when the app opens');
     s.start(s.plan, DateTime.now().millisecondsSinceEpoch);
@@ -274,7 +275,7 @@ void main() {
   group('Breaks: the take-care note', () {
     late FakeNotify p;
     late Store s;
-    tearDown(() => Notify.clock = () => DateTime.now().millisecondsSinceEpoch);
+    tearDown(() => Notify.clock = Now.ms);
     Future<void> open({Map<String, dynamic> extra = const {}, int now = 0}) async {
       s = await store(extra: extra);
       p = FakeNotify();

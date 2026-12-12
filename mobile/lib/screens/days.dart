@@ -28,12 +28,13 @@ import 'ram_eid.dart' show ShawwalCard, ramNightOf, ramNightDay, eidMoon;
 import 'today.dart' show TodayScreen;
 import 'today_sheets.dart';
 import '../ui/platform_look.dart';
+import '../core/now.dart';
 
 // Days, built like the web app's renderDays (js/app.js): the total fasted with this month's moon, then the calendar
 // (a month at a time, swiped or stepped, with the tapped day's fasts inside the card), the legend, and Average fast.
 // Left for later, with the work they belong to: last month's recap (the 1st to the 7th) and the import hint. Ramadan mode shows Moons (moons.dart) instead.
 
-int _now() => DateTime.now().millisecondsSinceEpoch;
+int _now() => Now.ms();
 const _spr = Cubic(.2, 1, .3, 1); // the web app's --spr
 const _page = Cubic(.22, 1, .36, 1); // the month pager's curve
 const _discU = Color(0xFFDDDDE2), _discUDark = Color(0xFF85858B); // --disc-u: the unlit part of a day's disc
@@ -121,7 +122,7 @@ class DaysState extends State<DaysScreen> with TickerProviderStateMixin {
   @override
   void initState() {
     super.initState();
-    final d = DateTime.now();
+    final d = Now.dt();
     calY = d.year;
     calM = d.month - 1;
     s.addListener(_changed);
@@ -139,7 +140,7 @@ class DaysState extends State<DaysScreen> with TickerProviderStateMixin {
   }
 
   void _opened() {
-    final d = DateTime.now();
+    final d = Now.dt();
     HealthLink.i.refresh(); // a fast that just ended gets its sleep and heart rate
     setState(() {
       play++;
@@ -172,7 +173,7 @@ class DaysState extends State<DaysScreen> with TickerProviderStateMixin {
   // ---------- months ----------
   /// The first month with a fast, and this month, as y*12+m.
   (int, int) monthRange() {
-    final n = DateTime.now();
+    final n = Now.dt();
     var first = n.millisecondsSinceEpoch;
     for (final f in s.fasts) {
       first = math.min(first, f.start);
@@ -451,7 +452,7 @@ class DaysState extends State<DaysScreen> with TickerProviderStateMixin {
   }
 
   Widget _totals(Palette pal, bool zh, String Function(String, String) l) {
-    final now = _now(), t = totals(everyday(s.fasts)), d = DateTime.now(), since = DateTime.fromMillisecondsSinceEpoch(t.since);
+    final now = _now(), t = totals(everyday(s.fasts)), d = Now.dt(), since = DateTime.fromMillisecondsSinceEpoch(t.since);
     final care = s.care;
     // Ramadan and sunset fasts are counted apart (Tengbo, 2026-12-10): the totals say so, and the last Ramadan has its own line
     final apart = s.fasts.any((f) => f.plan == 'ramadan' || f.plan == 'sunna');
@@ -1009,7 +1010,7 @@ class DaysState extends State<DaysScreen> with TickerProviderStateMixin {
             }),
           ),
           Btn(l('This month', '本月'), key: const ValueKey('pickThis'), sec: true, onTap: () {
-            final n = DateTime.now();
+            final n = Now.dt();
             go(n.year, n.month - 1);
           }),
           Btn(l('Done', '完成'), key: const ValueKey('pickDone'), onTap: () => Navigator.of(c).pop()),
@@ -1020,7 +1021,7 @@ class DaysState extends State<DaysScreen> with TickerProviderStateMixin {
 
   // ---------- Average fast: weeks of this month, or the last six months ----------
   ({String mode, List<({int n, double h, String lab, String full, bool cur})> bars}) avgData(bool zh) {
-    final now = DateTime.now(), nowI = now.year * 12 + now.month - 1, viewI = calY * 12 + calM;
+    final now = Now.dt(), nowI = now.year * 12 + now.month - 1, viewI = calY * 12 + calM;
     if (avgMode == 'months') {
       final endI = viewI < nowI - 5 ? viewI : nowI;
       final d = monthAvgs(everyday(s.fasts), endI ~/ 12, endI % 12, 6);

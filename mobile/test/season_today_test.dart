@@ -5,6 +5,7 @@
 // sky ("上面就不用加这个节气这个东西 太满了"). Not in Care mode, not with 节日外观 off, never in Bluemoon.
 import 'dart:convert';
 
+import 'package:fasting_app/core/now.dart';
 import 'package:fasting_app/cloud/cloud.dart';
 import 'package:fasting_app/core/core.dart';
 import 'package:fasting_app/core/edition.dart';
@@ -32,7 +33,7 @@ Future<Store> openToday(WidgetTester t,
     CloudCfg.cnForTests = ('https://cn.example.com', 'k');
   }
   Cloud.client = FakeSupabase().client;
-  final now = DateTime.now().millisecondsSinceEpoch;
+  final now = Now.ms();
   SharedPreferences.setMockInitialValues({
     'lightly:v1': seeded(lang: china ? 'zh' : 'en', extra: {
       'ramOn': false,

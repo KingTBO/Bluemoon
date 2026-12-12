@@ -14,10 +14,11 @@ import '../ui/toast.dart';
 import '../ui/wheel.dart';
 import 'save_card.dart';
 import 'today.dart';
+import '../core/now.dart';
 
 export 'body_sheet.dart' show nowTx, nowSheet, pullNowSheet;
 
-int _now() => DateTime.now().millisecondsSinceEpoch;
+int _now() => Now.ms();
 
 /// Swap the open sheet for another (the web app replaces the sheet's content).
 void _swap(BuildContext c, void Function() open) {

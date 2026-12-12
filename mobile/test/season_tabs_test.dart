@@ -4,6 +4,7 @@
 // and in Bluemoon.
 import 'dart:ui' as ui;
 
+import 'package:fasting_app/core/now.dart';
 import 'package:fasting_app/core/edition.dart';
 import 'package:fasting_app/native/device.dart';
 import 'package:fasting_app/screens/home.dart' show Home;
@@ -17,6 +18,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'me_test.dart' show k, r, step;
 import 'season_today_test.dart' show openToday;
+import 'support/clock.dart';
 
 void main() {
   final clock = TodayScreen.clock;
@@ -55,7 +57,7 @@ void main() {
     debugDefaultTargetPlatformOverride = TargetPlatform.android;
     addTearDown(() => debugDefaultTargetPlatformOverride = null);
     for (final h in [12, 22]) {
-      TodayScreen.clock = () => DateTime(2027, 2, 20, h).millisecondsSinceEpoch;
+      pinNow(DateTime(2027, 2, 20, h), t); // the whole app, the bar included, sees this day
       await openToday(t, day: null);
       await step(t, 1400);
       final today = t.widget<SpringTabIcon>(k('springIcon0'));
@@ -83,7 +85,7 @@ void main() {
     debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
     addTearDown(() => debugDefaultTargetPlatformOverride = null);
     Device.liquidGlass = true;
-    TodayScreen.clock = () => DateTime(2027, 2, 20, 12).millisecondsSinceEpoch;
+    pinNow(DateTime(2027, 2, 20, 12), t); // the whole app, the bar included, sees this day
     await openToday(t, day: null);
     await step(t, 1400);
     final bar = t.widget<NativeTabBar>(find.byType(NativeTabBar));
@@ -96,19 +98,19 @@ void main() {
   testWidgets('everyday icons with 节日外观 off, outside the season and in Bluemoon', (t) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.android;
     addTearDown(() => debugDefaultTargetPlatformOverride = null);
-    TodayScreen.clock = () => DateTime(2027, 2, 20, 12).millisecondsSinceEpoch;
+    pinNow(DateTime(2027, 2, 20, 12), t); // the whole app, the bar included, sees this day
     await openToday(t, day: null, festive: false);
     await step(t, 1400);
     expect(find.byType(SpringTabIcon), findsNothing);
     expect(find.byType(LineIcon).evaluate().where((e) => (e.widget as LineIcon).d == LineIcon.days), isNotEmpty);
     await t.pumpWidget(const SizedBox());
-    TodayScreen.clock = () => DateTime(2027, 3, 8, 12).millisecondsSinceEpoch;
+    pinNow(DateTime(2027, 3, 8, 12), t); // the whole app, the bar included, sees this day
     await openToday(t, day: null);
     await step(t, 1400);
     expect(find.byType(SpringTabIcon), findsNothing, reason: 'after 惊蛰');
     await t.pumpWidget(const SizedBox());
     editionOverride = null;
-    TodayScreen.clock = () => DateTime(2027, 2, 20, 12).millisecondsSinceEpoch;
+    pinNow(DateTime(2027, 2, 20, 12), t); // the whole app, the bar included, sees this day
     await openToday(t, china: false, day: 7);
     await step(t, 1400);
     expect(find.byType(SpringTabIcon), findsNothing, reason: 'never in Bluemoon');
@@ -116,10 +118,10 @@ void main() {
   });
 }
 
-/// Whether the everyday bar would show the moon now: the bar's sun and moon follow the phone's own clock and place
-/// (home.dart reads `SkyNow` with the real time), so ask the same thing rather than guess the sunrise.
+/// Whether the everyday bar would show the moon now: the bar's sun and moon follow the app's clock and place
+/// (home.dart reads `SkyNow` at `Now`), so ask the same thing rather than guess the sunrise.
 Future<bool> _everydayMoon(WidgetTester t) async {
   final s = t.widget<Home>(find.byType(Home)).store;
-  final id = SkyNow.of(s, DateTime.now().millisecondsSinceEpoch).sky.id;
+  final id = SkyNow.of(s, Now.ms()).sky.id;
   return id == 'night' || id == 'first' || id == 'evening';
 }

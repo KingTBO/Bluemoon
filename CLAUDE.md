@@ -72,13 +72,15 @@ If a rule here and an older line in AGENTS.md disagree, this page is newer. Fix 
 
 - From `mobile/`: `TZ=Europe/Oslo flutter test` and `flutter analyze`. CI runs the tests in Oslo time.
 - Run the tests for the screens you touched. Save the whole suite for big changes.
-- Some tests depend on the date or hour (near midnight, the start of a month). To try a test file at another hour without waiting, run it under `TZ=Etc/GMT-3` and similar (the sign is flipped: `GMT-3` means UTC+3). Run single files in other zones; a whole-suite run in another zone shows false failures.
+- **One clock** (0.238.2): the app asks the time for fasts, days, seasons and the sky through `Now` (`mobile/lib/core/now.dart`), never `DateTime.now()` (that stays only for real elapsed time: fades, cooldowns, sign-in tokens, the second hand). A test that depends on the day or hour pins it with `pinNow(DateTime(...), t)` from `mobile/test/support/clock.dart`; the pinned time moves with the test's pumps, so wait with `t.pump`, never with real seconds. Test the hard moments on purpose (the first of a month, just after midnight, New Year, the day a 节气 begins), as `days_test.dart`, `solar_terms_test.dart` and `body_sheet_test.dart` do. Every test failure on CI from 29 November to 12 December 2026 came from tests reading the real clock; 25 test files still do, so pin a file's clock when you touch it.
+- To try an older, unpinned test file at another hour without waiting, run it under `TZ=Etc/GMT-3` and similar (the sign is flipped: `GMT-3` means UTC+3). Run single files in other zones; a whole-suite run in another zone shows false failures.
 - Never skip, delete or loosen a test to get green.
 
 ## Things that have bitten before
 
 - **No builds after a push?** The builds run through pull request #339. If `main` has drifted and conflicts with the native branch, no builds start. Merge `main` into the native branch (keep `main`'s privacy and terms text), through a pull request.
 - **Version clashes** between pull requests that were open at the same time (see release rule 2).
+- **Google Play on pull requests:** the build number Play sees is the workflow's run number, not the version, so a re-run of an older run is refused once a later run has published ("does not allow any existing users to upgrade"). Since 0.238.4 a pull request only gets a notice for that, and an expired edit is tried again (`mobile/tool/play_upload.sh`). Renumbering the version does not change it.
 - **Secrets:** never paste a key or token into a chat, an issue or a file. If one leaks, tell Tengbo so it can be revoked.
 
 @AGENTS.md
