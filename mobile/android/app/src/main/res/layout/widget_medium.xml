@@ -12,7 +12,18 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:importantForAccessibility="no"
-        android:scaleType="centerCrop" />
+        android:scaleType="fitXY" />
+
+    <!-- the Moon or Sun, drawn each minute it changes: the only picture sent to the launcher (the sky is a drawable),
+         so an update stays far under Android's limit for one (about 1 MB; the whole sky as a picture was up to 2 MB) -->
+    <ImageView
+        android:id="@+id/wg_disc"
+        android:layout_width="112dp"
+        android:layout_height="112dp"
+        android:layout_gravity="center_vertical|start"
+        android:layout_marginStart="28dp"
+        android:importantForAccessibility="no"
+        android:scaleType="fitXY" />
 
     <LinearLayout
         android:layout_width="match_parent"

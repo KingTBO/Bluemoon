@@ -12,12 +12,9 @@ import android.content.SharedPreferences
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
-import android.graphics.Color
-import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
-import android.graphics.Shader
 import android.net.Uri
 import android.os.Build
 import android.view.View
@@ -212,7 +209,11 @@ object HomeWidgets {
             is Phase.Eat -> ph.p
             else -> null
         }
-        v.setImageViewBitmap(R.id.wg_sky, sky(ctx, medium, night, p))
+        // the sky is a drawable and only the disc is a picture: the whole sky drawn as one bitmap was up to 2 MB on a
+        // sharp screen, over Android's limit for one widget update (about 1 MB), sent each minute, and the widgets
+        // flashed, went blank or stopped (Tengbo, 2026-12-12: "they are all very glitching")
+        v.setImageViewResource(R.id.wg_sky, if (!night) R.drawable.widget_sky_day else if (medium) R.drawable.widget_sky_night_medium else R.drawable.widget_sky_night_small)
+        v.setImageViewBitmap(R.id.wg_disc, disc(ctx, medium, night, p))
         val ink = if (night) 0xFFF4EFE2.toInt() else 0xFF1C1C1E.toInt()
         for (id in listOf(R.id.wg_cap, R.id.wg_big, R.id.wg_sub, R.id.wg_line)) v.setTextColor(id, ink)
         // before the goal's clock time: "Ends at 02:00", past it "Reached 02:00"; never "Goal 02:00", which reads like a
@@ -281,37 +282,18 @@ object HomeWidgets {
     }
 
     /**
-     * Today's sky with the Moon or the Sun: the small widget's disc at (114, 44) with a radius of 34, the medium's at
-     * (84, 79) with 56 (the designs, in points). [p] = how far the fast has come (lit from 12 o'clock back round, as on
-     * Today); null = the waiting disc, whole and dim.
+     * The Moon or the Sun, the small widget's 68 dp across (its centre at (114, 44) of the design's 158), the medium's 112
+     * (at (84, 79)); the layouts place it. [p] = how far the fast has come (lit from 12 o'clock back round, as on Today);
+     * null = the waiting disc, whole and dim. Drawn at the screen's sharpness, at most 3x: 0.17 MB small, 0.45 MB medium.
      */
-    fun sky(ctx: Context, medium: Boolean, night: Boolean, p: Double?): Bitmap {
-        val d = ctx.resources.displayMetrics.density
-        val w = (if (medium) 338 else 158) * d
-        val h = 158 * d
-        val b = Bitmap.createBitmap(w.toInt(), h.toInt(), Bitmap.Config.ARGB_8888)
-        val c = Canvas(b)
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-        val top = if (night) 0xFF0E1430.toInt() else 0xFFA9D6F2.toInt()
-        val bottom = if (night) 0xFF1A2250.toInt() else 0xFFE1F0FA.toInt()
-        paint.shader = LinearGradient(0f, 0f, 0f, h, top, bottom, Shader.TileMode.CLAMP)
-        c.drawRect(0f, 0f, w, h, paint)
-        paint.shader = null
-        if (night) {
-            // a scatter of small stars, the same every time
-            var seed = 7L
-            fun r(): Float { seed = (seed * 9301 + 49297) % 233280; return seed / 233280f }
-            val n = (w * h / (1400 * d * d)).toInt()
-            for (i in 0 until n) {
-                paint.color = Color.argb((255 * (0.25f + r() * 0.55f)).toInt(), 255, 255, 255)
-                val x = r() * w
-                val y = r() * h
-                c.drawCircle(x, y, (0.5f + r() * 0.9f) * d / 2 + 0.3f * d, paint)
-            }
-        }
-        val cx = (if (medium) 84 else 114) * d
-        val cy = (if (medium) 79 else 44) * d
+    fun disc(ctx: Context, medium: Boolean, night: Boolean, p: Double?): Bitmap {
+        val d = min(ctx.resources.displayMetrics.density, 3f)
         val r = (if (medium) 56 else 34) * d
+        val size = (2 * r).toInt()
+        val b = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val c = Canvas(b)
+        val cx = size / 2f
+        val cy = size / 2f
         val rect = RectF(cx - r, cy - r, cx + r, cy + r)
         val lit = BitmapFactory.decodeResource(ctx.resources, if (night) R.drawable.widget_moon else R.drawable.widget_sun)
         val dark = BitmapFactory.decodeResource(ctx.resources, if (night) R.drawable.widget_moon_dark else R.drawable.widget_sun_dark)
