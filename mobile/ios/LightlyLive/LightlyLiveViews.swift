@@ -130,7 +130,7 @@ struct CompactEnd: View {
       } else {
         Live.big(a, done: true)
           .multilineTextAlignment(.trailing)
-          .frame(maxWidth: 64)
+          .frame(maxWidth: 76)
       }
     }
     .font(.system(size: 15, weight: .semibold))
