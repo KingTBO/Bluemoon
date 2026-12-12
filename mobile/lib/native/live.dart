@@ -89,7 +89,7 @@ class LiveFast {
       'win': true,
       'start': le.end,
       'goal': a,
-      'goalH': Store.eatH(le),
+      'goalH': s.eatFor(le),
       'lastH': (h * 10).round() / 10,
       'lastP': discFill(h, le.goalH),
       'until': until,
