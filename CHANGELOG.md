@@ -6,6 +6,9 @@ Categories: **feature**, **fix**, **design**, **copy**, **docs**, **performance*
 
 Bluemoon and the China edition 轻伴 are kept apart for testers (Tengbo, 2026-12-06): a change only to 轻伴 says so in its first sentence (start it with "轻伴 (China edition):" or name the China edition), and Bluemoon's TestFlight "What to Test" leaves it out (`mobile/tool/testflight_external.mjs`). A change to both does not name 轻伴 in its first sentence.
 
+## 0.227.0
+- **feature** 轻伴 (China edition): the 「节后轻断 · 第 N 天」 card on Today now says the cheat days at its right, the same words the everyday streak row has under it: 「还有 1 个弹性日」, 「明天是弹性日」, 「弹性日到…」 or 「弹性日已用完」; on 元宵 night 「今晚元宵 · 还有 1 个弹性日」. Tengbo: "节后轻断那一个就是 banner 最好也能加上，就是还有一个弹性日" (the card took the streak row's place in the season, and with it the cheat-day line went missing). 「共 21 天」 goes; the dots already show the season's length. One rule for both places (`_cheatLine` in `today.dart`).
+- Tested: `test/season_today_test.dart` (12: the note on 元宵, on another day, in the real season; the note stays inside the card on 360, 412 and 430 pt phones), `season_lantern_test`, `today_test`, `alignment_test`, `version_test` pass; `flutter analyze` clean; looked at in a 轻伴 web build by day and by night.
 ## 0.225.1
 
 - **fix**: The Moon wallpaper now starts pulling back to the home screen as soon as the phone unlocks. Tengbo: "there's a lag from lock screen to home screen, with the transition between the moon from lock screen to home screen". The Moon waited for Android's "user present" broadcast, which only comes once the lock screen has gone; now, on the lock screen, the wallpaper asks ten times a second whether the phone is still locked (Android says no as the unlock begins), also listens for the lock screen's own "going away" word where Android sends it, and the pull-back itself is a little quicker (its spring from 0.62 to 0.5 s).
