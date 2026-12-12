@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Home Screen widgets' night sky with its stars (HomeWidgets.kt). The stars are the same scatter the widget drew
+     itself until 0.230.2 (seed 7, drawn by mobile/tool/widgets/stars.py); a drawable, so no picture of the sky is sent
+     at each minute. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <gradient android:angle="270" android:startColor="#FF0E1430" android:endColor="#FF1A2250" />
+        </shape>
+    </item>
+    <item>
+        <bitmap android:gravity="fill" android:filter="true" android:src="@drawable/widget_stars_small" />
+    </item>
+</layer-list>

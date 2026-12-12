@@ -276,7 +276,16 @@ struct HomeWidgetEntryView: View {
   @Environment(\.widgetFamily) private var family
 
   var body: some View {
+    // No animation between entries (Tengbo, 2026-12-12, on a real phone: "they are all very glitching"). Since iOS 17
+    // WidgetKit animates every change between timeline entries by default: text with a blurred content transition,
+    // pictures cross-faded, views fading in and out. While a fast runs there is an entry every minute, so the time,
+    // the Moon's wedge and the lines blurred and faded each minute. Apple's way to turn that off, for this view and
+    // everything in it: an identity content transition and transition, and no animation when the entry changes
+    // (a Transaction can't do it in a widget).
     QBWidget(s: e.s, t: e.date, family: family, own: false)
+      .contentTransition(.identity)
+      .transition(.identity)
+      .animation(nil, value: e.date)
   }
 }
 

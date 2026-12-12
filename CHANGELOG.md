@@ -6,6 +6,11 @@ Categories: **feature**, **fix**, **design**, **copy**, **docs**, **performance*
 
 Bluemoon and the China edition 轻伴 are kept apart for testers (Tengbo, 2026-12-06): a change only to 轻伴 says so in its first sentence (start it with "轻伴 (China edition):" or name the China edition), and Bluemoon's TestFlight "What to Test" leaves it out (`mobile/tool/testflight_external.mjs`). A change to both does not name 轻伴 in its first sentence.
 
+## 0.231.1
+
+- **fix**: two causes of the Home Screen widgets glitching are fixed (Tengbo, 2026-12-12, after trying both apps' widgets on his phones: "they are all very glitching ... especially on the bluemoon side"). On iPhone, since iOS 17 WidgetKit animates every change between a widget's moments, and while a fast runs there is one each minute, so the time, the lines and the Moon's light blurred and faded every minute; that is now off for Bluemoon's and 轻伴's widgets alike. On Android, Bluemoon's widget sent the launcher its whole sky as one picture each minute, up to 2 MB on a sharp screen, while Android refuses a widget update over about 1 MB, so it could flash, go blank or stop; now the sky is drawn by Android itself (its stars as before) and only the Moon or Sun goes as a picture, 0.17 MB small and 0.45 MB medium, and it keeps its place when a launcher's widget is not exactly the design's size.
+- Tested: the Kotlin compiles (local kotlinc against android-all); the iPhone change is Apple's documented way ("Animating data updates in widgets and Live Activities"); the checks "widgets" photograph both apps' widgets on this pull request.
+
 ## 0.230.1
 
 - **chore**: the Android check "wallpaper" no longer fails when the waiting Moon's words are on the lock screen but drawn a shade greyer than usual. It failed three times today ("said nothing as the screen woke", 0 bright points) on merges and pull requests that do not touch the wallpaper, while its own picture showed "Bluemoon · Ready for your first fast" clearly: the grey words sat right at its fixed brightness cut of 120. It now counts the points that are brighter as the screen wakes than eight seconds later, once the words have gone, so it still fails if the words never come, and no longer on their shade. Nothing changes in the app.
