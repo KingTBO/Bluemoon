@@ -2,8 +2,10 @@ import AudioToolbox
 import CoreLocation
 import CoreMotion
 import Flutter
+import Security
 import UIKit
 import UserNotifications
+import WidgetKit
 
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
@@ -37,6 +39,56 @@ import UserNotifications
     if let r = engineBridge.pluginRegistry.registrar(forPlugin: "ApnsBridge") {
       ApnsBridge.register(with: r)
     }
+    if let r = engineBridge.pluginRegistry.registrar(forPlugin: "HomeWidgetsBridge") {
+      HomeWidgetsBridge.register(with: r)
+    }
+  }
+}
+
+/// The Home Screen and Lock Screen widgets (lib/native/home_widgets.dart, ios/LightlyLive/HomeWidgets.swift): the app
+/// hands over what Today knows as a small JSON snapshot, kept in a keychain item that the app and its widget extension
+/// share (the access group "app.fasting.widgets" in both entitlements; there is no App Group). The item is filed under
+/// the app's own id, so Bluemoon and 轻伴 on one phone never read each other's, readable after the first unlock (the
+/// widgets redraw on a locked phone) and never backed up or moved to another phone. Then the widgets redraw.
+final class HomeWidgetsBridge: NSObject, FlutterPlugin {
+  static let service = "app.fasting.widgets"
+
+  static func register(with registrar: FlutterPluginRegistrar) {
+    registrar.addMethodCallDelegate(HomeWidgetsBridge(), channel: FlutterMethodChannel(name: "app.fasting/widgets", binaryMessenger: registrar.messenger()))
+  }
+
+  func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
+    guard call.method == "state", let json = call.arguments as? String, let data = json.data(using: .utf8) else {
+      result(FlutterMethodNotImplemented)
+      return
+    }
+    let ok = HomeWidgetsBridge.save(data)
+    WidgetCenter.shared.reloadTimelines(ofKind: "HomeWidget")
+    result(ok)
+  }
+
+  /// The team's prefix comes from Info.plist (AppIdentifierPrefix, filled in when the app is signed).
+  static var group: String? {
+    guard let p = Bundle.main.object(forInfoDictionaryKey: "AppIdentifierPrefix") as? String, !p.isEmpty, !p.hasPrefix("$(") else { return nil }
+    return p + service
+  }
+
+  @discardableResult static func save(_ data: Data) -> Bool {
+    guard let group, let id = Bundle.main.bundleIdentifier else { return false }
+    let q: [String: Any] = [
+      kSecClass as String: kSecClassGenericPassword,
+      kSecAttrService as String: service,
+      kSecAttrAccount as String: id,
+      kSecAttrAccessGroup as String: group,
+    ]
+    let set: [String: Any] = [
+      kSecValueData as String: data,
+      kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly,
+    ]
+    let st = SecItemUpdate(q as CFDictionary, set as CFDictionary)
+    if st == errSecSuccess { return true }
+    if st != errSecItemNotFound { SecItemDelete(q as CFDictionary) }
+    return SecItemAdd(q.merging(set) { $1 } as CFDictionary, nil) == errSecSuccess
   }
 }
 

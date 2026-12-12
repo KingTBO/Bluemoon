@@ -1,0 +1,15 @@
+<!doctype html><meta charset="utf-8"><script src="orb.js"></script><script>
+// Each disc lit (p 1) and unlit (p 0), without glow, cut to the ball: HomeWidgets.swift lays the lit one over the unlit
+// one through Today's wedge. Everyday: the real Moon by night, the real Sun by day. 节后轻断季: the ink moon and the 朱砂 sun.
+const O = new Orb();
+const L = { Moon: { moon: 1, night: 1 }, Sun: { moon: 0, night: 0 }, InkMoon: { moon: 1, night: 1, ink: 1 }, InkSun: { moon: 0, night: 0, ink: 1 } };
+(async () => {
+  await O.init(); const out = {}; const d = 128, K = 3;
+  for (const [k, o] of Object.entries(L)) for (const [suf, p] of [['', 1], ['Dark', 0]]) {
+    const c = O.draw(d, { ...o, p, glow: 0, halo: 0 }, K), s = d * K, off = (c.width - s) / 2;
+    const e = document.createElement('canvas'); e.width = e.height = s; e.getContext('2d').drawImage(c, off, off, s, s, 0, 0, s, s);
+    out['Widget' + k + suf] = e.toDataURL('image/png');
+  }
+  window.OUT = out;
+})();
+</script>
