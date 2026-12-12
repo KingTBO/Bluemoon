@@ -298,6 +298,17 @@ def mean(name, x0, y0, x1, y1, mode="L"):
     im = Image.open(f).convert(mode)
     w, h = im.size
     return ImageStat.Stat(im.crop((int(w * x0), int(h * y0), int(w * x1), int(h * y1)))).mean
+# points at least [by] brighter in [name] than in [base]: the waiting Moon's words, whatever grey Android's lock
+# screen and the slow emulator leave them at (a fixed cut of 120 failed on words drawn at 140 on a 45 Moon, 2026-12-12)
+def lifted(name, base, x0, y0, x1, y1, by=60):
+    f, g = os.path.join(out, name + ".png"), os.path.join(out, base + ".png")
+    if not (os.path.exists(f) and os.path.exists(g)):
+        return None
+    a, b = Image.open(f).convert("L"), Image.open(g).convert("L")
+    w, h = a.size
+    box = (int(w * x0), int(h * y0), int(w * x1), int(h * y1))
+    a, b = a.crop(box).tobytes(), b.resize((w, h)).crop(box).tobytes()
+    return sum(1 for u, v in zip(a, b) if u - v > by)
 bad = False
 moon, dark, sky = mean("preview-night", .62, .46, .92, .58)[0], mean("preview-night", .06, .50, .24, .60)[0], mean("preview-night", .1, .12, .9, .22)[0]
 print("preview: the Moon's lit side %.0f, its dark side %.0f, the sky above it %.0f (of 255)" % (moon, dark, sky))
@@ -360,8 +371,10 @@ if told is not None:
         bad = True
 face = mean("lock-waiting", .80, .50, .96, .62)
 if face is not None:
-    said, later = bright("lock-waiting", .15, .72, .85, .80), bright("lock-waiting-later", .15, .72, .85, .80)
-    print("waiting Moon: its face %.0f (a lit one is over 50), its words %d bright points as the screen wakes, %d eight seconds later" % (face[0], said, later or 0))
+    shone, later = bright("lock-waiting", .15, .72, .85, .80), bright("lock-waiting-later", .15, .72, .85, .80)
+    said = lifted("lock-waiting", "lock-waiting-later", .15, .72, .85, .80)
+    said = shone if said is None else said
+    print("waiting Moon: its face %.0f (a lit one is over 50), its words %d points brighter as the screen wakes than eight seconds later (%d over 120 then, %d after)" % (face[0], said, shone, later or 0))
     if face[0] > 45:
         print("::error::The waiting Moon is lit (%.0f): before a fast starts it should be dark." % face[0])
         bad = True
@@ -371,7 +384,7 @@ if face is not None:
     dark = mean("lock-waiting-later", 0, 0, 1, 1)
     if dark is not None and dark[0] < 3:
         print("::warning::The screen had gone dark before lock-waiting-later was taken: it does not show whether the words went.")
-    if later is not None and later > said * .2:
+    if later is not None and later > max(shone, 400) * .2:
         print("::error::The waiting Moon's words are still there eight seconds after the screen woke (%d bright points)." % later)
         bad = True
     for name in ("home-waiting", "home-waiting-tap"):

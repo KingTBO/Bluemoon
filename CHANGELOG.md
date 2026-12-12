@@ -6,6 +6,11 @@ Categories: **feature**, **fix**, **design**, **copy**, **docs**, **performance*
 
 Bluemoon and the China edition 轻伴 are kept apart for testers (Tengbo, 2026-12-06): a change only to 轻伴 says so in its first sentence (start it with "轻伴 (China edition):" or name the China edition), and Bluemoon's TestFlight "What to Test" leaves it out (`mobile/tool/testflight_external.mjs`). A change to both does not name 轻伴 in its first sentence.
 
+## 0.230.1
+
+- **chore**: the Android check "wallpaper" no longer fails when the waiting Moon's words are on the lock screen but drawn a shade greyer than usual. It failed three times today ("said nothing as the screen woke", 0 bright points) on merges and pull requests that do not touch the wallpaper, while its own picture showed "Bluemoon · Ready for your first fast" clearly: the grey words sat right at its fixed brightness cut of 120. It now counts the points that are brighter as the screen wakes than eight seconds later, once the words have gone, so it still fails if the words never come, and no longer on their shade. Nothing changes in the app.
+- Tested: the new count on the pictures of a failed run (1060 points at half size) and a passing one (1316), and 0 on a picture with no words; `bash -n` on the script; the check itself runs on this pull request.
+
 ## 0.230.0
 
 - **design** The goal's clock time no longer reads like a timer outside the app. Tengbo: "Goal 13:35 ... Lots of people could think this is a timer, not a clock format", and picked "Ends at 13:35" without a clock icon. The Lock Screen card, StandBy, the Android notification, the Moon wallpaper's lock-screen line and 轻伴's widgets now say "Ends at 13:35" (结束于 13:35; a Ramadan fast "Iftar at"), "Ends" under the time at the end of the route, and "Reached 13:35" (达成) once the goal has passed. The small Dynamic Island says "Ends 13:35", and since flame plus words was "too packed", the flame now sits inside the ring on the left in the Moon's place from 12 hours (Tengbo picked "A · Flame inside the ring"). Rule in CLAUDE.md and AGENTS.md.
