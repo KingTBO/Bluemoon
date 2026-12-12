@@ -14,6 +14,30 @@ class Device {
   /// keep the app's own glass. Tests can turn it on to check the layout around it.
   static bool liquidGlass = false;
 
+  /// A phone with little memory (0.241.1, Tengbo: "我们要预防那些用 low-end device ... 不要有 crashes"): an Android phone
+  /// that calls itself low-RAM or gives an app less than 192 MB (as the Moon wallpaper already asks, MoonRenderer.small),
+  /// or an iPhone with less than 2.5 GB. The close-up then opens its maps at half the points (8 MB each, not 32).
+  static bool smallMem = false;
+
+  /// An Android phone that calls itself low-RAM (Android Go): it gets the flat moon and sun until the person turns the
+  /// 3D ones on in Me (the promise on the product page: "older phones get the flat version automatically").
+  static bool lowRam = false;
+
+  /// Asks the phone once at start how much room it has. Tests and the web build keep both false.
+  static Future<void> loadMemory() async {
+    try {
+      final m = await _ch.invokeMapMethod<String, dynamic>('memory').timeout(const Duration(seconds: 2));
+      lowRam = m?['lowRam'] == true;
+      smallMem = lowRam || m?['small'] == true;
+    } on MissingPluginException {
+      // tests and the web build
+    } on PlatformException {
+      // keep the full maps
+    } on TimeoutException {
+      // never hold up the start
+    }
+  }
+
   /// Asks an iPhone for its iOS version once at start.
   static Future<void> loadGlass() async {
     if (kIsWeb || defaultTargetPlatform != TargetPlatform.iOS) return;

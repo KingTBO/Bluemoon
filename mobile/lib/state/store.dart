@@ -9,6 +9,7 @@ import '../core/core.dart';
 import '../core/edition.dart';
 import '../core/prayer.dart';
 import '../core/ramadan.dart';
+import '../native/device.dart';
 import '../native/haptics.dart';
 import '../native/sounds.dart';
 import 'friends.dart';
@@ -192,7 +193,7 @@ class Store extends ChangeNotifier {
   Map<String, dynamic>? careOff; // Me, Health answers: a 14-day wait before Care mode eases {keys, start}
   Map<String, dynamic>? careUndo; // a health answer added in the last 24 hours, with the plan from before {k, at, prev}
   String theme = 'auto'; // Me, Appearance: auto (follows the phone), light, dark
-  bool d3 = true; // Me, 3D moon and sun: off draws the flat disc
+  bool d3 = !Device.lowRam; // Me, 3D moon and sun: off draws the flat disc (off at first on a low-RAM phone, 0.241.1)
   /// The offer to sign in and back up, for someone signed out (Tengbo, 2026-12-08, picked "B · after the first
   /// fast"): {n: times made (1 after the first finished fast, 2 a week later, then never), at: when it was first
   /// made (ms), fid: the fast it was last made on, off: true once its ✕ was tapped}. Null until it is first made.
@@ -294,7 +295,7 @@ class Store extends ChangeNotifier {
     careOff = ((j['profile'] as Map?)?['careOff'] as Map?)?.cast<String, dynamic>();
     careUndo = ((j['profile'] as Map?)?['careUndo'] as Map?)?.cast<String, dynamic>();
     theme = j['theme'] as String? ?? 'auto';
-    d3 = p['d3'] != false;
+    d3 = p['d3'] is bool ? p['d3'] as bool : !Device.lowRam;
     saveAsk = (p['saveAsk'] is Map) ? (p['saveAsk'] as Map).cast<String, dynamic>() : null;
     // test builds up to 0.175.4 offered an email backup once, at the end of the first finished fast: that counts as
     // the first offer, so only the one a week later is left
@@ -380,7 +381,7 @@ class Store extends ChangeNotifier {
         'unlocked': {for (final e in unlocked.entries) '${e.key}': e.value},
         'startedAt': startedAt,
         'hints': hintsOn == null ? null : {'on': hintsOn, 'done': hintsDone, 'at': hintsAt, if (glowSeen) 'glow': true},
-        'prefs': {...p, 'haptics': haptics, if (!sounds) 'sounds': false, if (!liveOn) 'live': false, if (health.values.any((v) => v)) 'health': {for (final e in health.entries) if (e.value) e.key: true}, 'showElapsed': showElapsed, if (usualStart != null) 'usualStart': usualStart, if (!d3) 'd3': false, if (saveAsk != null) 'saveAsk': saveAsk},
+        'prefs': {...p, 'haptics': haptics, if (!sounds) 'sounds': false, if (!liveOn) 'live': false, if (health.values.any((v) => v)) 'health': {for (final e in health.entries) if (e.value) e.key: true}, 'showElapsed': showElapsed, if (usualStart != null) 'usualStart': usualStart, if (d3 == Device.lowRam) 'd3': d3, if (saveAsk != null) 'saveAsk': saveAsk},
         'mod': mod,
         'del': del,
         'cloudUid': cloudUid,
@@ -916,7 +917,7 @@ class Store extends ChangeNotifier {
     careOff = null;
     careUndo = null;
     theme = 'auto';
-    d3 = true;
+    d3 = !Device.lowRam;
     saveAsk = null;
     impTip = null;
     notifyListeners();

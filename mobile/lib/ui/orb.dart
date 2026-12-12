@@ -7,6 +7,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
+import '../native/device.dart';
 import '../native/haptics.dart';
 import 'l10n.dart';
 import 'moon_closeup.dart';
@@ -22,9 +23,9 @@ class OrbAssets {
   final ui.Image? sun;
   OrbAssets(this.program, this.albedo, this.relief, this.sun);
 
-  static Future<ui.Image> _img(String a) async {
+  static Future<ui.Image> _img(String a, {int? width}) async {
     final d = await rootBundle.load(a);
-    final c = await ui.instantiateImageCodec(d.buffer.asUint8List());
+    final c = await ui.instantiateImageCodec(d.buffer.asUint8List(), targetWidth: width);
     return (await c.getNextFrame()).image;
   }
 
@@ -32,17 +33,22 @@ class OrbAssets {
   /// the caller disposes of it when it closes.
   static Future<({ui.Image albedo, ui.Image relief})?> fine() async {
     try {
-      final a = await _img('assets/moon_albedo_hi.jpg');
-      return (albedo: a, relief: await _img('assets/moon_relief_hi.jpg'));
+      final w = fineWidth;
+      final a = await _img('assets/moon_albedo_hi.jpg', width: w);
+      return (albedo: a, relief: await _img('assets/moon_relief_hi.jpg', width: w));
     } catch (_) {
       return null;
     }
   }
 
+  /// The fine maps' width: their own 4096 points, or half (2048, a quarter of the memory) on a phone with little room
+  /// (0.241.1, Device.smallMem), where three 32 MB maps could get the app closed; such a phone's screen shows no more.
+  static int? get fineWidth => Device.smallMem ? 2048 : null;
+
   /// The Sun's surface three times finer, for the close-up by day. Loaded and disposed of the same way.
   static Future<ui.Image?> sunFine() async {
     try {
-      return await _img('assets/sun_hi.jpg');
+      return await _img('assets/sun_hi.jpg', width: fineWidth);
     } catch (_) {
       return null;
     }
