@@ -1,4 +1,4 @@
-/// The app's clock (0.236.2): the one place that says what time it is for fasts, days, seasons and the sky.
+/// The app's clock (0.236.3): the one place that says what time it is for fasts, days, seasons and the sky.
 ///
 /// Everything that asks "what day is it" or "how far is the fast" reads [Now], so a test can pin it to one moment
 /// (`test/support/clock.dart`) and give the same answer on any day at any hour: the first of a month, a minute after

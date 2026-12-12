@@ -54,7 +54,7 @@ Future<Store> eating(WidgetTester t, {double fastH = 16.5, double goalH = 16, do
 }
 
 /// Today's line under the timer speaks for 6 seconds before the "Last fast" line takes its place. The pinned clock
-/// moves with the pumps, so this takes no real time (it waited 6.3 real seconds each time until 0.236.2).
+/// moves with the pumps, so this takes no real time (it waited 6.3 real seconds each time until 0.236.3).
 Future<void> tipGoesQuiet(WidgetTester t) async {
   await settle(t, 7400);
 }
