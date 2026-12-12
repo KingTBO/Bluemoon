@@ -7,6 +7,7 @@ import 'package:timezone/timezone.dart' as tz;
 
 import 'dates.dart';
 import 'places.g.dart';
+import 'now.dart';
 
 export 'places.g.dart' show City, CITIES;
 
@@ -52,7 +53,7 @@ bool _tzReady = false;
 
 /// Hours a time zone is ahead of UTC at a moment, like the web app's zoneOffset (whole minutes).
 double zoneOffset(String zone, [int? at]) {
-  final ms = at ?? DateTime.now().millisecondsSinceEpoch;
+  final ms = at ?? Now.ms();
   try {
     if (!_tzReady) {
       tzdata.initializeTimeZones();
@@ -92,7 +93,7 @@ Map<String, List<Object>>? _zones;
 /// A shared location remembers the zone it was taken in; after a trip to another zone it is out of date.
 bool hereStale(Place? p) => p != null && p.key == 'here' && p.zone != null && p.zone != deviceZone();
 
-double _devOff(int? at) => DateTime.fromMillisecondsSinceEpoch(at ?? DateTime.now().millisecondsSinceEpoch).timeZoneOffset.inMinutes / 60;
+double _devOff(int? at) => DateTime.fromMillisecondsSinceEpoch(at ?? Now.ms()).timeZoneOffset.inMinutes / 60;
 
 PlaceInfo placeInfo(Place? place, [int? at]) {
   final dev = _devOff(at);
@@ -112,7 +113,7 @@ PlaceInfo placeInfo(Place? place, [int? at]) {
 
 /// Hours since midnight in the place's own clock.
 double placeHour(PlaceInfo pi, [int? at]) {
-  final t = (at ?? DateTime.now().millisecondsSinceEpoch) / H + pi.off;
+  final t = (at ?? Now.ms()) / H + pi.off;
   return ((t % 24) + 24) % 24;
 }
 
@@ -127,7 +128,7 @@ double _jsMod(double a, double b) => a - b * (a / b).truncateToDouble();
 
 /// NOAA solar equations. zenith 90.833 = sunrise and sunset, 108 = 18 degrees below the horizon.
 Sun solar(PlaceInfo pi, int? at, [double zenith = 90.833]) {
-  final ms = (at ?? DateTime.now().millisecondsSinceEpoch) + pi.off * H;
+  final ms = (at ?? Now.ms()) + pi.off * H;
   final d = DateTime.fromMillisecondsSinceEpoch(ms.floor(), isUtc: true);
   final y0 = DateTime.utc(d.year, 1, 0).millisecondsSinceEpoch;
   final n = ((ms - y0) / D).floor();

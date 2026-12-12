@@ -7,6 +7,7 @@
 // places on the 358 x 400 panel are drawn from the mansion's real pattern, opened up so six friends and their names fit
 // beside the term's name on the right; [SolarTerm.edges] are the mansion's lines between those places.
 import 'dart:math' as math;
+import 'now.dart';
 
 class SolarTerm {
   final String k, zh, xiu;
@@ -99,7 +100,7 @@ TermDay termOfDay([String? day]) {
   final m = day == null ? null : RegExp(r'^(\d{4})-(\d{2})-(\d{2})').firstMatch(day);
   final DateTime d;
   if (m == null) {
-    final n = DateTime.now();
+    final n = Now.dt();
     d = DateTime.utc(n.year, n.month, n.day);
   } else {
     d = DateTime.utc(int.parse(m[1]!), int.parse(m[2]!), int.parse(m[3]!));

@@ -13,6 +13,7 @@ import '../native/haptics.dart';
 import '../native/sounds.dart';
 import 'friends.dart';
 import 'stats.dart';
+import '../core/now.dart';
 
 /// The running fast (the web app's S.cur).
 class CurFast {
@@ -162,7 +163,7 @@ class Store extends ChangeNotifier {
   void hintDo(String id) {
     if (hintsOn != true || hintsDone.contains(id)) return;
     hintsDone = [...hintsDone, id];
-    hintsAt = DateTime.now().millisecondsSinceEpoch;
+    hintsAt = Now.ms();
     save(quiet: true);
   }
   /// Me, "Dynamic Island" or "Live Activity" (iPhone) / "Live update" (Android): the running fast as a Live Activity or Live Update
@@ -212,12 +213,12 @@ class Store extends ChangeNotifier {
         // a damaged save: start fresh rather than crash
       }
     }
-    startedAt ??= DateTime.now().millisecondsSinceEpoch;
+    startedAt ??= Now.ms();
     ramPreview = _prefs!.getString(ramPreviewKey);
     ramDemoTo = ramPreview == null ? null : _prefs!.getString(ramDemoToKey);
     springPreview = _prefs!.getString(springPreviewKey);
     festive = _prefs!.getBool(festiveOffKey) != true;
-    visitAt = DateTime.now().millisecondsSinceEpoch;
+    visitAt = Now.ms();
     Haptics.enabled = haptics;
     Sounds.enabled = sounds;
     await cloud.load(_prefs!);
@@ -305,7 +306,7 @@ class Store extends ChangeNotifier {
     final ob = body?['bday'];
     if (ob is String && ob.length == 5) {
       if (bday == null) {
-        final now = DateTime.now(), age = bodyAge(body!, now), m = int.parse(ob.substring(0, 2)), d = int.parse(ob.substring(3));
+        final now = Now.dt(), age = bodyAge(body!, now), m = int.parse(ob.substring(0, 2)), d = int.parse(ob.substring(3));
         final y = now.year - age - (now.isBefore(DateTime(now.year, m, math.min(d, DateTime(now.year, m + 1, 0).day))) ? 1 : 0);
         bday = '$y-$ob';
         bdayAt = (body!['bdayAt'] as num?)?.toInt() ?? now.millisecondsSinceEpoch;
@@ -322,7 +323,7 @@ class Store extends ChangeNotifier {
 
   /// Writes everything to the phone. [quiet] skips telling the screens (for small fixes made while a screen is drawn).
   void save({bool quiet = false}) {
-    if (!quiet) mod = DateTime.now().millisecondsSinceEpoch;
+    if (!quiet) mod = Now.ms();
     _prefs?.setString(_key, jsonEncode(toJson()));
     if (!quiet) {
       notifyListeners();
@@ -485,7 +486,7 @@ class Store extends ChangeNotifier {
   /// Gives the birthday once (setup or Me); from then on it is not changed in the app.
   void setBirthday(DateTime d) => set(() {
     bday = '${d.year}-${'${d.month}'.padLeft(2, '0')}-${'${d.day}'.padLeft(2, '0')}';
-    bdayAt ??= DateTime.now().millisecondsSinceEpoch;
+    bdayAt ??= Now.ms();
   });
   int curStreak(int now) => streak(streakFasts, [...flex.used, ...freeKeys(now)], now);
   PlanState pst(String id) => planStatus(id, profile, fasts);
@@ -738,7 +739,7 @@ class Store extends ChangeNotifier {
     onboarded = true;
     Stats.log('setup_done', plan: planId);
     if (risky) Stats.log('care_on');
-    final now = DateTime.now().millisecondsSinceEpoch;
+    final now = Now.ms();
     if (bday != null) {
       this.bday = bday;
       bdayAt = now;
@@ -897,7 +898,7 @@ class Store extends ChangeNotifier {
     _prefs?.remove(wallHintKey);
     unwell = null;
     unlocked = {};
-    startedAt = DateTime.now().millisecondsSinceEpoch;
+    startedAt = Now.ms();
     haptics = true;
     Haptics.enabled = true;
     sounds = true;
