@@ -385,11 +385,15 @@ if face is not None:
     if later is not None and later > max(shone, 400) * .2:
         print("::error::The waiting Moon's words are still there eight seconds after the screen woke (%d bright points)." % later)
         bad = True
-    # at home the same words in the same place as on the lock screen (0.239.0)
+    # at home the words sit where the time left does, on the Moon's upper face at 55%, clear of the apps (0.239.0)
     for name in ("home-waiting", "home-waiting-tap"):
-        got = lifted(name, "home-waiting-later", .15, .72, .85, .80)
+        got = lifted(name, "home-waiting-later", .15, .50, .85, .61)
         if got is not None:
             print("%s: %d points brighter where the words sit than once they have gone" % (name, got))
+            apps = lifted(name, "home-waiting-later", .15, .72, .85, .80)
+            if apps is not None and apps > 400:
+                print("::error::%s has words down among the apps (%d points at 72%%-80%%): at home they belong at 55%%." % (name, apps))
+                bad = True
             if got < 400:
                 print("::warning::%s shows no words: look at the pictures." % name)
 sys.exit(1 if bad else 0)

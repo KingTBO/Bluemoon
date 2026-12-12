@@ -443,7 +443,11 @@ class MoonWallpaper : WallpaperService() {
             f.sayLock = up.toFloat()
             f.sayHome = 0f
             f.lockX = w * .5f
-            f.lockY = (h * (if (ticking) LOCK_TIMER else LOCK_WORDS) + (1 - wake) * .05 * h + drop).toFloat()
+            // the waiting words sit under Android's big lock-screen clock; at home that place is the apps' grid (the
+            // emulator's photos put "Ready for your first fast" on top of an app icon), so there they move up to where
+            // the time left sits, on the Moon's upper face
+            val place = if (ticking) LOCK_TIMER else LOCK_WORDS + (LOCK_TIMER - LOCK_WORDS) * k
+            f.lockY = (h * place + (1 - wake) * .05 * h + drop).toFloat()
             f.homeX = f.cx
             f.homeY = (f.cy + drop).toFloat()
             for (i in 0..2) f.ink[i] = (INK_DAY[i] + (INK_NIGHT[i] - INK_DAY[i]) * m).toFloat()
