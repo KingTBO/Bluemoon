@@ -6,7 +6,7 @@ Categories: **feature**, **fix**, **design**, **copy**, **docs**, **performance*
 
 Bluemoon and the China edition 轻伴 are kept apart for testers (Tengbo, 2026-12-06): a change only to 轻伴 says so in its first sentence (start it with "轻伴 (China edition):" or name the China edition), and Bluemoon's TestFlight "What to Test" leaves it out (`mobile/tool/testflight_external.mjs`). A change to both does not name 轻伴 in its first sentence.
 
-## 0.236.2
+## 0.238.1
 
 - **fix**: 轻伴 (China edition): 开始断食 on the medium widget did nothing on Tengbo's iPhone, and no Dynamic Island came ("我按开始断食 啥也没有发生 ... 像个bug"). Since iOS 27 a shared intent may run in the widget extension instead of the app unless it says otherwise, and there it had nobody to hand the tap to. The Start and End intents now ask to run in the app, which starts the fast and waits a moment for its Live Activity before the tap ends. If iPhone still runs one in the widget, the widget now shows the fast at once and the app takes the tap, with its time, when it next opens.
 - Tested: `home_widgets_test`, `flutter analyze` on home_widgets.dart; the Swift builds in this pull request's iPhone jobs (no Swift toolchain here). The routing itself needs a real iPhone.
