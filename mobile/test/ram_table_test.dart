@@ -5,6 +5,7 @@
 // English and 中文. Run with TZ=Europe/Oslo (as CI does). Ramadan 1448 starts 8 February 2027, so 20 February is day 13.
 import 'dart:convert';
 
+import 'package:fasting_app/core/now.dart';
 import 'package:fasting_app/core/core.dart';
 import 'package:fasting_app/core/friends.dart';
 import 'package:fasting_app/screens/today.dart';
@@ -64,8 +65,8 @@ void main() {
   });
   tearDown(() {
     Cloud.client = http.Client.new;
-    Friends.clock = () => DateTime.now().millisecondsSinceEpoch;
-    TodayScreen.clock = () => DateTime.now().millisecondsSinceEpoch;
+    Friends.clock = Now.ms;
+    TodayScreen.clock = Now.ms;
   });
 
   group('the words and the rules', () {

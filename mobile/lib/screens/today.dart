@@ -36,6 +36,7 @@ import 'me_sheets.dart';
 import 'ram_eid.dart';
 import 'today_sheets.dart';
 import '../ui/platform_look.dart';
+import '../core/now.dart';
 
 /// The sky right now for the person's place: the stage, sunrise and sunset, moon or sun (the web app's refreshSun and skyAt).
 class SkyNow {
@@ -56,7 +57,7 @@ class TodayScreen extends StatefulWidget {
   /// where Today's moon or sun sits, so setup's sun can fly into it on Open Bluemoon
   static final orbSpot = GlobalKey(debugLabel: 'orbSpot');
   /// Today's clock; tests set it to a moment of their own (a Ramadan evening, say).
-  static int Function() clock = () => DateTime.now().millisecondsSinceEpoch;
+  static int Function() clock = () => Now.ms();
   final Store store;
   const TodayScreen({super.key, required this.store});
   @override

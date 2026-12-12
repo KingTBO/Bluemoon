@@ -17,8 +17,9 @@ import '../ui/icons.dart';
 import '../ui/l10n.dart';
 import '../ui/sheet.dart';
 import '../ui/theme.dart';
+import '../core/now.dart';
 
-int _now() => DateTime.now().millisecondsSinceEpoch;
+int _now() => Now.ms();
 
 /// What is happening in the body (the web app's NOWTX): n = name, s = the words after "Your body now:", t = the
 /// explanation, m = what a person may notice (empty where no source says).

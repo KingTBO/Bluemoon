@@ -27,6 +27,7 @@ import 'me.dart';
 import 'setup.dart';
 import 'today.dart';
 import '../ui/platform_look.dart';
+import '../core/now.dart';
 
 /// The app's frame: the four tabs and the floating glass tab bar (the web app's .tabs).
 /// On Today the bar takes the sky's colours; on the other tabs the system's.
@@ -142,7 +143,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, SingleTickerPr
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    final nowMs = DateTime.now().millisecondsSinceEpoch;
+    final nowMs = Now.ms();
     _sky = SkyNow.of(widget.store, nowMs).sky.id;
     // opened from a friend's invite link: the app starts on Friends, with the group ready to join (the web app's landTab)
     if (widget.store.onboarded && _invite) tab = 2;
@@ -166,7 +167,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, SingleTickerPr
   }
 
   void _check() {
-    final k = SkyNow.of(widget.store, DateTime.now().millisecondsSinceEpoch).sky.id;
+    final k = SkyNow.of(widget.store, Now.ms()).sky.id;
     if (k != _sky && mounted) setState(() => _sky = k);
   }
 
@@ -178,7 +179,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, SingleTickerPr
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       // a new visit: Today's next first-time hint may show now
-      widget.store.visitAt = DateTime.now().millisecondsSinceEpoch;
+      widget.store.visitAt = Now.ms();
       _restyle();
     }
   }
@@ -215,7 +216,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, SingleTickerPr
   Widget build(BuildContext context) {
     final zh = Lang.of(context), pal = Palette.of(context);
     String l(String en, String z) => zh ? z : en;
-    final nowMs = DateTime.now().millisecondsSinceEpoch;
+    final nowMs = Now.ms();
     _sky = SkyNow.of(widget.store, nowMs).sky.id;
     // 轻伴's 节后轻断季 (0.211.0): Today's sky is paper for the season; the cross-fade below carries it in and out
     final paper = isChina && widget.store.springLook(TodayScreen.clock());

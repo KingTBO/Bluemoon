@@ -6,6 +6,7 @@
 import 'dart:convert';
 import 'dart:math' as math;
 
+import 'package:fasting_app/core/now.dart';
 import 'package:fasting_app/core/core.dart';
 import 'package:fasting_app/core/ramadan.dart';
 import 'package:fasting_app/main.dart';
@@ -60,7 +61,7 @@ String act(WidgetTester t) => (t.widget<Semantics>(find.ancestor(of: k('act'), m
 bool actShown(WidgetTester t) => t.widget<Visibility>(find.ancestor(of: k('act'), matching: find.byType(Visibility)).first).visible;
 
 void main() {
-  tearDown(() => TodayScreen.clock = () => DateTime.now().millisecondsSinceEpoch);
+  tearDown(() => TodayScreen.clock = Now.ms);
 
   group('the rules on the phone', () {
     test('dawn starts the day\'s fast by itself, from dawn to iftar', () async {

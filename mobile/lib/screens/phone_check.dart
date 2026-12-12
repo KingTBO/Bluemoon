@@ -9,6 +9,7 @@ import '../state/season.dart';
 import '../state/store.dart';
 import '../ui/l10n.dart';
 import '../ui/theme.dart';
+import '../core/now.dart';
 
 /// A test page for this early build: try every vibration with the phone on ring, vibrate, silent and Do Not Disturb.
 /// Also holds the two switches the real Me tab will have (Vibration, language) and "fasted before" for trying the plan rules.
@@ -123,7 +124,7 @@ class PhoneCheck extends StatelessWidget {
   }
 
   Widget _springPreview(BuildContext context, Palette p) {
-    final now = DateTime.now().millisecondsSinceEpoch, on = store.springPreview != null;
+    final now = Now.ms(), on = store.springPreview != null;
     final n = on ? store.springDay(now) : null;
     return CupertinoListSection.insetGrouped(
       header: Text(L(context, 'AFTER-HOLIDAY SEASON PREVIEW', '节后轻断季预览')),
@@ -154,7 +155,7 @@ class PhoneCheck extends StatelessWidget {
   }
 
   Widget _ramPreview(BuildContext context, Palette p) {
-    final now = DateTime.now().millisecondsSinceEpoch, on = store.ramPreview != null;
+    final now = Now.ms(), on = store.ramPreview != null;
     final n = on ? store.ramSeasonOf(dayKey(now))?.n : null, eid = on && n == null && store.ramEidOf(now) != null;
     return CupertinoListSection.insetGrouped(
       header: Text(L(context, 'RAMADAN PREVIEW', '斋月预览')),

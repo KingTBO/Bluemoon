@@ -4,6 +4,7 @@
 // three phone sizes in English and 中文, and the smooth-motion rule: a month change glides on every frame.
 import 'dart:convert';
 
+import 'package:fasting_app/core/now.dart';
 import 'package:fasting_app/core/core.dart';
 import 'package:fasting_app/main.dart';
 import 'package:fasting_app/screens/days.dart';
@@ -11,6 +12,8 @@ import 'package:fasting_app/state/store.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'support/clock.dart';
 
 const sizes = [Size(412, 915), Size(360, 780), Size(430, 932)];
 const tol = .5;
@@ -21,7 +24,12 @@ Future<void> step(WidgetTester t, [int ms = 1200]) async {
   }
 }
 
-final now0 = DateTime.now().millisecondsSinceEpoch;
+/// The moment the tests here run at (0.236.2), the middle of a month, so the calendar has days on both sides and the
+/// answer is the same on any day CI runs. The tests that once failed on the first of a month or just after midnight
+/// run again at such moments on purpose, at the end of main.
+final _mid = DateTime(2026, 12, 15, 14);
+var day0 = _mid;
+int get now0 => day0.millisecondsSinceEpoch;
 
 /// A fast that ended [daysAgo] days ago, [h] hours long, with a 16 h goal.
 Map<String, dynamic> fast(String id, int daysAgo, double h, {String? feel}) {
@@ -44,6 +52,7 @@ String seeded({String lang = 'en', List<Map<String, dynamic>>? fasts, bool care 
     });
 
 Future<Store> openDays(WidgetTester t, {String lang = 'en', List<Map<String, dynamic>>? fasts, Size size = const Size(412, 915), bool care = false}) async {
+  pinNow(day0, t);
   SharedPreferences.setMockInitialValues({'lightly:v1': seeded(lang: lang, fasts: fasts, care: care)});
   deviceZoneName = 'Europe/Oslo';
   final s = Store();
@@ -66,7 +75,7 @@ String title(WidgetTester t) => (t.widget<Text>(k('calTitle'))).data!;
 Future<void> showMonthOf(WidgetTester t, String day) async {
   final want = monthIdx(keyToDate(day));
   for (var i = 0; i < 4 && k('day-$day').evaluate().isEmpty; i++) {
-    final cur = monthIdx(DateTime.now()) - i;
+    final cur = monthIdx(Now.dt()) - i;
     if (cur <= want) break;
     // the page may have scrolled the arrow off the top (an open day, an edit sheet): bring it back first
     await t.ensureVisible(k('calPrev'));
@@ -82,6 +91,114 @@ Future<void> tapDay(WidgetTester t, String day) async {
   await t.pump();
   await t.tap(k('day-$day'));
   await step(t, 800);
+}
+
+Future<void> tappedDay(WidgetTester t) async {
+  final s = await openDays(t);
+  final day = dayKey(s.fasts.firstWhere((f) => f.id == 'a').end!);
+  await tapDay(t, day);
+  expect(k('dd-a'), findsOneWidget);
+  expect(find.textContaining('goal reached'), findsOneWidget);
+  expect(find.textContaining('felt easy'), findsOneWidget);
+  // the open day sits above the tab bar
+  expect(t.getRect(k('dd-a')).bottom, lessThanOrEqualTo(r(t, 'tabBar').top));
+  await t.tap(k('dd-a'));
+  await step(t, 800);
+  expect(find.text('Edit fast'), findsOneWidget);
+  // the sheet scrolls, and How did it feel? can start below the fold (seen in a run just after midnight)
+  await t.ensureVisible(find.descendant(of: k('fsFeel'), matching: find.text('Hard')));
+  await t.pump();
+  await t.tap(find.descendant(of: k('fsFeel'), matching: find.text('Hard')));
+  await t.pump();
+  await t.tap(k('fsG'));
+  await step(t, 1000); // the wheel opens and the sheet brings all of it into view
+  await t.drag(k('goalWheel'), const Offset(0, -36 * 2.0 - 18)); // two hours, after the touch slop
+  await step(t, 800);
+  await t.ensureVisible(k('fsSave'));
+  await t.pump();
+  await t.tap(k('fsSave'));
+  await step(t, 800);
+  final a = s.fasts.firstWhere((f) => f.id == 'a');
+  expect(a.feel, 'hard');
+  expect(a.goalH, 18);
+  expect(find.textContaining('felt hard'), findsOneWidget);
+  await step(t, 3000); // the toast leaves
+  // the early fast says so
+  final bDay = dayKey(s.fasts.firstWhere((f) => f.id == 'b').end!);
+  await tapDay(t, bDay);
+  expect(k('dd-b'), findsOneWidget);
+  expect(find.textContaining('ended early'), findsOneWidget);
+  await t.tap(k('dd-b'));
+  await step(t, 800);
+  await t.ensureVisible(k('fsDel'));
+  await t.pump();
+  await t.tap(k('fsDel'));
+  await step(t, 800);
+  expect(s.fasts.where((f) => f.id == 'b'), isEmpty);
+  expect(k('dd-b'), findsNothing);
+}
+
+Future<void> emptyDay(WidgetTester t) async {
+  final s = await openDays(t);
+  // the newest past day with nothing on it, this month
+  final today = dayKey(now0);
+  String? empty;
+  for (var i = 4; i < 30; i++) {
+    final d = dayKey(now0 - i * D);
+    if (!d.startsWith(today.substring(0, 7))) break;
+    // the new fast ends at noon that day: skip a day where a logged fast (one ending after midnight, early in the
+    // morning) already covers that time, or the sheet will not save an overlap
+    final noon = keyToMs(d) + 12 * H, from = noon - s.plan.fast * H;
+    final clash = s.fasts.any((f) => f.start < noon && (f.end ?? now0) > from);
+    if (!clash && dayStatus(d, s.fasts, s.flex.used, offKeys(s.off)) == 'none') {
+      empty = d;
+      break;
+    }
+  }
+  expect(empty, isNotNull, reason: 'a past day with nothing on it this month (the pinned days all have one)');
+  if (empty == null) return;
+  await tapDay(t, empty);
+  expect(find.text('Nothing logged'), findsOneWidget);
+  expect(k('addDay'), findsOneWidget);
+  // like the web app, a cheat day is only for today, or yesterday until noon
+  final may = flexBlock(empty, flex: s.flex, fasts: s.fasts, off: s.off, cur: null, now: Now.ms()).isEmpty;
+  expect(k('cheatDay'), may ? findsOneWidget : findsNothing);
+  for (final p in ['addDay', if (may) 'cheatDay']) {
+    expect(r(t, p).height, greaterThanOrEqualTo(44), reason: '$p tap target');
+  }
+  await t.tap(k('addDay'));
+  await step(t, 800);
+  expect(find.text('Add a fast'), findsWidgets);
+  expect(k('fsDel'), findsNothing);
+  await t.ensureVisible(k('fsSave'));
+  await t.pump();
+  await t.tap(k('fsSave'));
+  await step(t, 800);
+  expect(s.fasts.where((f) => dayKey(f.end!) == empty), hasLength(1));
+  expect(find.textContaining('goal reached'), findsOneWidget, reason: 'the new fast shows on its day');
+  await step(t, 3000);
+}
+
+Future<void> cheatToday(WidgetTester t) async {
+  final s = await openDays(t);
+  final today = dayKey(Now.ms());
+  await tapDay(t, today);
+  expect(find.text('Nothing logged'), findsOneWidget);
+  await t.tap(k('cheatDay'));
+  await step(t, 800);
+  final g = await t.startGesture(t.getCenter(find.text('Hold to use a cheat day')));
+  await step(t, 1500);
+  await g.up();
+  await step(t, 800);
+  expect(s.flex.used, contains(today));
+  expect(k('dd-flex'), findsOneWidget);
+  expect(find.text('Your streak holds, and doesn’t grow.'), findsOneWidget);
+  expect(k('addDay'), findsNothing);
+  await step(t, 3000);
+  // tapping the day again closes it
+  await t.tap(k('day-$today'));
+  await step(t, 600);
+  expect(k('dd-flex'), findsNothing);
 }
 
 void main() {
@@ -130,7 +247,7 @@ void main() {
     }
     // this month: its name and the days fasted
     const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-    expect(t.widget<Text>(k('monthName')).data, months[DateTime.now().month - 1]);
+    expect(t.widget<Text>(k('monthName')).data, months[Now.dt().month - 1]);
     expect(t.widget<Text>(k('monthDays')).data, matches(RegExp(r'^\d+ of \d+ days fasted$')));
     expect(k('monthMoon'), findsOneWidget);
     // plain text: the streak lives on Today's card only, and the row opens nothing (Tengbo, 2026-12-01)
@@ -159,7 +276,7 @@ void main() {
 
   testWidgets('the arrows step a month, and a month change glides on every frame', (t) async {
     await openDays(t);
-    final n = DateTime.now(), cur = monthIdx(n);
+    final n = Now.dt(), cur = monthIdx(n);
     expect(title(t), monthNameT(cur));
     // no month after this one: the forward arrow is dimmed and does nothing
     await t.tap(k('calNext'));
@@ -194,7 +311,7 @@ void main() {
 
   testWidgets('a swipe changes the month and follows the finger; a short pull springs back', (t) async {
     await openDays(t);
-    final cur = monthIdx(DateTime.now());
+    final cur = monthIdx(Now.dt());
     final g0 = t.getTopLeft(k('grid-$cur')).dx;
     // a short pull: the grid follows, then springs back to where it was
     final g = await t.startGesture(t.getCenter(k('grid-$cur')));
@@ -235,7 +352,7 @@ void main() {
 
   testWidgets('the month picker jumps to a month', (t) async {
     await openDays(t);
-    final cur = monthIdx(DateTime.now()), to = cur - 2;
+    final cur = monthIdx(Now.dt()), to = cur - 2;
     await t.tap(k('calPick'));
     await step(t, 600);
     expect(find.text('Go to a month'), findsOneWidget);
@@ -249,112 +366,11 @@ void main() {
     expect(title(t), monthNameT(to));
   });
 
-  testWidgets('a tapped day shows its fast; Edit saves a new feeling and goal; Delete removes it', (t) async {
-    final s = await openDays(t);
-    final day = dayKey(s.fasts.firstWhere((f) => f.id == 'a').end!);
-    await tapDay(t, day);
-    expect(k('dd-a'), findsOneWidget);
-    expect(find.textContaining('goal reached'), findsOneWidget);
-    expect(find.textContaining('felt easy'), findsOneWidget);
-    // the open day sits above the tab bar
-    expect(t.getRect(k('dd-a')).bottom, lessThanOrEqualTo(r(t, 'tabBar').top));
-    await t.tap(k('dd-a'));
-    await step(t, 800);
-    expect(find.text('Edit fast'), findsOneWidget);
-    // the sheet scrolls, and How did it feel? can start below the fold (seen in a run just after midnight)
-    await t.ensureVisible(find.descendant(of: k('fsFeel'), matching: find.text('Hard')));
-    await t.pump();
-    await t.tap(find.descendant(of: k('fsFeel'), matching: find.text('Hard')));
-    await t.pump();
-    await t.tap(k('fsG'));
-    await step(t, 1000); // the wheel opens and the sheet brings all of it into view
-    await t.drag(k('goalWheel'), const Offset(0, -36 * 2.0 - 18)); // two hours, after the touch slop
-    await step(t, 800);
-    await t.ensureVisible(k('fsSave'));
-    await t.pump();
-    await t.tap(k('fsSave'));
-    await step(t, 800);
-    final a = s.fasts.firstWhere((f) => f.id == 'a');
-    expect(a.feel, 'hard');
-    expect(a.goalH, 18);
-    expect(find.textContaining('felt hard'), findsOneWidget);
-    await step(t, 3000); // the toast leaves
-    // the early fast says so
-    final bDay = dayKey(s.fasts.firstWhere((f) => f.id == 'b').end!);
-    await tapDay(t, bDay);
-    expect(k('dd-b'), findsOneWidget);
-    expect(find.textContaining('ended early'), findsOneWidget);
-    await t.tap(k('dd-b'));
-    await step(t, 800);
-    await t.ensureVisible(k('fsDel'));
-    await t.pump();
-    await t.tap(k('fsDel'));
-    await step(t, 800);
-    expect(s.fasts.where((f) => f.id == 'b'), isEmpty);
-    expect(k('dd-b'), findsNothing);
-  });
+  testWidgets('a tapped day shows its fast; Edit saves a new feeling and goal; Delete removes it', tappedDay);
 
-  testWidgets('an empty day offers Add a fast and Use a cheat day', (t) async {
-    final s = await openDays(t);
-    // the newest past day with nothing on it, this month
-    final today = dayKey(now0);
-    String? empty;
-    for (var i = 4; i < 30; i++) {
-      final d = dayKey(now0 - i * D);
-      if (!d.startsWith(today.substring(0, 7))) break;
-      // the new fast ends at noon that day: skip a day where a logged fast (one ending after midnight, early in the
-      // morning) already covers that time, or the sheet will not save an overlap
-      final noon = keyToMs(d) + 12 * H, from = noon - s.plan.fast * H;
-      final clash = s.fasts.any((f) => f.start < noon && (f.end ?? now0) > from);
-      if (!clash && dayStatus(d, s.fasts, s.flex.used, offKeys(s.off)) == 'none') {
-        empty = d;
-        break;
-      }
-    }
-    if (empty == null) return; // early in the month there may be no such day
-    await tapDay(t, empty);
-    expect(find.text('Nothing logged'), findsOneWidget);
-    expect(k('addDay'), findsOneWidget);
-    // like the web app, a cheat day is only for today, or yesterday until noon
-    final may = flexBlock(empty, flex: s.flex, fasts: s.fasts, off: s.off, cur: null, now: DateTime.now().millisecondsSinceEpoch).isEmpty;
-    expect(k('cheatDay'), may ? findsOneWidget : findsNothing);
-    for (final p in ['addDay', if (may) 'cheatDay']) {
-      expect(r(t, p).height, greaterThanOrEqualTo(44), reason: '$p tap target');
-    }
-    await t.tap(k('addDay'));
-    await step(t, 800);
-    expect(find.text('Add a fast'), findsWidgets);
-    expect(k('fsDel'), findsNothing);
-    await t.ensureVisible(k('fsSave'));
-    await t.pump();
-    await t.tap(k('fsSave'));
-    await step(t, 800);
-    expect(s.fasts.where((f) => dayKey(f.end!) == empty), hasLength(1));
-    expect(find.textContaining('goal reached'), findsOneWidget, reason: 'the new fast shows on its day');
-    await step(t, 3000);
-  });
+  testWidgets('an empty day offers Add a fast and Use a cheat day', emptyDay);
 
-  testWidgets('a cheat day from today', (t) async {
-    final s = await openDays(t);
-    final today = dayKey(DateTime.now().millisecondsSinceEpoch);
-    await tapDay(t, today);
-    expect(find.text('Nothing logged'), findsOneWidget);
-    await t.tap(k('cheatDay'));
-    await step(t, 800);
-    final g = await t.startGesture(t.getCenter(find.text('Hold to use a cheat day')));
-    await step(t, 1500);
-    await g.up();
-    await step(t, 800);
-    expect(s.flex.used, contains(today));
-    expect(k('dd-flex'), findsOneWidget);
-    expect(find.text('Your streak holds, and doesn’t grow.'), findsOneWidget);
-    expect(k('addDay'), findsNothing);
-    await step(t, 3000);
-    // tapping the day again closes it
-    await t.tap(k('day-$today'));
-    await step(t, 600);
-    expect(k('dd-flex'), findsNothing);
-  });
+  testWidgets('a cheat day from today', cheatToday);
 
   testWidgets('Average fast: weeks of the month, then the last six months', (t) async {
     await openDays(t);
@@ -403,7 +419,7 @@ void main() {
         }
         // the grid's seven columns fill the card's inner width, and each day's disc is centred in its column
         final pad = w <= 350 ? 8.0 : 16.0, colW = (cal.width - 2 * pad) / 7;
-        final today = dayKey(now0), d0 = DateTime(DateTime.now().year, DateTime.now().month, 1);
+        final today = dayKey(now0), d0 = DateTime(Now.dt().year, Now.dt().month, 1);
         final first = dayKey(d0.millisecondsSinceEpoch), col = (d0.weekday + 6) % 7;
         near(r(t, 'day-$first').center.dx, cal.left + pad + colW * (col + .5), '$lang first day in its column');
         expect(r(t, 'day-$today').height, greaterThanOrEqualTo(44), reason: '$lang day tap target');
@@ -433,6 +449,18 @@ void main() {
         await step(t, 1000);
       });
     }
+  }
+
+  // the moments these tests failed on CI while they read the real clock, now tried on purpose: a new year just after
+  // midnight (yesterday's fast is in last month and last year), and early in a month just after midnight
+  for (final (at, why) in [(DateTime(2027, 1, 1, 0, 20), 'New Year, 00:20'), (DateTime(2026, 12, 6, 0, 20), 'the 6th, 00:20')]) {
+    group('on $why', () {
+      setUp(() => day0 = at);
+      tearDown(() => day0 = _mid);
+      testWidgets('a tapped day shows its fast; Edit saves a new feeling and goal; Delete removes it', tappedDay);
+      if (at.day > 1) testWidgets('an empty day offers Add a fast and Use a cheat day', emptyDay);
+      testWidgets('a cheat day from today', cheatToday);
+    });
   }
 }
 

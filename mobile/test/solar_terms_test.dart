@@ -13,6 +13,7 @@ import 'package:http/http.dart' as http;
 
 import 'friends_ui_test.dart' show openFriends, FakeFriends, settle;
 import 'me_test.dart' show step, k;
+import 'support/clock.dart';
 
 /// The characters a TrueType font has (its cmap, formats 4 and 12).
 Set<int> cmap(String path) {
@@ -163,34 +164,39 @@ void main() {
   });
 
   group('the paper sky on Friends', () {
-    testWidgets('China: the day\'s term, its mansion, and the chip opens all 24', (t) async {
-      editionOverride = Edition.china;
-      CloudCfg.cnForTests = ('https://cn.example.com', 'sb_publishable_cn');
-      final now = termOfDay();
-      await openFriends(t, fake: FakeFriends(groups: [FakeFriends.g('g1', '晨练小队', 6)]), lang: 'zh');
-      await step(t, 1500);
-      expect(find.text('${now.term.xiu}宿'), findsOneWidget);
-      expect(k('frArt'), findsNothing, reason: 'no engraved star sign');
-      expect(find.bySemanticsLabel(RegExp('^${now.term.zh}，')), findsOneWidget, reason: 'the term and its pentad read out once');
-      await t.tap(k('frSign'));
-      await step(t, 1200);
-      expect(k('termRing'), findsOneWidget);
-      for (final x in solarTerms) {
-        expect(k('term-${x.k}'), findsOneWidget);
-      }
-      expect(k('termCard-${now.term.k}'), findsOneWidget, reason: 'opens on this term');
-      expect(find.text('此刻'), findsOneWidget);
-      final other = termAfter(now.term, 6);
-      await t.tap(k('term-${other.k}'));
-      await step(t, 600);
-      expect(k('termCard-${other.k}'), findsOneWidget);
-      expect(find.textContaining('太阳在${other.xiu}宿'), findsOneWidget);
-      expect(find.text('此刻'), findsNothing);
-      for (final h in other.hou) {
-        expect(find.textContaining(h, findRichText: true), findsWidgets);
-      }
-      await settle(t);
-    });
+    // the middle of 大雪, ten minutes before the day 冬至 begins, and half an hour into it: the sky and the sheet must
+    // agree on the term each time, which the real clock only tested on whatever day CI happened to run
+    for (final at in [DateTime(2026, 12, 15, 12), DateTime(2026, 12, 21, 23, 50), DateTime(2026, 12, 22, 0, 30)]) {
+      testWidgets('China: the day\'s term, its mansion, and the chip opens all 24 (${at.month}-${at.day} ${at.hour}:${at.minute})', (t) async {
+        pinNow(at, t);
+        editionOverride = Edition.china;
+        CloudCfg.cnForTests = ('https://cn.example.com', 'sb_publishable_cn');
+        final now = termOfDay();
+        await openFriends(t, fake: FakeFriends(groups: [FakeFriends.g('g1', '晨练小队', 6)]), lang: 'zh');
+        await step(t, 1500);
+        expect(find.text('${now.term.xiu}宿'), findsOneWidget);
+        expect(k('frArt'), findsNothing, reason: 'no engraved star sign');
+        expect(find.bySemanticsLabel(RegExp('^${now.term.zh}，')), findsOneWidget, reason: 'the term and its pentad read out once');
+        await t.tap(k('frSign'));
+        await step(t, 1200);
+        expect(k('termRing'), findsOneWidget);
+        for (final x in solarTerms) {
+          expect(k('term-${x.k}'), findsOneWidget);
+        }
+        expect(k('termCard-${now.term.k}'), findsOneWidget, reason: 'opens on this term');
+        expect(find.text('此刻'), findsOneWidget);
+        final other = termAfter(now.term, 6);
+        await t.tap(k('term-${other.k}'));
+        await step(t, 600);
+        expect(k('termCard-${other.k}'), findsOneWidget);
+        expect(find.textContaining('太阳在${other.xiu}宿'), findsOneWidget);
+        expect(find.text('此刻'), findsNothing);
+        for (final h in other.hou) {
+          expect(find.textContaining(h, findRichText: true), findsWidgets);
+        }
+        await settle(t);
+      });
+    }
 
     testWidgets('China: the ring is a dial that turns under the finger and rests on a term', (t) async {
       editionOverride = Edition.china;
