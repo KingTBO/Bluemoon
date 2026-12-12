@@ -21,6 +21,7 @@ import '../ui/l10n.dart';
 import '../ui/sheet.dart';
 import '../ui/theme.dart';
 import 'body_sheet.dart' show FuelColors, nowTx;
+import 'eat_again.dart';
 import 'save_card.dart';
 import 'today_sheets.dart' show editFastSheet;
 import '../core/now.dart';
@@ -195,6 +196,8 @@ class _LastSheetState extends State<_LastSheet> {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       SheetHead(l('Your last fast', '上次断食')),
       hero,
+      // after a fast of 24 hours or more: how to start eating again (lib/screens/eat_again.dart)
+      if (eatAgainFor(s, f)) const EatAgainCard(),
       if (!cm) ...[label(l('Stages you passed', '这次经过的阶段')), stages],
       label(l('How did it feel?', '感觉怎么样？')),
       Padding(

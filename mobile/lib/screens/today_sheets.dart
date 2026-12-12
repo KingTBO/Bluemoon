@@ -12,6 +12,7 @@ import '../ui/sheet.dart';
 import '../ui/theme.dart';
 import '../ui/toast.dart';
 import '../ui/wheel.dart';
+import 'eat_again.dart';
 import 'save_card.dart';
 import 'today.dart';
 import '../core/now.dart';
@@ -887,6 +888,7 @@ class _EndSheetState extends State<_EndSheet> {
     final zh = Lang.of(context), pal = Palette.of(context), s = widget.s, f = widget.f;
     String l(String en, String z) => zh ? z : en;
     final hrs = hours(f), done = isDone(f), st = s.curStreak(_now()), cm = s.care, goal = durTxt(f.goalH, zh);
+    final eat = eatAgainFor(s, f);
     final reduce = MediaQuery.of(context).disableAnimations;
     Widget hoursText(double v) {
       final m = (v * 60).round(), a = m ~/ 60, b = m % 60;
@@ -926,6 +928,8 @@ class _EndSheetState extends State<_EndSheet> {
           Expanded(child: _fact(pal, clockMs(f.end!), l('Ended', '结束时间'))),
         ]),
       ),
+      // after a fast of 24 hours or more: how to start eating again (Tengbo picked "甲", 2026-12-12)
+      if (eat) const EatAgainCard(),
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -941,10 +945,11 @@ class _EndSheetState extends State<_EndSheet> {
           ),
         ]),
       ),
+      // the card above has said how to eat: the note keeps the water and says nothing twice
       Note(done
           ? (widget.cheatBack
-              ? l('You reached your goal, so today’s cheat day is back. Eat gently and drink some water.', '你达成了目标，今天的弹性日已退回。慢慢吃，先喝点水。')
-              : l('You reached your goal. Eat gently and drink some water.', '你达成了目标。慢慢吃，先喝点水。'))
+              ? (eat ? l('You reached your goal, so today’s cheat day is back. Drink some water.', '你达成了目标，今天的弹性日已退回。先喝点水。') : l('You reached your goal, so today’s cheat day is back. Eat gently and drink some water.', '你达成了目标，今天的弹性日已退回。慢慢吃，先喝点水。'))
+              : (eat ? l('You reached your goal. Drink some water.', '你达成了目标。先喝点水。') : l('You reached your goal. Eat gently and drink some water.', '你达成了目标。慢慢吃，先喝点水。')))
           : cm
               ? l('That still counts as a fast. Listening to your body is the point.', '这也算一次断食。倾听身体才是重点。')
               : l('That still counts as a fast. Listening to your body is the point, and your streak is yours to keep going.', '这也算一次断食。倾听身体才是重点，你的连续记录还可以继续。')),
