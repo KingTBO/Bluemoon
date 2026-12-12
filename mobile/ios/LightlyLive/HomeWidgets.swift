@@ -286,6 +286,8 @@ struct HomeWidgetEntryView: View {
       .contentTransition(.identity)
       .transition(.identity)
       .animation(nil, value: e.date)
+      // nor when the size changes (the Home Screen's resize handle, iOS 18): iOS's own resize cross-fade may remain
+      .animation(nil, value: family)
   }
 }
 
