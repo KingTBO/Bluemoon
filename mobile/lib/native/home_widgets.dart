@@ -46,7 +46,11 @@ class HomeWidgets {
       if (call.method != 'command') return null;
       final a = call.arguments;
       if (a is! Map) return false;
-      return apply(s, '${a['op']}', (a['at'] as num?)?.toInt() ?? DateTime.now().millisecondsSinceEpoch);
+      final ok = apply(s, '${a['op']}', (a['at'] as num?)?.toInt() ?? DateTime.now().millisecondsSinceEpoch);
+      // the phone already drew the tap on the widget: hand it the real state either way (a tap that did nothing goes back)
+      _sent = '';
+      sync();
+      return ok;
     });
     AppLifecycleListener(onResume: () {
       _sent = '';
