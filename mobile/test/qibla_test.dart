@@ -4,6 +4,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:fasting_app/core/now.dart';
 import 'package:fasting_app/core/core.dart';
 import 'package:fasting_app/core/qibla.dart';
 import 'package:fasting_app/main.dart';
@@ -90,7 +91,7 @@ void main() {
     feed = null;
   });
   tearDown(() {
-    TodayScreen.clock = () => DateTime.now().millisecondsSinceEpoch;
+    TodayScreen.clock = Now.ms;
     Compass.fakeHas = null;
     Compass.fake = null;
   });

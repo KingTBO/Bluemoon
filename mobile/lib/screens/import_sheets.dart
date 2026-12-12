@@ -17,6 +17,7 @@ import '../ui/theme.dart';
 import '../ui/toast.dart';
 import 'days.dart' show numTxt;
 import 'me.dart' show MiTile, Chev;
+import '../core/now.dart';
 
 // Import from another app, built like the web app's importSheet, zipSheet, importPreview and importDo (js/app.js).
 // The file is read on the phone and never uploaded; a zip's password is only used to open it.
@@ -91,14 +92,14 @@ void _got(BuildContext c, Store s, imp.ImpResult res, Uint8List bytes, void Func
     return;
   }
   if (res.error != null) return importSheet(c, s, err: _errText(res.error!, Lang.of(c)));
-  final p = imp.plan(res, s.fasts, s.cur?.start, s.del, DateTime.now().millisecondsSinceEpoch);
+  final p = imp.plan(res, s.fasts, s.cur?.start, s.del, Now.ms());
   if (onSetup != null && p.add.isNotEmpty) return _do(c, s, p, onSetup, null);
   showSheet(c, (cc) => _Preview(s: s, p: p, onSetup: onSetup));
 }
 
 /// Adds the fasts, checked again against the latest state so a double tap can never add them twice.
 void _do(BuildContext c, Store s, imp.ImpPlan p, void Function(ImpDone)? onSetup, BuildContext? sheet) {
-  final now = DateTime.now().millisecondsSinceEpoch;
+  final now = Now.ms();
   final q = imp.plan(imp.ImpResult(p.source, [for (final f in p.add) imp.ImpItem(id: f.id, start: f.start, end: f.end, goalH: f.goalH, feel: f.feel)], 0), s.fasts, s.cur?.start, s.del, now);
   if (q.add.isEmpty) {
     if (sheet != null && sheet.mounted) Navigator.of(sheet).pop();
@@ -580,7 +581,7 @@ class _ExportSheet extends StatelessWidget {
     final zh = Lang.of(context);
     String l(String en, String z) => zh ? z : en;
     final n = s.fasts.where((f) => f.end != null && f.end! > f.start).length;
-    final day = dayKey(DateTime.now().millisecondsSinceEpoch);
+    final day = dayKey(Now.ms());
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
