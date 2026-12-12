@@ -103,6 +103,17 @@ struct Board: View {
         row(small(Sample.spring(Sample.eat(night: true))), small(Sample.spring(Sample.base(night: false))))
         medium(Sample.spring(Sample.fast(night: true, done: 11.8)))
         medium(Sample.spring(Sample.eat(night: false)))
+      case "buttons":
+        // 结束 in two taps (the first arms it: 「再点一下结束」), by night, by day and in 节后轻断季
+        medium(Sample.fast(night: true, done: 11.8), armed: false)
+        medium(Sample.fast(night: true, done: 11.8), armed: true)
+        medium(Sample.fast(night: false, done: 13.9), armed: true)
+        medium(Sample.spring(Sample.fast(night: true, done: 11.8)), armed: true)
+      case "buttons2":
+        medium(Sample.spring(Sample.fast(night: false, done: 14)), armed: false)
+        medium(Sample.fast(night: true, done: 17.2), armed: false)
+        medium(Sample.eat(night: true))
+        medium({ var s = Sample.fast(night: true, done: 11.8); s.ram = true; return s }(), armed: false)
       case "lock":
         HStack(spacing: 14) {
           acc(Sample.fast(night: true, done: 11.8), .accessoryCircular, w: 72, h: 72)
@@ -158,8 +169,8 @@ struct Board: View {
       .shadow(color: .black.opacity(0.22), radius: 9, y: 6)
   }
 
-  func medium(_ s: WidgetState) -> some View {
-    QBWidget(s: s, t: Sample.now, family: .systemMedium, own: true)
+  func medium(_ s: WidgetState, armed: Bool? = nil) -> some View {
+    QBWidget(s: s, t: Sample.now, family: .systemMedium, own: true, armed: armed)
       .frame(width: 338, height: 158)
       .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
       .shadow(color: .black.opacity(0.22), radius: 9, y: 6)

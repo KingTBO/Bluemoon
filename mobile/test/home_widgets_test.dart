@@ -13,14 +13,14 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 final now = DateTime.utc(2026, 12, 11, 12).millisecondsSinceEpoch;
 
-Future<Store> store({Map<String, dynamic>? cur, List<Map<String, dynamic>> fasts = const [], Map<String, Object> prefs = const {}}) async {
+Future<Store> store({String planId = '16', Map<String, dynamic>? cur, List<Map<String, dynamic>> fasts = const [], Map<String, Object> prefs = const {}}) async {
   SharedPreferences.setMockInitialValues({
     'lightly:v1': jsonEncode({
       'v': 1,
       'onboarded': true,
       'lang': 'zh',
       'profile': {'fastedBefore': true, 'safety': false},
-      'planId': '16',
+      'planId': planId,
       'place': {'key': 'here', 'lat': 31.23, 'lon': 121.47, 'zone': 'Asia/Shanghai'},
       'cur': cur,
       'fasts': fasts,
@@ -121,5 +121,63 @@ void main() {
     final s = await store();
     s.flex = Flex(bank: 0, used: [dayKey(now)]);
     expect(HomeWidgets.payload(s, now)['quiet'], 1);
+  });
+
+  // Start and End on 轻伴's medium widget (Tengbo 2026-12-12: "开始直接开始，结束要点两下")
+  test('Start on the widget starts the fast from the tap, quietly, as the Lock Screen\'s Start does', () async {
+    editionOverride = Edition.china;
+    final s = await store(fasts: [
+      {'start': now - 20 * H, 'end': now - 4 * H, 'goalH': 16, 'planId': '16'},
+    ]);
+    final tap = now - 90 * 1000;
+    expect(HomeWidgets.apply(s, 'start', tap), isTrue);
+    expect(s.cur?.start, tap, reason: 'the fast counts from the tap, not from when the app took it');
+    expect(s.cur?.goalH, 16);
+    expect(HomeWidgets.apply(s, 'start', tap + 1000), isFalse, reason: 'a second Start does nothing while a fast runs');
+  });
+
+  test('a Start tapped long after the planned time does nothing: the widget sends that one to Today\'s choice', () async {
+    editionOverride = Edition.china;
+    final s = await store(fasts: [
+      {'start': now - 30 * H, 'end': now - 14 * H, 'goalH': 16, 'planId': '16'},
+    ]);
+    expect(HomeWidgets.apply(s, 'start', now), isFalse, reason: 'six hours past the planned start: "Start from 20:00" or "Start now instead" on Today');
+    expect(s.cur, isNull);
+  });
+
+  test('End on the widget ends the running fast at the tap, as holding the button would', () async {
+    editionOverride = Edition.china;
+    final s = await store(cur: {'start': now - 17 * H, 'goalH': 16, 'planId': '16'});
+    final tap = now - 5 * 60 * 1000;
+    expect(HomeWidgets.apply(s, 'end', tap), isTrue);
+    expect(s.cur, isNull);
+    expect(s.fasts.last.end, tap);
+    expect(s.fasts.last.start, now - 17 * H);
+  });
+
+  test('a tap the app has moved past does nothing (a fast started or ended since)', () async {
+    editionOverride = Edition.china;
+    // End tapped before the fast that runs now began (the person ended in the app and started again)
+    var s = await store(cur: {'start': now - H, 'goalH': 16, 'planId': '16'});
+    expect(HomeWidgets.apply(s, 'end', now - 2 * H), isFalse);
+    expect(s.cur?.start, now - H);
+    // Start tapped before the last fast's end
+    s = await store(fasts: [
+      {'start': now - 18 * H, 'end': now - 2 * H, 'goalH': 16, 'planId': '16'},
+    ]);
+    expect(HomeWidgets.apply(s, 'start', now - 3 * H), isFalse);
+    expect(s.cur, isNull);
+    expect(HomeWidgets.apply(s, 'nap', now), isFalse);
+    expect(HomeWidgets.apply(s, 'end', now), isFalse, reason: 'no fast to end');
+  });
+
+  test('a plan that needs Today first: the widget\'s Start opens the app, and a Start tap does nothing', () async {
+    editionOverride = Edition.china;
+    final s = await store(planId: '36');
+    expect(HomeWidgets.payload(s, now)['startApp'], 1);
+    expect(HomeWidgets.apply(s, 'start', now), isFalse);
+    expect(s.cur, isNull);
+    final t = await store();
+    expect(HomeWidgets.payload(t, now).containsKey('startApp'), isFalse, reason: '16+8 starts from the widget');
   });
 }
