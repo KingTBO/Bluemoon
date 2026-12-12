@@ -5,15 +5,16 @@
 # (the phone's own settings file bluemoon_wallpaper), opens Android's preview as the close-up's button does, sets the
 # wallpaper there, and takes pictures of the preview, the home screen and the lock screen, by night and by day, of
 # the lock screen under 1, 3 and 6 notifications, and of the Moon that waits before a fast starts: dark, with its words
-# as the screen wakes ("Bluemoon · Ready for your first fast"), without them a few seconds later, inside the small Moon
-# at home after the unlock and after a tap, by day on the Sun, in 中文, and under notifications from several apps.
+# as the screen wakes ("Bluemoon · Ready for your first fast"), without them a few seconds later, at home (where the
+# Moon stays as it rose, since 0.233.0) after the unlock and after a tap, by day on the Sun, in 中文, and under
+# notifications from several apps.
 #
 #   tool/wallpaper_shot.sh <the test .apk> [<folder for the pictures>]
 #
 # The pictures land in the folder as PNG, and small JPEGs are printed in the log between "=====SHOT name" and
 # "=====END" lines (base64), for reading without downloading anything. It fails when the emulator does not start, when
-# the preview shows no Moon or one lit all over, when the day brings no Sun, when the whole Moon at home is not in the
-# middle of the screen, or when the waiting Moon is lit, says nothing as the screen wakes or still says it eight
+# the preview shows no Moon or one lit all over, when the day brings no Sun, when the home screen has no rising Moon or
+# something bright in the sky above the apps, or when the waiting Moon is lit, says nothing as the screen wakes or still says it eight
 # seconds later; only a runner with no KVM at all gives a warning and no pictures.
 set -uo pipefail
 
@@ -183,7 +184,7 @@ if tap 'set.?wallpaper|^apply$|^set$'; then
     sleep 5
     shot "lock-waiting-later$1"
     adb shell wm dismiss-keyguard
-    # the emulator's software GL pulls the Moon back slowly (two seconds were not enough to see the words at home)
+    # the words rise again as the phone unlocks (the Moon itself no longer moves at home)
     sleep 4
     shot "home-waiting$1"
     sleep 7
@@ -322,30 +323,26 @@ elif dark > moon * .5:
 lock = mean("lock-night", .62, .46, .92, .58)
 if lock is not None and lock[0] < 50:
     print("::warning::The lock screen picture has no rising Moon (%.0f where its lit side should be): the emulator may have shown no lock screen." % lock[0])
-# by day the ball above the apps is the Sun: warm, where the Moon at night is grey
-day, night = mean("home-day", .42, .30, .58, .36, "RGB"), mean("home-night", .42, .30, .58, .36, "RGB")
+# by day the rising disc is the Sun: warm, where the Moon at night is grey. Since 0.233.0 the home screen keeps the lock
+# screen's rising Moon (Tengbo, 2026-12-12: "maybe we shall just keep it below as always?"), so it is measured where
+# the lock screen's is
+day, night = mean("home-day", .30, .48, .70, .58, "RGB"), mean("home-night", .30, .48, .70, .58, "RGB")
 if day is not None and night is not None:
     print("home screen: the ball by night %.0f %.0f %.0f, by day %.0f %.0f %.0f (red green blue)" % (*night, *day))
     if day[0] - day[2] < 40:
         print("::error::By day the wallpaper did not turn to the Sun: it did not read the new sky after Android started it again.")
         bad = True
-# at home the whole Moon rests in the middle of the screen (Tengbo, 2026-12-11: "the moon isn't positioned right in the
-# middle"; it leaned with the home pages and rested 7% of the width to the right on the first page). Measured on the
-# full Moon at the goal, in the sky between the search bar and the apps.
-f = os.path.join(out, "home-goal.png")
-if os.path.exists(f):
-    im = Image.open(f).convert("L")
-    w, h = im.size
-    band = im.crop((0, int(h * .20), w, int(h * .50))).point(lambda v: 255 if v > 70 else 0)
-    xs = [i for i, v in enumerate(band.resize((w, 1), Image.BOX).tobytes()) if v > 8]
-    if xs:
-        mid, wide = (xs[0] + xs[-1] + 1) / 2 / w, (xs[-1] - xs[0] + 1) / w
-        print("home screen: the full Moon's middle at %.1f%% of the width, the Moon %.1f%% wide" % (mid * 100, wide * 100))
-        if abs(mid - .5) > .015:
-            print("::error::The Moon on the home screen is not in the middle: its middle is at %.1f%% of the width." % (mid * 100))
-            bad = True
-    else:
-        print("::warning::No full Moon found on the home screen at the goal: look at the pictures.")
+# at home the Moon stays as it rose on the lock screen (0.233.0): its lit side where the lock screen's is, and no small
+# whole Moon in the sky above the apps any more
+homelit, homesky = mean("home-night", .62, .46, .92, .58), mean("home-goal", .30, .20, .70, .34)
+if homelit is not None:
+    print("home screen: the rising Moon's lit side %.0f (the lock screen's test is over 50); the sky above it at the goal %s" % (homelit[0], "%.0f" % homesky[0] if homesky else "-"))
+    if homelit[0] < 50:
+        print("::error::The home screen has no rising Moon (%.0f where its lit side should be): it should stay as on the lock screen." % homelit[0])
+        bad = True
+    if homesky is not None and homesky[0] > 60:
+        print("::error::Something bright sits in the sky above the apps at home (%.0f): the Moon should no longer pull back there." % homesky[0])
+        bad = True
 # before a fast starts the Moon waits dark, and its words come and go (Tengbo picked "B · The words come and go").
 # The words are the only bright thing between Android's clock and the lock at the bottom: counted there as points
 # brighter than the dark Moon can be.
@@ -387,11 +384,12 @@ if face is not None:
     if later is not None and later > max(shone, 400) * .2:
         print("::error::The waiting Moon's words are still there eight seconds after the screen woke (%d bright points)." % later)
         bad = True
+    # at home the same words in the same place as on the lock screen (0.233.0)
     for name in ("home-waiting", "home-waiting-tap"):
-        got, gone = bright(name, .32, .30, .68, .36), bright("home-waiting-later", .32, .30, .68, .36)
+        got = lifted(name, "home-waiting-later", .15, .72, .85, .80)
         if got is not None:
-            print("%s: %d bright points inside the small Moon (%d once the words have gone)" % (name, got, gone or 0))
-            if got < 150:
-                print("::warning::%s shows no words inside the small Moon: look at the pictures." % name)
+            print("%s: %d points brighter where the words sit than once they have gone" % (name, got))
+            if got < 400:
+                print("::warning::%s shows no words: look at the pictures." % name)
 sys.exit(1 if bad else 0)
 PY

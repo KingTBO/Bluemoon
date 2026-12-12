@@ -6,6 +6,11 @@ Categories: **feature**, **fix**, **design**, **copy**, **docs**, **performance*
 
 Bluemoon and the China edition 轻伴 are kept apart for testers (Tengbo, 2026-12-06): a change only to 轻伴 says so in its first sentence (start it with "轻伴 (China edition):" or name the China edition), and Bluemoon's TestFlight "What to Test" leaves it out (`mobile/tool/testflight_external.mjs`). A change to both does not name 轻伴 in its first sentence.
 
+## 0.233.0
+
+- **design**: on Android the Moon wallpaper stays low on the home screen too, as it rose on the lock screen, instead of pulling back to a small whole Moon in the sky above the apps (Tengbo, 2026-12-12: "to them its just a sun with no information right? So I am more thinking that maybe we shall just keep it below as always?"). The lock screen's words come with it: while a fast runs "4 h 12 m left" over "Ends at 02:00" stays on the Moon's face at home as well, and before a fast the waiting Moon's "Bluemoon · Ready for your first fast" rises in the same place as the phone unlocks (it used to be "First fast" inside the small Moon). A turned home page still nudges the Moon. CLAUDE.md, AGENTS.md and docs/moon-screens.md say so.
+- Tested: the Kotlin compiles (local kotlinc); the "wallpaper" emulator check now looks for the rising Moon at home and fails on anything bright in the sky above the apps, and photographs home and lock by night, by day, at the goal, in 中文 and before a fast.
+
 ## 0.232.0
 - **design** 轻伴 (China edition): in the 节后轻断季 the sun on Today is now a 金乌, gold and ochre like 藤黄 and 赭石 in an ink painting, instead of 朱砂 red. Testers told Tengbo the red disc with a part of it in shadow looked like a blood moon ("太阳的红色 非常像血月 … 非常的不合理还有不吉利"); he picked "甲 金乌" from pictures over a pale gold with a 朱砂 rim and the everyday real Sun. The glow round it is gold too, the Reduce Motion painting matches, and the moon, the seal and the red Start are unchanged.
 - Tested: `test/season_today_test.dart` (12), `test/moon_closeup_test.dart` (21), `test/version_test.dart`; `flutter analyze` clean; looked at in a 轻伴 web build at 9 h and 15.5 h into a fast by day.
