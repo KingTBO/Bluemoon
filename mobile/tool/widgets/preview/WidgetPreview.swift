@@ -52,6 +52,16 @@ enum Sample {
     return s
   }
 
+  /// the same moment as Bluemoon shows it (English, or 中文 with [zh])
+  static func bm(_ s0: WidgetState, zh: Bool = false) -> WidgetState {
+    var s = s0
+    s.cn = false
+    s.zh = zh
+    s.plan = "16:8"
+    s.terms = []
+    return s
+  }
+
   /// 节后轻断季 around the sample: day 7 of 21, 元宵 tonight, fasts on days 1, 2, 4, 5 and 6
   static func spring(_ s0: WidgetState) -> WidgetState {
     var s = s0
@@ -67,7 +77,7 @@ struct Board: View {
   let look: String
   var body: some View {
     ZStack {
-      if look == "lock" {
+      if look == "lock" || look == "bmlock" {
         RadialGradient(colors: [Color(red: 0.23, green: 0.16, blue: 0.17), Color(red: 0.08, green: 0.06, blue: 0.09), .black],
                        center: .bottom, startRadius: 0, endRadius: 900)
       } else if look == "spring" {
@@ -106,6 +116,29 @@ struct Board: View {
         acc(Sample.fast(night: false, done: 16.8), .accessoryRectangular, w: 172, h: 76)
         acc(Sample.fast(night: true, done: 11.8), .accessoryInline, w: 240, h: 22)
         acc(Sample.eat(night: true), .accessoryInline, w: 240, h: 22)
+      case "bm":
+        row(small(Sample.bm(Sample.fast(night: true, done: 11.8))), small(Sample.bm(Sample.fast(night: false, done: 13.9))))
+        row(small(Sample.bm(Sample.eat(night: true))), small(Sample.bm(Sample.base(night: true))))
+        medium(Sample.bm(Sample.fast(night: true, done: 11.8)))
+        medium(Sample.bm(Sample.eat(night: true)))
+      case "bm2":
+        row(small(Sample.bm(Sample.fast(night: true, done: 17.2))), small(Sample.bm({ var s = Sample.base(night: false); s.quiet = true; return s }())))
+        row(small(Sample.bm({ var s = Sample.base(night: true); s.first = true; return s }())), small(Sample.bm(Sample.fast(night: true, done: 11.8), zh: true)))
+        medium(Sample.bm(Sample.eat(night: false)))
+        medium(Sample.bm(Sample.fast(night: false, done: 13.9), zh: true))
+      case "bmlock":
+        HStack(spacing: 14) {
+          acc(Sample.bm(Sample.fast(night: true, done: 11.8)), .accessoryCircular, w: 72, h: 72)
+          acc(Sample.bm(Sample.eat(night: true)), .accessoryCircular, w: 72, h: 72)
+          acc(Sample.bm(Sample.fast(night: true, done: 16.4)), .accessoryCircular, w: 72, h: 72)
+          acc(Sample.bm(Sample.base(night: true)), .accessoryCircular, w: 72, h: 72)
+        }
+        acc(Sample.bm(Sample.fast(night: true, done: 11.8)), .accessoryRectangular, w: 172, h: 76)
+        acc(Sample.bm(Sample.fast(night: true, done: 11.8), zh: true), .accessoryRectangular, w: 172, h: 76)
+        acc(Sample.bm(Sample.eat(night: true)), .accessoryRectangular, w: 172, h: 76)
+        acc(Sample.bm(Sample.fast(night: false, done: 16.8)), .accessoryRectangular, w: 172, h: 76)
+        acc(Sample.bm(Sample.fast(night: true, done: 11.8)), .accessoryInline, w: 240, h: 22)
+        acc(Sample.bm(Sample.eat(night: true), zh: true), .accessoryInline, w: 240, h: 22)
       default:
         row(small(Sample.fast(night: true, done: 11.8)), small(Sample.fast(night: false, done: 13.9)))
         row(small(Sample.eat(night: true)), small(Sample.base(night: true)))

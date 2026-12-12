@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Home Screen widgets (HomeWidgets.kt). Kept apart from strings.xml, which tool/apply_brand.dart writes. -->
+<resources>
+    <string name="widget_small_label">Fast</string>
+    <string name="widget_small_desc">Your fast’s Moon and the time left.</string>
+    <string name="widget_medium_label">Fast and Start</string>
+    <string name="widget_medium_desc">Your fast’s Moon, the time left, and Start when nothing runs.</string>
+</resources>
