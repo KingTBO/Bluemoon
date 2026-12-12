@@ -685,9 +685,11 @@ struct QBWidget: View {
 
   /// Quiet, never red (ending early is never red): a pale capsule; armed, the ink fills it.
   private func endFace(_ lk: QBLook, armed: Bool) -> some View {
-    Text(armed ? "再点一下结束" : "结束").font(QB.label(13, .semibold)).tracking(0.52)
+    // armed it is narrower (12 pt, 10 pt sides), so it stays right of the line "结束于 18:42" instead of covering its
+    // end, as the first simulator pictures showed
+    Text(armed ? "再点一下结束" : "结束").font(QB.label(armed ? 12 : 13, .semibold)).tracking(armed ? 0.2 : 0.52)
       .foregroundColor(armed ? lk.top : lk.ink)
-      .padding(.horizontal, 14).frame(height: 32)
+      .padding(.horizontal, armed ? 10 : 14).frame(height: armed ? 30 : 32)
       .background(
         Capsule().fill(lk.ink.opacity(armed ? 0.92 : 0.12))
           .overlay(Capsule().strokeBorder(lk.ink.opacity(armed ? 0 : 0.28), lineWidth: 1))
