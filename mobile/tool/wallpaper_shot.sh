@@ -168,8 +168,10 @@ if tap 'set.?wallpaper|^apply$|^set$'; then
   # started fasting yet, get ready for your next fasting or your first fasting"; picked "B · The words come and go"):
   # the Moon waits dark. Its words rise as the screen wakes, are gone a few seconds later, show again in the same place
   # after the unlock, go again, and come back on a tap on the Moon.
-  # with nothing of ours to show, Android's lock screen has its big clock again
-  adb shell settings put secure lock_screen_show_notifications 0
+  # The words sit at 55%, on the Moon's face, clear of the fingerprint band (Tengbo, 2026-12-12: "on the lock screen,
+  # it says something about 'Ready for your next fast' but its also covered by the fingerprint"). With a notification
+  # up (note1 stays from step 2) Android keeps its clock small at the top, as on Tengbo's phone; the -day looks hide it,
+  # so they show this emulator's big two-line clock, the one layout that sits over 55%.
   adb shell svc power stayon true
   size=$(adb shell wm size | tr -d '\r' | grep -o '[0-9]*x[0-9]*' | tail -1)
   W=${size%x*}
@@ -202,7 +204,9 @@ if tap 'set.?wallpaper|^apply$|^set$'; then
   waiting 1 '["Bluemoon","Ready for your next fast","Ready"]'
   adb shell "kill \$(pidof $PKG)" 2>/dev/null
   sleep 14
+  adb shell settings put secure lock_screen_show_notifications 0
   wait_shots "-day"
+  adb shell settings put secure lock_screen_show_notifications 1
   waiting 0 '["轻伴","准备开始下一次断食","准备好了"]'
   adb shell "kill \$(pidof $PKG)" 2>/dev/null
   sleep 14
@@ -369,8 +373,12 @@ if told is not None:
         bad = True
 face = mean("lock-waiting", .80, .50, .96, .62)
 if face is not None:
-    shone, later = bright("lock-waiting", .15, .72, .85, .80), bright("lock-waiting-later", .15, .72, .85, .80)
-    said = lifted("lock-waiting", "lock-waiting-later", .15, .72, .85, .80)
+    shone, later = bright("lock-waiting", .15, .50, .85, .61), bright("lock-waiting-later", .15, .50, .85, .61)
+    said = lifted("lock-waiting", "lock-waiting-later", .15, .50, .85, .61)
+    under = lifted("lock-waiting", "lock-waiting-later", .15, .69, .85, .87)
+    if under is not None and under > 400:
+        print("::error::The waiting Moon's words show in the fingerprint band on lock-waiting (%d points): they belong at 55%%." % under)
+        bad = True
     said = shone if said is None else said
     print("waiting Moon: its face %.0f (a lit one is over 50), its words %d points brighter as the screen wakes than eight seconds later (%d over 120 then, %d after)" % (face[0], said, shone, later or 0))
     if face[0] > 45:

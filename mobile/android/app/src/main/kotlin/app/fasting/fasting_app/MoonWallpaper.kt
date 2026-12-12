@@ -443,11 +443,9 @@ class MoonWallpaper : WallpaperService() {
             f.sayLock = up.toFloat()
             f.sayHome = 0f
             f.lockX = w * .5f
-            // the waiting words sit under Android's big lock-screen clock; at home that place is the apps' grid (the
-            // emulator's photos put "Ready for your first fast" on top of an app icon), so there they move up to where
-            // the time left sits, on the Moon's upper face
-            val place = if (ticking) LOCK_TIMER else LOCK_WORDS + (LOCK_TIMER - LOCK_WORDS) * k
-            f.lockY = (h * place + (1 - wake) * .05 * h + drop).toFloat()
+            // every word sits on the Moon's upper face at 55%, the waiting Moon's too: at 76% they were under the
+            // fingerprint reader (Tengbo, 2026-12-12: "its also covered by the fingerprint") and, at home, on the apps
+            f.lockY = (h * WORDS_AT + (1 - wake) * .05 * h + drop).toFloat()
             f.homeX = f.cx
             f.homeY = (f.cy + drop).toFloat()
             for (i in 0..2) f.ink[i] = (INK_DAY[i] + (INK_NIGHT[i] - INK_DAY[i]) * m).toFloat()
@@ -516,19 +514,17 @@ class MoonWallpaper : WallpaperService() {
         /// How long the words stay once called: five seconds, and the time they take to rise.
         private const val SAY = 5.6
 
-        /// Where the words sit on the lock screen, as a share of the height: under Android's large clock (which ends
-        /// near 65%) and above the lock at the bottom (87%).
-        private const val LOCK_WORDS = .76
-
         private const val TAG = "MoonWallpaper"
 
         /// Not in the SDK's list, but sent to the wallpaper by Android's lock screen on some versions as it starts to go.
         private const val KEYGUARD_GOING_AWAY = "android.wallpaper.keyguardgoingaway"
 
-        /// Where a running fast's time left sits (0.219.x; Tengbo, 2026-12-11, a phone whose fingerprint icon covered it at
-        /// 76%): on the Moon's upper dark face, clear of every phone's under-screen fingerprint reader (about 69% to 87%).
-        /// Our own notification shows all through a fast, so Android's clock is small at the top and leaves this free.
-        private const val LOCK_TIMER = .555
+        /// Where the words sit, as a share of the height (0.218.1 for the time left, 0.242.0 for the waiting Moon; Tengbo's
+        /// phone put its fingerprint icon over them at 76%): on the Moon's upper dark face, clear of every phone's
+        /// under-screen fingerprint reader (about 69% to 87%). Phones put the lock-screen clock at the top (with any
+        /// notification up, and on Tengbo's phone always); only stock Android's big two-line clock, with nothing in
+        /// the notifications, comes down this far.
+        private const val WORDS_AT = .555
 
         private fun rgb(c: DoubleArray): Int = Color.rgb((c[0] * 255 + .5).toInt(), (c[1] * 255 + .5).toInt(), (c[2] * 255 + .5).toInt())
 
