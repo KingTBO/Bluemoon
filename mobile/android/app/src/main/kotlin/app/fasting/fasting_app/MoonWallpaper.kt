@@ -22,6 +22,7 @@ import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
 import android.provider.Settings
+import android.util.Log
 import android.service.wallpaper.WallpaperService
 import android.view.Choreographer
 import android.view.SurfaceHolder
@@ -99,6 +100,7 @@ class MoonWallpaper : WallpaperService() {
         private var lastOff = Float.NaN
         private var last = 0L
         private var lockSeen = 0L
+        private var unlockAt = 0L
         private var shootAt = 0.0
         private var shootT0 = -1.0
         private val shoot = FloatArray(3)
@@ -110,9 +112,13 @@ class MoonWallpaper : WallpaperService() {
                 if (!showing || paint == null || !egl.attached) return
                 val dt = if (last == 0L) 0.0 else min((nanos - last) / 1e9, .05)
                 last = nanos
-                if (nanos - lockSeen > 2_000_000_000L) {
+                // On the lock screen Android is asked ten times a second whether it is still locked: it says no as the
+                // unlock begins, while the "user present" broadcast only comes once the lock screen has gone, often half
+                // a second later, and the Moon waited for it (Tengbo, 2026-12-11: "there's a lag from lock screen to
+                // home screen"). At home, once every two seconds is enough.
+                if (nanos - lockSeen > (if (homeT < .5) 100_000_000L else 2_000_000_000L)) {
                     lockSeen = nanos
-                    homeT = if (locked()) 0.0 else 1.0
+                    if (locked()) homeT = 0.0 else unlocked("poll")
                 }
                 val moving = step(dt)
                 paint?.draw(f)
@@ -140,7 +146,7 @@ class MoonWallpaper : WallpaperService() {
                             home = homeT; homeV = 0.0
                             hello()
                         }
-                        Intent.ACTION_USER_PRESENT -> { homeT = 1.0; hello() }
+                        Intent.ACTION_USER_PRESENT -> { unlocked("user present"); hello() }
                     }
                     calm()
                     kick()
@@ -256,6 +262,13 @@ class MoonWallpaper : WallpaperService() {
 
         /// A tap on the waiting Moon at home brings its words back for another five seconds.
         override fun onCommand(action: String?, x: Int, y: Int, z: Int, extras: Bundle?, resultRequested: Boolean): Bundle? {
+            // some versions of Android tell the wallpaper as the lock screen starts to go: the earliest word of an unlock
+            if (action == KEYGUARD_GOING_AWAY) {
+                gl.post {
+                    unlocked("keyguard going away")
+                    kick()
+                }
+            }
             if (action == WallpaperManager.COMMAND_TAP) {
                 gl.post {
                     val dx = x - f.cx
@@ -296,6 +309,17 @@ class MoonWallpaper : WallpaperService() {
 
         /// The screen woke, the phone was unlocked or the Moon was tapped: the waiting Moon says its words (if it has
         /// any to say) for five seconds, and the time they take to rise.
+        private fun unlocked(by: String) {
+            val now = SystemClock.uptimeMillis()
+            if (homeT < .5) {
+                unlockAt = now
+                Log.i(TAG, "unlock seen ($by)")
+            } else if (by != "poll" && unlockAt > 0 && now - unlockAt < 5000) {
+                Log.i(TAG, "unlock also seen ($by), ${now - unlockAt} ms later")
+            }
+            homeT = 1.0
+        }
+
         private fun hello() {
             sayUntil = clock() + SAY
         }
@@ -374,7 +398,7 @@ class MoonWallpaper : WallpaperService() {
                 wake = 1.0; wakeV = 0.0
                 par = 0.0; parV = 0.0
             } else {
-                spring(home, homeV, homeT, .62, dt).let { home = it[0]; homeV = it[1] }
+                spring(home, homeV, homeT, .5, dt).let { home = it[0]; homeV = it[1] }
                 spring(moon, moonV, moonT, 1.1, dt).let { moon = it[0]; moonV = it[1] }
                 spring(lit, litV, litT, 1.4, dt).let { lit = it[0]; litV = it[1] }
                 spring(rest, restV, restT, 1.1, dt).let { rest = it[0]; restV = it[1] }
@@ -496,6 +520,11 @@ class MoonWallpaper : WallpaperService() {
         /// Where the words sit on the lock screen, as a share of the height: under Android's large clock (which ends
         /// near 65%) and above the lock at the bottom (87%).
         private const val LOCK_WORDS = .76
+
+        private const val TAG = "MoonWallpaper"
+
+        /// Not in the SDK's list, but sent to the wallpaper by Android's lock screen on some versions as it starts to go.
+        private const val KEYGUARD_GOING_AWAY = "android.wallpaper.keyguardgoingaway"
 
         /// Where a running fast's time left sits (0.219.x; Tengbo, 2026-12-11, a phone whose fingerprint icon covered it at
         /// 76%): on the Moon's upper dark face, clear of every phone's under-screen fingerprint reader (about 69% to 87%).
