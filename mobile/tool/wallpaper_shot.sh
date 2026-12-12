@@ -114,12 +114,18 @@ lock_and_home() { # $1 = the name the pictures end with
   sleep 5
   shot "lock-$1"
   adb shell dumpsys window | grep -m2 -i -E 'mDreamingLockscreen|KeyguardShowing|showing=' | tr -d '\r' || true
+  adb logcat -c 2>/dev/null || true
+  # Tengbo, 2026-12-11: "there's a lag from lock screen to home screen". The wallpaper's log below says which signal
+  # told it of the unlock first, and how long after it the next one came (the Moon used to wait for the last).
   adb shell wm dismiss-keyguard
   # the Moon pulls back as the phone unlocks: one picture on the way, one at rest
   shot "unlocking-$1"
   sleep 6
   shot "home-$1"
+  echo "unlock ($1), what the wallpaper saw:"
+  adb logcat -d -s MoonWallpaper:I 2>/dev/null | grep -i unlock | tr -d '\r' | sed 's/^/  /' || true
 }
+
 
 # 1. Android's preview, as the close-up's button and Me's row open it: a fast 9 hours into 16, at night
 state 0 540
