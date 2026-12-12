@@ -93,6 +93,9 @@ class MoonWallpaper : WallpaperService() {
         private var say = 0.0
         private var sayV = 0.0
         private var sayUntil = 0.0
+        private var tapAt = 0L
+        private var tapX = 0
+        private var tapY = 0
         private var words: Array<String>? = null
         // a running fast's time left is on the lock screen (it sits higher than the waiting Moon's words)
         private var ticking = false
@@ -259,7 +262,8 @@ class MoonWallpaper : WallpaperService() {
             }
         }
 
-        /// A tap on the waiting Moon at home brings its words back for another five seconds.
+        /// A tap on the waiting Moon at home brings its words back for another five seconds; two quick taps on the
+        /// Moon at home open Bluemoon (Tengbo, 2026-12-12, after double-tapping it on his own phone and nothing opened).
         override fun onCommand(action: String?, x: Int, y: Int, z: Int, extras: Bundle?, resultRequested: Boolean): Bundle? {
             // some versions of Android tell the wallpaper as the lock screen starts to go: the earliest word of an unlock
             if (action == KEYGUARD_GOING_AWAY) {
@@ -269,10 +273,19 @@ class MoonWallpaper : WallpaperService() {
                 }
             }
             if (action == WallpaperManager.COMMAND_TAP) {
+                val now = SystemClock.uptimeMillis()
+                val near = 48 * resources.displayMetrics.density
+                val second = now - tapAt < DOUBLE_TAP_MS && abs(x - tapX) < near && abs(y - tapY) < near
+                tapAt = if (second) 0L else now
+                tapX = x
+                tapY = y
                 gl.post {
                     val dx = x - f.cx
                     val dy = y - f.cy
-                    if (home > .9 && words != null && dx * dx + dy * dy < f.r * f.r * 1.3f) {
+                    val onMoon = home > .9 && dx * dx + dy * dy < f.r * f.r * 1.3f
+                    if (onMoon && second) {
+                        openApp()
+                    } else if (onMoon && words != null) {
                         hello()
                         kick()
                     }
@@ -296,6 +309,19 @@ class MoonWallpaper : WallpaperService() {
                 try { work() } finally { done.countDown() }
             }
             try { done.await(1, TimeUnit.SECONDS) } catch (_: InterruptedException) {}
+        }
+
+        /// Opens Bluemoon where it was. Android lets a wallpaper that is showing start its app; if a phone refuses, the
+        /// log says so and nothing else happens.
+        private fun openApp() {
+            val go = packageManager.getLaunchIntentForPackage(packageName) ?: return
+            go.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
+            try {
+                startActivity(go)
+                Log.i(TAG, "double tap: opening the app")
+            } catch (e: Exception) {
+                Log.w(TAG, "double tap: the app could not be opened: $e")
+            }
         }
 
         private fun kick() {
@@ -513,6 +539,9 @@ class MoonWallpaper : WallpaperService() {
 
         /// How long the words stay once called: five seconds, and the time they take to rise.
         private const val SAY = 5.6
+
+        /// Two taps closer together than this open the app.
+        private const val DOUBLE_TAP_MS = 350L
 
         private const val TAG = "MoonWallpaper"
 
