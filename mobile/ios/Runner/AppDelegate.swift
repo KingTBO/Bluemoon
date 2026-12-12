@@ -282,6 +282,9 @@ final class LightlyNative: NSObject, FlutterPlugin {
       result(["hasVibrator": UIDevice.current.userInterfaceIdiom == .phone, "ios": UIDevice.current.systemVersion, "glass": GlassView.supported])
     case "zone":
       result(TimeZone.current.identifier)
+    case "memory":
+      // how much room the phone has (0.241.1): an iPhone with under 2.5 GB opens the close-up's maps at half the points
+      result(["lowRam": false, "small": ProcessInfo.processInfo.physicalMemory < 2_500_000_000])
     case "model":
       // the hardware name ("iPhone17,1") and the system, for a feedback message (lib/native/device.dart)
       var u = utsname()

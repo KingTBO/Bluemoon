@@ -6,9 +6,14 @@ Categories: **feature**, **fix**, **design**, **copy**, **docs**, **performance*
 
 Bluemoon and the China edition 轻伴 are kept apart for testers (Tengbo, 2026-12-06): a change only to 轻伴 says so in its first sentence (start it with "轻伴 (China edition):" or name the China edition), and Bluemoon's TestFlight "What to Test" leaves it out (`mobile/tool/testflight_external.mjs`). A change to both does not name 轻伴 in its first sentence.
 
-## 0.241.0
+## 0.242.0
 - **design**: on Android the Moon wallpaper stays low on the home screen too, as it rose on the lock screen, instead of pulling back to a small whole Moon in the sky above the apps (Tengbo, 2026-12-12: "to them its just a sun with no information right? So I am more thinking that maybe we shall just keep it below as always?"). The lock screen's words come with it: while a fast runs "4 h 12 m left" over "Ends at 02:00" stays on the Moon's face at home as well, and before a fast the waiting Moon's "Bluemoon · Ready for your first fast" rises as the phone unlocks, at home on the Moon's face where the time left sits, above the apps (it used to be "First fast" inside the small Moon; at the lock screen's place it landed on an app icon in the emulator's photos). A turned home page still nudges the Moon. CLAUDE.md, AGENTS.md and docs/moon-screens.md say so.
 - Tested: the Kotlin compiles (local kotlinc); the "wallpaper" emulator check now looks for the rising Moon at home and fails on anything bright in the sky above the apps, and photographs home and lock by night, by day, at the goal, in 中文 and before a fast.
+
+## 0.241.1
+
+- **fix**: phones with little memory no longer risk being closed by the moon. Tengbo, after asking whether "older phones get the flat version automatically" was true: "我们要预防那些用 low-end device ... 不要有 crashes 这个很不好". It was not true: the flat moon came only when a phone could not draw the 3D one at all, and the close-up opened its Moon and Sun maps at 4096 points (32 MB each, two at night) on every phone. Now the app asks the phone at start how much room it has. A phone with little memory (an Android phone that calls itself low-RAM or gives an app under 192 MB, the same test the Moon wallpaper already used, or an iPhone with under 2.5 GB) opens the close-up's maps at half the points, a quarter of the memory; its screen shows no more anyway. An Android low-RAM phone (Android Go) also starts with the flat moon and sun, as the product page promises; Me > 3D moon and sun still turns them on, and that choice is now kept. Every other phone looks exactly as before.
+- Tested: `flutter analyze` clean; new `low_memory_test.dart` (the phone's answer, a phone that cannot answer keeps 3D, a low-RAM phone starts flat and keeps 3D once turned on, off is kept on other phones, the fine maps open at 2048 points on a small phone and 4096 elsewhere); `me_test.dart`, `account_test.dart`, `version_test.dart`.
 
 ## 0.240.1
 
