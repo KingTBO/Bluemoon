@@ -10,6 +10,9 @@ Bluemoon and the China edition 轻伴 are kept apart for testers (Tengbo, 2026-1
 
 - **fix**: two causes of the Home Screen widgets glitching are fixed (Tengbo, 2026-12-12, after trying both apps' widgets on his phones: "they are all very glitching ... especially on the bluemoon side"). On iPhone, since iOS 17 WidgetKit animates every change between a widget's moments, and while a fast runs there is one each minute, so the time, the lines and the Moon's light blurred and faded every minute; that is now off for Bluemoon's and 轻伴's widgets alike. On Android, Bluemoon's widget sent the launcher its whole sky as one picture each minute, up to 2 MB on a sharp screen, while Android refuses a widget update over about 1 MB, so it could flash, go blank or stop; now the sky is drawn by Android itself (its stars as before) and only the Moon or Sun goes as a picture, 0.17 MB small and 0.45 MB medium, and it keeps its place when a launcher's widget is not exactly the design's size.
 - Tested: the Kotlin compiles (local kotlinc against android-all); the iPhone change is Apple's documented way ("Animating data updates in widgets and Live Activities"); the checks "widgets" photograph both apps' widgets on this pull request.
+## 0.232.0
+- **design** 轻伴 (China edition): in the 节后轻断季 the sun on Today is now a 金乌, gold and ochre like 藤黄 and 赭石 in an ink painting, instead of 朱砂 red. Testers told Tengbo the red disc with a part of it in shadow looked like a blood moon ("太阳的红色 非常像血月 … 非常的不合理还有不吉利"); he picked "甲 金乌" from pictures over a pale gold with a 朱砂 rim and the everyday real Sun. The glow round it is gold too, the Reduce Motion painting matches, and the moon, the seal and the red Start are unchanged.
+- Tested: `test/season_today_test.dart` (12), `test/moon_closeup_test.dart` (21), `test/version_test.dart`; `flutter analyze` clean; looked at in a 轻伴 web build at 9 h and 15.5 h into a fast by day.
 
 ## 0.230.1
 
