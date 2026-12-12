@@ -6,10 +6,15 @@ Categories: **feature**, **fix**, **design**, **copy**, **docs**, **performance*
 
 Bluemoon and the China edition 轻伴 are kept apart for testers (Tengbo, 2026-12-06): a change only to 轻伴 says so in its first sentence (start it with "轻伴 (China edition):" or name the China edition), and Bluemoon's TestFlight "What to Test" leaves it out (`mobile/tool/testflight_external.mjs`). A change to both does not name 轻伴 in its first sentence.
 
-## 0.236.3
+## 0.238.2
 
 - **chore**: the app now has one clock that the tests can set, and the tests that kept failing on CI set it. Tengbo asked for a check of the tests' upkeep and picked "统一时钟": every test that failed on CI from 29 November to 12 December failed only because it read the real date and time (the first of a month, just after midnight, the day of a 节气, after noon). Everything that asks what day or hour it is for fasts, days, seasons and the sky now asks `Now` (`mobile/lib/core/now.dart`); nothing changes on a phone, where it is the phone's own clock. Tests pin it with `pinNow` (`mobile/test/support/clock.dart`), and the pinned time moves with the test's own steps. The Days, Your body now, Your last fast, 节后轻断季 tab bar, 元宵 close-up and Friends 节气 tests now run on fixed days, and on purpose at the moments that used to break them: New Year just after midnight, early in a month, a goal past midnight, the minutes either side of the midnight 冬至 begins, before and after noon on 元宵. One Days check that quietly skipped itself early in a month now always runs. No check was loosened. Your last fast's tests no longer wait six real seconds each (47 s down to 4 s); the whole suite runs in about 2 min 56 s instead of 3 min 44 s. The rule is in CLAUDE.md under Testing.
 - Tested: `flutter analyze` clean; the whole suite, 1,060 tests (14 more than before), passes in Europe/Oslo time; the clock's Friends sky check across midnight confirmed 大雪 at 23:50 and 冬至 at 00:30 on 21 to 22 December 2026; the Your last fast tests fail as they should when the six seconds are not waited.
+
+## 0.238.1
+
+- **fix**: 轻伴 (China edition): 开始断食 on the medium widget did nothing on Tengbo's iPhone, and no Dynamic Island came ("我按开始断食 啥也没有发生 ... 像个bug"). Since iOS 27 a shared intent may run in the widget extension instead of the app unless it says otherwise, and there it had nobody to hand the tap to. The Start and End intents now ask to run in the app, which starts the fast and waits a moment for its Live Activity before the tap ends. If iPhone still runs one in the widget, the widget now shows the fast at once and the app takes the tap, with its time, when it next opens.
+- Tested: `home_widgets_test`, `flutter analyze` on home_widgets.dart; the Swift builds in this pull request's iPhone jobs (no Swift toolchain here). The routing itself needs a real iPhone.
 
 ## 0.236.1
 

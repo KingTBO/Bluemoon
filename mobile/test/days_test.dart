@@ -24,7 +24,7 @@ Future<void> step(WidgetTester t, [int ms = 1200]) async {
   }
 }
 
-/// The moment the tests here run at (0.236.3), the middle of a month, so the calendar has days on both sides and the
+/// The moment the tests here run at (0.238.2), the middle of a month, so the calendar has days on both sides and the
 /// answer is the same on any day CI runs. The tests that once failed on the first of a month or just after midnight
 /// run again at such moments on purpose, at the end of main.
 final _mid = DateTime(2026, 12, 15, 14);
