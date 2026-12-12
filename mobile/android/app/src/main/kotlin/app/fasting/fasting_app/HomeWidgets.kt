@@ -281,7 +281,7 @@ object HomeWidgets {
     }
 
     /**
-     * Today's sky with the Moon or the Sun: the small widget's disc at (110, 52) with a radius of 40, the medium's at
+     * Today's sky with the Moon or the Sun: the small widget's disc at (114, 44) with a radius of 34, the medium's at
      * (84, 79) with 56 (the designs, in points). [p] = how far the fast has come (lit from 12 o'clock back round, as on
      * Today); null = the waiting disc, whole and dim.
      */
@@ -309,9 +309,9 @@ object HomeWidgets {
                 c.drawCircle(x, y, (0.5f + r() * 0.9f) * d / 2 + 0.3f * d, paint)
             }
         }
-        val cx = (if (medium) 84 else 110) * d
-        val cy = (if (medium) 79 else 52) * d
-        val r = (if (medium) 56 else 40) * d
+        val cx = (if (medium) 84 else 114) * d
+        val cy = (if (medium) 79 else 44) * d
+        val r = (if (medium) 56 else 34) * d
         val rect = RectF(cx - r, cy - r, cx + r, cy + r)
         val lit = BitmapFactory.decodeResource(ctx.resources, if (night) R.drawable.widget_moon else R.drawable.widget_sun)
         val dark = BitmapFactory.decodeResource(ctx.resources, if (night) R.drawable.widget_moon_dark else R.drawable.widget_sun_dark)

@@ -839,15 +839,16 @@ struct BMWidget: View {
     .foregroundColor(ink)
   }
 
-  // Small: the disc top right (centre 110, 52; radius 40, of 158), the three lines bottom left.
+  // Small: the disc top right (centre 114, 44; radius 34, of 158), clear of the three lines bottom left (at 40 its foot
+  // ran into the top line, "GOAL REACHED", on the emulator's pictures).
   private var small: some View {
     let lk = look
     return GeometryReader { g in
       let k = g.size.width / 158
       ZStack(alignment: .topLeading) {
         QBOrb(look: lk, p: orbP)
-          .frame(width: 80 * k, height: 80 * k)
-          .position(x: 110 * k, y: 52 * k)
+          .frame(width: 68 * k, height: 68 * k)
+          .position(x: 114 * k, y: 44 * k)
         block(big: 21, medium: false, ink: lk.ink)
           .padding(.leading, 16).padding(.bottom, 14).padding(.trailing, 12)
           .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
