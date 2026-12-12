@@ -6,7 +6,7 @@ Categories: **feature**, **fix**, **design**, **copy**, **docs**, **performance*
 
 Bluemoon and the China edition 轻伴 are kept apart for testers (Tengbo, 2026-12-06): a change only to 轻伴 says so in its first sentence (start it with "轻伴 (China edition):" or name the China edition), and Bluemoon's TestFlight "What to Test" leaves it out (`mobile/tool/testflight_external.mjs`). A change to both does not name 轻伴 in its first sentence.
 
-## 0.236.0
+## 0.237.0
 - **design**: on Android the Moon wallpaper stays low on the home screen too, as it rose on the lock screen, instead of pulling back to a small whole Moon in the sky above the apps (Tengbo, 2026-12-12: "to them its just a sun with no information right? So I am more thinking that maybe we shall just keep it below as always?"). The lock screen's words come with it: while a fast runs "4 h 12 m left" over "Ends at 02:00" stays on the Moon's face at home as well, and before a fast the waiting Moon's "Bluemoon · Ready for your first fast" rises in the same place as the phone unlocks (it used to be "First fast" inside the small Moon). A turned home page still nudges the Moon. CLAUDE.md, AGENTS.md and docs/moon-screens.md say so.
 - Tested: the Kotlin compiles (local kotlinc); the "wallpaper" emulator check now looks for the rising Moon at home and fails on anything bright in the sky above the apps, and photographs home and lock by night, by day, at the goal, in 中文 and before a fast.
 
