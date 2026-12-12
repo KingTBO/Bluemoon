@@ -28,6 +28,10 @@ import 'live.dart';
 ///
 /// Both platforms call the same channel; a phone whose side is not built yet (Android, until the Bluemoon thread adds
 /// it) just doesn't answer.
+///
+/// Start and End on 轻伴's medium widget (since 0.231.0, Tengbo 2026-12-12: "开始直接开始，结束要点两下") come back on
+/// the same channel as "command" ({op: start|end, at: ms}), and taps kept while the app was not running come with
+/// "pending" when it opens. [apply] does what Today's Start and hold-to-end do, at the time of the tap.
 class HomeWidgets {
   static const _ch = MethodChannel('app.fasting/widgets');
   static Store? _s;
@@ -38,11 +42,57 @@ class HomeWidgets {
     if (kIsWeb || !(Platform.isIOS || Platform.isAndroid)) return;
     _s = s;
     s.addListener(sync);
+    _ch.setMethodCallHandler((call) async {
+      if (call.method != 'command') return null;
+      final a = call.arguments;
+      if (a is! Map) return false;
+      return apply(s, '${a['op']}', (a['at'] as num?)?.toInt() ?? DateTime.now().millisecondsSinceEpoch);
+    });
     AppLifecycleListener(onResume: () {
       _sent = '';
+      _pending(s);
       sync();
     });
+    _pending(s);
     sync();
+  }
+
+  /// Taps on the widget the app has not taken yet, oldest first.
+  static Future<void> _pending(Store s) async {
+    try {
+      final q = await _ch.invokeListMethod<Object?>('pending');
+      for (final t in q ?? const []) {
+        if (t is Map) apply(s, '${t['op']}', (t['at'] as num?)?.toInt() ?? 0);
+      }
+    } on MissingPluginException {
+      // Android, and tests
+    } on PlatformException {
+      // nothing kept
+    }
+    _sent = '';
+    sync();
+  }
+
+  /// Start ("start") or End ("end") tapped on the widget at [at]. Start does what the Lock Screen's Start does, from
+  /// the tap's time; a tap that something needs Today for first (a long fast's check, a plan not open yet, Ramadan
+  /// mode, a break) does nothing, and the widget never offers Start then. End ends the running fast at the tap, as
+  /// holding the button would (under 10 minutes it is not kept). A tap that arrives after the app already moved on (a
+  /// fast started or ended since) does nothing. Returns whether it changed anything.
+  static bool apply(Store s, String op, int at) {
+    if (at <= 0) return false;
+    if (op == 'start') {
+      final le = s.lastFast;
+      if (le != null && le.end != null && at < le.end!) return false;
+      if (at > DateTime.now().millisecondsSinceEpoch + 60000) return false;
+      return LiveFast.startFromLink(s, at, quiet: true);
+    }
+    if (op == 'end') {
+      final c = s.cur;
+      if (c == null || at <= c.start) return false;
+      s.end(at);
+      return true;
+    }
+    return false;
   }
 
   static bool _zh(Store s) =>
@@ -113,6 +163,8 @@ class HomeWidgets {
       if (s.nextPlanned() != null) 'next': s.nextPlanned(),
       'plan': planLabel(p),
       'planH': p.fast,
+      // a plan Start can't begin on its own (a long fast's check, a plan not open yet): the widget's Start opens Today
+      if (p.long || !s.planOk(s.planId)) 'startApp': 1,
       // time off, a cheat day or Ramadan's days: no Start, nobody is getting ready for a fast
       if (s.offNow(now) != null || s.cheatToday(now) || s.ramMode(now)) 'quiet': 1,
       'sky': LiveFast.skyTurns(s.place, now),

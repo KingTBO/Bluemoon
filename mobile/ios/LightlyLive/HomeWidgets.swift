@@ -1,3 +1,4 @@
+import AppIntents
 import Security
 import SwiftUI
 import WidgetKit
@@ -12,9 +13,11 @@ import WidgetKit
 // share; everything else is worked out here from the clock: the time left by the minute (never seconds), the moon's fill,
 // day and night from the sunrises and sunsets the app sent, the 节气 and the season on their days.
 //
-// Rules kept from Bluemoon's design (docs/widgets.md): no End button (ending is a hold in the app); Start only on the
-// medium widget when nothing runs; no plan name on the Lock Screen; nothing changes colour after the goal; the eating
-// window shows a clock time, never a countdown.
+// Rules kept from Bluemoon's design (docs/widgets.md): Start only on the medium widget when nothing runs; no plan name on
+// the Lock Screen; nothing changes colour after the goal; the eating window shows a clock time, never a countdown. Since
+// 0.231.0 (Tengbo, 2026-12-12, picked "开始直接开始，结束要点两下") 轻伴's medium widget starts a fast without opening the app
+// and, while one runs, has 结束: the first tap arms it (「再点一下结束」 for a few seconds, ArmEndIntent below), the second
+// ends the fast (WidgetIntents.swift). Bluemoon's widgets keep no End.
 
 // MARK: - What the app sent
 
@@ -36,6 +39,8 @@ struct WidgetState {
   var plan = "16+8"
   var planH = 16
   var quiet = false
+  /// Start needs the app (a long plan, or a plan not open yet): the widget's Start opens it instead of acting
+  var startApp = false
   /// a Ramadan fast: its goal is Iftar
   var ram = false
   /// sunrises (true) and sunsets (false), oldest first
@@ -85,6 +90,7 @@ struct WidgetState {
     plan = o["plan"] as? String ?? plan
     planH = (o["planH"] as? NSNumber)?.intValue ?? planH
     quiet = o["quiet"] != nil
+    startApp = o["startApp"] != nil
     ram = o["ram"] != nil
     sky = (o["sky"] as? [[Any]] ?? []).compactMap { e in
       guard e.count == 2, let t = date(e[0]), let k = e[1] as? NSNumber else { return nil }
@@ -167,6 +173,37 @@ enum WidgetPhase {
   }
 }
 
+// MARK: - End, in two taps
+
+/// The first tap on 结束 (轻伴's medium widget): only arms it. Runs here in the widget extension; the widget redraws with
+/// 「再点一下结束」, whose tap (EndFastIntent, in the app) ends the fast. Untapped, it falls back after `QBArm.window`.
+@available(iOS 17.0, *)
+struct ArmEndIntent: AppIntent {
+  static var title: LocalizedStringResource = "结束断食"
+  static var isDiscoverable = false
+
+  init() {}
+
+  func perform() async throws -> some IntentResult {
+    QBArm.set(Date().addingTimeInterval(QBArm.window))
+    return .result()
+  }
+}
+
+enum QBArm {
+  static let key = "qb.armEnd"
+  /// how long 「再点一下结束」 waits for the second tap
+  static let window: TimeInterval = 6
+  static func until() -> Date? { UserDefaults.standard.object(forKey: key) as? Date }
+  static func set(_ d: Date?) { UserDefaults.standard.set(d, forKey: key) }
+  /// armed at `t` for the fast that began at `from` (an arm left from a fast ended and started again within the few
+  /// seconds never carries over to the new one)
+  static func on(at t: Date, from: Date?) -> Bool {
+    guard let u = until(), t < u, u.timeIntervalSince(t) <= window + 1 else { return false }
+    return from.map { u.addingTimeInterval(-window) > $0 } ?? false
+  }
+}
+
 // MARK: - Timeline
 
 struct HomeEntry: TimelineEntry {
@@ -191,7 +228,9 @@ struct HomeProvider: TimelineProvider {
       completion(Timeline(entries: [HomeEntry(date: now, s: idle)], policy: .after(now.addingTimeInterval(3600))))
       return
     }
-    let (dates, end) = HomeProvider.moments(s, from: now)
+    var (dates, end) = HomeProvider.moments(s, from: now)
+    // an armed 结束 falls back to 结束 when its few seconds are up
+    if let u = QBArm.until(), u > now, u.timeIntervalSince(now) <= QBArm.window + 1 { dates = Array(Set(dates + [u])).sorted() }
     let policy: TimelineReloadPolicy = end.map { TimelineReloadPolicy.after($0) } ?? .atEnd
     completion(Timeline(entries: dates.map { HomeEntry(date: $0, s: s) }, policy: policy))
   }
@@ -502,6 +541,8 @@ struct QBWidget: View {
   let family: WidgetFamily
   /// draw the background in the view (the preview app) rather than as the widget's container background
   var own = false
+  /// the preview app's say on whether 结束 is armed (nil: what the last tap left, QBArm)
+  var armed: Bool? = nil
 
   var body: some View {
     if !s.cn {
@@ -590,9 +631,10 @@ struct QBWidget: View {
   }
 
   // Medium: the disc on the left, the lines in the middle, the 节气 and its seal top right; Start only here, and only
-  // when nothing runs (the eating window or ready, never on time off).
+  // when nothing runs (the eating window or ready, never on time off); 结束 at the bottom right while a fast runs.
   private var medium: some View {
     let lk = look, ph = phase
+    let end = showsEnd(ph), arm = end && isArmed
     return GeometryReader { g in
       let k = g.size.height / 158
       ZStack(alignment: .topLeading) {
@@ -607,13 +649,78 @@ struct QBWidget: View {
         .frame(maxWidth: .infinity, alignment: .topTrailing)
         VStack(alignment: .leading, spacing: 0) {
           block(34, small: false, ink: lk.ink)
-          extra(ph, lk, width: max(0, g.size.width - 160 * k - 44))
+          // armed, 「再点一下结束」 needs the room: the line under the time steps aside for its few seconds
+          if !arm { extra(ph, lk, width: max(0, g.size.width - 160 * k - 44 - (end ? 64 : 0))) }
         }
         .padding(.leading, 160 * k).padding(.trailing, 44)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        if end {
+          endButton(lk, armed: arm)
+            .padding(.trailing, 14).padding(.bottom, 12)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+        }
       }
     }
     .qbBackground(own: own) { lk.background }
+  }
+
+  private var isArmed: Bool { armed ?? QBArm.on(at: t, from: s.start) }
+
+  /// 结束 shows on the medium widget while a fast runs (iOS 17, where a widget's button can act), never for a Ramadan
+  /// fast (it ends at Iftar by itself).
+  private func showsEnd(_ ph: WidgetPhase) -> Bool {
+    guard case .fast = ph, !s.ram else { return false }
+    if armed != nil { return true }
+    if #available(iOS 17.0, *) { return true }
+    return false
+  }
+
+  /// Start may act from the widget unless something needs Today first: a long plan (its check), a plan not open, or a tap
+  /// well after the planned time (Today then offers "Start from 20:00"; LiveFast.lateTap is 15 minutes).
+  private var startHere: Bool {
+    if s.startApp { return false }
+    if let n = s.next, t > n.addingTimeInterval(15 * 60), t < n.addingTimeInterval(Double(s.planH) * 3600) { return false }
+    return true
+  }
+
+  /// Quiet, never red (ending early is never red): a pale capsule; armed, the ink fills it.
+  private func endFace(_ lk: QBLook, armed: Bool) -> some View {
+    Text(armed ? "再点一下结束" : "结束").font(QB.label(13, .semibold)).tracking(0.52)
+      .foregroundColor(armed ? lk.top : lk.ink)
+      .padding(.horizontal, 14).frame(height: 32)
+      .background(
+        Capsule().fill(lk.ink.opacity(armed ? 0.92 : 0.12))
+          .overlay(Capsule().strokeBorder(lk.ink.opacity(armed ? 0 : 0.28), lineWidth: 1))
+      )
+      .widgetAccentable()
+  }
+
+  @ViewBuilder private func endButton(_ lk: QBLook, armed: Bool) -> some View {
+    if #available(iOS 17.0, *) {
+      if armed {
+        Button(intent: EndFastIntent()) { endFace(lk, armed: true) }.buttonStyle(.plain)
+      } else {
+        Button(intent: ArmEndIntent()) { endFace(lk, armed: false) }.buttonStyle(.plain)
+      }
+    } else {
+      endFace(lk, armed: armed)
+    }
+  }
+
+  private func startFace() -> some View {
+    Text("开始断食").font(QB.label(14, .semibold)).tracking(0.56).foregroundColor(QB.cream)
+      .padding(.horizontal, 16).frame(height: 34)
+      .background(Capsule().fill(QB.seal))
+      .widgetAccentable()
+  }
+
+  /// Start: right here on iOS 17 (StartFastIntent, in the app), otherwise through the app as before.
+  @ViewBuilder private var startButton: some View {
+    if #available(iOS 17.0, *), startHere {
+      Button(intent: StartFastIntent()) { startFace() }.buttonStyle(.plain)
+    } else {
+      Link(destination: Live.startURL) { startFace() }
+    }
   }
 
   @ViewBuilder private func extra(_ ph: WidgetPhase, _ lk: QBLook, width: CGFloat) -> some View {
@@ -634,13 +741,7 @@ struct QBWidget: View {
           .font(QB.label(12)).foregroundColor(lk.ink).opacity(0.55).padding(.top, 12)
       }
     case .eat, .ready:
-      Link(destination: Live.startURL) {
-        Text("开始断食").font(QB.label(14, .semibold)).tracking(0.56).foregroundColor(QB.cream)
-          .padding(.horizontal, 16).frame(height: 34)
-          .background(Capsule().fill(QB.seal))
-          .widgetAccentable()
-      }
-      .padding(.top, 10)
+      startButton.padding(.top, 10)
     case .quiet:
       EmptyView()
     }

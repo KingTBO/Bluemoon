@@ -6,6 +6,13 @@ Categories: **feature**, **fix**, **design**, **copy**, **docs**, **performance*
 
 Bluemoon and the China edition 轻伴 are kept apart for testers (Tengbo, 2026-12-06): a change only to 轻伴 says so in its first sentence (start it with "轻伴 (China edition):" or name the China edition), and Bluemoon's TestFlight "What to Test" leaves it out (`mobile/tool/testflight_external.mjs`). A change to both does not name 轻伴 in its first sentence.
 
+## 0.231.0
+
+- **feature**: 轻伴 (China edition): the medium widget now starts and ends a fast by itself. Tengbo: "我们widget上没有按键 可以直接通过widget来用 就是用来开始或者结束 断食", and picked "开始直接开始，结束要点两下". 开始断食 starts the fast from the moment of the tap without opening the app (when something needs Today first, such as a long plan's check or a tap long after the planned start, it opens Today as before). While a fast runs a quiet 结束 sits at the bottom right: the first tap turns it into 「再点一下结束」 for six seconds, the second ends the fast at that moment, so a touch in a pocket never ends one. Never red, and none for a Ramadan fast. iPhone runs the tap in the app in the background, so the Live Activity and notifications follow; a tap the app could not take at once is applied with its own time when the app next opens. iOS 17 and later. Bluemoon's widgets are unchanged.
+- **docs**: CLAUDE.md, AGENTS.md, docs/widgets.md and docs/china-edition.md: the old rule "no End button on widgets" now holds for Bluemoon only.
+- **chore**: the iPhone check "widgets" photographs two more boards ("buttons", "buttons2"): 结束 and 「再点一下结束」 by night, by day and in 节后轻断季, Start, and no 结束 for a Ramadan fast.
+- Tested: `home_widgets_test` (5 new: Start from the tap, a late Start left to Today, End at the tap, taps the app has moved past, a plan that needs Today), `flutter analyze`; the Swift is built and photographed by this pull request's iPhone jobs (no Swift toolchain here). Not provable on a simulator: the tap reaching the app in the background on a real iPhone.
+
 ## 0.230.1
 
 - **chore**: the Android check "wallpaper" no longer fails when the waiting Moon's words are on the lock screen but drawn a shade greyer than usual. It failed three times today ("said nothing as the screen woke", 0 bright points) on merges and pull requests that do not touch the wallpaper, while its own picture showed "Bluemoon · Ready for your first fast" clearly: the grey words sat right at its fixed brightness cut of 120. It now counts the points that are brighter as the screen wakes than eight seconds later, once the words have gone, so it still fails if the words never come, and no longer on their shade. Nothing changes in the app.
