@@ -121,7 +121,7 @@ void main() {
   });
 
   testWidgets('轻伴\'s season: the ink painting turns into the real Moon as it grows, and back as it shrinks', (t) async {
-    // Tengbo picked "甲 下拉时画变成真月" (2026-12-11): Today keeps the ink-wash moon and 朱砂 sun, the close-up stays the real
+    // Tengbo picked "甲 下拉时画变成真月" (2026-12-11): Today keeps the ink-wash moon and 金乌 sun, the close-up stays the real
     // Moon and Sun, and the way between them is the cross-fade, so nothing jumps between the two looks
     await moon(t, ink: true);
     await t.tap(k('orb'));

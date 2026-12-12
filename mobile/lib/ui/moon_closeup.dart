@@ -914,7 +914,7 @@ class _MoonPainter extends CustomPainter {
       k: light,
       sun: sun,
       sk: 1,
-      // 轻伴's 节后轻断季 (Tengbo picked "甲 下拉时画变成真月", 2026-12-11): Today's ink-wash moon and 朱砂 sun turn into the
+      // 轻伴's 节后轻断季 (Tengbo picked "甲 下拉时画变成真月", 2026-12-11): Today's ink-wash moon and 金乌 sun turn into the
       // real Moon and Sun while they grow (the shader fades the ink out with uK, so the light and the surface turn
       // together), and back into the painting on the way down
       ink: w.ink ? 1 : 0,
