@@ -64,7 +64,9 @@ package ("所有的都必须要打包设计"): `/mnt/project-files/fasting-app/c
   (0.227.0, Tengbo: "banner 最好也能加上，就是还有一个弹性日"); none in Care mode. Since 0.211.0 ("甲 水墨宣纸", Tengbo 2026-12-11, after finding a
   first round "只是改背景": "要体现出差异化 … 今天的月亮和太阳要不太一样") the page itself is paper for the season:
   `SkyTheme.spring(id)` in `lib/ui/sky.dart` (`paperDay`, `paperNight`, `paper: true`; `home.dart` picks it while
-  `springLook` holds, through the usual cross-fade), the moon washed in light ink and the sun 朱砂 red (`Orb.ink`,
+  `springLook` holds, through the usual cross-fade), the moon washed in light ink and the sun 金乌 gold and ochre (0.232.0; it was 朱砂 red, which testers read as a
+  血月: "非常像血月 … 不合理还有不吉利", Tengbo 2026-12-12, who picked "甲 金乌" over a pale gold with a 朱砂 rim and the
+  everyday real Sun; no red sun disc again) (`Orb.ink`,
   `uInk` in `shaders/orb.frag`), Song digits (`cnSong`, digits added to the Song subset in `tool/cn_fonts.sh`), a small
   seal with the 农历 date beside the disc (`SpringSeal`, `lunarOf`), the flame disc and 开始断食 seal red, the card white
   on the paper. Nothing else goes on the sky, and no 节气 word in the pill ("上面就不用加这个节气这个东西 太满了 真的").
