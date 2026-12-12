@@ -39,6 +39,7 @@ Future<void> main() async {
   );
   await Device.loadZone();
   await Device.loadGlass();
+  await Device.loadMemory();
   final store = Store();
   await store.load();
   // 轻伴 only: anonymous counts + crash reports to our own China server, after the sign-in agreement (state/stats.dart)

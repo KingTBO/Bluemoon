@@ -42,6 +42,13 @@ class MainActivity : FlutterFragmentActivity() {
                 "zone" -> result.success(TimeZone.getDefault().id)
                 // the maker and model ("Google Pixel 9") and the system, for a feedback message (lib/native/device.dart)
                 "model" -> result.success("${Build.MANUFACTURER.replaceFirstChar { it.uppercase() }} ${Build.MODEL} · Android ${Build.VERSION.RELEASE}")
+                // how much room the phone has (0.241.1): a low-RAM phone gets the flat moon at first, a small one the
+                // close-up's maps at half the points; the same test as the Moon wallpaper's (MoonRenderer.small)
+                "memory" -> {
+                    val am = getSystemService(ACTIVITY_SERVICE) as? android.app.ActivityManager
+                    val low = am?.isLowRamDevice ?: false
+                    result.success(mapOf("lowRam" to low, "small" to (am == null || low || am.memoryClass < 192)))
+                }
                 else -> result.notImplemented()
             }
         }
