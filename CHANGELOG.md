@@ -9,7 +9,8 @@ Bluemoon and the China edition 轻伴 are kept apart for testers (Tengbo, 2026-1
 ## 0.230.1
 
 - **chore**: the Android check "wallpaper" no longer fails when the waiting Moon's words are on the lock screen but drawn a shade greyer than usual. It failed three times today ("said nothing as the screen woke", 0 bright points) on merges and pull requests that do not touch the wallpaper, while its own picture showed "Bluemoon · Ready for your first fast" clearly: the grey words sat right at its fixed brightness cut of 120. It now counts the points that are brighter as the screen wakes than eight seconds later, once the words have gone, so it still fails if the words never come, and no longer on their shade. Nothing changes in the app.
-- Tested: the new count on the pictures of a failed run (1060 points at half size) and a passing one (1316), and 0 on a picture with no words; `bash -n` on the script; the check itself runs on this pull request.
+- **chore**: the test of 轻伴's 元宵 night in the Moon's close-up failed every afternoon since 0.227.0 (also on the native branch): after noon it previews 元宵 night by the real clock, and the season card's new 「今晚元宵 · …」 note matched its search for the pill's 「元宵 · 」 too. The test now finds the pill apart from that note; both still have to be there as before.
+- Tested: `season_lantern_test` failed after noon Oslo before the change and passes after it, also run before noon (under UTC+14); `flutter analyze` on it. The new count on the pictures of a failed run (1060 points at half size) and a passing one (1316), and 0 on a picture with no words; `bash -n` on the script; the check itself runs on this pull request.
 
 ## 0.230.0
 

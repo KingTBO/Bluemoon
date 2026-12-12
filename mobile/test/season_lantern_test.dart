@@ -6,6 +6,7 @@ import 'package:fasting_app/core/edition.dart';
 import 'package:fasting_app/screens/today.dart' show TodayScreen;
 import 'package:fasting_app/state/season.dart';
 import 'package:fasting_app/ui/sky_lanterns.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 
@@ -33,7 +34,13 @@ void main() {
     expect(k('moonLanterns'), findsOneWidget);
     expect(find.byType(SkyLanterns), findsOneWidget);
     expect(find.text('元宵快乐，月亮圆满。'), findsOneWidget);
-    expect(find.textContaining('元宵 · '), findsOneWidget, reason: 'the pill names the night');
+    // the pill names the night; Today's season card under the close-up says 「今晚元宵 · …」 too (0.227.0), so the pill is
+    // found apart from that note (the test previews 元宵 night after noon by the real clock, when both show)
+    expect(
+      find.byWidgetPredicate((w) => w is Text && w.key != const ValueKey('springCardNote') && (w.data ?? '').startsWith('元宵 · ')),
+      findsOneWidget,
+      reason: 'the pill names the night',
+    );
     await t.tap(k('moonClose'));
     await step(t, 1200);
     s.setSpringPreview(3, now);
