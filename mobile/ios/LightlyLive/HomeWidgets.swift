@@ -5,7 +5,7 @@ import WidgetKit
 
 // The Home Screen and Lock Screen widgets (docs/widgets.md). 轻伴 first (Tengbo, 2026-12-11): "甲 夜空" with "乙"'s 节气
 // and its seal, changing every 15 days; in 节后轻断季 the whole widget wears Today's paper (ink moon by night, 金乌 sun by
-// day, the seal says 轻断, the medium one shows the 21 days). Designs: Figma page "10 轻伴 小组件",
+// day, the seal says 轻伴, the medium one shows the 21 days). Designs: Figma page "10 轻伴 小组件",
 // /mnt/project-files/fasting-app/china/widgets/qingban-widgets-final.png. Bluemoon's own views come later (docs/widgets.md):
 // until then the widget offers no sizes in Bluemoon, so nothing shows in its gallery.
 //
@@ -469,7 +469,7 @@ struct QBOrb: View {
   }
 }
 
-/// The red seal: 節氣 all year, 轻断 in the season. Two characters stacked, cream in a fine frame.
+/// The red seal: 節氣 all year, 轻伴 in the season (0.242.3; it said 轻断, which Tengbo found should be the name). Two characters stacked, cream in a fine frame.
 struct QBSeal: View {
   let text: String
   var body: some View {
@@ -575,7 +575,7 @@ struct QBWidget: View {
 
   private var look: QBLook { QBLook(night: s.night(t), spring: s.season(t) != nil) }
   private var phase: WidgetPhase { WidgetPhase.of(s, t) }
-  private var sealText: String { s.season(t) != nil ? "轻断" : "節氣" }
+  private var sealText: String { s.season(t) != nil ? "轻伴" : "節氣" }
 
   /// "断食中 · 还剩", or on 元宵 night in the season "今晚元宵 · 还剩"
   private var fastWord: String {
