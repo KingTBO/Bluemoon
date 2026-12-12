@@ -772,7 +772,11 @@ enum BM {
     return h == 0 ? "\(m) m" : "\(h) h \(m) m"
   }
 
-  static func goalWord(_ s: WidgetState) -> String { s.ram ? l(s, "Iftar", "开斋") : l(s, "Goal", "目标") }
+  /// before the goal's clock time: "Ends at 02:00", past it "Reached 02:00"; never "Goal 02:00", which reads like a
+  /// timer (Tengbo, 2026-12-12, picked "Ends at 13:35")
+  static func goalAt(_ s: WidgetState, done: Bool) -> String {
+    done ? l(s, "Reached", "达成于") : s.ram ? l(s, "Iftar at", "开斋") : l(s, "Ends at", "结束于")
+  }
 }
 
 struct BMWidget: View {
@@ -804,9 +808,9 @@ struct BMWidget: View {
 
   /// what is happening (small capitals), the big line and a quiet line under it
   private func lines(medium: Bool) -> (String, String, String) {
-    let g = s.goal.map { "\(BM.goalWord(s)) \(QB.hm($0))" } ?? ""
     switch phase {
     case .fast(_, let left, let done, let fasted):
+      let g = s.goal.map { "\(BM.goalAt(s, done: done)) \(QB.hm($0))" } ?? ""
       let n = BM.span(done ? fasted : left, zh: s.zh)
       if s.zh { return (done ? "已到目标 · 已断食" : "断食中 · 还剩", n, g) }
       if medium { return (done ? "GOAL REACHED" : "FASTING", n, "\(done ? "fasted" : "left") · \(g)") }
@@ -934,13 +938,14 @@ struct BMRect: View {
   let t: Date
   var body: some View {
     let ph = WidgetPhase.of(s, t)
-    let g = s.goal.map { "\(BM.goalWord(s)) \(QB.hm($0))" } ?? ""
     let (top, big): (String, String) = {
       switch ph {
       case .fast(_, let left, let done, let fasted):
+        // "Ends at 02:00" over "4 h 12 m left"; past the goal "Goal reached" over the hours fasted
+        let g = s.goal.map { "\(BM.goalAt(s, done: false)) \(QB.hm($0))" } ?? ""
         return done
-          ? (BM.l(s, "Goal reached · \(g)", "已到目标 · \(g)"), BM.l(s, "\(BM.span(fasted, zh: false)) fasted", "已断食 \(BM.span(fasted, zh: true))"))
-          : (BM.l(s, "Fasting · \(g)", "断食中 · \(g)"), BM.l(s, "\(BM.span(left, zh: false)) left", "还剩 \(BM.span(left, zh: true))"))
+          ? (BM.l(s, "Goal reached", "已到目标"), BM.l(s, "\(BM.span(fasted, zh: false)) fasted", "已断食 \(BM.span(fasted, zh: true))"))
+          : (g, BM.l(s, "\(BM.span(left, zh: false)) left", "还剩 \(BM.span(left, zh: true))"))
       case .eat(_, let next):
         return (BM.l(s, "Eating window", "进食窗口"), BM.l(s, "Next fast \(QB.hm(next))", "下一次断食 \(QB.hm(next))"))
       case .ready:

@@ -215,7 +215,10 @@ object HomeWidgets {
         v.setImageViewBitmap(R.id.wg_sky, sky(ctx, medium, night, p))
         val ink = if (night) 0xFFF4EFE2.toInt() else 0xFF1C1C1E.toInt()
         for (id in listOf(R.id.wg_cap, R.id.wg_big, R.id.wg_sub, R.id.wg_line)) v.setTextColor(id, ink)
-        val goalWord = l(zh, if (s.ram) "Iftar" else "Goal", if (s.ram) "开斋" else "目标")
+        // before the goal's clock time: "Ends at 02:00", past it "Reached 02:00"; never "Goal 02:00", which reads like a
+        // timer (Tengbo, 2026-12-12, picked "Ends at 13:35")
+        val done = ph is Phase.Fast && ph.done
+        val goalWord = if (done) l(zh, "Reached", "达成于") else if (s.ram) l(zh, "Iftar at", "开斋") else l(zh, "Ends at", "结束于")
         var cap: String
         var big: String? = null
         var sub: String
