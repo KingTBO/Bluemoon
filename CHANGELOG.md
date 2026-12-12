@@ -9,6 +9,7 @@ Bluemoon and the China edition 轻伴 are kept apart for testers (Tengbo, 2026-1
 ## 0.237.0
 - **design**: on Android the Moon wallpaper stays low on the home screen too, as it rose on the lock screen, instead of pulling back to a small whole Moon in the sky above the apps (Tengbo, 2026-12-12: "to them its just a sun with no information right? So I am more thinking that maybe we shall just keep it below as always?"). The lock screen's words come with it: while a fast runs "4 h 12 m left" over "Ends at 02:00" stays on the Moon's face at home as well, and before a fast the waiting Moon's "Bluemoon · Ready for your first fast" rises in the same place as the phone unlocks (it used to be "First fast" inside the small Moon). A turned home page still nudges the Moon. CLAUDE.md, AGENTS.md and docs/moon-screens.md say so.
 - Tested: the Kotlin compiles (local kotlinc); the "wallpaper" emulator check now looks for the rising Moon at home and fails on anything bright in the sky above the apps, and photographs home and lock by night, by day, at the goal, in 中文 and before a fast.
+
 ## 0.236.1
 
 - **chore**: each Android build finishes about 6 minutes sooner, with every test still run before anything reaches testers. The tests and the test app used to be made one after the other in one job (about 3 minutes of tests, then about 7 minutes of building), and the Google Play build waited for both. Now the test app is built in its own job ("apk") while the tests run, and the Play build starts as soon as the tests pass. Tengbo asked for a check of the tests' upkeep and picked "统一时钟 + 测试和打包同时跑" over running only some tests on pull requests, because every merge goes straight to testers. The check "test-and-build" keeps its name; the wallpaper and widget pictures wait for both jobs as before.
@@ -16,7 +17,6 @@ Bluemoon and the China edition 轻伴 are kept apart for testers (Tengbo, 2026-1
 
 ## 0.233.0
 
-## 0.233.0
 - **feature**: 轻伴 (China edition): the medium widget now starts and ends a fast by itself. Tengbo: "我们widget上没有按键 可以直接通过widget来用 就是用来开始或者结束 断食", and picked "开始直接开始，结束要点两下". 开始断食 starts the fast from the moment of the tap without opening the app (when something needs Today first, such as a long plan's check or a tap long after the planned start, it opens Today as before). While a fast runs a quiet 结束 sits at the bottom right: the first tap turns it into 「再点一下结束」 for six seconds, the second ends the fast at that moment, so a touch in a pocket never ends one. Never red, and none for a Ramadan fast. iPhone runs the tap in the app in the background, so the Live Activity and notifications follow; a tap the app could not take at once is applied with its own time when the app next opens. iOS 17 and later. Bluemoon's widgets are unchanged.
 - **design**: 轻伴 (China edition): in 节后轻断季 the widgets' sun is the 金乌 gold of Today (Tengbo picked "甲 金乌" after testers read the 朱砂 sun as a 血月), drawn again from 0.232.0's shader; it was still red on the widgets.
 - **docs**: CLAUDE.md, AGENTS.md, docs/widgets.md and docs/china-edition.md: the old rule "no End button on widgets" now holds for Bluemoon only.
