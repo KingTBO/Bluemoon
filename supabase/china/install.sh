@@ -215,6 +215,8 @@ if [ "${1:-}" = review ]; then
   else
     read -rp "Reviewer's phone number (11 digits, without +86, e.g. one starting 1999 that nobody uses): " NUM
     read -rsp "Its sign-in code (6 digits, hidden): " CODE; echo
+    NUM=$(printf '%s' "$NUM" | tr -cd '0-9'); case "$NUM" in 86???????????) NUM=${NUM#86};; esac  # spaces, +86, a pasted return
+    CODE=$(printf '%s' "$CODE" | tr -cd '0-9')
     case "$NUM" in 1[3-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]) ;; *) echo "That is not an 11-digit mainland number starting with 13-19."; exit 1;; esac
     case "$CODE" in [0-9][0-9][0-9][0-9][0-9][0-9]) ;; *) echo "The code is 6 digits."; exit 1;; esac
     umask 077
