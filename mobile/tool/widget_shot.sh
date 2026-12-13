@@ -53,9 +53,9 @@ sky() { echo "\"sky\":[[$((NOW - H)),$1]]"; }
 stages() {
   local s=$((NOW - $1))
   if [ "$2" = 1 ]; then
-    echo "\"stages\":[{\"at\":$((s + 4 * H)),\"k\":\"waves\",\"n\":\"回落平稳\"},{\"at\":$((s + 8 * H)),\"k\":\"sugar\",\"n\":\"动用储存的糖\"},{\"at\":$((s + 12 * H)),\"k\":\"flame\",\"n\":\"脂肪燃烧加快\"}]"
+    echo "\"stages\":[{\"at\":$((s + 4 * H)),\"k\":\"waves\",\"n\":\"回落平稳\"},{\"at\":$((s + 8 * H)),\"k\":\"sugar\",\"n\":\"动用储存的糖\"},{\"at\":$((s + 12 * H)),\"k\":\"flame\",\"n\":\"燃脂中\"}]"
   else
-    echo "\"stages\":[{\"at\":$((s + 4 * H)),\"k\":\"waves\",\"n\":\"Settling\"},{\"at\":$((s + 8 * H)),\"k\":\"sugar\",\"n\":\"Stored sugar\"},{\"at\":$((s + 12 * H)),\"k\":\"flame\",\"n\":\"Fat burning speeds up\"}]"
+    echo "\"stages\":[{\"at\":$((s + 4 * H)),\"k\":\"waves\",\"n\":\"Settling\"},{\"at\":$((s + 8 * H)),\"k\":\"sugar\",\"n\":\"Stored sugar\"},{\"at\":$((s + 12 * H)),\"k\":\"flame\",\"n\":\"Fat burning\"}]"
   fi
 }
 

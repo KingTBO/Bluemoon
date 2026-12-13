@@ -185,14 +185,16 @@ class HomeWidgets {
   }
 
   /// The stages after the first that begin before the goal: when (ms), the sign ('waves' at 4 hours, 'sugar' at 8,
-  /// 'flame' from 12) and the name "Your body now" gives it. Nothing beyond the plan.
+  /// 'flame' from 12) and a short name for the widget's caption (0.248.0): the name "Your body now" gives it, except
+  /// the flame's, which keeps the two short words for small places, "Fat burning" / 燃脂中 ("Fat burning speeds up"
+  /// was too long there, Tengbo 2026-12-13). Nothing beyond the plan.
   static List<Map<String, Object>> stages(int start, double goalH, bool zh) => [
     for (var i = 1; i < body.length; i++)
       if (body[i].from < goalH)
         {
           'at': start + body[i].from * H,
           'k': body[i].id == 'settle' ? 'waves' : (body[i].id == 'sugar' ? 'sugar' : 'flame'),
-          'n': nowTx[body[i].id]!.n[zh ? 1 : 0],
+          'n': body[i].id == 'settle' || body[i].id == 'sugar' ? nowTx[body[i].id]!.n[zh ? 1 : 0] : (zh ? '燃脂中' : 'Fat burning'),
         },
   ];
 
