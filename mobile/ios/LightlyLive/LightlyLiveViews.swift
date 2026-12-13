@@ -126,9 +126,10 @@ struct CompactEnd: View {
           .multilineTextAlignment(.trailing)
           .frame(maxWidth: 52)
       } else {
-        Live.big(a, done: true)
-          .multilineTextAlignment(.trailing)
-          .frame(maxWidth: 76)
+        // past the goal: hours and minutes fasted, no seconds (Tengbo, 2026-12-13: "when users have already
+        // passed the goal, the timer no need to show seconds anymore. Just hour and minutes")
+        Live.fasted(a)
+          .frame(width: 60, alignment: .trailing)
       }
     }
     .font(.system(size: 15, weight: .semibold))
@@ -615,6 +616,23 @@ enum Live {
     } else {
       Text(timerInterval: a.start...a.goal, countsDown: true)
     }
+  }
+
+  /// The time fasted past the goal in the small island: hours and minutes, counting by themselves, no seconds (Tengbo,
+  /// 2026-12-13). iPhone has no self-moving timer that leaves the seconds out and stays in digits: iOS 18's timer
+  /// format turns into words ("16 hour…") with two fields (0.141.0, on a phone) and again with a precision of a minute
+  /// (tried for 0.249.0, in the simulator). So the plain h:mm:ss timer runs, and its last ":ss" is covered: a hidden
+  /// ":00" in the same type is exactly as wide as the seconds (the digits are monospaced), the timer hangs off its
+  /// trailing edge, and the mask shows only what lies to the left of it. No width is guessed.
+  @ViewBuilder static func fasted(_ a: LightlyFastAttributes) -> some View {
+    Text(verbatim: ":00")
+      .hidden()
+      .overlay(alignment: .trailing) {
+        Text(a.start, style: .timer).multilineTextAlignment(.trailing).fixedSize()
+      }
+      .mask(alignment: .leading) {
+        Rectangle().frame(width: 200).alignmentGuide(.leading) { d in d[.trailing] }
+      }
   }
 
   /// "Goal in 3 hours" / "目标 3小时后", counting by itself; the time left takes `accent` once the goal is near. On iOS
