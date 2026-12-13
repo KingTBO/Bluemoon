@@ -22,25 +22,25 @@ import '../core/now.dart';
 int _now() => Now.ms();
 
 /// What is happening in the body (the web app's NOWTX): n = name, s = the words after "Your body now:", t = the
-/// explanation, m = what a person may notice (empty where no source says).
+/// explanation, m = what a person may notice (one calm line per stage, each backed by a source at the foot; 0.246.2).
 const nowTx = <String, ({List<String> n, List<String> s, List<String> t, List<String> m})>{
   'digest': (
     n: ['Digesting', '消化中'],
     s: ['digesting', '消化中'],
     t: ['Your body is still running on your last meal. Blood sugar and insulin go up, then start to come down.', '身体还在用上一餐的能量。血糖和胰岛素先升高，然后开始回落。'],
-    m: ['', ''],
+    m: ['Comfortably full. There is nothing to notice yet, and water is fine at any time.', '还有饱腹感。这时没什么特别的感觉，随时都可以喝水。'],
   ),
   'settle': (
     n: ['Settling', '回落平稳'],
     s: ['settling', '回落平稳'],
     t: ['Digestion winds down. Blood sugar and insulin drift back to their resting levels.', '消化逐渐结束，血糖和胰岛素回到平时的水平。'],
-    m: ['', ''],
+    m: ['Usually nothing. A first light hunger can come and go on its own.', '通常没什么感觉。可能有一点轻微的饿，自己会过去。'],
   ),
   'sugar': (
     n: ['Stored sugar', '动用储存的糖'],
     s: ['using stored sugar', '动用储存的糖'],
     t: ['With no food coming in, your liver releases the sugar it stored (glycogen) to keep your blood sugar steady.', '没有食物进来，肝脏放出储存的糖（糖原），让血糖保持平稳。'],
-    m: ['Hunger often comes around your usual mealtimes, then eases.', '饥饿感常在平时吃饭的时间出现，过一会儿会减轻。'],
+    m: ['Hunger often comes around your usual mealtimes and eases by itself within an hour or so. Your thoughts may turn to food.', '饥饿感常在平时吃饭的时间出现，一小时左右会自己减轻。可能会更容易想到吃的。'],
   ),
   'switch': (
     n: ['Fat burning speeds up', '脂肪燃烧加快'],
@@ -49,13 +49,13 @@ const nowTx = <String, ({List<String> n, List<String> s, List<String> t, List<St
       'Fat release speeds up in this stretch, so more of your energy comes from fat. Your liver still holds a good part of its sugar, and ketones are only starting to rise. The timing differs with your last meal and how active you are.',
       '这一段脂肪释放加快，更多的能量来自脂肪。肝脏里储存的糖还剩不少，酮体才刚开始上升。具体时间因上一餐和活动量而不同。',
     ],
-    m: ['', ''],
+    m: ['Hunger comes in waves and passes. Energy can dip for a while and come back.', '饥饿感一阵一阵，会过去。精力可能有一阵低落，之后恢复。'],
   ),
   'fat': (
     n: ['New fuel', '新燃料'],
     s: ['running on the new fuel', '用上新燃料'],
     t: ['Fat is now the main fuel and ketones keep rising. Hunger tends to come in waves and pass.', '脂肪成为主要燃料，酮体继续上升。饥饿感往往一阵一阵，会过去。'],
-    m: ['', ''],
+    m: ['Hunger tends to come in waves rather than build. Your breath may smell a little different (that is the ketones), and a mild headache can come in your first long fasts. Drink water.', '饥饿感往往一阵一阵，而不是越来越重。呼吸可能有一点不一样的味道（那是酮体）；最初几次长时间断食可能有轻微头痛。多喝水。'],
   ),
   'long': (
     n: ['Long fast', '长时间断食'],
@@ -64,7 +64,7 @@ const nowTx = <String, ({List<String> n, List<String> s, List<String> t, List<St
       'Ketones now supply more of your brain’s energy, and your body makes the sugar it still needs. Drink water, add a pinch of salt if you feel faint, and stop if you feel unwell.',
       '酮体为大脑提供更多能量，身体也会自己制造仍然需要的糖。多喝水，头晕时加一点点盐，不舒服就停下。',
     ],
-    m: ['Some people feel tired or get a headache.', '有些人会觉得疲倦或头痛。'],
+    m: ['Feeling tired, a headache, light-headedness when you stand up, or a poor night’s sleep can all come. Sit down, drink water with a pinch of salt, and end the fast if it does not pass.', '可能会疲倦、头痛、站起来时头晕或睡不好。坐下来，喝点加一点点盐的水，不见好就结束断食。'],
   ),
 };
 
@@ -372,8 +372,8 @@ class _NowSheetState extends State<_NowSheet> with SingleTickerProviderStateMixi
       Note(l('You may have read that cell clean-up (autophagy) starts at a set hour. That comes from animal studies. In people the timing has not been measured, so it is not on this list.', '你可能听说过细胞自噬会在某个小时开始。这来自动物研究，在人体中还没有测出具体时间，所以这里没有列出。'), size: 13),
       Note(
         l(
-          'General information, not medical advice. Sources: Anton et al., Obesity, 2018; Cahill, Annu. Rev. Nutr., 2006; Bagherniya et al., Ageing Res. Rev., 2018; Browning et al., J. Lipid Res., 2012; Klein et al., Am. J. Physiol., 1993; Natalucci et al., Eur. J. Endocrinol., 2005; Finnell et al., BMC Complement. Altern. Med., 2018.',
-          '仅为一般知识，不是医疗建议。来源：Anton et al., Obesity, 2018；Cahill, Annu. Rev. Nutr., 2006；Bagherniya et al., Ageing Res. Rev., 2018；Browning et al., J. Lipid Res., 2012；Klein et al., Am. J. Physiol., 1993；Natalucci et al., Eur. J. Endocrinol., 2005；Finnell et al., BMC Complement. Altern. Med., 2018。',
+          'General information, not medical advice. Sources: Anton et al., Obesity, 2018; Cahill, Annu. Rev. Nutr., 2006; Bagherniya et al., Ageing Res. Rev., 2018; Browning et al., J. Lipid Res., 2012; Klein et al., Am. J. Physiol., 1993; Natalucci et al., Eur. J. Endocrinol., 2005; Anderson, Obesity, 2015; Finnell et al., BMC Complement. Altern. Med., 2018.',
+          '仅为一般知识，不是医疗建议。来源：Anton et al., Obesity, 2018；Cahill, Annu. Rev. Nutr., 2006；Bagherniya et al., Ageing Res. Rev., 2018；Browning et al., J. Lipid Res., 2012；Klein et al., Am. J. Physiol., 1993；Natalucci et al., Eur. J. Endocrinol., 2005；Anderson, Obesity, 2015；Finnell et al., BMC Complement. Altern. Med., 2018。',
         ),
         size: 13,
       ),
