@@ -240,7 +240,8 @@ object HomeWidgets {
         var big: String? = null
         var sub: String
         var line: String? = null
-        // the stage of "Your body now" under the time (0.247.0): its sign and name, a link to the sheet in the app
+        // the stage of "Your body now" as the caption while a fast runs (0.248.0): its sign and short name, a link to
+        // the sheet in the app
         var stage: Pair<String, String>? = null
         var startButton = false
         when (ph) {
@@ -257,11 +258,10 @@ object HomeWidgets {
                     big = if (zh) t else if (ph.done) "$t fasted" else "$t left"
                     sub = "$goalWord ${hm(s.goal)}"
                 }
-                val h = ((s.goal - s.start) / 3600000.0)
-                val same = h == Math.rint(h) && h.toInt() == s.planH
-                line = if (same) l(zh, "Started ${hm(s.start)} · ${s.plan}", "${hm(s.start)} 开始 · ${s.plan}") else l(zh, "Started ${hm(s.start)}", "${hm(s.start)} 开始")
-                // until the goal only, and never a stage beyond the plan (the app sends none)
-                if (!ph.done) stage = s.stage(now)
+                // until the goal only, and never a stage beyond the plan (the app sends none); the medium widget keeps
+                // three lines while a fast runs (0.248.0, Tengbo: four were too many), so no "Started" line
+                if (!ph.done && medium) stage = s.stage(now)
+                stage?.let { st -> cap = if (zh) "${st.second} · 还剩" else st.second.uppercase() }
             }
             is Phase.Eat -> {
                 big = hm(ph.next)
@@ -293,22 +293,15 @@ object HomeWidgets {
         if (medium) {
             val st = stage
             if (st != null) {
-                // Tengbo picked "A · tap the stage line only" (2026-12-13): this row opens "Your body now", the rest Today
-                val lit = st.first == "flame"
-                val fire = if (night) 0xFFFFB04A.toInt() else 0xFFB85600.toInt()
-                v.setTextViewText(R.id.wg_line, st.second)
-                v.setTextColor(R.id.wg_line, if (lit) fire else ink)
-                v.setFloat(R.id.wg_line, "setAlpha", if (lit) 1f else 0.6f)
-                v.setImageViewBitmap(R.id.wg_sign, LiveFast.stageSign(ctx, st.first, if (night) 0x99F4EFE2.toInt() else 0x991C1C1E.toInt(), if (lit) 14f else 13f))
-                v.setViewVisibility(R.id.wg_sign, View.VISIBLE)
-                v.setViewVisibility(R.id.wg_stage, View.VISIBLE)
-                v.setOnClickPendingIntent(R.id.wg_stage, open(ctx, 3, "body"))
+                // Tengbo picked "A · tap the stage line only" (2026-12-13): the caption opens "Your body now", the rest Today
+                v.setImageViewBitmap(R.id.wg_capsign, LiveFast.stageSign(ctx, st.first, ink, 12f))
+                v.setViewVisibility(R.id.wg_capsign, View.VISIBLE)
+                v.setOnClickPendingIntent(R.id.wg_caprow, open(ctx, 3, "body"))
             } else {
-                v.setTextViewText(R.id.wg_line, line ?: "")
-                v.setFloat(R.id.wg_line, "setAlpha", 0.55f)
-                v.setViewVisibility(R.id.wg_sign, View.GONE)
-                v.setViewVisibility(R.id.wg_stage, if (line == null) View.GONE else View.VISIBLE)
+                v.setViewVisibility(R.id.wg_capsign, View.GONE)
             }
+            v.setTextViewText(R.id.wg_line, line ?: "")
+            v.setViewVisibility(R.id.wg_line, if (line == null) View.GONE else View.VISIBLE)
             v.setViewVisibility(R.id.wg_start, if (startButton) View.VISIBLE else View.GONE)
             v.setTextViewText(R.id.wg_start, l(zh, "Start fast", "开始断食"))
             v.setOnClickPendingIntent(R.id.wg_start, open(ctx, 2, "start"))

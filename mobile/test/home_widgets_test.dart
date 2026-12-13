@@ -59,7 +59,7 @@ void main() {
     final st = HomeWidgets.payload(s, now)['stages'] as List;
     expect(st.map((e) => e['k']), ['waves', 'sugar', 'flame'], reason: 'the calm waves at 4 h, the sugar ring at 8, the flame from 12');
     expect(st.map((e) => e['at']), [now + 1 * H, now + 5 * H, now + 9 * H]);
-    expect(st.map((e) => e['n']), ['回落平稳', '动用储存的糖', '脂肪燃烧加快'], reason: 'the names "Your body now" gives them, in the app\'s language');
+    expect(st.map((e) => e['n']), ['回落平稳', '动用储存的糖', '燃脂中'], reason: 'the names "Your body now" gives them, in the app\'s language; the flame keeps the short words (0.248.0)');
     final short = HomeWidgets.payload(await store(cur: {'start': now - 3 * H, 'goalH': 12, 'planId': '12'}), now)['stages'] as List;
     expect(short.map((e) => e['k']), ['waves', 'sugar'], reason: 'a 12 hour plan never reaches the flame');
     final long = HomeWidgets.payload(await store(cur: {'start': now - 3 * H, 'goalH': 20, 'planId': '20'}), now)['stages'] as List;

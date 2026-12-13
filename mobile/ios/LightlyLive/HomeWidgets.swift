@@ -157,7 +157,7 @@ struct WidgetState {
     let zh = china
     s.stages = [(s.start!.addingTimeInterval(4 * 3600), "waves", zh ? "回落平稳" : "Settling"),
                 (s.start!.addingTimeInterval(8 * 3600), "sugar", zh ? "动用储存的糖" : "Stored sugar"),
-                (s.start!.addingTimeInterval(12 * 3600), "flame", zh ? "脂肪燃烧加快" : "Fat burning speeds up")]
+                (s.start!.addingTimeInterval(12 * 3600), "flame", zh ? "燃脂中" : "Fat burning")]
     return s
   }
 }
@@ -625,10 +625,20 @@ struct QBWidget: View {
     }
   }
 
-  private func block(_ big: CGFloat, small: Bool, ink: Color) -> some View {
+  /// the stage of "Your body now" that takes the caption's place on the medium widget (0.248.0): until the goal only
+  private var capStage: (String, String)? {
+    if case .fast(_, _, let done, _) = phase, !done { return s.stage(t) }
+    return nil
+  }
+
+  private func block(_ big: CGFloat, small: Bool, ink: Color, stage: (String, String)? = nil) -> some View {
     let (lab, num, sub) = lines(big, small: small)
     return VStack(alignment: .leading, spacing: 0) {
-      Text(lab).font(QB.label(11)).tracking(0.44).opacity(0.72).lineLimit(1)
+      if let stage {
+        StageCap(kind: stage.0, text: Text("\(stage.1) · 还剩").font(QB.label(11)).tracking(0.44), ink: ink).opacity(0.72)
+      } else {
+        Text(lab).font(QB.label(11)).tracking(0.44).opacity(0.72).lineLimit(1)
+      }
       num.lineLimit(1).minimumScaleFactor(0.7).padding(.top, 2)
       Text(sub).font(QB.label(12)).opacity(0.72).lineLimit(1).padding(.top, 3)
     }
@@ -676,7 +686,7 @@ struct QBWidget: View {
         .padding(.trailing, 15).padding(.top, 14)
         .frame(maxWidth: .infinity, alignment: .topTrailing)
         VStack(alignment: .leading, spacing: 0) {
-          block(34, small: false, ink: lk.ink)
+          block(34, small: false, ink: lk.ink, stage: capStage)
           // armed, 「再点一下结束」 needs the room: the line under the time steps aside for its few seconds
           if !arm { extra(ph, lk, width: max(0, g.size.width - 160 * k - 44 - (end ? 64 : 0))) }
         }
@@ -765,13 +775,8 @@ struct QBWidget: View {
         .foregroundColor(lk.dayInk)
         .padding(.top, 12)
         QBDays(sp: sp, today: n, night: lk.night, width: width).padding(.top, 6)
-      } else if case .fast(_, _, let done, _) = ph, !done, let st = s.stage(t) {
-        StageLine(kind: st.0, name: st.1, font: QB.label(12), ink: lk.ink, fire: lk.night ? Live.fire : Live.fireInk).padding(.top, 12)
-      } else if let a = s.start {
-        let same = s.goal.map { Int(($0.timeIntervalSince(a) / 3600).rounded()) == s.planH } ?? false
-        Text(same ? "\(QB.hm(a)) 开始 · \(s.plan)" : "\(QB.hm(a)) 开始")
-          .font(QB.label(12)).foregroundColor(lk.ink).opacity(0.55).padding(.top, 12)
       }
+      // 0.248.0: no fourth line while a fast runs (the stage is the caption; the start time was one line too many)
     case .eat, .ready:
       startButton.padding(.top, 10)
     case .quiet:
@@ -780,36 +785,33 @@ struct QBWidget: View {
   }
 }
 
-/// The stage of "Your body now" under the time on the medium widget (0.247.0; Tengbo, 2026-12-13: the widget is the
-/// right place for it, Today keeps its one line): the stage's sign and its name, quiet until the flame lights, then
-/// the flame and its words in the fire's colour. Tapping it opens the sheet in the app (Tengbo picked "A · tap the stage
-/// line only"); the rest of the widget opens Today. Until the goal only, and never a stage beyond the plan (the app
-/// sends none).
-struct StageLine: View {
+/// The stage of "Your body now" as the medium widget's caption while a fast runs (0.248.0; Tengbo, 2026-12-13: with a
+/// fourth line the widget "看着很满", and "Fat burning speeds up" was too long up there, so the caption takes the stage's
+/// place with the short words kept for small places: "⬡ STORED SUGAR", "🔥 FAT BURNING" / 燃脂中 · 还剩). The sign and
+/// the words in the caption's own quiet type; only the flame has colour. Tapping it opens the sheet in the app (Tengbo
+/// picked "A · tap the stage line only"); the rest of the widget opens Today. Until the goal only, never a stage beyond
+/// the plan (the app sends none), and "FASTING" until the first stage begins.
+struct StageCap: View {
   let kind: String
-  let name: String
-  let font: Font
+  let text: Text
   let ink: Color
-  /// the flame's words: warm on the night sky, deep by day
-  let fire: Color
 
   var body: some View {
-    let lit = kind == "flame"
     Link(destination: Live.bodyURL) {
-      HStack(spacing: 5) {
-        if lit {
-          FlameIcon(size: 14)
+      HStack(spacing: 4) {
+        if kind == "flame" {
+          FlameIcon(size: 12)
         } else {
-          let pen = StrokeStyle(lineWidth: 1.3, lineCap: .round, lineJoin: .round)
+          let pen = StrokeStyle(lineWidth: 1.2, lineCap: .round, lineJoin: .round)
           ZStack {
-            SignShape(kind: kind == "sugar" ? .sugar : .waves).stroke(ink.opacity(0.6), style: pen)
-            if kind == "sugar" { SignShape(kind: .sugarIn).stroke(ink.opacity(0.35), style: pen) }
+            SignShape(kind: kind == "sugar" ? .sugar : .waves).stroke(ink, style: pen)
+            if kind == "sugar" { SignShape(kind: .sugarIn).stroke(ink.opacity(0.55), style: pen) }
           }
-          .frame(width: 13, height: 13)
+          .frame(width: 11, height: 11)
         }
-        Text(name).font(font).lineLimit(1).minimumScaleFactor(0.8)
-          .foregroundColor(lit ? fire : ink).opacity(lit ? 1 : 0.6)
+        text.lineLimit(1).minimumScaleFactor(0.8)
       }
+      .foregroundColor(ink)
     }
   }
 }
@@ -980,8 +982,9 @@ struct BMWidget: View {
     case .fast(_, let left, let done, let fasted):
       let g = s.goal.map { "\(BM.goalAt(s, done: done)) \(QB.hm($0))" } ?? ""
       let n = BM.span(done ? fasted : left, zh: s.zh)
-      if s.zh { return (done ? "已到目标 · 已断食" : "断食中 · 还剩", n, g) }
-      if medium { return (done ? "GOAL REACHED" : "FASTING", n, "\(done ? "fasted" : "left") · \(g)") }
+      let st = medium && !done ? s.stage(t) : nil
+      if s.zh { return (done ? "已到目标 · 已断食" : "\(st?.1 ?? "断食中") · 还剩", n, g) }
+      if medium { return (done ? "GOAL REACHED" : st?.1.uppercased() ?? "FASTING", n, "\(done ? "fasted" : "left") · \(g)") }
       return (done ? "GOAL REACHED" : "FASTING", done ? "\(n) fasted" : "\(n) left", g)
     case .eat(_, let next):
       if medium { return (BM.l(s, "EATING WINDOW", "进食窗口"), QB.hm(next), BM.l(s, "Next fast", "下一次断食")) }
@@ -996,8 +999,15 @@ struct BMWidget: View {
 
   private func block(big: CGFloat, medium: Bool, ink: Color) -> some View {
     let (cap, num, sub) = lines(medium: medium)
+    let capText = Text(cap).font(BM.font(11, .semibold)).tracking(s.zh ? 0.4 : 1.4)
+    var stage: (String, String)? { if medium, case .fast(_, _, let done, _) = phase, !done { return s.stage(t) }; return nil }
     return VStack(alignment: .leading, spacing: 0) {
-      Text(cap).font(BM.font(11, .semibold)).tracking(s.zh ? 0.4 : 1.4).opacity(0.62).lineLimit(1)
+      // the medium widget's caption is the stage of "Your body now" while a fast runs (0.248.0), a link to the sheet
+      if let st = stage {
+        StageCap(kind: st.0, text: capText, ink: ink).opacity(0.62)
+      } else {
+        capText.opacity(0.62).lineLimit(1)
+      }
       Text(num).font(BM.font(big, medium ? .medium : .semibold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
         .padding(.top, medium ? 4 : 3)
       if !sub.isEmpty {
@@ -1048,15 +1058,9 @@ struct BMWidget: View {
 
   @ViewBuilder private func extra(_ ph: WidgetPhase, _ lk: QBLook) -> some View {
     switch ph {
-    case .fast(_, _, let done, _):
-      if !done, let st = s.stage(t) {
-        StageLine(kind: st.0, name: st.1, font: BM.font(12), ink: lk.ink, fire: lk.night ? Live.fire : Live.fireInk).padding(.top, 14)
-      } else if let a = s.start {
-        let same = s.goal.map { Int(($0.timeIntervalSince(a) / 3600).rounded()) == s.planH } ?? false
-        let w = BM.l(s, "Started \(QB.hm(a))", "\(QB.hm(a)) 开始")
-        Text(same && !s.ram ? "\(w) · \(s.plan)" : w)
-          .font(BM.font(12)).foregroundColor(lk.ink).opacity(0.55).lineLimit(1).padding(.top, 14)
-      }
+    case .fast:
+      // 0.248.0: three lines while a fast runs (the stage is the caption; "Started 18:00 · 16:8" was one line too many)
+      EmptyView()
     case .eat, .ready:
       Link(destination: Live.startURL) {
         Text(BM.l(s, "Start fast", "开始断食")).font(BM.font(14, .semibold))
