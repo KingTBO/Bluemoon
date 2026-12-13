@@ -253,6 +253,12 @@ class _PlanSheetState extends State<_PlanSheet> {
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         bumped,
         _CustomWheel(s: s, onChange: () => setState(() {})),
+        if (s.customH < shortUnder && !s.care)
+          Padding(
+            key: const ValueKey('customShort'),
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+            child: Text(l(shortLine[0], shortLine[1]), style: TextStyle(fontSize: 13, height: 1.3, color: pal.label2)),
+          ),
         if (s.customWaits())
           Padding(
             padding: const EdgeInsets.only(top: 4, bottom: 6),

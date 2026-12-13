@@ -40,6 +40,17 @@ const customMin = 10;
 /// 2026-12-13); who may go how far, and when, is customMaxNow in fasts.dart. The frozen web app stops at 23.
 const customLong = 72;
 
+/// Under 12 hours, one calm line under the custom wheel (Tengbo 2026-12-13: a fast under 12 hours does little). It says
+/// what happens, not that the fast is worthless: the switch to burning fat starts 12 to 36 hours after the last meal
+/// (Anton and others, Obesity, 2018), which is also when "Your body now" says fat burning speeds up. Never in Care mode,
+/// whose gentle start is 10 hours, and never on Today.
+/// Shown under the wheel in the plan sheet and in setup.
+const shortUnder = 12;
+const shortLine = [
+  'Under 12 hours is close to a normal night between dinner and breakfast. Most of the body’s changes start after about 12 hours.',
+  '12 小时以内，和平时晚饭到早饭的间隔差不多。身体的大多数变化，大约 12 小时后才开始。',
+];
+
 double _jsRound(double x) => (x + 0.5).floorToDouble(); // Math.round
 
 /// [cap] is how far a custom number may go: 72 hours here, 23 in the frozen web app (core_parity_test passes 23).
