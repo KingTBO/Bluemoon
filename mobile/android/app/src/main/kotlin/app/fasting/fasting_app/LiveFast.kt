@@ -50,7 +50,7 @@ import java.util.Locale
  * "Your body now" comes along (Tengbo's pick "B", 3 Dec 2026; redone 0.247.0 with Tengbo, 13 Dec 2026: the three signs
  * under the line could not be read at that size, and the stage is said as a clock time, the way the goal is): the
  * header says "Fat burning from 09:14" until the flame lights, then "Fat burning speeds up" (the app's own words) until
- * the goal, and a small point marks the 12-hour moment on the curved line. No flame on a plan of 12 hours or less, and
+ * the fast ends (past the goal too since 0.250.0), and a small point marks the 12-hour moment on the curved line. No flame on a plan of 12 hours or less, and
  * none in Care mode or for a Ramadan fast: the app sends none then. The notification opens Today (a notification has no
  * tappable line of its own; the widget's stage line opens "Your body now", HomeWidgets.kt).
  */
@@ -226,13 +226,14 @@ object LiveFast {
         val accent = if (sun) Color.rgb(0xF2, 0xA2, 0x1F) else Color.rgb(0xCF, 0xC3, 0xA6)
         val zh = f.zh
         val ram = f.ram
-        // the flame of "Your body now": lit from 12 hours until the goal; until it lights, the clock time it will
-        val lit = !reached && f.flame > 0 && now >= f.flame
+        // the flame of "Your body now": lit from 12 hours until the fast ends, past the goal too (0.250.0, Tengbo,
+        // 2026-12-13: "就算达到目标了之后 也继续把火焰持续放在上面 直到结束"); until it lights, the clock time it will
+        val lit = f.flame > 0 && now >= f.flame
         val stage = if (lit) l(zh, "Fat burning speeds up", "脂肪燃烧加快")
             else if (!reached && f.flame > 0 && f.flame < f.goal) l(zh, "Fat burning from ${hm(f.flame)}", "${hm(f.flame)} 起燃脂")
             else null
         // where the flame lights along the line, for the point on it
-        val flameAt = if (!reached && f.flame > f.start && f.flame < f.goal) ((f.flame - f.start).toFloat() / total.toFloat()) else null
+        val flameAt = if (f.flame > f.start && f.flame < f.goal) ((f.flame - f.start).toFloat() / total.toFloat()) else null
 
         // far from the goal nothing counts; in the last 4 hours the countdown to the goal; after it the time fasted, counting up
         fun timer(b: Notification.Builder) = if (far) b.setShowWhen(false).setUsesChronometer(false) else b.setShowWhen(true).setUsesChronometer(true).apply {
@@ -267,8 +268,9 @@ object LiveFast {
             .setContentIntent(today(ctx, 1))
         // a Ramadan fast is not ended by hand: sunset ends it, so it has no End fast
         if (!ram) b.addAction(Notification.Action.Builder(Icon.createWithResource(ctx, icon), l(zh, "End fast", "结束断食"), today(ctx, 2)).build())
-        // the header: the stage of "Your body now" as a clock time, then the flame's words; "Goal reached" past the goal
-        if (reached) b.setSubText(if (ram) l(zh, "Iftar time", "开斋时间到") else l(zh, "Goal reached", "目标达成")) else if (stage != null) b.setSubText(stage)
+        // the header: the stage of "Your body now" as a clock time, then the flame's words, which stay past the goal while
+        // the flame is lit; "Goal reached" past the goal otherwise
+        if (reached && !lit) b.setSubText(if (ram) l(zh, "Iftar time", "开斋时间到") else l(zh, "Goal reached", "目标达成")) else if (stage != null) b.setSubText(stage)
 
         if (Build.VERSION.SDK_INT >= 36 && !CURVE_EVERYWHERE) {
             // Android 16: a Live Update (status bar chip + the bar on the lock screen), promoted by Android when allowed

@@ -60,7 +60,8 @@ class TrackPainter extends CustomPainter {
   final double fontScale;
 
   /// The stages of the fast, where each begins on the curve (core's stageMarks): a small sign under the curve, the one
-  /// the body is in now on a lit disc. Empty where "Your body now" is not offered.
+  /// the body is in now on a lit disc with a halo, the ones passed on a smaller lit disc (0.250.0), the ones ahead
+  /// quiet. Empty where "Your body now" is not offered.
   final List<({String id, double t, int state})> signs;
 
   /// The warm light around the lit disc while the flame lights at 12 hours (0..1, 0 the rest of the time).
@@ -130,8 +131,14 @@ class TrackPainter extends CustomPainter {
         canvas.drawCircle(at, 14, Paint()..color = lit.withValues(alpha: .24));
         canvas.drawCircle(at, 10.5, Paint()..color = lit);
         paintStageSign(canvas, g.id, at, 14, c.paper ? const Color(0xFFFBF6EC) : onLit, stroke: 2);
+      } else if (g.state == 1) {
+        // a stage the body has passed is lit too, a smaller disc with no halo (Tengbo, 2026-12-13: "之前的两个stage都pass
+        // 了之后 其实应该都被点亮 而不是 变灰"); only the stages still ahead are quiet
+        final lit = c.paper ? SpringColors.seal : (c.dark ? litNight : litDay);
+        canvas.drawCircle(at, 9, Paint()..color = lit);
+        paintStageSign(canvas, g.id, at, 12, c.paper ? const Color(0xFFFBF6EC) : onLit, stroke: 1.8);
       } else {
-        paintStageSign(canvas, g.id, at, 16, c.ink.withValues(alpha: g.state == 1 ? .72 : .4));
+        paintStageSign(canvas, g.id, at, 16, c.ink.withValues(alpha: .4));
       }
     }
     for (final pr in prays) {

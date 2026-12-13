@@ -97,8 +97,8 @@ struct Stand: View {
 
   /// The small Dynamic Island (0.230.0: "Ends 13:35" on the right, the flame inside the ring from 12 hours), drawn as
   /// iPhone lays it out: the ring, the camera's black in the middle, the right side; at twice its size, one row per
-  /// moment: 8 hours into 16, 13 hours (flame), the same in 中文, the last 4 hours, the last hour, past the goal (hours and
-  /// minutes, no seconds, 0.249.0), the same in 中文.
+  /// moment: 8 hours into 16, 13 hours (flame), the same in 中文, the last 4 hours, the last hour, past the goal (the flame still
+  /// lit, 0.250.0), the same in 中文.
   private func island() -> some View {
     let rows: [(Double, Bool, String)] = [(8, false, "8 h"), (13, false, "13 h"), (13, true, "13 h 中文"), (14.6, false, "14.6 h"),
                                           (15.4, false, "15.4 h"), (16.4, false, "16.4 h"), (16.4, true, "16.4 h 中文")]
@@ -114,7 +114,7 @@ struct Stand: View {
             let ph = Phase(s, stale: false)
             HStack(spacing: 14) {
               HStack(spacing: 0) {
-                RingDisc(a: a, s: s, phase: ph, lit: ph != .done && Live.lit(s, stale: false))
+                RingDisc(a: a, s: s, phase: ph, lit: Live.lit(s, stale: false))
                 Spacer(minLength: 126)
                 CompactEnd(a: a, s: s, phase: ph, t: Words(a.lang))
               }

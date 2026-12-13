@@ -32,7 +32,7 @@ struct LightlyLiveActivity: Widget {
       if a.win == true { return WindowIsland.island(a: a, s: s, stale: context.isStale) }
       let ph = Phase(s, stale: context.isStale)
       let done = ph == .done
-      let lit = !done && Live.lit(s, stale: context.isStale)
+      let lit = Live.lit(s, stale: context.isStale)
       let t = Words(a.lang, ram: a.ram ?? false)
       let loc = Live.locale(a.lang)
       return DynamicIsland {
@@ -62,7 +62,7 @@ struct LightlyLiveActivity: Widget {
             HStack(alignment: .center, spacing: 12) {
               RouteEnd(time: Live.hm(a.start), label: t.started, trailing: false)
               Route(a: a, full: done, line: Live.cream, unlit: Live.unlitIsland, rise: 13,
-                    flameAt: done ? nil : Live.flameAt(a), lit: lit, sign: Live.cream.opacity(0.55))
+                    flameAt: Live.flameAt(a), lit: lit, sign: Live.cream.opacity(0.55))
               RouteEnd(time: Live.hm(a.goal), label: done ? t.hit : t.ends, trailing: true)
             }
             HStack(spacing: 12) {
@@ -126,10 +126,11 @@ struct CompactEnd: View {
           .multilineTextAlignment(.trailing)
           .frame(maxWidth: 52)
       } else {
-        // past the goal: hours and minutes fasted, no seconds (Tengbo, 2026-12-13: "when users have already
-        // passed the goal, the timer no need to show seconds anymore. Just hour and minutes")
-        Live.fasted(a)
-          .frame(width: 60, alignment: .trailing)
+        // past the goal: the time fasted, with its seconds (Tengbo, 2026-12-13, after a version without them: iPhone
+        // has no self-moving digit timer that leaves the seconds out, so "还是把秒放在上面吧")
+        Live.big(a, done: true)
+          .multilineTextAlignment(.trailing)
+          .frame(maxWidth: 76)
       }
     }
     .font(.system(size: 15, weight: .semibold))
@@ -174,7 +175,7 @@ struct LockView: View {
     let t = Words(a.lang, ram: a.ram ?? false)
     let ph = Phase(s, stale: stale)
     let done = ph == .done
-    let lit = !done && Live.lit(s, stale: stale)
+    let lit = Live.lit(s, stale: stale)
     let dark = scheme == .dark
     let unlit = dark ? Live.unlitIsland : Color(red: 0xE3 / 255, green: 0xDE / 255, blue: 0xD2 / 255)
     VStack(alignment: .leading, spacing: 0) {
@@ -195,7 +196,7 @@ struct LockView: View {
         .minimumScaleFactor(0.7)
         .padding(.top, 6)
       Route(a: a, full: done, line: dark ? Live.cream : Color.primary, unlit: unlit, rise: 16,
-            flameAt: done ? nil : Live.flameAt(a), lit: lit, sign: dark ? Live.cream.opacity(0.55) : Color.primary.opacity(0.45))
+            flameAt: Live.flameAt(a), lit: lit, sign: dark ? Live.cream.opacity(0.55) : Color.primary.opacity(0.45))
         .padding(.top, 8)
       HStack(alignment: .firstTextBaseline, spacing: 5) {
         Text(Live.hm(a.start)).font(.system(size: 15, weight: .semibold))
@@ -523,7 +524,7 @@ struct RingDisc: View {
         .tint(tint)
         .scaleEffect(x: -1, y: 1)
       }
-      if lit && !done {
+      if lit {
         FlameIcon(size: 14)
       } else {
         Disc(p: done ? 1 : s.progress, sun: s.sun, unlit: Live.unlitIsland)
@@ -570,9 +571,10 @@ enum Live {
   static let fireInk = Color(red: 0xB8 / 255, green: 0x56 / 255, blue: 0)
 
   /// The flame is lit: it was at the last update, or the phone is redrawing at the moment it lights. Never once the
-  /// fast has reached its goal or ended, and never where the app sent no flame (`lit` is nil then).
+  /// fast has ended, and never where the app sent no flame (`lit` is nil then). Past the goal it stays lit until the
+  /// fast ends (Tengbo, 2026-12-13: "就算达到目标了之后 也继续把火焰持续放在上面 直到结束"; before 0.250.0 it went out at the goal).
   static func lit(_ s: LightlyFastAttributes.ContentState, stale: Bool) -> Bool {
-    guard let lit = s.lit, !s.reached, s.ended == nil else { return false }
+    guard let lit = s.lit, s.ended == nil else { return false }
     return lit || (stale && (s.next ?? 0) & 1 != 0)
   }
 
@@ -616,23 +618,6 @@ enum Live {
     } else {
       Text(timerInterval: a.start...a.goal, countsDown: true)
     }
-  }
-
-  /// The time fasted past the goal in the small island: hours and minutes, counting by themselves, no seconds (Tengbo,
-  /// 2026-12-13). iPhone has no self-moving timer that leaves the seconds out and stays in digits: iOS 18's timer
-  /// format turns into words ("16 hour…") with two fields (0.141.0, on a phone) and again with a precision of a minute
-  /// (tried for 0.249.0, in the simulator). So the plain h:mm:ss timer runs, and its last ":ss" is covered: a hidden
-  /// ":00" in the same type is exactly as wide as the seconds (the digits are monospaced), the timer hangs off its
-  /// trailing edge, and the mask shows only what lies to the left of it. No width is guessed.
-  @ViewBuilder static func fasted(_ a: LightlyFastAttributes) -> some View {
-    Text(verbatim: ":00")
-      .hidden()
-      .overlay(alignment: .trailing) {
-        Text(a.start, style: .timer).multilineTextAlignment(.trailing).fixedSize()
-      }
-      .mask(alignment: .leading) {
-        Rectangle().frame(width: 200).alignmentGuide(.leading) { d in d[.trailing] }
-      }
   }
 
   /// "Goal in 3 hours" / "目标 3小时后", counting by itself; the time left takes `accent` once the goal is near. On iOS
