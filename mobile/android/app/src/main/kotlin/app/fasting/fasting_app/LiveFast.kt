@@ -279,7 +279,8 @@ object LiveFast {
         if (Build.VERSION.SDK_INT >= 36 && !CURVE_EVERYWHERE) {
             // Android 16: a Live Update (status bar chip + the card on the lock screen), promoted by Android when allowed.
             // Redrawn 0.255.0 (Tengbo, 13 Dec 2026: "The lock screen widget on Android looks so bad"; picked "A · One Moon,
-            // the stage on the bar"): two lines of words, one Moon (it rides the bar, none beside the words), no squares
+            // the stage on the bar", then had the Moon off the bar as on iPhone): two lines of words, one Moon (beside the
+            // words, where iPhone has its disc; the bar is a plain line between two dots), no squares
             // for sunrise and sunset (the Moon turning into the Sun says it), and the stage on the bar itself: the bar is
             // the Moon's cream up to the moment fat burning begins and warm amber after it. Only Android's own card may be
             // a Live Update, so the words, the bar's colours and the Moon are all we draw.
@@ -295,11 +296,13 @@ object LiveFast {
                     .setStyledByProgress(true)
                     .setProgressSegments(segments)
                     .setProgress(p)
-                    .setProgressTrackerIcon(ball)
-                    // the journey's end: Android's own way to mark where the bar finishes
+                    // a plain line between a dot at each end, as on iPhone's Lock Screen: nothing rides it (Tengbo, 13 Dec
+                    // 2026: "why we use the moon on the Android bar tho, on iOS, its nothing")
+                    .setProgressStartIcon(Icon.createWithResource(ctx, R.drawable.live_dot).setTint(first))
                     .setProgressEndIcon(Icon.createWithResource(ctx, R.drawable.live_dot).setTint(if (split > 0) amber else first))
             )
-                .setLargeIcon(null as Icon?)
+                // the Moon or Sun beside the words, where iPhone has its disc
+                .setLargeIcon(ball)
                 // the second line is the stage (as a clock time until the flame lights, then the app's own words); the
                 // start time is the bar's left end, so it is not said again; the header keeps only the app's name
                 .setSubText(null)

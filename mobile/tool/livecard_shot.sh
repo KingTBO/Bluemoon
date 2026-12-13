@@ -86,6 +86,7 @@ there() { adb shell dumpsys notification --noredact | grep -c "pkg=$PKG.*id=7301
 fast() { echo "{\"start\":$((NOW - $1)),\"goal\":$((NOW + $2)),\"goalH\":$(( ($1 + $2) / H )),\"lang\":\"$5\",\"ram\":false,\"sky\":[[$((NOW - H)),$4]],\"flame\":$((NOW - $1 + 12 * H)),\"marks\":[],\"win\":false,\"lastH\":0,\"until\":0}"; }
 
 post night "$(fast $((54 * M)) $((17 * H + 6 * M)) 0 0 en)"
+sleep 5 # the first card takes a moment to reach the shade (the first run photographed it before it was there)
 n=$(there); echo "cards from the app: $n"
 [ "${n:-0}" -ge 1 ] || { echo "::error::No card from the app after the alarm: nothing to photograph."; adb shell dumpsys notification --noredact | grep -A3 "$PKG" | head -40; exit 1; }
 shade shade-night
