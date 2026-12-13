@@ -126,7 +126,9 @@ struct CompactEnd: View {
           .multilineTextAlignment(.trailing)
           .frame(maxWidth: 52)
       } else {
-        Live.big(a, done: true)
+        // past the goal: hours and minutes fasted, no seconds (Tengbo, 2026-12-13: "when users have already
+        // passed the goal, the timer no need to show seconds anymore. Just hour and minutes")
+        Live.fasted(a)
           .multilineTextAlignment(.trailing)
           .frame(maxWidth: 76)
       }
@@ -614,6 +616,20 @@ enum Live {
       Text(a.start, style: .timer)
     } else {
       Text(timerInterval: a.start...a.goal, countsDown: true)
+    }
+  }
+
+  /// The time fasted past the goal in the small island: hours and minutes, counting by themselves, no seconds (Tengbo,
+  /// 2026-12-13). iOS 18's timer format can leave the seconds out, but only when its precision says so too: 0.141.0
+  /// asked it for two fields and kept the second-by-second precision, and on a real iPhone it fell back to words
+  /// ("−3 ho…"). With a precision of a minute two fields are enough, so it stays "13:05" and moves once a minute.
+  /// Older iPhones keep the plain timer with its seconds (nothing else of theirs counts without them).
+  @ViewBuilder static func fasted(_ a: LightlyFastAttributes) -> some View {
+    if #available(iOS 18.0, *) {
+      Text(.currentDate, format: SystemFormatStyle.Timer(countingUpIn: a.start..<a.start.addingTimeInterval(7 * 24 * 3600),
+                                                         showsHours: true, maxFieldCount: 2, maxPrecision: .seconds(60)))
+    } else {
+      Text(a.start, style: .timer)
     }
   }
 
