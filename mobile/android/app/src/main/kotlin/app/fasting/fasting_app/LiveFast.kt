@@ -387,8 +387,12 @@ object LiveFast {
             val sx = x0 + (x1 - x0) * s
             // far enough under the line that the ball passes above them
             val sy = y - 4 * riseDp * d * s * (1 - s) + 21 * d
-            val ink = if (night) Color.argb(0x8C, 0xF4, 0xEF, 0xE2) else Color.argb(0x73, 0x1C, 0x1C, 0x1E)
-            if (i == 2 && flameLit) {
+            // a sign the fast has passed is in the fire's colour, like Today's lit signs (0.251.0, Tengbo, 2026-12-13:
+            // "小组件的图标 pass了之后 也要被点亮"); the ones ahead stay quiet
+            val passed = p >= s
+            val ink = if (passed) (if (night) Color.rgb(0xFF, 0xB0, 0x4A) else Color.rgb(0xB8, 0x56, 0x00))
+                else if (night) Color.argb(0x8C, 0xF4, 0xEF, 0xE2) else Color.argb(0x73, 0x1C, 0x1C, 0x1E)
+            if (i == 2 && (flameLit || passed)) {
                 val size = 16 * d
                 val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(0xF2, 0x8A, 0x1B) }
                 sign(c, sx, sy, size) { drawPath(flameSign(), fill) }
@@ -401,7 +405,7 @@ object LiveFast {
                     strokeCap = Paint.Cap.ROUND
                     strokeJoin = Paint.Join.ROUND
                     // 1.35 dp on the screen: the sign is drawn in its own 24 by 24 box
-                    strokeWidth = 1.35f * d * 24 / size
+                    strokeWidth = (if (passed) 1.6f else 1.35f) * d * 24 / size
                     color = ink
                 }
                 val (main, soft) = when (i) {

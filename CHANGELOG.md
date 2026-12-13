@@ -6,6 +6,10 @@ Categories: **feature**, **fix**, **design**, **copy**, **docs**, **performance*
 
 Bluemoon and the China edition 轻伴 are kept apart for testers (Tengbo, 2026-12-06): a change only to 轻伴 says so in its first sentence (start it with "轻伴 (China edition):" or name the China edition), and Bluemoon's TestFlight "What to Test" leaves it out (`mobile/tool/testflight_external.mjs`). A change to both does not name 轻伴 in its first sentence.
 
+## 0.251.0
+- **design**: on the Lock Screen, the opened island and the opened Android notification, the stage signs under the line that the fast has passed are lit in the fire's colour, as under Today's curve; only the ones ahead stay quiet, and the flame is filled once passed (Tengbo, 2026-12-13: "小组件的图标 pass了之后 也要被点亮"). The phone redraws them with each update of the Live Activity, so a sign may light a few minutes after its hour.
+- Tested: the iPhone job "standby" photographs the Lock Screen card at 9 hours (two signs lit), 13 hours and past the goal (looked at before merging); `test/version_test.dart`.
+
 ## 0.250.0
 - **design**: outside the app the flame of "Your body now" stays lit past the goal until the fast ends (Tengbo, 2026-12-13: "就算达到目标了之后 也继续把火焰持续放在上面 直到结束"): in the small Dynamic Island's ring, on the Lock Screen and the opened island (the flame and "Fat burning speeds up" by the disc, the lit point on the line) and in the Android notification's header and line. Before, it went out at the goal. Inside the app nothing changes.
 - **design**: on the Lock Screen, the opened island and the opened Android notification the three stage signs hang under the line again (the calm waves, the sugar ring, the flame, filled once lit), in place of 0.247.0's small point (Tengbo, 2026-12-13, from his Lock Screen: "这个点 现在实在让人不明白 而且很不好看 我觉得还是把之前的图标加上来吧"). The title keeps "Fat burning from 09:14" before 12 hours and "Fat burning speeds up" after.
