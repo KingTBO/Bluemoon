@@ -201,7 +201,8 @@ struct LockView: View {
         .minimumScaleFactor(0.7)
         .padding(.top, 6)
       Route(a: a, full: done, line: dark ? Live.cream : Color.primary, unlit: unlit, rise: 16,
-            marks: s.ended == nil ? s.marks : nil, lit: lit, sign: dark ? Live.cream.opacity(0.55) : Color.primary.opacity(0.45))
+            marks: s.ended == nil ? s.marks : nil, lit: lit, sign: dark ? Live.cream.opacity(0.55) : Color.primary.opacity(0.45),
+            fire: dark ? Live.fire : Live.fireInk)
         .padding(.top, 8)
       HStack(alignment: .firstTextBaseline, spacing: 5) {
         Text(Live.hm(a.start)).font(.system(size: 15, weight: .semibold))
@@ -336,6 +337,9 @@ struct Route: View {
   /// the flame is lit (12 hours in): its sign is the filled flame, before that an outline like the other signs
   var lit = false
   var sign: Color = .secondary
+  /// a sign the fast has passed is drawn in the fire's colour, like Today's lit signs (0.251.0, Tengbo, 2026-12-13:
+  /// "小组件的图标 pass了之后 也要被点亮"); the ones ahead stay quiet
+  var fire: Color = Live.fire
 
   private let dot: CGFloat = 8
   private let row: CGFloat = 4
@@ -381,10 +385,12 @@ struct Route: View {
         GeometryReader { g in
           // the same curve as ArcLine: it runs evenly from left to right, so a mark's place along it is its x
           let yb = height - dot / 2, lift = height - dot
+          // how far the fast has come when the phone draws this (at each update and the one redraw when it goes stale)
+          let now = full || a.goal <= a.start ? 1 : Date().timeIntervalSince(a.start) / a.goal.timeIntervalSince(a.start)
           ForEach(Array(marks.prefix(3).enumerated()), id: \.offset) { i, m in
             let s = CGFloat(m)
             if s > 0, s < 1 {
-              mark(i)
+              mark(i, passed: now >= m)
                 .position(x: dot / 2 + (g.size.width - dot) * s, y: yb - 4 * lift * s * (1 - s) + drop)
             }
           }
@@ -396,8 +402,9 @@ struct Route: View {
     .padding(.bottom, marks == nil ? 0 : room)
   }
 
-  @ViewBuilder private func mark(_ i: Int) -> some View {
-    let pen = StrokeStyle(lineWidth: 1.35, lineCap: .round, lineJoin: .round)
+  @ViewBuilder private func mark(_ i: Int, passed: Bool) -> some View {
+    let pen = StrokeStyle(lineWidth: passed ? 1.6 : 1.35, lineCap: .round, lineJoin: .round)
+    let sign = passed ? fire : sign
     switch i {
     case 0:
       SignShape(kind: .waves).stroke(sign, style: pen).frame(width: 13, height: 13)
@@ -408,7 +415,7 @@ struct Route: View {
       }
       .frame(width: 13, height: 13)
     default:
-      if lit {
+      if lit || passed {
         FlameIcon(size: 16)
       } else {
         ZStack {
