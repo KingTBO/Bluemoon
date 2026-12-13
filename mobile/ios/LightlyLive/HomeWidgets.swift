@@ -155,8 +155,8 @@ struct WidgetState {
     s.sky = [(d0.addingTimeInterval(-6 * 3600), false), (d0.addingTimeInterval(7 * 3600), true), (d0.addingTimeInterval(17 * 3600), false)]
     s.terms = [(d0, "大雪")]
     let zh = china
-    s.stages = [(s.start!.addingTimeInterval(4 * 3600), "waves", zh ? "回落平稳" : "Settling down"),
-                (s.start!.addingTimeInterval(8 * 3600), "sugar", zh ? "动用储存的糖" : "Using stored sugar"),
+    s.stages = [(s.start!.addingTimeInterval(4 * 3600), "waves", zh ? "回落平稳" : "Settling"),
+                (s.start!.addingTimeInterval(8 * 3600), "sugar", zh ? "动用储存的糖" : "Stored sugar"),
                 (s.start!.addingTimeInterval(12 * 3600), "flame", zh ? "脂肪燃烧加快" : "Fat burning speeds up")]
     return s
   }

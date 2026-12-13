@@ -63,7 +63,7 @@ enum Sample {
     s.plan = "16:8"
     s.terms = []
     if !zh {
-      let en = ["waves": "Settling down", "sugar": "Using stored sugar", "flame": "Fat burning speeds up"]
+      let en = ["waves": "Settling", "sugar": "Stored sugar", "flame": "Fat burning speeds up"]
       s.stages = s.stages.map { ($0.0, $0.1, en[$0.1] ?? $0.2) }
     }
     return s
