@@ -261,3 +261,52 @@ jobs:
           name: android-widget-pictures
           path: widget-shots
           retention-days: 30
+
+  # The running fast's card outside the app (LiveFast.kt; on Android 16 a Live Update), posted in an Android 16 emulator and
+  # photographed in the shade and on the lock screen: look before merging. Runs when a pull request touches it, has the
+  # label livecard-shot, or by hand.
+  livecard:
+    needs: [test-and-build, apk]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: Does this change touch the fast's card?
+        id: ok
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+        run: |
+          go=false
+          if [ "${{ github.event_name }}" = workflow_dispatch ]; then go=true; fi
+          if [ "${{ github.event_name }}" = pull_request ]; then
+            gh api "repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}/files" --paginate --jq '.[].filename' > "$RUNNER_TEMP/files.txt" || true
+            if grep -Eq 'LiveFast\.kt|res/drawable/live_|livecard_shot\.sh' "$RUNNER_TEMP/files.txt"; then go=true; fi
+            if printf '%s' "$LABELS" | grep -q '"livecard-shot"'; then go=true; fi
+          fi
+          echo "go=$go" >> "$GITHUB_OUTPUT"
+          [ "$go" = true ] || echo "::notice::The fast's card was not photographed: this change does not touch it."
+      - uses: actions/download-artifact@v4
+        if: steps.ok.outputs.go == 'true'
+        with:
+          pattern: lightly-android-*
+          merge-multiple: true
+          path: apk
+      - name: Let the emulator use this machine's processor
+        if: steps.ok.outputs.go == 'true'
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Photograph the card
+        if: steps.ok.outputs.go == 'true'
+        run: mobile/tool/livecard_shot.sh apk/*.apk livecard-shots
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.ok.outputs.go == 'true'
+        with:
+          name: android-livecard-pictures
+          path: livecard-shots
+          retention-days: 30
