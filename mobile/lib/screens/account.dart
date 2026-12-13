@@ -398,6 +398,14 @@ class _DelAcctState extends State<_DelAcct> {
       if (root.mounted) accountGoneSheet(root, widget.s);
     } on CloudError catch (x) {
       if (!mounted) return;
+      if (x.message == Cloud.deleteCanceled) {
+        // Apple's sheet was closed: nothing was deleted, and nothing went wrong
+        setState(() {
+          going = false;
+          _try++;
+        });
+        return;
+      }
       setState(() {
         going = false;
         _try++;

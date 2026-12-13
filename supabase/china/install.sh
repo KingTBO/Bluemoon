@@ -10,6 +10,7 @@
 #   bash install.sh sms      (asks for the RAM user's AccessKey, the signature and the template code)
 # Backups to an OSS bucket (encrypted, nightly):  bash install.sh backup   (see the Backup section below)
 # Cheer notifications to iPhones (Apple's push key):  bash install.sh push
+# Revoke Sign in with Apple when an Apple account is deleted (App Review 5.1.1(v)):  bash install.sh siwa
 # Send feedback messages (kept here, with the email or 微信号 of those who asked for a reply):  bash install.sh feedback   Each one to the team's 飞书 group:  bash install.sh feishu   A daily count of them to Slack:  bash install.sh slack
 # Is 本机号码一键登录 healthy, and how did people sign in lately:  bash install.sh onetap
 # Details: docs/china-server.md
@@ -172,6 +173,36 @@ EOF
   exit 0
 fi
 
+# Sign in with Apple on deleting an account (App Review 5.1.1(v), 0.251.1): Apple asks that Apple's tokens are revoked
+# when an Apple account is deleted. That takes a key with "Sign in with Apple" turned on (developer.apple.com > Keys; it
+# may be the same key as the push key if both services are ticked). Asked here, kept on this server only.
+#   bash install.sh siwa
+if [ "${1:-}" = siwa ]; then
+  read -rp "Key ID (10 letters/digits, next to the key on developer.apple.com > Keys): " KID
+  read -rp "Team ID (10 letters/digits, top right on developer.apple.com > Membership): " TEAM
+  echo "Open the .p8 file in a text editor, copy everything (from -----BEGIN PRIVATE KEY----- to -----END PRIVATE KEY-----),"
+  echo "paste it here and press Enter (it is not shown again, never send it in a chat):"
+  P8=""
+  while IFS= read -r line; do
+    P8="$P8$line"$'\n'
+    case "$line" in *"END PRIVATE KEY"*) break;; esac
+  done
+  case "$KID$TEAM" in *[!A-Za-z0-9]*) echo "Key ID and Team ID are letters and digits only."; exit 1;; esac
+  [ ${#KID} -eq 10 ] && [ ${#TEAM} -eq 10 ] || { echo "Key ID and Team ID are 10 characters each."; exit 1; }
+  umask 077
+  printf '%s' "$P8" > $ETC/siwa.p8
+  if ! openssl pkey -in $ETC/siwa.p8 -noout 2>/dev/null; then rm -f $ETC/siwa.p8; echo "That is not a .p8 key. Nothing saved."; exit 1; fi
+  cat > $ETC/siwa.env <<EOF
+SIWA_KEY_ID=$KID
+SIWA_TEAM_ID=$TEAM
+SIWA_CLIENT_ID=app.bluemoon.fasting.cn
+EOF
+  chown root:postgres $ETC/siwa.p8 $ETC/siwa.env; chmod 640 $ETC/siwa.p8 $ETC/siwa.env
+  systemctl restart qingban-helper 2>/dev/null || true
+  echo "Saved. Deleting an Apple account now also revokes Apple's sign-in for 轻伴."
+  exit 0
+fi
+
 # A sign-in for Apple's reviewers (TestFlight external testing and the App Store review): 轻伴 needs a mainland China
 # mobile number before anything else, and a reviewer has none. Supabase Auth's test numbers take one fixed code and send
 # no text (the hook and Alibaba are never asked). Pick a number nobody uses and a 6-digit code here, then type the same two
@@ -184,6 +215,8 @@ if [ "${1:-}" = review ]; then
   else
     read -rp "Reviewer's phone number (11 digits, without +86, e.g. one starting 1999 that nobody uses): " NUM
     read -rsp "Its sign-in code (6 digits, hidden): " CODE; echo
+    NUM=$(printf '%s' "$NUM" | tr -cd '0-9'); case "$NUM" in 86???????????) NUM=${NUM#86};; esac  # spaces, +86, a pasted return
+    CODE=$(printf '%s' "$CODE" | tr -cd '0-9')
     case "$NUM" in 1[3-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]) ;; *) echo "That is not an 11-digit mainland number starting with 13-19."; exit 1;; esac
     case "$CODE" in [0-9][0-9][0-9][0-9][0-9][0-9]) ;; *) echo "The code is 6 digits."; exit 1;; esac
     umask 077
@@ -559,7 +592,7 @@ say "5/7 Helper (texts, Delete account)"
 cat > $OPT/helper.py <<'PY'
 # 轻伴 server helper: GoTrue's Send SMS hook -> Alibaba SendSmsVerifyCode, /one-tap (本机号码一键登录), /delete-account.
 # Python stdlib only.
-import base64, hashlib, hmac, json, os, re, subprocess, threading, time, urllib.parse, urllib.request, uuid
+import base64, hashlib, hmac, json, os, re, subprocess, threading, time, urllib.error, urllib.parse, urllib.request, uuid
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -850,6 +883,29 @@ def apns_send(A, host, token, payload, collapse):
     body, _, code = r.stdout.decode(errors='replace').rpartition('\n')
     return int(code or 0), body
 
+def siwa_secret(W):  # Apple's client secret for Sign in with Apple: ES256, signed with the key from `install.sh siwa`
+    now = int(time.time())
+    hp = b64e(json.dumps({'alg': 'ES256', 'kid': W['SIWA_KEY_ID']}, separators=(',', ':')).encode()) + '.' + \
+         b64e(json.dumps({'iss': W['SIWA_TEAM_ID'], 'iat': now, 'exp': now + 300, 'aud': 'https://appleid.apple.com',
+                          'sub': W['SIWA_CLIENT_ID']}, separators=(',', ':')).encode())
+    der = subprocess.run(['openssl', 'dgst', '-sha256', '-sign', '/etc/qingban/siwa.p8'], input=hp.encode(), capture_output=True, check=True).stdout
+    return hp + '.' + b64e(der_to_raw(der))
+
+def siwa_revoke(W, code):  # the authorization code -> Apple's refresh token -> revoked; '' when done, else why not
+    sec = siwa_secret(W)
+    def post(path, d):
+        req = urllib.request.Request('https://appleid.apple.com' + path, data=urllib.parse.urlencode(d).encode(),
+                                     headers={'Content-Type': 'application/x-www-form-urlencoded'})
+        try:
+            with urllib.request.urlopen(req, timeout=15) as r: return r.status, json.loads(r.read() or b'{}')
+        except urllib.error.HTTPError as e: return e.code, {}
+    c, t = post('/auth/token', {'client_id': W['SIWA_CLIENT_ID'], 'client_secret': sec, 'code': code, 'grant_type': 'authorization_code'})
+    tok = t.get('refresh_token') or t.get('access_token')
+    if c != 200 or not tok: return f'token {c} {t.get("error", "")}'
+    c, _ = post('/auth/revoke', {'client_id': W['SIWA_CLIENT_ID'], 'client_secret': sec, 'token': tok,
+                                 'token_type_hint': 'refresh_token' if t.get('refresh_token') else 'access_token'})
+    return '' if c == 200 else f'revoke {c}'
+
 def words(lang, name, group, copy, roll):
     own = [c for c in copy if c.get('lang') == ('zh' if lang == 'zh' else 'en') and (c.get('title') or '').strip()]
     t = own[min(len(own) - 1, int(roll * len(own)))] if own else \
@@ -935,6 +991,17 @@ class H(BaseHTTPRequestHandler):
             uid = jwt_sub((self.headers.get('Authorization') or '').replace('Bearer ', '').strip())
             if not uid: return self.reply(401, {'error': 'signed out'})
             uuid.UUID(uid)
+            # an Apple account on an iPhone: Apple's code first, then revoke (siwa_revoke; the account goes either way)
+            try: b = json.loads(body or b'{}')
+            except Exception: b = {}
+            W = env('/etc/qingban/siwa.env') if os.path.exists('/etc/qingban/siwa.env') else {}
+            if isinstance(b, dict) and b.get('ios') is True and W.get('SIWA_KEY_ID') and os.path.exists('/etc/qingban/siwa.p8') and \
+               ask("select count(*) from auth.identities where user_id = :'u' and provider = 'apple'", u=uid) not in ('', '0'):
+                code = b.get('apple_code')
+                if not isinstance(code, str) or not code or len(code) > 2048: return self.reply(200, {'apple': True})
+                try: why = siwa_revoke(W, code)
+                except Exception as e: why = f'error {e}'
+                if why: print('apple revoke failed:', why, flush=True)
             ok = subprocess.run(['psql', '-v', 'ON_ERROR_STOP=1', '-qAt', '-c',
                                  f"delete from public.lightly_state where user_id = '{uid}'; delete from auth.users where id = '{uid}';"],
                                 capture_output=True, text=True).returncode == 0
