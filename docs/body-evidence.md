@@ -112,3 +112,10 @@ Before A is built, one decision is Tengbo's alone: may the app count the Easy/Ok
 - `docs/design-decisions.md` §Your body now, and CLAUDE.md's product rules: the thresholds and the no-trend rule, in the same pull request as the code.
 - Tests: `mobile/test/last_fast_sheet_test.dart` (the lines appear and disappear at the thresholds, 中文, Care mode, Ramadan), `body_sheet_test.dart` (every stage has its `m` line), `alignment_test.dart` (the label under the lit sign).
 - Pictures of A and C before building, light and dark, English and 中文, for Tengbo to pick (CLAUDE.md: "show pictures of two or three options").
+
+## 6. Decided (Tengbo, 2026-12-13)
+
+- **No names on the signs.** The stage signs stay pictures, under Today's curve and outside the app; a word beside or under them "看着实在是太乱了". Proposal C's label under the lit sign and the legend are dropped.
+- **"You may notice" in "Your body now" stays** (already in the app since 0.246.2).
+- **Proposal A, your own record beside a fast, is not built now.** Tengbo sees it as a premium feature: when premium ships, free users may see a locked preview in that place ("如果买了会员 在这里栏 你还可以看到更多的信息 但是要解锁"). Not before premium, and nothing locked shows until then. This takes the place of §5's line for `docs/membership.md` §2: that row is not added; the premium team (Varun) decides where it lands in §3.
+- Proposal B stays out.
