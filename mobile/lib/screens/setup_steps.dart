@@ -603,6 +603,8 @@ extension _Steps on SetupState {
             ),
           ]),
         ),
+      if (ob.plan == 'custom' && ob.ch(s.customH) < shortUnder && !risky)
+        _Note(l(shortLine[0], shortLine[1]), key: const ValueKey('obShort'), ink: ink, size: 13),
       if (stOf(ob.plan!) == 'soft')
         _Note(planStepNote(zh), key: const ValueKey('obStepNote'), ink: ink, size: 14, color: ink.label),
       if (risky) _Note(l('Longer fasts stay off for you.', '长时间断食对你保持关闭。'), ink: ink, size: 13),
