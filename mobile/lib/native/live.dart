@@ -24,8 +24,8 @@ import '../core/now.dart';
 /// "Start from 20:00" choice). Never on a rest day, a cheat day, in Ramadan mode or after a Ramadan or sunset fast. The phone counts the time itself; the disc (a wedge
 /// like Today's flat disc) and moon or sun move when the app or the phone's background refresh updates them. Nothing leaves
 /// the phone: no plan name, weight, streak or friends, only the start, the goal, the language, the next sunrises and sunsets,
-/// and when the flame of "Your body now" lights (12 hours in). The stage signs under the line went in 0.247.0 (Tengbo,
-/// 2026-12-13: at that size they could not be read); the title says the one thing worth knowing as a clock time instead.
+/// where the stage signs of "Your body now" sit on the line, and when the flame lights (12 hours in). The signs went in
+/// 0.247.0 for a point on the line and came back in 0.250.0 (Tengbo, 2026-12-13: the point could not be understood).
 /// End fast opens Today (`<app id>://today`), where ending stays a hold. The stage line on a widget or the Live Activity
 /// opens "Your body now" (`<app id>://body`, 0.247.0, Tengbo picked "A · 点阶段那一行"): with a fast running and outside
 /// Care mode the sheet opens over Today; otherwise just Today ("如果没断食 就直接打开今天的页面就行").
@@ -123,7 +123,8 @@ class LiveFast {
     // "Your body now" outside the app (Tengbo, 2026-12-03): when the flame lights, so the title can say "Fat burning
     // from 09:14" before and "Fat burning speeds up" after. As in the app: none in Care mode or for a Ramadan fast, and
     // no flame on a plan of 12 hours or less, nor for a sunset fast after Ramadan (0.196.0): dawn to sunset, like a
-    // Ramadan day. The signs under the line ('marks') went in 0.247.0.
+    // Ramadan day. The signs under the line ('marks') went in 0.247.0 and came back in 0.250.0 (Tengbo, 2026-12-13: the
+    // point that stood in for them "实在让人不明白 而且很不好看 ... 还是把之前的图标加上来吧").
     final signs = bodyOutside(s, c.planId);
     return {
       'start': c.start,
@@ -133,9 +134,14 @@ class LiveFast {
       // a Ramadan fast speaks Ramadan's words outside the app too (0.196.0): Fajr to Iftar, never "End fast"
       if (c.planId == 'ramadan') 'ram': true,
       'sky': skyTurns(s.place, now),
+      if (signs) 'marks': marks(c.goalH),
       if (signs && c.goalH > flameFromH) 'flame': c.start + (flameFromH * H).round(),
     };
   }
+
+  /// Where on the line (0 to 1) the three signs sit: the calm waves at 4 hours, the sugar ring at 8, the flame at 12.
+  /// -1 for a stage this plan never reaches (nothing beyond the plan is shown).
+  static List<double> marks(double goalH) => [for (var i = 1; i <= 3; i++) body[i].from < goalH ? body[i].from / goalH : -1.0];
 
   /// Whether "Your body now" shows outside the app for this fast: not in Care mode (no stages there), not for a Ramadan
   /// or sunset fast (they have no stages in the app either).

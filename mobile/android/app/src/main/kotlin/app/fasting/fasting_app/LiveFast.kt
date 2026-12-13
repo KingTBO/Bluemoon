@@ -50,7 +50,7 @@ import java.util.Locale
  * "Your body now" comes along (Tengbo's pick "B", 3 Dec 2026; redone 0.247.0 with Tengbo, 13 Dec 2026: the three signs
  * under the line could not be read at that size, and the stage is said as a clock time, the way the goal is): the
  * header says "Fat burning from 09:14" until the flame lights, then "Fat burning speeds up" (the app's own words) until
- * the goal, and a small point marks the 12-hour moment on the curved line. No flame on a plan of 12 hours or less, and
+ * the fast ends (past the goal too since 0.250.0), and a small point marks the 12-hour moment on the curved line. No flame on a plan of 12 hours or less, and
  * none in Care mode or for a Ramadan fast: the app sends none then. The notification opens Today (a notification has no
  * tappable line of its own; the widget's stage line opens "Your body now", HomeWidgets.kt).
  */
@@ -99,10 +99,13 @@ object LiveFast {
 
     // the saved fast
 
-    /** [flame]: when the flame lights (12 hours in), 0 where there is none. */
+    /**
+     * [flame]: when the flame lights (12 hours in), 0 where there is none. [marks]: where the stage signs sit on the
+     * line, 0 to 1 (-1: not on this plan), empty where there are none (gone 0.247.0 to 0.249.0, back in 0.250.0).
+     */
     private class Fast(
         val start: Long, val goal: Long, val goalH: Double, val zh: Boolean, val sky: List<Pair<Long, Boolean>>,
-        val flame: Long, val ram: Boolean = false,
+        val flame: Long, val marks: List<Double> = emptyList(), val ram: Boolean = false,
         /** The eating window (0.212.0): [start] = the last fast's end, [goal] = the next fast's planned start. */
         val win: Boolean = false, val lastH: Double = 0.0, val until: Long = 0L,
     )
@@ -123,6 +126,7 @@ object LiveFast {
             .put("ram", a["ram"] == true)
             .put("sky", sky)
             .put("flame", (a["flame"] as? Number)?.toLong() ?: 0L)
+            .put("marks", JSONArray().apply { (a["marks"] as? List<*>)?.forEach { put(((it as? Number)?.toDouble()) ?: -1.0) } })
             .put("win", a["win"] == true)
             .put("lastH", (a["lastH"] as? Number)?.toDouble() ?: 0.0)
             .put("until", (a["until"] as? Number)?.toLong() ?: 0L)
@@ -135,9 +139,10 @@ object LiveFast {
             val o = JSONObject(s)
             val arr = o.getJSONArray("sky")
             val sky = (0 until arr.length()).map { arr.getJSONArray(it).let { p -> p.getLong(0) to (p.getInt(1) == 1) } }
-            // a fast saved by a build before 0.141.0 has no flame
+            // a fast saved by a build before 0.141.0 has neither flame nor marks (and 0.247.0 to 0.249.0 no marks)
+            val marks = o.optJSONArray("marks")?.let { m -> (0 until m.length()).map { m.optDouble(it, -1.0) } } ?: emptyList()
             Fast(
-                o.getLong("start"), o.getLong("goal"), o.getDouble("goalH"), o.getString("lang") == "zh", sky, o.optLong("flame", 0L),
+                o.getLong("start"), o.getLong("goal"), o.getDouble("goalH"), o.getString("lang") == "zh", sky, o.optLong("flame", 0L), marks,
                 o.optBoolean("ram", false), o.optBoolean("win", false), o.optDouble("lastH", 0.0), o.optLong("until", 0L),
             )
         } catch (e: Exception) {
@@ -226,13 +231,12 @@ object LiveFast {
         val accent = if (sun) Color.rgb(0xF2, 0xA2, 0x1F) else Color.rgb(0xCF, 0xC3, 0xA6)
         val zh = f.zh
         val ram = f.ram
-        // the flame of "Your body now": lit from 12 hours until the goal; until it lights, the clock time it will
-        val lit = !reached && f.flame > 0 && now >= f.flame
+        // the flame of "Your body now": lit from 12 hours until the fast ends, past the goal too (0.250.0, Tengbo,
+        // 2026-12-13: "就算达到目标了之后 也继续把火焰持续放在上面 直到结束"); until it lights, the clock time it will
+        val lit = f.flame > 0 && now >= f.flame
         val stage = if (lit) l(zh, "Fat burning speeds up", "脂肪燃烧加快")
             else if (!reached && f.flame > 0 && f.flame < f.goal) l(zh, "Fat burning from ${hm(f.flame)}", "${hm(f.flame)} 起燃脂")
             else null
-        // where the flame lights along the line, for the point on it
-        val flameAt = if (!reached && f.flame > f.start && f.flame < f.goal) ((f.flame - f.start).toFloat() / total.toFloat()) else null
 
         // far from the goal nothing counts; in the last 4 hours the countdown to the goal; after it the time fasted, counting up
         fun timer(b: Notification.Builder) = if (far) b.setShowWhen(false).setUsesChronometer(false) else b.setShowWhen(true).setUsesChronometer(true).apply {
@@ -267,8 +271,9 @@ object LiveFast {
             .setContentIntent(today(ctx, 1))
         // a Ramadan fast is not ended by hand: sunset ends it, so it has no End fast
         if (!ram) b.addAction(Notification.Action.Builder(Icon.createWithResource(ctx, icon), l(zh, "End fast", "结束断食"), today(ctx, 2)).build())
-        // the header: the stage of "Your body now" as a clock time, then the flame's words; "Goal reached" past the goal
-        if (reached) b.setSubText(if (ram) l(zh, "Iftar time", "开斋时间到") else l(zh, "Goal reached", "目标达成")) else if (stage != null) b.setSubText(stage)
+        // the header: the stage of "Your body now" as a clock time, then the flame's words, which stay past the goal while
+        // the flame is lit; "Goal reached" past the goal otherwise
+        if (reached && !lit) b.setSubText(if (ram) l(zh, "Iftar time", "开斋时间到") else l(zh, "Goal reached", "目标达成")) else if (stage != null) b.setSubText(stage)
 
         if (Build.VERSION.SDK_INT >= 36 && !CURVE_EVERYWHERE) {
             // Android 16: a Live Update (status bar chip + the bar on the lock screen), promoted by Android when allowed
@@ -303,13 +308,15 @@ object LiveFast {
                 if (ram) l(zh, "Fajr ${hm(f.start)}. Iftar ${hm(f.goal)}.", "晨礼 ${hm(f.start)}。开斋 ${hm(f.goal)}。")
                 else if (reached) l(zh, "Goal reached, ${hm(f.goal)}. Started ${hm(f.start)}.", "目标达成，${hm(f.goal)}。${hm(f.start)} 开始。")
                 else l(zh, "Ends at ${hm(f.goal)}. Started ${hm(f.start)}.", "结束于 ${hm(f.goal)}。${hm(f.start)} 开始。")
-            fun views(layout: Int, width: Int, rise: Int) = RemoteViews(ctx.packageName, layout).apply {
-                setImageViewBitmap(R.id.live_curve, curve(ctx, width, rise, p / MAX.toFloat(), night, ballRes, flameAt, lit))
+            // the signs only in the opened notification (the closed one has no room under its line); past the goal too,
+            // the flame lit, until the fast ends (0.250.0)
+            fun views(layout: Int, width: Int, rise: Int, marks: List<Double>? = null) = RemoteViews(ctx.packageName, layout).apply {
+                setImageViewBitmap(R.id.live_curve, curve(ctx, width, rise, p / MAX.toFloat(), night, ballRes, marks, lit))
                 setTextViewText(R.id.live_start, hm(f.start))
                 setTextViewText(R.id.live_goal, hm(f.goal))
                 setContentDescription(R.id.live_root, said)
             }
-            val big = views(R.layout.live_curve_big, wide, 14).apply {
+            val big = views(R.layout.live_curve_big, wide, 14, f.marks.takeIf { it.isNotEmpty() }).apply {
                 setTextViewText(R.id.live_start_label, if (ram) l(zh, "Fajr", "晨礼") else l(zh, "Started", "开始"))
                 setTextViewText(R.id.live_goal_label, if (ram) l(zh, "Iftar", "开斋") else if (reached) l(zh, "Reached", "达成") else l(zh, "Ends", "结束"))
             }
@@ -327,14 +334,16 @@ object LiveFast {
      * Lightly's own curved line, as a picture (a notification can't draw): both ends low, the middle lifted by [riseDp],
      * a dot at each end, lit as far as the fast has got ([p], 0 to 1), with the moon or sun riding the lit end.
      * A curve like this moves evenly from left to right, so "lit up to the ball" is a straight cut at the ball.
-     * With [flameAt] (0 to 1 along the line) a small point marks where the flame of "Your body now" lights, the fire's
-     * colour once [flameLit] and quiet before (0.247.0; the three stage signs that hung under the line are gone).
+     * With [marks] (0 to 1 along the line, -1 for none) the stage signs of "Your body now" hang under it, clear of the
+     * ball: the calm waves, the sugar ring and the flame, which is filled once [flameLit] and an outline before (0.247.0
+     * put a point on the line in their place; Tengbo, 2026-12-13, had them back: "还是把之前的图标加上来吧").
      */
-    private fun curve(ctx: Context, widthDp: Int, riseDp: Int, p: Float, night: Boolean, ballRes: Int, flameAt: Float? = null, flameLit: Boolean = false): Bitmap {
+    private fun curve(ctx: Context, widthDp: Int, riseDp: Int, p: Float, night: Boolean, ballRes: Int, marks: List<Double>? = null, flameLit: Boolean = false): Bitmap {
         val d = ctx.resources.displayMetrics.density
         val r = 10 * d // the ball
         val w = widthDp * d
-        val below = 0f
+        // room under the line for the signs, beyond the ball's own
+        val below = if (marks != null) 14 * d else 0f
         val h = (riseDp + 2) * d + 2 * r + below
         val bmp = Bitmap.createBitmap(Math.round(w), Math.round(h), Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
@@ -366,25 +375,52 @@ object LiveFast {
         val dot = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = lit }
         c.drawCircle(x0, y, 4 * d, dot)
         c.drawCircle(x1, y, 4 * d, dot)
-        if (flameAt != null && flameAt > 0 && flameAt < 1) {
-            val sx = x0 + (x1 - x0) * flameAt
-            val sy = y - 4 * riseDp * d * flameAt * (1 - flameAt)
-            val point = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = if (flameLit) Color.rgb(0xFF, 0xB0, 0x4A) else if (night) Color.argb(0x8C, 0xF4, 0xEF, 0xE2) else Color.argb(0x73, 0x1C, 0x1C, 0x1E)
-            }
-            c.drawCircle(sx, sy, 2.5f * d, point)
-        }
         // a clear gap around the ball, so it sits on the line on any notification colour
         c.drawCircle(bx, by, r + 2.5f * d, Paint(Paint.ANTI_ALIAS_FLAG).apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.CLEAR) })
         ctx.getDrawable(ballRes)?.apply {
             setBounds(Math.round(bx - r), Math.round(by - r), Math.round(bx + r), Math.round(by + r))
             draw(c)
         }
+        marks?.take(3)?.forEachIndexed { i, m ->
+            if (m <= 0 || m >= 1) return@forEachIndexed
+            val s = m.toFloat()
+            val sx = x0 + (x1 - x0) * s
+            // far enough under the line that the ball passes above them
+            val sy = y - 4 * riseDp * d * s * (1 - s) + 21 * d
+            val ink = if (night) Color.argb(0x8C, 0xF4, 0xEF, 0xE2) else Color.argb(0x73, 0x1C, 0x1C, 0x1E)
+            if (i == 2 && flameLit) {
+                val size = 16 * d
+                val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(0xF2, 0x8A, 0x1B) }
+                sign(c, sx, sy, size) { drawPath(flameSign(), fill) }
+                fill.color = Color.rgb(0xFF, 0xD8, 0x4A)
+                sign(c, sx, sy, size) { drawPath(flameHeart(), fill) }
+            } else {
+                val size = 13 * d
+                val pen = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    style = Paint.Style.STROKE
+                    strokeCap = Paint.Cap.ROUND
+                    strokeJoin = Paint.Join.ROUND
+                    // 1.35 dp on the screen: the sign is drawn in its own 24 by 24 box
+                    strokeWidth = 1.35f * d * 24 / size
+                    color = ink
+                }
+                val (main, soft) = when (i) {
+                    0 -> wavesSign() to null
+                    1 -> sugarSign(false) to sugarSign(true)
+                    else -> flameSign() to flameHeart()
+                }
+                sign(c, sx, sy, size) { drawPath(main, pen) }
+                if (soft != null) {
+                    pen.alpha = Math.round(Color.alpha(ink) * .55f)
+                    sign(c, sx, sy, size) { drawPath(soft, pen) }
+                }
+            }
+        }
         return bmp
     }
 
     // The stage signs of "Your body now": the same drawings as the app's (lib/ui/body_signs.dart), in a 24 by 24 box.
-    // Since 0.247.0 they are drawn for the medium Home Screen widget's stage line (HomeWidgets.kt), not here.
+    // Drawn under the line here, and for the medium Home Screen widget's caption (HomeWidgets.kt).
 
     /**
      * One stage sign as a picture [sizeDp] across: "waves", "sugar" or "flame" (filled, in its own colours, as the
