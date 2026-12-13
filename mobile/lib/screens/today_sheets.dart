@@ -64,6 +64,8 @@ class _PlanSheetState extends State<_PlanSheet> {
       return _longPick(p);
     }
     if (!s.planOk(id)) return;
+    // during a fast, a custom goal past its check (24 hours, or over 36) starts counting only after the check
+    if (p.custom && s.cur != null && longTier(p.fast) > longTier(s.cur!.goalH)) return _swap(context, () => longSafety(widget.today.context, s, widget.today, p));
     final soft = s.pst(id).st == 'soft';
     s.choosePlan(id, now);
     setState(() => _bump = soft ? id : null);
@@ -158,12 +160,20 @@ class _PlanSheetState extends State<_PlanSheet> {
         bar = ps.pct ?? 0;
       } else {
         if (p.custom) {
-          sub = l('Choose $customMin to ${s.cMax()} hours', '$customMin 到 ${s.cMax()} 小时之间');
+          final r = s.cRange(now);
+          sub = l('Choose $customMin to ${r.max} hours', '$customMin 到 ${r.max} 小时之间');
+          if (r.until > 0) {
+            sub += r.max < 36 ? l('. Longer again ${dateLbl(r.until, zh)}', '，${dateLbl(r.until, zh)}起可以更长') : l('. Over 36 h again ${dateLbl(r.until, zh)}', '，${dateLbl(r.until, zh)}起可超过 36 小时');
+          } else if (r.max > 23) {
+            sub += l('. From 24 h, a short check first', '，24 小时起先做个确认');
+          }
+          sub += zh ? '。' : '.';
+          if (pl.longGoal) pill = l('Advanced', '进阶');
         } else {
           final end = (s.cur?.start ?? now) + p.fast * H;
           sub = l('Fast ${p.fast} hours', '断食 ${p.fast} 小时') + (end <= now ? l(', reached', '，已达成') : l(', until ', '，到 ') + clockMs(end));
         }
-        dayBar = true;
+        dayBar = pl.eat > 0;
         if (ps.st == 'soft') pill = l('Advanced', '进阶');
       }
     }
@@ -240,7 +250,19 @@ class _PlanSheetState extends State<_PlanSheet> {
           )
         : row;
     if (p.custom && sel == 'custom') {
-      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [bumped, _CustomWheel(s: s)]);
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        bumped,
+        _CustomWheel(s: s, onChange: () => setState(() {})),
+        if (s.customWaits())
+          Padding(
+            padding: const EdgeInsets.only(top: 4, bottom: 6),
+            child: Btn(
+              l('Check, then set ${s.customH} hours', '确认后设为 ${s.customH} 小时'),
+              key: const ValueKey('customCheck'),
+              onTap: () => _swap(context, () => longSafety(widget.today.context, s, widget.today, planById('custom', s.customH))),
+            ),
+          ),
+      ]);
     }
     return bumped;
   }
@@ -250,7 +272,8 @@ class _PlanSheetState extends State<_PlanSheet> {
 /// "Fasting goal (hours)" row under Custom whose wheel opens with "hours" fixed beside the numbers.
 class _CustomWheel extends StatelessWidget {
   final Store s;
-  const _CustomWheel({required this.s});
+  final VoidCallback? onChange;
+  const _CustomWheel({required this.s, this.onChange});
   @override
   Widget build(BuildContext context) {
     final max = s.cMax(), zh = Lang.of(context), pal = Palette.of(context);
@@ -265,6 +288,7 @@ class _CustomWheel extends StatelessWidget {
           onSelectedItemChanged: (i) {
             Haptics.play('select');
             s.setCustom(customMin + i, _now());
+            onChange?.call();
           },
           children: [for (var h = customMin; h <= max; h++) WheelBox.unitRow(Text('$h', style: WheelBox.text(pal)))],
         ),
@@ -320,6 +344,26 @@ void longWarn(BuildContext context, Store s, TodayState today, Plan p, LongResul
   });
 }
 
+/// What someone confirms before a fast of [h] hours: three lines up to 36 hours, five over it (food in the last days,
+/// medicine, salt every day; 0.252.0, Tengbo picked "乙" from the board that showed them).
+List<String> longChecks(int h, bool zh) {
+  String l(String en, String z) => zh ? z : en;
+  if (h <= 36) {
+    return [
+      l('I feel well today and have no fever or illness', '我今天感觉良好，没有发烧或生病'),
+      l('I will drink water, and add a pinch of salt or electrolytes if I feel faint', '我会多喝水，头晕时加一点点盐或电解质'),
+      l('I will stop if I feel dizzy, unwell, or unsafe', '如果头晕、不舒服或觉得不安全，我会停下'),
+    ];
+  }
+  return [
+    l('I feel well today and have no fever or illness', '我今天感觉良好，没有发烧或生病'),
+    l('I ate normal meals the last few days', '前几天我都正常吃饭'),
+    l('I take no medicine that needs food, like insulin or diabetes pills', '我没有在吃需要配餐的药，比如胰岛素或降糖药'),
+    l('Each day I will drink water with a pinch of salt or electrolytes', '每天我会喝水，加一点盐或电解质'),
+    l('I will stop if I feel dizzy, my heart races, or I feel unwell', '如果头晕、心跳很快或不舒服，我会停下'),
+  ];
+}
+
 void longSafety(BuildContext context, Store s, TodayState today, Plan p) {
   showSheet(context, (c) => _LongSafety(s: s, today: today, p: p));
 }
@@ -334,20 +378,16 @@ class _LongSafety extends StatefulWidget {
 }
 
 class _LongSafetyState extends State<_LongSafety> {
-  final _ck = [false, false, false];
+  late final _ck = List.filled(longChecks(widget.p.fast, false).length, false);
   @override
   Widget build(BuildContext context) {
     final zh = Lang.of(context), pal = Palette.of(context), p = widget.p, s = widget.s;
     String l(String en, String z) => zh ? z : en;
-    final items = [
-      l('I feel well today and have no fever or illness', '我今天感觉良好，没有发烧或生病'),
-      l('I will drink water, and add a pinch of salt or electrolytes if I feel faint', '我会多喝水，头晕时加一点点盐或电解质'),
-      l('I will stop if I feel dizzy, unwell, or unsafe', '如果头晕、不舒服或觉得不安全，我会停下'),
-    ];
+    final items = longChecks(p.fast, zh);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      SheetHead(l('Before a ${p.fast}-hour fast', '开始 ${p.fast} 小时断食之前'), lede: l('A short check. This takes ten seconds.', '简单确认一下，只要十秒。')),
+      SheetHead(l('Before a ${p.fast}-hour fast', '开始 ${p.fast} 小时断食之前'), lede: p.fast > 36 ? l('Longer than 36 hours. Check each line.', '超过 36 小时，请逐条确认。') : l('A short check. This takes ten seconds.', '简单确认一下，只要十秒。')),
       Group(children: [
-        for (var i = 0; i < 3; i++)
+        for (var i = 0; i < items.length; i++)
           Semantics(
             checked: _ck[i],
             child: Pressable(
@@ -929,7 +969,7 @@ class _EndSheetState extends State<_EndSheet> {
         ]),
       ),
       // after a fast of 24 hours or more: how to start eating again (Tengbo picked "甲", 2026-12-12)
-      if (eat) const EatAgainCard(),
+      if (eat) EatAgainCard(h: hours(f)),
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
