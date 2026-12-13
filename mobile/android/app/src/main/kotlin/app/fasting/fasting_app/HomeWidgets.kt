@@ -82,6 +82,11 @@ object HomeWidgets {
         val quiet: Boolean
         /** the sunrises (true) and sunsets (false), oldest first */
         val sky: List<Pair<Long, Boolean>>
+        /**
+         * the stages of "Your body now" inside this fast (0.247.0): when each begins, its sign ("waves", "sugar",
+         * "flame") and its name in the app's language; empty where the app sends none (Care mode, Ramadan, no fast)
+         */
+        val stages: List<Triple<Long, String, String>>
 
         init {
             val o = try { JSONObject(json ?: "") } catch (_: Exception) { JSONObject() }
@@ -102,7 +107,15 @@ object HomeWidgets {
                 val e = arr.optJSONArray(i) ?: return@mapNotNull null
                 if (e.length() < 2) null else Pair(e.getLong(0), e.getInt(1) == 1)
             }
+            val st = o.optJSONArray("stages") ?: JSONArray()
+            stages = (0 until st.length()).mapNotNull { i ->
+                val e = st.optJSONObject(i) ?: return@mapNotNull null
+                if (!e.has("at") || !e.has("k") || !e.has("n")) null else Triple(e.getLong("at"), e.getString("k"), e.getString("n"))
+            }
         }
+
+        /** The stage at [t] (the last one begun): its sign and name; null before the first, or with none. */
+        fun stage(t: Long): Pair<String, String>? = stages.lastOrNull { it.first <= t }?.let { Pair(it.second, it.third) }
 
         /** Night or day at [t]: the last turn of the sky before it (none known: 6 in the evening to 6 in the morning). */
         fun night(t: Long): Boolean {
@@ -188,7 +201,10 @@ object HomeWidgets {
     /** "16 h 30 m" / "16 小时 30 分" */
     private fun span(min: Int, zh: Boolean) = if (min < 60) l(zh, "$min m", "$min 分") else l(zh, "${min / 60} h ${min % 60} m", "${min / 60} 小时 ${min % 60} 分")
 
-    /** Today, where End fast is a hold; or Start in the eating window (lib/native/live.dart, startFromLink). */
+    /**
+     * Today, where End fast is a hold; Start in the eating window (lib/native/live.dart, startFromLink); or "body": the
+     * "Your body now" sheet over Today while a fast runs, Today alone otherwise (0.247.0, openBody).
+     */
     private fun open(ctx: Context, code: Int, host: String): PendingIntent {
         val i = Intent(ctx, MainActivity::class.java).apply {
             action = Intent.ACTION_VIEW
@@ -224,6 +240,8 @@ object HomeWidgets {
         var big: String? = null
         var sub: String
         var line: String? = null
+        // the stage of "Your body now" under the time (0.247.0): its sign and name, a link to the sheet in the app
+        var stage: Pair<String, String>? = null
         var startButton = false
         when (ph) {
             is Phase.Fast -> {
@@ -242,6 +260,8 @@ object HomeWidgets {
                 val h = ((s.goal - s.start) / 3600000.0)
                 val same = h == Math.rint(h) && h.toInt() == s.planH
                 line = if (same) l(zh, "Started ${hm(s.start)} · ${s.plan}", "${hm(s.start)} 开始 · ${s.plan}") else l(zh, "Started ${hm(s.start)}", "${hm(s.start)} 开始")
+                // until the goal only, and never a stage beyond the plan (the app sends none)
+                if (!ph.done) stage = s.stage(now)
             }
             is Phase.Eat -> {
                 big = hm(ph.next)
@@ -271,8 +291,24 @@ object HomeWidgets {
         v.setTextViewText(R.id.wg_sub, sub)
         v.setViewVisibility(R.id.wg_sub, if (sub.isEmpty()) View.GONE else View.VISIBLE)
         if (medium) {
-            v.setTextViewText(R.id.wg_line, line ?: "")
-            v.setViewVisibility(R.id.wg_line, if (line == null) View.GONE else View.VISIBLE)
+            val st = stage
+            if (st != null) {
+                // Tengbo picked "A · tap the stage line only" (2026-12-13): this row opens "Your body now", the rest Today
+                val lit = st.first == "flame"
+                val fire = if (night) 0xFFFFB04A.toInt() else 0xFFB85600.toInt()
+                v.setTextViewText(R.id.wg_line, st.second)
+                v.setTextColor(R.id.wg_line, if (lit) fire else ink)
+                v.setFloat(R.id.wg_line, "setAlpha", if (lit) 1f else 0.6f)
+                v.setImageViewBitmap(R.id.wg_sign, LiveFast.stageSign(ctx, st.first, if (night) 0x99F4EFE2.toInt() else 0x991C1C1E.toInt(), if (lit) 14f else 13f))
+                v.setViewVisibility(R.id.wg_sign, View.VISIBLE)
+                v.setViewVisibility(R.id.wg_stage, View.VISIBLE)
+                v.setOnClickPendingIntent(R.id.wg_stage, open(ctx, 3, "body"))
+            } else {
+                v.setTextViewText(R.id.wg_line, line ?: "")
+                v.setFloat(R.id.wg_line, "setAlpha", 0.55f)
+                v.setViewVisibility(R.id.wg_sign, View.GONE)
+                v.setViewVisibility(R.id.wg_stage, if (line == null) View.GONE else View.VISIBLE)
+            }
             v.setViewVisibility(R.id.wg_start, if (startButton) View.VISIBLE else View.GONE)
             v.setTextViewText(R.id.wg_start, l(zh, "Start fast", "开始断食"))
             v.setOnClickPendingIntent(R.id.wg_start, open(ctx, 2, "start"))

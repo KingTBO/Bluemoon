@@ -88,10 +88,10 @@ struct Stand: View {
   static func at(_ into: Double, zh: Bool = false) -> (LightlyFastAttributes, LightlyFastAttributes.ContentState) {
     let now = Date(), h = 3600.0, goalH = 16.0
     let a = LightlyFastAttributes(start: now.addingTimeInterval(-into * h), goal: now.addingTimeInterval((goalH - into) * h),
-                                  goalH: goalH, lang: zh ? "zh" : "en")
+                                  goalH: goalH, lang: zh ? "zh" : "en", flame: now.addingTimeInterval((12 - into) * h))
     let s = LightlyFastAttributes.ContentState(progress: min(into / goalH, 1), sun: false, reached: into >= goalH,
                                                near: into >= goalH - 4, lit: into >= 12, next: 4,
-                                               marks: [4 / goalH, 8 / goalH, 12 / goalH], hour: into >= goalH - 1 && into < goalH)
+                                               hour: into >= goalH - 1 && into < goalH)
     return (a, s)
   }
 

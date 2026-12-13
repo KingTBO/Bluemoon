@@ -48,6 +48,9 @@ struct WidgetState {
   /// the 节气 from their first day: (start, name)
   var terms: [(Date, String)] = []
   var spring: Spring?
+  /// the stages of "Your body now" inside this fast (0.247.0): when each begins, its sign ("waves", "sugar", "flame")
+  /// and its name in the app's language; empty where the app sends none (Care mode, a Ramadan fast, no fast)
+  var stages: [(Date, String, String)] = []
 
   static let service = "app.fasting.widgets"
 
@@ -100,6 +103,10 @@ struct WidgetState {
       guard e.count == 2, let t = date(e[0]), let n = e[1] as? String else { return nil }
       return (t, n)
     }
+    stages = (o["stages"] as? [[String: Any]] ?? []).compactMap { e in
+      guard let t = date(e["at"]), let k = e["k"] as? String, let n = e["n"] as? String else { return nil }
+      return (t, k, n)
+    }
     if let s = o["spring"] as? [String: Any], let f = date(s["from"]), let t = date(s["to"]) {
       var lantern: (Date, Date)?
       if let l = s["lantern"] as? [Any], l.count == 2, let a = date(l[0]), let b = date(l[1]) { lantern = (a, b) }
@@ -114,6 +121,11 @@ struct WidgetState {
     if let last = sky.last(where: { $0.0 <= t }) { return !last.1 }
     let h = Calendar.current.component(.hour, from: t)
     return h < 6 || h >= 18
+  }
+
+  /// The stage of "Your body now" at [t] (the last one begun): its sign and name; nil before the first or with none.
+  func stage(_ t: Date) -> (String, String)? {
+    stages.last(where: { $0.0 <= t }).map { ($0.1, $0.2) }
   }
 
   /// The 节气 at [t] (the last one begun).
@@ -142,6 +154,10 @@ struct WidgetState {
     let c = Calendar.current, d0 = c.startOfDay(for: now)
     s.sky = [(d0.addingTimeInterval(-6 * 3600), false), (d0.addingTimeInterval(7 * 3600), true), (d0.addingTimeInterval(17 * 3600), false)]
     s.terms = [(d0, "大雪")]
+    let zh = china
+    s.stages = [(s.start!.addingTimeInterval(4 * 3600), "waves", zh ? "回落平稳" : "Settling down"),
+                (s.start!.addingTimeInterval(8 * 3600), "sugar", zh ? "动用储存的糖" : "Using stored sugar"),
+                (s.start!.addingTimeInterval(12 * 3600), "flame", zh ? "脂肪燃烧加快" : "Fat burning speeds up")]
     return s
   }
 }
@@ -249,6 +265,7 @@ struct HomeProvider: TimelineProvider {
     if let u = s.restUntil { events.append(u) }
     if let n = s.next { events.append(n) }
     if let g = s.goal { events.append(g) }
+    events += s.stages.map(\.0)
     let c = Calendar.current
     var m = c.startOfDay(for: now)
     for _ in 0..<2 {
@@ -748,6 +765,8 @@ struct QBWidget: View {
         .foregroundColor(lk.dayInk)
         .padding(.top, 12)
         QBDays(sp: sp, today: n, night: lk.night, width: width).padding(.top, 6)
+      } else if case .fast(_, _, let done, _) = ph, !done, let st = s.stage(t) {
+        StageLine(kind: st.0, name: st.1, font: QB.label(12), ink: lk.ink, fire: lk.night ? Live.fire : Live.fireInk).padding(.top, 12)
       } else if let a = s.start {
         let same = s.goal.map { Int(($0.timeIntervalSince(a) / 3600).rounded()) == s.planH } ?? false
         Text(same ? "\(QB.hm(a)) 开始 · \(s.plan)" : "\(QB.hm(a)) 开始")
@@ -757,6 +776,40 @@ struct QBWidget: View {
       startButton.padding(.top, 10)
     case .quiet:
       EmptyView()
+    }
+  }
+}
+
+/// The stage of "Your body now" under the time on the medium widget (0.247.0; Tengbo, 2026-12-13: the widget is the
+/// right place for it, Today keeps its one line): the stage's sign and its name, quiet until the flame lights, then
+/// the flame and its words in the fire's colour. Tapping it opens the sheet in the app (Tengbo picked "A · tap the stage
+/// line only"); the rest of the widget opens Today. Until the goal only, and never a stage beyond the plan (the app
+/// sends none).
+struct StageLine: View {
+  let kind: String
+  let name: String
+  let font: Font
+  let ink: Color
+  /// the flame's words: warm on the night sky, deep by day
+  let fire: Color
+
+  var body: some View {
+    let lit = kind == "flame"
+    Link(destination: Live.bodyURL) {
+      HStack(spacing: 5) {
+        if lit {
+          FlameIcon(size: 14)
+        } else {
+          let pen = StrokeStyle(lineWidth: 1.3, lineCap: .round, lineJoin: .round)
+          ZStack {
+            SignShape(kind: kind == "sugar" ? .sugar : .waves).stroke(ink.opacity(0.6), style: pen)
+            if kind == "sugar" { SignShape(kind: .sugarIn).stroke(ink.opacity(0.35), style: pen) }
+          }
+          .frame(width: 13, height: 13)
+        }
+        Text(name).font(font).lineLimit(1).minimumScaleFactor(0.8)
+          .foregroundColor(lit ? fire : ink).opacity(lit ? 1 : 0.6)
+      }
     }
   }
 }
@@ -995,8 +1048,10 @@ struct BMWidget: View {
 
   @ViewBuilder private func extra(_ ph: WidgetPhase, _ lk: QBLook) -> some View {
     switch ph {
-    case .fast:
-      if let a = s.start {
+    case .fast(_, _, let done, _):
+      if !done, let st = s.stage(t) {
+        StageLine(kind: st.0, name: st.1, font: BM.font(12), ink: lk.ink, fire: lk.night ? Live.fire : Live.fireInk).padding(.top, 14)
+      } else if let a = s.start {
         let same = s.goal.map { Int(($0.timeIntervalSince(a) / 3600).rounded()) == s.planH } ?? false
         let w = BM.l(s, "Started \(QB.hm(a))", "\(QB.hm(a)) 开始")
         Text(same && !s.ram ? "\(w) · \(s.plan)" : w)

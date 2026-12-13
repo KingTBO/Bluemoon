@@ -46,23 +46,43 @@ void main() {
   test('a running fast: its start, its goal, the language and the sky, nothing else', () async {
     final s = await store(cur: {'start': now - 3 * H, 'goalH': 16.5});
     final p = LiveFast.payload(s, now)!;
-    expect(p.keys.toSet(), {'start', 'goal', 'goalH', 'lang', 'sky', 'marks', 'flame'});
+    expect(p.keys.toSet(), {'start', 'goal', 'goalH', 'lang', 'sky', 'flame'}, reason: 'no stage signs since 0.247.0');
     expect(p['flame'], now - 3 * H + 12 * H, reason: 'the flame lights 12 hours in');
-    expect(p['marks'], [4 / 16.5, 8 / 16.5, 12 / 16.5]);
     expect(p['start'], now - 3 * H);
     expect(p['goal'], now - 3 * H + (16.5 * H).round());
     expect(p['goalH'], 16.5);
     expect(p['lang'], 'zh');
   });
 
-  test('the stage signs: only inside the plan; no flame on 12 hours or less; none in Care mode or for a Ramadan fast', () async {
-    expect(LiveFast.marks(16), [.25, .5, .75]);
-    expect(LiveFast.marks(12), [4 / 12, 8 / 12, -1]);
-    expect(LiveFast.marks(6), [4 / 6, -1, -1]);
-    expect(LiveFast.marks(36), [4 / 36, 8 / 36, 12 / 36]);
+  testWidgets('the stage line tapped outside the app (0.247.0): Today, and "Your body now" over it only while a fast runs', (t) async {
+    final tabs = <int>[];
+    var body = 0;
+    final s = await store(cur: {'start': now - 3 * H, 'goalH': 16});
+    s.goTab = tabs.add;
+    s.showBody = () => body++;
+    LiveFast.openBody(s);
+    await t.pump();
+    expect(tabs, [0]);
+    expect(body, 1);
+    final idle = await store();
+    idle.goTab = tabs.add;
+    idle.showBody = () => body++;
+    LiveFast.openBody(idle);
+    await t.pump();
+    expect(tabs, [0, 0], reason: 'with no fast running only Today opens (Tengbo, 2026-12-13)');
+    expect(body, 1);
+    final care = await store(cur: {'start': now - 3 * H, 'goalH': 16}, care: true);
+    care.goTab = tabs.add;
+    care.showBody = () => body++;
+    LiveFast.openBody(care);
+    await t.pump();
+    expect(body, 1, reason: 'Care mode has no such sheet');
+  });
+
+  test('the flame: no flame on 12 hours or less; none in Care mode or for a Ramadan fast', () async {
     final short = LiveFast.payload(await store(cur: {'start': now - 3 * H, 'goalH': 12}), now)!;
     expect(short.containsKey('flame'), isFalse);
-    expect(short['marks'], [4 / 12, 8 / 12, -1]);
+    expect(short.containsKey('marks'), isFalse);
     final ram = LiveFast.payload(await store(cur: {'start': now - 3 * H, 'goalH': 16, 'planId': 'ramadan'}), now)!;
     expect(ram.keys.toSet(), {'start', 'goal', 'goalH', 'lang', 'ram', 'sky'}, reason: 'Ramadan\'s words outside the app (0.196.0)');
     expect(ram['ram'], isTrue);

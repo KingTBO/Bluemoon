@@ -54,6 +54,21 @@ void main() {
     }
   });
 
+  test('the stages of "Your body now" (0.247.0): when each begins, its sign and its name, only inside the plan', () async {
+    final s = await store(cur: {'start': now - 3 * H, 'goalH': 16, 'planId': '16'});
+    final st = HomeWidgets.payload(s, now)['stages'] as List;
+    expect(st.map((e) => e['k']), ['waves', 'sugar', 'flame'], reason: 'the calm waves at 4 h, the sugar ring at 8, the flame from 12');
+    expect(st.map((e) => e['at']), [now + 1 * H, now + 5 * H, now + 9 * H]);
+    expect(st.map((e) => e['n']), ['回落平稳', '动用储存的糖', '脂肪燃烧加快'], reason: 'the names "Your body now" gives them, in the app\'s language');
+    final short = HomeWidgets.payload(await store(cur: {'start': now - 3 * H, 'goalH': 12, 'planId': '12'}), now)['stages'] as List;
+    expect(short.map((e) => e['k']), ['waves', 'sugar'], reason: 'a 12 hour plan never reaches the flame');
+    final long = HomeWidgets.payload(await store(cur: {'start': now - 3 * H, 'goalH': 20, 'planId': '20'}), now)['stages'] as List;
+    expect(long.map((e) => e['k']), ['waves', 'sugar', 'flame', 'flame'], reason: '"New fuel" at 18 hours keeps the flame');
+    final ram = HomeWidgets.payload(await store(cur: {'start': now - 3 * H, 'goalH': 16, 'planId': 'ramadan'}), now);
+    expect(ram.containsKey('stages'), isFalse, reason: 'a Ramadan fast has no stages, as in the app');
+    expect(HomeWidgets.payload(await store(), now).containsKey('stages'), isFalse);
+  });
+
   test('the eating window: the moon rests as full as the last fast made it, and the next fast is a time', () async {
     editionOverride = Edition.china;
     final s = await store(fasts: [

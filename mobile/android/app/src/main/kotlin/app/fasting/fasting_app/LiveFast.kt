@@ -47,10 +47,12 @@ import java.util.Locale
  * wakes it (about every 15 minutes, when the last 4 hours begin, and at the goal). At the goal it changes to "Goal
  * reached" and counts up, without a sound (pick 3A: the goal is shown once, then quiet).
  * End fast opens Today (<app id>://today), where ending stays a hold. Only the start, the goal and the language are kept.
- * "Your body now" comes along (Tengbo's pick "B", 3 Dec 2026): in the opened notification the stage signs sit under
- * the line (calm waves at 4 hours, the sugar ring at 8, the flame at 12), and from 12 hours until the goal the top line
- * says "Fat burning" (Tengbo's words for this small place) and the flame under the line is lit. No flame on a plan of
- * 12 hours or less, and neither flame nor signs in Care mode or for a Ramadan fast: the app sends none then.
+ * "Your body now" comes along (Tengbo's pick "B", 3 Dec 2026; redone 0.247.0 with Tengbo, 13 Dec 2026: the three signs
+ * under the line could not be read at that size, and the stage is said as a clock time, the way the goal is): the
+ * header says "Fat burning from 09:14" until the flame lights, then "Fat burning speeds up" (the app's own words) until
+ * the goal, and a small point marks the 12-hour moment on the curved line. No flame on a plan of 12 hours or less, and
+ * none in Care mode or for a Ramadan fast: the app sends none then. The notification opens Today (a notification has no
+ * tappable line of its own; the widget's stage line opens "Your body now", HomeWidgets.kt).
  */
 object LiveFast {
     private const val CHANNEL = "live_fast"
@@ -97,13 +99,10 @@ object LiveFast {
 
     // the saved fast
 
-    /**
-     * [flame]: when the flame lights (12 hours in), 0 where there is none. [marks]: where the stage signs sit on the
-     * line, 0 to 1 (-1: not on this plan), empty where there are none.
-     */
+    /** [flame]: when the flame lights (12 hours in), 0 where there is none. */
     private class Fast(
         val start: Long, val goal: Long, val goalH: Double, val zh: Boolean, val sky: List<Pair<Long, Boolean>>,
-        val flame: Long, val marks: List<Double>, val ram: Boolean = false,
+        val flame: Long, val ram: Boolean = false,
         /** The eating window (0.212.0): [start] = the last fast's end, [goal] = the next fast's planned start. */
         val win: Boolean = false, val lastH: Double = 0.0, val until: Long = 0L,
     )
@@ -124,7 +123,6 @@ object LiveFast {
             .put("ram", a["ram"] == true)
             .put("sky", sky)
             .put("flame", (a["flame"] as? Number)?.toLong() ?: 0L)
-            .put("marks", JSONArray().apply { (a["marks"] as? List<*>)?.forEach { put(((it as? Number)?.toDouble()) ?: -1.0) } })
             .put("win", a["win"] == true)
             .put("lastH", (a["lastH"] as? Number)?.toDouble() ?: 0.0)
             .put("until", (a["until"] as? Number)?.toLong() ?: 0L)
@@ -137,10 +135,9 @@ object LiveFast {
             val o = JSONObject(s)
             val arr = o.getJSONArray("sky")
             val sky = (0 until arr.length()).map { arr.getJSONArray(it).let { p -> p.getLong(0) to (p.getInt(1) == 1) } }
-            // a fast saved by a build before 0.141.0 has neither
-            val marks = o.optJSONArray("marks")?.let { m -> (0 until m.length()).map { m.optDouble(it, -1.0) } } ?: emptyList()
+            // a fast saved by a build before 0.141.0 has no flame
             Fast(
-                o.getLong("start"), o.getLong("goal"), o.getDouble("goalH"), o.getString("lang") == "zh", sky, o.optLong("flame", 0L), marks,
+                o.getLong("start"), o.getLong("goal"), o.getDouble("goalH"), o.getString("lang") == "zh", sky, o.optLong("flame", 0L),
                 o.optBoolean("ram", false), o.optBoolean("win", false), o.optDouble("lastH", 0.0), o.optLong("until", 0L),
             )
         } catch (e: Exception) {
@@ -229,9 +226,13 @@ object LiveFast {
         val accent = if (sun) Color.rgb(0xF2, 0xA2, 0x1F) else Color.rgb(0xCF, 0xC3, 0xA6)
         val zh = f.zh
         val ram = f.ram
-        // the flame of "Your body now": lit from 12 hours until the goal
+        // the flame of "Your body now": lit from 12 hours until the goal; until it lights, the clock time it will
         val lit = !reached && f.flame > 0 && now >= f.flame
-        val burning = l(zh, "Fat burning", "燃脂中")
+        val stage = if (lit) l(zh, "Fat burning speeds up", "脂肪燃烧加快")
+            else if (!reached && f.flame > 0 && f.flame < f.goal) l(zh, "Fat burning from ${hm(f.flame)}", "${hm(f.flame)} 起燃脂")
+            else null
+        // where the flame lights along the line, for the point on it
+        val flameAt = if (!reached && f.flame > f.start && f.flame < f.goal) ((f.flame - f.start).toFloat() / total.toFloat()) else null
 
         // far from the goal nothing counts; in the last 4 hours the countdown to the goal; after it the time fasted, counting up
         fun timer(b: Notification.Builder) = if (far) b.setShowWhen(false).setUsesChronometer(false) else b.setShowWhen(true).setUsesChronometer(true).apply {
@@ -266,6 +267,8 @@ object LiveFast {
             .setContentIntent(today(ctx, 1))
         // a Ramadan fast is not ended by hand: sunset ends it, so it has no End fast
         if (!ram) b.addAction(Notification.Action.Builder(Icon.createWithResource(ctx, icon), l(zh, "End fast", "结束断食"), today(ctx, 2)).build())
+        // the header: the stage of "Your body now" as a clock time, then the flame's words; "Goal reached" past the goal
+        if (reached) b.setSubText(if (ram) l(zh, "Iftar time", "开斋时间到") else l(zh, "Goal reached", "目标达成")) else if (stage != null) b.setSubText(stage)
 
         if (Build.VERSION.SDK_INT >= 36 && !CURVE_EVERYWHERE) {
             // Android 16: a Live Update (status bar chip + the bar on the lock screen), promoted by Android when allowed
@@ -296,18 +299,17 @@ object LiveFast {
             val ballRes = if (sun) R.drawable.live_sun_3d else R.drawable.live_moon_3d
             // about as wide as the notification's content, so the picture is hardly scaled; the layout fits it to the real width
             val wide = (ctx.resources.configuration.screenWidthDp - 64).coerceIn(240, 420)
-            val said = (if (lit) l(zh, "$burning. ", "$burning。") else "") +
+            val said = (if (stage != null) l(zh, "$stage. ", "$stage。") else "") +
                 if (ram) l(zh, "Fajr ${hm(f.start)}. Iftar ${hm(f.goal)}.", "晨礼 ${hm(f.start)}。开斋 ${hm(f.goal)}。")
                 else if (reached) l(zh, "Goal reached, ${hm(f.goal)}. Started ${hm(f.start)}.", "目标达成，${hm(f.goal)}。${hm(f.start)} 开始。")
                 else l(zh, "Ends at ${hm(f.goal)}. Started ${hm(f.start)}.", "结束于 ${hm(f.goal)}。${hm(f.start)} 开始。")
-            // the signs only in the opened notification (the closed one has no room under its line), and only until the goal
-            fun views(layout: Int, width: Int, rise: Int, marks: List<Double>? = null) = RemoteViews(ctx.packageName, layout).apply {
-                setImageViewBitmap(R.id.live_curve, curve(ctx, width, rise, p / MAX.toFloat(), night, ballRes, marks, lit))
+            fun views(layout: Int, width: Int, rise: Int) = RemoteViews(ctx.packageName, layout).apply {
+                setImageViewBitmap(R.id.live_curve, curve(ctx, width, rise, p / MAX.toFloat(), night, ballRes, flameAt, lit))
                 setTextViewText(R.id.live_start, hm(f.start))
                 setTextViewText(R.id.live_goal, hm(f.goal))
                 setContentDescription(R.id.live_root, said)
             }
-            val big = views(R.layout.live_curve_big, wide, 14, f.marks.takeIf { !reached && it.isNotEmpty() }).apply {
+            val big = views(R.layout.live_curve_big, wide, 14).apply {
                 setTextViewText(R.id.live_start_label, if (ram) l(zh, "Fajr", "晨礼") else l(zh, "Started", "开始"))
                 setTextViewText(R.id.live_goal_label, if (ram) l(zh, "Iftar", "开斋") else if (reached) l(zh, "Reached", "达成") else l(zh, "Ends", "结束"))
             }
@@ -317,7 +319,6 @@ object LiveFast {
                 .setCustomBigContentView(big)
                 // the moon or sun is on the line; beside it, it would only take the line's room
                 .setLargeIcon(null as Icon?)
-            if (reached) b.setSubText(if (ram) l(zh, "Iftar time", "开斋时间到") else l(zh, "Goal reached", "目标达成")) else if (lit) b.setSubText(burning)
         }
         nm.notify(ID, b.build())
     }
@@ -326,15 +327,14 @@ object LiveFast {
      * Lightly's own curved line, as a picture (a notification can't draw): both ends low, the middle lifted by [riseDp],
      * a dot at each end, lit as far as the fast has got ([p], 0 to 1), with the moon or sun riding the lit end.
      * A curve like this moves evenly from left to right, so "lit up to the ball" is a straight cut at the ball.
-     * With [marks] (0 to 1 along the line, -1 for none) the stage signs of "Your body now" hang under it, clear of the
-     * ball: the calm waves, the sugar ring and the flame, which is filled once [flameLit] and an outline before.
+     * With [flameAt] (0 to 1 along the line) a small point marks where the flame of "Your body now" lights, the fire's
+     * colour once [flameLit] and quiet before (0.247.0; the three stage signs that hung under the line are gone).
      */
-    private fun curve(ctx: Context, widthDp: Int, riseDp: Int, p: Float, night: Boolean, ballRes: Int, marks: List<Double>? = null, flameLit: Boolean = false): Bitmap {
+    private fun curve(ctx: Context, widthDp: Int, riseDp: Int, p: Float, night: Boolean, ballRes: Int, flameAt: Float? = null, flameLit: Boolean = false): Bitmap {
         val d = ctx.resources.displayMetrics.density
         val r = 10 * d // the ball
         val w = widthDp * d
-        // room under the line for the signs, beyond the ball's own
-        val below = if (marks != null) 14 * d else 0f
+        val below = 0f
         val h = (riseDp + 2) * d + 2 * r + below
         val bmp = Bitmap.createBitmap(Math.round(w), Math.round(h), Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
@@ -366,51 +366,60 @@ object LiveFast {
         val dot = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = lit }
         c.drawCircle(x0, y, 4 * d, dot)
         c.drawCircle(x1, y, 4 * d, dot)
+        if (flameAt != null && flameAt > 0 && flameAt < 1) {
+            val sx = x0 + (x1 - x0) * flameAt
+            val sy = y - 4 * riseDp * d * flameAt * (1 - flameAt)
+            val point = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = if (flameLit) Color.rgb(0xFF, 0xB0, 0x4A) else if (night) Color.argb(0x8C, 0xF4, 0xEF, 0xE2) else Color.argb(0x73, 0x1C, 0x1C, 0x1E)
+            }
+            c.drawCircle(sx, sy, 2.5f * d, point)
+        }
         // a clear gap around the ball, so it sits on the line on any notification colour
         c.drawCircle(bx, by, r + 2.5f * d, Paint(Paint.ANTI_ALIAS_FLAG).apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.CLEAR) })
         ctx.getDrawable(ballRes)?.apply {
             setBounds(Math.round(bx - r), Math.round(by - r), Math.round(bx + r), Math.round(by + r))
             draw(c)
         }
-        marks?.take(3)?.forEachIndexed { i, m ->
-            if (m <= 0 || m >= 1) return@forEachIndexed
-            val s = m.toFloat()
-            val sx = x0 + (x1 - x0) * s
-            // far enough under the line that the ball passes above them
-            val sy = y - 4 * riseDp * d * s * (1 - s) + 21 * d
-            val ink = if (night) Color.argb(0x8C, 0xF4, 0xEF, 0xE2) else Color.argb(0x73, 0x1C, 0x1C, 0x1E)
-            if (i == 2 && flameLit) {
-                val size = 16 * d
-                val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(0xF2, 0x8A, 0x1B) }
-                sign(c, sx, sy, size) { drawPath(flameSign(), fill) }
-                fill.color = Color.rgb(0xFF, 0xD8, 0x4A)
-                sign(c, sx, sy, size) { drawPath(flameHeart(), fill) }
-            } else {
-                val size = 13 * d
-                val pen = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    style = Paint.Style.STROKE
-                    strokeCap = Paint.Cap.ROUND
-                    strokeJoin = Paint.Join.ROUND
-                    // 1.35 dp on the screen: the sign is drawn in its own 24 by 24 box
-                    strokeWidth = 1.35f * d * 24 / size
-                    color = ink
-                }
-                val (main, soft) = when (i) {
-                    0 -> wavesSign() to null
-                    1 -> sugarSign(false) to sugarSign(true)
-                    else -> flameSign() to flameHeart()
-                }
-                sign(c, sx, sy, size) { drawPath(main, pen) }
-                if (soft != null) {
-                    pen.alpha = Math.round(Color.alpha(ink) * .55f)
-                    sign(c, sx, sy, size) { drawPath(soft, pen) }
-                }
-            }
-        }
         return bmp
     }
 
     // The stage signs of "Your body now": the same drawings as the app's (lib/ui/body_signs.dart), in a 24 by 24 box.
+    // Since 0.247.0 they are drawn for the medium Home Screen widget's stage line (HomeWidgets.kt), not here.
+
+    /**
+     * One stage sign as a picture [sizeDp] across: "waves", "sugar" or "flame" (filled, in its own colours, as the
+     * app's); the others an outline in [ink].
+     */
+    fun stageSign(ctx: Context, kind: String, ink: Int, sizeDp: Float): Bitmap {
+        val d = ctx.resources.displayMetrics.density
+        val size = sizeDp * d
+        val bmp = Bitmap.createBitmap(Math.round(size), Math.round(size), Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        val cx = size / 2
+        if (kind == "flame") {
+            val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(0xF2, 0x8A, 0x1B) }
+            sign(c, cx, cx, size) { drawPath(flameSign(), fill) }
+            fill.color = Color.rgb(0xFF, 0xD8, 0x4A)
+            sign(c, cx, cx, size) { drawPath(flameHeart(), fill) }
+            return bmp
+        }
+        val pen = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeCap = Paint.Cap.ROUND
+            strokeJoin = Paint.Join.ROUND
+            // 1.3 dp on the screen: the sign is drawn in its own 24 by 24 box
+            strokeWidth = 1.3f * d * 24 / size
+            color = ink
+        }
+        if (kind == "sugar") {
+            sign(c, cx, cx, size) { drawPath(sugarSign(false), pen) }
+            pen.alpha = Math.round(Color.alpha(ink) * .55f)
+            sign(c, cx, cx, size) { drawPath(sugarSign(true), pen) }
+        } else {
+            sign(c, cx, cx, size) { drawPath(wavesSign(), pen) }
+        }
+        return bmp
+    }
 
     /** Draws in a 24 by 24 box that is [size] across on the picture, centred on ([cx], [cy]). */
     private fun sign(c: Canvas, cx: Float, cy: Float, size: Float, draw: Canvas.() -> Unit) {

@@ -124,6 +124,13 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
 
     schedule();
     MoonCloseUp.onOpen = () => s.hintDo('pull');
+    // the stage line on a widget or the Live Activity (0.247.0): "Your body now" over Today
+    s.showBody = () {
+      // after the tab has turned to Today
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) nowSheet(context, s);
+      });
+    };
   }
 
   @override
@@ -133,6 +140,7 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
     _kindle.dispose();
     _moonInfo.dispose();
     MoonCloseUp.onOpen = null;
+    if (s.showBody != null) s.showBody = null;
     _upTimer?.cancel();
     super.dispose();
   }

@@ -36,6 +36,9 @@ enum Sample {
     var s = base(night: night, term: term)
     s.start = now.addingTimeInterval(-done * h)
     s.goal = s.start!.addingTimeInterval(goal * h)
+    // the stages inside the plan, as the app sends them (0.247.0); bm() turns the names English
+    s.stages = [(4.0, "waves", "回落平稳"), (8.0, "sugar", "动用储存的糖"), (12.0, "flame", "脂肪燃烧加快")]
+      .filter { $0.0 < goal }.map { (s.start!.addingTimeInterval($0.0 * h), $0.1, $0.2) }
     return s
   }
 
@@ -59,6 +62,10 @@ enum Sample {
     s.zh = zh
     s.plan = "16:8"
     s.terms = []
+    if !zh {
+      let en = ["waves": "Settling down", "sugar": "Using stored sugar", "flame": "Fat burning speeds up"]
+      s.stages = s.stages.map { ($0.0, $0.1, en[$0.1] ?? $0.2) }
+    }
     return s
   }
 
