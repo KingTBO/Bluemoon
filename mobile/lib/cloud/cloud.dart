@@ -446,8 +446,29 @@ class Cloud extends ChangeNotifier {
     await call('/functions/v1/feedback', method: 'POST', body: body);
   }
 
+  /// Apple asks apps that offer Sign in with Apple to revoke Apple's tokens when an account is deleted (App Review
+  /// 5.1.1(v)). The server knows whether the account is an Apple one: if it is, and Apple's key is set on the server, the
+  /// first call deletes nothing and answers `apple: true`. Apple's own sheet then gives a fresh authorization code
+  /// ([appleCode]), and the second call sends it with the request: the server swaps it for Apple's token, revokes that,
+  /// then deletes. Closing Apple's sheet stops the deletion ([deleteCanceled]). Only on iPhone, where Apple sign-in lives.
+  static Future<String?> Function() appleCode = () async {
+    try {
+      return (await SignInWithApple.getAppleIDCredential(scopes: const [])).authorizationCode;
+    } on SignInWithAppleAuthorizationException catch (e) {
+      if (e.code == AuthorizationErrorCode.canceled) return null;
+      throw CloudError(e.message);
+    }
+  };
+  static const deleteCanceled = 'canceled';
+
   Future<void> deleteAccount() async {
-    final r = await call('/functions/v1/delete-account', method: 'POST', token: await token(), body: {});
+    final ios = defaultTargetPlatform == TargetPlatform.iOS;
+    var r = await call('/functions/v1/delete-account', method: 'POST', token: await token(), body: {if (ios) 'ios': true});
+    if (ios && r is Map && r['apple'] == true && r['ok'] != true) {
+      final code = await appleCode();
+      if (code == null) throw const CloudError(deleteCanceled);
+      r = await call('/functions/v1/delete-account', method: 'POST', token: await token(), body: {'ios': true, 'apple_code': code});
+    }
     if (r is! Map || r['ok'] != true) throw const CloudError('not deleted');
     _t?.cancel();
     _setAuth(null);

@@ -27,6 +27,7 @@ class FakeSupabase {
   int verifyStatus = 200; // the China edition's phone code (test/china_edition_test.dart)
   int oneTapStatus = 200; // the China edition's 本机号码一键登录 (/functions/v1/one-tap)
   int restStatus = 200; // anything else makes every read and write of the backup fail
+  bool appleAcct = false; // an Apple account with Apple's key on the server: delete-account first asks for Apple's code
 
   static Map<String, dynamic> session([String name = '']) => {
     'access_token': 'acc',
@@ -55,7 +56,11 @@ class FakeSupabase {
     if (p == '/auth/v1/token' && q.contains('grant_type=refresh_token')) return j({...session('Tengbo'), 'access_token': 'acc2'});
     if (p == '/auth/v1/user') return j(session('Tengbo')['user']);
     if (p == '/auth/v1/logout') return http.Response('', 204);
-    if (p == '/functions/v1/delete-account') return j({'ok': true});
+    if (p == '/functions/v1/delete-account') {
+      final b = jsonDecode(r.body.isEmpty ? '{}' : r.body) as Map;
+      if (appleAcct && b['ios'] == true && b['apple_code'] == null) return j({'apple': true});
+      return j({'ok': true});
+    }
     if (p == '/functions/v1/one-tap') {
       if (oneTapStatus != 200) return j({'error': 'one-tap', 'message': 'For security purposes, you can only request this after 59 seconds.'}, oneTapStatus);
       final u = session()['user'] as Map;
@@ -340,6 +345,46 @@ void main() {
     expect(k('me-signout'), findsNothing);
     expect(s.fasts, hasLength(3), reason: 'signing out keeps the fasts on the phone');
     await step(t, 5000);
+  });
+
+  Future<void> holdDelete(WidgetTester t) async {
+    await t.scrollUntilVisible(k('me-delacct'), 300, scrollable: find.descendant(of: k('meScroll'), matching: find.byType(Scrollable)));
+    await t.tap(k('me-delacct'));
+    await step(t, 3700);
+    final g = await t.startGesture(t.getCenter(find.byWidgetPredicate((w) => w.key is ValueKey && '${(w.key as ValueKey).value}'.startsWith('delGo')).first));
+    await step(t, 2200);
+    await g.up();
+    await step(t, 800);
+  }
+
+  testWidgets('Delete account with Apple (iPhone): Apple\'s sheet gives a code, the server revokes, then deletes', (t) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    final codes = <String?>['c-123'];
+    Cloud.appleCode = () async => codes.removeAt(0);
+    final (s, fake) = await open(t, signed: true);
+    fake.appleAcct = true;
+    await holdDelete(t);
+    final sent = [for (final r in fake.to('/functions/v1/delete-account')) jsonDecode(r.body) as Map];
+    expect(sent, [{'ios': true}, {'ios': true, 'apple_code': 'c-123'}]);
+    expect(s.cloud.signedIn, isFalse);
+    expect(find.text('Account deleted'), findsOneWidget);
+    await t.tap(k('delKeep'));
+    await step(t, 5000);
+    debugDefaultTargetPlatformOverride = null;
+  });
+
+  testWidgets('Delete account with Apple: closing Apple\'s sheet deletes nothing and says nothing went wrong', (t) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    Cloud.appleCode = () async => null;
+    final (s, fake) = await open(t, signed: true);
+    fake.appleAcct = true;
+    await holdDelete(t);
+    expect(fake.to('/functions/v1/delete-account'), hasLength(1));
+    expect(s.cloud.signedIn, isTrue);
+    expect(find.text('Delete your account?'), findsOneWidget);
+    expect(find.textContaining('Couldn’t delete'), findsNothing);
+    await step(t, 5000);
+    debugDefaultTargetPlatformOverride = null;
   });
 
   testWidgets('Delete account: locked, then a hold; afterwards the fasts can stay', (t) async {
