@@ -11,12 +11,14 @@ import WidgetKit
 /// last 4 hours it counts down and the time left turns yellow; at the goal the disc is full with a thin ring and the
 /// time fasted counts up quietly.
 /// End fast opens Today, where ending stays a hold (pick 2A); the goal is shown once (3A).
-/// "Your body now" comes along (Tengbo's pick "B", 3 Dec 2026): the stage signs sit under the line (calm waves at 4
-/// hours, the sugar ring at 8, the flame at 12), and from 12 hours "Fasting" gives way to the flame and "Fat burning"
-/// (Tengbo's words for this small place; the app keeps "Fat burning speeds up"), and the small island shows the flame
-/// inside its ring (0.230.0; beside its time until then). Until the goal only: after it everything is as before. No
-/// flame on a plan of 12 hours or less, and neither flame nor signs in Care mode or for a Ramadan fast (the app sends
-/// none then).
+/// "Your body now" comes along (Tengbo's pick "B", 3 Dec 2026, redone 0.247.0 with Tengbo, 13 Dec 2026: the three
+/// signs under the line were too small to read, and the stage should be said as a clock time, the way the goal is):
+/// before 12 hours the title says "Fasting · Fat burning from 09:14", from 12 hours the flame and "Fat burning speeds
+/// up" (the app's own words), a small dot marks the 12-hour point on the line, and the small island shows the flame
+/// inside its ring (0.230.0; beside its time until then). The stage words open "Your body now" in the app (Tengbo
+/// picked "A · tap the stage line only"); everything else opens Today. Until the goal only: after it everything is as
+/// before. No flame on a plan of 12 hours or less, and none in Care mode or for a Ramadan fast (the app sends none
+/// then).
 struct LightlyLiveActivity: Widget {
   var body: some WidgetConfiguration {
     ActivityConfiguration(for: LightlyFastAttributes.self) { context in
@@ -38,7 +40,7 @@ struct LightlyLiveActivity: Widget {
           HStack(spacing: 7) {
             Disc(p: done ? 1 : s.progress, sun: s.sun, unlit: Live.unlitIsland, ring: done)
               .frame(width: 20, height: 20)
-            TitleWords(lit: lit, t: t, flame: 16, fire: Live.fire, quiet: Live.dim)
+            TitleWords(lit: lit, from: Live.flameFrom(a, lit: lit, done: done), short: true, t: t, flame: 16, fire: Live.fire, quiet: Live.dim)
           }
           .padding(.leading, 6)
         }
@@ -57,14 +59,10 @@ struct LightlyLiveActivity: Widget {
           // cut whether the phone pins the rows to the top or centres them. 38 pt is under the app's 44 pt rule for a
           // button; the island has no more room, and Apple's own island buttons are this size.
           VStack(spacing: 4) {
-            // with the signs under it the line sits level with the two times, and the signs with their names: the row
-            // is as tall as before (the times and names are taller than the line and its signs)
-            let marks = done ? nil : s.marks
-            HStack(alignment: marks == nil ? .center : .top, spacing: 12) {
+            HStack(alignment: .center, spacing: 12) {
               RouteEnd(time: Live.hm(a.start), label: t.started, trailing: false)
               Route(a: a, full: done, line: Live.cream, unlit: Live.unlitIsland, rise: 13,
-                    marks: marks, lit: lit, sign: Live.cream.opacity(0.55))
-                .padding(.top, marks == nil ? 0 : 4)
+                    flameAt: done ? nil : Live.flameAt(a), lit: lit, sign: Live.cream.opacity(0.55))
               RouteEnd(time: Live.hm(a.goal), label: done ? t.hit : t.ends, trailing: true)
             }
             HStack(spacing: 12) {
@@ -182,7 +180,8 @@ struct LockView: View {
       HStack(spacing: 7) {
         Disc(p: done ? 1 : s.progress, sun: s.sun, unlit: unlit, ring: done)
           .frame(width: 18, height: 18)
-        TitleWords(lit: lit, t: t, flame: 15, fire: dark ? Live.fire : Live.fireInk, quiet: Color.secondary)
+        TitleWords(lit: lit, from: Live.flameFrom(a, lit: lit, done: done), short: false, t: t, flame: 15,
+                   fire: dark ? Live.fire : Live.fireInk, quiet: Color.secondary)
         Spacer(minLength: 8)
         Text(t.hours(a.goalH))
           .font(.system(size: 13, weight: .medium))
@@ -195,7 +194,7 @@ struct LockView: View {
         .minimumScaleFactor(0.7)
         .padding(.top, 6)
       Route(a: a, full: done, line: dark ? Live.cream : Color.primary, unlit: unlit, rise: 16,
-            marks: done ? nil : s.marks, lit: lit, sign: dark ? Live.cream.opacity(0.55) : Color.primary.opacity(0.45))
+            flameAt: done ? nil : Live.flameAt(a), lit: lit, sign: dark ? Live.cream.opacity(0.55) : Color.primary.opacity(0.45))
         .padding(.top, 8)
       HStack(alignment: .firstTextBaseline, spacing: 5) {
         Text(Live.hm(a.start)).font(.system(size: 15, weight: .semibold))
@@ -212,9 +211,15 @@ struct LockView: View {
   }
 }
 
-/// The small words beside the disc: "Fasting", and from 12 hours until the goal the flame and "Fat burning".
+/// The small words beside the disc: "Fasting", then "Fasting · Fat burning from 09:14" once the app has sent when the
+/// flame lights (`short`, on the opened island: "Fat burning from 09:14" alone, the disc already says a fast runs), and
+/// from 12 hours until the goal the flame and "Fat burning speeds up". The stage words are a link to "Your body now"
+/// in the app (0.247.0, Tengbo picked "A · tap the stage line only"); plain "Fasting" is not.
 struct TitleWords: View {
   let lit: Bool
+  /// the clock time the flame lights, before it has ("Fat burning from 09:14"); nil: no flame, or lit
+  var from: String? = nil
+  var short = false
   let t: Words
   /// how tall the flame is
   let flame: CGFloat
@@ -222,6 +227,14 @@ struct TitleWords: View {
   let quiet: Color
 
   var body: some View {
+    if lit || from != nil {
+      Link(destination: Live.bodyURL) { words }
+    } else {
+      words
+    }
+  }
+
+  @ViewBuilder private var words: some View {
     if lit {
       HStack(spacing: 5) {
         FlameIcon(size: flame)
@@ -230,8 +243,21 @@ struct TitleWords: View {
           .foregroundStyle(fire)
           .lineLimit(1)
           // the opened island has little room beside the camera on a small iPhone
-          .minimumScaleFactor(0.8)
+          .minimumScaleFactor(0.7)
       }
+    } else if let from {
+      HStack(spacing: 0) {
+        if !short {
+          Text("\(t.fasting) · ")
+            .foregroundStyle(quiet)
+        }
+        Text(t.burnFrom(from))
+          .foregroundStyle(fire)
+      }
+      .font(.system(size: 13, weight: .medium))
+      .monospacedDigit()
+      .lineLimit(1)
+      .minimumScaleFactor(0.7)
     } else {
       Text(t.fasting)
         .font(.system(size: 13, weight: .medium))
@@ -296,18 +322,17 @@ struct Route: View {
   let unlit: Color
   /// how far the middle of the line lifts above its ends
   let rise: CGFloat
-  /// where the stage signs sit under the line, 0 to 1 along it (the calm waves, the sugar ring, the flame; -1: not on
-  /// this plan); nil for a line without signs
-  var marks: [Double]? = nil
-  /// the flame is lit (12 hours in): its sign is the filled flame, before that an outline like the other signs
+  /// where the flame lights on the line, 0 to 1 along it (12 hours in); nil for a line without it (0.247.0: the three
+  /// stage signs that hung under the line are gone, the title says the stage instead)
+  var flameAt: Double? = nil
+  /// the flame is lit: its point on the line is the fire's colour, before that a quiet dot
   var lit = false
   var sign: Color = .secondary
 
   private let dot: CGFloat = 8
   private let row: CGFloat = 4
-  /// the signs hang this far under the line (to their middle), and the line keeps this much room under it for them
-  private let drop: CGFloat = 15
-  private let room: CGFloat = 14
+  /// the flame's point on the line
+  private let point: CGFloat = 5
 
   var body: some View {
     let curve = ArcLine(inset: dot / 2).stroke(style: StrokeStyle(lineWidth: 4, lineCap: .round))
@@ -343,45 +368,16 @@ struct Route: View {
     }
     .frame(height: height)
     .overlay {
-      if let marks {
+      if let flameAt, flameAt > 0, flameAt < 1 {
         GeometryReader { g in
-          // the same curve as ArcLine: it runs evenly from left to right, so a mark's place along it is its x
-          let yb = height - dot / 2, lift = height - dot
-          ForEach(Array(marks.prefix(3).enumerated()), id: \.offset) { i, m in
-            let s = CGFloat(m)
-            if s > 0, s < 1 {
-              mark(i)
-                .position(x: dot / 2 + (g.size.width - dot) * s, y: yb - 4 * lift * s * (1 - s) + drop)
-            }
-          }
+          // the same curve as ArcLine: it runs evenly from left to right, so the point's place along it is its x
+          let yb = height - dot / 2, lift = height - dot, x = CGFloat(flameAt)
+          Circle().fill(lit ? Live.fire : sign)
+            .frame(width: point, height: point)
+            .position(x: dot / 2 + (g.size.width - dot) * x, y: yb - 4 * lift * x * (1 - x))
         }
-        // the words beside the disc say it; the small signs are a picture
+        // the words beside the disc say it; the point is a picture
         .accessibilityHidden(true)
-      }
-    }
-    .padding(.bottom, marks == nil ? 0 : room)
-  }
-
-  @ViewBuilder private func mark(_ i: Int) -> some View {
-    let pen = StrokeStyle(lineWidth: 1.35, lineCap: .round, lineJoin: .round)
-    switch i {
-    case 0:
-      SignShape(kind: .waves).stroke(sign, style: pen).frame(width: 13, height: 13)
-    case 1:
-      ZStack {
-        SignShape(kind: .sugar).stroke(sign, style: pen)
-        SignShape(kind: .sugarIn).stroke(sign.opacity(0.55), style: pen)
-      }
-      .frame(width: 13, height: 13)
-    default:
-      if lit {
-        FlameIcon(size: 16)
-      } else {
-        ZStack {
-          SignShape(kind: .flame).stroke(sign, style: pen)
-          SignShape(kind: .flameIn).stroke(sign.opacity(0.55), style: pen)
-        }
-        .frame(width: 13, height: 13)
       }
     }
   }
@@ -585,6 +581,24 @@ enum Live {
   /// The app's own link (its id is this extension's id without ".LightlyLive"): Today, where End fast is a hold.
   static var todayURL: URL { link("today") }
 
+  /// "Your body now" (0.247.0): the stage words open the sheet over Today while a fast runs; with no fast, or in Care
+  /// mode, the app opens Today alone (lib/native/live.dart, openBody).
+  static var bodyURL: URL { link("body") }
+
+  /// Where the flame lights along the line, 0 to 1; nil where the app sent no flame or it lies outside the fast.
+  static func flameAt(_ a: LightlyFastAttributes) -> Double? {
+    guard let f = a.flame, a.goal > a.start else { return nil }
+    let x = f.timeIntervalSince(a.start) / a.goal.timeIntervalSince(a.start)
+    return x > 0 && x < 1 ? x : nil
+  }
+
+  /// The clock time the flame lights, for the title before it has ("Fat burning from 09:14"); nil once it is lit, past
+  /// the goal, or where there is no flame.
+  static func flameFrom(_ a: LightlyFastAttributes, lit: Bool, done: Bool) -> String? {
+    guard !lit, !done, let f = a.flame, f < a.goal else { return nil }
+    return hm(f)
+  }
+
   /// Start in the eating window (0.212.0): the app opens with the fast running, or with Today's "Start from 20:00" choice
   /// when the tap comes more than 15 minutes after the planned time (lib/native/live.dart, startFromLink).
   static var startURL: URL { link("start") }
@@ -658,8 +672,10 @@ struct Words {
   var end: String { ram ? l("Open", "打开") : l("End fast", "结束断食") }
   var fasted: String { l("Fasted", "已断食") }
   var fasting: String { ram ? l("Ramadan", "斋月") : l("Fasting", "断食中") }
-  /// from 12 hours, beside the flame: short for the app's "Fat burning speeds up" (Tengbo's pick "B · Fat burning")
-  var burning: String { l("Fat burning", "燃脂中") }
+  /// from 12 hours, beside the flame: the app's own stage words (0.247.0; until then the short "Fat burning" / 燃脂中)
+  var burning: String { l("Fat burning speeds up", "脂肪燃烧加快") }
+  /// before 12 hours, the clock time the flame lights: "Fat burning from 09:14" / "09:14 起燃脂"
+  func burnFrom(_ hm: String) -> String { l("Fat burning from \(hm)", "\(hm) 起燃脂") }
   var started: String { ram ? l("Fajr", "晨礼") : l("Started", "开始") }
   var ended: String { l("Ended", "结束") }
   /// before the phone's "in 3 hours" / "3小时后"

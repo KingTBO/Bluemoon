@@ -11,6 +11,7 @@ import '../core/season.dart';
 import '../core/solar_terms.dart';
 import '../state/ram.dart';
 import '../state/season.dart';
+import '../screens/body_sheet.dart' show nowTx;
 import '../state/store.dart';
 import 'live.dart';
 import '../core/now.dart';
@@ -160,6 +161,11 @@ class HomeWidgets {
       if (c != null) 'start': c.start,
       if (c != null) 'goal': c.start + (c.goalH * H).round(),
       if (c != null && (c.planId == 'ramadan' || c.planId == 'sunna')) 'ram': 1,
+      // the stages of "Your body now" this fast passes (0.247.0, Tengbo picked the widgets from pictures, 2026-12-13):
+      // when each begins, its sign and its name in the app's language, so the medium widget's third line can say
+      // "Fat burning speeds up" from 12 hours, on the minute (a widget timeline redraws on time). Only stages inside
+      // the plan; none in Care mode or for a Ramadan or sunset fast, as in the app.
+      if (c != null && LiveFast.bodyOutside(s, c.planId)) 'stages': stages(c.start, c.goalH, _zh(s)),
       // the eating window: the moon rests as full as the last fast made it, and the next fast is a clock time, never a
       // countdown (Tengbo, 2026-12-03)
       if (rest) 'rest': discFill(hours(le), le.goalH),
@@ -177,6 +183,18 @@ class HomeWidgets {
       'spring': ?spring(s, now),
     };
   }
+
+  /// The stages after the first that begin before the goal: when (ms), the sign ('waves' at 4 hours, 'sugar' at 8,
+  /// 'flame' from 12) and the name "Your body now" gives it. Nothing beyond the plan.
+  static List<Map<String, Object>> stages(int start, double goalH, bool zh) => [
+    for (var i = 1; i < body.length; i++)
+      if (body[i].from < goalH)
+        {
+          'at': start + body[i].from * H,
+          'k': body[i].id == 'settle' ? 'waves' : (body[i].id == 'sugar' ? 'sugar' : 'flame'),
+          'n': nowTx[body[i].id]!.n[zh ? 1 : 0],
+        },
+  ];
 
   /// Hands the widgets the state when it changes, and once a day for the sunrises, sunsets and terms.
   static Future<void> sync() async {

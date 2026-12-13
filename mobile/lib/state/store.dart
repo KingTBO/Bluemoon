@@ -200,6 +200,7 @@ class Store extends ChangeNotifier {
   Map<String, dynamic>? saveAsk;
   Object? impTip; // the Days line "Used another app?": null (not shown yet), when it first showed (ms), or 'off'
   void Function(int tab)? goTab; // set by Home: an import's "See in Days" moves to that tab
+  void Function()? showBody; // set by Today: the stage line on a widget or the Live Activity opens "Your body now" (0.247.0)
 
   Plan get plan => planById(planId, customH);
   int? get curStart => cur?.start;

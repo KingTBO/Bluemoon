@@ -49,6 +49,16 @@ H=3600000
 # the sky: $1 = 0 night, 1 day (the last turn an hour ago)
 sky() { echo "\"sky\":[[$((NOW - H)),$1]]"; }
 
+# the stages of "Your body now" inside a 16 hour fast that began $1 ms ago (0.247.0): $2 = 0 English, 1 中文
+stages() {
+  local s=$((NOW - $1))
+  if [ "$2" = 1 ]; then
+    echo "\"stages\":[{\"at\":$((s + 4 * H)),\"k\":\"waves\",\"n\":\"回落平稳\"},{\"at\":$((s + 8 * H)),\"k\":\"sugar\",\"n\":\"动用储存的糖\"},{\"at\":$((s + 12 * H)),\"k\":\"flame\",\"n\":\"脂肪燃烧加快\"}]"
+  else
+    echo "\"stages\":[{\"at\":$((s + 4 * H)),\"k\":\"waves\",\"n\":\"Settling\"},{\"at\":$((s + 8 * H)),\"k\":\"sugar\",\"n\":\"Stored sugar\"},{\"at\":$((s + 12 * H)),\"k\":\"flame\",\"n\":\"Fat burning speeds up\"}]"
+  fi
+}
+
 # $1 = the picture's name, $2 = the state as JSON (what lib/native/home_widgets.dart hands over)
 show() {
   adb shell am force-stop "$PKG" >/dev/null 2>&1
@@ -58,14 +68,14 @@ show() {
   echo "took $1"
 }
 
-show widgets-fast-night "{\"lang\":\"en\",\"start\":$((NOW - 9 * H - 48 * 60000)),\"goal\":$((NOW + 6 * H + 12 * 60000)),\"plan\":\"16:8\",\"planH\":16,$(sky 0)}"
-show widgets-fast-day "{\"lang\":\"en\",\"start\":$((NOW - 13 * H - 54 * 60000)),\"goal\":$((NOW + 2 * H + 6 * 60000)),\"plan\":\"16:8\",\"planH\":16,$(sky 1)}"
+show widgets-fast-night "{\"lang\":\"en\",\"start\":$((NOW - 9 * H - 48 * 60000)),$(stages $((9 * H - 48 * 60000)) 0),\"goal\":$((NOW + 6 * H + 12 * 60000)),\"plan\":\"16:8\",\"planH\":16,$(sky 0)}"
+show widgets-fast-day "{\"lang\":\"en\",\"start\":$((NOW - 13 * H - 54 * 60000)),$(stages $((13 * H - 54 * 60000)) 0),\"goal\":$((NOW + 2 * H + 6 * 60000)),\"plan\":\"16:8\",\"planH\":16,$(sky 1)}"
 show widgets-reached "{\"lang\":\"en\",\"start\":$((NOW - 17 * H - 12 * 60000)),\"goal\":$((NOW - H - 12 * 60000)),\"plan\":\"16:8\",\"planH\":16,$(sky 0)}"
 show widgets-eating "{\"lang\":\"en\",\"rest\":1,\"restUntil\":$((NOW + 4 * H)),\"lastMin\":990,\"next\":$((NOW + 3 * H)),\"plan\":\"16:8\",\"planH\":16,$(sky 0)}"
 show widgets-first "{\"lang\":\"en\",\"first\":1,\"plan\":\"13:11\",\"planH\":13,$(sky 0)}"
 show widgets-ready-day "{\"lang\":\"en\",\"plan\":\"16:8\",\"planH\":16,$(sky 1)}"
 show widgets-quiet "{\"lang\":\"en\",\"quiet\":1,\"plan\":\"16:8\",\"planH\":16,$(sky 0)}"
-show widgets-fast-zh "{\"lang\":\"zh\",\"start\":$((NOW - 9 * H - 48 * 60000)),\"goal\":$((NOW + 6 * H + 12 * 60000)),\"plan\":\"16:8\",\"planH\":16,$(sky 0)}"
+show widgets-fast-zh "{\"lang\":\"zh\",\"start\":$((NOW - 9 * H - 48 * 60000)),$(stages $((9 * H - 48 * 60000)) 1),\"goal\":$((NOW + 6 * H + 12 * 60000)),\"plan\":\"16:8\",\"planH\":16,$(sky 0)}"
 show widgets-eating-zh "{\"lang\":\"zh\",\"rest\":1,\"restUntil\":$((NOW + 4 * H)),\"lastMin\":990,\"next\":$((NOW + 3 * H)),\"plan\":\"16:8\",\"planH\":16,$(sky 0)}"
 
 python3 -m pip install --quiet pillow 2>/dev/null || python3 -m pip install --quiet --break-system-packages pillow 2>/dev/null
