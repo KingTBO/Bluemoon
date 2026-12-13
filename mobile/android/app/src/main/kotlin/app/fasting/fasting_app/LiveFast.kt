@@ -40,8 +40,9 @@ import java.util.Locale
  * A notification can't draw, so the line is a picture made here and shown in the app's own layout.
  * Only Android's own styles may be a Live Update, so on Android 16 and newer the fast is one instead (Tengbo, 12 Dec
  * 2026, picked "A · Pill, Android's own bar" after asking how people get back to the app from the lock screen): a pill
- * in the status bar and on the lock screen that opens the app, and Android's straight bar with marks at sunrise and
- * sunset. Older phones keep the curved line (CURVE_EVERYWHERE).
+ * in the status bar and on the lock screen that opens the app, and Android's straight bar, cream up to the moment fat
+ * burning begins and amber after it (0.255.0; the sunrise and sunset marks are gone). Older phones keep the curved line
+ * (CURVE_EVERYWHERE).
  * Quiet at the start, a countdown near the end: with more than 4 hours left nothing counts; in the last 4 hours the
  * notification's own countdown runs (it counts by itself). The line and the moon or sun move when the app ticks (every minute while it is open) or when a quiet alarm
  * wakes it (about every 15 minutes, when the last 4 hours begin, and at the goal). At the goal it changes to "Goal
@@ -276,24 +277,36 @@ object LiveFast {
         if (reached && !lit) b.setSubText(if (ram) l(zh, "Iftar time", "开斋时间到") else l(zh, "Goal reached", "目标达成")) else if (stage != null) b.setSubText(stage)
 
         if (Build.VERSION.SDK_INT >= 36 && !CURVE_EVERYWHERE) {
-            // Android 16: a Live Update (status bar chip + the bar on the lock screen), promoted by Android when allowed
-            val points = f.sky
-                .filter { it.first > f.start && it.first < f.goal }
-                .map { (t, rise) ->
-                    Notification.ProgressStyle.Point(((t - f.start) * MAX / total).toInt().coerceIn(1, MAX - 1))
-                        .setColor(if (rise) Color.rgb(0xFF, 0xD0, 0x45) else Color.rgb(0x8E, 0x8E, 0x93))
-                }
+            // Android 16: a Live Update (status bar chip + the card on the lock screen), promoted by Android when allowed.
+            // Redrawn 0.255.0 (Tengbo, 13 Dec 2026: "The lock screen widget on Android looks so bad"; picked "A · One Moon,
+            // the stage on the bar"): two lines of words, one Moon (it rides the bar, none beside the words), no squares
+            // for sunrise and sunset (the Moon turning into the Sun says it), and the stage on the bar itself: the bar is
+            // the Moon's cream up to the moment fat burning begins and warm amber after it. Only Android's own card may be
+            // a Live Update, so the words, the bar's colours and the Moon are all we draw.
+            val amber = Color.rgb(0xE9, 0xA6, 0x40)
+            val first = if (sun) Color.rgb(0xF5, 0xD2, 0x8C) else Color.rgb(0xCF, 0xC3, 0xA6)
+            val split = if (!ram && f.flame > f.start && f.flame < f.goal) ((f.flame - f.start) * MAX / total).toInt().coerceIn(1, MAX - 1) else 0
+            val segments = if (split > 0) listOf(
+                Notification.ProgressStyle.Segment(split).setColor(first),
+                Notification.ProgressStyle.Segment(MAX - split).setColor(amber),
+            ) else listOf(Notification.ProgressStyle.Segment(MAX).setColor(first))
             b.setStyle(
                 Notification.ProgressStyle()
                     .setStyledByProgress(true)
-                    .setProgressSegments(listOf(Notification.ProgressStyle.Segment(MAX).setColor(accent)))
-                    .setProgressPoints(points)
+                    .setProgressSegments(segments)
                     .setProgress(p)
-                    // the sun or moon rides the line, between a dot at each end (Tengbo, 2 Dec 2026)
                     .setProgressTrackerIcon(ball)
-                    .setProgressStartIcon(Icon.createWithResource(ctx, R.drawable.live_dot).setTint(accent))
-                    .setProgressEndIcon(Icon.createWithResource(ctx, R.drawable.live_dot).setTint(accent))
+                    // the journey's end: Android's own way to mark where the bar finishes
+                    .setProgressEndIcon(Icon.createWithResource(ctx, R.drawable.live_dot).setTint(if (split > 0) amber else first))
             )
+                .setLargeIcon(null as Icon?)
+                // the second line is the stage (as a clock time until the flame lights, then the app's own words); the
+                // start time is the bar's left end, so it is not said again; the header keeps only the app's name
+                .setSubText(null)
+            if (ram) b.setContentText(l(zh, "Fajr ${hm(f.start)} · Iftar ${hm(f.goal)}", "晨礼 ${hm(f.start)} · 开斋 ${hm(f.goal)}"))
+            else if (stage != null) b.setContentText(stage)
+            else if (reached) b.setContentText(l(zh, "Goal ${hours(f.goalH, zh)} · reached ${hm(f.goal)}", "目标 ${hours(f.goalH, zh)} · ${hm(f.goal)} 达成"))
+            else b.setContentText(l(zh, "Started ${hm(f.start)}", "${hm(f.start)} 开始"))
             // the chip: the goal time while it is far; near it Android shows the countdown there by itself
             if (far) b.setShortCriticalText(hm(f.goal))
             b.addExtras(Bundle().apply { putBoolean("android.requestPromotedOngoing", true) })
