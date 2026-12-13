@@ -267,6 +267,27 @@ struct TitleWords: View {
   }
 }
 
+/// The words that lead: how long until the goal (in yellow once it is near), then that it is reached.
+struct Headline: View {
+  let a: LightlyFastAttributes
+  let s: LightlyFastAttributes.ContentState
+  let phase: Phase
+  let t: Words
+  let accent: Color
+  /// "Goal reached" is green, like the time that counts up past the goal in the small island
+  let won: Color
+
+  var body: some View {
+    if let e = s.ended {
+      Text(t.fastedFor(e.timeIntervalSince(a.start))).monospacedDigit()
+    } else if phase == .done {
+      Text(t.reached).foregroundStyle(won)
+    } else {
+      Live.goalIn(a, t: t, accent: phase == .near || phase == .hour ? accent : nil)
+    }
+  }
+}
+
 /// One end of the journey in the opened island: the time, and under it what it is.
 struct RouteEnd: View {
   let time: String
