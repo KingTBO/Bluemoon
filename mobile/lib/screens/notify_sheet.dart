@@ -60,7 +60,7 @@ class _NotifySheet extends StatelessWidget {
               head(l('Your fast', '你的断食')),
               Group(children: [
                 sw('goal', l('Goal reached', '达成目标'), l('When your fast reaches its goal', '断食达到目标时')),
-                sw('check', l('Long fast check-in', '长时间断食提醒'), l('If you\'re still fasting 4 hours past your goal', '超过目标 4 小时仍在断食时')),
+                sw('check', l('Long fast check-in', '长时间断食提醒'), l('4 hours past your goal, and every 12 hours in a fast over 36 hours', '超过目标 4 小时时，以及超过 36 小时的断食中每 12 小时')),
                 sw('start', l('Time to start', '开始提醒'), us == null ? l('Set your usual start time in Me first', '请先在“我的”里设置通常开始时间') : l('Every day at $us', '每天 $us'), off: us == null),
                 sw('breaks', l('Breaks', '休息'), l('When you\'re unwell, and when a break ends', '身体不适时，以及休息结束时')),
               ]),

@@ -16,6 +16,10 @@ class Plan {
     this.long = false,
     this.custom = false,
   });
+
+  /// A goal of 24 hours or more: the 24 h and 36 h plans, and Custom past 23 hours (0.252.0). Such a fast starts only
+  /// from Today, after its check, never from the Lock Screen or a widget.
+  bool get longGoal => long || fast >= 24;
 }
 
 const plans = <Plan>[
@@ -32,14 +36,19 @@ const plans = <Plan>[
 /// Custom goes down to 10 hours for everyone, so a beginner can start gentler than 13:11.
 const customMin = 10;
 
+/// And up to 72 hours, for someone who has finished a fast of 36 hours (Tengbo picked "乙 · 自定义最长到 72 小时",
+/// 2026-12-13); who may go how far, and when, is customMaxNow in fasts.dart. The frozen web app stops at 23.
+const customLong = 72;
+
 double _jsRound(double x) => (x + 0.5).floorToDouble(); // Math.round
 
-Plan planById(String id, [num? custom]) {
+/// [cap] is how far a custom number may go: 72 hours here, 23 in the frozen web app (core_parity_test passes 23).
+Plan planById(String id, [num? custom, int cap = customLong]) {
   for (final p in plans) {
     if (p.id == id) {
       if (p.custom) {
         final c = (custom == null || custom == 0 || custom.isNaN) ? 16.0 : custom.toDouble(); // custom||16
-        final f = _jsRound(c).clamp(customMin.toDouble(), 23.0).toInt();
+        final f = _jsRound(c).clamp(customMin.toDouble(), cap.toDouble()).toInt();
         return Plan('custom', p.name, p.zh, f, 24 - f, custom: true);
       }
       return p;
@@ -52,4 +61,4 @@ Plan planById(String id, [num? custom]) {
 /// (Tengbo, 2026-12-10, picked "only in 轻伴": Bluemoon's 中文 keeps 16:8).
 String ratio(int fast, int eat) => '$fast${isChina ? '+' : ':'}$eat';
 
-String planLabel(Plan p) => p.long ? '${p.fast}h' : ratio(p.fast, p.eat);
+String planLabel(Plan p) => p.long || p.eat <= 0 ? '${p.fast}h' : ratio(p.fast, p.eat);

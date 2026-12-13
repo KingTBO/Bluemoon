@@ -49,7 +49,8 @@ void main() {
 
   test('plans: ids, custom hours, labels', () {
     for (final p in g['plans'] as List) {
-      final plan = planById(p['id'] as String, p['custom'] as num?);
+      // the frozen web app stops Custom at 23 hours; the app goes to 72 since 0.252.0 (Tengbo picked "乙", 2026-12-13)
+      final plan = planById(p['id'] as String, p['custom'] as num?, 23);
       same({'id': plan.id, 'fast': plan.fast, 'eat': plan.eat, 'label': planLabel(plan)}, p['out'], 'plan ${p['id']} ${p['custom']}');
     }
   });

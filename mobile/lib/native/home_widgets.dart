@@ -175,7 +175,7 @@ class HomeWidgets {
       'plan': planLabel(p),
       'planH': p.fast,
       // a plan Start can't begin on its own (a long fast's check, a plan not open yet): the widget's Start opens Today
-      if (p.long || !s.planOk(s.planId)) 'startApp': 1,
+      if (p.longGoal || !s.planOk(s.planId)) 'startApp': 1,
       // time off, a cheat day or Ramadan's days: no Start, nobody is getting ready for a fast
       if (s.offNow(now) != null || s.cheatToday(now) || s.ramMode(now)) 'quiet': 1,
       'sky': LiveFast.skyTurns(s.place, now),

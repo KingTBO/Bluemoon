@@ -197,7 +197,7 @@ class _LastSheetState extends State<_LastSheet> {
       SheetHead(l('Your last fast', '上次断食')),
       hero,
       // after a fast of 24 hours or more: how to start eating again (lib/screens/eat_again.dart)
-      if (eatAgainFor(s, f)) const EatAgainCard(),
+      if (eatAgainFor(s, f)) EatAgainCard(h: hours(f)),
       if (!cm) ...[label(l('Stages you passed', '这次经过的阶段')), stages],
       label(l('How did it feel?', '感觉怎么样？')),
       Padding(

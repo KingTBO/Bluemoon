@@ -471,7 +471,7 @@ class Store extends ChangeNotifier {
   int? missedStart(int now) {
     final a = nextPlanned();
     final p = plan;
-    if (a == null || p.long || planId == 'ramadan') return null;
+    if (a == null || p.longGoal || planId == 'ramadan') return null;
     if (now <= a || now >= a + (p.fast * H).round()) return null;
     return a;
   }
@@ -494,7 +494,16 @@ class Store extends ChangeNotifier {
   PlanState pst(String id) => planStatus(id, profile, fasts);
   bool planOk(String id) => pst(id).st == 'ok' || pst(id).st == 'soft';
   bool planEarned(String id) => pst(id).st == 'ok';
-  int cMax() => customMax(profile, fasts);
+  /// How far Custom goes now (to 72 hours once earned, shorter while resting: customRange in core/fasts.dart).
+  int cMax([int? now]) => customMaxNow(profile, fasts, now ?? Now.ms(), unwell: unwell);
+  ({int max, int until}) cRange([int? now]) => customRange(profile, fasts, now ?? Now.ms(), unwell: unwell);
+
+  /// A running fast whose custom goal has been raised past its check (24 hours, or over 36) waits for that check before
+  /// the new goal counts (setCustom); the plan sheet then offers it.
+  bool customWaits() {
+    final c = cur;
+    return c != null && planId == 'custom' && longTier(customH) > longTier(c.goalH);
+  }
   LongResult longSt(int k, int now) {
     checkUnlocks(now);
     return longStatus(k, profile, LongState(fasts: fasts, unwell: unwell, unlocked: unlocked), now);
@@ -545,9 +554,15 @@ class Store extends ChangeNotifier {
   void normalisePlan() {
     if (planId == 'ramadan') return;
     if (customH > cMax()) {
+      final was = customH;
       customH = cMax();
       final c = cur;
       if (c != null && c.planId == 'custom' && c.goalH > customH) c.goalH = customH.toDouble();
+      // a long custom goal that must rest goes back to the everyday plan, as a 24 h or 36 h one keeps its own rest
+      if (c == null && planId == 'custom' && was >= 24) {
+        planId = ['20', '18', '16', '13'].firstWhere(planEarned, orElse: () => '13');
+        return;
+      }
     }
     if (planOk(planId)) return;
     planId = ['20', '18', '16', '13'].firstWhere(planEarned, orElse: () => '13');
@@ -601,7 +616,13 @@ class Store extends ChangeNotifier {
   }
 
   void setCustom(int h, int now) {
-    customH = h.clamp(customMin, cMax());
+    customH = h.clamp(customMin, cMax(now));
+    // raised past its check during a fast: the new goal waits for the check (customWaits)
+    if (customWaits()) {
+      planId = 'custom';
+      save();
+      return;
+    }
     choosePlan('custom', now);
   }
 

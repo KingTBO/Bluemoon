@@ -2,6 +2,7 @@
 import 'dart:math' as math;
 
 import 'dates.dart';
+import 'plans.dart' show customLong;
 
 class Fast {
   final String? id;
@@ -93,6 +94,44 @@ int customMax(Profile? profile, List<Fast> fasts) {
   final earned = done.where((f) => f.goalH >= 13 && hours(f) >= 13 - 0.02).length >= 3;
   return care ? (earned ? 16 : 13) : (earned ? 23 : 16);
 }
+
+/// Custom past 23 hours (Tengbo picked "乙 · 自定义最长到 72 小时", 2026-12-13, after a friend who has fasted 100 hours
+/// more than once, and Zero's custom goes to 7 days for its paying members). The steps, from the board the pick came from:
+/// - it opens once a fast of 36 hours or more has run to its goal, and never in Care mode;
+/// - 14 days after any fast that ran 36 hours or more, and 14 days after feeling unwell, Custom stops at 23 again;
+/// - a goal over 36 hours at most once in 30 days (in between, Custom stops at 36);
+/// - every goal of 24 hours or more starts only after its check on Today (longSafety), five lines over 36 hours.
+/// Past 72 hours most advice is: only with a doctor, so there is no goal beyond it; the timer still counts on quietly
+/// past any goal, as for every fast. Numbers are product judgement and wait for a doctor's read before release.
+const customRestMs = 14 * D, customOver36Ms = 30 * D;
+
+bool customLongEarned(Profile? profile, List<Fast> fasts) =>
+    !careOn(profile) && fasts.any((f) => f.ended && f.goalH >= 36 && isDone(f));
+
+/// How far Custom goes now, and until when it stays shorter (0 when it doesn't): customMax's range, stretched to 72 hours
+/// for someone who has earned it, minus the rests above.
+({int max, int until}) customRange(Profile? profile, List<Fast> fasts, int now, {int? unwell}) {
+  final base = customMax(profile, fasts);
+  if (!customLongEarned(profile, fasts)) return (max: base, until: 0);
+  var rest = 0;
+  if (unwell != null && unwell != 0 && now - unwell < customRestMs) rest = unwell + customRestMs;
+  for (final f in fasts) {
+    if (!f.ended || hours(f) < 36 - 0.02) continue;
+    if (now - f.end! < customRestMs) rest = math.max(rest, f.end! + customRestMs);
+  }
+  if (rest > now) return (max: base, until: rest);
+  var gap = 0;
+  for (final f in fasts) {
+    if (f.ended && f.goalH > 36 && now - f.end! < customOver36Ms) gap = math.max(gap, f.end! + customOver36Ms);
+  }
+  if (gap > now) return (max: 36, until: gap);
+  return (max: customLong, until: 0);
+}
+
+int customMaxNow(Profile? profile, List<Fast> fasts, int now, {int? unwell}) => customRange(profile, fasts, now, unwell: unwell).max;
+
+/// Which check a goal needs before it starts: 0 none, 1 the short one (24 to 36 hours), 2 the long one (over 36).
+int longTier(num h) => h > 36 ? 2 : h >= 24 ? 1 : 0;
 
 String careEase(String key) => key == 'preg'
     ? 'now'

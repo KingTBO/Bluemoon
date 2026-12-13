@@ -181,6 +181,11 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
       s.save();
       Toast.show(context, _l('That plan opens later. Starting ${planLabel(p)} instead.', '那个计划稍后开放，先用 ${planLabel(p)}。'));
     }
+    // a custom goal of 24 hours or more has its check first, as a 24 h or 36 h fast (0.252.0)
+    if (p.custom && p.longGoal) {
+      longSafety(context, s, this, p);
+      return;
+    }
     if (p.long) {
       final st = s.longSt(p.fast, t);
       if (st.rest36 == true) {
@@ -523,7 +528,7 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
         final pl = planById(cur!.planId, cur.goalH);
         tip = ramF
             ? _tip(_l('A quiet day. Nothing to count, nothing to prove.', '平静的一天。无需计算，也无需证明什么。'))
-            : _tip(pl.long ? _l('A long fast: sip water, add a pinch of salt if you feel faint, and stop if you feel unwell.', '长时间断食：多喝水，头晕时可加一点点盐，不舒服就停下。') : '', hr: pl.long ? el.floor() : null);
+            : _tip(pl.longGoal ? _l('A long fast: sip water, add a pinch of salt if you feel faint, and stop if you feel unwell.', '长时间断食：多喝水，头晕时可加一点点盐，不舒服就停下。') : '', hr: pl.longGoal ? el.floor() : null);
       } else {
         final over = el - goal;
         k = over < 1 / 60 ? _l('Goal reached', '目标达成') : overTxt(over, zh);

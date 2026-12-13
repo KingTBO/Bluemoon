@@ -187,6 +187,15 @@ class Notify extends ChangeNotifier {
           out.add(Planned(idCheck, at, n.words('check', zh, {'hours': hh})));
         }
       }
+      // a custom fast over 36 hours (0.252.0, Tengbo picked "乙"): a quiet "Feeling OK?" every 12 hours from 36 hours,
+      // before the goal; at night too, silently (the person may want to stop then)
+      if (n.isOn('check') && !s.care && !ram && c.goalH > 36) {
+        var k = 0;
+        for (var h = 36; h < c.goalH && k < 3; h += 12, k++) {
+          final at = c.start + h * H;
+          if (at > now) out.add(Planned(idLong + k, at, n.words('long_check', zh, {'hours': '$h'}), quiet: true));
+        }
+      }
     }
     final us = s.usualStart;
     if (n.isOn('start') && us != null && !s.ramMode(now)) {
@@ -235,9 +244,9 @@ class Notify extends ChangeNotifier {
     return out;
   }
 
-  static const idGoal = 101, idCheck = 102, idStart = 110, idBreak = 120, idCare = 130; // Time to start uses 110..116
+  static const idGoal = 101, idCheck = 102, idLong = 104, idStart = 110, idBreak = 120, idCare = 130; // Time to start uses 110..116
   static const idSuhoor = 140, idPray = 150; // Ramadan: suhoor 140..142, prayers 150..164 (three days of five)
-  static final ours = [idGoal, idCheck, 110, 111, 112, 113, 114, 115, 116, idBreak, 140, 141, 142, for (var i = 150; i < 165; i++) i];
+  static final ours = [idGoal, idCheck, 104, 105, 106, 110, 111, 112, 113, 114, 115, 116, idBreak, 140, 141, 142, for (var i = 150; i < 165; i++) i];
 
   /// The morning note after a break goes out at 08:00 (a proposal, 0.163.0: Tengbo may change it).
   static const breakNoteHour = 8;
@@ -338,6 +347,11 @@ class Notify extends ChangeNotifier {
     'check': {
       'en': ['Hey, still fasting? 👋', "It's been 4 hours past your goal. Time to listen to your body."],
       'zh': ['嘿，还在断食吗？👋', '已经超过目标四个小时了，别硬撑哦'],
+    },
+    // a custom fast over 36 hours (0.252.0): at 36, 48 and 60 hours, quiet
+    'long_check': {
+      'en': ['{hours} hours in. Feeling OK?', 'If you feel dizzy or unwell, end your fast and eat something light.'],
+      'zh': ['已断食 {hours} 小时，感觉还好吗？', '如果头晕或不舒服，就结束断食，吃点清淡的。'],
     },
     'check_care': {
       'en': ['Time to eat something?', "You've been fasting for {hours} hours."],

@@ -71,7 +71,7 @@ class LiveFast {
   static bool startFromLink(Store s, int now, {bool quiet = false}) {
     if (s.cur != null || s.offNow(now) != null || s.ramMode(now)) return false;
     final p = s.plan;
-    if (p.long || !s.planOk(s.planId)) return false;
+    if (p.longGoal || !s.planOk(s.planId)) return false;
     final m = s.missedStart(now);
     if (m != null && now - m > lateTap) return false;
     s.hintDo('start');
@@ -88,7 +88,7 @@ class LiveFast {
     final le = s.lastFast, a = s.nextPlanned();
     if (le == null || a == null || !s.liveOn) return null;
     if (le.plan == 'ramadan' || le.plan == 'sunna' || s.ramMode(now) || s.offNow(now) != null) return null;
-    final p = s.plan, until = a + ((p.long ? 16 : p.fast) * H).round();
+    final p = s.plan, until = a + ((p.longGoal ? 16 : p.fast) * H).round();
     if (now < le.end! || now >= until) return null;
     // a cheat day today, or one that skips the fast this window leads to (Store.cheatSpan's rule)
     if (s.cheatToday(now) || s.flex.used.contains(dayKey(a + (p.fast * H).round()))) return null;

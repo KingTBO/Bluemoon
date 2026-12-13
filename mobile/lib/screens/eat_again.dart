@@ -27,14 +27,21 @@ const eatAgainLines = [
   ['Keep fried, very sweet or spicy food and alcohol for later.', '油炸、很甜、很辣的和酒，晚点再说。'],
 ];
 
+/// After two days or more (custom fasts go to 72 hours since 0.252.0): one more line, and the longer fasts' source.
+const eatAgainLongH = 48.0;
+const eatAgainLongLine = ['After two days or more, keep the first day to small meals.', '断食两天以上，第一天都吃小份。'];
+
 class EatAgainCard extends StatelessWidget {
-  const EatAgainCard({super.key});
+  /// How long the fast ran, in hours.
+  final double h;
+  const EatAgainCard({super.key, this.h = 24});
 
   @override
   Widget build(BuildContext context) {
     final zh = Lang.of(context), pal = Palette.of(context), z = zh ? 1 : 0;
     String l(String en, String zz) => zh ? zz : en;
     final ink = pal.dark ? pal.tint : const Color(0xFF7A5C00);
+    final lines = [...eatAgainLines, if (h >= eatAgainLongH - 0.02) eatAgainLongLine];
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
       child: Container(
@@ -63,7 +70,7 @@ class EatAgainCard extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 8),
-            for (var i = 0; i < eatAgainLines.length; i++)
+            for (var i = 0; i < lines.length; i++)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 4),
                 child: Row(
@@ -79,7 +86,7 @@ class EatAgainCard extends StatelessWidget {
                     ),
                     Expanded(
                       child: Text(
-                        eatAgainLines[i][z],
+                        lines[i][z],
                         key: ValueKey('eatLine$i'),
                         style: TextStyle(fontSize: 15, height: 1.4, color: pal.label),
                       ),
@@ -89,7 +96,8 @@ class EatAgainCard extends StatelessWidget {
               ),
             const SizedBox(height: 6),
             Text(
-              l('General information, not medical advice. After a long fast a big first meal often sits badly. Source: Costa and Golden, GoodRx Health, 2026.', '仅为一般知识，不是医疗建议。长时间断食后，第一顿吃太多常常会不舒服。来源：Costa and Golden, GoodRx Health, 2026。'),
+              l('General information, not medical advice. After a long fast a big first meal often sits badly. Source: Costa and Golden, GoodRx Health, 2026', '仅为一般知识，不是医疗建议。长时间断食后，第一顿吃太多常常会不舒服。来源：Costa and Golden, GoodRx Health, 2026') +
+                  (lines.length > eatAgainLines.length ? l('; Ezpeleta and others, Nutrition Reviews, 2023.', '；Ezpeleta 等，Nutrition Reviews, 2023。') : l('.', '。')),
               key: const ValueKey('eatFoot'),
               style: TextStyle(fontSize: 12, height: 1.35, color: pal.label2),
             ),
