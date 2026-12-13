@@ -27,8 +27,8 @@ struct LightlyFastAttributes: ActivityAttributes {
     /// lights, 2 the last 4 hours begin, 4 the goal is reached, 8 the last hour begins (since 0.153.0). Nil in content from before 0.141.0, which went stale
     /// when the last 4 hours began or at the goal.
     var next: Int?
-    /// 0.141.0 to 0.246.x: where the three stage signs sat on the line. Since 0.247.0 the app sends none (the title says
-    /// the stage; `flame` in the attributes marks the line); kept so older content still decodes.
+    /// Where the three stage signs sit under the line, 0 to 1 (-1: not on this plan); nil where there are none. Sent
+    /// 0.141.0 to 0.246.x, not in 0.247.0 to 0.249.0 (a point on the line instead), again since 0.250.0 (Tengbo, 2026-12-13).
     var marks: [Double]?
     /// the last hour before the goal had begun at this update: the small island counts down in minutes and seconds.
     /// Nil in content from before 0.153.0.
@@ -50,7 +50,7 @@ struct LightlyFastAttributes: ActivityAttributes {
   /// the eating window's last fast, in hours ("Last fast 16 h")
   var lastH: Double?
   /// when the flame of "Your body now" lights, 12 hours in (0.247.0): the title says "Fat burning from 09:14" until
-  /// then, and a point marks it on the line. Nil on a plan of 12 hours or less, in Care mode, for a Ramadan fast, and in
+  /// then. Nil on a plan of 12 hours or less, in Care mode, for a Ramadan fast, and in
   /// a Live Activity from an older build.
   var flame: Date?
 }

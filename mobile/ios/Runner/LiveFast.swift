@@ -136,6 +136,8 @@ final class LiveFast: NSObject, FlutterPlugin {
     let sky: [[Double]]
     /// when the flame of "Your body now" lights (12 hours in); nil on a plan that never reaches it, in Care mode, in Ramadan
     let flame: Date?
+    /// where the stage signs sit on the line, 0 to 1 (-1: not on this plan); empty where there are none (back in 0.250.0)
+    let marks: [Double]
     /// the eating window (0.212.0): start = the last fast's end, goal = the planned start of the next fast
     let win: Bool
     /// the eating window's last fast: its hours, and how full it made the moon (0 to 1)
@@ -156,6 +158,7 @@ final class LiveFast: NSObject, FlutterPlugin {
     let sky = (d["sky"] as? [[NSNumber]] ?? []).map { $0.map(\.doubleValue) }
     return Fast(start: start, goal: goal, goalH: (d["goalH"] as? NSNumber)?.doubleValue ?? 16,
                 lang: d["lang"] as? String ?? "en", ram: d["ram"] as? Bool ?? false, sky: sky, flame: ms(d["flame"]),
+                marks: (d["marks"] as? [NSNumber] ?? []).map(\.doubleValue),
                 win: d["win"] as? Bool ?? false,
                 lastH: (d["lastH"] as? NSNumber)?.doubleValue, lastP: (d["lastP"] as? NSNumber)?.doubleValue ?? 1, until: ms(d["until"]))
   }
@@ -189,7 +192,7 @@ final class LiveFast: NSObject, FlutterPlugin {
     }
     return .init(progress: min(max(p, 0), 1), sun: sun(f, at: now), reached: now >= f.goal, ended: nil,
                  near: f.goal.timeIntervalSince(now) <= nearSpan, goalSun: sun(f, at: f.goal),
-                 lit: f.flame.map { now >= $0 }, next: next, marks: nil,
+                 lit: f.flame.map { now >= $0 }, next: next, marks: f.marks.isEmpty ? nil : f.marks,
                  hour: f.goal.timeIntervalSince(now) <= hourSpan)
   }
 

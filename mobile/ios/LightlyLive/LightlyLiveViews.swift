@@ -14,7 +14,7 @@ import WidgetKit
 /// "Your body now" comes along (Tengbo's pick "B", 3 Dec 2026, redone 0.247.0 with Tengbo, 13 Dec 2026: the three
 /// signs under the line were too small to read, and the stage should be said as a clock time, the way the goal is):
 /// before 12 hours the title says "Fasting · Fat burning from 09:14", from 12 hours the flame and "Fat burning speeds
-/// up" (the app's own words), a small dot marks the 12-hour point on the line, and the small island shows the flame
+/// up" (the app's own words), the three stage signs hang under the line again (0.250.0), and the small island shows the flame
 /// inside its ring (0.230.0; beside its time until then). The stage words open "Your body now" in the app (Tengbo
 /// picked "A · tap the stage line only"); everything else opens Today. Until the goal only: after it everything is as
 /// before. No flame on a plan of 12 hours or less, and none in Care mode or for a Ramadan fast (the app sends none
@@ -59,10 +59,15 @@ struct LightlyLiveActivity: Widget {
           // cut whether the phone pins the rows to the top or centres them. 38 pt is under the app's 44 pt rule for a
           // button; the island has no more room, and Apple's own island buttons are this size.
           VStack(spacing: 4) {
-            HStack(alignment: .center, spacing: 12) {
+            // with the signs under it the line sits level with the two times, and the signs with their names: the row
+            // is as tall as before (the times and names are taller than the line and its signs). Past the goal the
+            // signs stay, the flame lit, until the fast ends (0.250.0).
+            let marks = s.ended == nil ? s.marks : nil
+            HStack(alignment: marks == nil ? .center : .top, spacing: 12) {
               RouteEnd(time: Live.hm(a.start), label: t.started, trailing: false)
               Route(a: a, full: done, line: Live.cream, unlit: Live.unlitIsland, rise: 13,
-                    flameAt: Live.flameAt(a), lit: lit, sign: Live.cream.opacity(0.55))
+                    marks: marks, lit: lit, sign: Live.cream.opacity(0.55))
+                .padding(.top, marks == nil ? 0 : 4)
               RouteEnd(time: Live.hm(a.goal), label: done ? t.hit : t.ends, trailing: true)
             }
             HStack(spacing: 12) {
@@ -196,7 +201,7 @@ struct LockView: View {
         .minimumScaleFactor(0.7)
         .padding(.top, 6)
       Route(a: a, full: done, line: dark ? Live.cream : Color.primary, unlit: unlit, rise: 16,
-            flameAt: Live.flameAt(a), lit: lit, sign: dark ? Live.cream.opacity(0.55) : Color.primary.opacity(0.45))
+            marks: s.ended == nil ? s.marks : nil, lit: lit, sign: dark ? Live.cream.opacity(0.55) : Color.primary.opacity(0.45))
         .padding(.top, 8)
       HStack(alignment: .firstTextBaseline, spacing: 5) {
         Text(Live.hm(a.start)).font(.system(size: 15, weight: .semibold))
@@ -324,17 +329,19 @@ struct Route: View {
   let unlit: Color
   /// how far the middle of the line lifts above its ends
   let rise: CGFloat
-  /// where the flame lights on the line, 0 to 1 along it (12 hours in); nil for a line without it (0.247.0: the three
-  /// stage signs that hung under the line are gone, the title says the stage instead)
-  var flameAt: Double? = nil
-  /// the flame is lit: its point on the line is the fire's colour, before that a quiet dot
+  /// where the stage signs sit under the line, 0 to 1 along it (the calm waves, the sugar ring, the flame; -1: not on
+  /// this plan); nil for a line without signs. 0.247.0 put a point on the line in their place; they came back in 0.250.0
+  /// (Tengbo, 2026-12-13: the point "实在让人不明白 而且很不好看 ... 还是把之前的图标加上来吧")
+  var marks: [Double]? = nil
+  /// the flame is lit (12 hours in): its sign is the filled flame, before that an outline like the other signs
   var lit = false
   var sign: Color = .secondary
 
   private let dot: CGFloat = 8
   private let row: CGFloat = 4
-  /// the flame's point on the line
-  private let point: CGFloat = 5
+  /// the signs hang this far under the line (to their middle), and the line keeps this much room under it for them
+  private let drop: CGFloat = 15
+  private let room: CGFloat = 14
 
   var body: some View {
     let curve = ArcLine(inset: dot / 2).stroke(style: StrokeStyle(lineWidth: 4, lineCap: .round))
@@ -370,16 +377,45 @@ struct Route: View {
     }
     .frame(height: height)
     .overlay {
-      if let flameAt, flameAt > 0, flameAt < 1 {
+      if let marks {
         GeometryReader { g in
-          // the same curve as ArcLine: it runs evenly from left to right, so the point's place along it is its x
-          let yb = height - dot / 2, lift = height - dot, x = CGFloat(flameAt)
-          Circle().fill(lit ? Live.fire : sign)
-            .frame(width: point, height: point)
-            .position(x: dot / 2 + (g.size.width - dot) * x, y: yb - 4 * lift * x * (1 - x))
+          // the same curve as ArcLine: it runs evenly from left to right, so a mark's place along it is its x
+          let yb = height - dot / 2, lift = height - dot
+          ForEach(Array(marks.prefix(3).enumerated()), id: \.offset) { i, m in
+            let s = CGFloat(m)
+            if s > 0, s < 1 {
+              mark(i)
+                .position(x: dot / 2 + (g.size.width - dot) * s, y: yb - 4 * lift * s * (1 - s) + drop)
+            }
+          }
         }
-        // the words beside the disc say it; the point is a picture
+        // the words beside the disc say it; the small signs are a picture
         .accessibilityHidden(true)
+      }
+    }
+    .padding(.bottom, marks == nil ? 0 : room)
+  }
+
+  @ViewBuilder private func mark(_ i: Int) -> some View {
+    let pen = StrokeStyle(lineWidth: 1.35, lineCap: .round, lineJoin: .round)
+    switch i {
+    case 0:
+      SignShape(kind: .waves).stroke(sign, style: pen).frame(width: 13, height: 13)
+    case 1:
+      ZStack {
+        SignShape(kind: .sugar).stroke(sign, style: pen)
+        SignShape(kind: .sugarIn).stroke(sign.opacity(0.55), style: pen)
+      }
+      .frame(width: 13, height: 13)
+    default:
+      if lit {
+        FlameIcon(size: 16)
+      } else {
+        ZStack {
+          SignShape(kind: .flame).stroke(sign, style: pen)
+          SignShape(kind: .flameIn).stroke(sign.opacity(0.55), style: pen)
+        }
+        .frame(width: 13, height: 13)
       }
     }
   }
