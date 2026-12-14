@@ -214,6 +214,50 @@ void main() {
       await settle(t, 4000); // the toast leaves
     });
 
+    testWidgets('with 48 saved, tapping Custom during a fast opens the wheel, not the check, so 17 can be picked', (t) async {
+      // Tengbo, 2026-12-14: "他现在就是默认48小时 如果打开 我想选择17小时 一开始都不行 要先开始48小时 才能再选"
+      pinNow(DateTime.fromMillisecondsSinceEpoch(now0), t);
+      final s = await store([...sixteens(), done(20, 36.2, goal: 36)], planId: '16', customH: 48, extra: {
+        'cur': {'start': now0 - 3 * H, 'goalH': 16, 'planId': '16'},
+        'hints': {'plan': 1, 'sky': 1, 'body': 1, 'moon': 1, 'pull': 1, 'start': 1},
+      });
+      await t.binding.setSurfaceSize(const Size(412, 915));
+      await t.pumpWidget(App(store: s));
+      await settle(t, 800);
+      planSheet(today(t).context, s, today(t));
+      await settle(t);
+      await more(t);
+      await t.ensureVisible(find.text('Custom'));
+      await t.tap(find.text('Custom'));
+      await settle(t);
+      expect(find.text('Before a 48-hour fast'), findsNothing, reason: 'no check just for opening Custom');
+      expect(find.byKey(const ValueKey('cH')), findsOneWidget, reason: 'the wheel is open');
+      expect(find.byKey(const ValueKey('customCheck')), findsOneWidget, reason: '48 still offers its check');
+      expect(s.cur!.goalH, 16, reason: 'the goal waits until a number is chosen');
+      s.setCustom(17, now0); // what the wheel does on 17
+      await settle(t);
+      expect(s.cur!.goalH, 17);
+      expect(s.cur!.planId, 'custom');
+      expect(find.byKey(const ValueKey('customCheck')), findsNothing);
+      await t.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('with 48 saved and no fast, Custom opens the wheel and 17 can be picked before starting', (t) async {
+      final s = await open(t, [...sixteens(), done(20, 36.2, goal: 36)], planId: '16', customH: 48);
+      planSheet(today(t).context, s, today(t));
+      await settle(t);
+      await more(t);
+      await t.ensureVisible(find.text('Custom'));
+      await t.tap(find.text('Custom'));
+      await settle(t);
+      expect(find.text('Before a 48-hour fast'), findsNothing);
+      expect(find.byKey(const ValueKey('cH')), findsOneWidget);
+      s.setCustom(17, now0);
+      expect(s.planId, 'custom');
+      expect(s.customH, 17);
+      await t.pumpWidget(const SizedBox());
+    });
+
     testWidgets('Eating again adds a line after two days', (t) async {
       pinNow(DateTime.fromMillisecondsSinceEpoch(now0), t);
       for (final h in [30.0, 60.0]) {

@@ -64,8 +64,15 @@ class _PlanSheetState extends State<_PlanSheet> {
       return _longPick(p);
     }
     if (!s.planOk(id)) return;
-    // during a fast, a custom goal past its check (24 hours, or over 36) starts counting only after the check
-    if (p.custom && s.cur != null && longTier(p.fast) > longTier(s.cur!.goalH)) return _swap(context, () => longSafety(widget.today.context, s, widget.today, p));
+    // during a fast, a custom number past its check (24 hours, or over 36) opens the wheel first, so any number can be
+    // chosen (Tengbo, 2026-12-14: with 48 saved, 17 could not be picked without going through 48's check); the goal
+    // only changes once a number is chosen, and one past its check waits for it ("Check, then set 48 hours")
+    if (p.custom && s.cur != null && longTier(p.fast) > longTier(s.cur!.goalH)) {
+      s.planId = 'custom';
+      s.save();
+      Haptics.play('select');
+      return setState(() {});
+    }
     final soft = s.pst(id).st == 'soft';
     s.choosePlan(id, now);
     setState(() => _bump = soft ? id : null);
@@ -250,7 +257,7 @@ class _PlanSheetState extends State<_PlanSheet> {
             child: row,
           )
         : row;
-    if (p.custom && sel == 'custom') {
+    if (p.custom && (sel == 'custom' || s.customWaits())) {
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         bumped,
         _CustomWheel(s: s, onChange: () => setState(() {})),
