@@ -61,13 +61,15 @@ object LiveFast {
     /// Marks the running fast's notification (the eating window's shares its id).
     private const val FAST_EXTRA = "bluemoon.fast"
 
-    /// The running fast's Live Update card is up (Android 16+): the Moon wallpaper then leaves its time-left line out
-    /// (MoonWallpaper.kt). Only this app's own notifications are looked at; no notification access is needed.
+    /// The running fast's card is up as a real Live Update (Android 16+, promoted by the phone): the Moon wallpaper then
+    /// leaves its time-left line out (MoonWallpaper.kt). A phone that keeps the card an ordinary notification (Samsung
+    /// One UI 8 promotes only apps on its own list, 0.263.1) keeps the line. Only this app's own notifications are
+    /// looked at; no notification access is needed.
     fun cardUp(ctx: Context): Boolean {
         if (Build.VERSION.SDK_INT < 36) return false
         return try {
             (ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).activeNotifications.any {
-                it.id == ID && (it.notification.flags and Notification.FLAG_ONGOING_EVENT) != 0 && it.notification.extras.getBoolean(FAST_EXTRA, false)
+                it.id == ID && (it.notification.flags and Notification.FLAG_PROMOTED_ONGOING) != 0 && it.notification.extras.getBoolean(FAST_EXTRA, false)
             }
         } catch (_: Exception) {
             false
