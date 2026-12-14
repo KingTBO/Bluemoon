@@ -82,6 +82,7 @@ jobs:
     outputs:
       version: ${{ steps.v.outputs.version }}
       marketing: ${{ steps.v.outputs.marketing }}
+      build: ${{ steps.bn.outputs.build }}
     # one signing job at a time across every branch and both apps: each run removes the API-made development certificates
     # before and after it archives, so two at once took each other's certificate ("Your team has no current certificates",
     # run 37). The step "Wait for our turn to sign" queues them; a concurrency group did too, but GitHub keeps only one
@@ -155,11 +156,23 @@ jobs:
         if: steps.ok.outputs.go == 'true'
         continue-on-error: true
         run: node tool/asc_dev_certs.mjs "$RUNNER_TEMP/asc/AuthKey_$ASC_KEY_ID.p8"
+      # the build number: 1, 2, 3 ... within the TestFlight version above, one after the highest App Store Connect has
+      # for it (mobile/tool/build_number.mjs). It used to be the run number, which every run on every branch moves on, so
+      # builds read 513 or 653 (Tengbo, 2026-12-14). A new TestFlight version starts at 1 again; Apple allows that on iPhone.
+      - name: Build number
+        if: steps.ok.outputs.go == 'true'
+        id: bn
+        env:
+          FALLBACK: ${{ github.run_number }}
+        run: |
+          n="$(node tool/build_number.mjs next "$RUNNER_TEMP/asc/AuthKey_$ASC_KEY_ID.p8" "$(node -p "require('./design/brand.json').appId")" "${{ steps.v.outputs.marketing }}")"
+          case "$n" in ''|*[!0-9]*) echo "::error::no build number ($n)"; exit 1;; esac
+          echo "build=$n" >> "$GITHUB_OUTPUT"
       - name: Build
         if: steps.ok.outputs.go == 'true'
         run: |
           flutter pub get
-          flutter build ios --release --no-codesign --build-name "${{ steps.v.outputs.marketing }}" --build-number "${{ github.run_number }}"
+          flutter build ios --release --no-codesign --build-name "${{ steps.v.outputs.marketing }}" --build-number "${{ steps.bn.outputs.build }}"
       # Tengbo's Mac (self-hosted) only: Xcode puts this run's new signing key in the default keychain, and his login
       # keychain could not take it from the runner's background service ("User interaction is not allowed", 轻伴 run
       # 48439984776, 2026-12-10). So the run gets a keychain of its own, unlocked, the default only until the step
@@ -209,7 +222,9 @@ jobs:
             -allowProvisioningUpdates \
             -authenticationKeyPath "$RUNNER_TEMP/asc/AuthKey_$ASC_KEY_ID.p8" \
             -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID"
-          echo "::notice::Uploaded ${{ steps.v.outputs.version }} as ${{ steps.v.outputs.marketing }} (${{ github.run_number }}) to TestFlight. Apple takes 5 to 30 minutes to process it."
+          echo "::notice::Uploaded ${{ steps.v.outputs.version }} as ${{ steps.v.outputs.marketing }} (${{ steps.bn.outputs.build }}) to TestFlight. Apple takes 5 to 30 minutes to process it."
+          # the next signing job starts as soon as this one ends: let App Store Connect list this number first, so it is counted
+          WAIT_MINUTES=10 node tool/build_number.mjs wait "$RUNNER_TEMP/asc/AuthKey_$ASC_KEY_ID.p8" "$(node -p "require('./design/brand.json').appId")" "${{ steps.v.outputs.marketing }}" "${{ steps.bn.outputs.build }}" || true
       - name: Remove this run's development certificate
         if: always() && steps.ok.outputs.go == 'true'
         continue-on-error: true
@@ -258,7 +273,7 @@ jobs:
           chmod 600 "$RUNNER_TEMP/asc/AuthKey_$ASC_KEY_ID.p8"
           bundle="$(jq -r .appId mobile/design/brand.json)"
           node mobile/tool/testflight_external.mjs "$RUNNER_TEMP/asc/AuthKey_$ASC_KEY_ID.p8" "$bundle" \
-            "${{ needs.testflight.outputs.marketing }}" "${{ github.run_number }}" "${{ needs.testflight.outputs.version }}"
+            "${{ needs.testflight.outputs.marketing }}" "${{ needs.testflight.outputs.build }}" "${{ needs.testflight.outputs.version }}"
       - name: Remove the key
         if: always()
         run: rm -rf "$RUNNER_TEMP/asc"
