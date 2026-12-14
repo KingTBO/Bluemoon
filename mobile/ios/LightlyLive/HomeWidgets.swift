@@ -1322,7 +1322,7 @@ struct GroupWidgetView: View {
         Text(zh ? "打开 App 看看小组" : "Open the app to see your group")
           .font(font(wide ? 17 : 15, .semibold)).lineLimit(2).padding(.top, 3)
       } else {
-        if wide { row(faces, size: faces.count > 6 ? 24 : 38, gap: faces.count > 6 ? 3 : 8) } else { grid }
+        if wide { line } else { grid }
         Spacer(minLength: 0)
         Text(zh ? g!.name : g!.name.uppercased()).font(font(11, .semibold)).tracking(zh ? 0.4 : 1.4).opacity(0.62).lineLimit(1)
         Text(g!.line(t, long: wide)).font(font(wide ? 17 : 15, .semibold)).lineLimit(1).minimumScaleFactor(0.8).padding(.top, 3)
@@ -1340,6 +1340,19 @@ struct GroupWidgetView: View {
   private func row(_ p: [(String, String)], size: CGFloat, gap: CGFloat) -> some View {
     HStack(spacing: gap) {
       ForEach(0..<p.count, id: \.self) { i in GroupFace(pic: p[i].0, state: p[i].1, size: size) }
+    }
+  }
+
+  /// the wide widget: one row; past six the faces are smaller, and past eight the eighth place says how many more,
+  /// so the row (8 x 32 points) fits the narrowest iPhone and never squeezes the margins
+  private var line: some View {
+    let p = faces, small = p.count > 6, more = p.count > 8 ? p.count - 7 : 0
+    return HStack(spacing: small ? 2 : 8) {
+      row(more > 0 ? Array(p.prefix(7)) : p, size: small ? 24 : 38, gap: small ? 2 : 8)
+      if more > 0 {
+        Text("+\(more)").font(BM.font(10, .semibold)).opacity(0.7).frame(width: 30, height: 30)
+          .background(Circle().fill(Color.white.opacity(0.12)).padding(3))
+      }
     }
   }
 

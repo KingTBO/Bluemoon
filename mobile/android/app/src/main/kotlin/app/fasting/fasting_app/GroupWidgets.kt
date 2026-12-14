@@ -159,26 +159,30 @@ object GroupWidgets {
                 c.drawOval(RectF(r.left - o, r.top - o, r.right + o, r.bottom + o), ring)
             }
         }
+        fun plus(n: Int, cx: Float, cy: Float, r: Float, ts: Float) {
+            c.drawCircle(cx * d, cy * d, r * d, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x1FFFFFFF })
+            val t = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = 0xB3FFFFFF.toInt()
+                textSize = ts * d
+                textAlign = Paint.Align.CENTER
+                typeface = ctx.resources.getFont(R.font.instrument_sans_semibold)
+            }
+            c.drawText("+$n", cx * d, cy * d - (t.ascent() + t.descent()) / 2, t)
+        }
         if (medium) {
+            // one row: past six the faces are smaller, and past eight the eighth place says how many more,
+            // so the row (8 x 32 dp) fits the narrowest widget and the last face is never cut
             val size = if (people.size > 6) 24f else 38f
-            val gap = if (people.size > 6) 3f else 8f
-            people.forEachIndexed { i, p -> face(p, i * (size + 6 + gap), 0f, size) }
+            val gap = if (people.size > 6) 2f else 8f
+            val more = if (people.size > 8) people.size - 7 else 0
+            val shown = if (more > 0) people.take(7) else people
+            shown.forEachIndexed { i, p -> face(p, i * (size + 6 + gap), 0f, size) }
+            if (more > 0) plus(more, 7 * (size + 6 + gap) + 3 + size / 2, 3 + size / 2, size / 2, 10f)
         } else {
             val more = if (people.size > 6) people.size - 5 else 0
             val shown = if (more > 0) people.take(5) else people
             shown.forEachIndexed { i, p -> face(p, (i % 3) * 42f, (i / 3) * 41f, 30f) }
-            if (more > 0) {
-                val cx = (2 * 42f + 18) * d
-                val cy = (41f + 18) * d
-                c.drawCircle(cx, cy, 15 * d, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x1FFFFFFF })
-                val t = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = 0xB3FFFFFF.toInt()
-                    textSize = 12 * d
-                    textAlign = Paint.Align.CENTER
-                    typeface = ctx.resources.getFont(R.font.instrument_sans_semibold)
-                }
-                c.drawText("+$more", cx, cy - (t.ascent() + t.descent()) / 2, t)
-            }
+            if (more > 0) plus(more, 2 * 42f + 18, 41f + 18, 15f, 12f)
         }
         return b
     }

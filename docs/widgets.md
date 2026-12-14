@@ -35,7 +35,7 @@ picked "W2 头像" over the group's sky (pictures: `/mnt/project-files/fasting-a
   same picture in both apps: the night sky, the faces of the group (the nine sky pictures, `Face_*` / `face_*`, drawn
   from `SkyAvatar`), a gold ring round who is fasting or past the goal, dim for who is not fasting today, then the
   group's name and one line: "3 fasting now" (medium: "2 fasting · 1 reached goal"), "No one fasting right now".
-  Small: two rows of three, and past six people the sixth place says "+5". Medium: one row, smaller faces past six.
+  Small: two rows of three, and past six people the sixth place says "+5". Medium: one row, smaller faces past six, and past eight the eighth place says "+3" (the row must fit the narrowest phone).
 - What it gets (`GroupWidget.payload` in `mobile/lib/native/group_widget.dart`): the first group's name, `until`, and
   per person a picture's name and `f`, `r`, `d` or `n`. Never a name, hours, times, days in a row or cheers. Kept on
   the phone: iPhone in a second keychain item (the app's id plus ".group"), Android in `bluemoon_widgets` ("group").
