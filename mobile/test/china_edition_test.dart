@@ -7,6 +7,7 @@ import 'dart:io';
 import 'package:fasting_app/cloud/cloud.dart';
 import 'package:fasting_app/cn/one_tap.dart';
 import 'package:fasting_app/core/edition.dart';
+import 'package:fasting_app/core/fasts.dart' show weightUnits;
 import 'package:fasting_app/core/plans.dart';
 import 'package:fasting_app/screens/setup.dart' show SetupScreen;
 import 'package:fasting_app/native/firebase_cfg.dart';
@@ -29,6 +30,13 @@ void main() {
     Cloud.client = http.Client.new;
     debugDefaultTargetPlatformOverride = null;
     oneTap = const OneTapNone();
+  });
+
+  test('weight units: 轻伴 offers 斤 and 公斤 only, Bluemoon keeps pounds (Tengbo, 2026-12-14)', () {
+    expect(weightUnits(false), ['kg', 'lb']);
+    expect(weightUnits(true), ['kg', 'lb', 'jin']);
+    editionOverride = Edition.china;
+    expect(weightUnits(true), ['jin', 'kg']);
   });
 
   test('a plain build is the global edition, with its own server', () {

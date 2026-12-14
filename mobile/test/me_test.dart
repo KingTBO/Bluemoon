@@ -5,7 +5,9 @@
 import 'dart:convert';
 
 import 'package:fasting_app/core/core.dart';
+import 'package:fasting_app/core/edition.dart';
 import 'package:fasting_app/main.dart';
+import 'package:fasting_app/native/lock.dart';
 import 'package:fasting_app/state/store.dart';
 import 'package:fasting_app/ui/orb.dart';
 import 'package:fasting_app/ui/version.dart';
@@ -300,13 +302,14 @@ void main() {
     expect(k('ab-goal'), findsNothing);
   });
 
-  testWidgets('About you without a starting point: only the birthday, and the row goes once it is given', (t) async {
+  testWidgets('About you without a starting point: a birthday, then a weight can be added; the row stays (0.261.0)', (t) async {
     final s = await openMe(t);
     expect(find.descendant(of: k('me-bodyinfo'), matching: find.text('Add birthday')), findsOneWidget);
     await tapK(t, 'me-bodyinfo');
-    expect(k('ab-kg'), findsNothing);
+    expect(k('ab-kg'), findsOneWidget, reason: 'a weight can be added');
+    expect(find.descendant(of: k('ab-kg'), matching: find.text('Add')), findsOneWidget);
     expect(k('ab-age'), findsNothing);
-    expect(k('bodyUnit'), findsNothing);
+    expect(k('ab-goal'), findsNothing);
     await tapK(t, 'ab-bday', 600);
     // the year wheel, two years back: the month wheel can't move up in December
     await t.drag(find.byKey(const ValueKey('dwY')), const Offset(0, 36 * 2 + 18));
@@ -314,9 +317,100 @@ void main() {
     await t.ensureVisible(k('bdSave'));
     await tapK(t, 'bdSave', 600);
     expect(s.bday, isNotNull);
+    expect(s.body, isNull);
     Navigator.of(t.element(k('ab-age'))).pop();
     await step(t, 900);
-    expect(k('me-bodyinfo'), findsNothing, reason: 'nothing left to add');
+    // the row stays (it used to go here, so a weight could never be added after setup)
+    expect(find.descendant(of: k('me-bodyinfo'), matching: find.text('Add weight')), findsOneWidget);
+    await tapK(t, 'me-bodyinfo');
+    await tapK(t, 'ab-kg', 600);
+    expect(find.descendant(of: k('ab-kg'), matching: find.text('60 kg')), findsOneWidget, reason: 'the open wheel shows what Save keeps');
+    await t.drag(find.byKey(const ValueKey('kgW-kg')), const Offset(0, -36 * 2 - 18));
+    await step(t, 900);
+    await t.ensureVisible(k('wSave'));
+    await tapK(t, 'wSave', 600);
+    expect(s.body?['kg'], 62);
+    expect(s.body?['unit'], 'kg');
+    expect(s.body?['age'], isNull, reason: 'the age follows the birthday');
+    expect(k('ab-goal'), findsOneWidget, reason: 'with a weight the goal weight can be set');
+    Navigator.of(t.element(k('ab-age'))).pop();
+    await step(t, 900);
+    expect(find.descendant(of: k('me-bodyinfo'), matching: find.text('Saved')), findsOneWidget);
+  });
+
+  testWidgets('轻伴: About you offers 斤 and 公斤 only; a pound weight shows in 斤 (Tengbo, 2026-12-14)', (t) async {
+    editionOverride = Edition.china;
+    addTearDown(() => editionOverride = null);
+    await openMe(t, lang: 'zh', extra: {
+      'body': {'age': 30, 'kg': 60, 'unit': 'lb', 'at': now0},
+    });
+    await tapK(t, 'me-bodyinfo');
+    await t.ensureVisible(k('bodyUnit'));
+    expect(find.descendant(of: k('bodyUnit'), matching: find.text('斤')), findsOneWidget);
+    expect(find.descendant(of: k('bodyUnit'), matching: find.text('公斤')), findsOneWidget);
+    expect(find.descendant(of: k('bodyUnit'), matching: find.text('磅')), findsNothing);
+    expect(find.descendant(of: k('ab-kg'), matching: find.text('120 斤')), findsOneWidget);
+  });
+
+  testWidgets('About you asks for Face ID once something is kept; a no keeps it shut; the switch turns it off (0.261.0)', (t) async {
+    final asked = <String>[];
+    var answer = Unlock.no;
+    unlock = (r) async {
+      asked.add(r);
+      return answer;
+    };
+    addTearDown(() {
+      unlock = (r) async => Unlock.none;
+      unlockedAt = 0;
+    });
+    unlockedAt = 0;
+    final s = await openMe(t, extra: {
+      'body': {'age': 30, 'kg': 80, 'unit': 'kg', 'at': now0},
+    });
+    expect(s.aboutLocks, isTrue, reason: 'on by itself');
+    await tapK(t, 'me-bodyinfo');
+    expect(asked, hasLength(1));
+    expect(k('ab-kg'), findsNothing, reason: 'cancelled: stays shut');
+    answer = Unlock.yes;
+    await tapK(t, 'me-bodyinfo');
+    expect(asked, hasLength(2));
+    expect(k('ab-kg'), findsOneWidget);
+    await t.ensureVisible(k('sw-aboutLock'));
+    await t.tap(k('sw-aboutLock'));
+    await step(t, 600);
+    expect(s.aboutLock, isFalse);
+    expect(s.toJson()['prefs']['aboutLock'], false, reason: 'kept');
+    Navigator.of(t.element(k('ab-kg'))).pop();
+    await step(t, 900);
+    unlockedAt = 0;
+    await tapK(t, 'me-bodyinfo');
+    expect(asked, hasLength(2), reason: 'switched off: no question');
+    expect(k('ab-kg'), findsOneWidget);
+  });
+
+  testWidgets('About you with nothing kept never asks to unlock', (t) async {
+    var asked = 0;
+    unlock = (r) async {
+      asked++;
+      return Unlock.no;
+    };
+    addTearDown(() => unlock = (r) async => Unlock.none);
+    unlockedAt = 0;
+    await openMe(t);
+    await tapK(t, 'me-bodyinfo');
+    expect(asked, 0);
+    expect(k('ab-bday'), findsOneWidget);
+    expect(k('abLock'), findsNothing, reason: 'nothing to lock yet');
+  });
+
+  testWidgets('About you in Care mode with no weight: none is asked for, the row still opens the birthday', (t) async {
+    await openMe(t, extra: {
+      'profile': {'fastedBefore': true, 'safety': true, 'care': ['earlier']},
+    });
+    await tapK(t, 'me-bodyinfo');
+    expect(k('ab-bday'), findsOneWidget);
+    expect(k('ab-kg'), findsNothing);
+    expect(k('bodyUnit'), findsNothing);
   });
 
   testWidgets('Time off: travel for 4 days from the stepper; the page change fades over many frames', (t) async {

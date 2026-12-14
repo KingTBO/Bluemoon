@@ -7,3 +7,4 @@
 "NSPhotoLibraryUsageDescription" = "轻伴 不会读取你的照片，只会在你保存时把邀请二维码加到相册。";
 "NSHealthShareUsageDescription" = "只有在「我的」里打开后，轻伴 才会读取体重秤的体重，以及断食期间的睡眠和静息心率。数据只留在这台手机上，绝不会分享给朋友。";
 "NSHealthUpdateUsageDescription" = "只有在「我的」里打开后，轻伴 才会把你填写的体重存到「健康」。";
+"NSFaceIDUsageDescription" = "用面容 ID 锁住「关于你」，体重和年龄只有你能看到。";

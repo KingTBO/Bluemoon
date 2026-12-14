@@ -22,6 +22,9 @@
 	<string>Bluemoon reads your weight from your scale, and your sleep and resting heart rate during fasts, only if you turn them on in Me. It stays on this phone and is never shared with friends.</string>
 	<key>NSHealthUpdateUsageDescription</key>
 	<string>Bluemoon saves the weight you enter to Apple Health, only if you turn it on in Me.</string>
+	<!-- About you asks for Face ID before it opens (lib/native/lock.dart, 0.261.0) -->
+	<key>NSFaceIDUsageDescription</key>
+	<string>Face ID keeps About you (your weight and age) for your eyes only.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Scan a friend’s invite QR code. Nothing is recorded or saved.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
