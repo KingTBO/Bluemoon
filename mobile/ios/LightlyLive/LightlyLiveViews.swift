@@ -630,6 +630,9 @@ enum Live {
   /// The app's own link (its id is this extension's id without ".LightlyLive"): Today, where End fast is a hold.
   static var todayURL: URL { link("today") }
 
+  /// Friends, for the group's widget (0.263.0).
+  static var friendsURL: URL { link("friends") }
+
   /// "Your body now" (0.247.0): the stage words open the sheet over Today while a fast runs; with no fast, or in Care
   /// mode, the app opens Today alone (lib/native/live.dart, openBody).
   static var bodyURL: URL { link("body") }

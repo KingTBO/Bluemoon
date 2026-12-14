@@ -3,7 +3,8 @@
 # nobody takes their look on trust (CLAUDE.md: never call a screen outside the app done unseen). A script cannot put a
 # widget on a launcher's home screen, so the app's WidgetPreviewActivity draws the widgets' own views (the very
 # RemoteViews the launcher gets) at their design sizes on a plain wallpaper: the small one over the medium one, for a
-# fast 9 hours into 16 by night and by day, past the goal, the eating window, before the first fast, time off, and 中文.
+# fast 9 hours into 16 by night and by day, past the goal, the eating window, before the first fast, time off, and 中文;
+# then the group's widgets (GroupWidgets.kt): six people, ten, a stale look, nobody fasting, 中文 and no group.
 #
 #   tool/widget_shot.sh <the test .apk> [<folder for the pictures>]
 #
@@ -78,6 +79,22 @@ show widgets-quiet "{\"lang\":\"en\",\"quiet\":1,\"plan\":\"16:8\",\"planH\":16,
 show widgets-fast-zh "{\"lang\":\"zh\",\"start\":$((NOW - 9 * H - 48 * 60000)),$(stages $((9 * H - 48 * 60000)) 1),\"goal\":$((NOW + 6 * H + 12 * 60000)),\"plan\":\"16:8\",\"planH\":16,$(sky 0)}"
 show widgets-eating-zh "{\"lang\":\"zh\",\"rest\":1,\"restUntil\":$((NOW + 4 * H)),\"lastMin\":990,\"next\":$((NOW + 3 * H)),\"plan\":\"16:8\",\"planH\":16,$(sky 0)}"
 
+# the group's widgets (GroupWidgets.kt, 0.263.0): $1 = the picture's name, $2 = what lib/native/group_widget.dart hands over
+group() {
+  adb shell am force-stop "$PKG" >/dev/null 2>&1
+  adb shell am start -W -n "$ACT" --es group "'$2'" >/dev/null 2>&1
+  sleep 4
+  adb exec-out screencap -p >"$OUT/$1.png"
+  echo "took $1"
+}
+SIX='["crescent","f"],["lantern","r"],["sunrise","f"],["drop","d"],["tea","n"],["star","n"]'
+group group-six "{\"lang\":\"en\",\"name\":\"Morning crew\",\"until\":$((NOW + 3 * H)),\"people\":[$SIX]}"
+group group-ten "{\"lang\":\"en\",\"name\":\"Morning crew\",\"until\":$((NOW + 3 * H)),\"people\":[$SIX,[\"full\",\"f\"],[\"stars\",\"n\"],[\"eclipse\",\"d\"],[\"crescent\",\"n\"]]}"
+group group-stale "{\"lang\":\"en\",\"name\":\"Morning crew\",\"until\":$((NOW - H)),\"people\":[$SIX]}"
+group group-quiet-zh "{\"lang\":\"zh\",\"name\":\"早起小队\",\"until\":$((NOW + 3 * H)),\"people\":[[\"crescent\",\"n\"],[\"lantern\",\"d\"],[\"tea\",\"n\"]]}"
+group group-zh "{\"lang\":\"zh\",\"name\":\"早起小队\",\"until\":$((NOW + 3 * H)),\"people\":[$SIX]}"
+group group-none "{}"
+
 python3 -m pip install --quiet pillow 2>/dev/null || python3 -m pip install --quiet --break-system-packages pillow 2>/dev/null
 python3 - "$OUT" <<'PY'
 import base64, glob, io, os, sys
@@ -104,7 +121,8 @@ for f in sorted(glob.glob(os.path.join(out, "*.png"))):
     box = im.crop((int(w * .3), int(h * .12), int(w * .7), int(h * .30))).convert("L")
     sd = ImageStat.Stat(box).stddev[0]
     print("%s: the small widget's area varies by %.0f (a plain wallpaper is under 12)" % (os.path.basename(f)[:-4], sd))
-    if sd < 12:
+    # (the group's widget with no group has no faces there, only the sky: looked at, not measured)
+    if sd < 12 and not os.path.basename(f).startswith("group-none"):
         print("::error::%s shows no widget: look at the pictures." % os.path.basename(f))
         bad = True
 sys.exit(1 if bad else 0)

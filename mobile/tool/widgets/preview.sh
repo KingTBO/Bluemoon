@@ -8,6 +8,7 @@
 # One picture per board: home (everyday: night, day, eating window, ready; medium fasting and eating window), home2
 # (past the goal, time off, the first fast, medium ready and by day), spring (节后轻断季 on 元宵 night and by day) and
 # lock (the Lock Screen's circular, rectangular and inline widgets); bm, bm2 and bmlock the same for Bluemoon;
+# group and group2 the group's widget (faces of a group, 0.263.0);
 # buttons and buttons2 轻伴's medium widget with 结束 and 「再点一下结束」 (and none for a Ramadan fast), and Start. It checks nothing by itself: someone looks.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
@@ -35,7 +36,7 @@ dev="${dev%% *}"
 [ "$was" = Booted ] || xcrun simctl boot "$dev"
 xcrun simctl bootstatus "$dev" -b >/dev/null
 xcrun simctl install "$dev" "$APP"
-for look in home home2 spring lock bm bm2 bmlock buttons buttons2; do
+for look in home home2 spring lock bm bm2 bmlock buttons buttons2 group group2; do
   xcrun simctl terminate "$dev" "$ID" 2>/dev/null || true
   SIMCTL_CHILD_WIDGET_LOOK="$look" xcrun simctl launch "$dev" "$ID" >/dev/null
   sleep 6

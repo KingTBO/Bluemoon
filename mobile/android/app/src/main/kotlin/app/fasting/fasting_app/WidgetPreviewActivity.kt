@@ -13,7 +13,7 @@ import android.widget.LinearLayout
  * The widgets' own views (HomeWidgets.views, the RemoteViews the launcher draws) on a plain screen, for the emulator
  * pictures (tool/widget_shot.sh): a script cannot put a widget on a launcher's home screen, so this draws the same
  * views at their design sizes, the small one over the medium one, on a dark wallpaper. Started with
- * `am start --es state '<json>' [--ei when <ms>]`; the json is what the app hands over (HomeWidgets.State). Not
+ * `am start --es state '<json>' [--ei when <ms>]` (or `--es group '<json>'` for the group's widgets); the json is what the app hands over (HomeWidgets.State). Not
  * exported: only adb as root reaches it. It is never opened by the app.
  */
 class WidgetPreviewActivity : Activity() {
@@ -38,8 +38,24 @@ class WidgetPreviewActivity : Activity() {
             box.addView(v, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
             col.addView(box, LinearLayout.LayoutParams(((if (medium) 338 else 158) * d).toInt(), (158 * d).toInt()).apply { topMargin = (22 * d).toInt() })
         }
-        add(false)
-        add(true)
+        // --es group '<json>' draws the group's widgets instead (GroupWidgets.views, lib/native/group_widget.dart)
+        val group = intent.getStringExtra("group")
+        fun addGroup(medium: Boolean) {
+            val box = FrameLayout(this).apply {
+                clipToOutline = true
+                background = GradientDrawable().apply { cornerRadius = 22 * d; setColor(Color.BLACK) }
+            }
+            val v = GroupWidgets.views(this, GroupWidgets.State(group), now, medium).apply(this, box)
+            box.addView(v, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+            col.addView(box, LinearLayout.LayoutParams(((if (medium) 338 else 158) * d).toInt(), (158 * d).toInt()).apply { topMargin = (22 * d).toInt() })
+        }
+        if (group != null) {
+            addGroup(false)
+            addGroup(true)
+        } else {
+            add(false)
+            add(true)
+        }
         setContentView(col)
     }
 }

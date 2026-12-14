@@ -80,6 +80,22 @@ final class HomeWidgetsBridge: NSObject, FlutterPlugin {
       let ok = HomeWidgetsBridge.save(data)
       WidgetCenter.shared.reloadTimelines(ofKind: "HomeWidget")
       result(ok)
+    case "group":
+      // the group's widget (lib/native/group_widget.dart): its own item beside the fast's, "" = nothing to show
+      guard let json = call.arguments as? String, let data = json.data(using: .utf8) else {
+        result(FlutterMethodNotImplemented)
+        return
+      }
+      let ok = HomeWidgetsBridge.save(data, item: ".group")
+      WidgetCenter.shared.reloadTimelines(ofKind: "GroupWidget")
+      result(ok)
+    case "groupOn":
+      // whether a group widget is on the Home Screen: the app reads the group for it only then
+      WidgetCenter.shared.getCurrentConfigurations { r in
+        var on = false
+        if case .success(let list) = r { on = list.contains { $0.kind == "GroupWidget" } }
+        DispatchQueue.main.async { result(on) }
+      }
     case "pending":
       // taps Dart never answered: handed over once, oldest first
       let q = (UserDefaults.standard.array(forKey: HomeWidgetsBridge.queueKey) ?? []) + WidgetSnapshot.takeTaps()
@@ -142,12 +158,12 @@ final class HomeWidgetsBridge: NSObject, FlutterPlugin {
     return p + service
   }
 
-  @discardableResult static func save(_ data: Data) -> Bool {
+  @discardableResult static func save(_ data: Data, item: String = "") -> Bool {
     guard let group, let id = Bundle.main.bundleIdentifier else { return false }
     let q: [String: Any] = [
       kSecClass as String: kSecClassGenericPassword,
       kSecAttrService as String: service,
-      kSecAttrAccount as String: id,
+      kSecAttrAccount as String: id + item,
       kSecAttrAccessGroup as String: group,
     ]
     let set: [String: Any] = [

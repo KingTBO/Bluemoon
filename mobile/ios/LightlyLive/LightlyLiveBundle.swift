@@ -8,5 +8,6 @@ struct LightlyLiveBundle: WidgetBundle {
   var body: some Widget {
     LightlyLiveActivity()
     HomeWidget()
+    GroupWidget()
   }
 }

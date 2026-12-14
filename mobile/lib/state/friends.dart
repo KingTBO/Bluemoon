@@ -201,6 +201,18 @@ class Friends extends ChangeNotifier {
     save();
   }
 
+  /// Today's board of the first group alone, for the group's Home Screen widget (lib/native/group_widget.dart); the
+  /// open group and the cards read their own.
+  Future<void> readFirst() async {
+    if (!signedIn || groups.isEmpty) return;
+    final id = groups.first['group_id'] as String, t = today(), old = wk[id];
+    final w = old != null && old.today == t ? FrWeek(t, [...old.b]) : FrWeek(t);
+    w.b[6] = _rows(await cl.rpc('group_board', {'p_gid': id, 'p_today': t, 'p_day': t}));
+    wk[id] = w;
+    save();
+    _say();
+  }
+
   static List<FrRow> _rows(Object? r) => [for (final x in (r as List? ?? const [])) (x as Map).cast<String, dynamic>()];
 
   /// Set up a group's screen: the week the cards already hold shows at once, then all seven days are read again.

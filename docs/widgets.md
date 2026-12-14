@@ -25,6 +25,29 @@ Tengbo (2026-12-11, 22:52 Oslo): 轻伴's first, then "Blue Moon 也可以做 �
 - **Words:** small: "FASTING" / "4 h 12 m left" / "Ends at 02:00"; medium: "4 h 12 m" / "left · Ends at 02:00" / "Started 18:00 · 16:8" (since 0.248.0 the medium widget has three lines while a fast runs: the caption is the stage of "Your body now" once one has begun, "⬡ STORED SUGAR", then "🔥 FAT BURNING" / 燃脂中 · 还剩, in the caption's quiet type with only the flame coloured, and the "Started" line is gone; the app sends the stages inside the plan with short names in its language, `stages` in the snapshot, none in Care mode or Ramadan; tapping the caption opens the sheet in the app, `<app id>://body`, the rest of the widget Today); past the goal "GOAL REACHED" and "16 h 48 m fasted" in the same colours; eating window "NEXT FAST 20:00" (small, with "Last fast 16 h 30 m") or "EATING WINDOW 20:00 · Next fast" with Start fast (medium); ready "READY" or "FIRST FAST" with the plan; time off "TODAY · Rest". Past the goal the time reads "Reached 02:00". A Ramadan fast says "Iftar at". Never "Goal 02:00", which reads like a timer (Tengbo, 2026-12-12). 中文: 断食中 · 还剩 / 4 小时 12 分 / 结束于 02:00 and so on. Lock Screen: a ring round the Moon, "Ends at 02:00" over "4 h 12 m left" (past the goal "Goal reached"), the inline "4 h 12 m left" by the date; never the plan name.
 - **Seeing it:** iPhone: the boards `bm`, `bm2`, `bmlock` of `mobile/tool/widgets/preview.sh` (job "widgets"). Android: `mobile/tool/widget_shot.sh` (job "widgets" in android.yml) opens `WidgetPreviewActivity`, which draws the widgets' own RemoteViews at their design sizes in an emulator, for nine states; it fails if the small widget is missing. A script cannot place a widget on a launcher, so check the real placement on a phone.
 
+## Built: the group's widget (0.263.0)
+
+Tengbo, 2026-12-14: "不打开App也看到朋友", then "先D1吧" (the widget only, no notifications about friends' fasts) and
+picked "W2 头像" over the group's sky (pictures: `/mnt/project-files/fasting-app/friends-next/pat-and-group-widget-options.png`).
+
+- A widget of its own, "Friends" (朋友), small and medium, on iPhone (`GroupWidget`, `GroupWidgetView` at the end of
+  `mobile/ios/LightlyLive/HomeWidgets.swift`) and Android (`GroupWidgets.kt`, `res/layout/widget_group_*.xml`). The
+  same picture in both apps: the night sky, the faces of the group (the nine sky pictures, `Face_*` / `face_*`, drawn
+  from `SkyAvatar`), a gold ring round who is fasting or past the goal, dim for who is not fasting today, then the
+  group's name and one line: "3 fasting now" (medium: "2 fasting · 1 reached goal"), "No one fasting right now".
+  Small: two rows of three, and past six people the sixth place says "+5". Medium: one row, smaller faces past six.
+- What it gets (`GroupWidget.payload` in `mobile/lib/native/group_widget.dart`): the first group's name, `until`, and
+  per person a picture's name and `f`, `r`, `d` or `n`. Never a name, hours, times, days in a row or cheers. Kept on
+  the phone: iPhone in a second keychain item (the app's id plus ".group"), Android in `bluemoon_widgets` ("group").
+- Freshness: the phone cannot read the group without the app. The app reads today's board of that group when it opens
+  or comes back, only while a group widget is placed (`groupOn`) and at most every two minutes, and hands it over
+  whenever Friends reads it anyway. After `until` (three hours, or midnight) the widget marks nobody and says
+  "6 people". In Ramadan mode it is plain too.
+- No group, signed out, or Friends not offered: "Friends / Open the app to see your group". A tap opens Friends
+  (`<app id>://friends`).
+- Pictures: boards "group" and "group2" of `mobile/tool/widgets/preview.sh` (iPhone) and the `group-*` pictures of
+  `mobile/tool/widget_shot.sh` (Android). Tests: `mobile/test/group_widget_test.dart`.
+
 ## 1. The short answer
 
 - **The web app cannot make a real widget on Android or iPhone.** Widgets are drawn by the phone's launcher from native code (Android App Widgets, iOS WidgetKit). A browser can only add an icon ("Add to Home Screen").
