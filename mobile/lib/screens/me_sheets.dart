@@ -2,10 +2,12 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatform;
 
 import '../core/core.dart';
 import '../native/haptics.dart';
 import '../native/location.dart';
+import '../native/lock.dart';
 import '../state/store.dart';
 import '../ui/fmt.dart';
 import '../ui/icons.dart';
@@ -1075,15 +1077,31 @@ String uLbl(String u, bool zh) => u == 'kg'
     ? (zh ? '磅' : 'lb')
     : '斤';
 
-void bodySheet(BuildContext context, Store s) {
-  if (s.body == null && s.bday != null) return;
-  showSheet(context, (c) => _AboutYou(s: s));
+/// What Me's About you row says: Saved, or what is still missing (no weight is asked for in Care mode).
+String aboutYouValue(Store s, bool zh) => s.body != null
+    ? (zh ? '已保存' : 'Saved')
+    : s.bday == null
+    ? (zh ? '添加生日' : 'Add birthday')
+    : s.care
+    ? (zh ? '已保存' : 'Saved')
+    : (zh ? '添加体重' : 'Add weight');
+
+/// Opens About you; with a weight or a birthday kept it asks for Face ID, a fingerprint or the passcode first (0.258.0,
+/// lib/native/lock.dart), and not again for 2 minutes after an unlock.
+Future<void> bodySheet(BuildContext context, Store s) async {
+  if (s.aboutLocks && DateTime.now().millisecondsSinceEpoch - unlockedAt > 2 * 60000) {
+    final r = await unlock(Lang.of(context) ? '查看你的体重和年龄' : 'See your weight and age');
+    if (r == Unlock.no || !context.mounted) return;
+    if (r == Unlock.yes) unlockedAt = DateTime.now().millisecondsSinceEpoch;
+  }
+  if (context.mounted) showSheet(context, (c) => _AboutYou(s: s));
 }
 
 /// About you, after setup (Tengbo, 2026-11-30): weight now and the goal weight can be changed here, each on a wheel that
 /// opens under its row like Me's "Stop eating at". The birthday (with its year) is given once, in setup or here, and is
 /// then left alone; with it the age follows the birthday, without it the age can be set and goes up once a year. Care mode
-/// leaves the goal weight out. People with no starting point see only the birthday.
+/// leaves the goal weight out. People with no starting point (the weight step only comes with "Lose weight") add a weight
+/// here on a wheel and Save weight (0.258.0, Tengbo 2026-12-14); Care mode never asks for one.
 class _AboutYou extends StatefulWidget {
   final Store s;
   const _AboutYou({required this.s});
@@ -1094,6 +1112,8 @@ class _AboutYou extends StatefulWidget {
 class _AboutYouState extends State<_AboutYou> {
   String? open; // the row whose wheel is open: age, bday, kg, goal
   DateTime? draft; // the birthday on the wheel, kept only with Save birthday
+  int? wDraft; // a first weight on the wheel (no starting point yet), kept only with Save weight
+  String? uDraft; // its unit
 
   Store get s => widget.s;
 
@@ -1106,13 +1126,15 @@ class _AboutYouState extends State<_AboutYou> {
       final b = s.body, zh = Lang.of(c), pal = Palette.of(c);
       String l(String en, String z) => zh ? z : en;
       final now = Now.dt();
-      // 斤 is offered in Chinese only (Tengbo, 2026-11-30): in English a 斤 weight shows in kg
-      final units = zh ? const ['kg', 'lb', 'jin'] : const ['kg', 'lb'];
-      final saved = b?['unit'] as String? ?? 'kg', u = units.contains(saved) ? saved : 'kg';
+      // in English a 斤 weight shows in kg; in 轻伴 a pound weight shows in 斤
+      final units = weightUnits(zh);
+      final adding = b == null && !s.care; // no starting point yet: a weight can be added
+      final saved = b?['unit'] as String? ?? uDraft ?? (zh ? 'jin' : 'kg'), u = units.contains(saved) ? saved : (units.first == 'jin' ? 'jin' : 'kg');
       final age = s.ageNow(now);
       final r = {'kg': (30, 250), 'lb': (70, 420), 'jin': (70, 420)}[u]!;
       int inU(Object? kg) => kgTo((kg as num).toDouble(), u).round();
       final cur = b == null ? 0 : inU(b['kg']).clamp(r.$1, r.$2);
+      final wNew = (wDraft ?? kgTo(60, u).round()).clamp(r.$1, r.$2); // a first weight's wheel starts on 60 kg
       final goal = b?['goal'] == null ? null : inU(b!['goal']);
       final goals = <int?>[null, for (var v = cur - 1; v >= (cur * .8).ceil(); v--) v];
       if (goal != null && !goals.contains(goal)) goals.add(goal);
@@ -1177,6 +1199,30 @@ class _AboutYouState extends State<_AboutYou> {
         ),
       );
 
+      final saveW = Padding(
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+        child: Pressable(
+          key: const ValueKey('wSave'),
+          scale: .97,
+          onTap: () {
+            // what the wheel shows is saved, its 60 kg start too: unlike a birthday, that can be someone's real weight
+            Haptics.play('light');
+            final kg = (toKg(wNew.toDouble(), u) * 10).round() / 10, at = now.millisecondsSinceEpoch;
+            setState(() {
+              open = null;
+              wDraft = null;
+            });
+            s.set(() => s.body = {'kg': kg, 'unit': u, 'at': at, 'kgAt': at});
+          },
+          child: Container(
+            height: 44,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(color: pal.tint, borderRadius: BorderRadius.circular(999)),
+            child: Text(l('Save weight', '保存体重'), style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: pal.onTint)),
+          ),
+        ),
+      );
+
       final foot = s.bday != null
           ? l('Your age goes up on your birthday.', '年龄会在你生日那天加一岁。')
           : s.care
@@ -1205,6 +1251,14 @@ class _AboutYouState extends State<_AboutYou> {
                   draft == null ? l('Add', '添加') : DateWheel.label(draft!, zh),
                   DateWheel(key: const ValueKey('abBdW'), value: bd, minYear: now.year - 100, maxYear: now.year - 13, zh: zh, onChanged: (d) => setState(() => draft = d)),
                   under: saveBd,
+                ),
+              if (adding)
+                row(
+                  'kg',
+                  l('Weight now', '现在的体重'),
+                  wDraft == null && open != 'kg' ? l('Add', '添加') : w(wNew),
+                  one('kgW', [for (var v = r.$1; v <= r.$2; v++) w(v)], wNew - r.$1, (i) => setState(() => wDraft = r.$1 + i)),
+                  under: saveW,
                 ),
               if (b != null)
                 row(
@@ -1242,7 +1296,7 @@ class _AboutYouState extends State<_AboutYou> {
               child: Text(foot, key: const ValueKey('abFoot'), style: TextStyle(fontSize: 13, height: 1.35, color: pal.label2)),
             ),
           ),
-          if (b != null) ...[
+          if (b != null || adding)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
               child: Seg(
@@ -1251,14 +1305,52 @@ class _AboutYouState extends State<_AboutYou> {
                   for (final x in units) uLbl(x, zh),
                 ],
                 selected: units.indexOf(u),
-                onTap: (j) => _put(
-                  (x) => {
-                    ...x,
-                    'unit': units[j],
-                  },
-                ),
+                onTap: (j) => b != null
+                    ? _put(
+                        (x) => {
+                          ...x,
+                          'unit': units[j],
+                        },
+                      )
+                    : setState(() {
+                        // a weight still on the wheel keeps its kilos in the new unit
+                        if (wDraft != null) wDraft = kgTo(toKg(wDraft!.toDouble(), u), units[j]).round();
+                        uDraft = units[j];
+                      }),
               ),
             ),
+          // the lock (Tengbo picked 甲, 2026-12-14): on by itself once something is kept, off here
+          if (b != null || s.bday != null)
+            Group(
+              key: const ValueKey('abLock'),
+              children: [
+                ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 48),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 6, 12, 6),
+                    child: Row(children: [
+                      Expanded(
+                        child: Text(
+                          defaultTargetPlatform == TargetPlatform.iOS ? l('Lock with Face ID or passcode', '用面容 ID 或密码锁住') : l('Lock with fingerprint or PIN', '用指纹或密码锁住'),
+                          style: TextStyle(fontSize: 17, height: 1.3, color: pal.label),
+                        ),
+                      ),
+                      CupertinoSwitch(
+                        key: const ValueKey('sw-aboutLock'),
+                        value: s.aboutLock,
+                        activeTrackColor: pal.tint,
+                        inactiveTrackColor: pal.fill2,
+                        onChanged: (v) {
+                          Haptics.play('select');
+                          s.set(() => s.aboutLock = v);
+                        },
+                      ),
+                    ]),
+                  ),
+                ),
+              ],
+            ),
+          if (b != null) ...[
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
               child: Pressable(

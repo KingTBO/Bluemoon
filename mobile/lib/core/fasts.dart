@@ -2,6 +2,7 @@
 import 'dart:math' as math;
 
 import 'dates.dart';
+import 'edition.dart';
 import 'plans.dart' show customLong;
 
 class Fast {
@@ -143,6 +144,10 @@ String careEase(String key) => key == 'preg'
 const wUnit = {'kg': 1.0, 'lb': 2.20462, 'jin': 2.0};
 double kgTo(double kg, String u) => kg * (wUnit[u] ?? 1);
 double toKg(double v, String u) => v / (wUnit[u] ?? 1);
+
+/// The units offered on the weight wheels. 斤 is offered in Chinese only (Tengbo, 2026-11-30); 轻伴 offers 斤 and 公斤
+/// only, no pounds (Tengbo, 2026-12-14: nobody in mainland China weighs in pounds).
+List<String> weightUnits(bool zh) => isChina ? const ['jin', 'kg'] : (zh ? const ['kg', 'lb', 'jin'] : const ['kg', 'lb']);
 
 /// Age now, from About you ({age, at, ageAt?, bday?}). With a birthday ('MM-DD') it goes up on the birthday; without one,
 /// once a year on the day the age was given (Tengbo, 2026-11-30). 29 February counts on 28 February in other years.

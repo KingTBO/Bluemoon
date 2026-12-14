@@ -147,6 +147,12 @@ class Store extends ChangeNotifier {
   /// Me's Sounds switch (0.165.0, docs/sounds.md): the app's own sounds. The phone's silent mode also silences them; no night rule (0.204.0).
   bool sounds = true;
 
+  /// About you asks for Face ID, a fingerprint or the passcode before it opens (0.258.0; on unless turned off in About you).
+  bool aboutLock = true;
+
+  /// Whether About you has anything to lock: a weight or a birthday.
+  bool get aboutLocks => aboutLock && (body != null || bday != null);
+
   /// First-time hints on Today (since 0.147.0; Tengbo picked them from pictures, 2026-12-04). [hintsOn] is decided once,
   /// on Today's first look after setup: on for someone with no fasts, off for everyone else (a restored backup, an
   /// update on a phone that already fasted). [hintsDone] are the hints done, in [hintOrder]; [hintsAt] when the last
@@ -282,6 +288,7 @@ class Store extends ChangeNotifier {
     final p = (j['prefs'] as Map<String, dynamic>?) ?? const {};
     haptics = p['haptics'] != false;
     sounds = p['sounds'] != false;
+    aboutLock = p['aboutLock'] != false;
     Sounds.enabled = sounds;
     liveOn = p['live'] != false;
     health = {for (final e in ((p['health'] as Map?) ?? const {}).entries) '${e.key}': e.value == true};
@@ -341,7 +348,7 @@ class Store extends ChangeNotifier {
   Map<String, dynamic> toJson() {
     final r = jsonDecode(jsonEncode(_raw)) as Map<String, dynamic>;
     Map<String, dynamic> sub(String k) => (r[k] is Map) ? (r[k] as Map).cast<String, dynamic>() : <String, dynamic>{};
-    final p = sub('prefs')..remove('usualStart')..remove('d3')..remove('backupAsked')..remove('saveAsk')..remove('live')..remove('health')..remove('sounds')..remove('quietNight');
+    final p = sub('prefs')..remove('usualStart')..remove('d3')..remove('backupAsked')..remove('saveAsk')..remove('live')..remove('health')..remove('sounds')..remove('quietNight')..remove('aboutLock');
     return {
       ...r,
       ...{
@@ -382,7 +389,7 @@ class Store extends ChangeNotifier {
         'unlocked': {for (final e in unlocked.entries) '${e.key}': e.value},
         'startedAt': startedAt,
         'hints': hintsOn == null ? null : {'on': hintsOn, 'done': hintsDone, 'at': hintsAt, if (glowSeen) 'glow': true},
-        'prefs': {...p, 'haptics': haptics, if (!sounds) 'sounds': false, if (!liveOn) 'live': false, if (health.values.any((v) => v)) 'health': {for (final e in health.entries) if (e.value) e.key: true}, 'showElapsed': showElapsed, if (usualStart != null) 'usualStart': usualStart, if (d3 == Device.lowRam) 'd3': d3, if (saveAsk != null) 'saveAsk': saveAsk},
+        'prefs': {...p, 'haptics': haptics, if (!sounds) 'sounds': false, if (!aboutLock) 'aboutLock': false, if (!liveOn) 'live': false, if (health.values.any((v) => v)) 'health': {for (final e in health.entries) if (e.value) e.key: true}, 'showElapsed': showElapsed, if (usualStart != null) 'usualStart': usualStart, if (d3 == Device.lowRam) 'd3': d3, if (saveAsk != null) 'saveAsk': saveAsk},
         'mod': mod,
         'del': del,
         'cloudUid': cloudUid,
@@ -483,7 +490,8 @@ class Store extends ChangeNotifier {
   bool birthday(int now) => bdays(now).contains(dayKey(now));
 
   /// Age now: from the birthday when there is one, else from About you's age (it goes up once a year).
-  int? ageNow(DateTime now) => bday != null ? ageOn(bday!, now) : (body == null ? null : bodyAge(body!, now));
+  /// A weight added later in Me carries no age (0.258.0), so then there is none until a birthday is given.
+  int? ageNow(DateTime now) => bday != null ? ageOn(bday!, now) : (body?['age'] == null ? null : bodyAge(body!, now));
 
   /// Gives the birthday once (setup or Me); from then on it is not changed in the app.
   void setBirthday(DateTime d) => set(() {

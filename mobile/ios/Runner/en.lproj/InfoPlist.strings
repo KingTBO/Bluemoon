@@ -7,3 +7,4 @@
 "NSPhotoLibraryUsageDescription" = "Bluemoon never reads your photos. It only adds an invite QR code when you save one.";
 "NSHealthShareUsageDescription" = "Bluemoon reads your weight from your scale, and your sleep and resting heart rate during fasts, only if you turn them on in Me. It stays on this phone and is never shared with friends.";
 "NSHealthUpdateUsageDescription" = "Bluemoon saves the weight you enter to Apple Health, only if you turn it on in Me.";
+"NSFaceIDUsageDescription" = "Face ID keeps About you (your weight and age) for your eyes only.";
