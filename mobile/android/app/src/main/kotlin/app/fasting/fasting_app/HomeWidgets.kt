@@ -59,6 +59,12 @@ object HomeWidgets {
                     update(ctx)
                     result.success(null)
                 }
+                // the group's widget (GroupWidgets.kt, lib/native/group_widget.dart)
+                "group" -> {
+                    GroupWidgets.save(ctx, call.arguments as? String ?: "")
+                    result.success(true)
+                }
+                "groupOn" -> result.success(GroupWidgets.placed(ctx))
                 else -> result.notImplemented()
             }
         }

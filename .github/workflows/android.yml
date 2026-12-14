@@ -235,7 +235,7 @@ jobs:
           if [ "${{ github.event_name }}" = workflow_dispatch ]; then go=true; fi
           if [ "${{ github.event_name }}" = pull_request ]; then
             gh api "repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}/files" --paginate --jq '.[].filename' > "$RUNNER_TEMP/files.txt" || true
-            if grep -Eq 'HomeWidgets\.kt|WidgetPreviewActivity\.kt|res/layout/widget_|res/xml/widget_|widget_shot\.sh' "$RUNNER_TEMP/files.txt"; then go=true; fi
+            if grep -Eq 'HomeWidgets\.kt|GroupWidgets\.kt|WidgetPreviewActivity\.kt|res/layout/widget_|res/xml/widget_|widget_shot\.sh' "$RUNNER_TEMP/files.txt"; then go=true; fi
             if printf '%s' "$LABELS" | grep -q '"widget-shot"'; then go=true; fi
           fi
           echo "go=$go" >> "$GITHUB_OUTPUT"

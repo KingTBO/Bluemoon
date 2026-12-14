@@ -55,6 +55,21 @@ enum Sample {
     return s
   }
 
+  /// a group of [n] for the group's widget
+  static func group(_ n: Int, zh: Bool) -> GroupState {
+    var g = GroupState.sample(zh: zh)
+    let pics = ["crescent", "lantern", "sunrise", "drop", "tea", "star", "full", "stars", "eclipse", "crescent"]
+    let st = ["f", "r", "f", "d", "n", "n", "f", "n", "d", "n"]
+    g.people = (0..<n).map { (pics[$0 % 10], st[$0 % 10]) }
+    return g
+  }
+
+  /// the app has not looked for three hours: nobody is marked
+  static func stale(_ g0: GroupState) -> GroupState { var g = g0; g.until = now.addingTimeInterval(-60); return g }
+
+  /// nobody fasting
+  static func quiet(_ g0: GroupState) -> GroupState { var g = g0; g.people = g.people.map { ($0.0, $0.1 == "d" ? "d" : "n") }; return g }
+
   /// the same moment as Bluemoon shows it (English, or 中文 with [zh])
   static func bm(_ s0: WidgetState, zh: Bool = false) -> WidgetState {
     var s = s0
@@ -134,6 +149,17 @@ struct Board: View {
         acc(Sample.fast(night: false, done: 16.8), .accessoryRectangular, w: 172, h: 76)
         acc(Sample.fast(night: true, done: 11.8), .accessoryInline, w: 240, h: 22)
         acc(Sample.eat(night: true), .accessoryInline, w: 240, h: 22)
+      case "group":
+        // the group's widget (0.263.0): six people, a full group of ten, a stale look and no group
+        row(grp(GroupState.sample(zh: false), false), grp(Sample.group(10, zh: false), false))
+        grp(GroupState.sample(zh: false), true)
+        grp(Sample.group(10, zh: false), true)
+        row(grp(Sample.stale(GroupState.sample(zh: false)), false), grp(nil, false))
+      case "group2":
+        row(grp(GroupState.sample(zh: true), false), grp(Sample.quiet(GroupState.sample(zh: true)), false))
+        grp(GroupState.sample(zh: true), true)
+        grp(Sample.quiet(GroupState.sample(zh: false)), true)
+        grp(Sample.stale(GroupState.sample(zh: false)), true)
       case "bm":
         row(small(Sample.bm(Sample.fast(night: true, done: 11.8))), small(Sample.bm(Sample.fast(night: false, done: 13.9))))
         row(small(Sample.bm(Sample.eat(night: true))), small(Sample.bm(Sample.base(night: true))))
@@ -165,6 +191,13 @@ struct Board: View {
       }
       Spacer()
     }
+  }
+
+  func grp(_ g: GroupState?, _ medium: Bool) -> some View {
+    GroupWidgetView(g: g, t: Sample.now, own: true, medium: medium)
+      .frame(width: medium ? 338 : 158, height: 158)
+      .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+      .shadow(color: .black.opacity(0.22), radius: 9, y: 6)
   }
 
   func row<A: View, B: View>(_ a: A, _ b: B) -> some View { HStack(spacing: 22) { a; b } }

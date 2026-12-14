@@ -47,6 +47,8 @@ class LiveFast {
       } else if (u.host == 'start') {
         s.goTab?.call(0); // Start in the eating window's Live Activity or notification
         startFromLink(s, Now.ms());
+      } else if (u.host == 'friends') {
+        s.goTab?.call(2); // the group's Home Screen widget (group_widget.dart)
       } else if (u.host == 'body') {
         openBody(s);
       } else {

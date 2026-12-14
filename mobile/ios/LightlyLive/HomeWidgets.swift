@@ -1173,3 +1173,202 @@ struct BMInline: View {
     .qbBackground(own: false) { Color.clear }
   }
 }
+
+// MARK: - The group's widget (0.263.0)
+
+// Tengbo, 2026-12-14: "不打开App也看到朋友", picked "W2 头像" from pictures: the faces of one group in a row, lit for who is
+// fasting, with the group's name and one line. A widget of its own beside the fast's. The app hands over the group's
+// name and, per person, a picture's name and one of four states (lib/native/group_widget.dart), in a second keychain
+// item; never a name, hours, times or days in a row. The extension cannot read the group itself, so after `until`
+// (three hours after the app's last look, or midnight) it stops saying who is fasting and shows the faces plainly.
+
+struct GroupState {
+  var zh = false
+  var name = ""
+  var until = Date.distantPast
+  /// each person: the picture ("crescent" ...) and f (fasting), r (goal reached), d (fasted today) or n
+  var people: [(String, String)] = []
+
+  static func load() -> GroupState? {
+    let q: [String: Any] = [
+      kSecClass as String: kSecClassGenericPassword,
+      kSecAttrService as String: WidgetState.service,
+      kSecAttrAccount as String: WidgetState.appId + ".group",
+      kSecReturnData as String: true,
+      kSecMatchLimit as String: kSecMatchLimitOne,
+    ]
+    var out: CFTypeRef?
+    guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let d = out as? Data else { return nil }
+    return GroupState(json: d)
+  }
+
+  init() {}
+
+  init?(json: Data) {
+    guard let o = (try? JSONSerialization.jsonObject(with: json)) as? [String: Any] else { return nil }
+    zh = (o["lang"] as? String ?? "en") == "zh"
+    name = o["name"] as? String ?? ""
+    if let u = o["until"] as? NSNumber { until = Date(timeIntervalSince1970: u.doubleValue / 1000) }
+    people = (o["people"] as? [[Any]] ?? []).compactMap { e in
+      guard e.count == 2, let a = e[0] as? String, let s = e[1] as? String else { return nil }
+      return (a, s)
+    }
+    if people.isEmpty { return nil }
+  }
+
+  /// A group of six in the evening, for the gallery.
+  static func sample(zh: Bool = WidgetState.china) -> GroupState {
+    var g = GroupState()
+    g.zh = zh
+    g.name = zh ? "早起小队" : "Morning crew"
+    g.until = Date().addingTimeInterval(3 * 3600)
+    g.people = [("crescent", "f"), ("lantern", "r"), ("sunrise", "f"), ("drop", "d"), ("tea", "n"), ("star", "n")]
+    return g
+  }
+
+  /// The line under the name at `t`: who is fasting while the look is fresh, else how many people.
+  func line(_ t: Date, long: Bool) -> String {
+    let n = people.count
+    if t >= until { return zh ? "\(n) 位朋友" : (n == 1 ? "1 person" : "\(n) people") }
+    let f = people.filter { $0.1 == "f" }.count, r = people.filter { $0.1 == "r" }.count
+    if f + r == 0 { return zh ? "现在没人在断食" : "No one fasting right now" }
+    if !long || r == 0 || f == 0 {
+      if r > 0 && f == 0 && long { return zh ? "\(r) 人已到目标" : "\(r) reached goal" }
+      return zh ? "\(f + r) 人断食中" : "\(f + r) fasting now"
+    }
+    return zh ? "\(f) 人断食中 · \(r) 人已到目标" : "\(f) fasting · \(r) reached goal"
+  }
+}
+
+struct GroupEntry: TimelineEntry {
+  let date: Date
+  let g: GroupState?
+}
+
+struct GroupProvider: TimelineProvider {
+  func placeholder(in context: Context) -> GroupEntry { GroupEntry(date: Date(), g: .sample()) }
+
+  func getSnapshot(in context: Context, completion: @escaping (GroupEntry) -> Void) {
+    completion(GroupEntry(date: Date(), g: (context.isPreview ? nil : GroupState.load()) ?? .sample()))
+  }
+
+  func getTimeline(in context: Context, completion: @escaping (Timeline<GroupEntry>) -> Void) {
+    let now = Date(), g = GroupState.load()
+    var entries = [GroupEntry(date: now, g: g)]
+    // when the look goes stale the faces stop saying who is fasting
+    if let g, g.until > now { entries.append(GroupEntry(date: g.until, g: g)) }
+    completion(Timeline(entries: entries, policy: .never))
+  }
+}
+
+struct GroupWidget: Widget {
+  static let kind = "GroupWidget"
+
+  var body: some WidgetConfiguration {
+    StaticConfiguration(kind: GroupWidget.kind, provider: GroupProvider()) { e in
+      GroupWidgetView(g: e.g, t: e.date)
+        .contentTransition(.identity)
+        .transition(.identity)
+        .animation(nil, value: e.date)
+    }
+    .configurationDisplayName(WidgetState.china ? "朋友" : "Friends")
+    .description(WidgetState.china ? "小组里谁在断食，一眼看到。" : "See who in your group is fasting.")
+    .supportedFamilies([.systemSmall, .systemMedium])
+    .qbMarginsOff()
+  }
+}
+
+/// One person: their picture in a circle; a gold ring while they fast, dim when they are not fasting today.
+struct GroupFace: View {
+  let pic: String
+  let state: String
+  let size: CGFloat
+
+  var body: some View {
+    let on = state == "f" || state == "r"
+    Image("Face_" + pic)
+      .resizable()
+      .scaledToFill()
+      .frame(width: size, height: size)
+      .clipShape(Circle())
+      .opacity(state == "n" ? 0.34 : 1)
+      .padding(3)
+      .overlay(Circle().strokeBorder(BM.yellow.opacity(on ? 1 : 0), lineWidth: 1.6))
+  }
+}
+
+struct GroupWidgetView: View {
+  let g: GroupState?
+  let t: Date
+  var own = false
+  var medium: Bool? = nil
+  @Environment(\.widgetFamily) private var family
+
+  private var wide: Bool { medium ?? (family == .systemMedium) }
+  private var zh: Bool { g?.zh ?? WidgetState.china }
+  private func font(_ size: CGFloat, _ w: Font.Weight) -> Font { zh ? QB.label(size, w) : BM.font(size, w) }
+
+  /// the people as the widget shows them: stale, everyone plain
+  private var faces: [(String, String)] {
+    guard let g else { return [] }
+    return t >= g.until ? g.people.map { ($0.0, "d") } : g.people
+  }
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 0) {
+      if g == nil {
+        Spacer(minLength: 0)
+        Text(zh ? "朋友" : "FRIENDS").font(font(11, .semibold)).tracking(zh ? 0.4 : 1.4).opacity(0.62)
+        Text(zh ? "打开 App 看看小组" : "Open the app to see your group")
+          .font(font(wide ? 17 : 15, .semibold)).lineLimit(2).padding(.top, 3)
+      } else {
+        if wide { line } else { grid }
+        Spacer(minLength: 0)
+        Text(zh ? g!.name : g!.name.uppercased()).font(font(11, .semibold)).tracking(zh ? 0.4 : 1.4).opacity(0.62).lineLimit(1)
+        Text(g!.line(t, long: wide)).font(font(wide ? 17 : 15, .semibold)).lineLimit(1).minimumScaleFactor(0.8).padding(.top, 3)
+      }
+    }
+    .foregroundColor(.white)
+    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    .padding(.horizontal, wide ? 16 : 14)
+    .padding(.top, 14)
+    .padding(.bottom, 14)
+    .qbBackground(own: own) { QBLook(night: true, spring: false).background }
+    .widgetURL(Live.friendsURL)
+  }
+
+  private func row(_ p: [(String, String)], size: CGFloat, gap: CGFloat) -> some View {
+    HStack(spacing: gap) {
+      ForEach(0..<p.count, id: \.self) { i in GroupFace(pic: p[i].0, state: p[i].1, size: size) }
+    }
+  }
+
+  /// the wide widget: one row; past six the faces are smaller, and past eight the eighth place says how many more,
+  /// so the row (8 x 32 points) fits the narrowest iPhone and never squeezes the margins
+  private var line: some View {
+    let p = faces, small = p.count > 6, more = p.count > 8 ? p.count - 7 : 0
+    return HStack(spacing: small ? 2 : 8) {
+      row(more > 0 ? Array(p.prefix(7)) : p, size: small ? 24 : 38, gap: small ? 2 : 8)
+      if more > 0 {
+        Text("+\(more)").font(BM.font(10, .semibold)).opacity(0.7).frame(width: 30, height: 30)
+          .background(Circle().fill(Color.white.opacity(0.12)).padding(3))
+      }
+    }
+  }
+
+  /// the small widget: up to six faces in two rows of three; with more people the sixth place says how many more
+  private var grid: some View {
+    let p = faces, more = p.count > 6 ? p.count - 5 : 0
+    let shown = more > 0 ? Array(p.prefix(5)) : p
+    return VStack(alignment: .leading, spacing: 5) {
+      row(Array(shown.prefix(3)), size: 30, gap: 6)
+      HStack(spacing: 6) {
+        if shown.count > 3 { row(Array(shown.dropFirst(3)), size: 30, gap: 6) }
+        if more > 0 {
+          Text("+\(more)").font(BM.font(12, .semibold)).opacity(0.7).frame(width: 36, height: 36)
+            .background(Circle().fill(Color.white.opacity(0.12)).padding(3))
+        }
+      }
+    }
+  }
+}

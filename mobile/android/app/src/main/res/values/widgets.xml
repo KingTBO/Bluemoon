@@ -5,4 +5,8 @@
     <string name="widget_small_desc">Your fast’s Moon and the time left.</string>
     <string name="widget_medium_label">Fast and Start</string>
     <string name="widget_medium_desc">Your fast’s Moon, the time left, and Start when nothing runs.</string>
+    <string name="widget_group_small_label">Friends</string>
+    <string name="widget_group_small_desc">See who in your group is fasting.</string>
+    <string name="widget_group_medium_label">Friends, wide</string>
+    <string name="widget_group_medium_desc">See who in your group is fasting.</string>
 </resources>

@@ -115,6 +115,20 @@
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_medium"/>
         </receiver>
         <receiver android:name=".WidgetTick" android:exported="false"/>
+        <!-- the group's Home Screen widgets (GroupWidgets.kt, docs/widgets.md): the faces of one group, small and medium -->
+        <receiver android:name=".GroupWidgetSmall" android:exported="true" android:label="@string/widget_group_small_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_group_small"/>
+        </receiver>
+        <receiver android:name=".GroupWidgetMedium" android:exported="true" android:label="@string/widget_group_medium_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_group_medium"/>
+        </receiver>
+        <receiver android:name=".GroupTick" android:exported="false"/>
         <!-- Draws the widgets' own views on a plain screen for the emulator pictures (tool/widget_shot.sh); not exported,
              so only adb as root can open it -->
         <activity android:name=".WidgetPreviewActivity" android:exported="false" android:theme="@android:style/Theme.NoTitleBar.Fullscreen"/>
