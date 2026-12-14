@@ -231,7 +231,10 @@ async function main() {
   console.log(`Added to "${group.attributes.name}".`);
 
   // older builds that are only waiting for review: out of the way
-  const waiting = others.filter((b) => ext(b) === 'WAITING_FOR_BETA_REVIEW' && Number(b.attributes.version) < Number(buildNo));
+  // older = uploaded earlier, not a lower number: build numbers start at 1 again with each TestFlight version (v0.262.2),
+  // so a waiting 0.155.1 (527) is older than 0.262.2 (1)
+  const at = (b) => Date.parse(b.attributes.uploadedDate ?? '') || 0;
+  const waiting = others.filter((b) => ext(b) === 'WAITING_FOR_BETA_REVIEW' && at(b) < at(build));
   const expire = async () => {
     for (const b of waiting) {
       try {
