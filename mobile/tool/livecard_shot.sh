@@ -61,6 +61,9 @@ NOW=$(($(adb shell date +%s | tr -d '\r') * 1000))
 H=3600000
 M=60000
 
+there() { adb shell dumpsys notification --noredact | grep -c "pkg=$PKG.*id=7301" | tr -d '\r'; }
+MISSING=
+
 # $1 = the picture's name, $2 = the fast as LiveFast keeps it (JSON, see save() in LiveFast.kt)
 post() {
   adb shell am force-stop "$PKG" >/dev/null 2>&1
@@ -69,8 +72,17 @@ post() {
   adb shell "mkdir -p $DATA/shared_prefs"
   adb push "$OUT/lightly_live.xml" "$DATA/shared_prefs/lightly_live.xml" >/dev/null
   adb shell "chown $UID_:$UID_ $DATA/shared_prefs $DATA/shared_prefs/lightly_live.xml; chmod 660 $DATA/shared_prefs/lightly_live.xml; restorecon -R $DATA/shared_prefs" 2>/dev/null
-  adb shell am broadcast -n "$PKG/app.fasting.fasting_app.LiveTick" >/dev/null 2>&1
-  sleep 3
+  # force-stop also takes the app's notifications away, sometimes a moment later: wait until the new card is really there
+  # (0.256.0: two pictures of a run showed an empty shade), waking the alarm again if it is not
+  sleep 2
+  local i
+  for i in 1 2 3 4 5 6; do
+    adb shell am broadcast -n "$PKG/app.fasting.fasting_app.LiveTick" >/dev/null 2>&1
+    sleep 3
+    [ "$(there)" -ge 1 ] 2>/dev/null && return 0
+  done
+  echo "::error::No card from the app for $1."
+  MISSING=1
 }
 shade() { # $1 = the picture's name
   adb shell cmd statusbar expand-notifications
@@ -80,7 +92,6 @@ shade() { # $1 = the picture's name
   adb shell cmd statusbar collapse
   sleep 1
 }
-there() { adb shell dumpsys notification --noredact | grep -c "pkg=$PKG.*id=7301" | tr -d '\r'; }
 
 # a fast that started at $1 ms ago, with a goal $2 ms from now, flame (12 h) at $3, sky turn $4 (0 night, 1 day), lang $5
 fast() { echo "{\"start\":$((NOW - $1)),\"goal\":$((NOW + $2)),\"goalH\":$(( ($1 + $2) / H )),\"lang\":\"$5\",\"ram\":false,\"sky\":[[$((NOW - H)),$4]],\"flame\":$((NOW - $1 + 12 * H)),\"marks\":[],\"win\":false,\"lastH\":0,\"until\":0}"; }
@@ -119,3 +130,4 @@ for f in sorted(glob.glob(os.path.join(sys.argv[1], "*.png"))):
         print(s[i:i + 20000])
     print("=====END")
 PY
+[ -z "$MISSING" ] || exit 1

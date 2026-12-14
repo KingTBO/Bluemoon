@@ -9,6 +9,7 @@ Bluemoon and the China edition 轻伴 are kept apart for testers (Tengbo, 2026-1
 ## 0.256.0
 
 - **design**: The line on Android's lock screen card of a running fast is one colour again and means one thing: how far the fast has come, from the start (left dot) to the goal (right dot), as on iPhone. Tengbo: "is the line clear enough to the users that what does it mean? Like for me, I cant tell which part of the line means which or what" (picked "A · One colour, one meaning"). The amber part for fat burning is gone; the stage stays in words on the second line.
+- **chore**: The "livecard" check waits until the card is really there before each picture, and fails if one never comes (two pictures of a run showed an empty shade: stopping the app takes its notification away a moment later).
 - Tested: `version_test`; the Kotlin is built by this pull request's Android jobs and the card photographed by "livecard".
 
 ## 0.255.1
