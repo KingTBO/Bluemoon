@@ -40,8 +40,8 @@ import java.util.Locale
  * A notification can't draw, so the line is a picture made here and shown in the app's own layout.
  * Only Android's own styles may be a Live Update, so on Android 16 and newer the fast is one instead (Tengbo, 12 Dec
  * 2026, picked "A · Pill, Android's own bar" after asking how people get back to the app from the lock screen): a pill
- * in the status bar and on the lock screen that opens the app, and Android's straight bar, cream up to the moment fat
- * burning begins and amber after it (0.255.0; the sunrise and sunset marks are gone). Older phones keep the curved line
+ * in the status bar and on the lock screen that opens the app, and Android's straight bar in one colour, from the start
+ * to the goal (0.256.0; no sunrise and sunset marks, no amber for the stage). Older phones keep the curved line
  * (CURVE_EVERYWHERE).
  * Quiet at the start, a countdown near the end: with more than 4 hours left nothing counts; in the last 4 hours the
  * notification's own countdown runs (it counts by itself). The line and the moon or sun move when the app ticks (every minute while it is open) or when a quiet alarm
@@ -280,26 +280,21 @@ object LiveFast {
             // Android 16: a Live Update (status bar chip + the card on the lock screen), promoted by Android when allowed.
             // Redrawn 0.255.0 (Tengbo, 13 Dec 2026: "The lock screen widget on Android looks so bad"; picked "A · One Moon,
             // the stage on the bar", then had the Moon off the bar as on iPhone): two lines of words, one Moon (beside the
-            // words, where iPhone has its disc; the bar is a plain line between two dots), no squares
-            // for sunrise and sunset (the Moon turning into the Sun says it), and the stage on the bar itself: the bar is
-            // the Moon's cream up to the moment fat burning begins and warm amber after it. Only Android's own card may be
-            // a Live Update, so the words, the bar's colours and the Moon are all we draw.
-            val amber = Color.rgb(0xE9, 0xA6, 0x40)
+            // words, where iPhone has its disc; the bar is a plain line between two dots), no squares for sunrise and
+            // sunset (the Moon turning into the Sun says it). Only Android's own card may be a Live Update, so the words,
+            // the bar's colour and the Moon are all we draw. One colour since 0.256.0 (Tengbo, 14 Dec 2026: "I cant tell
+            // which part of the line means which or what"; picked "A · One colour, one meaning"): the line only says how
+            // far the fast has come from its start to its goal, as on iPhone; the stage is said in words.
             val first = if (sun) Color.rgb(0xF5, 0xD2, 0x8C) else Color.rgb(0xCF, 0xC3, 0xA6)
-            val split = if (!ram && f.flame > f.start && f.flame < f.goal) ((f.flame - f.start) * MAX / total).toInt().coerceIn(1, MAX - 1) else 0
-            val segments = if (split > 0) listOf(
-                Notification.ProgressStyle.Segment(split).setColor(first),
-                Notification.ProgressStyle.Segment(MAX - split).setColor(amber),
-            ) else listOf(Notification.ProgressStyle.Segment(MAX).setColor(first))
             b.setStyle(
                 Notification.ProgressStyle()
                     .setStyledByProgress(true)
-                    .setProgressSegments(segments)
+                    .setProgressSegments(listOf(Notification.ProgressStyle.Segment(MAX).setColor(first)))
                     .setProgress(p)
                     // a plain line between a dot at each end, as on iPhone's Lock Screen: nothing rides it (Tengbo, 13 Dec
                     // 2026: "why we use the moon on the Android bar tho, on iOS, its nothing")
                     .setProgressStartIcon(Icon.createWithResource(ctx, R.drawable.live_dot).setTint(first))
-                    .setProgressEndIcon(Icon.createWithResource(ctx, R.drawable.live_dot).setTint(if (split > 0) amber else first))
+                    .setProgressEndIcon(Icon.createWithResource(ctx, R.drawable.live_dot).setTint(first))
             )
                 // the Moon or Sun beside the words, where iPhone has its disc
                 .setLargeIcon(ball)
