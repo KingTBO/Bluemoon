@@ -6,6 +6,12 @@ Categories: **feature**, **fix**, **design**, **copy**, **docs**, **performance*
 
 Bluemoon and the China edition 轻伴 are kept apart for testers (Tengbo, 2026-12-06): a change only to 轻伴 says so in its first sentence (start it with "轻伴 (China edition):" or name the China edition), and Bluemoon's TestFlight "What to Test" leaves it out (`mobile/tool/testflight_external.mjs`). A change to both does not name 轻伴 in its first sentence.
 
+## 0.256.0
+
+- **design**: The line on Android's lock screen card of a running fast is one colour again and means one thing: how far the fast has come, from the start (left dot) to the goal (right dot), as on iPhone. Tengbo: "is the line clear enough to the users that what does it mean? Like for me, I cant tell which part of the line means which or what" (picked "A · One colour, one meaning"). The amber part for fat burning is gone; the stage stays in words on the second line.
+- **chore**: The "livecard" check waits until the card is really there before each picture, and fails if one never comes (two pictures of a run showed an empty shade: stopping the app takes its notification away a moment later).
+- Tested: `version_test`; the Kotlin is built by this pull request's Android jobs and the card photographed by "livecard".
+
 ## 0.255.1
 - **fix**: deleting an account made with Sign in with Apple now also revokes Apple's sign-in, as Apple's App Review asks (guideline 5.1.1(v); Tengbo, 2026-12-13: "make sure you check this before we submit it"). On iPhone, after the hold on Delete account, Apple's own sheet asks once to confirm with Face ID; closing it deletes nothing. Email, Google and phone accounts see no change. The server swaps Apple's one-time code for Apple's token and revokes it, then deletes as before; if Apple can't be reached, the account is still deleted. It starts working once Apple's key is set on the server (Bluemoon: four `APPLE_*` function secrets for `delete-account`; 轻伴 (China edition) server: `bash install.sh siwa`); until then nothing changes.
 - **chore**: privacy manifests (`PrivacyInfo.xcprivacy`) for the iPhone app and its widgets and Live Activity, which App Store Connect asks for: no tracking, why the app uses UserDefaults (CA92.1), and what the app keeps for people who sign in or send feedback (health, email, phone, name, profile picture, user id, group names and messages), only to make the app work.
