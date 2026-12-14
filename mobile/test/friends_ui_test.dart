@@ -53,7 +53,30 @@ class FakeFriends {
 
   /// Today's cheers, who to whom (0.144.0's group_cheers); null is a database without group_cheers.
   final List<Map<String, dynamic>>? cheers;
-  FakeFriends({this.profile = true, List<Map<String, dynamic>>? groups, this.size = 6, this.more = const {}, this.old = false, this.oldKids = false, this.cheers}) : groups = groups ?? [];
+
+  /// Fasting together (0.260.0, group_fasts.sql): false is a database from before it (no group_fast). [ask] is g1's ask
+  /// for today as group_fast returns it, or null; ask_fast, join_fast and leave_fast change it.
+  final bool together;
+  Map<String, dynamic>? ask;
+  FakeFriends({this.profile = true, List<Map<String, dynamic>>? groups, this.size = 6, this.more = const {}, this.old = false, this.oldKids = false, this.cheers, this.together = false, this.ask}) : groups = groups ?? [];
+
+  static const _me = {'user_id': 'u1', 'display_name': 'Tengbo', 'avatar': 'crescent', 'is_me': true};
+
+  /// An ask as group_fast returns it: Maya's, with Arjun in; [start] for the same time, [hours] for the same plan.
+  static Map<String, dynamic> askOf({DateTime? start, int? hours, bool mine = false, bool fromMe = false}) => {
+        'id': 'f1',
+        'kind': start != null ? 'time' : 'plan',
+        'start_at': start?.toUtc().toIso8601String(),
+        'goal_hours': hours,
+        'from_name': fromMe ? 'Tengbo' : 'Maya',
+        'from_me': fromMe,
+        'mine': mine || fromMe,
+        'people': [
+          if (fromMe) _me else {'user_id': 'u2', 'display_name': 'Maya', 'avatar': 'lantern', 'is_me': false},
+          if (!fromMe) {'user_id': 'u3', 'display_name': 'Arjun', 'avatar': 'sunrise', 'is_me': false},
+          if (mine && !fromMe) _me,
+        ],
+      };
 
   /// A cheer [from] one person [to] another, [min] minutes ago.
   static Map<String, dynamic> ch(String from, String to, int min) => {'from_user': from, 'to_user': to, 'at': DateTime.now().toUtc().subtract(Duration(minutes: min)).toIso8601String()};
@@ -116,6 +139,19 @@ class FakeFriends {
         return j([{'status': 'ok', 'group_id': 'g1'}]);
       case 'leave_group':
         groups = [];
+        return j(null);
+      case 'group_fast' when together:
+        return j(a['p_gid'] == 'g1' && ask != null ? [ask] : []);
+      case 'ask_fast' when together:
+        if (ask != null) return j({'code': 'P0001', 'message': 'taken'}, 400);
+        ask = askOf(start: a['p_start'] == null ? null : DateTime.parse(a['p_start'] as String), hours: (a['p_hours'] as num?)?.toInt(), fromMe: true);
+        return j('f1');
+      case 'join_fast' when together:
+        ask = {...?ask, 'mine': true, 'people': [...(ask?['people'] as List? ?? const []), _me]};
+        return j(null);
+      case 'leave_fast' when together:
+        final rest = [for (final x in (ask?['people'] as List? ?? const [])) if ((x as Map)['is_me'] != true) x];
+        ask = rest.isEmpty ? null : {...?ask, 'mine': false, 'people': rest};
         return j(null);
       case 'publish_me' when (old && a.containsKey('p_streak')) || (oldKids && a.containsKey('p_kids')):
         return j({'code': 'PGRST202', 'message': 'Could not find the function public.publish_me in the schema cache'}, 404);

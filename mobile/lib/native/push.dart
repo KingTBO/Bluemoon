@@ -72,7 +72,7 @@ class Push {
       sync();
     });
     _p!.onMessage.listen((data) {
-      if (data['kind'] == 'cheer' || data['kind'] == 'suhoor' || data['kind'] == 'eid') _s?.friends.refresh(); // the cheer flies in when Friends is next on screen
+      if (data['kind'] == 'cheer' || data['kind'] == 'suhoor' || data['kind'] == 'eid' || data['kind'] == 'together') _s?.friends.refresh(); // the cheer flies in when Friends is next on screen
     });
     _p!.onOpen.listen(_open);
     final first = await _p!.initial();
@@ -180,7 +180,7 @@ class Push {
   /// A tapped notification: Friends, on that group.
   Future<void> _open(Map<String, dynamic> data) async {
     final s = _s, gid = data['gid'] as String?;
-    if (s == null || !const {'cheer', 'suhoor', 'eid'}.contains(data['kind'])) return;
+    if (s == null || !const {'cheer', 'suhoor', 'eid', 'together'}.contains(data['kind'])) return;
     s.goTab?.call(2);
     final f = s.friends;
     if (gid == null) return;
