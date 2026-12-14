@@ -60,6 +60,10 @@ class FrView {
   /// Today's ask to fast together (0.260.0), or null; [askOff] when the database cannot say yet (group_fasts.sql not run).
   FrRow? ask;
   bool askOff = false;
+
+  /// 拍一拍 (0.262.0): who you may nudge now (can), who you nudged this week (done), who nudged you (to_me, names), and
+  /// whether you turned nudges off; null when the database cannot say yet (group_pats.sql not run).
+  FrRow? pats;
   FrView({required this.id, required this.name, required this.role, required this.n, required this.wk});
 }
 
@@ -118,13 +122,14 @@ class Friends extends ChangeNotifier {
         seen = {for (final e in ((j['seen'] as Map?) ?? const {}).entries) e.key as String: (e.value as num).toInt()};
         litSeen = {for (final e in ((j['lit'] as Map?) ?? const {}).entries) e.key as String: '${e.value}'};
         joined = (j['joined'] as Map?)?.cast<String, dynamic>();
+        patsOn = j['pats'] != false;
         wk = {for (final e in ((j['wk'] as Map?) ?? const {}).entries) e.key as String: ?FrWeek.fromJson(e.value)};
       }
     } catch (_) {}
   }
 
   void save() {
-    s.prefs?.setString(_k, jsonEncode({'groups': groups, 'profile': profile, 'at': at, 'err': err, 'joinCode': joinCode, 'uid': uid, 'wk': wk, 'tip': tip, 'seen': seen, 'lit': litSeen, 'joined': ?joined}));
+    s.prefs?.setString(_k, jsonEncode({'groups': groups, 'profile': profile, 'at': at, 'err': err, 'joinCode': joinCode, 'uid': uid, 'wk': wk, 'tip': tip, 'seen': seen, 'lit': litSeen, 'joined': ?joined, if (!patsOn) 'pats': false}));
   }
 
   void _say() => notifyListeners();
@@ -239,6 +244,7 @@ class Friends extends ChangeNotifier {
       }
       if (cheers != null) w.ch = await cheers;
       if (idx.contains(6)) await _loadAsk(v, t);
+      if (idx.contains(6)) await _loadPats(v, t);
       w.err = '';
     } catch (e) {
       w.err = frErrorKey(e);
@@ -358,6 +364,70 @@ class Friends extends ChangeNotifier {
     }
     if (e is CloudError && (e.status == 404 || m.contains('ask_fast') || m.contains('join_fast'))) return 'not_ready';
     return frErrorKey(e);
+  }
+
+  // ---------- 拍一拍 (0.262.0, supabase/group_pats.sql) ----------
+  /// Me's switch "Nudges from friends", kept on this phone and told to the server; Care mode turns it off by itself.
+  bool patsOn = true;
+
+  Future<void> _loadPats(FrView v, String t) async {
+    try {
+      final r = _rows(await cl.rpc('group_pats', {'p_gid': v.id, 'p_today': t}));
+      v.pats = r.isEmpty ? null : r.first;
+      // the server follows this phone: off in Care mode or when the switch is off, on otherwise
+      final want = patsOn && !s.care, off = v.pats?['off'] == true;
+      if (v.pats != null && off == want) {
+        cl.rpc('set_pats', {'p_on': want}).then((_) => v.pats?['off'] = !want).catchError((_) => null);
+      }
+    } catch (_) {
+      v.pats = null; // a database from before 0.262.0: no button, no line
+    }
+  }
+
+  static bool _in(Object? list, String uid) => list is List && list.contains(uid);
+
+  /// A friend who has not fasted for three days may get one nudge from you (the server decides who; never in Ramadan mode).
+  bool pattable(FrRow x) => view?.wk.day == 6 && x['is_me'] != true && x['status'] == 'none' && !s.ramMode(clock()) && _in(view?.pats?['can'], x['user_id'] as String? ?? '');
+
+  /// You nudged them in the last seven days.
+  bool patted(FrRow x) => view?.wk.day == 6 && x['is_me'] != true && x['status'] == 'none' && _in(view?.pats?['done'], x['user_id'] as String? ?? '');
+
+  /// The names of the friends who nudged you today or yesterday.
+  List<String> pattersOfMe() => [for (final n in (view?.pats?['to_me'] as List? ?? const [])) '$n'];
+
+  /// Nudge a friend: '' or an error key.
+  Future<String> pat(FrRow x) async {
+    final v = view, to = x['user_id'] as String? ?? '';
+    if (v == null || !signedIn || to.isEmpty) return 'failed';
+    try {
+      await cl.rpc('pat_friend', {'p_gid': v.id, 'p_to': to, 'p_today': today()});
+      final p = v.pats;
+      if (p != null) {
+        p['can'] = [for (final u in (p['can'] as List? ?? const [])) if (u != to) u];
+        p['done'] = [...(p['done'] as List? ?? const []), to];
+      }
+      _say();
+      // one notification to the friend (supabase/functions/cheer-push, kind 'pat')
+      cl.token().then((k) => cl.call('/functions/v1/cheer-push', method: 'POST', token: k, body: {'kind': 'pat', 'gid': v.id, 'to': to})).catchError((_) => null);
+      return '';
+    } catch (e) {
+      final m = '$e';
+      if (m.contains('not_pattable')) return 'not_pattable';
+      if (m.contains('patted')) return 'patted';
+      if (e is CloudError && (e.status == 404 || m.contains('pat_friend'))) return 'not_ready';
+      return frErrorKey(e);
+    }
+  }
+
+  /// Me > Notifications: nudges from friends on or off. Off, nobody sees the button on your row.
+  Future<void> setPats(bool on) async {
+    patsOn = on;
+    save();
+    _say();
+    try {
+      await cl.rpc('set_pats', {'p_on': on && !s.care});
+      view?.pats?['off'] = !(on && !s.care);
+    } catch (_) {}
   }
 
   /// Today's cheers in a group, or null when the database cannot say who sent them yet (older than 0.144.0).

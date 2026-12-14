@@ -132,6 +132,9 @@ const BUILT_IN: Record<string, Record<string, { title: string; body: string }>> 
   // fasting together (0.260.0, supabase/group_fasts.sql): no time in the words, each phone has its own clock and zone
   together_ask: { en: { title: '{name} wants to fast together ✨', body: '{group} · Open to see the time and join.' }, zh: { title: '{name} 想一起断食 ✨', body: '{group} · 打开看看时间，一起加入。' } },
   together_plan: { en: { title: '{name} asks: {plan} together today ✨', body: '{group} · Open to join.' }, zh: { title: '{name} 发起：今天一起 {plan} ✨', body: '{group} · 打开加入。' } },
+  // 拍一拍 (0.262.0, supabase/group_pats.sql): a friend's nudge, by hand; an invitation, never a reproach
+  pat: { en: { title: '{name} nudged you 👋', body: 'Fast together tonight? · {group}' }, zh: { title: '{name} 拍了拍你 👋', body: '今晚一起断食吗？ · {group}' } },
+  pat_ask: { en: { title: '{name} nudged you 👋', body: '{group} is fasting together today. Join in?' }, zh: { title: '{name} 拍了拍你 👋', body: '「{group}」今天要一起断食，来吗？' } },
 };
 
 /// A Ramadan notification's words for one phone: Tengbo's own when the row is there, else the built-in ones.
@@ -249,6 +252,40 @@ async function together(admin: any, from: string, gid: string, id: string): Prom
   return { status: 'sent', n };
 }
 
+// ---------- 拍一拍: one notification per nudge ----------
+// deno-lint-ignore no-explicit-any
+async function pat(admin: any, from: string, gid: string, to: string): Promise<Record<string, unknown>> {
+  // the sender's own fresh nudge of this friend in this group, not yet sent (pat_friend made it and checked the rules)
+  const { data: rows, error } = await admin.from('group_pats').select('day, created_at, pushed').eq('group_id', gid).eq('from_user', from).eq('to_user', to).order('created_at', { ascending: false }).limit(1);
+  if (error) return { status: 'not_ready' }; // the table isn't there yet (group_pats.sql not run)
+  const row = rows?.[0];
+  if (!row || Date.now() - Date.parse(row.created_at) > 10 * 60 * 1000) return { status: 'gone' };
+  if (row.pushed) return { status: 'already' };
+  const { data: members } = await admin.from('group_members').select('user_id').eq('group_id', gid).in('user_id', [from, to]);
+  if ((members?.length ?? 0) < 2) return { status: 'not_member' };
+  const { data: off } = await admin.from('pat_off').select('user_id').eq('user_id', to).maybeSingle();
+  if (off) return { status: 'off' };
+  const { data: marked } = await admin.from('group_pats').update({ pushed: true }).eq('from_user', from).eq('to_user', to).eq('day', row.day).eq('pushed', false).select('day');
+  if (!marked?.length) return { status: 'already' };
+  const [{ data: phones }, { data: prof }, { data: group }, { data: asks }] = await Promise.all([
+    admin.from('push_tokens').select('token, lang').eq('user_id', to).eq('cheers', true),
+    admin.from('profiles').select('display_name').eq('user_id', from).maybeSingle(),
+    admin.from('groups').select('name').eq('id', gid).maybeSingle(),
+    admin.from('group_fasts').select('id').eq('group_id', gid).eq('day', row.day).limit(1),
+  ]);
+  if (!prof?.display_name) return { status: 'no_name' };
+  if (!phones?.length) return { status: 'sent', n: 0 };
+  const key = asks?.length ? 'pat_ask' : 'pat';
+  const copy = await keyCopy(admin, key);
+  const n = await deliver(admin, phones as Phone[], (p) => ({
+    notification: ramWords(key, p.lang, prof.display_name, group?.name ?? '', copy),
+    data: { kind: 'pat', gid },
+    android: { notification: { channel_id: 'cheers2', icon: 'ic_cheer', color: '#FFD60A', tag: `pat-${gid}-${from}` } },
+    apns: { headers: { 'apns-collapse-id': `pat-${gid}-${from}`.slice(0, 64) }, payload: { aps: { sound: 'bm_cheer2.wav', 'thread-id': gid } } },
+  }));
+  return { status: 'sent', n };
+}
+
 // ---------- one cheer ----------
 // deno-lint-ignore no-explicit-any
 async function send(admin: any, from: string, gid: string, to: string, day: string) {
@@ -324,6 +361,18 @@ Deno.serve(async (req) => {
   }
   const { kind = 'cheer', gid = '', to = '', day = '', night = '', id = '' } = b;
   const ymd = /^\d{4}-\d{2}-\d{2}$/;
+  // 拍一拍: one notification to the friend
+  if (kind === 'pat') {
+    if (!uuid.test(gid) || !uuid.test(to)) return reply(400, { error: 'bad' });
+    try {
+      const r = await pat(admin, data.user.id, gid, to);
+      console.log('cheer-push', kind, JSON.stringify(r));
+      return reply(200, r);
+    } catch (e) {
+      console.error('cheer-push', kind, String(e));
+      return reply(500, { status: 'error' });
+    }
+  }
   // fasting together: one notification to the group for a fresh ask
   if (kind === 'together') {
     if (!uuid.test(gid) || !uuid.test(id)) return reply(400, { error: 'bad' });

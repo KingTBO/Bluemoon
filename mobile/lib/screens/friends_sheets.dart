@@ -1139,6 +1139,16 @@ class _ConfirmState extends State<_Confirm> {
 /// A silent Cheer, one per friend per day; the toast can take it back.
 /// [from]: where on the screen the Cheer button was, so the star sets off from your finger. The "Cheered" toast waits until the
 /// star has landed (0.152.0: it used to drop over the sky at the same moment) and leaves when it always did.
+/// 拍一拍: one tap, no Undo (the notification goes at once), a toast that says it went.
+Future<void> frPat(BuildContext context, Store s, FrRow x) async {
+  final f = s.friends, zh = Lang.of(context), nav = _nav(context);
+  if (!f.pattable(x)) return;
+  Haptics.play('medium');
+  final name = x['display_name'] as String? ?? '', e = await f.pat(x);
+  if (!nav.mounted) return;
+  Toast.show(nav.context, e.isNotEmpty ? frErrorText(e, zh) : (zh ? '你拍了拍 $name 👋' : 'You nudged $name 👋'));
+}
+
 Future<void> frCheer(BuildContext context, Store s, FrRow x, {Offset? from}) async {
   final f = s.friends, v = f.view, zh = Lang.of(context), nav = _nav(context);
   if (v == null || x['cheered_by_me'] == true || !f.cheerable(x)) return;

@@ -1501,6 +1501,8 @@ class _PersonRow extends StatelessWidget {
     String? from;
     if (who != null && who.isNotEmpty) {
       from = frCheeredBy(who, zh);
+    } else if (x['is_me'] == true && day == 6 && f.pattersOfMe().isNotEmpty) {
+      from = frPattedBy(f.pattersOfMe(), zh);
     } else if (who == null && x['is_me'] == true && cr > 0) {
       sub += ' · ${zh ? '$cr 次加油' : '$cr ${cr == 1 ? 'cheer' : 'cheers'}'}';
     }
@@ -1542,6 +1544,22 @@ class _PersonRow extends StatelessWidget {
               label: done ? (zh ? '已加油' : 'Cheered') : frCheerWord(back, zh),
               done: done,
               onCheer: (at) => frCheer(context, s, x, from: at),
+            ),
+          ),
+        ],
+        // 拍一拍 (0.262.0): a friend who has not fasted for three days; one tap, once a week, an invitation and never a reproach
+        if (!ram && (f.pattable(x) || f.patted(x))) ...[
+          const SizedBox(width: 8),
+          Semantics(
+            button: true,
+            selected: f.patted(x),
+            label: f.patted(x) ? (zh ? '已拍了拍${x['display_name']}' : 'Nudged ${x['display_name']}') : (zh ? '拍一拍${x['display_name']}，邀请一起断食' : 'Nudge ${x['display_name']} to fast together'),
+            excludeSemantics: true,
+            child: CheerButton(
+              key: ValueKey('frPat-$uid'),
+              label: f.patted(x) ? (zh ? '已拍' : 'Nudged') : (zh ? '拍一拍' : 'Nudge'),
+              done: f.patted(x),
+              onCheer: (at) => frPat(context, s, x),
             ),
           ),
         ],

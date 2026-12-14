@@ -57,8 +57,12 @@ class FakeFriends {
   /// Fasting together (0.260.0, group_fasts.sql): false is a database from before it (no group_fast). [ask] is g1's ask
   /// for today as group_fast returns it, or null; ask_fast, join_fast and leave_fast change it.
   final bool together;
+
+  /// 拍一拍 (0.262.0, group_pats.sql): null is a database from before it (no group_pats). Else what group_pats answers for
+  /// g1: {can, done, to_me, off}; pat_friend moves a friend from can to done, set_pats sets off.
+  Map<String, dynamic>? pats;
   Map<String, dynamic>? ask;
-  FakeFriends({this.profile = true, List<Map<String, dynamic>>? groups, this.size = 6, this.more = const {}, this.old = false, this.oldKids = false, this.cheers, this.together = false, this.ask}) : groups = groups ?? [];
+  FakeFriends({this.profile = true, List<Map<String, dynamic>>? groups, this.size = 6, this.more = const {}, this.old = false, this.oldKids = false, this.cheers, this.together = false, this.ask, this.pats}) : groups = groups ?? [];
 
   static const _me = {'user_id': 'u1', 'display_name': 'Tengbo', 'avatar': 'crescent', 'is_me': true};
 
@@ -139,6 +143,15 @@ class FakeFriends {
         return j([{'status': 'ok', 'group_id': 'g1'}]);
       case 'leave_group':
         groups = [];
+        return j(null);
+      case 'group_pats' when pats != null:
+        return j([pats]);
+      case 'pat_friend' when pats != null:
+        if (!(pats!['can'] as List).contains(a['p_to'])) return j({'code': 'P0001', 'message': (pats!['done'] as List).contains(a['p_to']) ? 'patted' : 'not_pattable'}, 400);
+        pats = {...pats!, 'can': [for (final u in pats!['can'] as List) if (u != a['p_to']) u], 'done': [...pats!['done'] as List, a['p_to']]};
+        return j(null);
+      case 'set_pats' when pats != null:
+        pats = {...pats!, 'off': a['p_on'] != true};
         return j(null);
       case 'group_fast' when together:
         return j(a['p_gid'] == 'g1' && ask != null ? [ask] : []);
