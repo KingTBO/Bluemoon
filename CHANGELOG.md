@@ -6,6 +6,11 @@ Categories: **feature**, **fix**, **design**, **copy**, **docs**, **performance*
 
 Bluemoon and the China edition 轻伴 are kept apart for testers (Tengbo, 2026-12-06): a change only to 轻伴 says so in its first sentence (start it with "轻伴 (China edition):" or name the China edition), and Bluemoon's TestFlight "What to Test" leaves it out (`mobile/tool/testflight_external.mjs`). A change to both does not name 轻伴 in its first sentence.
 
+## 0.257.0
+- **design**: On Android 16 and later the Moon wallpaper no longer writes the time left while a fast runs (lock screen and home): the fast's own card from Android, and its chip in the status bar, already show it, and on Samsung phones notification cards sat on top of the words (Varun's Samsung photos, 2026-12-14; Tengbo picked "1 + 3 · Tip, card on Android 16+"). The line comes back by itself if the card is swiped away or turned off; older Android keeps it. The waiting words before a fast stay.
+- **design**: On a Samsung phone with the Moon set, Me › Moon wallpaper has one quiet line: "Tip: Lock screen › Notifications › Icons only keeps notifications off the Moon." (提示：锁定屏幕 › 通知 › 仅图标，月亮就不会被通知挡住。). Nothing pops up; other phones see no change.
+- Tested: `moon_wallpaper_test` (the tip in Me and its words), `me_test`, `version_test`; the Kotlin is built by this pull request's Android jobs and the lock screen photographed by "wallpaper" and "livecard".
+
 ## 0.256.1
 - **fix**: on iPhone the opened Dynamic Island cut the stage to "Fat burning sp…" from 12 hours (Tengbo's screenshot, iPhone 17 Pro Max, 2026-12-14): the corner beside the camera holds about 100 points. There it now says "Fat burning" (燃脂中) beside the flame, the short words already used for small places; the Lock Screen keeps "Fat burning speeds up", which fits.
 - Tested: `test/version_test.dart`; the Swift is built by this pull request's iPhone jobs (no Swift toolchain here); the real island is checked on Tengbo's iPhone once it reaches TestFlight.
