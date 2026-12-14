@@ -8,6 +8,7 @@ import 'dart:math' as math;
 import 'dates.dart';
 import 'days.dart';
 import 'fasts.dart';
+import 'plans.dart';
 
 const frMaxMembers = 10, frMaxGroups = 3, frNameMax = 24, frGroupNameMax = 32, frInviteDays = 7;
 const frPollMs = 60000;
@@ -300,6 +301,36 @@ String frKidWord(String w, bool zh) => switch (w) {
 
 bool frSame(Map? a, Map? b) => a != null && b != null && jsonEncode(a) == jsonEncode(b);
 
+// ---------- fasting together (0.260.0) ----------
+/// The plans a group can be asked to do together: the everyday ones only, never 24 or 36 hours or a custom goal.
+const togetherHours = [13, 16, 18, 20];
+
+/// "16:8" for 16 hours (轻伴 writes 16+8, as everywhere).
+String togetherPlan(num h) => ratio(h.round(), 24 - h.round());
+
+/// The ask's first line on the sky: "Start together at 20:00" / "16:8 together today"; once you are in, "You're in · 20:00".
+/// [time] is the start as this phone's own clock time.
+String frAskTitle(Map ask, bool zh, {String time = ''}) {
+  final plan = ask['kind'] == 'plan', what = plan ? togetherPlan(ask['goal_hours'] as num? ?? 16) : time;
+  if (ask['mine'] == true) return zh ? '你已加入 · $what' : 'You’re in · $what';
+  if (plan) return zh ? '今天一起 $what' : '$what together today';
+  return zh ? '$what 一起开始' : 'Start together at $what';
+}
+
+/// Its second line: who asked and how many are in. Names of people, never anything about their fasts.
+String frAskSub(Map ask, bool zh) {
+  final n = (ask['people'] as List?)?.length ?? 0, from = ask['from_me'] == true ? (zh ? '你' : 'You') : '${ask['from_name'] ?? ''}';
+  return zh ? '$from发起 · $n 人已加入' : '$from asked · $n ${n == 1 ? 'is' : 'are'} in';
+}
+
+/// Whether an ask still shows: a plan through its day, a start time until two hours after it.
+bool frAskLive(Map? ask, int now) {
+  if (ask == null) return false;
+  if (ask['kind'] != 'time') return true;
+  final at = DateTime.tryParse('${ask['start_at']}')?.millisecondsSinceEpoch;
+  return at != null && now < at + 2 * 3600000;
+}
+
 // ---------- errors from the database ----------
 const _errors = {
   'no_profile': ['Choose a name first.', '先起个名字。'],
@@ -312,6 +343,9 @@ const _errors = {
   'full': ['This group is full.', '这个小组已满员。'],
   'cap': ['You’re in 3 groups already. Leave one to join another.', '你已经在 3 个小组里了。退出一个才能加入新的。'],
   'too_many': ['Too many tries. Try again in an hour.', '尝试次数太多，请一小时后再试。'],
+  'taken': ['Your group already has one for today.', '小组今天已经有一个了。'],
+  'gone': ['That one is over.', '这个邀请已经结束了。'],
+  'not_ready': ['Not ready yet. Try again later.', '暂时还不能用，稍后再试。'],
   'offline': ['Offline. Showing the last update.', '已离线，显示的是上次更新。'],
   'failed': ['Couldn’t load. Try again in a moment.', '加载失败，请稍后再试。'],
 };

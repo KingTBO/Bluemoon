@@ -129,14 +129,17 @@ async function keyCopy(admin: any, key: string): Promise<Copy> {
 const BUILT_IN: Record<string, Record<string, { title: string; body: string }>> = {
   suhoor_wake: { en: { title: 'Time for suhoor 🌙', body: '{name} woke {group}' }, zh: { title: '该吃封斋饭了 🌙', body: '{name} 叫醒了{group}' } },
   eid: { en: { title: 'Eid Mubarak 🌙', body: 'From {name} · {group}' }, zh: { title: '开斋节快乐 🌙', body: '来自 {name} · {group}' } },
+  // fasting together (0.260.0, supabase/group_fasts.sql): no time in the words, each phone has its own clock and zone
+  together_ask: { en: { title: '{name} wants to fast together ✨', body: '{group} · Open to see the time and join.' }, zh: { title: '{name} 想一起断食 ✨', body: '{group} · 打开看看时间，一起加入。' } },
+  together_plan: { en: { title: '{name} asks: {plan} together today ✨', body: '{group} · Open to join.' }, zh: { title: '{name} 发起：今天一起 {plan} ✨', body: '{group} · 打开加入。' } },
 };
 
 /// A Ramadan notification's words for one phone: Tengbo's own when the row is there, else the built-in ones.
-export function ramWords(key: string, lang: string, name: string, group: string, copy: Copy = {}) {
+export function ramWords(key: string, lang: string, name: string, group: string, copy: Copy = {}, plan = '') {
   const l = lang === 'zh' ? 'zh' : 'en';
   const own = (copy[l] ?? []).filter((r) => r.title?.trim());
   const t = own[0] ?? BUILT_IN[key][l];
-  const fill = (x: string) => x.replace(/\{(name|group)\}/g, (_, k) => (k === 'name' ? name : group));
+  const fill = (x: string) => x.replace(/\{(name|group|plan)\}/g, (_, k) => (k === 'name' ? name : k === 'plan' ? plan : group));
   return { title: fill(t.title), body: fill(t.body ?? '') };
 }
 
@@ -222,6 +225,30 @@ async function eid(admin: any, from: string, gid: string, day: string): Promise<
   return { status: 'sent', n };
 }
 
+// ---------- fasting together: one notification per ask ----------
+// deno-lint-ignore no-explicit-any
+async function together(admin: any, from: string, gid: string, id: string): Promise<Record<string, unknown>> {
+  const g = await groupPhones(admin, from, gid, 'cheers');
+  if (!g) return { status: 'not_member' };
+  if (!g.name) return { status: 'no_name' };
+  // only the asker's own ask, of this group, made in the last ten minutes
+  const { data: f, error } = await admin.from('group_fasts').select('kind, goal_hours, from_user, group_id, created_at').eq('id', id).maybeSingle();
+  if (error) return { status: 'not_ready' }; // the table isn't there yet (group_fasts.sql not run)
+  if (!f || f.from_user !== from || f.group_id !== gid || Date.now() - Date.parse(f.created_at) > 10 * 60 * 1000) return { status: 'gone' };
+  const { error: dup } = await admin.from('group_fast_pushes').insert({ fast_id: id });
+  if (dup) return { status: dup.code === '23505' ? 'already' : 'not_ready' };
+  if (!g.phones.length) return { status: 'sent', n: 0 };
+  const key = f.kind === 'plan' ? 'together_plan' : 'together_ask', h = Math.round(Number(f.goal_hours ?? 16));
+  const copy = await keyCopy(admin, key);
+  const n = await deliver(admin, g.phones, (p) => ({
+    notification: ramWords(key, p.lang, g.name, g.gname, copy, `${h}:${24 - h}`),
+    data: { kind: 'together', gid },
+    android: { notification: { channel_id: 'cheers2', icon: 'ic_cheer', color: '#FFD60A', tag: `together-${gid}` } },
+    apns: { headers: { 'apns-collapse-id': `together-${gid}`.slice(0, 64) }, payload: { aps: { sound: 'bm_cheer2.wav', 'thread-id': gid } } },
+  }));
+  return { status: 'sent', n };
+}
+
 // ---------- one cheer ----------
 // deno-lint-ignore no-explicit-any
 async function send(admin: any, from: string, gid: string, to: string, day: string) {
@@ -289,14 +316,26 @@ Deno.serve(async (req) => {
   const { data, error } = await admin.auth.getUser(jwt);
   if (error || !data?.user) return reply(401, { error: 'signed out' });
 
-  let b: { kind?: string; gid?: string; to?: string; day?: string; night?: string };
+  let b: { kind?: string; gid?: string; to?: string; day?: string; night?: string; id?: string };
   try {
     b = await req.json();
   } catch {
     return reply(400, { error: 'body' });
   }
-  const { kind = 'cheer', gid = '', to = '', day = '', night = '' } = b;
+  const { kind = 'cheer', gid = '', to = '', day = '', night = '', id = '' } = b;
   const ymd = /^\d{4}-\d{2}-\d{2}$/;
+  // fasting together: one notification to the group for a fresh ask
+  if (kind === 'together') {
+    if (!uuid.test(gid) || !uuid.test(id)) return reply(400, { error: 'bad' });
+    try {
+      const r = await together(admin, data.user.id, gid, id);
+      console.log('cheer-push', kind, JSON.stringify(r));
+      return reply(200, r);
+    } catch (e) {
+      console.error('cheer-push', kind, String(e));
+      return reply(500, { status: 'error' });
+    }
+  }
   // Ramadan's group notifications answer with what happened (sent, already, not_ready, ...)
   if (kind === 'suhoor' || kind === 'eid') {
     const d = kind === 'suhoor' ? night : day;

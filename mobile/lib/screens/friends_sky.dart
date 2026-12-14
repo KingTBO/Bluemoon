@@ -133,6 +133,11 @@ class FrSky extends StatefulWidget {
   /// with the seal 同辉). [litIn] draws them once, from 0 to 1; without it they are simply there.
   final bool lit;
   final Animation<double>? litIn;
+
+  /// Something across the top of the sky (0.260.0: the ask to fast together). The sky grows by [headH] to hold it, so it
+  /// never covers a star, whichever sign or term is up.
+  final Widget? head;
+  final double headH;
   const FrSky({
     super.key,
     required this.h,
@@ -163,6 +168,8 @@ class FrSky extends StatefulWidget {
     this.spring,
     this.lit = false,
     this.litIn,
+    this.head,
+    this.headH = 0,
   });
   @override
   State<FrSky> createState() => _FrSkyState();
@@ -399,9 +406,10 @@ class _FrSkyState extends State<FrSky> with SingleTickerProviderStateMixin {
     return LayoutBuilder(builder: (context, b) {
       // the board keeps its own size on a wide phone (only the sky behind it grows) and scales down on a narrow one
       final width = math.min(w.maxW, b.maxWidth), k = math.min(1.0, width / 358);
+      final hh = w.head == null ? 0.0 : w.headH;
       return Container(
         width: width,
-        height: w.h * width / 358,
+        height: w.h * width / 358 + hh,
         clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(32),
@@ -409,7 +417,8 @@ class _FrSkyState extends State<FrSky> with SingleTickerProviderStateMixin {
         ),
         // a card's pill and chevron sit in the card's own corners, outside the board, so they neither grow nor shrink with it
         child: Stack(children: [
-          Positioned.fill(child: OverflowBox(alignment: Alignment.topLeft, minWidth: 358, maxWidth: 358, minHeight: w.h, maxHeight: w.h, child: Transform.scale(scale: k, alignment: Alignment.topLeft, child: inner))),
+          Positioned.fill(top: hh, child: OverflowBox(alignment: Alignment.topLeft, minWidth: 358, maxWidth: 358, minHeight: w.h, maxHeight: w.h, child: Transform.scale(scale: k, alignment: Alignment.topLeft, child: inner))),
+          if (w.head != null) Positioned(left: 10, right: 10, top: 10, child: w.head!),
           if (w.topRight != null) Positioned(right: 16, top: 16, child: w.topRight!),
           if (w.bottomRight != null) Positioned(right: 16, bottom: 16, child: w.bottomRight!),
         ]),

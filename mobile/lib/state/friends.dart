@@ -56,6 +56,10 @@ class FrView {
   String look = 'auto'; // the sky: auto (the 14-second fade), art, lines
   final List<String> order = []; // the people in the order they joined, kept steady from day to day
   FrRow? inv;
+
+  /// Today's ask to fast together (0.260.0), or null; [askOff] when the database cannot say yet (group_fasts.sql not run).
+  FrRow? ask;
+  bool askOff = false;
   FrView({required this.id, required this.name, required this.role, required this.n, required this.wk});
 }
 
@@ -113,13 +117,14 @@ class Friends extends ChangeNotifier {
         tip = (j['tip'] as num?)?.toInt() ?? 0;
         seen = {for (final e in ((j['seen'] as Map?) ?? const {}).entries) e.key as String: (e.value as num).toInt()};
         litSeen = {for (final e in ((j['lit'] as Map?) ?? const {}).entries) e.key as String: '${e.value}'};
+        joined = (j['joined'] as Map?)?.cast<String, dynamic>();
         wk = {for (final e in ((j['wk'] as Map?) ?? const {}).entries) e.key as String: ?FrWeek.fromJson(e.value)};
       }
     } catch (_) {}
   }
 
   void save() {
-    s.prefs?.setString(_k, jsonEncode({'groups': groups, 'profile': profile, 'at': at, 'err': err, 'joinCode': joinCode, 'uid': uid, 'wk': wk, 'tip': tip, 'seen': seen, 'lit': litSeen}));
+    s.prefs?.setString(_k, jsonEncode({'groups': groups, 'profile': profile, 'at': at, 'err': err, 'joinCode': joinCode, 'uid': uid, 'wk': wk, 'tip': tip, 'seen': seen, 'lit': litSeen, 'joined': ?joined}));
   }
 
   void _say() => notifyListeners();
@@ -134,6 +139,7 @@ class Friends extends ChangeNotifier {
     wk = {};
     seen = {};
     litSeen = {};
+    joined = null;
     fx.clear();
     view = null;
     save();
@@ -232,6 +238,7 @@ class Friends extends ChangeNotifier {
         w.b[i] = r;
       }
       if (cheers != null) w.ch = await cheers;
+      if (idx.contains(6)) await _loadAsk(v, t);
       w.err = '';
     } catch (e) {
       w.err = frErrorKey(e);
@@ -248,6 +255,109 @@ class Friends extends ChangeNotifier {
     _arrivals(v);
     if (before != jsonEncode([w.b, w.err]) || chBefore != jsonEncode(w.ch)) _say();
     ensureInvite();
+  }
+
+  // ---------- fasting together (0.260.0, supabase/group_fasts.sql) ----------
+  /// What you joined, kept on this phone: {gid, id, kind, at (ms) or hours, day}. Today uses it: the one notification at
+  /// the start time, or the one fast on the group's plan. Never uploaded beyond the join itself, never in the backup.
+  Map<String, dynamic>? joined;
+
+  Future<void> _loadAsk(FrView v, String t) async {
+    try {
+      final r = _rows(await cl.rpc('group_fast', {'p_gid': v.id, 'p_today': t}));
+      v.ask = r.isEmpty ? null : r.first;
+      v.askOff = false;
+      // left or ended on another phone, or the ask is gone: this phone forgets it too
+      final j = joined;
+      if (j != null && j['gid'] == v.id && (v.ask == null || v.ask!['id'] != j['id'] || v.ask!['mine'] != true)) _unjoin();
+      if (v.ask != null && v.ask!['mine'] == true && (j == null || j['id'] != v.ask!['id'])) _keepJoin(v, v.ask!, t);
+    } catch (e) {
+      // a database from before 0.260.0 has no group_fast: nothing shows and asking answers "not ready"
+      if (e is CloudError && (e.status == 404 || '$e'.contains('group_fast'))) {
+        v.ask = null;
+        v.askOff = true;
+      }
+    }
+  }
+
+  void _keepJoin(FrView v, FrRow a, String t) {
+    joined = {'gid': v.id, 'group': v.name, 'id': a['id'], 'kind': a['kind'], 'day': t, if (a['kind'] == 'time') 'at': DateTime.tryParse('${a['start_at']}')?.millisecondsSinceEpoch, if (a['kind'] == 'plan') 'hours': (a['goal_hours'] as num?)?.round()};
+    save();
+    s.together();
+  }
+
+  void _unjoin() {
+    if (joined == null) return;
+    joined = null;
+    save();
+    s.together();
+  }
+
+  /// The plan to fast on today because you joined a group's "same plan" ('13', '16', '18', '20'), or null. One fast only:
+  /// it ends when that fast starts, when another plan is picked or when the day is over. Never in Care mode or Ramadan mode.
+  String? oncePlan(int now) {
+    final j = joined;
+    if (j == null || j['kind'] != 'plan' || j['day'] != dayKey(now) || j['used'] == true || s.cur != null || s.care || s.ramMode(now)) return null;
+    final h = j['hours'];
+    return togetherHours.contains(h) ? '$h' : null;
+  }
+
+  /// The fast on the group's plan has started, or the person picked their own plan instead: Today is their own again.
+  void onceDone() {
+    final j = joined;
+    if (j == null || j['kind'] != 'plan' || j['used'] == true) return;
+    j['used'] = true;
+    save();
+  }
+
+  /// When the group you joined starts together (ms), while that is still ahead; for the one notification.
+  int? togetherAt(int now) {
+    final j = joined, at = j?['at'];
+    return j != null && j['kind'] == 'time' && at is int && at > now ? at : null;
+  }
+
+  /// Ask the open group to fast together: [start] (ms) for the same time, or [hours] for the same plan.
+  /// Answers '' or an error key ('taken', 'not_ready', 'offline', ...).
+  Future<String> askFast({int? start, int? hours}) async {
+    final v = view;
+    if (v == null || !signedIn) return 'failed';
+    final t = today();
+    try {
+      final id = await cl.rpc('ask_fast', {'p_gid': v.id, 'p_today': t, 'p_kind': start != null ? 'time' : 'plan', 'p_start': start == null ? null : DateTime.fromMillisecondsSinceEpoch(start).toUtc().toIso8601String(), 'p_hours': hours});
+      await _loadAsk(v, t);
+      _say();
+      // one notification to the group (supabase/functions/cheer-push, kind 'together'): once per ask, no reminders after it
+      if (id is String) cl.token().then((k) => cl.call('/functions/v1/cheer-push', method: 'POST', token: k, body: {'kind': 'together', 'gid': v.id, 'id': id})).catchError((_) => null);
+      return '';
+    } catch (e) {
+      return _askErr(e);
+    }
+  }
+
+  Future<String> joinFast() => _askDo('join_fast');
+  Future<String> leaveFast() => _askDo('leave_fast');
+
+  Future<String> _askDo(String fn) async {
+    final v = view, a = v?.ask;
+    if (v == null || a == null) return 'gone';
+    try {
+      await cl.rpc(fn, {'p_id': a['id']});
+      if (fn == 'leave_fast' && joined?['id'] == a['id']) _unjoin();
+      await _loadAsk(v, today());
+      _say();
+      return '';
+    } catch (e) {
+      return _askErr(e);
+    }
+  }
+
+  static String _askErr(Object e) {
+    final m = '$e';
+    for (final k in ['taken', 'gone', 'bad_time', 'bad_plan']) {
+      if (m.contains(k)) return k == 'taken' || k == 'gone' ? k : 'failed';
+    }
+    if (e is CloudError && (e.status == 404 || m.contains('ask_fast') || m.contains('join_fast'))) return 'not_ready';
+    return frErrorKey(e);
   }
 
   /// Today's cheers in a group, or null when the database cannot say who sent them yet (older than 0.144.0).

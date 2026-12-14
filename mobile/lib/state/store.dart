@@ -202,7 +202,14 @@ class Store extends ChangeNotifier {
   void Function(int tab)? goTab; // set by Home: an import's "See in Days" moves to that tab
   void Function()? showBody; // set by Today: the stage line on a widget or the Live Activity opens "Your body now" (0.247.0)
 
-  Plan get plan => planById(planId, customH);
+  /// The person's plan. For one fast it is the plan of the group they joined to fast together (0.260.0, same plan):
+  /// only the everyday plans, never in Care mode or Ramadan mode, and their own plan is not changed by it.
+  Plan get plan => planById(friends.oncePlan(Now.ms()) ?? planId, customH);
+
+  /// Something about fasting together changed (joined, left): the one notification is planned again and Today redrawn.
+  void together() {
+    notifyListeners();
+  }
   int? get curStart => cur?.start;
 
   Future<void> load() async {
@@ -571,6 +578,7 @@ class Store extends ChangeNotifier {
   // ---------- changes ----------
   void start(Plan p, int now) {
     cur = CurFast(start: now, goalH: p.fast.toDouble(), planId: p.id);
+    friends.onceDone();
     // 轻伴's anonymous counts (state/stats.dart): only the first and second fast, never hours
     if (fasts.isEmpty) Stats.log('fast_start_first', plan: p.id);
     if (fasts.length == 1) Stats.log('fast_start_second', plan: p.id);
@@ -606,6 +614,7 @@ class Store extends ChangeNotifier {
   void choosePlan(String id, int now) {
     final p = planById(id, customH);
     planId = id;
+    friends.onceDone();
     final c = cur;
     if (c != null) {
       c.planId = id;

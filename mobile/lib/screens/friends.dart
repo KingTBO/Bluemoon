@@ -33,6 +33,7 @@ import 'days.dart' show Balanced;
 import 'friends_sheets.dart';
 import 'friends_cheer.dart';
 import 'friends_sky.dart';
+import 'friends_together.dart';
 import 'ram_table.dart';
 import 'friends_sky_cn.dart';
 import 'friends_spring.dart';
@@ -1217,6 +1218,9 @@ class _GroupPageState extends State<_GroupPage> with TickerProviderStateMixin {
     final cn = isChina ? CnSky.of(termOfDay(f.today()), created ? 24 : 0) : null;
     v.sign = cn?.term.k ?? sg.k;
     final people = f.ordered(rows, v), pts = cn?.slots ?? lay.slots, nn = math.min(people.length, pts.length);
+    // fasting together (0.260.0): today's sky of a group of two or more carries the ask, or the line to make one; an ask
+    // whose start time is two hours gone leaves with nothing in its place (one ask per group and day)
+    final together = !created && widget.frozen == null && identical(rows, v.wk.b[6]) && f.signedIn && !v.askOff && (v.ask == null || frAskLive(v.ask, now));
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
       child: Center(
@@ -1245,6 +1249,8 @@ class _GroupPageState extends State<_GroupPage> with TickerProviderStateMixin {
           fx: f.fx,
           lit: !created && frSkyLit(rows),
           litIn: identical(rows, v.wk.b[6]) ? _litIn : null,
+          head: together ? TogetherPill(s: widget.s, v: v) : null,
+          headH: together ? TogetherPill.height(v.ask) : 0,
         ),
       ),
     );
