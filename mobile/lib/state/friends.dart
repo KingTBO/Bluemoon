@@ -79,6 +79,9 @@ class Friends extends ChangeNotifier {
   /// The newest cheer to you that has flown in, per group (milliseconds), so a cheer flies to your star once.
   Map<String, int> seen = {};
 
+  /// The day each group's lit sky was last shown with its moment (group id to day), so the moment comes once.
+  Map<String, String> litSeen = {};
+
   /// The shooting stars waiting for the sky.
   final fx = FrFx();
 
@@ -109,13 +112,14 @@ class Friends extends ChangeNotifier {
         uid = j['uid'] as String? ?? '';
         tip = (j['tip'] as num?)?.toInt() ?? 0;
         seen = {for (final e in ((j['seen'] as Map?) ?? const {}).entries) e.key as String: (e.value as num).toInt()};
+        litSeen = {for (final e in ((j['lit'] as Map?) ?? const {}).entries) e.key as String: '${e.value}'};
         wk = {for (final e in ((j['wk'] as Map?) ?? const {}).entries) e.key as String: ?FrWeek.fromJson(e.value)};
       }
     } catch (_) {}
   }
 
   void save() {
-    s.prefs?.setString(_k, jsonEncode({'groups': groups, 'profile': profile, 'at': at, 'err': err, 'joinCode': joinCode, 'uid': uid, 'wk': wk, 'tip': tip, 'seen': seen}));
+    s.prefs?.setString(_k, jsonEncode({'groups': groups, 'profile': profile, 'at': at, 'err': err, 'joinCode': joinCode, 'uid': uid, 'wk': wk, 'tip': tip, 'seen': seen, 'lit': litSeen}));
   }
 
   void _say() => notifyListeners();
@@ -129,6 +133,7 @@ class Friends extends ChangeNotifier {
     uid = '';
     wk = {};
     seen = {};
+    litSeen = {};
     fx.clear();
     view = null;
     save();

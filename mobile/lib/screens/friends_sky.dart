@@ -128,6 +128,11 @@ class FrSky extends StatefulWidget {
 
   /// 轻伴's 「节后轻断季」 (friends_spring.dart): a night of red 花灯 on a garland, the day's 节气 in brush, the season's chip.
   final SpringSky? spring;
+
+  /// The sky is lit (0.259.0): everyone who fasted that day reached their own goal. The lines turn gold (轻伴: 朱砂 red,
+  /// with the seal 同辉). [litIn] draws them once, from 0 to 1; without it they are simply there.
+  final bool lit;
+  final Animation<double>? litIn;
   const FrSky({
     super.key,
     required this.h,
@@ -156,6 +161,8 @@ class FrSky extends StatefulWidget {
     this.lantern = false,
     this.kids = const [],
     this.spring,
+    this.lit = false,
+    this.litIn,
   });
   @override
   State<FrSky> createState() => _FrSkyState();
@@ -267,6 +274,23 @@ class _FrSkyState extends State<FrSky> with SingleTickerProviderStateMixin {
         if (w.cn != null) Positioned.fill(child: IgnorePointer(child: CustomPaint(painter: CnPaper(w.cn!.day.i, ink.dark)))),
         if (w.cn != null) ...cnSkyParts(context, w.cn!, onTerms: w.card ? null : w.onSign),
         if (w.spring != null) ...springSkyParts(w.spring!, onTerms: w.card ? null : w.onSign),
+        if (w.cn != null && w.lit && !w.card)
+          // at the foot of the right-hand column, where a painting carries its seal; no star of any term comes this far
+          Positioned(
+            right: 21,
+            bottom: 14,
+            child: IgnorePointer(
+              child: AnimatedBuilder(
+                animation: w.litIn ?? kAlwaysCompleteAnimation,
+                builder: (c, child) {
+                  // the seal comes down once the lines are drawn: pressed onto the paper, a little large, then at rest
+                  final k = still ? 1.0 : (((w.litIn?.value ?? 1.0) - .7) / .3).clamp(0.0, 1.0), e = Curves.easeOutCubic.transform(k);
+                  return Opacity(opacity: e, child: Transform.rotate(angle: -.07, child: Transform.scale(scale: 1.25 - .25 * e, child: child)));
+                },
+                child: Semantics(label: '今夜同辉', child: const ExcludeSemantics(child: CnSeal('同\n辉', key: ValueKey('frLitSeal'), size: 34, font: 12.5))),
+              ),
+            ),
+          ),
         Positioned.fill(
           child: IgnorePointer(
             child: ValueListenableBuilder<int>(
@@ -278,8 +302,19 @@ class _FrSkyState extends State<FrSky> with SingleTickerProviderStateMixin {
                   if (lk == 'auto') o = 1 - .72 * _cycle(((n - w.t0) / 1000 % 14) / 14).$1;
                 }
                 if (lamps) return const SizedBox.shrink();
-                if (w.cn != null) return CustomPaint(painter: CnLines(w.cn!.slots, w.cn!.term.edges, w.stars.length, ink.line));
-                return CustomPaint(painter: _Lines([for (final s in w.stars) s.at], w.seats, ink.line, o));
+                if (!w.lit) {
+                  if (w.cn != null) return CustomPaint(painter: CnLines(w.cn!.slots, w.cn!.term.edges, w.stars.length, ink.line));
+                  return CustomPaint(painter: _Lines([for (final s in w.stars) s.at], w.seats, ink.line, o));
+                }
+                final gold = ink.dark ? const Color(0xFFFFCC4D) : const Color(0xFFF2A900), red = ink.dark ? const Color(0xFFD9584C) : CnInk.seal;
+                return AnimatedBuilder(
+                  animation: w.litIn ?? kAlwaysCompleteAnimation,
+                  builder: (c, _) {
+                    final k = still ? 1.0 : (w.litIn?.value ?? 1.0);
+                    if (w.cn != null) return CustomPaint(painter: CnLines(w.cn!.slots, w.cn!.term.edges, w.stars.length, ink.line, lit: k, litC: red));
+                    return CustomPaint(painter: _Lines([for (final s in w.stars) s.at], w.seats, ink.line, o, lit: k, litC: gold));
+                  },
+                );
               },
             ),
           ),
@@ -403,7 +438,11 @@ class _Lines extends CustomPainter {
   final List<List<int>> on, seats;
   final Color c;
   final double o;
-  _Lines(this.on, this.seats, this.c, this.o);
+
+  /// The lit sky: how far the gold line is drawn, 0 to 1 (below 0: not lit).
+  final double lit;
+  final Color litC;
+  _Lines(this.on, this.seats, this.c, this.o, {this.lit = -1, this.litC = const Color(0x00000000)});
   @override
   void paint(Canvas canvas, Size size) {
     if (o <= 0) return;
@@ -419,6 +458,27 @@ class _Lines extends CustomPainter {
           ..strokeCap = StrokeCap.round
           ..strokeJoin = StrokeJoin.round,
       );
+    }
+    if (lit > 0 && on.length > 1) {
+      // gold over the day's line, drawn from the first star to the last; a soft glow under it
+      final line = Paint()
+        ..color = litC
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.2
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round;
+      final glow = Paint()
+        ..color = litC.withValues(alpha: .28)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 7
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4);
+      for (final m in (Path()..addPolygon([for (final q in on) p(q)], false)).computeMetrics()) {
+        final part = m.extractPath(0, m.length * lit.clamp(0, 1));
+        canvas.drawPath(part, glow);
+        canvas.drawPath(part, line);
+      }
     }
     if (seats.isNotEmpty) {
       final pts = [if (on.isNotEmpty) p(on.last), for (final q in seats) p(q)];

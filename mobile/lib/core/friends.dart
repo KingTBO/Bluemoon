@@ -100,6 +100,18 @@ String frSummary(List<Map> rows, String label, bool zh, {bool ram = false}) {
   return parts.join(' · ');
 }
 
+/// The sky is lit (0.259.0, Tengbo picked "A + B", 2026-12-14): at least two people fasted that day and every one of them
+/// reached their own goal. Someone resting or not fasting is not counted, and nothing ever says who fell short: the sky
+/// is lit or it is as always. Never a count of lit nights and never a ranking.
+bool frSkyLit(List<Map>? rows) {
+  if (rows == null) return false;
+  final f = rows.where((r) => r['status'] == 'fasting' || r['status'] == 'reached' || r['status'] == 'fasted').toList();
+  return f.length >= 2 && f.every((r) => r['status'] == 'reached' || (r['status'] == 'fasted' && r['goal_reached'] == true));
+}
+
+/// The words for a lit sky: Bluemoon "Sky lit tonight" / 今夜星空点亮, 轻伴 今夜同辉.
+String frLitText(bool zh, {bool cn = false}) => cn ? '今夜同辉' : (zh ? '今夜星空点亮' : 'Sky lit tonight');
+
 /// 轻伴's 「节后轻断季」: whether a person's 花灯 is lit (Tengbo, 2026-12-11: "如果已经断食完成并结束断食了 灯就要灭了").
 /// Today it burns only while the fast runs, also past the goal (the crown's rule), and goes out once the fast is ended,
 /// early or at the goal. A past day keeps a lamp lit for a fast that day, as Days does, since every fast there has ended.

@@ -105,6 +105,11 @@ package ("所有的都必须要打包设计"): `/mnt/project-files/fasting-app/c
 Tengbo, 2026-12-06: "朋友这个功能 在国外…设计星座对吧 但是在国内 可以是中国的24节气！" and "要有中国元素的特色设计 要体现出东方的艺术美学
 还有就是要有中国本土特色". He picked look "A+C" from pictures (all 24: /mnt/project-files/fasting-app/china/solar-terms-all-24.png).
 
+- **同辉 (0.259.0, Tengbo picked "甲 · 朱线 + 红印「同辉」", 2026-12-14):** on a day when at least two people fasted and every
+  one of them reached their own goal, the 宿's lines between people turn 朱砂 red, the seal 同辉 is pressed at the foot of
+  the right-hand column (a painting's 落款; no star of any term comes there) and the header says 今夜同辉, with a red dot
+  under that day. Gold lines are Bluemoon's; the paper sky takes a seal. The other option shown, 洒金笺 (gold flecks on
+  the paper), was not picked. The two characters are in the Song subset (`tool/cn_fonts.sh`). Rule: `frSkyLit`.
 - **Which term:** `lib/core/solar_terms.dart` works out the sun's apparent longitude (Meeus, low accuracy, within about a
   quarter of an hour of the published moments; a term that begins within minutes of midnight could land on the
   neighbouring day). A term starts every 15° from 立春 at 315°, by Beijing time; a day belongs to the term in force at its
