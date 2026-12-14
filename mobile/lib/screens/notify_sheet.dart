@@ -75,6 +75,15 @@ class _NotifySheet extends StatelessWidget {
                   on: !denied && Push.i.on,
                   onChanged: denied ? null : (v) => Push.i.setOn(v),
                 ),
+                // 拍一拍 (0.262.0): off, nobody sees the button on your row; Care mode has it off and shows no switch
+                if (!s.care)
+                  SwitchRow(
+                    key: const ValueKey('nt-pat'),
+                    title: l('Nudges', '拍一拍'),
+                    sub: l('A friend can nudge you to fast together when you haven’t fasted for 3 days', '3 天没断食时，朋友可以拍一拍你，邀你一起断食'),
+                    on: s.friends.patsOn,
+                    onChanged: (v) => s.friends.setPats(v),
+                  ),
                 // Ramadan (0.200.0): a friend can wake the group before dawn; only phones that turned this on hear it
                 if (s.ramOn && !s.care)
                   SwitchRow(
