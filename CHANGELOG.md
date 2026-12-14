@@ -6,6 +6,10 @@ Categories: **feature**, **fix**, **design**, **copy**, **docs**, **performance*
 
 Bluemoon and the China edition 轻伴 are kept apart for testers (Tengbo, 2026-12-06): a change only to 轻伴 says so in its first sentence (start it with "轻伴 (China edition):" or name the China edition), and Bluemoon's TestFlight "What to Test" leaves it out (`mobile/tool/testflight_external.mjs`). A change to both does not name 轻伴 in its first sentence.
 
+## 0.256.1
+- **fix**: on iPhone the opened Dynamic Island cut the stage to "Fat burning sp…" from 12 hours (Tengbo's screenshot, iPhone 17 Pro Max, 2026-12-14): the corner beside the camera holds about 100 points. There it now says "Fat burning" (燃脂中) beside the flame, the short words already used for small places; the Lock Screen keeps "Fat burning speeds up", which fits.
+- Tested: `test/version_test.dart`; the Swift is built by this pull request's iPhone jobs (no Swift toolchain here); the real island is checked on Tengbo's iPhone once it reaches TestFlight.
+
 ## 0.256.0
 
 - **design**: The line on Android's lock screen card of a running fast is one colour again and means one thing: how far the fast has come, from the start (left dot) to the goal (right dot), as on iPhone. Tengbo: "is the line clear enough to the users that what does it mean? Like for me, I cant tell which part of the line means which or what" (picked "A · One colour, one meaning"). The amber part for fat burning is gone; the stage stays in words on the second line.

@@ -221,7 +221,7 @@ struct LockView: View {
 
 /// The small words beside the disc: "Fasting", then "Fasting · Fat burning from 09:14" once the app has sent when the
 /// flame lights (`short`, on the opened island: "Fat burning from 09:14" alone, the disc already says a fast runs), and
-/// from 12 hours until the goal the flame and "Fat burning speeds up". The stage words are a link to "Your body now"
+/// from 12 hours until the goal the flame and "Fat burning speeds up" ("Fat burning" on the opened island). The stage words are a link to "Your body now"
 /// in the app (0.247.0, Tengbo picked "A · tap the stage line only"); plain "Fasting" is not.
 struct TitleWords: View {
   let lit: Bool
@@ -246,7 +246,10 @@ struct TitleWords: View {
     if lit {
       HStack(spacing: 5) {
         FlameIcon(size: flame)
-        Text(t.burning)
+        // the opened island's corner beside the camera holds about 100 pt: "Fat burning speeds up" came out as
+        // "Fat burning sp…" on an iPhone 17 Pro Max (Tengbo's screenshot, 0.256.1), so there it says the short
+        // "Fat burning" / 燃脂中 (his words for outside the app, 0.141.0); the Lock Screen keeps the app's whole line
+        Text(short ? t.burnShort : t.burning)
           .font(.system(size: 13, weight: .semibold))
           .foregroundStyle(fire)
           .lineLimit(1)
@@ -720,6 +723,8 @@ struct Words {
   var fasting: String { ram ? l("Ramadan", "斋月") : l("Fasting", "断食中") }
   /// from 12 hours, beside the flame: the app's own stage words (0.247.0; until then the short "Fat burning" / 燃脂中)
   var burning: String { l("Fat burning speeds up", "脂肪燃烧加快") }
+  /// the same on the opened island, where the whole line does not fit beside the camera (0.256.1)
+  var burnShort: String { l("Fat burning", "燃脂中") }
   /// before 12 hours, the clock time the flame lights: "Fat burning from 09:14" / "09:14 起燃脂"
   func burnFrom(_ hm: String) -> String { l("Fat burning from \(hm)", "\(hm) 起燃脂") }
   var started: String { ram ? l("Fajr", "晨礼") : l("Started", "开始") }
