@@ -75,6 +75,7 @@ class _PlanSheetState extends State<_PlanSheet> {
   void _longPick(Plan p) {
     if (s.cur != null) return _swap(context, () => longSafety(widget.today.context, s, widget.today, p));
     s.planId = p.id;
+        s.friends.onceDone();
     s.save();
     setState(() {});
   }
@@ -342,6 +343,7 @@ void longWarn(BuildContext context, Store s, TodayState today, Plan p, LongResul
       Btn(l('Yes, I have done this before', '是的，我以前做过'), onTap: () {
         if (s.cur != null) return _swap(c, () => longSafety(today.context, s, today, p));
         s.planId = p.id;
+        s.friends.onceDone();
         s.save();
         _swap(c, () => planSheet(today.context, s, today));
       }),
@@ -425,6 +427,7 @@ class _LongSafetyState extends State<_LongSafety> {
               Navigator.of(context).pop();
               final cur = s.cur;
               s.planId = p.id;
+        s.friends.onceDone();
               if (cur != null) {
                 cur.planId = p.id;
                 cur.goalH = p.fast.toDouble();

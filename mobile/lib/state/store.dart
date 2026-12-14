@@ -147,7 +147,7 @@ class Store extends ChangeNotifier {
   /// Me's Sounds switch (0.165.0, docs/sounds.md): the app's own sounds. The phone's silent mode also silences them; no night rule (0.204.0).
   bool sounds = true;
 
-  /// About you asks for Face ID, a fingerprint or the passcode before it opens (0.258.0; on unless turned off in About you).
+  /// About you asks for Face ID, a fingerprint or the passcode before it opens (0.261.0; on unless turned off in About you).
   bool aboutLock = true;
 
   /// Whether About you has anything to lock: a weight or a birthday.
@@ -208,7 +208,14 @@ class Store extends ChangeNotifier {
   void Function(int tab)? goTab; // set by Home: an import's "See in Days" moves to that tab
   void Function()? showBody; // set by Today: the stage line on a widget or the Live Activity opens "Your body now" (0.247.0)
 
-  Plan get plan => planById(planId, customH);
+  /// The person's plan. For one fast it is the plan of the group they joined to fast together (0.260.0, same plan):
+  /// only the everyday plans, never in Care mode or Ramadan mode, and their own plan is not changed by it.
+  Plan get plan => planById(friends.oncePlan(Now.ms()) ?? planId, customH);
+
+  /// Something about fasting together changed (joined, left): the one notification is planned again and Today redrawn.
+  void together() {
+    notifyListeners();
+  }
   int? get curStart => cur?.start;
 
   Future<void> load() async {
@@ -490,7 +497,7 @@ class Store extends ChangeNotifier {
   bool birthday(int now) => bdays(now).contains(dayKey(now));
 
   /// Age now: from the birthday when there is one, else from About you's age (it goes up once a year).
-  /// A weight added later in Me carries no age (0.258.0), so then there is none until a birthday is given.
+  /// A weight added later in Me carries no age (0.261.0), so then there is none until a birthday is given.
   int? ageNow(DateTime now) => bday != null ? ageOn(bday!, now) : (body?['age'] == null ? null : bodyAge(body!, now));
 
   /// Gives the birthday once (setup or Me); from then on it is not changed in the app.
@@ -579,6 +586,7 @@ class Store extends ChangeNotifier {
   // ---------- changes ----------
   void start(Plan p, int now) {
     cur = CurFast(start: now, goalH: p.fast.toDouble(), planId: p.id);
+    friends.onceDone();
     // 轻伴's anonymous counts (state/stats.dart): only the first and second fast, never hours
     if (fasts.isEmpty) Stats.log('fast_start_first', plan: p.id);
     if (fasts.length == 1) Stats.log('fast_start_second', plan: p.id);
@@ -614,6 +622,7 @@ class Store extends ChangeNotifier {
   void choosePlan(String id, int now) {
     final p = planById(id, customH);
     planId = id;
+    friends.onceDone();
     final c = cur;
     if (c != null) {
       c.planId = id;

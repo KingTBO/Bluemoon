@@ -73,6 +73,23 @@ until it runs both answer `not_ready` and the app says so or falls back to the s
 Both carry only a name and the group's name: no times, no place, nothing about anyone's fast. Tapping one opens Friends
 on that group.
 
+## Fasting together (0.260.0)
+
+Someone asks their group to fast together (the same time, or the same plan; `mobile/lib/screens/friends_together.dart`).
+Database: `supabase/group_fasts.sql` (Tengbo runs it once; until then the app shows nothing of it). Words:
+`supabase/notification_copy_together.sql`.
+
+- **The ask** (`kind: 'together'`, `gid`, `id` = the ask): `cheer-push` sends one notification to the others in the
+  group, only for the sender's own ask of today and once per ask (`group_fast_pushes`): "Maya wants to fast together ✨"
+  over "Morning crew · Open to see the time and join." (`together_ask`), or "Maya asks: 16:8 together today ✨"
+  (`together_plan`). It carries a name, the group's name and for a plan its ratio; never a clock time (each phone has
+  its own zone), nothing about anyone's fast. It goes to phones with Cheers on, on the cheer's channel and sound.
+- **The start** (on the phone, `Notify.idTogether`): someone who joined a start time gets "Starting together now ✨"
+  at that time, with the start sound, only if no fast runs, not in Ramadan mode and not on time off. Leaving takes it
+  away. Nothing follows it.
+
+No reminder to join, nothing when someone joins or leaves, nothing for people who did not join.
+
 ## Changing the words (Tengbo)
 
 Run `supabase/notification_copy.sql` once in Supabase > SQL Editor. Then Supabase > **Table Editor** >

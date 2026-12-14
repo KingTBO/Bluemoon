@@ -1,4 +1,4 @@
-// About you's lock (0.258.0, Tengbo picked 甲 on 2026-12-14): once a weight or a birthday is kept, About you asks for Face ID,
+// About you's lock (0.261.0, Tengbo picked 甲 on 2026-12-14): once a weight or a birthday is kept, About you asks for Face ID,
 // Touch ID, a fingerprint or the phone's own passcode before it opens. On by default, with a switch inside the sheet.
 // The system checks it (local_auth); the app only hears yes or no and keeps nothing.
 import 'package:flutter/foundation.dart';

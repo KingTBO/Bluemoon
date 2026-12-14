@@ -249,7 +249,7 @@ class _MeScreenState extends State<MeScreen> {
                 // Location (Tengbo, 2026-12-01): the place the sun and moon follow is about you, not about fasting
                 _row(pal, 'place', MeIcon.sun, 'grey', l('Location', '位置'), value: placeName(s.place, zh), onTap: () => placeSheet(context, s)),
                 // About you: the starting point, and the birthday for anyone who skipped it in setup (given once, then left alone).
-                // Always shown (0.258.0): the weight step only comes with "Lose weight", so anyone else adds a weight here later
+                // Always shown (0.261.0): the weight step only comes with "Lose weight", so anyone else adds a weight here later
                 _row(pal, 'bodyinfo', MeIcon.lock, 'grey', l('About you', '关于你'), value: aboutYouValue(s, zh), onTap: () => bodySheet(context, s)),
                 // no Import in the China edition: no app sold in mainland China exports its fasts
                 if (!isChina) _row(pal, 'import', impD, 'grey', l('Import from another app', '从其他应用导入'), onTap: () => importSheet(context, s)),

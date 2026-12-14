@@ -1086,7 +1086,7 @@ String aboutYouValue(Store s, bool zh) => s.body != null
     ? (zh ? '已保存' : 'Saved')
     : (zh ? '添加体重' : 'Add weight');
 
-/// Opens About you; with a weight or a birthday kept it asks for Face ID, a fingerprint or the passcode first (0.258.0,
+/// Opens About you; with a weight or a birthday kept it asks for Face ID, a fingerprint or the passcode first (0.261.0,
 /// lib/native/lock.dart), and not again for 2 minutes after an unlock.
 Future<void> bodySheet(BuildContext context, Store s) async {
   if (s.aboutLocks && DateTime.now().millisecondsSinceEpoch - unlockedAt > 2 * 60000) {
@@ -1101,7 +1101,7 @@ Future<void> bodySheet(BuildContext context, Store s) async {
 /// opens under its row like Me's "Stop eating at". The birthday (with its year) is given once, in setup or here, and is
 /// then left alone; with it the age follows the birthday, without it the age can be set and goes up once a year. Care mode
 /// leaves the goal weight out. People with no starting point (the weight step only comes with "Lose weight") add a weight
-/// here on a wheel and Save weight (0.258.0, Tengbo 2026-12-14); Care mode never asks for one.
+/// here on a wheel and Save weight (0.261.0, Tengbo 2026-12-14); Care mode never asks for one.
 class _AboutYou extends StatefulWidget {
   final Store s;
   const _AboutYou({required this.s});

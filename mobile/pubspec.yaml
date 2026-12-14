@@ -2,7 +2,7 @@ name: fasting_app
 description: "The Bluemoon (轻伴) app for Android and iPhone, written in Flutter. The name lives in design/brand.json."
 publish_to: 'none'
 # Same number as the web app (js/version.js): 0.MINOR.PATCH+build, build = MINOR*1000 + PATCH. test/version_test.dart checks it.
-version: 0.258.0+258000
+version: 0.261.0+261000
 
 environment:
   sdk: ^3.13.7
@@ -52,7 +52,7 @@ dependencies:
   # Ramadan mode's prayer times and Qibla (0.185.0): a Dart port of the Adhan library (MIT), worked out on the phone, nothing
   # sent anywhere. Checked against official timetables in test/prayer_test.dart
   adhan_dart: 2.0.2
-  # About you's lock (0.258.0, Tengbo picked 甲 2026-12-14): Face ID, Touch ID, a fingerprint or the phone's own passcode
+  # About you's lock (0.261.0, Tengbo picked 甲 2026-12-14): Face ID, Touch ID, a fingerprint or the phone's own passcode
   # before the sheet with the weight and age opens. The system checks it; the app only hears yes or no
   local_auth: 3.0.3
 

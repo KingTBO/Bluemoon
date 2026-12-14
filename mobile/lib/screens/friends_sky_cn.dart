@@ -125,7 +125,11 @@ class CnLines extends CustomPainter {
   final List<List<int>> slots, edges;
   final int n; // people
   final Color c;
-  CnLines(this.slots, this.edges, this.n, this.c);
+
+  /// The lit sky (0.259.0): the lines between people turn 朱砂 red, drawn one after another as [lit] goes 0 to 1.
+  final double lit;
+  final Color litC;
+  CnLines(this.slots, this.edges, this.n, this.c, {this.lit = -1, this.litC = const Color(0x00000000)});
   @override
   void paint(Canvas canvas, Size size) {
     Offset p(int i) => Offset(slots[i][0].toDouble(), slots[i][1].toDouble());
@@ -154,10 +158,24 @@ class CnLines extends CustomPainter {
         }
       }
     }
+    if (lit > 0) {
+      final red = Paint()
+        ..color = litC
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2
+        ..strokeCap = StrokeCap.round;
+      final on = [for (final e in edges) if (e[0] < n && e[1] < n) e];
+      for (var i = 0; i < on.length; i++) {
+        final k = (lit.clamp(0.0, 1.0) * on.length - i).clamp(0.0, 1.0);
+        if (k <= 0) break;
+        final a = p(on[i][0]), b = p(on[i][1]);
+        canvas.drawLine(a, Offset.lerp(a, b, k)!, red);
+      }
+    }
   }
 
   @override
-  bool shouldRepaint(CnLines o) => o.n != n || o.c != c || !identical(o.slots, slots);
+  bool shouldRepaint(CnLines o) => o.n != n || o.c != c || o.lit != lit || o.litC != litC || !identical(o.slots, slots);
 }
 
 /// The right-hand column and the bottom line of the paper sky (drawn over the board, under the stars).

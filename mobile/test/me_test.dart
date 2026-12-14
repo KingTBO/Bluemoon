@@ -302,7 +302,7 @@ void main() {
     expect(k('ab-goal'), findsNothing);
   });
 
-  testWidgets('About you without a starting point: a birthday, then a weight can be added; the row stays (0.258.0)', (t) async {
+  testWidgets('About you without a starting point: a birthday, then a weight can be added; the row stays (0.261.0)', (t) async {
     final s = await openMe(t);
     expect(find.descendant(of: k('me-bodyinfo'), matching: find.text('Add birthday')), findsOneWidget);
     await tapK(t, 'me-bodyinfo');
@@ -352,7 +352,7 @@ void main() {
     expect(find.descendant(of: k('ab-kg'), matching: find.text('120 斤')), findsOneWidget);
   });
 
-  testWidgets('About you asks for Face ID once something is kept; a no keeps it shut; the switch turns it off (0.258.0)', (t) async {
+  testWidgets('About you asks for Face ID once something is kept; a no keeps it shut; the switch turns it off (0.261.0)', (t) async {
     final asked = <String>[];
     var answer = Unlock.no;
     unlock = (r) async {

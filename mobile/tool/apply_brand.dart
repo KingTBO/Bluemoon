@@ -131,7 +131,7 @@ void main(List<String> args) {
     'en': '$en saves the weight you enter to Apple Health, only if you turn it on in Me.',
     'zh': '只有在「我的」里打开后，$zh 才会把你填写的体重存到「健康」。',
   };
-  // and why About you asks for Face ID (lib/native/lock.dart, 0.258.0): the system's own prompt shows it
+  // and why About you asks for Face ID (lib/native/lock.dart, 0.261.0): the system's own prompt shows it
   final faceId = {
     'en': 'Face ID keeps About you (your weight and age) for your eyes only.',
     'zh': '用面容 ID 锁住「关于你」，体重和年龄只有你能看到。',

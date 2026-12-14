@@ -17,6 +17,7 @@ import '../core/solar_terms.dart';
 import '../core/zodiac.dart';
 import '../native/haptics.dart';
 import '../native/push.dart';
+import '../native/sounds.dart';
 import '../state/friends.dart';
 import '../state/ram.dart';
 import '../state/season.dart';
@@ -32,6 +33,7 @@ import 'days.dart' show Balanced;
 import 'friends_sheets.dart';
 import 'friends_cheer.dart';
 import 'friends_sky.dart';
+import 'friends_together.dart';
 import 'ram_table.dart';
 import 'friends_sky_cn.dart';
 import 'friends_spring.dart';
@@ -593,6 +595,7 @@ class _FriendsScreenState extends State<FriendsScreen> with TickerProviderStateM
       sub: sub,
       card: true,
       bigCap: true,
+      lit: !(isChina ? s.springLook(Friends.clock()) : s.ramMode(Friends.clock())) && frSkyLit(rows0),
       topRight: SkyPill(isChina ? termOfDay(f.today()).term.zh : zh ? '${sg.zh}星空' : '${sg.en} sky'),
       bottomRight: Container(
         width: 32,
@@ -712,12 +715,37 @@ class _GroupPageState extends State<_GroupPage> with TickerProviderStateMixin {
   late final _back = AnimationController(vsync: this, duration: const Duration(milliseconds: 520));
   double _backFrom = 0;
 
+  // the lit sky's one moment (0.259.0): the lines are drawn once, with the goal sound, the first time today's lit sky is seen
+  late final _litIn = AnimationController(vsync: this, duration: const Duration(milliseconds: 1600), value: 1);
+
+  /// Whether this group's sky can be lit at all: not the Ramadan lanterns and not 轻伴's 花灯, which have their own light.
+  bool get _litLook {
+    final now = Friends.clock();
+    return !(isChina ? widget.s.springLook(now) : widget.s.ramMode(now));
+  }
+
+  void _litMoment() {
+    final t = f.today();
+    if (widget.frozen != null || !_litLook || v.wk.today != t || !frSkyLit(v.wk.b[6]) || f.litSeen[v.id] == t) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      // only in front of the person: never while another tab shows (the cheers' rule)
+      if (!mounted || !TickerMode.valuesOf(context).enabled || f.litSeen[v.id] == t) return;
+      f.litSeen[v.id] = t;
+      f.save();
+      if (v.wk.day != 6) return; // looking at another day: the sky is simply lit when they come back
+      if (!MediaQuery.of(context).disableAnimations) _litIn.forward(from: 0);
+      Sounds.play('goal');
+      Haptics.play('success');
+    });
+  }
+
   @override
   void dispose() {
     _tipIn.dispose();
     _tipOut.dispose();
     _slide.dispose();
     _back.dispose();
+    _litIn.dispose();
     super.dispose();
   }
 
@@ -874,7 +902,10 @@ class _GroupPageState extends State<_GroupPage> with TickerProviderStateMixin {
       tip = true;
     }
     if (tip || _tipGoing) WidgetsBinding.instance.addPostFrameCallback((_) => _measureTip());
-    final sub = created ? l('Just you for now', '现在只有你') : personCount(n, zh) + (!created && b != null && w.day == 6 ? ' · ${fasting > 0 ? l('$fasting fasting now', '$fasting 人断食中') : l('Quiet today', '今天安静')}' : '');
+    final litNow = !created && w.day == 6 && _litLook && frSkyLit(b);
+    final sub = created ? l('Just you for now', '现在只有你') : personCount(n, zh) + (litNow ? ' · ${frLitText(zh, cn: isChina)}' : !created && b != null && w.day == 6 ? ' · ${fasting > 0 ? l('$fasting fasting now', '$fasting 人断食中') : l('Quiet today', '今天安静')}' : '');
+    final litC = isChina ? (pal.dark ? const Color(0xFFE0685C) : CnInk.seal) : (pal.dark ? const Color(0xFFFFCC4D) : const Color(0xFFA96F00));
+    _litMoment();
     final head = Padding(
       key: _headKey,
       padding: EdgeInsets.fromLTRB(16, one ? 8 : 0, 16, 20),
@@ -883,7 +914,15 @@ class _GroupPageState extends State<_GroupPage> with TickerProviderStateMixin {
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(v.name, key: const ValueKey('frName'), style: TextStyle(fontSize: 28, height: 1.2, fontWeight: FontWeight.w700, letterSpacing: zh ? 0 : -.56, color: pal.label)),
             const SizedBox(height: 2),
-            Text(sub, key: const ValueKey('frSub'), style: TextStyle(fontSize: 13, height: 1.3, color: pal.label2, letterSpacing: -.1)),
+            if (litNow)
+              Text.rich(
+                TextSpan(text: '${personCount(n, zh)} · ', children: [TextSpan(text: frLitText(zh, cn: isChina), style: TextStyle(color: litC, fontWeight: FontWeight.w600))]),
+                key: const ValueKey('frSub'),
+                semanticsLabel: sub,
+                style: TextStyle(fontSize: 13, height: 1.3, color: pal.label2, letterSpacing: -.1),
+              )
+            else
+              Text(sub, key: const ValueKey('frSub'), style: TextStyle(fontSize: 13, height: 1.3, color: pal.label2, letterSpacing: -.1)),
           ]),
         ),
         const SizedBox(width: 12),
@@ -917,7 +956,7 @@ class _GroupPageState extends State<_GroupPage> with TickerProviderStateMixin {
               child: Row(children: [
                 for (var i = 0; i < 7; i++) ...[
                   if (i > 0) const SizedBox(width: 2),
-                  Expanded(child: _DayBtn(key: ValueKey('frDay$i'), dow: frDow(w.days[i], zh), n: int.parse(w.days[i].substring(8, 10)), on: i == w.day, label: frDayLong(w, i, zh), onTap: () => _go(i, 0))),
+                  Expanded(child: _DayBtn(key: ValueKey('frDay$i'), dow: frDow(w.days[i], zh), n: int.parse(w.days[i].substring(8, 10)), on: i == w.day, lit: _litLook && frSkyLit(w.b[i]) ? litC : null, label: frDayLong(w, i, zh) + (_litLook && frSkyLit(w.b[i]) ? l(', sky lit', '，星空点亮') : ''), onTap: () => _go(i, 0))),
                 ],
               ]),
             ),
@@ -1179,6 +1218,9 @@ class _GroupPageState extends State<_GroupPage> with TickerProviderStateMixin {
     final cn = isChina ? CnSky.of(termOfDay(f.today()), created ? 24 : 0) : null;
     v.sign = cn?.term.k ?? sg.k;
     final people = f.ordered(rows, v), pts = cn?.slots ?? lay.slots, nn = math.min(people.length, pts.length);
+    // fasting together (0.260.0): today's sky of a group of two or more carries the ask, or the line to make one; an ask
+    // whose start time is two hours gone leaves with nothing in its place (one ask per group and day)
+    final together = !created && widget.frozen == null && identical(rows, v.wk.b[6]) && f.signedIn && !v.askOff && (v.ask == null || frAskLive(v.ask, now));
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
       child: Center(
@@ -1205,6 +1247,10 @@ class _GroupPageState extends State<_GroupPage> with TickerProviderStateMixin {
           onSeat: () => frInviteSheet(context, widget.s, v.id, v.name),
           glints: v.wk.day == 6 ? f.cheerGlints() : const {},
           fx: f.fx,
+          lit: !created && frSkyLit(rows),
+          litIn: identical(rows, v.wk.b[6]) ? _litIn : null,
+          head: together ? TogetherPill(s: widget.s, v: v) : null,
+          headH: together ? TogetherPill.height(v.ask) : 0,
         ),
       ),
     );
@@ -1337,8 +1383,11 @@ class _DayBtn extends StatelessWidget {
   final String dow, label;
   final int n;
   final bool on;
+
+  /// The colour of the small dot under a day whose sky was lit, or null.
+  final Color? lit;
   final VoidCallback onTap;
-  const _DayBtn({super.key, required this.dow, required this.n, required this.on, required this.label, required this.onTap});
+  const _DayBtn({super.key, required this.dow, required this.n, required this.on, required this.label, required this.onTap, this.lit});
   @override
   Widget build(BuildContext context) {
     final pal = Palette.of(context), ink = on ? pal.onTint : pal.label;
@@ -1354,10 +1403,13 @@ class _DayBtn extends StatelessWidget {
           duration: const Duration(milliseconds: 250),
           height: 56,
           decoration: BoxDecoration(color: on ? pal.tint : pal.tint.withValues(alpha: 0), borderRadius: BorderRadius.circular(16)),
-          child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-            Text(dow, style: TextStyle(fontSize: 11, height: 1, fontWeight: FontWeight.w500, color: on ? ink.withValues(alpha: .72) : pal.label2)),
-            const SizedBox(height: 3),
-            Text('$n', style: TextStyle(fontSize: 17, height: 1, fontWeight: FontWeight.w600, color: ink, fontFeatures: const [FontFeature.tabularFigures()])),
+          child: Stack(alignment: Alignment.center, children: [
+            Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+              Text(dow, style: TextStyle(fontSize: 11, height: 1, fontWeight: FontWeight.w500, color: on ? ink.withValues(alpha: .72) : pal.label2)),
+              const SizedBox(height: 3),
+              Text('$n', style: TextStyle(fontSize: 17, height: 1, fontWeight: FontWeight.w600, color: ink, fontFeatures: const [FontFeature.tabularFigures()])),
+            ]),
+            if (lit != null) Positioned(bottom: 5, child: Container(key: const ValueKey('frLitDot'), width: 4, height: 4, decoration: BoxDecoration(color: on ? ink.withValues(alpha: .8) : lit, shape: BoxShape.circle))),
           ]),
         ),
       ),

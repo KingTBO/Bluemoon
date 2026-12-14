@@ -213,6 +213,12 @@ class Notify extends ChangeNotifier {
         k++;
       }
     }
+    // fasting together, same time (0.260.0): one note when the group you joined starts, only if you are not fasting yet;
+    // always on (joining is the ask for it), with the start's own sound, and nothing after it
+    final tg = s.friends.togetherAt(now);
+    if (tg != null && c == null && !s.ramMode(now) && s.offNow(tg) == null) {
+      out.add(Planned(idTogether, tg, n.words('together', zh, {'group': '${s.friends.joined?['group'] ?? ''}'})));
+    }
     // the morning after a break ends (0.163.0): not in Care mode; a break ended early is no longer running, so it has no note
     final o = s.offNow(now);
     if (o != null && n.isOn('breaks') && !s.care) {
@@ -245,8 +251,9 @@ class Notify extends ChangeNotifier {
   }
 
   static const idGoal = 101, idCheck = 102, idLong = 104, idStart = 110, idBreak = 120, idCare = 130; // Time to start uses 110..116
+  static const idTogether = 118; // fasting together: the group's start time
   static const idSuhoor = 140, idPray = 150; // Ramadan: suhoor 140..142, prayers 150..164 (three days of five)
-  static final ours = [idGoal, idCheck, 104, 105, 106, 110, 111, 112, 113, 114, 115, 116, idBreak, 140, 141, 142, for (var i = 150; i < 165; i++) i];
+  static final ours = [idGoal, idCheck, 104, 105, 106, 110, 111, 112, 113, 114, 115, 116, idTogether, idBreak, 140, 141, 142, for (var i = 150; i < 165; i++) i];
 
   /// The morning note after a break goes out at 08:00 (a proposal, 0.163.0: Tengbo may change it).
   static const breakNoteHour = 8;
@@ -361,6 +368,11 @@ class Notify extends ChangeNotifier {
       'en': ['Ready for your {plan}? 🌙', 'Finish your last bite and tap to start.'],
       'zh': ['准备好开始 {plan} 了吗？🌙', '吃完最后一口，点一下开始吧。'],
     },
+    // fasting together, same time (0.260.0): when the group you joined starts
+    'together': {
+      'en': ['Starting together now ✨', '{group} starts now. Tap to start your fast.'],
+      'zh': ['一起开始吧 ✨', '「{group}」现在开始。点一下开始你的断食。'],
+    },
     // 0.163.0 (issue #366)
     'unwell_note': {
       'en': ['Take care of yourself 🍵', 'Nothing to do but rest. Your streak is safe.'],
@@ -473,7 +485,7 @@ class Planned {
       ? null
       : id == Notify.idGoal
       ? Sounds.notify['goal']
-      : id >= Notify.idStart && id <= Notify.idStart + 6
+      : (id >= Notify.idStart && id <= Notify.idStart + 6) || id == Notify.idTogether
       ? Sounds.notify['time_to_start']
       : Sounds.notify['checkin'];
 }
