@@ -43,6 +43,16 @@ class Wallpaper extends ChangeNotifier {
   /// It is the phone's wallpaper now.
   bool on = false;
 
+  /// A Samsung phone: its lock screen puts notification cards over the middle of the Moon, where its words are, so Me
+  /// tells people about Samsung's "Icons only" (Tengbo picked "1 + 3 · Tip, card on Android 16+", 2026-12-14, after
+  /// Varun's photo of a Google card over "Ready for your next fast").
+  bool samsung = false;
+
+  /// Me's line under Moon wallpaper, on a Samsung phone with the Moon set: Samsung's own setting that clears the Moon.
+  static String? samsungTip({required bool zh, required bool samsung, required bool on}) => samsung && on
+      ? (zh ? '提示：锁定屏幕 › 通知 › 仅图标，月亮就不会被通知挡住。' : 'Tip: Lock screen › Notifications › Icons only keeps notifications off the Moon.')
+      : null;
+
   /// The close-up still owes its hint for the button (Tengbo, 2026-12-11: "when user pull down the moon, we should give
   /// like a small like the hint ... here you can set your progress with a fasting moon as wallpaper"; picked "A · A tip
   /// under the button" with C's ring, without C's word). Shown in the close-up only, until its cross or the tip or the
@@ -150,8 +160,10 @@ class Wallpaper extends ChangeNotifier {
   Future<void> check() async {
     try {
       final v = await _ch.invokeMethod<bool>('active') ?? false;
-      if (v != on) {
+      final sam = await _ch.invokeMethod<bool>('samsung') ?? false;
+      if (v != on || sam != samsung) {
         on = v;
+        samsung = sam;
         notifyListeners();
       }
       // the Moon is the wallpaper: nothing left to hint at, also if it is taken off again later

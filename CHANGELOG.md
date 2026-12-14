@@ -12,6 +12,11 @@ Bluemoon and the China edition 轻伴 are kept apart for testers (Tengbo, 2026-1
 - **design**: 轻伴 (China edition): weights are in 斤 and 公斤 only, in setup and in About you; pounds are gone (Tengbo: "在国内的轻伴app 我们可以跳过lb 只要有斤和kg就行了"). A weight once kept in pounds shows in 斤. Bluemoon keeps kg and lb (and 斤 in 中文).
 - Tested: `test/me_test.dart` (new: a weight added after the birthday, the row stays, Care mode asks no weight, 轻伴's units, the lock asks / stays shut / opens / switches off, nothing kept never asks); `test/china_edition_test.dart` (the units per edition); the whole suite; `flutter analyze`; About you rendered as 轻伴 in light and dark. Face ID itself is checked on a phone once it reaches TestFlight.
 
+## 0.257.0
+- **design**: On Android 16 and later the Moon wallpaper no longer writes the time left while a fast runs (lock screen and home): the fast's own card from Android, and its chip in the status bar, already show it, and on Samsung phones notification cards sat on top of the words (Varun's Samsung photos, 2026-12-14; Tengbo picked "1 + 3 · Tip, card on Android 16+"). The line comes back by itself if the card is swiped away or turned off; older Android keeps it. The waiting words before a fast stay.
+- **design**: On a Samsung phone with the Moon set, Me › Moon wallpaper has one quiet line: "Tip: Lock screen › Notifications › Icons only keeps notifications off the Moon." (提示：锁定屏幕 › 通知 › 仅图标，月亮就不会被通知挡住。). Nothing pops up; other phones see no change.
+- Tested: `moon_wallpaper_test` (the tip in Me and its words), `me_test`, `version_test`; the Kotlin is built by this pull request's Android jobs and the lock screen photographed by "wallpaper" and "livecard".
+
 ## 0.256.1
 - **fix**: on iPhone the opened Dynamic Island cut the stage to "Fat burning sp…" from 12 hours (Tengbo's screenshot, iPhone 17 Pro Max, 2026-12-14): the corner beside the camera holds about 100 points. There it now says "Fat burning" (燃脂中) beside the flame, the short words already used for small places; the Lock Screen keeps "Fat burning speeds up", which fits.
 - Tested: `test/version_test.dart`; the Swift is built by this pull request's iPhone jobs (no Swift toolchain here); the real island is checked on Tengbo's iPhone once it reaches TestFlight.

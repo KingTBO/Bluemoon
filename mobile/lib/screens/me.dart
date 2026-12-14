@@ -220,7 +220,7 @@ class _MeScreenState extends State<MeScreen> {
                 // the Moon wallpaper (Android, lib/native/wallpaper.dart; Tengbo picked "C · Android live wallpaper", 2026-12-11):
                 // opens Android's own preview with its Set wallpaper button; "On" once it is the phone's wallpaper
                 if (Wallpaper.i.ready)
-                  _row(pal, 'wallpaper', MeIcon.moon, 'navy', l('Moon wallpaper', '月亮壁纸'), value: Wallpaper.i.on ? l('On', '已开启') : null, onTap: Wallpaper.i.open),
+                  _row(pal, 'wallpaper', MeIcon.moon, 'navy', l('Moon wallpaper', '月亮壁纸'), value: Wallpaper.i.on ? l('On', '已开启') : null, onTap: Wallpaper.i.open, sub: Wallpaper.samsungTip(zh: zh, samsung: Wallpaper.i.samsung, on: Wallpaper.i.on)),
                 // Notifications (0.152.0): one row that opens a switch per kind (notify_sheet.dart); replaces the single
                 // "Cheers from friends" switch. Only on phones where notifications can be set up
                 if (Notify.i.ready || Push.i.ready)
@@ -642,12 +642,12 @@ class _MeScreenState extends State<MeScreen> {
     ),
   );
 
-  Widget _row(Palette pal, String k, String icon, String tone, String label, {String? value, bool red = false, bool chev = true, required VoidCallback onTap}) => Semantics(
+  Widget _row(Palette pal, String k, String icon, String tone, String label, {String? value, String? sub, bool red = false, bool chev = true, required VoidCallback onTap}) => Semantics(
     button: true,
     child: _Tap(
       key: ValueKey('me-$k'),
       onTap: onTap,
-      child: _line(pal, k, icon, tone, label, value: value, red: red, chev: chev),
+      child: _line(pal, k, icon, tone, label, value: value, sub: sub, red: red, chev: chev),
     ),
   );
 
