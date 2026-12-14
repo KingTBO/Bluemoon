@@ -436,6 +436,25 @@ void main() {
     Wallpaper.i.notifyListeners();
     await t.pump();
     expect(find.descendant(of: find.byKey(const ValueKey('me-wallpaper')), matching: find.text('On')), findsOneWidget);
+    expect(find.byKey(const ValueKey('sub-wallpaper')), findsNothing, reason: 'no Samsung tip on other phones');
+
+    // a Samsung phone with the Moon set: one quiet line under the row (Tengbo picked "1 + 3", 2026-12-14)
+    Wallpaper.i.samsung = true;
+    addTearDown(() => Wallpaper.i.samsung = false);
+    Wallpaper.i.notifyListeners();
+    await t.pump();
+    expect(find.byKey(const ValueKey('sub-wallpaper')), findsOneWidget);
+    expect(find.text('Tip: Lock screen › Notifications › Icons only keeps notifications off the Moon.'), findsOneWidget);
+    final sub = t.getRect(find.byKey(const ValueKey('sub-wallpaper')));
+    expect(sub.left, greaterThanOrEqualTo(16));
+    expect(sub.right, lessThanOrEqualTo(412 - 16));
     await t.binding.setSurfaceSize(null);
+  });
+
+  test('the Samsung tip: only on a Samsung phone with the Moon set, in both languages', () {
+    expect(Wallpaper.samsungTip(zh: false, samsung: true, on: true), 'Tip: Lock screen › Notifications › Icons only keeps notifications off the Moon.');
+    expect(Wallpaper.samsungTip(zh: true, samsung: true, on: true), '提示：锁定屏幕 › 通知 › 仅图标，月亮就不会被通知挡住。');
+    expect(Wallpaper.samsungTip(zh: false, samsung: false, on: true), isNull);
+    expect(Wallpaper.samsungTip(zh: false, samsung: true, on: false), isNull);
   });
 }

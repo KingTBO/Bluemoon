@@ -58,6 +58,21 @@ import java.util.Locale
 object LiveFast {
     private const val CHANNEL = "live_fast"
     private const val ID = 7301
+    /// Marks the running fast's notification (the eating window's shares its id).
+    private const val FAST_EXTRA = "bluemoon.fast"
+
+    /// The running fast's Live Update card is up (Android 16+): the Moon wallpaper then leaves its time-left line out
+    /// (MoonWallpaper.kt). Only this app's own notifications are looked at; no notification access is needed.
+    fun cardUp(ctx: Context): Boolean {
+        if (Build.VERSION.SDK_INT < 36) return false
+        return try {
+            (ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).activeNotifications.any {
+                it.id == ID && (it.notification.flags and Notification.FLAG_ONGOING_EVENT) != 0 && it.notification.extras.getBoolean(FAST_EXTRA, false)
+            }
+        } catch (_: Exception) {
+            false
+        }
+    }
     private const val PREFS = "lightly_live"
     private const val ASK_CODE = 7302
     private const val MAX = 1000
@@ -338,6 +353,7 @@ object LiveFast {
                 // the moon or sun is on the line; beside it, it would only take the line's room
                 .setLargeIcon(null as Icon?)
         }
+        b.addExtras(Bundle().apply { putBoolean(FAST_EXTRA, true) })
         nm.notify(ID, b.build())
     }
 
