@@ -101,12 +101,14 @@ String frSummary(List<Map> rows, String label, bool zh, {bool ram = false}) {
   return parts.join(' · ');
 }
 
-/// The sky is lit (0.259.0, Tengbo picked "A + B", 2026-12-14): at least two people fasted that day and every one of them
-/// reached their own goal. Someone resting or not fasting is not counted, and nothing ever says who fell short: the sky
-/// is lit or it is as always. Never a count of lit nights and never a ranking.
+/// The sky is lit (0.259.0, Tengbo picked "A + B", 2026-12-14): the whole group reached their own goals that day. Since
+/// 0.266.1 that means everyone in the group who is not resting (time off, a cheat day, Ramadan's rest), and at least two
+/// people: someone not fasting, or still on the way, keeps it as always (Tengbo, 2026-12-15: "Not everyone finished the
+/// fast or started the fast. But the line still is on."). Nothing ever says who fell short: the sky is lit or it is as
+/// always. Never a count of lit nights and never a ranking.
 bool frSkyLit(List<Map>? rows) {
   if (rows == null) return false;
-  final f = rows.where((r) => r['status'] == 'fasting' || r['status'] == 'reached' || r['status'] == 'fasted').toList();
+  final f = rows.where((r) => r['status'] != 'resting').toList();
   return f.length >= 2 && f.every((r) => r['status'] == 'reached' || (r['status'] == 'fasted' && r['goal_reached'] == true));
 }
 
