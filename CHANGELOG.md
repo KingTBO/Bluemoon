@@ -6,6 +6,12 @@ Categories: **feature**, **fix**, **design**, **copy**, **docs**, **performance*
 
 Bluemoon and the China edition 轻伴 are kept apart for testers (Tengbo, 2026-12-06): a change only to 轻伴 says so in its first sentence (start it with "轻伴 (China edition):" or name the China edition), and Bluemoon's TestFlight "What to Test" leaves it out (`mobile/tool/testflight_external.mjs`). A change to both does not name 轻伴 in its first sentence.
 
+## 0.271.2
+
+- **chore**: 轻伴 (China edition): its TestFlight builds start again at 1 under a new TestFlight version, 0.271.0. Tengbo asked "where is that 720 coming from lol": on 15 December App Store Connect refused one sign-in (HTTP 401) while a build was numbered, the script fell back to the workflow's run number (718), and every build after it counted on from there (719, 720); Apple never lets a version's build numbers go back down, so Tengbo picked "换新版本 0.271.0，从 1 开始". Apple fully reviews the first build of the new version once.
+- **fix**: the build number script (`mobile/tool/build_number.mjs`, both apps) asks App Store Connect again when it refuses a sign-in, signs its token a minute back in case the runner's clock runs ahead, and if it still gets no answer it stops the upload for a re-run instead of guessing the run number, so the numbers can't jump again. Bluemoon's numbers were never affected (0.262.2 (4)).
+- Tested: the script against a stand-in App Store Connect that refuses twice and then answers (next number 5) and that always refuses (the job fails, no number printed); `version_test.dart`.
+
 ## 0.271.0
 
 - **design**: 轻伴 (China edition): 轻伴 now opens without an account, like Bluemoon. The welcome has 开始 with "已有账号？登录" under it, and the phone number is asked only for Friends and the backup: from the line on the last setup screen, the card after the first fast that reaches its goal, Friends, or Me. Until now the welcome had only 手机号登录 and nothing worked before signing in. WorkBuddy flagged that a required sign-in may break the rules, and Tengbo picked "先用后登" (2026-12-15): China's 2021 rules on necessary personal information (art. 4) say an app may not refuse its basic function to someone who won't give non-necessary information, and App Review 5.1.1(v) asks the same. Signing out no longer sends the person back to the welcome; their fasts stay on the phone.

@@ -157,7 +157,7 @@ submits it for TestFlight review and expires older builds still waiting for revi
 (`china-testflight`) stay internal. If 轻伴 ever has more than one external group, set the repository variable
 `CN_TESTFLIGHT_GROUP` to its name.
 
-Its TestFlight version is pinned in `mobile/ios_cn_testflight_version` (0.184.0 from v0.184.1, 0.262.2 from v0.262.2, when build numbers began at 1 again per version), like the global app's
+Its TestFlight version is pinned in `mobile/ios_cn_testflight_version` (0.184.0 from v0.184.1, 0.262.2 from v0.262.2, when build numbers began at 1 again per version, 0.271.0 from v0.271.2 after one refused sign-in at Apple made the build numbers jump to 718; Tengbo picked "换新版本 0.271.0，从 1 开始"), like the global app's
 `mobile/ios_testflight_version`: Apple fully reviews the first build of each version for external testers (hours), later
 builds of an approved version usually in minutes. Change the file only when Tengbo asks for a new TestFlight version.
 The app's own version (我, What to Test) still comes from `js/version.js`. The build number counts this workflow's runs.
