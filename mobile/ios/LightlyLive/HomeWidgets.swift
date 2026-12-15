@@ -63,6 +63,15 @@ struct WidgetState {
   /// 轻伴 (the China edition) is built with its own app id, app.bluemoon.fasting.cn.
   static var china: Bool { appId.hasSuffix(".cn") }
 
+  /// The language for a widget that has no state of its own to go by (the gallery's preview, a widget placed before the
+  /// app handed anything over): the app's own language as it last told us, else the phone's. 轻伴 is always 中文.
+  /// (0.263.2: Bluemoon's preview was 中文 on an English app, because a new state began as 中文.)
+  static var appZh: Bool {
+    if china { return true }
+    if let s = load() { return s.zh }
+    return Locale.preferredLanguages.first?.hasPrefix("zh") ?? false
+  }
+
   static func load() -> WidgetState? {
     let q: [String: Any] = [
       kSecClass as String: kSecClassGenericPassword,
@@ -149,12 +158,13 @@ struct WidgetState {
   static func sample(_ now: Date = Date()) -> WidgetState {
     var s = WidgetState()
     s.cn = china
+    s.zh = appZh
     s.start = now.addingTimeInterval(-9 * 3600 - 48 * 60)
     s.goal = s.start!.addingTimeInterval(16 * 3600)
     let c = Calendar.current, d0 = c.startOfDay(for: now)
     s.sky = [(d0.addingTimeInterval(-6 * 3600), false), (d0.addingTimeInterval(7 * 3600), true), (d0.addingTimeInterval(17 * 3600), false)]
     s.terms = [(d0, "大雪")]
-    let zh = china
+    let zh = s.zh
     s.stages = [(s.start!.addingTimeInterval(4 * 3600), "waves", zh ? "回落平稳" : "Settling"),
                 (s.start!.addingTimeInterval(8 * 3600), "sugar", zh ? "动用储存的糖" : "Stored sugar"),
                 (s.start!.addingTimeInterval(12 * 3600), "flame", zh ? "燃脂中" : "Fat burning")]
@@ -241,6 +251,7 @@ struct HomeProvider: TimelineProvider {
       // the app has not been opened since it got its widgets: an idle widget until it hands over its state
       var idle = WidgetState()
       idle.cn = WidgetState.china
+      idle.zh = WidgetState.appZh
       completion(Timeline(entries: [HomeEntry(date: now, s: idle)], policy: .after(now.addingTimeInterval(3600))))
       return
     }
@@ -1217,7 +1228,7 @@ struct GroupState {
   }
 
   /// A group of six in the evening, for the gallery.
-  static func sample(zh: Bool = WidgetState.china) -> GroupState {
+  static func sample(zh: Bool = WidgetState.appZh) -> GroupState {
     var g = GroupState()
     g.zh = zh
     g.name = zh ? "早起小队" : "Morning crew"
@@ -1305,7 +1316,7 @@ struct GroupWidgetView: View {
   @Environment(\.widgetFamily) private var family
 
   private var wide: Bool { medium ?? (family == .systemMedium) }
-  private var zh: Bool { g?.zh ?? WidgetState.china }
+  private var zh: Bool { g?.zh ?? WidgetState.appZh }
   private func font(_ size: CGFloat, _ w: Font.Weight) -> Font { zh ? QB.label(size, w) : BM.font(size, w) }
 
   /// the people as the widget shows them: stale, everyone plain

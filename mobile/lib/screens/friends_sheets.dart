@@ -1146,7 +1146,7 @@ Future<void> frPat(BuildContext context, Store s, FrRow x) async {
   Haptics.play('medium');
   final name = x['display_name'] as String? ?? '', e = await f.pat(x);
   if (!nav.mounted) return;
-  Toast.show(nav.context, e.isNotEmpty ? frErrorText(e, zh) : (zh ? '你拍了拍 $name 👋' : 'You nudged $name 👋'));
+  Toast.show(nav.context, e.isNotEmpty ? frErrorText(e, zh) : (zh ? '你拍了拍 $name 👋' : 'You poked $name 👋'));
 }
 
 Future<void> frCheer(BuildContext context, Store s, FrRow x, {Offset? from}) async {

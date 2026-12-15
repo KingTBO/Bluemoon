@@ -115,8 +115,8 @@ end $$;
 -- pat      when the group has no ask to fast together today
 -- pat_ask  when it has one (no clock time in the words: each phone has its own zone)
 insert into public.notification_copy (key, lang, title, body, note) values
-  ('pat', 'en', '{name} nudged you 👋', 'Fast together tonight? · {group}', 'A friend taps Nudge on someone who has not fasted for 3 days. {name} = who, {group} = group name. Sent by the server.'),
+  ('pat', 'en', '{name} poked you 👋', 'Fast together tonight? · {group}', 'A friend taps Poke on someone who has not fasted for 3 days. {name} = who, {group} = group name. Sent by the server.'),
   ('pat', 'zh', '{name} 拍了拍你 👋', '今晚一起断食吗？ · {group}', '拍一拍：朋友 3 天没断食时，朋友手动发。{name} = 谁拍的，{group} = 小组名。服务器发送。'),
-  ('pat_ask', 'en', '{name} nudged you 👋', '{group} is fasting together today. Join in?', 'The same, when the group already has an ask to fast together today.'),
+  ('pat_ask', 'en', '{name} poked you 👋', '{group} is fasting together today. Join in?', 'The same, when the group already has an ask to fast together today.'),
   ('pat_ask', 'zh', '{name} 拍了拍你 👋', '「{group}」今天要一起断食，来吗？', '同上，小组今天已经有人发起一起断食时。')
 on conflict (key, lang) do nothing;

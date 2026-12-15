@@ -6,6 +6,11 @@ Categories: **feature**, **fix**, **design**, **copy**, **docs**, **performance*
 
 Bluemoon and the China edition 轻伴 are kept apart for testers (Tengbo, 2026-12-06): a change only to 轻伴 says so in its first sentence (start it with "轻伴 (China edition):" or name the China edition), and Bluemoon's TestFlight "What to Test" leaves it out (`mobile/tool/testflight_external.mjs`). A change to both does not name 轻伴 in its first sentence.
 
+## 0.263.2
+- **copy**: Friends: in English 拍一拍 is now "Poke", not "Nudge" (Tengbo, 2026-12-15: "在英文里 我希望是poke 而不是nudge"). The button says "Poke" and then "Poked", your own row says "Maya poked you 👋", the switch in Me > Notifications is "Pokes", and the notification says "Maya poked you 👋". 中文 is unchanged. The notification's words live in the database: `supabase/notification_copy_poke.sql` changes them (waits for Tengbo to run it; until then the notification still says "nudged").
+- **fix**: iPhone widgets: the preview in the widget gallery, and a widget placed before the app has handed it anything, were in 中文 on an English Bluemoon (Tengbo, 2026-12-15: "我的bluemoon一直都是英文 但是widget预览上是中文 不匹配 预览也应该和你的app的语言互联"). They now follow the app's language, and the phone's language when the app has never been opened. 轻伴 stays 中文.
+- Tested: `friends_pat_test`, `friends_ui_test`, `home_widgets_test`, `version_test`; `flutter analyze` clean. The Swift is built and photographed by the "widgets" check on the pull request; the gallery itself can only be seen on a phone.
+
 ## 0.263.1
 - **fix**: Android, Moon wallpaper: on a Samsung phone with Android 16 the lock screen lost its "4 h 12 m left" line while a fast ran. Since 0.257.0 the line steps aside when the fast's own card shows as a Live Update, but Samsung keeps that card an ordinary notification unless the app is on Samsung's own list (Varun's phone, Tengbo, 2026-12-14: "no Bluemoon on the now bar in the setting"). The line now steps aside only when the phone really promotes the card, as a Pixel does, and stays everywhere else.
 - Tested: `version_test`, `moon_wallpaper_test`; `flutter analyze` clean. The Kotlin is built by the pull request's checks; not seen on a Samsung phone (none here), to be confirmed on Varun's.
