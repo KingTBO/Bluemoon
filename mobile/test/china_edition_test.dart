@@ -388,7 +388,7 @@ void main() {
       expect(btn.height, greaterThanOrEqualTo(44));
       await t.tap(k('obPhone'));
       await step(t, 600);
-      expect(find.text('新用户登录后回答几个小问题；老用户直接回到你的记录。'), findsOneWidget);
+      expect(find.text('新来的先回答几个小问题，用过的直接回到你的记录。'), findsOneWidget);
       Navigator.of(t.element(k('phNumberStep'))).pop();
       await step(t, 600);
       expect(setup.setup(t).flow[setup.setup(t).step], 'welcome', reason: 'closing the sheet stays on the welcome');
@@ -469,7 +469,7 @@ void main() {
       expect(ft.look!.button, '本机号码一键登录');
       expect(ft.look!.other, '其他手机号登录');
       // the sheet's own line and the app's look go along, for the native sheet (ios/Runner/OneTapSkin.swift)
-      expect(ft.look!.lede, '新用户登录后回答几个小问题；老用户直接回到你的记录。');
+      expect(ft.look!.lede, '新来的先回答几个小问题，用过的直接回到你的记录。');
       expect(ft.look!.dark, isFalse); // tests run in the light look
       expect(ft.look!.mustAgree, '请阅读并同意协议');
       expect(ft.look!.termsUrl, endsWith('terms/?lang=zh'));

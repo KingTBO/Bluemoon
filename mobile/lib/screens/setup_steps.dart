@@ -178,7 +178,7 @@ extension _Steps on SetupState {
             : [('lose', _miScale, 'green', 'Lose weight', '减重'), ('snack', _miFork, 'orange', 'Stop eating late at night', '戒掉夜宵'), ('balance', _miHeart, 'pink', 'Feel better day to day', '每天感觉更好'), if (!isChina) ('ramadan', _miMoon, 'navy', 'Ramadan', '斋月')];
         final say = {
               'ramadan': l('Ramadan mode will be ready, dawn to sunset.', '斋月模式会准备好，从黎明到日落。'),
-              'lose': l('Later, two quick questions about where you start.', '稍后两个小问题，关于你的起点。'),
+              'lose': l('Later, two quick questions about where you start.', '稍后还有两个小问题，关于你的起点。'),
               'balance': l('A steady rhythm, one day at a time.', '一天一天，稳稳的节奏。'),
               'snack': l('Soon you pick when you stop eating.', '等下由你来定几点停止进食。'),
               'rhythm': l('A steady rhythm, one day at a time.', '一天一天，稳稳的节奏。'),
@@ -230,7 +230,7 @@ extension _Steps on SetupState {
       case 'safety':
         const opts = [('preg', 'Pregnant or breastfeeding', '怀孕或哺乳期'), ('diab', 'I take medication for diabetes', '我在服用糖尿病药物'), ('ed', 'I have had an eating disorder', '我有过进食障碍'), ('none', 'None of these', '都不是')];
         body = [
-          h1(l('Is any of this true for you?', '下面有符合你的情况吗？')),
+          h1(l('Is any of this true for you?', '下面有符合你情况的项目吗？')),
           lede(l('Pick all that apply.', '可多选。')),
           Padding(
             padding: const EdgeInsets.only(top: 12),
@@ -262,7 +262,7 @@ extension _Steps on SetupState {
           ),
           if (ob.risky)
             _Note(
-              l('Care mode keeps Bluemoon gentle: shorter fasts, no streaks, no long fasts. Please talk to your doctor first.', '关怀模式让轻伴更温和：较短的断食，没有连续天数，没有长时间断食。请先咨询医生。'),
+              l('Care mode keeps Bluemoon gentle: shorter fasts, no streaks, no long fasts. Please talk to your doctor first.', '关怀模式让轻伴更温和：断食更短，没有连续天数，也没有长时间断食。开始前请先咨询医生。'),
               ink: ink,
             ),
         ];
@@ -607,7 +607,7 @@ extension _Steps on SetupState {
         _Note(l(shortLine[0], shortLine[1]), key: const ValueKey('obShort'), ink: ink, size: 13),
       if (stOf(ob.plan!) == 'soft')
         _Note(planStepNote(zh), key: const ValueKey('obStepNote'), ink: ink, size: 14, color: ink.label),
-      if (risky) _Note(l('Longer fasts stay off for you.', '长时间断食对你保持关闭。'), ink: ink, size: 13),
+      if (risky) _Note(l('Longer fasts stay off for you.', '长时间断食会一直对你关闭。'), ink: ink, size: 13),
       Padding(
         padding: const EdgeInsets.only(top: 16),
         child: _Group(ink: ink, children: [
@@ -762,7 +762,7 @@ extension _Steps on SetupState {
               ob.has('ramadan')
                   ? l('Suhoor ends at your real dawn and iftar starts at your real sunset, to the minute. For that, we need your location.', '封斋在你那里真实的黎明结束，开斋在真实的日落开始，精确到分钟。所以我们需要你的位置。')
                   : l('Your timer is a sun by day and a moon after dark, rising and setting with your own sunrise and sunset. For that, we need your location.',
-                      '计时器白天是太阳，天黑后是月亮，跟着你那里真实的日出日落升起和落下。所以我们需要你的位置。'),
+                      '计时器白天是太阳，天黑后是月亮，跟着你那里真实的日出日落升起和落下。所以需要你的位置。'),
               style: TextStyle(fontSize: 17, height: 1.4, color: ink.label2),
             ),
           ),

@@ -41,7 +41,7 @@ class _PreviewState extends State<_Preview> {
       agreeGo: '同意并登录',
       width: MediaQuery.sizeOf(context).width,
       bottom: MediaQuery.viewPaddingOf(context).bottom,
-      lede: '新用户登录后回答几个小问题；老用户直接回到你的记录。',
+      lede: '新来的先回答几个小问题，用过的直接回到你的记录。',
     ));
     if (mounted) setState(() => said = '${r.end.name} ${r.why}');
   }

@@ -69,7 +69,7 @@ void main() {
     expect(HomeWidgets.payload(await store(), now).containsKey('stages'), isFalse);
   });
 
-  test('what 轻伴\'s seal says for each stage (0.264.0): two characters, one per stage, never beyond the plan', () async {
+  test('what 轻伴\'s seal says for each stage (0.265.0): two characters, one per stage, never beyond the plan', () async {
     final s = await store(cur: {'start': now - 3 * H, 'goalH': 16, 'planId': '16'});
     final st = HomeWidgets.payload(s, now)['stages'] as List;
     expect(st.map((e) => e['s']), ['平稳', '用糖', '燃脂'], reason: 'the seal follows "Your body now"; 消化 before the first is the widget\'s own');
@@ -82,7 +82,7 @@ void main() {
     expect(HomeWidgets.payload(s, now).containsKey('care'), isFalse);
     final care = await store(cur: {'start': now - 3 * H, 'goalH': 16, 'planId': '16'}, care: true);
     final cp = HomeWidgets.payload(care, now);
-    expect(cp['care'], 1, reason: 'Care mode: the seal keeps 節氣 / 轻伴');
+    expect(cp['care'], 1, reason: 'Care mode: the seal keeps 节气 / 轻伴');
     expect(cp.containsKey('stages'), isFalse, reason: 'and no stages, as before');
   });
 

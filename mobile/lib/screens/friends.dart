@@ -460,7 +460,7 @@ class _FriendsScreenState extends State<FriendsScreen> with TickerProviderStateM
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 264),
-            child: Text(iv != null ? l('You’re invited to “${iv['group_name'] ?? ''}”', '你受邀加入“${iv['group_name'] ?? ''}”') : signedOut ? l('Fast with friends', '和朋友一起断食') : l('Fast together, when you want company', '想要人陪时，一起断食'),
+            child: Text(iv != null ? l('You’re invited to “${iv['group_name'] ?? ''}”', '你受邀加入“${iv['group_name'] ?? ''}”') : signedOut ? l('Fast with friends', '和朋友一起断食') : l('Fast together, when you want company', '想有人陪的时候，就一起断食。'),
                 key: const ValueKey('frH'), textAlign: TextAlign.center, style: TextStyle(fontSize: 22, height: 1.25, fontWeight: FontWeight.w700, letterSpacing: zh ? 0 : -.33, color: pal.label)),
           ),
         ),

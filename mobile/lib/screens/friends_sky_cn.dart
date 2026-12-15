@@ -185,7 +185,7 @@ List<Widget> cnSkyParts(BuildContext context, CnSky cn, {VoidCallback? onTerms})
   return [
     Positioned(right: 16, top: 18, child: VText(t.zh, step: 50, style: TextStyle(fontFamily: cnBrush, fontSize: 46, color: ink.ink))),
     Positioned(right: 66, top: 22, child: VText(termDates(d), step: 14.5, style: song.copyWith(fontSize: 12, color: ink.soft))),
-    const Positioned(right: 24, top: 124, child: ExcludeSemantics(child: CnSeal('節\n氣'))),
+    const Positioned(right: 24, top: 124, child: ExcludeSemantics(child: CnSeal('节\n气'))),
     Positioned(left: 295.25, top: 168, child: Container(width: 1.5, height: 150, color: cn.accent.withValues(alpha: .55))),
     Positioned(right: 18, top: 168, child: VText('${houNames[d.hou]}　${t.hou[d.hou]}', step: 18, style: song.copyWith(fontSize: 15, fontWeight: FontWeight.w700))),
     Positioned(right: 42, top: 168, child: VText(t.gloss[d.hou], step: 13.5, style: song.copyWith(fontSize: 11.5, color: ink.gloss))),

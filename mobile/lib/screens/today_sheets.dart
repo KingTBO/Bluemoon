@@ -96,7 +96,7 @@ class _PlanSheetState extends State<_PlanSheet> {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       SheetHead(
         l('Your plan', '你的计划'),
-        lede: cur != null ? l('Switching now keeps your start time. The disc refills to the new goal.', '现在切换会保留开始时间，圆盘按新目标重新计算。') : l('This is the plan your next fast uses. Times are if you start now.', '下一次断食会用这个计划。时间按现在开始计算。'),
+        lede: cur != null ? l('Switching now keeps your start time. The disc refills to the new goal.', '现在切换会保留开始时间，圆盘按新目标重新计算。') : l('This is the plan your next fast uses. Times are if you start now.', '下一次断食就用这个计划，从现在开始算。'),
       ),
       Group(children: top),
       if (s.pst(sel).st == 'soft') Note(planStepNote(zh, past16: sel == '20' && s.planEarned('18')), key: const ValueKey('stepNote'), size: 13),
@@ -153,7 +153,7 @@ class _PlanSheetState extends State<_PlanSheet> {
         sub = st.rest36 == true ? l('Opens again ${dateLbl(st.until!, zh)}', '${dateLbl(st.until!, zh)}再开放') : l('Available again ', '可用时间：') + dateLbl(st.until!, zh);
       } else if (st.exp == true) {
         pill = l('Advanced', '进阶');
-        sub = p.fast == 24 ? l('Only if you have done it before. Once a week at most.', '做过再选，每周最多一次。') : l('Only if you have done it before. Twice a month at most.', '做过再选，每月最多两次。');
+        sub = p.fast == 24 ? l('Only if you have done it before. Once a week at most.', '先做过一次再选，每周最多一次。') : l('Only if you have done it before. Twice a month at most.', '先做过一次再选，每月最多两次。');
         if (st.note != null) sub = l('Maybe rest a few more days first.', '也许再多休息几天。');
       } else {
         sub = l('Unlocked. Water and electrolytes recommended.', '已解锁。建议补充水分和电解质。');
@@ -343,7 +343,7 @@ void longWarn(BuildContext context, Store s, TodayState today, Plan p, LongResul
       ),
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
-        child: Text(l('Only if you have done it before. ', '做过再选。') + (is24 ? l('Once a week at most.', '每周最多一次。') : l('Twice a month at most.', '每月最多两次。')),
+        child: Text(l('Only if you have done it before. ', '先做过一次再选。') + (is24 ? l('Once a week at most.', '每周最多一次。') : l('Twice a month at most.', '每月最多两次。')),
             textAlign: TextAlign.center, style: TextStyle(fontSize: 15, color: pal.label2)),
       ),
       if (note.isNotEmpty) Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 16), child: Text(note, style: TextStyle(fontSize: 15, color: pal.orange))),
@@ -458,7 +458,7 @@ void skySheet(BuildContext context, Store s) {
     final zh = Lang.of(c), now = _now(), sk = SkyNow.of(s, now), pol = sk.sun.polar != null;
     String l(String en, String z) => zh ? z : en;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      SheetHead(l('Moon and sun', '月亮和太阳'), lede: l('The pill counts to the next sunrise or sunset. It’s not your fast.', '胶囊里是距离下一次日出或日落的时间，不是你的断食时间。')),
+      SheetHead(l('Moon and sun', '月亮和太阳'), lede: l('The pill counts to the next sunrise or sunset. It’s not your fast.', '顶部的小标签显示的是距离下一次日出或日落的时间，不是你的断食时间。')),
       Group(children: [
         ValueRow(l('Sunrise', '日出'), value: pol ? '–' : clockH(sk.sun.rise)),
         ValueRow(l('Sunset', '日落'), value: pol ? '–' : clockH(sk.sun.set)),
@@ -532,7 +532,7 @@ class _CheatSheetState extends State<_CheatSheet> with SingleTickerProviderState
     Navigator.of(context).pop();
     if (tg.blk.isNotEmpty) return Toast.show(context, zh ? '这天不能使用弹性日。' : 'A cheat day can’t be used for that day.');
     s.useCheat(tg.k);
-    Toast.show(context, tg.ahead ? (zh ? '弹性日已设好，连续记录不断。' : 'Cheat day set. Your streak holds.') : (zh ? '已使用弹性日，连续记录保持。' : 'Cheat day used. Your streak holds.'));
+    Toast.show(context, tg.ahead ? (zh ? '弹性日已设好，连续记录不断。' : 'Cheat day set. Your streak holds.') : (zh ? '已使用弹性日，连续记录保住了。' : 'Cheat day used. Your streak holds.'));
   }
 
   @override
@@ -552,14 +552,14 @@ class _CheatSheetState extends State<_CheatSheet> with SingleTickerProviderState
             '' when !used && span != null => tonight
                 ? l('It skips tonight’s fast, and you start again tomorrow night.', '跳过今晚这次断食，明晚再开始。')
                 : l('It skips your next fast, and you start again a day later.', '跳过下一次断食，晚一天再开始。'),
-            '' when !used => l('Today already counts, so it will be used ${tom.replaceFirst('T', 't')}.', '今天已经算数了，所以会用在$tom。'),
+            '' when !used => l('Today already counts, so it will be used ${tom.replaceFirst('T', 't')}.', '今天已经计入连续记录，所以会用在$tom。'),
             'free' => l('Tomorrow is your birthday, so the day is already free.', '明天是你的生日，本来就是自由日。'),
             'bank' => l('None left for now.', '暂时用完了。'),
             'week' => l('Two in a week is the limit, so you still fast at least five days.', '一周最多两个，这样每周至少断食五天。'),
             _ => '',
           }
         : switch (blk) {
-            'fasted' => l('You fasted today, so you don’t need one.', '今天你已经断食了，不需要使用。'),
+            'fasted' => l('You fasted today, so you don’t need one.', '今天你已经断食了，用不上弹性日。'),
             'fasting' => l('You’re fasting now. End the fast first.', '你正在断食，先结束这次断食。'),
             'free' => l('It’s your birthday, so the day is already free.', '今天是你的生日，本来就是自由日。'),
             'bank' => l('None left for now.', '暂时用完了。'),
@@ -573,8 +573,8 @@ class _CheatSheetState extends State<_CheatSheet> with SingleTickerProviderState
     final rule = l('You get one at a time. Once it’s used, a new one arrives on a Monday.', '一次只有一个，用掉后周一补充。');
     // a cheat day already set for tomorrow: what it does, and that it is never wasted
     final set = span != null
-        ? l('Your streak holds. Fast anyway and reach your goal, and the cheat day comes back.', '连续记录不断。如果还是断食并达标，弹性日自动退回。')
-        : l('Tomorrow keeps your streak. Reach your goal that day after all, and it comes back.', '明天连续记录不断。如果那天还是达成了目标，弹性日会自动退回。');
+        ? l('Your streak holds. Fast anyway and reach your goal, and the cheat day comes back.', '连续记录不会断。如果今天照常断食并达标，弹性日会自动退回。')
+        : l('Tomorrow keeps your streak. Reach your goal that day after all, and it comes back.', '明天的连续记录不会断。如果那天还是达成了目标，弹性日会自动退回。');
     final note = tg.ahead && used
         ? set
         : sk == null
@@ -582,9 +582,9 @@ class _CheatSheetState extends State<_CheatSheet> with SingleTickerProviderState
             : '${l('A day off that keeps your streak.', '休息一天，连续记录不断。')}${zh ? '' : ' '}${why.isNotEmpty ? why : rule}';
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       if (sk == null)
-        SheetHead(l('Cheat days', '弹性日'), lede: l('A day off from fasting. Your streak keeps going.', '休息一天不断食，连续不会断。'))
+        SheetHead(l('Cheat days', '弹性日'), lede: l('A day off from fasting. Your streak keeps going.', '休息一天不断食，连续记录也不会断。'))
       else ...[
-        SheetHead(l('Your streak', '连续记录'), lede: zh ? '${sk.head}。达成目标的那天才算。' : '${sk.head}. A day counts when you reach your goal.'),
+        SheetHead(l('Your streak', '连续记录'), lede: zh ? '${sk.head}。达成目标的那天才算数。' : '${sk.head}. A day counts when you reach your goal.'),
         Group(children: [_Week(sk.week, now: now, zh: zh)]),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 18),
@@ -779,11 +779,11 @@ void startEdit(BuildContext context, Store s, TodayState today) {
     String l(String en, String z) => zh ? z : en;
     return StatefulBuilder(
       builder: (c, set) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        SheetHead(l('When did you start?', '你是什么时候开始的？'), lede: l('Forgot to press start? Set the real time.', '忘了按开始？在这里改成真实时间。')),
+        SheetHead(l('When did you start?', '你是什么时候开始的？'), lede: l('Forgot to press start? Set the real time.', '忘了按开始？在这里改成实际开始的时间。')),
         Group(children: [TimeField(label: l('Started', '开始'), value: v, min: now - 72 * H, max: now, onChanged: (x) => set(() => v = x))]),
         Btn(l('Save', '保存'), onTap: () {
           final err = s.editStart(v, _now());
-          if (err == 'old') return Toast.show(c, l('That’s more than 72 hours ago.', '这超过了 72 小时。'));
+          if (err == 'old') return Toast.show(c, l('That’s more than 72 hours ago.', '这已经超过 72 小时了。'));
           if (err == 'clash') return Toast.show(c, l('That overlaps another fast.', '和另一次断食时间重叠了。'));
           Navigator.of(c).pop();
         }),
@@ -1014,7 +1014,7 @@ class _EndSheetState extends State<_EndSheet> {
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
           child: Text.rich(TextSpan(children: [
             TextSpan(text: l('${widget.news.join(' and ')} is now open. ', '${widget.news.join('、')} 现已开放。'), style: const TextStyle(fontWeight: FontWeight.w600)),
-            TextSpan(text: l('Choose it from the plan button on Today.', '在今天页面的计划按钮里选择。')),
+            TextSpan(text: l('Choose it from the plan button on Today.', '在「今天」页的计划按钮里选。')),
           ]), style: TextStyle(fontSize: 15, height: 1.4, color: pal.label)),
         ),
       if (ask) SaveCard(s: s, again: again),

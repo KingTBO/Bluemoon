@@ -399,7 +399,7 @@ class DaysState extends State<DaysScreen> with TickerProviderStateMixin {
             constraints: const BoxConstraints(maxWidth: 232), // 28ch, like the web app
             child: Padding(
               padding: const EdgeInsets.only(bottom: 14),
-              child: Balanced(l('Fasts you finish show up here as filled days.', '完成的断食会在这里显示为实心的日子。'),
+              child: Balanced(l('Fasts you finish show up here as filled days.', '完成的断食，会在这里显示成实心的一天。'),
                   style: TextStyle(fontSize: 15, height: 1.4, color: pal.label2)),
             ),
           ),

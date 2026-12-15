@@ -253,7 +253,7 @@ object LiveFast {
         // 2026-12-13: "就算达到目标了之后 也继续把火焰持续放在上面 直到结束"); until it lights, the clock time it will
         val lit = f.flame > 0 && now >= f.flame
         val stage = if (lit) l(zh, "Fat burning speeds up", "脂肪燃烧加快")
-            else if (!reached && f.flame > 0 && f.flame < f.goal) l(zh, "Fat burning from ${hm(f.flame)}", "${hm(f.flame)} 起燃脂")
+            else if (!reached && f.flame > 0 && f.flame < f.goal) l(zh, "Fat burning from ${hm(f.flame)}", "${hm(f.flame)} 起，脂肪燃烧加快")
             else null
 
         // far from the goal nothing counts; in the last 4 hours the countdown to the goal; after it the time fasted, counting up
