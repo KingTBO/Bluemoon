@@ -4,6 +4,7 @@
 // Run with TZ=Europe/Oslo (as CI does). Ramadan 1448 = 8 February to 8 March 2027 (29 days), so 20 February is day 13.
 import 'dart:convert';
 
+import 'package:fasting_app/core/ramadan.dart' show ramadanOn;
 import 'package:fasting_app/core/now.dart';
 import 'package:fasting_app/core/core.dart';
 import 'package:fasting_app/main.dart';
@@ -59,6 +60,9 @@ Future<Store> moons(WidgetTester t, int now, {Map<String, dynamic> more = const 
 String tile(WidgetTester t, String m) => t.widgetList<Text>(find.descendant(of: k('moTile-$m'), matching: find.byType(Text))).first.data!;
 
 void main() {
+  // Ramadan mode is switched off for the launch (0.269.0); these tests keep it working for when it comes back
+  setUpAll(() => ramadanOn = true);
+  tearDownAll(() => ramadanOn = false);
   tearDown(() => TodayScreen.clock = Now.ms);
 
   group('pretend days never pile up beside real fasts (Tengbo\'s Days, 10 Dec 2026)', () {

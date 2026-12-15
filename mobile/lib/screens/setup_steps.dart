@@ -177,7 +177,8 @@ extension _Steps on SetupState {
             ? [for (final x in _springWhy) (x.$1, x.$2, '', x.$3, x.$4)]
             : [('lose', _miScale, 'green', 'Lose weight', '减重'), ('snack', _miFork, 'orange', 'Stop eating late at night', '戒掉夜宵'), ('balance', _miHeart, 'pink', 'Feel better day to day', '每天感觉更好'), if (!isChina) ('ramadan', _miMoon, 'navy', 'Ramadan', '斋月')];
         final say = {
-              'ramadan': l('Ramadan mode will be ready, dawn to sunset.', '斋月模式会准备好，从黎明到日落。'),
+              // while Ramadan mode is off for the launch (ramadanOn), the answer is still asked and kept, and promises nothing
+              'ramadan': ramadanOn ? l('Ramadan mode will be ready, dawn to sunset.', '斋月模式会准备好，从黎明到日落。') : l('Thanks. Ramadan mode is still on its way.', '谢谢。斋月模式还在路上。'),
               'lose': l('Later, two quick questions about where you start.', '稍后还有两个小问题，关于你的起点。'),
               'balance': l('A steady rhythm, one day at a time.', '一天一天，稳稳的节奏。'),
               'snack': l('Soon you pick when you stop eating.', '等下由你来定几点停止进食。'),
@@ -612,7 +613,7 @@ extension _Steps on SetupState {
         padding: const EdgeInsets.only(top: 16),
         child: _Group(ink: ink, children: [
           _pk('obStart', startLbl, ob.start, ink, _TimeWheel(value: ob.start, ink: ink, onChanged: (v) => refresh(() => ob.start = v))),
-          if (ob.has('ramadan') && !risky)
+          if (ramadanOn && ob.has('ramadan') && !risky)
             _Row(label: l('Ramadan mode', '斋月模式'), value: ramFromTxt(zh), ink: ink),
         ]),
       ),
@@ -759,7 +760,7 @@ extension _Steps on SetupState {
           Padding(
             padding: const EdgeInsets.only(top: 0, bottom: 18),
             child: Text(
-              ob.has('ramadan')
+              ramadanOn && ob.has('ramadan')
                   ? l('Suhoor ends at your real dawn and iftar starts at your real sunset, to the minute. For that, we need your location.', '封斋在你那里真实的黎明结束，开斋在真实的日落开始，精确到分钟。所以我们需要你的位置。')
                   : l('Your timer is a sun by day and a moon after dark, rising and setting with your own sunrise and sunset. For that, we need your location.',
                       '计时器白天是太阳，天黑后是月亮，跟着你那里真实的日出日落升起和落下。所以需要你的位置。'),

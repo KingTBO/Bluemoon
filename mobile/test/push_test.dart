@@ -5,6 +5,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:fasting_app/core/ramadan.dart' show ramadanOn;
 import 'package:fasting_app/cloud/cloud.dart';
 import 'package:fasting_app/core/core.dart' show deviceZoneName;
 import 'package:fasting_app/main.dart';
@@ -52,6 +53,9 @@ class FakePort implements PushPort {
 const _auth = {'access': 'acc', 'refresh': 'ref', 'exp': 9999999999, 'email': 'tb@example.com', 'uid': 'u1', 'photo': null, 'name': null};
 
 void main() {
+  // Ramadan mode is switched off for the launch (0.269.0); these tests keep it working for when it comes back
+  setUpAll(() => ramadanOn = true);
+  tearDownAll(() => ramadanOn = false);
   TestWidgetsFlutterBinding.ensureInitialized();
   late List<(String, Map)> calls;
   final channel = <String>[];

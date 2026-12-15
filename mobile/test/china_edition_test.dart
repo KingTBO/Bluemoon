@@ -4,6 +4,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:fasting_app/core/ramadan.dart' show ramadanOn;
 import 'package:fasting_app/cloud/cloud.dart';
 import 'package:fasting_app/cn/one_tap.dart';
 import 'package:fasting_app/core/edition.dart';
@@ -24,6 +25,9 @@ import 'me_test.dart' show seeded, step, k;
 import 'setup_test.dart' as setup show fresh, setup, tapCta, cta;
 
 void main() {
+  // Ramadan mode is switched off for the launch (0.269.0); these tests keep it working for when it comes back
+  setUpAll(() => ramadanOn = true);
+  tearDownAll(() => ramadanOn = false);
   tearDown(() {
     editionOverride = null;
     CloudCfg.cnForTests = null;

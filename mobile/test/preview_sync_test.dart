@@ -2,6 +2,7 @@
 // preview of Ramadan, and the whole fasting … ended itself, without even notifying me"). Run with TZ=Europe/Oslo.
 import 'dart:convert';
 
+import 'package:fasting_app/core/ramadan.dart' show ramadanOn;
 import 'package:fasting_app/cloud/merge.dart';
 import 'package:fasting_app/core/core.dart';
 import 'package:fasting_app/state/ram.dart';
@@ -28,6 +29,9 @@ Future<Store> restart() async {
 }
 
 void main() {
+  // Ramadan mode is switched off for the launch (0.269.0); these tests keep it working for when it comes back
+  setUpAll(() => ramadanOn = true);
+  tearDownAll(() => ramadanOn = false);
   final start = d26(12, 9, 19, 51);
 
   test('a fast that came back from behind the preview stays back after a restart, and a second preview parks it again', () async {
