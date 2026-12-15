@@ -39,6 +39,9 @@ enum Sample {
     // the stages inside the plan, as the app sends them (0.247.0); bm() turns the names English
     s.stages = [(4.0, "waves", "回落平稳"), (8.0, "sugar", "动用储存的糖"), (12.0, "flame", "燃脂中")]
       .filter { $0.0 < goal }.map { (s.start!.addingTimeInterval($0.0 * h), $0.1, $0.2) }
+    // and what 轻伴's seal says for them (0.267.0)
+    s.seals = [(4.0, "平稳"), (8.0, "用糖"), (12.0, "燃脂"), (18.0, "生酮")]
+      .filter { $0.0 < goal }.map { (s.start!.addingTimeInterval($0.0 * h), $0.1) }
     return s
   }
 

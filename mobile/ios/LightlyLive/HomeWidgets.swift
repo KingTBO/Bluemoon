@@ -51,6 +51,10 @@ struct WidgetState {
   /// the stages of "Your body now" inside this fast (0.247.0): when each begins, its sign ("waves", "sugar", "flame")
   /// and its name in the app's language; empty where the app sends none (Care mode, a Ramadan fast, no fast)
   var stages: [(Date, String, String)] = []
+  /// the same stages as the two characters 轻伴's red seal says for them (0.267.0): 平稳, 用糖, 燃脂, 生酮
+  var seals: [(Date, String)] = []
+  /// Care mode: the seal keeps saying 节气 / 轻伴 (Tengbo, 2026-12-15: "关怀模式 就是保留 节气和轻伴")
+  var care = false
 
   static let service = "app.fasting.widgets"
 
@@ -95,6 +99,7 @@ struct WidgetState {
     quiet = o["quiet"] != nil
     startApp = o["startApp"] != nil
     ram = o["ram"] != nil
+    care = o["care"] != nil
     sky = (o["sky"] as? [[Any]] ?? []).compactMap { e in
       guard e.count == 2, let t = date(e[0]), let k = e[1] as? NSNumber else { return nil }
       return (t, k.intValue == 1)
@@ -106,6 +111,10 @@ struct WidgetState {
     stages = (o["stages"] as? [[String: Any]] ?? []).compactMap { e in
       guard let t = date(e["at"]), let k = e["k"] as? String, let n = e["n"] as? String else { return nil }
       return (t, k, n)
+    }
+    seals = (o["stages"] as? [[String: Any]] ?? []).compactMap { e in
+      guard let t = date(e["at"]), let w = e["s"] as? String else { return nil }
+      return (t, w)
     }
     if let s = o["spring"] as? [String: Any], let f = date(s["from"]), let t = date(s["to"]) {
       var lantern: (Date, Date)?
@@ -126,6 +135,23 @@ struct WidgetState {
   /// The stage of "Your body now" at [t] (the last one begun): its sign and name; nil before the first or with none.
   func stage(_ t: Date) -> (String, String)? {
     stages.last(where: { $0.0 <= t }).map { ($0.1, $0.2) }
+  }
+
+  /// What 轻伴's red seal says about the body at [t] (0.267.0; Tengbo, 2026-12-15: the seal "可以用这个来表达你身体的状态",
+  /// two characters, widgets only): the stage of "Your body now" while a fast runs (消化 until the first the app sent,
+  /// then 平稳, 用糖, 燃脂, 生酮, never one beyond the plan), 达成 past the goal, 进食 in the eating window, 休息 on time
+  /// off. Nil where the seal keeps saying 节气 / 轻伴: before a fast (the line already says 准备好了), in Care mode, and
+  /// a fast the app sent no stages for.
+  func bodySeal(_ t: Date) -> String? {
+    guard cn, !care else { return nil }
+    switch WidgetPhase.of(self, t) {
+    case .fast(_, _, let done, _):
+      guard !seals.isEmpty else { return nil }
+      return done ? "达成" : (seals.last(where: { $0.0 <= t })?.1 ?? "消化")
+    case .eat: return "进食"
+    case .quiet: return "休息"
+    case .ready: return nil
+    }
   }
 
   /// The 节气 at [t] (the last one begun).
@@ -158,6 +184,8 @@ struct WidgetState {
     s.stages = [(s.start!.addingTimeInterval(4 * 3600), "waves", zh ? "回落平稳" : "Settling"),
                 (s.start!.addingTimeInterval(8 * 3600), "sugar", zh ? "动用储存的糖" : "Stored sugar"),
                 (s.start!.addingTimeInterval(12 * 3600), "flame", zh ? "燃脂中" : "Fat burning")]
+    s.seals = [(s.start!.addingTimeInterval(4 * 3600), "平稳"), (s.start!.addingTimeInterval(8 * 3600), "用糖"),
+               (s.start!.addingTimeInterval(12 * 3600), "燃脂")]
     return s
   }
 }
@@ -486,10 +514,17 @@ struct QBOrb: View {
   }
 }
 
-/// The red seal: 节气 all year (simplified since 0.264.1; it was the traditional 節氣 until Tengbo picked 简体 after Chen's copy review), 轻伴 in the season (0.243.1; it said 轻断, which Tengbo found should be the name). Two characters stacked, cream in a fine frame.
+/// The red seal, two characters stacked, cream in a fine frame: the body's state while a fast runs, in the eating
+/// window and on time off (0.267.0, `WidgetState.bodySeal`; a tap on it opens "Your body now"), otherwise 节气 all year
+/// and 轻伴 in the season (0.243.1; it said 轻断, which Tengbo found should be the name).
 struct QBSeal: View {
   let text: String
+  /// the seal speaks for the body: it opens "Your body now" (Today when nothing runs)
+  var forBody: Bool = false
   var body: some View {
+    if forBody { Link(destination: Live.bodyURL) { seal } } else { seal }
+  }
+  private var seal: some View {
     ZStack {
       RoundedRectangle(cornerRadius: 3, style: .continuous).fill(QB.seal)
       RoundedRectangle(cornerRadius: 1.5, style: .continuous).strokeBorder(QB.cream.opacity(0.85), lineWidth: 1).padding(2.5)
@@ -592,7 +627,9 @@ struct QBWidget: View {
 
   private var look: QBLook { QBLook(night: s.night(t), spring: s.season(t) != nil) }
   private var phase: WidgetPhase { WidgetPhase.of(s, t) }
-  private var sealText: String { s.season(t) != nil ? "轻伴" : "节气" }
+  /// the body's state while there is one to tell (0.267.0), else 节气 / 轻伴 in the season
+  private var bodySeal: String? { s.bodySeal(t) }
+  private var sealText: String { bodySeal ?? (s.season(t) != nil ? "轻伴" : "节气") }
 
   /// "断食中 · 还剩", or on 元宵 night in the season "今晚元宵 · 还剩"
   private var fastWord: String {
@@ -625,20 +662,13 @@ struct QBWidget: View {
     }
   }
 
-  /// the stage of "Your body now" that takes the caption's place on the medium widget (0.248.0): until the goal only
-  private var capStage: (String, String)? {
-    if case .fast(_, _, let done, _) = phase, !done { return s.stage(t) }
-    return nil
-  }
-
-  private func block(_ big: CGFloat, small: Bool, ink: Color, stage: (String, String)? = nil) -> some View {
+  /// The stage of "Your body now" took the caption's place on the medium widget in 0.248.0 ("🔥 燃脂中 · 还剩"); since
+  /// 0.267.0 the seal says it, so 轻伴's caption is "断食中 · 还剩" again (the same word twice was too much). Bluemoon's
+  /// medium widget keeps its StageCap.
+  private func block(_ big: CGFloat, small: Bool, ink: Color) -> some View {
     let (lab, num, sub) = lines(big, small: small)
     return VStack(alignment: .leading, spacing: 0) {
-      if let stage {
-        StageCap(kind: stage.0, text: Text("\(stage.1) · 还剩").font(QB.label(11)).tracking(0.44), ink: ink).opacity(0.72)
-      } else {
-        Text(lab).font(QB.label(11)).tracking(0.44).opacity(0.72).lineLimit(1)
-      }
+      Text(lab).font(QB.label(11)).tracking(0.44).opacity(0.72).lineLimit(1)
       num.lineLimit(1).minimumScaleFactor(0.7).padding(.top, 2)
       Text(sub).font(QB.label(12)).opacity(0.72).lineLimit(1).padding(.top, 3)
     }
@@ -657,7 +687,7 @@ struct QBWidget: View {
           .position(x: g.size.width - 46 * k, y: 44 * k)
         HStack(alignment: .bottom, spacing: 4) {
           QBTerm(name: s.term(t), size: 21, ink: lk.ink)
-          QBSeal(text: sealText)
+          QBSeal(text: sealText, forBody: bodySeal != nil)
         }
         .padding(.leading, 15).padding(.top, 14)
         block(24, small: true, ink: lk.ink)
@@ -681,12 +711,12 @@ struct QBWidget: View {
           .position(x: 80 * k, y: g.size.height / 2)
         VStack(spacing: 6) {
           QBTerm(name: s.term(t), size: 24, ink: lk.ink)
-          QBSeal(text: sealText)
+          QBSeal(text: sealText, forBody: bodySeal != nil)
         }
         .padding(.trailing, 15).padding(.top, 14)
         .frame(maxWidth: .infinity, alignment: .topTrailing)
         VStack(alignment: .leading, spacing: 0) {
-          block(34, small: false, ink: lk.ink, stage: capStage)
+          block(34, small: false, ink: lk.ink)
           // armed, 「再点一下结束」 needs the room: the line under the time steps aside for its few seconds
           if !arm { extra(ph, lk, width: max(0, g.size.width - 160 * k - 44 - (end ? 64 : 0))) }
         }
