@@ -5,42 +5,51 @@
 
 **封面定为 A「大字提问」**（Tengbo，2026-12-15，从 A 大字提问、B 信息型对照、C 实拍压字三套里选的）：新内容的封面一律用模板 `cover-question`。`cover-table` 和 `cover-photo` 留在模板里备用，不再当封面的默认选择。
 
+## 三行说明
+
+1. **改哪**：`content/posts.json`，一篇内容一条记录（日期 `date`、栏目 `column`、标题 `title`、每张卡的字）。
+2. **跑哪**：仓库根目录跑 `node marketing/xiaohongshu/render.mjs`。
+3. **看哪**：成品在 `out/posts/`，文件名是 `YYYYMMDD-栏目-序号.png`；全部封面在 `out/covers-contact-sheet.png`。
+
 ## 重渲
 
 ```
 node marketing/xiaohongshu/render.mjs
 ```
 
-在仓库根目录跑。它会清空 `out/`，重画 `content/posts.json` 里的每一张卡，再画最长标题测试、200px 封面对比图和一张 review 联系表。
+在仓库根目录跑。它会清空 `out/`，重画 `content/posts.json` 里的每一张卡，再画最长文字测试、全部封面的联系表和一张 review 联系表。
 
 | 命令 | 做什么 |
 | --- | --- |
 | `node marketing/xiaohongshu/render.mjs` | 全部重渲（先清空 `out/`） |
-| `node marketing/xiaohongshu/render.mjs --only he-shenme` | 只渲一篇（写它的 `id`），改字时看得快 |
-| `node marketing/xiaohongshu/render.mjs --only he-shenme --clean` | 只渲一篇，并先清空 `out/` |
+| `node marketing/xiaohongshu/render.mjs --only 20261222-今天的天` | 只渲一篇（写「日期-栏目」或它的 `id`），改字时看得快；不重画联系表 |
+| `node marketing/xiaohongshu/render.mjs --only 20261222-今天的天 --clean` | 只渲一篇，并先清空 `out/` |
 
 需要：Node 18 以上、Playwright 带 Chromium（和 `mobile/tool/spring_tab_icons.mjs` 一样）、第一次要 `curl` 下载字体。
 没有 Playwright 就装一次：`npm i -g playwright && npx playwright install chromium`。
 
 ## 改文案
 
-只改 `content/posts.json`。一篇内容一条记录，一条记录里有一张或几张卡：
+只改 `content/posts.json`。一篇内容一条记录，一条记录里有一张或几张卡，第一张是封面：
 
 ```json
 {
-  "id": "he-shenme",                        // 产物的文件夹名：out/he-shenme/
-  "title": "断食时可以喝什么？一张表说清楚",    // 这一篇的标题，原样
+  "date": "2026-12-19",                     // 发布日期
+  "column": "断食小抄",                      // 栏目
+  "title": "这一篇的标题，原样",
   "cards": [
-    {
-      "file": "cover-a-question",           // 产物的文件名：cover-a-question.png
-      "template": "cover-question",         // 用哪个模板，见下表
-      "title": ["断食时", "可以喝什么？"],     // 一个元素一行，在哪里换行由你定
-      "subtitle": "一张表说清楚",
-      "accent": ["？"]                       // 这些字变朱红
-    }
+    { "template": "cover-question", "title": ["第一行", "第二行？"], "subtitle": "副题", "accent": ["？"] },
+    { "template": "point", "head": "小标题", "lines": ["说明第一行", "说明第二行"] },
+    { "template": "safety", "label": "安全提示", "lines": ["第一行", "第二行", "第三行"] },
+    { "template": "ask", "lines": ["结尾的问题？"], "accent": ["？"] }
   ]
 }
 ```
+
+- **文件名自己生成**：`out/posts/20261219-断食小抄-01.png`、`-02.png` …… 序号就是这张卡在 `cards` 里排第几，`01` 是封面。同一天同一栏目只能有一条。
+- **在哪里换行由你定**：`title` 和 `lines` 里一个元素就是一行。
+- **内页以后再补**：先只写封面一张卡就行。想先占位，可以把内页卡写上、字留空（`"head": "", "lines": []`）：空卡会跳过，序号自动顺延，命令最后会列出哪些还空着。填上字再跑一次命令，内页就出来了。
+- 没有 `date` 和 `column` 的记录（最早那批样张）要写 `id` 和每张卡的 `file`，产物在 `out/<id>/<file>.png`。
 
 | 模板 | 用在哪 | 字段 |
 | --- | --- | --- |
@@ -48,7 +57,10 @@ node marketing/xiaohongshu/render.mjs
 | `cover-table` | 封面 B 对照表 | `title`、`subtitle`、`columns`：每栏 `head`、`mark`（`yes` 画圈，`no` 画叉）、`items`；文案还没定的栏写 `"todo": 3`，画 3 条占位线 |
 | `cover-photo` | 封面 C 实拍 + 左下角压字 | `title`、`subtitle`、`photo`（照片路径，如 `photos/cup.jpg`）、`photo_note`（占位块上写的字） |
 | `cover-journal` | 手记封面 | `label`、`lead`（标题前的小字引子）、`title`、`strike`（这些字划一道朱红线） |
-| `page` | 内页 | `mark`、`head`、`lines`（最多 3 行） |
+| `point` | 要点卡 | `head`（小标题）、`lines`；左上角自动写栏目名，大数字自动是第几条要点（`"no": 2` 可以自己指定） |
+| `safety` | 安全提示卡 | `label`（如「安全提示」）、`lines`，可选 `head` |
+| `ask` | 结尾提问卡 | `lines`（一个问题）、`accent` |
+| `page` | 内页（大字栏名） | `mark`、`head`、`lines` |
 | `calendar` | 「今天的天」日历卡 | `label`、`date`、`term`（节气，毛笔字）、`lines` |
 | `statement` | 「不催你」单图 | `label`、`lines` |
 | `video` | 1080×1920 视频字卡 | `lines`、`accent` |
@@ -59,7 +71,7 @@ node marketing/xiaohongshu/render.mjs
 
 有一条不过，命令就停下来，用中文说是哪一张、哪一条：
 
-- 封面标题 6–10 个汉字，最多两行；其余卡片最多 3 行，每行最多 12 字（英文和数字算半个字）。
+- 封面标题 6–10 个汉字，最多两行；其余卡片最多 3 行，每行最多 12 字（英文和数字算半个字）。内页的小标题 `head` 也算一行。
 - 不许孤字成行。
 - 封面、日历卡、单图上的字，连起来必须和这一篇的 `title` 一字不差。
 - 不出现：减肥、燃脂、瘦、代谢、排毒、自噬、卡路里、体重、体脂、大卡、千卡；不出现 emoji。
@@ -68,16 +80,18 @@ node marketing/xiaohongshu/render.mjs
 - 每个字都是我们自己的字体文件画的。有一个字被系统字体顶替（就是 Linux 上的方块字），就算不过。
 - `tokens.json` 里的每个色值，都还在它写明的出处文件里。
 
-`content/stress.json` 是最长标题测试（不是成品文案）：每个模板塞满规则允许的最长文字，每次全量渲染都跑，产物在 `out/_stress/`。
+`content/stress.json` 是最长文字测试（不是成品文案）：每个模板塞满规则允许的最长文字，每次全量渲染都跑，产物在 `out/_stress/`。
 
 ## 产物
 
 | 路径 | 内容 |
 | --- | --- |
-| `out/<id>/<file>.png` | 成品图。封面和内页 1080×1440（3:4），视频字卡 1080×1920（9:16），sRGB PNG |
-| `out/<id>/cover-compare-200.png` | 这一篇的几张封面并排，每张 200px 宽，模拟信息流里刷到的大小 |
-| `out/review-contact-sheet.png` | 所有样张拼成的 review 联系表，每张图下面是它的路径 |
-| `out/report.json` | 每张卡的尺寸、标题字号、缩略图里的字号、备注 |
+| `out/posts/YYYYMMDD-栏目-序号.png` | 成品图。封面和内页 1080×1440（3:4），视频字卡 1080×1920（9:16），sRGB PNG |
+| `out/covers-contact-sheet.png` | 全部封面的联系表：每一条的第一张图，按日期排，图下面是文件名 |
+| `out/review-contact-sheet.png` | review 联系表：有内页的帖子一篇一行，再加没有日期的样张、最长文字测试和颜色出处 |
+| `out/<id>/<file>.png` | 没有日期的样张（方向 A / B / C 等） |
+| `out/<id>/cover-compare-200.png` | 一篇里有几张封面时，并排每张 200px 宽，模拟信息流里刷到的大小 |
+| `out/report.json` | 每张卡的尺寸、标题字号、缩略图里的字号、备注，以及还空着的卡 |
 | `out/_stress/` | 最长标题测试 |
 
 ## 颜色

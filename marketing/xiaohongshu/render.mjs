@@ -2,7 +2,7 @@
 // 轻伴's 小红书 cards: one command draws every card in content/posts.json from the templates in templates/.
 //
 //   node marketing/xiaohongshu/render.mjs                 every post, the stress test, the review sheet
-//   node marketing/xiaohongshu/render.mjs --only he-shenme   one post (by id), no review sheet
+//   node marketing/xiaohongshu/render.mjs --only 20261219-断食小抄   one post (its id, or 日期-栏目), no sheets
 //   node marketing/xiaohongshu/render.mjs --clean         empty out/ first
 //
 // Needs Node 18+ and Playwright with Chromium (as mobile/tool/spring_tab_icons.mjs does), and curl for the first run,
@@ -70,12 +70,42 @@ for (const f of json('fonts.json').fonts) {
   fonts.push({ family: f.family, weight: f.weight, url: pathToFileURL(file).href });
 }
 
-// ── 3. the copy: rules that need no drawing ─────────────────────────────────────────────────────────────────────────
-const posts = [...json('content/posts.json').posts, ...(only ? [] : json('content/stress.json').posts)].filter(p => !only || p.id === only);
-if (!posts.length) stop(`content/posts.json 里没有 id 为 ${only} 的内容`);
-const problems = [];
-for (const post of posts) for (const card of post.cards) {
-  const where = `${post.id}/${card.file}`, bad = m => problems.push(`${where}：${m}`);
+// ── 3. the copy: names, and the rules that need no drawing ──────────────────────────────────────────────────────────
+// A post with a date and a 栏目 names its pictures by itself: out/posts/YYYYMMDD-栏目-序号.png, 序号 01 is the cover and
+// the inner pages follow in the order of `cards`. A post without a date keeps out/<id>/<file>.png (the first samples).
+const INNER = ['page', 'point', 'safety', 'ask'];
+const WORDS = ['title', 'lines', 'subtitle', 'lead', 'head', 'term'];
+const empty = card => WORDS.every(k => !card[k] || (Array.isArray(card[k]) ? !card[k].join('').trim() : !String(card[k]).trim())) && !(card.columns || []).length;
+const all = [...json('content/posts.json').posts, ...(only ? [] : json('content/stress.json').posts)];
+const problems = [], waiting = [], names = new Map();
+for (const post of all) {
+  if (post.date || post.column) {
+    const d = /^(\d{4})-(\d{2})-(\d{2})$/.exec(post.date || '');
+    if (!d || new Date(post.date + 'T00:00:00Z').toISOString().slice(0, 10) !== post.date) { problems.push(`${post.id || post.title}：date 要写成 2026-12-19 这样的真实日期，现在是「${post.date}」`); continue; }
+    if (!post.column || /[\\/:*?"<>|\s.]/.test(post.column)) { problems.push(`${post.date}：column（栏目）不能空，也不能带空格和 / \\ : * ? " < > | .`); continue; }
+    post.slug = `${d[1]}${d[2]}${d[3]}-${post.column}`;
+    post.id ??= post.slug;
+  }
+  if (!post.id) { problems.push(`「${post.title}」：没有 date + column，就要有 id`); continue; }
+  // a card whose words are still empty waits for its copy: it is skipped, and the numbers close up
+  let n = 0, points = 0;
+  post.draw = [];
+  for (const card of post.cards) {
+    if (empty(card)) { waiting.push(`${post.id}：${card.template} 的文案还空着，先跳过`); continue; }
+    n++;
+    card.name = post.slug ? `${post.slug}-${String(n).padStart(2, '0')}` : card.file;
+    card.out = post.slug ? join('posts', card.name + '.png') : join(post.id, card.name + '.png');
+    if (!card.name) { problems.push(`${post.id}：这张卡没有 file`); continue; }
+    if (names.has(card.out)) problems.push(`${card.out} 重名了：${names.get(card.out)} 和 ${post.id}（同一天同一栏目只能有一条）`);
+    names.set(card.out, post.id);
+    if (card.template === 'point') { card.no ??= ++points; card.label ??= post.column; } // 要点卡：栏目名 + 第几条
+    post.draw.push(card);
+  }
+}
+const posts = all.filter(p => p.draw && (!only || p.id === only || p.slug === only));
+if (!problems.length && !posts.length) stop(`content/posts.json 里没有 id 或「日期-栏目」为 ${only} 的内容`);
+for (const post of posts) for (const card of post.draw) {
+  const where = `${post.id}/${card.name}`, bad = m => problems.push(`${where}：${m}`);
   const texts = [...(card.title || []), ...(card.lines || []), card.subtitle, card.lead, card.head, card.label, card.term, ...(card.columns || []).flatMap(c => [c.head, ...c.items])].filter(Boolean);
   for (const t of texts) {
     for (const w of BANNED) if (t.includes(w)) bad(`出现了不用的词「${w}」`);
@@ -88,8 +118,10 @@ for (const post of posts) for (const card of post.cards) {
     if (n < 6 || n > 10) bad(`封面标题要 6–10 个汉字，现在 ${n} 个`);
     if (card.title.length > 2) bad(`封面标题最多两行，现在 ${card.title.length} 行`);
   } else {
-    if (body.length > 3) bad(`每页最多 3 行，现在 ${body.length} 行`);
-    for (const l of body) if (ems(l) > 12) bad(`每行最多 12 字：「${l}」`);
+    // on an inner page the heading is a line too: heading + lines ≤ 3
+    const rows = [...(INNER.includes(card.template) && card.head ? [card.head] : []), ...body];
+    if (rows.length > 3) bad(`每页最多 3 行${rows.length > body.length ? '（小标题也算一行）' : ''}，现在 ${rows.length} 行`);
+    for (const l of rows) if (ems(l) > 12) bad(`每行最多 12 字：「${l}」`);
   }
   // the words on a cover, a calendar card or a statement are the post's title, to the letter
   if (!post.stress && (COVERS.includes(card.template) || ['calendar', 'statement'].includes(card.template))) {
@@ -112,8 +144,8 @@ const srgb = png => {
 if (args.includes('--clean') || !only) rmSync(OUT, { recursive: true, force: true }); // a full run always starts from nothing
 const browser = await chromium.launch({ args: ['--force-color-profile=srgb', '--font-render-hinting=none'] });
 const report = [], failures = [];
-for (const post of posts) for (const card of post.cards) {
-  const size = sizeOf(card.template), file = join(OUT, post.id, card.file + '.png'), where = `${post.id}/${card.file}`;
+for (const post of posts) for (const card of post.draw) {
+  const size = sizeOf(card.template), file = join(OUT, card.out), where = `${post.id}/${card.name}`;
   const photoFile = card.photo ? join(HERE, card.photo) : null, photo = photoFile && existsSync(photoFile) ? pathToFileURL(photoFile).href : null;
   const page = await browser.newPage({ viewport: { width: size.w, height: size.h }, deviceScaleFactor: 1 });
   await page.addInitScript(d => { window.CARD = d; }, { card, size, safe: safeOf(size), colors, fonts, photo });
@@ -136,7 +168,7 @@ for (const post of posts) for (const card of post.cards) {
   mkdirSync(dirname(file), { recursive: true });
   writeFileSync(file, srgb(await page.screenshot({ type: 'png' })));
   await page.close();
-  report.push({ post: post.id, file: rel(file), template: card.template, size: `${size.w}×${size.h}`, titlePx: title ?? null, thumbPx: thumb, stress: !!post.stress, notes: [...new Set(r.notes)], errors: [...new Set(r.errors)] });
+  report.push({ post: post.id, date: post.date || null, column: post.column || null, cover: card === post.draw[0], file: rel(file), name: card.name, template: card.template, size: `${size.w}×${size.h}`, titlePx: title ?? null, thumbPx: thumb, stress: !!post.stress, notes: [...new Set(r.notes)], errors: [...new Set(r.errors)] });
   for (const e of new Set(r.errors)) failures.push(`${where}：${e}`);
   console.log(`${r.errors.length ? '✗' : '✓'} ${rel(file)}  ${size.w}×${size.h}${title ? `  标题 ${title}px（200px 缩略图里 ${thumb}px）` : ''}${r.notes.length ? '  · ' + [...new Set(r.notes)].join('；') : ''}`);
 }
@@ -163,28 +195,36 @@ for (const post of posts.filter(p => !p.stress)) {
   compares.push({ post: post.id, file: rel(file), w });
 }
 if (!only) {
-  const cell = (r, w) => `<figure><img src="${src(r.file)}" style="width:${w}px"><figcaption><b>${r.file}</b><br>${r.size}${r.titlePx ? ` · 标题 ${r.titlePx}px，200px 缩略图里 ${r.thumbPx}px` : ''}${r.notes.length ? `<br>${r.notes.join('；')}` : ''}${r.errors.length ? `<br><span style="color:${colors.seal}">✗ ${r.errors.join('；')}</span>` : ''}</figcaption></figure>`;
-  const groups = [
-    ['A · 三套封面方向，同一篇《断食时可以喝什么？一张表说清楚》', r => r.post === 'he-shenme' && COVERS.includes(r.template), 340],
-    ['B · 内页卡', r => r.post === 'he-shenme' && r.template === 'page', 340],
-    ['C · 「今天的天」日历卡', r => r.template === 'calendar' && !r.stress, 340],
-    ['D · 「不催你」单图', r => r.template === 'statement' && !r.stress, 340],
-    ['E · 手记封面', r => r.template === 'cover-journal' && !r.stress, 340],
-    ['F · 视频字卡 1080×1920', r => r.template === 'video' && !r.stress, 255],
-    ['最长标题测试（不是成品文案）：每个模板塞满规则允许的最长文字', r => r.stress, 200],
-  ];
-  const W = 2360;
-  const html = `<meta charset="utf-8"><style>${css}
+  const note = r => `${r.notes.length ? `<br>${r.notes.join('；')}` : ''}${r.errors.length ? `<br><span style="color:${colors.seal}">✗ ${r.errors.join('；')}</span>` : ''}`;
+  const cell = (r, w) => `<figure style="width:${w}px"><img src="${src(r.file)}" style="width:${w}px"><figcaption><b>${r.file}</b><br>${r.size}${r.titlePx ? ` · 标题 ${r.titlePx}px，200px 缩略图里 ${r.thumbPx}px` : ''}${note(r)}</figcaption></figure>`;
+  const sheet = (W, body) => `<meta charset="utf-8"><style>${css}
     body{width:${W}px;background:#EDEDED;padding:56px 60px 70px;box-sizing:border-box}
     h1{font-size:44px;font-weight:900;margin:0 0 8px}h2{font-size:26px;font-weight:700;margin:54px 0 20px}p{font-size:20px;margin:0;color:${colors.ink2}}
-    .row{display:flex;flex-wrap:wrap;gap:30px;align-items:flex-start}figure{margin:0}figcaption{margin-top:10px;font-size:16px;line-height:1.5;color:${colors.ink2};max-width:340px;word-break:break-all}figcaption b{color:${colors.ink};font-weight:700}
-    .sw{display:flex;gap:26px;flex-wrap:wrap}.sw div{font-size:16px;line-height:1.5;color:${colors.ink2}}.sw i{display:block;width:150px;height:56px;border:1px solid #0002;margin-bottom:8px}</style>
-    <h1>轻伴 · 小红书模板样张</h1><p>重渲命令：node marketing/xiaohongshu/render.mjs　·　文案：marketing/xiaohongshu/content/posts.json　·　每张图下面是它的路径</p>
-    ${groups.map(([name, pick, w], gi) => { const rs = report.filter(pick); return rs.length ? `<h2>${name}</h2><div class="row">${rs.map(r => cell(r, w)).join('')}${gi === 0 ? compares.filter(c => c.post === 'he-shenme').map(c => `<figure><img src="${src(c.file)}" style="width:${c.w}px"><figcaption style="max-width:${c.w}px"><b>${c.file}</b><br>信息流里的大小：每张 200px 宽，1:1 没有放大</figcaption></figure>`).join('') : ''}</div>` : ''; }).join('')}
-    <h2>颜色出处（渲染前逐个核对过，色值还在这些文件里）</h2><div class="sw">${colorRows.map(c => `<div><i style="background:${c.value}"></i><b style="color:${colors.ink}">${c.value}</b> ${c.use}<br>${c.source}<br>${c.symbol}</div>`).join('')}</div>`;
+    .row{display:flex;flex-wrap:wrap;gap:30px;align-items:flex-start}figure{margin:0}figcaption{margin-top:10px;font-size:16px;line-height:1.5;color:${colors.ink2};word-break:break-all}figcaption b{color:${colors.ink};font-weight:700}
+    .sw{display:flex;gap:26px;flex-wrap:wrap}.sw div{font-size:16px;line-height:1.5;color:${colors.ink2}}.sw i{display:block;width:150px;height:56px;border:1px solid #0002;margin-bottom:8px}</style>${body}`;
+  const dated = report.filter(r => r.date), byDate = (a, b) => a.file < b.file ? -1 : 1;
+
+  // every cover of the calendar on one sheet, in the order of the dates: the first picture of each dated post
+  const covers = dated.filter(r => r.cover).sort(byDate);
+  if (covers.length) {
+    const per = 7, w = 300, W = 120 + per * w + (per - 1) * 30;
+    await shot(sheet(W, `<h1>轻伴 · 小红书封面 ${covers.length} 张</h1><p>选题日历里每一条的第一张图，按日期排。图下面是文件名，都在 ${rel(join(OUT, 'posts'))}/　·　重渲：node marketing/xiaohongshu/render.mjs</p>
+      <h2></h2><div class="row">${covers.map(r => `<figure style="width:${w}px"><img src="${src(r.file)}" style="width:${w}px"><figcaption><b>${r.name}.png</b>${note(r)}</figcaption></figure>`).join('')}</div>`), join(OUT, 'covers-contact-sheet.png'), W);
+  }
+
+  // everything, for a close look: posts with inner pages row by row, then the single cards by template, the stress test, the colours
+  const sets = [...new Set(dated.map(r => r.post))].map(id => dated.filter(r => r.post === id).sort(byDate)).filter(rs => rs.length > 1);
+  const loose = report.filter(r => !r.date && !r.stress), stress = report.filter(r => r.stress);
+  const W = 2360, wOf = r => (r.template === 'video' ? 255 : 340);
+  const html = sheet(W, `<h1>轻伴 · 小红书 review 联系表</h1><p>重渲命令：node marketing/xiaohongshu/render.mjs　·　文案：marketing/xiaohongshu/content/posts.json　·　每张图下面是它的路径</p>
+    ${sets.map(rs => `<h2>${rs[0].date} · ${rs[0].column} · ${rs.length} 张</h2><div class="row">${rs.map(r => cell(r, 340)).join('')}</div>`).join('')}
+    ${loose.length ? `<h2>没有日期的样张（方向 A / B / C、内页、日历卡、单图、手记、视频字卡）</h2><div class="row">${loose.map(r => cell(r, wOf(r))).join('')}${compares.map(c => `<figure><img src="${src(c.file)}" style="width:${c.w}px"><figcaption style="max-width:${c.w}px"><b>${c.file}</b><br>信息流里的大小：每张 200px 宽，1:1 没有放大</figcaption></figure>`).join('')}</div>` : ''}
+    ${stress.length ? `<h2>最长文字测试（不是成品文案）：每个模板塞满规则允许的最长文字</h2><div class="row">${stress.map(r => cell(r, 200)).join('')}</div>` : ''}
+    <h2>颜色出处（渲染前逐个核对过，色值还在这些文件里）</h2><div class="sw">${colorRows.map(c => `<div><i style="background:${c.value}"></i><b style="color:${colors.ink}">${c.value}</b> ${c.use}<br>${c.source}<br>${c.symbol}</div>`).join('')}</div>`);
   await shot(html, join(OUT, 'review-contact-sheet.png'), W);
 }
 await browser.close();
-if (!only) writeFileSync(join(OUT, 'report.json'), JSON.stringify({ colors: colorRows, cards: report, compares }, null, 2) + '\n');
+if (!only) writeFileSync(join(OUT, 'report.json'), JSON.stringify({ colors: colorRows, cards: report, compares, waiting }, null, 2) + '\n');
+for (const w of waiting) console.log('· ' + w);
 if (failures.length) stop('有卡片没过检查：\n  ' + failures.join('\n  '));
 console.log(`\n全部通过：${report.length} 张卡片，产物在 ${rel(OUT)}/`);

@@ -74,6 +74,32 @@
       <div class="lines fit">${lines(card.lines)}</div>
       ${gap(1.2)}${seal}</div>`,
 
+    // 要点卡：栏目名、第几条、一句小标题、一两行说明
+    'point': () => `<div class="frame">
+      ${label(card.label)}${gap(.7)}
+      ${card.no ? `<div class="no"><span class="line safe">${esc(String(card.no))}</span></div>` : ''}
+      <h1 class="title fit">${lines([card.head])}</h1>
+      <div class="hair"></div>
+      <div class="lines fit">${lines(card.lines)}</div>
+      ${gap(1.2)}${seal}</div>`,
+
+    // 安全提示卡：上下两道细线夹住的一段话，左边一道朱红短竖线
+    'safety': () => `<div class="frame">
+      ${label(card.label)}${gap(.9)}
+      <div class="hair"></div>
+      <div class="note"><div class="bar"></div><div class="body">
+        ${card.head ? `<h1 class="title fit" data-max="832">${lines([card.head])}</h1>` : ''}
+        <div class="lines fit" data-max="832">${lines(card.lines)}</div></div></div>
+      <div class="hair"></div>
+      ${gap(1.25)}${seal}</div>`,
+
+    // 结尾提问卡：一个问题，下面一道朱红短线，留白给评论
+    'ask': () => `<div class="frame">
+      ${label(card.label)}${gap(1)}
+      <h1 class="title fit">${lines(card.lines)}</h1>
+      <div class="rule safe under"></div>
+      ${gap(1.2)}${seal}</div>`,
+
     'calendar': () => `<div class="frame">
       ${label(card.label)}${gap(.55)}
       <div class="date"><span class="line safe">${esc(card.date)}</span></div>

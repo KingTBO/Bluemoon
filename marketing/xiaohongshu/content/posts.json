@@ -43,10 +43,11 @@
     },
     {
       "id": "jintian-dongzhi",
+      "date": "2026-12-22",
+      "column": "今天的天",
       "title": "一年里最长的夜，今天别逼自己早起",
       "cards": [
         {
-          "file": "calendar-1222-dongzhi",
           "template": "calendar",
           "label": "今天的天",
           "date": "12/22",
