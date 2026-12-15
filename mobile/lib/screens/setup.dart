@@ -26,9 +26,9 @@ import '../ui/spring_look.dart';
 import '../ui/theme.dart';
 import '../ui/wheel.dart';
 import 'days.dart' show numTxt;
+import 'cn_consent.dart';
 import 'friends_sheets.dart' show frSignInSheet;
 import 'friends_sky_cn.dart' show cnBrush, cnSong;
-import 'phone_sign_in.dart' show phoneSignInSheet;
 import 'import_sheets.dart';
 import 'today.dart';
 import '../core/now.dart';
@@ -197,16 +197,12 @@ class SetupState extends State<SetupScreen> with TickerProviderStateMixin {
     Haptics.play('light');
     _waiting = true;
     _syncAt = s.cloud.at;
-    if (s.cloud.mustSignIn) {
-      phoneSignInSheet(context, s, lede: ('New here? A few short questions come next. Been here before? You go straight back to your fasts.', '新来的先回答几个小问题，用过的直接回到你的记录。'));
-    } else {
-      frSignInSheet(context, s, back: !save, save: save);
-    }
+    frSignInSheet(context, s, back: !save, save: save);
   }
 
   void _cloudChanged() {
     if (!mounted || _restoring || leaving) return;
-    if (s.onboarded && !s.cloud.mustSignIn) {
+    if (s.onboarded) {
       _waiting = false;
       _restoring = true;
       setState(() {});
@@ -225,8 +221,6 @@ class SetupState extends State<SetupScreen> with TickerProviderStateMixin {
             ? ('Signed in. Your fasts will be backed up.', '已登录，断食记录会备份。')
             : ('Nothing saved on this account yet. Let’s set up.', '这个账号还没有备份，现在设置一下吧。');
     setState(() {});
-    // the China edition: signed in at the gate, a new person goes on to the questions by themselves
-    if (isChina && step == 0) next();
   }
 
   bool get reduce => MediaQuery.maybeDisableAnimationsOf(context) ?? false;
@@ -714,6 +708,10 @@ class SetupState extends State<SetupScreen> with TickerProviderStateMixin {
               Positioned.fill(child: ColoredBox(key: const ValueKey('setupFloor'), color: springOn ? SpringColors(Palette.of(context).dark).paper : Palette.of(context).bg)),
             ...pages,
             _moonLayer(),
+            // 轻伴, the first welcome on this phone: the agreement card (0.271.0, lib/screens/cn_consent.dart)
+            if (!leaving && step == 0 && s.consentDue) Positioned.fill(child: CnConsent(store: s, spring: springOn, onDone: () {
+              if (mounted) setState(() {});
+            })),
           ]);
         },
       ),

@@ -15,7 +15,7 @@ the link can do nothing with it.
 
 ## When the app offers to sign in (since 0.176.0)
 
-Setup never asks: it has no sign-in step. Someone who already has an account signs in from the line under Get started (0.145.0). On the last screen, You're set, one quiet line under Open Bluemoon offers a backup to anyone signed out ("Want a backup of your fasts? Sign in", key `obSaveLine`; Tengbo, 2026-12-08: "we can also do A as well, just last one at the onboarding"): a new account stays there and is told its fasts will be backed up, an account with a backup fades onto Today (`SetupState.signIn(save: true)`, `_cloudChanged`). After setup, sign-in is offered once a fast is worth keeping (Tengbo picked "B · After the first fast", 2026-12-08): a small card in the sheet that opens when the first fast reaches its goal, kept in "Your last fast" for that fast, once more on a fast that ends a week later, then never again (sign-in stays in Me and Friends). Its ✕ ends it for good. Code: `mobile/lib/screens/save_card.dart`; the rules are `Store.saveAskDue`, `saveAskMade`, `saveAskOn`, `saveAskOff`, kept on the phone in `prefs.saveAsk` (`{n, at, fid, off}`). Not in the China edition, which signs in first.
+Setup never asks: it has no sign-in step. Someone who already has an account signs in from the line under Get started (0.145.0). On the last screen, You're set, one quiet line under Open Bluemoon offers a backup to anyone signed out ("Want a backup of your fasts? Sign in", key `obSaveLine`; Tengbo, 2026-12-08: "we can also do A as well, just last one at the onboarding"): a new account stays there and is told its fasts will be backed up, an account with a backup fades onto Today (`SetupState.signIn(save: true)`, `_cloudChanged`). After setup, sign-in is offered once a fast is worth keeping (Tengbo picked "B · After the first fast", 2026-12-08): a small card in the sheet that opens when the first fast reaches its goal, kept in "Your last fast" for that fast, once more on a fast that ends a week later, then never again (sign-in stays in Me and Friends). Its ✕ ends it for good. Code: `mobile/lib/screens/save_card.dart`; the rules are `Store.saveAskDue`, `saveAskMade`, `saveAskOn`, `saveAskOff`, kept on the phone in `prefs.saveAsk` (`{n, at, fid, off}`). The same in 轻伴 since 0.271.0, with the phone number (it signed in first until then).
 
 ## Settings only the project owner can change
 
@@ -62,6 +62,8 @@ Owner steps once the China project exists (the filing holder's Alibaba Cloud acc
    The key is pasted there by the owner, never in a chat or a file.
 2. Apple provider with the China edition's own app id `app.bluemoon.fasting.cn` as Client ID.
 3. Run `supabase/schema.sql`, `friends.sql`, `push.sql`, `notification_copy.sql` and `trend.sql` there, as on the global project.
+
+Since 0.271.0 the China edition opens without an account, like Bluemoon (Tengbo, 2026-12-15, picked "先用后登"): the line under 开始, the line on the last setup screen, the card after the first fast, Friends and Me all open the phone sheet. Its first welcome asks once for the agreement to the Terms and the Privacy Policy (`mobile/lib/screens/cn_consent.dart`, `docs/china-edition.md`).
 
 Since 0.159.0 the China edition is its own app (`app.bluemoon.fasting.cn`, 轻伴) with its own TestFlight build and no
 Firebase: `docs/china-edition.md`. Not yet: China push (Apple's push direct on iPhone, the phone makers' push on Android)

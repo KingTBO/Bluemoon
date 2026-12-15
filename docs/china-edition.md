@@ -15,7 +15,7 @@ Bluemoon; China work must not change it.
 | Days calendar | the date in its disc | the date plus a small 农历 line under it all year: the 农历 day, the month's name on 初一, 节气 and 节日 (除夕 春节 元宵 端午 七夕 中秋 重阳 腊八) in seal red (Tengbo, 2026-12-10). `lunarLabel()` in `lib/core/lunar.dart` (table 1999 to 2100, checked day by day against the Purple Mountain Observatory calendar); the month title is the month in 宋体 over "2027 · 丁未年正月" (`lunarMonthLine()`), the season header without its red (Tengbo, 2026-12-10); the season's festive Days page reuses both |
 | Weight units | kg and lb (and 斤 in 中文) | 斤 and 公斤 only, no pounds (Tengbo, 2026-12-14); a weight kept in pounds shows in 斤. `weightUnits()` in `lib/core/fasts.dart` |
 | App's own link | `app.bluemoon.fasting://` | `app.bluemoon.fasting.cn://` |
-| Sign-in | optional (Apple, Google, email link) | REQUIRED before the app opens (Tengbo, 2026-12-06, picked "A · Sign in first, on the welcome"): phone number (+86) only, no Sign in with Apple (Tengbo, 2026-12-07), 本机号码一键登录 first where the phone allows it (below); only once the China server is set (`Cloud.mustSignIn`) |
+| Sign-in | optional (Apple, Google, email link) | optional since 0.271.0, as in Bluemoon: the timer, Days and Me work without an account; Friends and the backup ask for the phone number (+86) only, no Sign in with Apple (Tengbo, 2026-12-07), 本机号码一键登录 first where the phone allows it (below). From 0.159.0 to 0.270.0 it was required before the app opened (Tengbo, 2026-12-06); Tengbo picked "先用后登" on 2026-12-15 after WorkBuddy flagged that China's rules on necessary personal information (2021, art. 4: a fitness or utility app's basic function needs none) and App Review 5.1.1(v) both ask for the timer without an account. The first welcome asks once for the agreement (below) |
 | Server | Supabase in Ireland | its own small Supabase on one Alibaba Cloud ECS in Hangzhou (`docs/china-server.md`, `supabase/china/install.sh`) |
 | Import from other apps | yes | none (no app sold in mainland China exports its fasts; Zero is not there; checked 2026-12-06) |
 | Ramadan mode, prayer times, Qibla | yes | none (religious content online needs a licence in mainland China; `Store.ramOn`) |
@@ -251,7 +251,7 @@ Plus crash reports (error and stack, cut short, at most 5 a day per phone) to `/
 
 Each phone gets a random id (32 hex, made on the phone, not the account, the number or the device). Never sent: weight,
 food, how many hours a fast ran, city, phone number, names, anything a friend wrote. Nothing is sent before the person
-agreed to the privacy policy, which in 轻伴 is the tick on the required phone sign-in. Events wait on the phone (at most
+agreed to the privacy policy: in 轻伴 the agreement card on the first welcome ("同意并继续", 0.271.0) or the tick on the phone sign-in. Events wait on the phone (at most
 200) and go in batches of 50. Bluemoon sends nothing from here. The server keeps the event list too: change both together.
 The privacy policy on qingbanapp.com must say this (匿名使用统计, 崩溃信息).
 
@@ -284,3 +284,16 @@ The China server and its sign-in settings (`docs/sign-in.md`), the APP备案 fil
 and its number in App Store Connect, a China privacy policy (it must say that 意见反馈 messages are shared with the team's
 飞书 group, run in mainland China, since 0.192.1), China push, and keeping mainland China unticked in the
 global Bluemoon's availability.
+
+## The agreement on the first welcome (0.271.0)
+
+Tengbo, 2026-12-15, picked "甲 第一次打开时弹窗" (`/mnt/project-files/fasting-app/china/sign-in-optional/privacy-consent-options.png`):
+once 轻伴 opened without an account, the tick on the phone sign-in could no longer be the only agreement to the Terms and
+the Privacy Policy, and stores and MIIT's checks look for it on the first start. The first welcome on a phone (轻伴 with
+its server, signed out, never asked) shows one card over the dimmed welcome (`mobile/lib/screens/cn_consent.dart`):
+欢迎使用轻伴, one short paragraph (records stay on the phone, signing in only for Friends and the backup, anonymous counts
+of use and crashes), the two links, 同意并继续 and 不同意. The answer is kept on the phone (`Store.consent`,
+`qingban:consent`), never in the backup, and the card never comes back either way. 同意 starts the anonymous counting
+(`Stats.agreed`); 不同意 lets the person use 轻伴 all the same (its basic function needs no personal information) and
+nothing is counted. The phone sign-in keeps its own tick. Chen reads the words. Tests: `mobile/test/china_edition_test.dart`.
+
