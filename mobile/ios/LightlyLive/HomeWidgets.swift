@@ -65,7 +65,7 @@ struct WidgetState {
 
   /// The language for a widget that has no state of its own to go by (the gallery's preview, a widget placed before the
   /// app handed anything over): the app's own language as it last told us, else the phone's. 轻伴 is always 中文.
-  /// (0.264.2: Bluemoon's preview was 中文 on an English app, because a new state began as 中文.)
+  /// (0.266.0: Bluemoon's preview was 中文 on an English app, because a new state began as 中文.)
   static var appZh: Bool {
     if china { return true }
     if let s = load() { return s.zh }

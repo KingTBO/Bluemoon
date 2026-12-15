@@ -1,4 +1,4 @@
--- 拍一拍 in English is "Poke", not "Nudge" (0.264.2; Tengbo, 2026-12-15: "在英文里 我希望是poke 而不是nudge").
+-- 拍一拍 in English is "Poke", not "Nudge" (0.266.0; Tengbo, 2026-12-15: "在英文里 我希望是poke 而不是nudge").
 -- Changes the two English notification titles, only where they still hold the old built-in words, so words Tengbo
 -- has edited in the Table Editor are left alone. Safe to run twice. 中文 stays 拍了拍你.
 update public.notification_copy
