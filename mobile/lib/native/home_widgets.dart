@@ -161,6 +161,8 @@ class HomeWidgets {
       if (c != null) 'start': c.start,
       if (c != null) 'goal': c.start + (c.goalH * H).round(),
       if (c != null && (c.planId == 'ramadan' || c.planId == 'sunna')) 'ram': 1,
+      // Care mode: 轻伴's seal keeps saying 節氣 / 轻伴 instead of the body's state (0.264.0, Tengbo: "关怀模式 就是保留 节气和轻伴")
+      if (s.care) 'care': 1,
       // the stages of "Your body now" this fast passes (0.247.0, Tengbo picked the widgets from pictures, 2026-12-13):
       // when each begins, its sign and its name in the app's language, so the medium widget's third line can say
       // "Fat burning speeds up" from 12 hours, on the minute (a widget timeline redraws on time). Only stages inside
@@ -187,7 +189,8 @@ class HomeWidgets {
   /// The stages after the first that begin before the goal: when (ms), the sign ('waves' at 4 hours, 'sugar' at 8,
   /// 'flame' from 12) and a short name for the widget's caption (0.248.0): the name "Your body now" gives it, except
   /// the flame's, which keeps the two short words for small places, "Fat burning" / 燃脂中 ("Fat burning speeds up"
-  /// was too long there, Tengbo 2026-12-13). Nothing beyond the plan.
+  /// was too long there, Tengbo 2026-12-13). Nothing beyond the plan. 's' is the two characters 轻伴's red seal
+  /// says for the stage (0.264.0, [seal]).
   static List<Map<String, Object>> stages(int start, double goalH, bool zh) => [
     for (var i = 1; i < body.length; i++)
       if (body[i].from < goalH)
@@ -195,8 +198,17 @@ class HomeWidgets {
           'at': start + body[i].from * H,
           'k': body[i].id == 'settle' ? 'waves' : (body[i].id == 'sugar' ? 'sugar' : 'flame'),
           'n': body[i].id == 'settle' || body[i].id == 'sugar' ? nowTx[body[i].id]!.n[zh ? 1 : 0] : (zh ? '燃脂中' : 'Fat burning'),
+          's': seal[body[i].id]!,
         },
   ];
+
+  /// What 轻伴's red seal says while a fast runs (0.264.0; Tengbo, 2026-12-15: the seal, which said 節氣 all year and
+  /// 轻伴 in the season, "可以用这个来表达你身体的状态", first three characters, then "把中给去掉吧 ... 太多了"): two
+  /// characters for each stage of "Your body now", in its order, so the seal and the sheet never disagree. The widget
+  /// adds 达成 past the goal, 进食 in the eating window and 休息 on time off, and keeps 節氣 / 轻伴 before a fast,
+  /// in Care mode and when the app sends no stages. Only on the widgets (Tengbo picked "只放小组件"): Today's and the
+  /// Friends sky's seals stay as they are. Each character must be in the cut Song font (tool/cn_fonts.sh).
+  static const seal = {'digest': '消化', 'settle': '平稳', 'sugar': '用糖', 'switch': '燃脂', 'fat': '生酮', 'long': '生酮'};
 
   /// Hands the widgets the state when it changes, and once a day for the sunrises, sunsets and terms.
   static Future<void> sync() async {

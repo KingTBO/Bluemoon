@@ -13,13 +13,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 final now = DateTime.utc(2026, 12, 11, 12).millisecondsSinceEpoch;
 
-Future<Store> store({String planId = '16', Map<String, dynamic>? cur, List<Map<String, dynamic>> fasts = const [], Map<String, Object> prefs = const {}}) async {
+Future<Store> store({String planId = '16', Map<String, dynamic>? cur, List<Map<String, dynamic>> fasts = const [], Map<String, Object> prefs = const {}, bool care = false}) async {
   SharedPreferences.setMockInitialValues({
     'lightly:v1': jsonEncode({
       'v': 1,
       'onboarded': true,
       'lang': 'zh',
-      'profile': {'fastedBefore': true, 'safety': false},
+      'profile': {'fastedBefore': true, 'safety': care},
       'planId': planId,
       'place': {'key': 'here', 'lat': 31.23, 'lon': 121.47, 'zone': 'Asia/Shanghai'},
       'cur': cur,
@@ -67,6 +67,23 @@ void main() {
     final ram = HomeWidgets.payload(await store(cur: {'start': now - 3 * H, 'goalH': 16, 'planId': 'ramadan'}), now);
     expect(ram.containsKey('stages'), isFalse, reason: 'a Ramadan fast has no stages, as in the app');
     expect(HomeWidgets.payload(await store(), now).containsKey('stages'), isFalse);
+  });
+
+  test('what 轻伴\'s seal says for each stage (0.264.0): two characters, one per stage, never beyond the plan', () async {
+    final s = await store(cur: {'start': now - 3 * H, 'goalH': 16, 'planId': '16'});
+    final st = HomeWidgets.payload(s, now)['stages'] as List;
+    expect(st.map((e) => e['s']), ['平稳', '用糖', '燃脂'], reason: 'the seal follows "Your body now"; 消化 before the first is the widget\'s own');
+    final long = HomeWidgets.payload(await store(cur: {'start': now - 3 * H, 'goalH': 20, 'planId': '20'}), now)['stages'] as List;
+    expect(long.map((e) => e['s']), ['平稳', '用糖', '燃脂', '生酮'], reason: '"New fuel" from 18 hours is 生酮 on the seal');
+    for (final b in body) {
+      expect(HomeWidgets.seal[b.id]!.length, 2, reason: 'two characters, Tengbo: "把中给去掉吧 ... 太多了"');
+    }
+    expect(HomeWidgets.seal['digest'], '消化');
+    expect(HomeWidgets.payload(s, now).containsKey('care'), isFalse);
+    final care = await store(cur: {'start': now - 3 * H, 'goalH': 16, 'planId': '16'}, care: true);
+    final cp = HomeWidgets.payload(care, now);
+    expect(cp['care'], 1, reason: 'Care mode: the seal keeps 節氣 / 轻伴');
+    expect(cp.containsKey('stages'), isFalse, reason: 'and no stages, as before');
   });
 
   test('the eating window: the moon rests as full as the last fast made it, and the next fast is a time', () async {
