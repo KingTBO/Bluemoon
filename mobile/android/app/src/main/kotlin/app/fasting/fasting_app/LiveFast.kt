@@ -637,7 +637,7 @@ class LiveTick : BroadcastReceiver() {
 
 /**
  * Puts the running fast's card back after the phone restarts or the app is updated: Android takes an app's
- * notifications and alarms away then, and nothing else brought the card back until the app was opened (0.271.1;
+ * notifications and alarms away then, and nothing else brought the card back until the app was opened (0.271.3;
  * Tengbo, 2026-12-15, on his Pixel: the card showed "one time ... but then its gone"; Play updates a test app often).
  * The Home Screen widgets are drawn again too, which sets their alarm again.
  */

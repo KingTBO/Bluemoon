@@ -101,7 +101,7 @@
         </service>
         <!-- Moves the running fast's bar and moon or sun while the app sleeps (LiveFast.kt) -->
         <receiver android:name=".LiveTick" android:exported="false"/>
-        <!-- Puts the running fast's card back after a restart or an app update (LiveFast.kt, 0.271.1) -->
+        <!-- Puts the running fast's card back after a restart or an app update (LiveFast.kt, 0.271.3) -->
         <receiver android:name=".LiveBack" android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED"/>

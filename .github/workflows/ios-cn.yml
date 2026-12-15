@@ -142,8 +142,6 @@ jobs:
       - name: Build number
         if: steps.ok.outputs.go == 'true'
         id: bn
-        env:
-          FALLBACK: ${{ github.run_number }}
         run: |
           n="$(node tool/build_number.mjs next "$RUNNER_TEMP/asc/AuthKey_$ASC_KEY_ID.p8" "$(node -p "require('./design/brand.json').editions.cn.appId")" "${{ steps.v.outputs.marketing }}")"
           case "$n" in ''|*[!0-9]*) echo "::error::no build number ($n)"; exit 1;; esac

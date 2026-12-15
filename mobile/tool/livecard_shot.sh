@@ -112,7 +112,7 @@ post zh "$(fast $((54 * M)) $((17 * H + 6 * M)) 0 0 zh)";          shade shade-z
 adb shell dumpsys notification --noredact | grep -A12 "pkg=$PKG.*id=7301" | head -30 | tr -d '\r' || true
 
 # The card must come back by itself when Android has taken it away: after the app is updated (Play updates a test app
-# often) and after the phone restarts. Android removes an app's notifications and alarms then (0.271.1; Tengbo,
+# often) and after the phone restarts. Android removes an app's notifications and alarms then (0.271.3; Tengbo,
 # 2026-12-15: on his Pixel the card "one time" showed, "but then its gone").
 post update "$(fast $((2 * H)) $((14 * H)) 0 0 en)"
 adb install -r "$APK" >/dev/null || { echo "::error::The test APK does not install again."; exit 1; }
