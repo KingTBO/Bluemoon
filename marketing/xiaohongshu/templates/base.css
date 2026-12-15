@@ -42,3 +42,6 @@ h1, p { margin: 0; font-weight: inherit; font-size: inherit; }
 .mark.yes { border: .16em solid var(--seal); border-radius: 50%; }
 .mark.no::before, .mark.no::after { content: ''; position: absolute; left: 50%; top: -6%; width: .16em; height: 112%; margin-left: -.08em; background: var(--ink2); transform: rotate(45deg); }
 .mark.no::after { transform: rotate(-45deg); }
+
+/* 草稿: an inner page whose words wait for a yes */
+.draft { position: absolute; right: 96px; top: 124px; padding: 8px 16px 9px; border: 2px solid color-mix(in srgb, var(--ink) 35%, transparent); font-size: 30px; font-weight: 600; letter-spacing: .2em; text-indent: .2em; line-height: 1; color: var(--ink2); }

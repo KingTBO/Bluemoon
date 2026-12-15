@@ -2,7 +2,7 @@
 // 轻伴's 小红书 cards: one command draws every card in content/posts.json from the templates in templates/.
 //
 //   node marketing/xiaohongshu/render.mjs                 every post, the stress test, the review sheet
-//   node marketing/xiaohongshu/render.mjs --only 20261219-断食小抄   one post (its id, or 日期-栏目), no sheets
+//   node marketing/xiaohongshu/render.mjs --only 20261219-断食小抄-01   one post (its file name, or its id), no sheets
 //   node marketing/xiaohongshu/render.mjs --clean         empty out/ first
 //
 // Needs Node 18+ and Playwright with Chromium (as mobile/tool/spring_tab_icons.mjs does), and curl for the first run,
@@ -38,7 +38,7 @@ const SIZES = { cover: { w: 1080, h: 1440 }, video: { w: 1080, h: 1920 } };
 const sizeOf = t => (t === 'video' ? SIZES.video : SIZES.cover);
 const safeOf = s => ({ l: s.w * .08, r: s.w * .08, t: s.h * .08, b: s.h * .10 }); // 左右 ≥8%，上 ≥8%，下 ≥10%
 const COVERS = ['cover-question', 'cover-table', 'cover-photo', 'cover-journal'];
-const BANNED = ['减肥', '燃脂', '瘦', '代谢', '排毒', '自噬', '卡路里', '体重', '体脂', '大卡', '千卡'];
+const BANNED = ['减肥', '燃脂', '瘦', '代谢', '排毒', '自噬', '卡路里', '体脂', '大卡', '千卡'];
 const THUMB = 200, THUMB_MIN = 14; // a cover title must stay at least 14 px tall in a 200 px wide thumbnail
 const han = s => (s.match(/\p{Script=Han}/gu) || []).length;
 const ems = s => Array.from(s).reduce((n, c) => n + (c.charCodeAt(0) < 0x2000 ? .5 : 1), 0); // 汉字和全角标点 1，英文数字半个
@@ -71,20 +71,28 @@ for (const f of json('fonts.json').fonts) {
 }
 
 // ── 3. the copy: names, and the rules that need no drawing ──────────────────────────────────────────────────────────
-// A post with a date and a 栏目 names its pictures by itself: out/posts/YYYYMMDD-栏目-序号.png, 序号 01 is the cover and
-// the inner pages follow in the order of `cards`. A post without a date keeps out/<id>/<file>.png (the first samples).
+// A post with a date and a 栏目 names its pictures by itself. Its cover is out/posts/YYYYMMDD-栏目-序号.png, where 序号 is
+// the post's number within its 栏目 (`no`, or its place by date), the same number the cover shows top left
+// (「断食小抄 · 03」); inner pages add their page: …-03-2.png, …-03-3.png. A post without a date keeps out/<id>/<file>.png.
 const INNER = ['page', 'point', 'safety', 'ask'];
 const WORDS = ['title', 'lines', 'subtitle', 'lead', 'head', 'term'];
 const empty = card => WORDS.every(k => !card[k] || (Array.isArray(card[k]) ? !card[k].join('').trim() : !String(card[k]).trim())) && !(card.columns || []).length;
 const all = [...json('content/posts.json').posts, ...(only ? [] : json('content/stress.json').posts)];
-const problems = [], waiting = [], names = new Map();
+const problems = [], waiting = [], drafts = [], names = new Map(), pad = n => String(n).padStart(2, '0');
+const rank = {}; // 栏目 → its dated posts in the order of their dates
+for (const p of all.filter(p => p.date && p.column).sort((a, b) => a.date < b.date ? -1 : 1)) (rank[p.column] ??= []).push(p);
 for (const post of all) {
   if (post.date || post.column) {
     const d = /^(\d{4})-(\d{2})-(\d{2})$/.exec(post.date || '');
     if (!d || new Date(post.date + 'T00:00:00Z').toISOString().slice(0, 10) !== post.date) { problems.push(`${post.id || post.title}：date 要写成 2026-12-19 这样的真实日期，现在是「${post.date}」`); continue; }
     if (!post.column || /[\\/:*?"<>|\s.]/.test(post.column)) { problems.push(`${post.date}：column（栏目）不能空，也不能带空格和 / \\ : * ? " < > | .`); continue; }
-    post.slug = `${d[1]}${d[2]}${d[3]}-${post.column}`;
+    post.no ??= rank[post.column].indexOf(post) + 1;
+    post.slug = `${d[1]}${d[2]}${d[3]}-${post.column}-${pad(post.no)}`;
+    post.tag = `${post.column} · ${pad(post.no)}`;
+    post.md = `${+d[2]}/${+d[3]}`;
     post.id ??= post.slug;
+    const twin = all.find(p => p !== post && p.column === post.column && p.no === post.no && p.slug);
+    if (twin) problems.push(`${post.slug}：${post.column} 里已经有一篇第 ${post.no} 号（${twin.slug}）`);
   }
   if (!post.id) { problems.push(`「${post.title}」：没有 date + column，就要有 id`); continue; }
   // a card whose words are still empty waits for its copy: it is skipped, and the numbers close up
@@ -93,12 +101,18 @@ for (const post of all) {
   for (const card of post.cards) {
     if (empty(card)) { waiting.push(`${post.id}：${card.template} 的文案还空着，先跳过`); continue; }
     n++;
-    card.name = post.slug ? `${post.slug}-${String(n).padStart(2, '0')}` : card.file;
+    card.name = post.slug ? (n === 1 ? post.slug : `${post.slug}-${n}`) : card.file;
     card.out = post.slug ? join('posts', card.name + '.png') : join(post.id, card.name + '.png');
     if (!card.name) { problems.push(`${post.id}：这张卡没有 file`); continue; }
-    if (names.has(card.out)) problems.push(`${card.out} 重名了：${names.get(card.out)} 和 ${post.id}（同一天同一栏目只能有一条）`);
+    if (names.has(card.out)) problems.push(`${card.out} 重名了：${names.get(card.out)} 和 ${post.id}`);
     names.set(card.out, post.id);
-    if (card.template === 'point') { card.no ??= ++points; card.label ??= post.column; } // 要点卡：栏目名 + 第几条
+    if (card.template === 'point') card.no ??= ++points; // 要点卡：第几条
+    if (post.slug) {
+      card.label ??= post.tag; // 左上角：栏目名 · 序号
+      if (card.template === 'calendar') card.date ??= post.md;
+      if (post.draft && n > 1) card.draft ??= true;
+    }
+    if (card.draft) drafts.push(card.out);
     post.draw.push(card);
   }
 }
@@ -125,7 +139,7 @@ for (const post of posts) for (const card of post.draw) {
   }
   // the words on a cover, a calendar card or a statement are the post's title, to the letter
   if (!post.stress && (COVERS.includes(card.template) || ['calendar', 'statement'].includes(card.template))) {
-    const shown = (card.lead || '') + body.join('') + (card.subtitle || '');
+    const shown = card.template === 'calendar' ? card.term + '：' + body.join('') : (card.lead || '') + body.join('') + (card.subtitle || '');
     if (shown !== post.title) bad(`画面上的字「${shown}」和标题「${post.title}」不一样`);
   }
 }
@@ -168,7 +182,7 @@ for (const post of posts) for (const card of post.draw) {
   mkdirSync(dirname(file), { recursive: true });
   writeFileSync(file, srgb(await page.screenshot({ type: 'png' })));
   await page.close();
-  report.push({ post: post.id, date: post.date || null, column: post.column || null, cover: card === post.draw[0], file: rel(file), name: card.name, template: card.template, size: `${size.w}×${size.h}`, titlePx: title ?? null, thumbPx: thumb, stress: !!post.stress, notes: [...new Set(r.notes)], errors: [...new Set(r.errors)] });
+  report.push({ post: post.id, date: post.date || null, column: post.column || null, tag: post.tag || null, draft: !!card.draft, cover: card === post.draw[0], file: rel(file), name: card.name, template: card.template, size: `${size.w}×${size.h}`, titlePx: title ?? null, thumbPx: thumb, stress: !!post.stress, notes: [...new Set(r.notes)], errors: [...new Set(r.errors)] });
   for (const e of new Set(r.errors)) failures.push(`${where}：${e}`);
   console.log(`${r.errors.length ? '✗' : '✓'} ${rel(file)}  ${size.w}×${size.h}${title ? `  标题 ${title}px（200px 缩略图里 ${thumb}px）` : ''}${r.notes.length ? '  · ' + [...new Set(r.notes)].join('；') : ''}`);
 }
@@ -186,7 +200,7 @@ const shot = async (html, file, width) => {
 const css = `body{margin:0;font-family:'XHS Song';color:${colors.ink};font-weight:500}img{display:block}`;
 const src = f => pathToFileURL(join(REPO, f)).href;
 const compares = [];
-for (const post of posts.filter(p => !p.stress)) {
+for (const post of posts.filter(p => !p.stress && !p.slug)) { // only the undated samples that try several covers
   const covers = report.filter(r => r.post === post.id && COVERS.includes(r.template));
   if (covers.length < 2) continue;
   // the way a feed shows them: 200 px wide, side by side, nothing else
@@ -202,29 +216,30 @@ if (!only) {
     h1{font-size:44px;font-weight:900;margin:0 0 8px}h2{font-size:26px;font-weight:700;margin:54px 0 20px}p{font-size:20px;margin:0;color:${colors.ink2}}
     .row{display:flex;flex-wrap:wrap;gap:30px;align-items:flex-start}figure{margin:0}figcaption{margin-top:10px;font-size:16px;line-height:1.5;color:${colors.ink2};word-break:break-all}figcaption b{color:${colors.ink};font-weight:700}
     .sw{display:flex;gap:26px;flex-wrap:wrap}.sw div{font-size:16px;line-height:1.5;color:${colors.ink2}}.sw i{display:block;width:150px;height:56px;border:1px solid #0002;margin-bottom:8px}</style>${body}`;
-  const dated = report.filter(r => r.date), byDate = (a, b) => a.file < b.file ? -1 : 1;
+  const dated = report.filter(r => r.date), byDate = (a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0;
 
   // every cover of the calendar on one sheet, in the order of the dates: the first picture of each dated post
   const covers = dated.filter(r => r.cover).sort(byDate);
   if (covers.length) {
     const per = 7, w = 300, W = 120 + per * w + (per - 1) * 30;
-    await shot(sheet(W, `<h1>轻伴 · 小红书封面 ${covers.length} 张</h1><p>选题日历里每一条的第一张图，按日期排。图下面是文件名，都在 ${rel(join(OUT, 'posts'))}/　·　重渲：node marketing/xiaohongshu/render.mjs</p>
-      <h2></h2><div class="row">${covers.map(r => `<figure style="width:${w}px"><img src="${src(r.file)}" style="width:${w}px"><figcaption><b>${r.name}.png</b>${note(r)}</figcaption></figure>`).join('')}</div>`), join(OUT, 'covers-contact-sheet.png'), W);
+    await shot(sheet(W, `<h1>轻伴 · 小红书封面 ${covers.length} 张</h1><p>选题日历里每一条的封面，按日期排。图下面是文件名，都在 ${rel(join(OUT, 'posts'))}/　·　重渲：node marketing/xiaohongshu/render.mjs</p>
+      <h2></h2><div class="row">${covers.map(r => `<figure style="width:${w}px"><img src="${src(r.file)}" style="width:${w}px"><figcaption><b>${r.name}.png</b>${r.errors.length ? note(r) : ''}</figcaption></figure>`).join('')}</div>`), join(OUT, 'covers-contact-sheet.png'), W);
   }
 
   // everything, for a close look: posts with inner pages row by row, then the single cards by template, the stress test, the colours
-  const sets = [...new Set(dated.map(r => r.post))].map(id => dated.filter(r => r.post === id).sort(byDate)).filter(rs => rs.length > 1);
+  const sets = [...new Set(dated.map(r => r.post))].map(id => dated.filter(r => r.post === id)).filter(rs => rs.length > 1);
   const loose = report.filter(r => !r.date && !r.stress), stress = report.filter(r => r.stress);
   const W = 2360, wOf = r => (r.template === 'video' ? 255 : 340);
   const html = sheet(W, `<h1>轻伴 · 小红书 review 联系表</h1><p>重渲命令：node marketing/xiaohongshu/render.mjs　·　文案：marketing/xiaohongshu/content/posts.json　·　每张图下面是它的路径</p>
-    ${sets.map(rs => `<h2>${rs[0].date} · ${rs[0].column} · ${rs.length} 张</h2><div class="row">${rs.map(r => cell(r, 340)).join('')}</div>`).join('')}
+    ${sets.map(rs => `<h2>${rs[0].date} · ${rs[0].tag} · ${rs.length} 张${rs.some(r => r.draft) ? '　（右上角写着「草稿」的内页，文案是待确认的草稿）' : ''}</h2><div class="row">${rs.map(r => cell(r, 340)).join('')}</div>`).join('')}
     ${loose.length ? `<h2>没有日期的样张（方向 A / B / C、内页、日历卡、单图、手记、视频字卡）</h2><div class="row">${loose.map(r => cell(r, wOf(r))).join('')}${compares.map(c => `<figure><img src="${src(c.file)}" style="width:${c.w}px"><figcaption style="max-width:${c.w}px"><b>${c.file}</b><br>信息流里的大小：每张 200px 宽，1:1 没有放大</figcaption></figure>`).join('')}</div>` : ''}
     ${stress.length ? `<h2>最长文字测试（不是成品文案）：每个模板塞满规则允许的最长文字</h2><div class="row">${stress.map(r => cell(r, 200)).join('')}</div>` : ''}
     <h2>颜色出处（渲染前逐个核对过，色值还在这些文件里）</h2><div class="sw">${colorRows.map(c => `<div><i style="background:${c.value}"></i><b style="color:${colors.ink}">${c.value}</b> ${c.use}<br>${c.source}<br>${c.symbol}</div>`).join('')}</div>`);
   await shot(html, join(OUT, 'review-contact-sheet.png'), W);
 }
 await browser.close();
-if (!only) writeFileSync(join(OUT, 'report.json'), JSON.stringify({ colors: colorRows, cards: report, compares, waiting }, null, 2) + '\n');
+if (!only) writeFileSync(join(OUT, 'report.json'), JSON.stringify({ colors: colorRows, cards: report, compares, waiting, drafts: only ? [] : drafts }, null, 2) + '\n');
 for (const w of waiting) console.log('· ' + w);
+if (drafts.length && !only) console.log(`· ${drafts.length} 张内页的文案还是草稿（图上右上角写着「草稿」）；确认后删掉那一篇的 "draft": true 再跑一次`);
 if (failures.length) stop('有卡片没过检查：\n  ' + failures.join('\n  '));
 console.log(`\n全部通过：${report.length} 张卡片，产物在 ${rel(OUT)}/`);

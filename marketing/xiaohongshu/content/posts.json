@@ -1,94 +1,352 @@
 {
-  "_note": "一篇内容一条记录。只改这里的字，然后跑 node marketing/xiaohongshu/render.mjs。字段说明在 README.md。",
+  "_note": "一篇内容一条记录，只改这里的字，然后跑 node marketing/xiaohongshu/render.mjs。date 日期，column 栏目，no 栏目里第几篇（封面左上角和文件名用它），title 标题原文，cards 第一张是封面。带 \"draft\": true 的那一篇，内页文案是待确认的草稿，图上会写「草稿」；确认后删掉这一行。字段说明在 README.md。",
   "posts": [
     {
-      "id": "he-shenme",
-      "title": "断食时可以喝什么？一张表说清楚",
-      "cards": [
-        {
-          "file": "cover-a-question",
-          "template": "cover-question",
-          "title": ["断食时", "可以喝什么？"],
-          "subtitle": "一张表说清楚",
-          "accent": ["？"]
-        },
-        {
-          "file": "cover-b-table",
-          "template": "cover-table",
-          "title": ["断食时可以喝什么？"],
-          "subtitle": "一张表说清楚",
-          "accent": ["？"],
-          "columns": [
-            { "head": "能喝", "mark": "yes", "items": ["白水", "无糖茶", "黑咖啡"] },
-            { "head": "不能喝", "mark": "no", "items": [], "todo": 3 }
-          ]
-        },
-        {
-          "file": "cover-c-photo",
-          "template": "cover-photo",
-          "title": ["断食时", "可以喝什么？"],
-          "subtitle": "一张表说清楚",
-          "accent": ["？"],
-          "photo": "photos/cup.jpg",
-          "photo_note": "杯子"
-        },
-        {
-          "file": "page-nenghe",
-          "template": "page",
-          "mark": "yes",
-          "head": "能喝：",
-          "lines": ["白水、无糖茶、黑咖啡"]
-        }
-      ]
-    },
-    {
-      "id": "jintian-dongzhi",
-      "date": "2026-12-22",
-      "column": "今天的天",
-      "title": "一年里最长的夜，今天别逼自己早起",
-      "cards": [
-        {
-          "template": "calendar",
-          "label": "今天的天",
-          "date": "12/22",
-          "term": "冬至",
-          "lines": ["一年里最长的夜，", "今天别逼自己早起"]
-        }
-      ]
-    },
-    {
-      "id": "bucui-chunjie",
-      "title": "春节不劝人克制",
-      "cards": [
-        {
-          "file": "statement-chunjie",
-          "template": "statement",
-          "label": "不催你",
-          "lines": ["春节", "不劝人克制"]
-        }
-      ]
-    },
-    {
-      "id": "shouji-shan-daka",
+      "date": "2026-12-17",
+      "column": "轻伴手记",
+      "no": 1,
       "title": "我做了个断食 App，第一件事是把「打卡」删了",
       "cards": [
-        {
-          "file": "cover-journal",
-          "template": "cover-journal",
-          "label": "手记",
-          "lead": "我做了个断食 App，",
-          "title": ["第一件事是", "把「打卡」删了"],
-          "strike": ["打卡"]
-        }
+        {"template": "cover-journal", "lead": "我做了个断食 App，", "title": ["第一件事是", "把「打卡」删了"], "strike": ["打卡"]}
+      ]
+    },
+    {
+      "date": "2026-12-19",
+      "column": "断食小抄",
+      "no": 1,
+      "title": "16+8 总在晚上破功？先改这一件事",
+      "draft": true,
+      "cards": [
+        {"template": "cover-question", "title": ["16+8 总在", "晚上破功？"], "subtitle": "先改这一件事", "accent": ["？"]},
+        {"template": "point", "head": "早上 8 点开吃的话", "lines": ["下午 4 点窗口就关了，", "晚饭和聚会全在外面"]},
+        {"template": "point", "head": "只改一件事：往后挪", "lines": ["中午 12 点开吃，", "晚上 8 点前吃完晚饭"]},
+        {"template": "point", "head": "还是 16 小时，没有变", "lines": ["最难的那一段，", "留给了睡觉"]},
+        {"template": "safety", "label": "安全提示", "lines": ["怀孕或哺乳期、未成年、", "在服药或有过进食障碍，", "先问医生，不要自己试"]},
+        {"template": "ask", "lines": ["你一般晚上几点", "最想吃东西？"], "accent": ["？"]}
+      ]
+    },
+    {
+      "date": "2026-12-22",
+      "column": "今天的天",
+      "no": 1,
+      "title": "冬至：一年里最长的夜，今天别逼自己早起",
+      "cards": [
+        {"template": "calendar", "term": "冬至", "lines": ["一年里最长的夜，", "今天别逼自己早起"]}
+      ]
+    },
+    {
+      "date": "2026-12-24",
+      "column": "断食小抄",
+      "no": 2,
+      "title": "断食时可以喝什么？一张表说清楚",
+      "draft": true,
+      "cards": [
+        {"template": "cover-question", "title": ["断食时", "可以喝什么？"], "subtitle": "一张表说清楚", "accent": ["？"]},
+        {"template": "cover-table", "title": ["断食时可以喝什么？"], "subtitle": "一张表说清楚", "accent": ["？"], "columns": [{"head": "能喝", "mark": "yes", "items": ["白水", "无糖茶", "黑咖啡"]}, {"head": "不能喝", "mark": "no", "items": ["含糖饮料", "果汁、奶茶", "牛奶、酒"]}]},
+        {"template": "point", "head": "拿不准，看配料表", "lines": ["有糖、有奶、有果汁，", "就留到进食窗口再喝"]},
+        {"template": "point", "head": "咖啡和茶，别空腹猛喝", "lines": ["胃不舒服或者心慌，", "就换成白水"]},
+        {"template": "safety", "label": "安全提示", "lines": ["怀孕或哺乳期、未成年、", "在服药或有过进食障碍，", "先问医生，不要自己试"]},
+        {"template": "ask", "lines": ["断食的时候，", "你手边那杯是什么？"], "accent": ["？"]}
+      ]
+    },
+    {
+      "date": "2026-12-27",
+      "column": "不催你",
+      "no": 1,
+      "title": "你收藏了 50 篇断食攻略，缺的不是第 51 篇",
+      "cards": [
+        {"template": "statement", "lines": ["你收藏了 50 篇", "断食攻略，", "缺的不是第 51 篇"]}
+      ]
+    },
+    {
+      "date": "2026-12-29",
+      "column": "轻伴手记",
+      "no": 2,
+      "title": "我们没做排行榜，也没做体重记录",
+      "cards": [
+        {"template": "cover-journal", "title": ["我们没做", "排行榜，"], "subtitle": "也没做体重记录"}
+      ]
+    },
+    {
+      "date": "2027-01-01",
+      "column": "不催你",
+      "no": 2,
+      "title": "新年第一天，不立 flag",
+      "cards": [
+        {"template": "statement", "lines": ["新年第一天，", "不立 flag"]}
+      ]
+    },
+    {
+      "date": "2027-01-03",
+      "column": "断食小抄",
+      "no": 3,
+      "title": "第一次做 16+8，别从 16 小时开始",
+      "draft": true,
+      "cards": [
+        {"template": "cover-question", "title": ["第一次做 16+8，", "别从 16 小时开始"]},
+        {"template": "point", "head": "先从 13 小时开始", "lines": ["晚上 7 点吃完晚饭，", "早上 8 点吃早饭"]},
+        {"template": "point", "head": "顺了，再往后加", "lines": ["每次多一个小时，", "不用一步到 16"]},
+        {"template": "point", "head": "睡觉的时间也算", "lines": ["一大半是睡过去的，", "没有听起来那么长"]},
+        {"template": "safety", "label": "安全提示", "lines": ["怀孕或哺乳期、未成年、", "在服药或有过进食障碍，", "先问医生，不要自己试"]},
+        {"template": "ask", "lines": ["你的第一次，", "是从几个小时开始的？"], "accent": ["？"]}
+      ]
+    },
+    {
+      "date": "2027-01-05",
+      "column": "今天的天",
+      "no": 2,
+      "title": "小寒：天最冷的时候，热汤比计划重要",
+      "cards": [
+        {"template": "calendar", "term": "小寒", "lines": ["天最冷的时候，", "热汤比计划重要"]}
+      ]
+    },
+    {
+      "date": "2027-01-08",
+      "column": "断食小抄",
+      "no": 4,
+      "title": "为什么断食时总想着吃？不是饿，是习惯在叫你",
+      "draft": true,
+      "cards": [
+        {"template": "cover-question", "title": ["为什么断食时", "总想着吃？"], "subtitle": "不是饿，是习惯在叫你", "accent": ["？"]},
+        {"template": "point", "head": "到点就想吃，是习惯", "lines": ["平时几点吃饭，", "身体就在几点提醒你"]},
+        {"template": "point", "head": "先喝杯水，等一等", "lines": ["这一阵想吃的感觉，", "常常过一会儿就淡了"]},
+        {"template": "point", "head": "真不舒服，就吃", "lines": ["头晕、手抖、心慌，", "不用等到时间"]},
+        {"template": "safety", "label": "安全提示", "lines": ["怀孕或哺乳期、未成年、", "在服药或有过进食障碍，", "先问医生，不要自己试"]},
+        {"template": "ask", "lines": ["一天里哪个时间，", "你最容易想吃东西？"], "accent": ["？"]}
+      ]
+    },
+    {
+      "date": "2027-01-10",
+      "column": "不催你",
+      "no": 3,
+      "title": "断食失败的那天，天照样亮",
+      "cards": [
+        {"template": "statement", "lines": ["断食失败的那天，", "天照样亮"]}
+      ]
+    },
+    {
+      "date": "2027-01-13",
+      "column": "轻伴手记",
+      "no": 3,
+      "title": "我删掉了「分享到朋友圈」的按钮",
+      "cards": [
+        {"template": "cover-journal", "lead": "我删掉了", "title": ["「分享到朋友圈」", "的按钮"], "strike": ["分享到朋友圈"]}
+      ]
+    },
+    {
+      "date": "2027-01-15",
+      "column": "断食小抄",
+      "no": 5,
+      "title": "复食第一口吃什么？24 小时断食后先别碰这些",
+      "cards": [
+        {"template": "cover-question", "title": ["复食第一口", "吃什么？"], "subtitle": "24 小时断食后先别碰这些", "accent": ["？"]}
+      ]
+    },
+    {
+      "date": "2027-01-20",
+      "column": "今天的天",
+      "no": 3,
+      "title": "大寒：把冬天过完，再谈新的开始",
+      "cards": [
+        {"template": "calendar", "term": "大寒", "lines": ["把冬天过完，", "再谈新的开始"]}
+      ]
+    },
+    {
+      "date": "2027-01-22",
+      "column": "不催你",
+      "no": 4,
+      "title": "断食不是赎罪",
+      "cards": [
+        {"template": "statement", "lines": ["断食", "不是赎罪"]}
+      ]
+    },
+    {
+      "date": "2027-01-24",
+      "column": "断食小抄",
+      "no": 6,
+      "title": "断食日头晕、心慌、特别冷？先停下来，别硬撑",
+      "cards": [
+        {"template": "cover-question", "title": ["断食日头晕、", "心慌、特别冷？"], "subtitle": "先停下来，别硬撑", "accent": ["？"]}
+      ]
+    },
+    {
+      "date": "2027-01-27",
+      "column": "轻伴手记",
+      "no": 4,
+      "title": "有人问我为什么不做 AI 教练",
+      "cards": [
+        {"template": "cover-journal", "lead": "有人问我", "title": ["为什么", "不做 AI 教练"]}
+      ]
+    },
+    {
+      "date": "2027-01-29",
+      "column": "断食小抄",
+      "no": 7,
+      "title": "聚餐第二天要不要断食？不用补偿，照常吃下一顿",
+      "cards": [
+        {"template": "cover-question", "title": ["聚餐第二天", "要不要断食？"], "subtitle": "不用补偿，照常吃下一顿", "accent": ["？"]}
+      ]
+    },
+    {
+      "date": "2027-01-31",
+      "column": "不催你",
+      "no": 5,
+      "title": "允许自己今天不断食",
+      "cards": [
+        {"template": "statement", "lines": ["允许自己", "今天不断食"]}
+      ]
+    },
+    {
+      "date": "2027-02-02",
+      "column": "断食小抄",
+      "no": 8,
+      "title": "经期能不能轻断食？我的建议是：不硬撑",
+      "cards": [
+        {"template": "cover-question", "title": ["经期能不能", "轻断食？"], "subtitle": "我的建议是：不硬撑", "accent": ["？"]}
+      ]
+    },
+    {
+      "date": "2027-02-04",
+      "column": "今天的天",
+      "no": 4,
+      "title": "立春：春天不是让你立刻变好，是慢慢醒过来",
+      "cards": [
+        {"template": "calendar", "term": "立春", "lines": ["春天不是让你立刻变好，", "是慢慢醒过来"]}
+      ]
+    },
+    {
+      "date": "2027-02-05",
+      "column": "不催你",
+      "no": 6,
+      "title": "春节不劝人克制",
+      "cards": [
+        {"template": "statement", "lines": ["春节", "不劝人克制"]}
+      ]
+    },
+    {
+      "date": "2027-02-07",
+      "column": "轻伴手记",
+      "no": 5,
+      "title": "做了很久的 App，下周要见人了",
+      "cards": [
+        {"template": "cover-journal", "lead": "做了很久的 App，", "title": ["下周要见人了"]}
+      ]
+    },
+    {
+      "date": "2027-02-09",
+      "column": "断食小抄",
+      "no": 9,
+      "title": "年过完了，想重启 16+8？先做这 3 件事",
+      "cards": [
+        {"template": "cover-question", "title": ["年过完了，", "想重启 16+8？"], "subtitle": "先做这 3 件事", "accent": ["？"]}
+      ]
+    },
+    {
+      "date": "2027-02-12",
+      "column": "不催你",
+      "no": 7,
+      "title": "开工第一天：不想变好也没关系",
+      "cards": [
+        {"template": "statement", "lines": ["开工第一天：", "不想变好", "也没关系"]}
+      ]
+    },
+    {
+      "date": "2027-02-14",
+      "column": "轻伴手记",
+      "no": 6,
+      "title": "轻伴，今天上线了",
+      "cards": [
+        {"template": "cover-journal", "title": ["轻伴，", "今天上线了"], "accent": ["轻伴"]}
+      ]
+    },
+    {
+      "date": "2027-02-16",
+      "column": "断食小抄",
+      "no": 10,
+      "title": "节后轻断季 Day 3：最难的是晚上那一顿",
+      "cards": [
+        {"template": "cover-question", "lead": "节后轻断季 Day 3：", "title": ["最难的是", "晚上那一顿"]}
+      ]
+    },
+    {
+      "date": "2027-02-19",
+      "column": "今天的天",
+      "no": 5,
+      "title": "雨水：雨落下来，日子照常",
+      "cards": [
+        {"template": "calendar", "term": "雨水", "lines": ["雨落下来，", "日子照常"]}
+      ]
+    },
+    {
+      "date": "2027-02-20",
+      "column": "不催你",
+      "no": 8,
+      "title": "元宵：年过完了，慢慢来",
+      "cards": [
+        {"template": "statement", "lines": ["元宵：", "年过完了，", "慢慢来"]}
+      ]
+    },
+    {
+      "date": "2027-02-23",
+      "column": "断食小抄",
+      "no": 11,
+      "title": "轻断食 7 天，怎么知道自己适不适合？",
+      "cards": [
+        {"template": "cover-question", "lead": "轻断食 7 天，", "title": ["怎么知道自己", "适不适合？"], "accent": ["？"]}
+      ]
+    },
+    {
+      "date": "2027-02-26",
+      "column": "轻伴手记",
+      "no": 7,
+      "title": "内测用户的一句话，让我改了首页",
+      "cards": [
+        {"template": "cover-journal", "lead": "内测用户的一句话，", "title": ["让我改了首页"]}
+      ]
+    },
+    {
+      "date": "2027-03-01",
+      "column": "断食小抄",
+      "no": 12,
+      "title": "16+8 的进食窗口，几点开始更合适？",
+      "cards": [
+        {"template": "cover-question", "lead": "16+8 的进食窗口，", "title": ["几点开始", "更合适？"], "accent": ["？"]}
+      ]
+    },
+    {
+      "date": "2027-03-03",
+      "column": "不催你",
+      "no": 9,
+      "title": "不用打卡、不排名、不提醒你「又断了」",
+      "cards": [
+        {"template": "statement", "lines": ["不用打卡、", "不排名、", "不提醒你「又断了」"]}
+      ]
+    },
+    {
+      "date": "2027-03-05",
+      "column": "轻伴手记",
+      "no": 8,
+      "title": "21 天结束了，我们不做结业证书",
+      "cards": [
+        {"template": "cover-journal", "lead": "21 天结束了，", "title": ["我们不做", "结业证书"]}
+      ]
+    },
+    {
+      "date": "2027-03-06",
+      "column": "今天的天",
+      "no": 6,
+      "title": "惊蛰：春雷响，万物长，你也该动一动了",
+      "cards": [
+        {"template": "calendar", "term": "惊蛰", "lines": ["春雷响，万物长，", "你也该动一动了"]}
       ]
     },
     {
       "id": "shangxian-video",
       "title": "轻伴上线视频字卡",
       "cards": [
-        { "file": "video-1-shangxian", "template": "video", "lines": ["今天，", "轻伴上线了"], "accent": ["轻伴"] },
-        { "file": "video-2-san-bu", "template": "video", "lines": ["不打卡、", "不排名、", "不催你"], "accent": ["不"] },
-        { "file": "video-3-sou", "template": "video", "lines": ["App Store", "搜「轻伴」"], "accent": ["轻伴"] }
+        {"file": "video-1-shangxian", "template": "video", "lines": ["今天，", "轻伴上线了"], "accent": ["轻伴"]},
+        {"file": "video-2-san-bu", "template": "video", "lines": ["不打卡、", "不排名、", "不催你"], "accent": ["不"]},
+        {"file": "video-3-sou", "template": "video", "lines": ["App Store", "搜「轻伴」"], "accent": ["轻伴"]}
       ]
     }
   ]

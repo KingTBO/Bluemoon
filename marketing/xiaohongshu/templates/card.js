@@ -40,13 +40,14 @@
   // ── the templates ──────────────────────────────────────────────────────────────────────────────────────────────────
   const T = {
     'cover-question': () => `<div class="frame">
-      <div class="rule safe"></div>${gap(.85)}
+      ${label(card.label)}${gap(.85)}
+      ${card.lead ? `<p class="lead fit">${lines([card.lead])}</p>` : ''}
       <h1 class="title fit">${lines(card.title)}</h1>
       ${card.subtitle ? `<p class="sub fit">${lines([card.subtitle])}</p>` : ''}
       ${gap(1.35)}${seal}</div>`,
 
     'cover-table': () => `<div class="frame">
-      <div class="rule safe"></div>
+      ${label(card.label)}
       <h1 class="title fit">${lines(card.title)}</h1>
       ${card.subtitle ? `<p class="sub fit">${lines([card.subtitle])}</p>` : ''}
       <div class="table">${card.columns.map(col => `<div class="col ${col.mark}">
@@ -117,6 +118,7 @@
       ${label(card.label)}${gap(.9)}
       ${card.lead ? `<p class="lead fit">${lines([card.lead])}</p>` : ''}
       <h1 class="title fit">${lines(card.title)}</h1>
+      ${card.subtitle ? `<p class="sub fit">${lines([card.subtitle])}</p>` : ''}
       ${gap(1.3)}${seal}</div>`,
 
     'video': () => `<div class="frame">
@@ -126,6 +128,8 @@
   };
   if (!T[card.template]) { R.errors.push(`没有这个模板：${card.template}`); window.REPORT = R; return; }
   body.insertAdjacentHTML('beforeend', T[card.template]());
+  // an inner page whose words are not confirmed yet says so, small, top right; it goes when "draft" is taken out
+  if (card.draft) body.insertAdjacentHTML('beforeend', '<div class="draft safe">草稿</div>');
   if (C.photo) await Promise.all([...document.images].map(im => im.decode().catch(() => R.errors.push('照片打不开：' + card.photo))));
 
   // ── fit: a block whose widest line is wider than its room gets a smaller size, all its lines together ──────────────

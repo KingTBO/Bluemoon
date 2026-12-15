@@ -9,7 +9,7 @@
 
 1. **改哪**：`content/posts.json`，一篇内容一条记录（日期 `date`、栏目 `column`、标题 `title`、每张卡的字）。
 2. **跑哪**：仓库根目录跑 `node marketing/xiaohongshu/render.mjs`。
-3. **看哪**：成品在 `out/posts/`，文件名是 `YYYYMMDD-栏目-序号.png`；全部封面在 `out/covers-contact-sheet.png`。
+3. **看哪**：成品在 `out/posts/`，封面的文件名是 `YYYYMMDD-栏目-序号.png`；全部封面在 `out/covers-contact-sheet.png`。
 
 ## 重渲
 
@@ -22,8 +22,8 @@ node marketing/xiaohongshu/render.mjs
 | 命令 | 做什么 |
 | --- | --- |
 | `node marketing/xiaohongshu/render.mjs` | 全部重渲（先清空 `out/`） |
-| `node marketing/xiaohongshu/render.mjs --only 20261222-今天的天` | 只渲一篇（写「日期-栏目」或它的 `id`），改字时看得快；不重画联系表 |
-| `node marketing/xiaohongshu/render.mjs --only 20261222-今天的天 --clean` | 只渲一篇，并先清空 `out/` |
+| `node marketing/xiaohongshu/render.mjs --only 20261222-今天的天-01` | 只渲一篇（写它封面的文件名，不带 `.png`），改字时看得快；不重画联系表 |
+| `node marketing/xiaohongshu/render.mjs --only 20261222-今天的天-01 --clean` | 只渲一篇，并先清空 `out/` |
 
 需要：Node 18 以上、Playwright 带 Chromium（和 `mobile/tool/spring_tab_icons.mjs` 一样）、第一次要 `curl` 下载字体。
 没有 Playwright 就装一次：`npm i -g playwright && npx playwright install chromium`。
@@ -36,33 +36,40 @@ node marketing/xiaohongshu/render.mjs
 {
   "date": "2026-12-19",                     // 发布日期
   "column": "断食小抄",                      // 栏目
-  "title": "这一篇的标题，原样",
+  "no": 1,                                  // 栏目里的第几篇
+  "title": "16+8 总在晚上破功？先改这一件事",  // 标题原文
+  "draft": true,                            // 内页文案还是草稿（见下）；确认后删掉这一行
   "cards": [
-    { "template": "cover-question", "title": ["第一行", "第二行？"], "subtitle": "副题", "accent": ["？"] },
-    { "template": "point", "head": "小标题", "lines": ["说明第一行", "说明第二行"] },
+    { "template": "cover-question", "title": ["16+8 总在", "晚上破功？"], "subtitle": "先改这一件事", "accent": ["？"] },
+    { "template": "point", "head": "只改一件事：往后挪", "lines": ["中午 12 点开吃，", "晚上 8 点前吃完晚饭"] },
     { "template": "safety", "label": "安全提示", "lines": ["第一行", "第二行", "第三行"] },
-    { "template": "ask", "lines": ["结尾的问题？"], "accent": ["？"] }
+    { "template": "ask", "lines": ["你一般晚上几点", "最想吃东西？"], "accent": ["？"] }
   ]
 }
 ```
 
-- **文件名自己生成**：`out/posts/20261219-断食小抄-01.png`、`-02.png` …… 序号就是这张卡在 `cards` 里排第几，`01` 是封面。同一天同一栏目只能有一条。
+- **文件名自己生成**：封面是 `out/posts/20261219-断食小抄-01.png`，`01` 是这一篇在栏目里的序号（`no`）；内页在后面加页码：`20261219-断食小抄-01-2.png`、`-3.png` ……
+- **左上角的栏目名自己写**：每张图左上角是「断食小抄 · 01」，栏目名和序号来自 `column` 和 `no`。
 - **在哪里换行由你定**：`title` 和 `lines` 里一个元素就是一行。
-- **内页以后再补**：先只写封面一张卡就行。想先占位，可以把内页卡写上、字留空（`"head": "", "lines": []`）：空卡会跳过，序号自动顺延，命令最后会列出哪些还空着。填上字再跑一次命令，内页就出来了。
-- 没有 `date` 和 `column` 的记录（最早那批样张）要写 `id` 和每张卡的 `file`，产物在 `out/<id>/<file>.png`。
+- **标题太长怎么放**：封面大字只放 6–10 个汉字，其余的放进 `lead`（大字上面的小字）或 `subtitle`（大字下面的小字）。三段连起来必须和 `title` 一字不差，不然命令会停下来告诉你。
+- **内页以后再补**：只写封面一张卡就行。以后在 `cards` 里接着加内页卡，再跑一次命令，内页就出来了。想先占位，可以把内页卡写上、字留空（`"head": "", "lines": []`）：空卡会跳过，命令最后会列出哪些还空着。
+- **草稿**：一篇带 `"draft": true` 时，它的内页右上角会写「草稿」，表示文案还没确认。确认后删掉这一行再跑一次，「草稿」就没了。
+- 没有 `date` 和 `column` 的记录（比如视频字卡样张）要写 `id` 和每张卡的 `file`，产物在 `out/<id>/<file>.png`。
+
+四个栏目各用一个模板（都是同一套纸、墨、宋体、印章）：断食小抄用 `cover-question`（方向 A 大字提问），不催你用 `statement`，今天的天用 `calendar`，轻伴手记用 `cover-journal`。
 
 | 模板 | 用在哪 | 字段 |
 | --- | --- | --- |
-| `cover-question` | 封面 A 大字提问 | `title`（1–2 行）、`subtitle`、`accent` |
-| `cover-table` | 封面 B 对照表 | `title`、`subtitle`、`columns`：每栏 `head`、`mark`（`yes` 画圈，`no` 画叉）、`items`；文案还没定的栏写 `"todo": 3`，画 3 条占位线 |
+| `cover-question` | 封面 A 大字提问（断食小抄） | `title`（1–2 行）、`lead`、`subtitle`、`accent` |
+| `cover-table` | 对照表（封面 B，现在当内页用） | `title`、`subtitle`、`columns`：每栏 `head`、`mark`（`yes` 画圈，`no` 画叉）、`items`；文案还没定的栏写 `"todo": 3`，画 3 条占位线 |
 | `cover-photo` | 封面 C 实拍 + 左下角压字 | `title`、`subtitle`、`photo`（照片路径，如 `photos/cup.jpg`）、`photo_note`（占位块上写的字） |
-| `cover-journal` | 手记封面 | `label`、`lead`（标题前的小字引子）、`title`、`strike`（这些字划一道朱红线） |
-| `point` | 要点卡 | `head`（小标题）、`lines`；左上角自动写栏目名，大数字自动是第几条要点（`"no": 2` 可以自己指定） |
+| `cover-journal` | 轻伴手记封面 | `lead`（标题前的小字引子）、`title`、`subtitle`、`strike`（这些字划一道朱红线）、`accent` |
+| `point` | 要点卡 | `head`（小标题）、`lines`；大数字自动是第几条要点（`"no": 2` 可以自己指定） |
 | `safety` | 安全提示卡 | `label`（如「安全提示」）、`lines`，可选 `head` |
 | `ask` | 结尾提问卡 | `lines`（一个问题）、`accent` |
 | `page` | 内页（大字栏名） | `mark`、`head`、`lines` |
-| `calendar` | 「今天的天」日历卡 | `label`、`date`、`term`（节气，毛笔字）、`lines` |
-| `statement` | 「不催你」单图 | `label`、`lines` |
+| `calendar` | 「今天的天」日历卡 | `term`（节气，毛笔字）、`lines`；日期自动取 `date`。标题里「冬至：」的冒号不画，由毛笔大字代替 |
+| `statement` | 「不催你」单图 | `lines` |
 | `video` | 1080×1920 视频字卡 | `lines`、`accent` |
 
 实拍图放进 `photos/`，文件名和卡片里的 `photo` 对上。照片还没有时画的是一块写着「实拍占位」的色块，不会拿别的图顶替。
@@ -73,8 +80,8 @@ node marketing/xiaohongshu/render.mjs
 
 - 封面标题 6–10 个汉字，最多两行；其余卡片最多 3 行，每行最多 12 字（英文和数字算半个字）。内页的小标题 `head` 也算一行。
 - 不许孤字成行。
-- 封面、日历卡、单图上的字，连起来必须和这一篇的 `title` 一字不差。
-- 不出现：减肥、燃脂、瘦、代谢、排毒、自噬、卡路里、体重、体脂、大卡、千卡；不出现 emoji。
+- 封面、日历卡、单图上的字，连起来必须和这一篇的 `title` 一字不差（日历卡是 节气 + 「：」 + 各行）。
+- 不出现：减肥、燃脂、瘦、代谢、排毒、自噬、卡路里、体脂、大卡、千卡；不出现 emoji。（「体重」不在名单里：12/29 的标题《我们没做排行榜，也没做体重记录》要用它。）
 - 一行放不下时整块字一起缩小；封面标题缩到 200px 缩略图里不足 14px 就算不过。
 - 每个字、短线、印章都在安全边距里：左右 ≥8%，上 ≥8%，下 ≥10%（模板实际用的是左右 96px、上 132px、下 164px）。
 - 每个字都是我们自己的字体文件画的。有一个字被系统字体顶替（就是 Linux 上的方块字），就算不过。
@@ -86,12 +93,12 @@ node marketing/xiaohongshu/render.mjs
 
 | 路径 | 内容 |
 | --- | --- |
-| `out/posts/YYYYMMDD-栏目-序号.png` | 成品图。封面和内页 1080×1440（3:4），视频字卡 1080×1920（9:16），sRGB PNG |
+| `out/posts/YYYYMMDD-栏目-序号.png` | 封面。1080×1440（3:4），sRGB PNG |
+| `out/posts/YYYYMMDD-栏目-序号-页码.png` | 这一篇的内页，页码从 2 开始 |
 | `out/covers-contact-sheet.png` | 全部封面的联系表：每一条的第一张图，按日期排，图下面是文件名 |
 | `out/review-contact-sheet.png` | review 联系表：有内页的帖子一篇一行，再加没有日期的样张、最长文字测试和颜色出处 |
-| `out/<id>/<file>.png` | 没有日期的样张（方向 A / B / C 等） |
-| `out/<id>/cover-compare-200.png` | 一篇里有几张封面时，并排每张 200px 宽，模拟信息流里刷到的大小 |
-| `out/report.json` | 每张卡的尺寸、标题字号、缩略图里的字号、备注，以及还空着的卡 |
+| `out/<id>/<file>.png` | 没有日期的样张（视频字卡 1080×1920） |
+| `out/report.json` | 每张卡的尺寸、标题字号、缩略图里的字号、备注，以及还空着的卡和还是草稿的卡 |
 | `out/_stress/` | 最长标题测试 |
 
 ## 颜色
