@@ -1,5 +1,5 @@
-// The lit sky (0.259.0; Tengbo picked "A + B", 2026-12-14, and for 轻伴 "甲 · 朱线 + 红印「同辉」"): when at least two people
-// fasted and every one of them reached their own goal, the group's lines turn gold, the line under the name says so and the
+// The lit sky (0.259.0; Tengbo picked "A + B", 2026-12-14, and for 轻伴 "甲 · 朱线 + 红印「同辉」"): when everyone in the
+// group who is not resting (at least two) reached their own goal (0.266.1), the group's lines turn gold, the line under the name says so and the
 // day keeps a small dot. Nobody resting is counted, nothing says who fell short, and the moment comes once.
 import 'dart:convert';
 
@@ -11,22 +11,25 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'friends_ui_test.dart' show FakeFriends, openFriends, settle;
 import 'me_test.dart' show step, k;
 
-/// Everyone who fasted reached their goal: Tengbo and Arjun now, Mei earlier today; Lena rests, Sam is not fasting.
+/// Everyone reached their goal: Tengbo, Arjun and Sam now, Maya and Mei earlier today; Lena rests.
 const _all = {
   'u1': {'status': 'reached', 'progress': 1.0, 'still_fasting': true, 'goal_reached': true},
   'u3': {'status': 'reached', 'progress': 1.0, 'still_fasting': true, 'goal_reached': true},
+  'u5': {'status': 'reached', 'progress': 1.0, 'still_fasting': true, 'goal_reached': true},
   'u6': {'status': 'fasted', 'progress': 1.0, 'goal_reached': true},
 };
 
 Map<String, dynamic> r(String s, [bool? goal]) => {'status': s, 'goal_reached': ?goal};
 
 void main() {
-  test('the rule: two or more fasted, and each reached their own goal', () {
+  test('the rule: everyone not resting (two or more) reached their own goal', () {
     expect(frSkyLit(null), false);
     expect(frSkyLit([]), false);
     expect(frSkyLit([r('reached'), r('fasted', true)]), true);
-    expect(frSkyLit([r('reached'), r('reached'), r('resting'), r('none')]), true, reason: 'someone resting or not fasting is not counted');
-    expect(frSkyLit([r('reached'), r('resting'), r('none')]), false, reason: 'one person alone does not light a group');
+    expect(frSkyLit([r('reached'), r('reached'), r('resting')]), true, reason: 'someone resting is not counted');
+    expect(frSkyLit([r('reached'), r('reached'), r('none')]), false, reason: 'someone who has not fasted today keeps the sky as always (Tengbo, 2026-12-15)');
+    expect(frSkyLit([r('reached'), r('reached'), r('resting'), r('none')]), false);
+    expect(frSkyLit([r('reached'), r('resting')]), false, reason: 'one person alone does not light a group');
     expect(frSkyLit([r('reached'), r('fasting')]), false, reason: 'not while someone is still on the way');
     expect(frSkyLit([r('reached'), r('fasted', false)]), false);
     expect(frSkyLit([r('reached'), r('fasted')]), false, reason: 'an older database that cannot say: not lit');

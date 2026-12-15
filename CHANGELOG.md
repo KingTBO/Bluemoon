@@ -6,6 +6,10 @@ Categories: **feature**, **fix**, **design**, **copy**, **docs**, **performance*
 
 Bluemoon and the China edition 轻伴 are kept apart for testers (Tengbo, 2026-12-06): a change only to 轻伴 says so in its first sentence (start it with "轻伴 (China edition):" or name the China edition), and Bluemoon's TestFlight "What to Test" leaves it out (`mobile/tool/testflight_external.mjs`). A change to both does not name 轻伴 in its first sentence.
 
+## 0.266.1
+- **fix**: Friends: the sky lit up gold ("Sky lit tonight") when two people had reached their goal, even though others in the group had not started a fast that day (Tengbo, 2026-12-15, screenshot: "Not everyone finished the fast or started the fast. But the line still is on."). Now the sky lights only when everyone in the group who is not resting (time off, a cheat day, Ramadan's rest) has reached their own goal that day, and at least two people. Same rule for 轻伴's 同辉. Still nothing says who has not.
+- Tested: `friends_lit_test`, `friends_ui_test`, `version_test`; `flutter analyze` clean.
+
 ## 0.264.3
 - **docs**: 轻伴 (China edition): the App Store words in `docs/store-listing.md` are confirmed. Tengbo checked the three facts that were marked † after Chen's copy review: the store name 轻伴断食 and the plans line are right as written, and the closing line is now his own: "目前没有广告，也不提供 AI 建议。手机号登录后，断食记录会实时同步并存储在境内服务器，换手机用同一号码登录即可找回。" (the app backs a change up about four seconds after it is saved, `Cloud.soon`). Store text only, nothing in the app changes.
 - Tested: `version_test`.
