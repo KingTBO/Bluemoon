@@ -207,7 +207,7 @@ class _PlaceSheetState extends State<_PlaceSheet> {
                   key: const ValueKey('placeGeo'),
                   title: here ? l('Update my location', '更新我的位置') : l('Use my location', '使用我的位置'),
                   sub: stale
-                      ? l('Saved before your trip. Tap to update.', '是旅行前的位置，点一下更新。')
+                      ? l('Saved before your trip. Tap to update.', '这是旅行前的位置，点一下更新。')
                       : auto
                           ? l('For now, your city comes from your phone’s time zone.', '现在的城市来自手机的时区。')
                           : '',
@@ -686,8 +686,8 @@ class _CareState extends State<_Care> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             SheetHead(
-              l('No longer pregnant or breastfeeding?', '不再怀孕或哺乳了吗？'),
-              lede: l('Care mode eases once nothing else is ticked. Please check with your doctor before longer fasts.', '没有其他勾选时，关怀模式会放宽。想断食更久之前，请先咨询医生。'),
+              l('No longer pregnant or breastfeeding?', '已经不再怀孕或哺乳了吗？'),
+              lede: l('Care mode eases once nothing else is ticked. Please check with your doctor before longer fasts.', '其他项都没有勾选时，关怀模式会放宽。想断食更久之前，请先咨询医生。'),
             ),
             Btn(
               l('Yes, update', '是的，更新'),
@@ -705,8 +705,8 @@ class _CareState extends State<_Care> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             SheetHead(
-              l('We’ll keep this on for you', '我们会一直为你保持'),
-              lede: l('If a health professional supports a change, please contact us. Our details are on the Privacy page.', '如果有医护人员支持你调整，请联系我们。联系方式在隐私政策页。'),
+              l('We’ll keep this on for you', '轻伴会一直为你保持。'),
+              lede: l('If a health professional supports a change, please contact us. Our details are on the Privacy page.', '如果有医护人员支持你调整，请联系轻伴。联系方式在隐私政策页。'),
             ),
             Btn(l('Privacy Policy', '隐私政策'), onTap: () => openPage('privacy', zh)),
             Btn(l('Back', '返回'), sec: true, onTap: () => _to('list')),
@@ -725,7 +725,7 @@ class _CareState extends State<_Care> {
                 CheckRow(key: const ValueKey('carePro'), label: l('A health professional who knows my situation said it is fine', '了解我情况的医护人员说可以'), on: pro, onTap: () => setState(() => pro = !pro)),
               ],
             ),
-            Note(l('Then a 14-day wait. Nothing changes meanwhile, and you can cancel any time. After it, long fasts start again from zero.', '然后等待 14 天，期间一切照旧，随时可以取消。之后长时间断食要重新从零开始。')),
+            Note(l('Then a 14-day wait. Nothing changes meanwhile, and you can cancel any time. After it, long fasts start again from zero.', '然后等待 14 天，期间一切照旧，随时可以取消。之后长时间断食的资格要重新累积。')),
             Btn(
               l('Start the 14-day wait', '开始 14 天等待'),
               onTap: pro
@@ -1232,7 +1232,7 @@ class _AboutYouState extends State<_AboutYou> {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          SheetHead(l('About you', '关于你'), lede: l('Private to you: it stays on this phone, and in your backup only if you sign in.', '只有你能看到：保存在这部手机上，登录后也只在你的备份里。')),
+          SheetHead(l('About you', '关于你'), lede: l('Private to you: it stays on this phone, and in your backup only if you sign in.', '只有你能看到：保存在这台手机上，登录后也只在你的备份里。')),
           Group(
             children: [
               if (s.bday != null && age != null)

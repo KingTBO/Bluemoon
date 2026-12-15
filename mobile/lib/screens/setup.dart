@@ -197,7 +197,7 @@ class SetupState extends State<SetupScreen> with TickerProviderStateMixin {
     _waiting = true;
     _syncAt = s.cloud.at;
     if (s.cloud.mustSignIn) {
-      phoneSignInSheet(context, s, lede: ('New here? A few short questions come next. Been here before? You go straight back to your fasts.', '新用户登录后回答几个小问题；老用户直接回到你的记录。'));
+      phoneSignInSheet(context, s, lede: ('New here? A few short questions come next. Been here before? You go straight back to your fasts.', '新来的先回答几个小问题，用过的直接回到你的记录。'));
     } else {
       frSignInSheet(context, s, back: !save, save: save);
     }
@@ -222,7 +222,7 @@ class SetupState extends State<SetupScreen> with TickerProviderStateMixin {
         ? ('Signed in. Your backup didn’t load yet; it will try again.', '已登录。备份暂时没能载入，稍后会再试。')
         : key == 'summary'
             ? ('Signed in. Your fasts will be backed up.', '已登录，断食记录会备份。')
-            : ('Nothing saved on this account yet. Let’s set up.', '这个账号还没有备份，我们来设置吧。');
+            : ('Nothing saved on this account yet. Let’s set up.', '这个账号还没有备份，现在设置一下吧。');
     setState(() {});
     // the China edition: signed in at the gate, a new person goes on to the questions by themselves
     if (isChina && step == 0) next();

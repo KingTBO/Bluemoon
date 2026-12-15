@@ -49,7 +49,7 @@ class _HealthSheet extends StatelessWidget {
               name,
               lede: l(
                 'Use what your scale, watch or ring already saves in $name. It stays on this phone and is never shared with friends.',
-                '使用你的体重秤、手表或戒指已经存进「$name」的数据。数据只留在这台手机上，绝不会分享给朋友。',
+                '用体重秤、手表或戒指已经存进「$name」的数据。数据只留在这台手机上，绝不会分享给朋友。',
               ),
             ),
             if (link.status == 'install') ...[
@@ -59,7 +59,7 @@ class _HealthSheet extends StatelessWidget {
             Group(children: [
               sw('w', l('Weight from your scale', '读取体重秤的体重'), care ? l('Off in Care mode', '关怀模式下关闭') : l('Keeps About you up to date', '让「关于你」保持最新'), off: care),
               sw('ww', l('Save my weight to $name', '把体重存到「$name」'), care ? l('Off in Care mode', '关怀模式下关闭') : l('The weight you enter in Bluemoon', '你在轻伴里填写的体重'), off: care),
-              sw('s', l('Sleep during fasts', '断食期间的睡眠'), l('Hours asleep, on each fast in Days', '显示在「日子」里每次断食上')),
+              sw('s', l('Sleep during fasts', '断食期间的睡眠'), l('Hours asleep, on each fast in Days', '显示在「日子」里的每次断食上。')),
               sw('h', l('Resting heart rate', '静息心率'), l('During each fast, in Days', '每次断食期间，显示在「日子」里')),
             ]),
             Note(

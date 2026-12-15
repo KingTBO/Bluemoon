@@ -29,7 +29,7 @@ const eatAgainLines = [
 
 /// After two days or more (custom fasts go to 72 hours since 0.252.0): one more line, and the longer fasts' source.
 const eatAgainLongH = 48.0;
-const eatAgainLongLine = ['After two days or more, keep the first day to small meals.', '断食两天以上，第一天都吃小份。'];
+const eatAgainLongLine = ['After two days or more, keep the first day to small meals.', '断食两天以上，第一天的每一顿都吃小份。'];
 
 class EatAgainCard extends StatelessWidget {
   /// How long the fast ran, in hours.
