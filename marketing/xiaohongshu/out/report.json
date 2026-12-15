@@ -1,0 +1,293 @@
+{
+  "colors": [
+    {
+      "name": "paper",
+      "value": "#FBF6EC",
+      "source": "mobile/lib/ui/spring_look.dart:17",
+      "symbol": "SpringColors.paper",
+      "use": "宣纸底"
+    },
+    {
+      "name": "paper2",
+      "value": "#F2F1EA",
+      "source": "mobile/design/brand.json:6",
+      "symbol": "iconBackground",
+      "use": "对照栏的浅底"
+    },
+    {
+      "name": "photoHold",
+      "value": "#ECDFC8",
+      "source": "mobile/lib/ui/sky.dart:40",
+      "symbol": "SkyTheme.paperDay.sky2",
+      "use": "实拍占位块（不进成品）"
+    },
+    {
+      "name": "ink",
+      "value": "#2E2D2A",
+      "source": "mobile/lib/screens/friends_sky_cn.dart:35",
+      "symbol": "CnInk.ink",
+      "use": "墨：标题和正文"
+    },
+    {
+      "name": "ink2",
+      "value": "#6D6658",
+      "source": "mobile/lib/screens/friends_sky_cn.dart:36",
+      "symbol": "CnInk.soft",
+      "use": "淡墨：副题和栏目名"
+    },
+    {
+      "name": "seal",
+      "value": "#B7312C",
+      "source": "mobile/lib/screens/friends_sky_cn.dart:38",
+      "symbol": "CnInk.seal",
+      "use": "朱红：印章、短线、关键字"
+    },
+    {
+      "name": "sealText",
+      "value": "#F6EBDD",
+      "source": "mobile/lib/screens/friends_sky_cn.dart:38",
+      "symbol": "CnInk.sealText",
+      "use": "印章里的字"
+    }
+  ],
+  "cards": [
+    {
+      "post": "he-shenme",
+      "file": "marketing/xiaohongshu/out/he-shenme/cover-a-question.png",
+      "template": "cover-question",
+      "size": "1080×1440",
+      "titlePx": 148,
+      "thumbPx": 27.4,
+      "stress": false,
+      "notes": [],
+      "errors": []
+    },
+    {
+      "post": "he-shenme",
+      "file": "marketing/xiaohongshu/out/he-shenme/cover-b-table.png",
+      "template": "cover-table",
+      "size": "1080×1440",
+      "titlePx": 92,
+      "thumbPx": 17,
+      "stress": false,
+      "notes": [
+        "有一栏文案待补"
+      ],
+      "errors": []
+    },
+    {
+      "post": "he-shenme",
+      "file": "marketing/xiaohongshu/out/he-shenme/cover-c-photo.png",
+      "template": "cover-photo",
+      "size": "1080×1440",
+      "titlePx": 116,
+      "thumbPx": 21.5,
+      "stress": false,
+      "notes": [
+        "实拍占位：还没有 photos/cup.jpg"
+      ],
+      "errors": []
+    },
+    {
+      "post": "he-shenme",
+      "file": "marketing/xiaohongshu/out/he-shenme/page-nenghe.png",
+      "template": "page",
+      "size": "1080×1440",
+      "titlePx": 176,
+      "thumbPx": 32.6,
+      "stress": false,
+      "notes": [],
+      "errors": []
+    },
+    {
+      "post": "jintian-dongzhi",
+      "file": "marketing/xiaohongshu/out/jintian-dongzhi/calendar-1222-dongzhi.png",
+      "template": "calendar",
+      "size": "1080×1440",
+      "titlePx": null,
+      "thumbPx": null,
+      "stress": false,
+      "notes": [],
+      "errors": []
+    },
+    {
+      "post": "bucui-chunjie",
+      "file": "marketing/xiaohongshu/out/bucui-chunjie/statement-chunjie.png",
+      "template": "statement",
+      "size": "1080×1440",
+      "titlePx": 156,
+      "thumbPx": 28.9,
+      "stress": false,
+      "notes": [],
+      "errors": []
+    },
+    {
+      "post": "shouji-shan-daka",
+      "file": "marketing/xiaohongshu/out/shouji-shan-daka/cover-journal.png",
+      "template": "cover-journal",
+      "size": "1080×1440",
+      "titlePx": 126,
+      "thumbPx": 23.3,
+      "stress": false,
+      "notes": [
+        "title 从 128px 缩到 126px"
+      ],
+      "errors": []
+    },
+    {
+      "post": "shangxian-video",
+      "file": "marketing/xiaohongshu/out/shangxian-video/video-1-shangxian.png",
+      "template": "video",
+      "size": "1080×1920",
+      "titlePx": 164,
+      "thumbPx": 30.4,
+      "stress": false,
+      "notes": [],
+      "errors": []
+    },
+    {
+      "post": "shangxian-video",
+      "file": "marketing/xiaohongshu/out/shangxian-video/video-2-san-bu.png",
+      "template": "video",
+      "size": "1080×1920",
+      "titlePx": 164,
+      "thumbPx": 30.4,
+      "stress": false,
+      "notes": [],
+      "errors": []
+    },
+    {
+      "post": "shangxian-video",
+      "file": "marketing/xiaohongshu/out/shangxian-video/video-3-sou.png",
+      "template": "video",
+      "size": "1080×1920",
+      "titlePx": 164,
+      "thumbPx": 30.4,
+      "stress": false,
+      "notes": [],
+      "errors": []
+    },
+    {
+      "post": "_stress",
+      "file": "marketing/xiaohongshu/out/_stress/cover-question-two-lines.png",
+      "template": "cover-question",
+      "size": "1080×1440",
+      "titlePx": 148,
+      "thumbPx": 27.4,
+      "stress": true,
+      "notes": [],
+      "errors": []
+    },
+    {
+      "post": "_stress",
+      "file": "marketing/xiaohongshu/out/_stress/cover-question-one-line.png",
+      "template": "cover-question",
+      "size": "1080×1440",
+      "titlePx": 80,
+      "thumbPx": 14.8,
+      "stress": true,
+      "notes": [
+        "title 从 148px 缩到 80px"
+      ],
+      "errors": []
+    },
+    {
+      "post": "_stress",
+      "file": "marketing/xiaohongshu/out/_stress/cover-table.png",
+      "template": "cover-table",
+      "size": "1080×1440",
+      "titlePx": 80,
+      "thumbPx": 14.8,
+      "stress": true,
+      "notes": [
+        "title 从 92px 缩到 80px"
+      ],
+      "errors": []
+    },
+    {
+      "post": "_stress",
+      "file": "marketing/xiaohongshu/out/_stress/cover-photo.png",
+      "template": "cover-photo",
+      "size": "1080×1440",
+      "titlePx": 116,
+      "thumbPx": 21.5,
+      "stress": true,
+      "notes": [
+        "实拍占位：还没有 photos/none.jpg"
+      ],
+      "errors": []
+    },
+    {
+      "post": "_stress",
+      "file": "marketing/xiaohongshu/out/_stress/page.png",
+      "template": "page",
+      "size": "1080×1440",
+      "titlePx": 176,
+      "thumbPx": 32.6,
+      "stress": true,
+      "notes": [
+        "lines 从 84px 缩到 73px"
+      ],
+      "errors": []
+    },
+    {
+      "post": "_stress",
+      "file": "marketing/xiaohongshu/out/_stress/calendar.png",
+      "template": "calendar",
+      "size": "1080×1440",
+      "titlePx": null,
+      "thumbPx": null,
+      "stress": true,
+      "notes": [
+        "lines 从 66px 缩到 63px"
+      ],
+      "errors": []
+    },
+    {
+      "post": "_stress",
+      "file": "marketing/xiaohongshu/out/_stress/statement.png",
+      "template": "statement",
+      "size": "1080×1440",
+      "titlePx": 74,
+      "thumbPx": 13.7,
+      "stress": true,
+      "notes": [
+        "title 从 156px 缩到 74px"
+      ],
+      "errors": []
+    },
+    {
+      "post": "_stress",
+      "file": "marketing/xiaohongshu/out/_stress/cover-journal.png",
+      "template": "cover-journal",
+      "size": "1080×1440",
+      "titlePx": 128,
+      "thumbPx": 23.7,
+      "stress": true,
+      "notes": [
+        "lead 从 60px 缩到 55px"
+      ],
+      "errors": []
+    },
+    {
+      "post": "_stress",
+      "file": "marketing/xiaohongshu/out/_stress/video.png",
+      "template": "video",
+      "size": "1080×1920",
+      "titlePx": 73,
+      "thumbPx": 13.5,
+      "stress": true,
+      "notes": [
+        "title 从 164px 缩到 73px"
+      ],
+      "errors": []
+    }
+  ],
+  "compares": [
+    {
+      "post": "he-shenme",
+      "file": "marketing/xiaohongshu/out/he-shenme/cover-compare-200.png",
+      "w": 648
+    }
+  ]
+}

@@ -1,3 +1,5 @@
 # Files Cloudflare must not publish with the website (Workers static assets).
 # The native app lives in mobile/ and is built by GitHub Actions, not served.
 mobile/
+# 小红书素材（营销用图和模板），不是网站的一部分。
+marketing/

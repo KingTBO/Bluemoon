@@ -1,0 +1,25 @@
+{
+  "_note": "最长标题测试，不是成品文案。每个模板塞进规则允许的最长文字（封面 10 个汉字加标点，内页 3 行每行 12 字），渲染时一样要过溢出和安全边距检查。产物在 out/_stress/。",
+  "posts": [
+    {
+      "id": "_stress",
+      "title": "最长标题测试",
+      "stress": true,
+      "cards": [
+        { "file": "cover-question-two-lines", "template": "cover-question", "title": ["最长标题测试", "一二三四？"], "subtitle": "副题也放满十二个字看会不会溢出", "accent": ["？"] },
+        { "file": "cover-question-one-line", "template": "cover-question", "title": ["最长标题测试一二三四？"], "subtitle": "副题也放满十二个字看会不会溢出", "accent": ["？"] },
+        { "file": "cover-table", "template": "cover-table", "title": ["最长标题测试一二三四？"], "subtitle": "副题也放满十二个字看会不会溢出",
+          "columns": [
+            { "head": "四字栏名", "mark": "yes", "items": ["六个字的条目", "六个字的条目", "六个字的条目", "六个字的条目"] },
+            { "head": "四字栏名", "mark": "no", "items": ["六个字的条目", "六个字的条目", "六个字的条目", "六个字的条目"] }
+          ] },
+        { "file": "cover-photo", "template": "cover-photo", "title": ["最长标题测试", "一二三四？"], "subtitle": "副题也放满十二个字看会不会溢出", "photo": "photos/none.jpg", "photo_note": "占位" },
+        { "file": "page", "template": "page", "mark": "no", "head": "四字栏名：", "lines": ["这一行正好十二字不多不少", "这一行正好十二字不多不少"] },
+        { "file": "calendar", "template": "calendar", "label": "今天的天", "date": "12/22", "term": "冬至", "lines": ["这一行正好十二字不多不少", "这一行正好十二字不多不少"] },
+        { "file": "statement", "template": "statement", "label": "不催你", "lines": ["这一行正好十二字不多不少", "这一行正好十二字不多不少", "这一行正好十二字不多不少"] },
+        { "file": "cover-journal", "template": "cover-journal", "label": "手记", "lead": "引子也放满十二个字看会不会溢出，", "title": ["最长标题测试", "一二三四？"] },
+        { "file": "video", "template": "video", "lines": ["这一行正好十二字不多不少", "这一行正好十二字不多不少", "这一行正好十二字不多不少"] }
+      ]
+    }
+  ]
+}

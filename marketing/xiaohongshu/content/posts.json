@@ -1,0 +1,94 @@
+{
+  "_note": "一篇内容一条记录。只改这里的字，然后跑 node marketing/xiaohongshu/render.mjs。字段说明在 README.md。",
+  "posts": [
+    {
+      "id": "he-shenme",
+      "title": "断食时可以喝什么？一张表说清楚",
+      "cards": [
+        {
+          "file": "cover-a-question",
+          "template": "cover-question",
+          "title": ["断食时", "可以喝什么？"],
+          "subtitle": "一张表说清楚",
+          "accent": ["？"]
+        },
+        {
+          "file": "cover-b-table",
+          "template": "cover-table",
+          "title": ["断食时可以喝什么？"],
+          "subtitle": "一张表说清楚",
+          "accent": ["？"],
+          "columns": [
+            { "head": "能喝", "mark": "yes", "items": ["白水", "无糖茶", "黑咖啡"] },
+            { "head": "不能喝", "mark": "no", "items": [], "todo": 3 }
+          ]
+        },
+        {
+          "file": "cover-c-photo",
+          "template": "cover-photo",
+          "title": ["断食时", "可以喝什么？"],
+          "subtitle": "一张表说清楚",
+          "accent": ["？"],
+          "photo": "photos/cup.jpg",
+          "photo_note": "杯子"
+        },
+        {
+          "file": "page-nenghe",
+          "template": "page",
+          "mark": "yes",
+          "head": "能喝：",
+          "lines": ["白水、无糖茶、黑咖啡"]
+        }
+      ]
+    },
+    {
+      "id": "jintian-dongzhi",
+      "title": "一年里最长的夜，今天别逼自己早起",
+      "cards": [
+        {
+          "file": "calendar-1222-dongzhi",
+          "template": "calendar",
+          "label": "今天的天",
+          "date": "12/22",
+          "term": "冬至",
+          "lines": ["一年里最长的夜，", "今天别逼自己早起"]
+        }
+      ]
+    },
+    {
+      "id": "bucui-chunjie",
+      "title": "春节不劝人克制",
+      "cards": [
+        {
+          "file": "statement-chunjie",
+          "template": "statement",
+          "label": "不催你",
+          "lines": ["春节", "不劝人克制"]
+        }
+      ]
+    },
+    {
+      "id": "shouji-shan-daka",
+      "title": "我做了个断食 App，第一件事是把「打卡」删了",
+      "cards": [
+        {
+          "file": "cover-journal",
+          "template": "cover-journal",
+          "label": "手记",
+          "lead": "我做了个断食 App，",
+          "title": ["第一件事是", "把「打卡」删了"],
+          "strike": ["打卡"]
+        }
+      ]
+    },
+    {
+      "id": "shangxian-video",
+      "title": "轻伴上线视频字卡",
+      "cards": [
+        { "file": "video-1-shangxian", "template": "video", "lines": ["今天，", "轻伴上线了"], "accent": ["轻伴"] },
+        { "file": "video-2-san-bu", "template": "video", "lines": ["不打卡、", "不排名、", "不催你"], "accent": ["不"] },
+        { "file": "video-3-sou", "template": "video", "lines": ["App Store", "搜「轻伴」"], "accent": ["轻伴"] }
+      ]
+    }
+  ]
+}
