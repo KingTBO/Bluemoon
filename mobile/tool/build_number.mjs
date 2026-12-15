@@ -8,14 +8,16 @@
 //   node tool/build_number.mjs next <AuthKey .p8> <bundle id> <TestFlight version>
 //       prints the highest build number App Store Connect has for that version, plus one (1 when it has none). It looks
 //       at both the uploads list (which also holds uploads Apple turned down, whose numbers can't be used again) and the
-//       builds list. If App Store Connect can't be asked, it prints FALLBACK (the run number) with a warning, which is
-//       always free because it is higher than any number a run could have counted to.
+//       builds list. If App Store Connect can't be asked, it tries again (a refused sign-in too, with a fresh token) and
+//       then fails, so the upload stops and can be re-run. It never takes the run number instead: on 2026-12-15 one
+//       refused sign-in (HTTP 401) made 轻伴's build 718, every later build counted on from there (719, 720), and Apple
+//       never lets a version's numbers go back down (Tengbo: "where is that 720 coming from lol"; 0.271.2).
 //   node tool/build_number.mjs wait <AuthKey .p8> <bundle id> <TestFlight version> <build number>
 //       after an upload, waits until App Store Connect lists it (WAIT_MINUTES, default 10), so the next signing job, which
 //       starts the moment this one ends (signing_lock.mjs), counts it and never picks the same number. Never fails.
 //
 // Runs inside the signing lock (one signing job at a time for both apps), so two uploads never count at the same time.
-// Environment: ASC_KEY_ID, ASC_ISSUER_ID; optional FALLBACK, WAIT_MINUTES, ASC_API_BASE (a stand-in server in tests).
+// Environment: ASC_KEY_ID, ASC_ISSUER_ID; optional WAIT_MINUTES, RETRY_MS, ASC_API_BASE (a stand-in server in tests).
 import { readFileSync } from 'node:fs';
 import { createPrivateKey, sign } from 'node:crypto';
 
@@ -27,7 +29,8 @@ const warn = (m) => console.error(`::warning::${m}`);
 const b64 = (x) => Buffer.from(typeof x === 'string' ? x : JSON.stringify(x)).toString('base64url');
 let key = null;
 function token() {
-  const now = Math.floor(Date.now() / 1000);
+  // a minute back: a runner whose clock runs a little ahead would otherwise sign a token "issued in the future"
+  const now = Math.floor(Date.now() / 1000) - 60;
   key ??= createPrivateKey(readFileSync(keyPath));
   const head = b64({ alg: 'ES256', kid, typ: 'JWT' });
   const body = b64({ iss, iat: now, exp: now + 1200, aud: 'appstoreconnect-v1' });
@@ -38,8 +41,9 @@ async function get(path) {
   for (let i = 0; ; i++) {
     const r = await fetch(url, { headers: { Authorization: `Bearer ${token()}` } });
     if (r.ok) return r.json();
-    if (i >= 3 || (r.status < 500 && r.status !== 429)) throw new Error(`GET ${url.replace(api, '')}: HTTP ${r.status} ${(await r.text()).slice(0, 300)}`);
-    await new Promise((s) => setTimeout(s, 3000 * (i + 1)));
+    // 401 is tried again too: Apple refuses a good token now and then, and each try signs a new one
+    if (i >= 4 || (r.status < 500 && r.status !== 429 && r.status !== 401)) throw new Error(`GET ${url.replace(api, '')}: HTTP ${r.status} ${(await r.text()).slice(0, 300)}`);
+    await new Promise((s) => setTimeout(s, Number(process.env.RETRY_MS ?? 5000) * (i + 1)));
   }
 }
 /** Every page of a list. */
@@ -75,17 +79,16 @@ export async function used() {
 async function main() {
   if (!keyPath || !bundleId || !marketing) throw new Error('usage: build_number.mjs next|wait <AuthKey .p8> <bundle id> <version> [build]');
   if (mode === 'next') {
+    // no fallback: a guessed number can only be too high, and a version's numbers never come back down
+    let nums;
     try {
-      const nums = await used();
-      const next = (nums.length ? Math.max(...nums) : 0) + 1;
-      console.error(`${bundleId} ${marketing}: ${nums.length ? `highest build so far ${next - 1}` : 'no builds yet'}, this one is ${next}.`);
-      console.log(next);
+      nums = await used();
     } catch (e) {
-      const fb = process.env.FALLBACK;
-      if (!num(fb)) throw e;
-      warn(`build number: App Store Connect could not be asked (${e.message}); using the run number ${fb}.`);
-      console.log(fb);
+      throw new Error(`build number: App Store Connect could not be asked (${e.message}). Re-run this job; no number was guessed.`);
     }
+    const next = (nums.length ? Math.max(...nums) : 0) + 1;
+    console.error(`${bundleId} ${marketing}: ${nums.length ? `highest build so far ${next - 1}` : 'no builds yet'}, this one is ${next}.`);
+    console.log(next);
     return;
   }
   if (mode === 'wait') {
