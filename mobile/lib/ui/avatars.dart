@@ -4,13 +4,18 @@ import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
 
+import '../core/edition.dart';
 import 'svg_path.dart';
 import 'theme.dart';
 
 class AvatarInfo {
-  final String id, en, zh;
+  final String id, en, _zh;
   final int unlock;
-  const AvatarInfo(this.id, this.en, this.zh, [this.unlock = 0]);
+  const AvatarInfo(this.id, this.en, this._zh, [this.unlock = 0]);
+
+  /// The name in 中文. 轻伴's Friends sky is the 二十四节气 with their 星宿, not the star signs, so there the picture of
+  /// joined stars is 星宿 (Chen's copy review, 2026-12-15); Bluemoon keeps 星座.
+  String get zh => isChina && id == 'stars' ? '星宿' : _zh;
 }
 
 const avatarList = [

@@ -6,7 +6,7 @@
     <string name="widget_medium_label">断食与开始</string>
     <string name="widget_medium_desc">断食的月亮、剩下的时间，没在断食时可以开始。</string>
     <string name="widget_group_small_label">朋友</string>
-    <string name="widget_group_small_desc">小组里谁在断食，一眼看到。</string>
+    <string name="widget_group_small_desc">小组里谁在断食，一眼就能看到。</string>
     <string name="widget_group_medium_label">朋友（宽）</string>
-    <string name="widget_group_medium_desc">小组里谁在断食，一眼看到。</string>
+    <string name="widget_group_medium_desc">小组里谁在断食，一眼就能看到。</string>
 </resources>

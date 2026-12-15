@@ -28,7 +28,7 @@ const nowTx = <String, ({List<String> n, List<String> s, List<String> t, List<St
     n: ['Digesting', '消化中'],
     s: ['digesting', '消化中'],
     t: ['Your body is still running on your last meal. Blood sugar and insulin go up, then start to come down.', '身体还在用上一餐的能量。血糖和胰岛素先升高，然后开始回落。'],
-    m: ['Comfortably full. There is nothing to notice yet, and water is fine at any time.', '还有饱腹感。这时没什么特别的感觉，随时都可以喝水。'],
+    m: ['Comfortably full. There is nothing to notice yet, and water is fine at any time.', '饱腹感还在。这时不会有什么特别的感觉，随时都可以喝水。'],
   ),
   'settle': (
     n: ['Settling', '回落平稳'],
@@ -55,7 +55,7 @@ const nowTx = <String, ({List<String> n, List<String> s, List<String> t, List<St
     n: ['New fuel', '新燃料'],
     s: ['running on the new fuel', '用上新燃料'],
     t: ['Fat is now the main fuel and ketones keep rising. Hunger tends to come in waves and pass.', '脂肪成为主要燃料，酮体继续上升。饥饿感往往一阵一阵，会过去。'],
-    m: ['Hunger tends to come in waves rather than build. Your breath may smell a little different (that is the ketones), and a mild headache can come in your first long fasts. Drink water.', '饥饿感往往一阵一阵，而不是越来越重。呼吸可能有一点不一样的味道（那是酮体）；最初几次长时间断食可能有轻微头痛。多喝水。'],
+    m: ['Hunger tends to come in waves rather than build. Your breath may smell a little different (that is the ketones), and a mild headache can come in your first long fasts. Drink water.', '饥饿感往往一阵一阵，而不是越来越重。呼出的气可能有一点特别的味道（那是酮体）；最初几次长时间断食可能有轻微头痛。多喝水。'],
   ),
   'long': (
     n: ['Long fast', '长时间断食'],
@@ -64,7 +64,7 @@ const nowTx = <String, ({List<String> n, List<String> s, List<String> t, List<St
       'Ketones now supply more of your brain’s energy, and your body makes the sugar it still needs. Drink water, add a pinch of salt if you feel faint, and stop if you feel unwell.',
       '酮体为大脑提供更多能量，身体也会自己制造仍然需要的糖。多喝水，头晕时加一点点盐，不舒服就停下。',
     ],
-    m: ['Feeling tired, a headache, light-headedness when you stand up, or a poor night’s sleep can all come. Sit down, drink water with a pinch of salt, and end the fast if it does not pass.', '可能会疲倦、头痛、站起来时头晕或睡不好。坐下来，喝点加一点点盐的水，不见好就结束断食。'],
+    m: ['Feeling tired, a headache, light-headedness when you stand up, or a poor night’s sleep can all come. Sit down, drink water with a pinch of salt, and end the fast if it does not pass.', '可能会疲倦、头痛、站起来时头晕或睡不好。坐下来，喝点加了少许盐的水；不见好就结束断食。'],
   ),
 };
 
@@ -369,7 +369,7 @@ class _NowSheetState extends State<_NowSheet> with SingleTickerProviderStateMixi
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [for (var i = 0; i < n; i++) stage(i)]),
       ),
-      Note(l('You may have read that cell clean-up (autophagy) starts at a set hour. That comes from animal studies. In people the timing has not been measured, so it is not on this list.', '你可能听说过细胞自噬会在某个小时开始。这来自动物研究，在人体中还没有测出具体时间，所以这里没有列出。'), size: 13),
+      Note(l('You may have read that cell clean-up (autophagy) starts at a set hour. That comes from animal studies. In people the timing has not been measured, so it is not on this list.', '你可能听说过细胞自噬会在某个小时开始。那个说法来自动物研究，在人体中还没有测出具体时间，所以这里没有列出。'), size: 13),
       Note(
         l(
           'General information, not medical advice. Sources: Anton et al., Obesity, 2018; Cahill, Annu. Rev. Nutr., 2006; Bagherniya et al., Ageing Res. Rev., 2018; Browning et al., J. Lipid Res., 2012; Klein et al., Am. J. Physiol., 1993; Natalucci et al., Eur. J. Endocrinol., 2005; Anderson, Obesity, 2015; Finnell et al., BMC Complement. Altern. Med., 2018.',

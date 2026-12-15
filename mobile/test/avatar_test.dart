@@ -5,8 +5,10 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:fasting_app/core/avatar.dart';
+import 'package:fasting_app/core/edition.dart';
 import 'package:fasting_app/core/jpeg.dart';
 import 'package:fasting_app/screens/avatar_sheets.dart';
+import 'package:fasting_app/ui/avatars.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -145,5 +147,13 @@ void main() {
     expect(find.text('这张照片打不开。'), findsOneWidget);
     expect(s.avatar, isNull);
     await step(t, 3000);
+  });
+
+  test('the joined-stars picture is 星宿 in 轻伴, 星座 in Bluemoon (copy review, 0.264.1)', () {
+    addTearDown(() => editionOverride = null);
+    expect(findAvatar('stars')!.zh, '星座');
+    editionOverride = Edition.china;
+    expect(findAvatar('stars')!.zh, '星宿');
+    expect(findAvatar('full')!.zh, '满月');
   });
 }

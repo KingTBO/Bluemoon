@@ -1272,7 +1272,7 @@ struct GroupWidget: Widget {
         .animation(nil, value: e.date)
     }
     .configurationDisplayName(WidgetState.china ? "朋友" : "Friends")
-    .description(WidgetState.china ? "小组里谁在断食，一眼看到。" : "See who in your group is fasting.")
+    .description(WidgetState.china ? "小组里谁在断食，一眼就能看到。" : "See who in your group is fasting.")
     .supportedFamilies([.systemSmall, .systemMedium])
     .qbMarginsOff()
   }

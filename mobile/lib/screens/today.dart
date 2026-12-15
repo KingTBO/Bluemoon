@@ -193,7 +193,7 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
         return;
       }
       if (st.st != 'ok') {
-        Toast.show(context, _l('That fast isn’t available yet. Open your plan to see why.', '这个断食现在还不能用，打开计划看看原因。'));
+        Toast.show(context, _l('That fast isn’t available yet. Open your plan to see why.', '这个计划现在还不能用，点开计划看看原因。'));
         return;
       }
       longSafety(context, s, this, p);
@@ -451,7 +451,7 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
       k = _l('Cheat day', '弹性日');
       bigText = _l('Day off', '休息');
       greet = true;
-      tip = _tip(_l('Your streak holds today.', '今天连续记录保持。'), always: true);
+      tip = _tip(_l('Your streak holds today.', '今天的连续记录保住了。'), always: true);
     } else if (ramOff) {
       // "I'm not fasting today": the day shows when iftar is, and the way back
       k = _l('Iftar at', '开斋时间');
@@ -722,7 +722,7 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
     final skyTipT = sun.polar != null ? city : '${_l('Sunrise', '日出')} ${clockH(sun.rise)} · ${_l('Sunset', '日落')} ${clockH(sun.set)}';
     final skyTipM = city.isEmpty
         ? _l('Your moon and sun follow this sky.', '月亮和太阳跟着这片天空走。')
-        : _l('Today in $city. Your moon and sun follow this sky.', '$city今天的天空，月亮和太阳跟着它走。');
+        : _l('Today in $city. Your moon and sun follow this sky.', '月亮和太阳，跟着$city今天的天空走。');
     if (hint == 'pull' || hint == 'plan' || hint == 'body') {
       WidgetsBinding.instance.addPostFrameCallback((_) => _measure());
     }
