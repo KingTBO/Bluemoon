@@ -79,8 +79,8 @@ class _NotifySheet extends StatelessWidget {
                 if (!s.care)
                   SwitchRow(
                     key: const ValueKey('nt-pat'),
-                    title: l('Nudges', '拍一拍'),
-                    sub: l('A friend can nudge you to fast together when you haven’t fasted for 3 days', '3 天没断食时，朋友可以拍一拍你，邀你一起断食'),
+                    title: l('Pokes', '拍一拍'),
+                    sub: l('A friend can poke you to fast together when you haven’t fasted for 3 days', '3 天没断食时，朋友可以拍一拍你，邀你一起断食'),
                     on: s.friends.patsOn,
                     onChanged: (v) => s.friends.setPats(v),
                   ),

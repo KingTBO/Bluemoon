@@ -1553,11 +1553,11 @@ class _PersonRow extends StatelessWidget {
           Semantics(
             button: true,
             selected: f.patted(x),
-            label: f.patted(x) ? (zh ? '已拍了拍${x['display_name']}' : 'Nudged ${x['display_name']}') : (zh ? '拍一拍${x['display_name']}，邀请一起断食' : 'Nudge ${x['display_name']} to fast together'),
+            label: f.patted(x) ? (zh ? '已拍了拍${x['display_name']}' : 'Poked ${x['display_name']}') : (zh ? '拍一拍${x['display_name']}，邀请一起断食' : 'Poke ${x['display_name']} to fast together'),
             excludeSemantics: true,
             child: CheerButton(
               key: ValueKey('frPat-$uid'),
-              label: f.patted(x) ? (zh ? '已拍' : 'Nudged') : (zh ? '拍一拍' : 'Nudge'),
+              label: f.patted(x) ? (zh ? '已拍' : 'Poked') : (zh ? '拍一拍' : 'Poke'),
               done: f.patted(x),
               onCheer: (at) => frPat(context, s, x),
             ),

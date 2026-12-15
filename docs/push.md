@@ -92,19 +92,19 @@ Database: `supabase/group_fasts.sql` (Tengbo runs it once; until then the app sh
 
 No reminder to join, nothing when someone joins or leaves, nothing for people who did not join.
 
-## 拍一拍, a friend's nudge (0.262.0)
+## 拍一拍, a friend's nudge (0.262.0; in English the app says Poke since 0.267.1)
 
 A friend who has not fasted for three days can be nudged by someone in their group (`frPat`, `Friends.pat`). Needs
 `supabase/group_pats.sql` (until it is run the app shows no button) and a `cheer-push` deploy.
 
 - **The nudge** (`kind: 'pat'`, `gid`, `to`): `cheer-push` sends one notification to that friend only, for the sender's
-  own nudge made in the last 10 minutes and once per nudge (`group_pats.pushed`): "Maya nudged you 👋" over
+  own nudge made in the last 10 minutes and once per nudge (`group_pats.pushed`): "Maya poked you 👋" over
   "Fast together tonight? · Morning crew" (`pat`), or, when the group has an ask to fast together today,
   "Morning crew is fasting together today. Join in?" (`pat_ask`). It carries a name and the group's name; never a clock
   time, a day count or anything about either person's fasts.
 - **Who can be nudged** is decided in the database (`friends_private.pattable`): a member for three days who shares,
   with no fast today or on the two days before, who has not turned nudges off (`pat_off`, set from Me > Notifications >
-  "Nudges", always off in Care mode), and whom this sender has not nudged in the last 7 days.
+  "Pokes", always off in Care mode), and whom this sender has not nudged in the last 7 days.
 - It uses the cheer's channel and sound, and reaches only phones with "Cheers" on. The app never sends one by itself.
 
 ## Changing the words (Tengbo)

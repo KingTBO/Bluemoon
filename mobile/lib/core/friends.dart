@@ -350,7 +350,7 @@ const _errors = {
   'full': ['This group is full.', '这个小组已满员。'],
   'cap': ['You’re in 3 groups already. Leave one to join another.', '你已经在 3 个小组里了。退出一个才能加入新的。'],
   'too_many': ['Too many tries. Try again in an hour.', '尝试次数太多，请一小时后再试。'],
-  'patted': ['You nudged them this week already.', '这周已经拍过了。'],
+  'patted': ['You poked them this week already.', '这周已经拍过了。'],
   'not_pattable': ['They’re fasting or resting now.', '对方现在在断食或休息。'],
   'taken': ['Your group already has one for today.', '今天小组已经发起过一起断食了。'],
   'gone': ['That one is over.', '这个邀请已经结束了。'],
@@ -373,5 +373,5 @@ String frErrorText(String key, bool zh) => (_errors[key] ?? _errors['failed']!)[
 String frPattedBy(List<String> who, bool zh) {
   if (who.isEmpty) return '';
   final n = who.length == 1 ? who.first : who.length == 2 ? (zh ? '${who[0]}和${who[1]}' : '${who[0]} and ${who[1]}') : (zh ? '${who[0]}等 ${who.length} 人' : '${who[0]} and ${who.length - 1} others');
-  return zh ? '$n 拍了拍你 👋' : '$n nudged you 👋';
+  return zh ? '$n 拍了拍你 👋' : '$n poked you 👋';
 }
