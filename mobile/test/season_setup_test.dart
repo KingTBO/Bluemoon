@@ -37,6 +37,7 @@ Future<Store> open(WidgetTester t,
     if (signed) 'lightly:auth': jsonEncode({...signedIn, 'email': '', 'phone': '8613800138000'}),
     if (day != null) Store.springPreviewKey: addDays(dayKey(now), 1 - day),
     if (!festive) Store.festiveOffKey: true,
+    Store.consentKey: 'yes', // asked once on the first welcome (0.271.0); china_edition_test.dart has that card
   });
   deviceZoneName = 'Asia/Shanghai';
   t.platformDispatcher.accessibilityFeaturesTestValue = FakeAccessibilityFeatures(disableAnimations: reduce);
@@ -136,14 +137,14 @@ void main() {
       await step(t, 1500);
     });
 
-    testWidgets('not signed in, the one button is 手机号登录, on the same paper', (t) async {
+    testWidgets('not signed in: 开始 and the quiet sign-in line on the same paper, no 手机号登录 button (先用后登, 0.271.0)', (t) async {
       await open(t, signed: false);
-      expect(k('obPhone'), findsOneWidget);
-      expect(cta('开始'), findsNothing);
+      expect(k('obPhone'), findsNothing);
+      expect(cta('开始'), findsOneWidget);
+      expect(k('obSignIn'), findsOneWidget);
       expect(k('obCut'), findsOneWidget);
       expect(k('obSpringTitle'), findsOneWidget);
-      final b = r(t, 'obPhone');
-      expect(b.left, closeTo(16, .5));
+      final b = r(t, 'obSignIn');
       expect(b.height, greaterThanOrEqualTo(44));
       await step(t, 1000);
     });

@@ -8,10 +8,11 @@ import 'package:fasting_app/core/ramadan.dart' show ramadanOn;
 import 'package:fasting_app/cloud/cloud.dart';
 import 'package:fasting_app/cn/one_tap.dart';
 import 'package:fasting_app/core/edition.dart';
-import 'package:fasting_app/core/fasts.dart' show weightUnits;
+import 'package:fasting_app/core/fasts.dart' show isDone, weightUnits;
 import 'package:fasting_app/core/plans.dart';
 import 'package:fasting_app/screens/setup.dart' show SetupScreen;
 import 'package:fasting_app/native/firebase_cfg.dart';
+import 'package:fasting_app/state/stats.dart';
 import 'package:fasting_app/state/store.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart';
@@ -23,6 +24,12 @@ import 'account_test.dart' show FakeSupabase, open;
 import 'days_test.dart' show openDays;
 import 'me_test.dart' show seeded, step, k;
 import 'setup_test.dart' as setup show fresh, setup, tapCta, cta;
+
+/// 轻伴's first welcome asks for the agreement once (0.271.0, lib/screens/cn_consent.dart): agree and go on.
+Future<void> agree(WidgetTester t) async {
+  await t.tap(k('cnConsentYes'));
+  await step(t, 600);
+}
 
 void main() {
   // Ramadan mode is switched off for the launch (0.269.0); these tests keep it working for when it comes back
@@ -212,8 +219,8 @@ void main() {
     });
 
     testWidgets('agree, number, code: signed in at the sixth digit, and the sheet closes (in 中文, the only language)', (t) async {
-      final (s, fake) = await open(t, me: false);
-      await t.tap(k('obPhone'));
+      final (s, fake) = await open(t);
+      await t.tap(k('phone'));
       await step(t, 600);
       expect(k('phNumberStep'), findsOneWidget);
       expect(find.text('+86'), findsOneWidget);
@@ -258,9 +265,9 @@ void main() {
     });
 
     testWidgets('a wrong code says so in 中文, empties the boxes, and 改号码 goes back to the number', (t) async {
-      final (s, fake) = await open(t, extra: {'lang': 'zh'}, me: false);
+      final (s, fake) = await open(t, extra: {'lang': 'zh'});
       fake.verifyStatus = 403;
-      await t.tap(k('obPhone'));
+      await t.tap(k('phone'));
       await step(t, 600);
       expect(find.text('获取验证码'), findsOneWidget);
       await t.tap(k('phAgree'));
@@ -285,8 +292,8 @@ void main() {
 
     testWidgets('the sheet on iPhone has the number only, no Apple', (t) async {
       debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
-      await open(t, me: false);
-      await t.tap(k('obPhone'));
+      await open(t);
+      await t.tap(k('phone'));
       await step(t, 600);
       expect(k('phNumberStep'), findsOneWidget);
       expect(k('phApple'), findsNothing);
@@ -296,10 +303,10 @@ void main() {
     });
 
     testWidgets('fits a 360 pt phone in 中文: 16 pt sides, 44 pt tick, six boxes inside the margins', (t) async {
-      await open(t, extra: {'lang': 'zh'}, me: false);
+      await open(t, extra: {'lang': 'zh'});
       await t.binding.setSurfaceSize(const Size(360, 780));
       await step(t, 300);
-      await t.tap(k('obPhone'));
+      await t.tap(k('phone'));
       await step(t, 600);
       for (final key in ['phSend', 'phField']) {
         final r = t.getRect(find.descendant(of: k(key), matching: find.byType(DecoratedBox)).first);
@@ -356,11 +363,17 @@ void main() {
     });
   });
 
-  // Tengbo, 2026-12-06: "for the China version, we have to ask users to log in first with their phone before going in to
-  // the app, so that's mandatory", and picked "A · Sign in first, on the welcome"
-  // (/mnt/project-files/fasting-app/china/required-sign-in-options.png)
-  group('the China edition opens only signed in (A · Sign in first, on the welcome)', () {
+  // Tengbo, 2026-12-06, had 轻伴 open only signed in ("A · Sign in first, on the welcome"). Since 0.271.0 it opens like
+  // Bluemoon (Tengbo, 2026-12-15, picked "先用后登"): China's rules on necessary personal information and App Review 5.1.1(v)
+  // ask that the timer work without an account. The phone number is asked only for Friends and the backup
+  // (/mnt/project-files/fasting-app/china/sign-in-optional/sign-in-optional-real-v0.271.0.png).
+  group('轻伴 opens without signing in (先用后登)', () {
     late FakeSupabase fake;
+    tearDown(() async {
+      // the counting keeps its own handle on the phone's settings: give it a clean one for the tests after these
+      SharedPreferences.setMockInitialValues({});
+      await Stats.load(await SharedPreferences.getInstance());
+    });
     setUp(() {
       editionOverride = Edition.china;
       CloudCfg.cnForTests = ('https://cn.example.com', 'sb_publishable_cn');
@@ -368,8 +381,8 @@ void main() {
       Cloud.client = fake.client;
     });
 
-    Future<void> signInAtGate(WidgetTester t) async {
-      await t.tap(k('obPhone'));
+    Future<void> signInFromWelcome(WidgetTester t) async {
+      await t.tap(k('obSignIn'));
       await step(t, 600);
       await t.tap(k('phAgree'));
       await t.enterText(k('phIn'), '13800138000');
@@ -379,35 +392,78 @@ void main() {
       await step(t, 2500);
     }
 
-    testWidgets('a new person: the welcome has one button, 手机号登录, then the setup questions', (t) async {
+    testWidgets('a new person: 开始 goes straight to the questions, with no sign-in on the way', (t) async {
       final s = await setup.fresh(t);
-      expect(k('obPhone'), findsOneWidget);
+      await agree(t);
+      expect(s.consent, 'yes');
+      expect(k('obPhone'), findsNothing, reason: 'no 手机号登录 button in front of the app any more');
       expect(k('obLang'), findsNothing); // 中文 only: no English switch on the welcome (seen on a phone, 2026-12-09)
-      expect(find.text('手机号登录'), findsOneWidget);
-      expect(find.text('登录后，你的记录会安全备份。'), findsOneWidget);
-      expect(setup.cta('开始'), findsNothing, reason: 'no way past without signing in');
-      expect(k('obSignIn'), findsNothing, reason: 'the button already is the sign-in');
-      final btn = t.getRect(k('obPhone'));
-      expect(btn.left, greaterThanOrEqualTo(16 - .5));
-      expect(btn.height, greaterThanOrEqualTo(44));
-      await t.tap(k('obPhone'));
-      await step(t, 600);
-      expect(find.text('新来的先回答几个小问题，用过的直接回到你的记录。'), findsOneWidget);
-      Navigator.of(t.element(k('phNumberStep'))).pop();
-      await step(t, 600);
-      expect(setup.setup(t).flow[setup.setup(t).step], 'welcome', reason: 'closing the sheet stays on the welcome');
-
-      await signInAtGate(t);
-      expect(s.cloud.signedIn, isTrue);
-      expect(s.onboarded, isFalse);
-      expect(setup.setup(t).flow[setup.setup(t).step], 'why', reason: 'signed in, a new person goes on to the questions');
+      expect(setup.cta('开始'), findsOneWidget);
+      expect(find.text('已有账号？登录', findRichText: true), findsOneWidget, reason: 'one quiet line for someone with an account');
+      await setup.tapCta(t, '开始');
+      expect(setup.setup(t).flow[setup.setup(t).step], 'why');
+      expect(s.cloud.signedIn, isFalse);
+      expect(fake.to('/auth/v1/otp'), isEmpty, reason: 'nothing was asked of the person');
       await step(t, 6000);
     });
 
-    testWidgets('someone with a backup goes straight to Today', (t) async {
+    testWidgets('the first welcome asks for the agreement once; 不同意 still lets the person in, without counting', (t) async {
+      final s = await setup.fresh(t);
+      await Stats.load(s.prefs!);
+      expect(k('cnConsent'), findsOneWidget);
+      expect(find.text('欢迎使用轻伴'), findsOneWidget);
+      expect(find.textContaining('《隐私政策》', findRichText: true), findsOneWidget);
+      final card = t.getRect(k('cnConsent'));
+      expect(card.left, greaterThanOrEqualTo(16));
+      expect(t.getRect(k('cnConsentYes')).height, greaterThanOrEqualTo(44));
+      expect(t.getRect(k('cnConsentNo')).height, greaterThanOrEqualTo(44));
+      await t.tap(setup.cta('开始'), warnIfMissed: false);
+      await step(t, 300);
+      expect(setup.setup(t).step, 0, reason: 'the welcome waits behind the card');
+      await t.tap(k('cnConsentNo'));
+      await step(t, 600);
+      expect(k('cnConsent'), findsNothing);
+      expect(s.consent, 'no');
+      expect(s.prefs!.getString(Store.consentKey), 'no', reason: 'kept on this phone, never asked again');
+      expect(Stats.on, isFalse, reason: 'no counting without the agreement');
+      await setup.tapCta(t, '开始');
+      expect(setup.setup(t).flow[setup.setup(t).step], 'why', reason: 'the timer needs no personal information');
+      await step(t, 6000);
+    });
+
+    testWidgets('同意并继续 starts the anonymous counting; the card never shows signed in, without a server, or in Bluemoon', (t) async {
+      final s = await setup.fresh(t);
+      await Stats.load(s.prefs!);
+      await t.tap(k('cnConsentYes'));
+      await step(t, 600);
+      expect(s.consent, 'yes');
+      expect(Stats.on, isTrue);
+      expect(k('cnConsent'), findsNothing);
+      await t.pumpWidget(const SizedBox());
+      await step(t, 300);
+
+      CloudCfg.cnForTests = null;
+      await setup.fresh(t);
+      expect(k('cnConsent'), findsNothing, reason: 'no server, no counting, nothing to agree to yet');
+      await t.pumpWidget(const SizedBox());
+      editionOverride = null;
+      await setup.fresh(t);
+      expect(k('cnConsent'), findsNothing, reason: 'Bluemoon');
+      await t.pumpWidget(const SizedBox());
+      await step(t, 6000);
+    });
+
+    testWidgets('the line under 开始 opens the phone sheet; someone with a backup goes straight to Today', (t) async {
       fake.row = {...(jsonDecode(seeded()) as Map<String, dynamic>), 'mod': 5};
       final s = await setup.fresh(t);
-      await signInAtGate(t);
+      await agree(t);
+      await t.tap(k('obSignIn'));
+      await step(t, 600);
+      expect(find.text('你的断食记录和设置会从备份中恢复。'), findsOneWidget);
+      Navigator.of(t.element(k('phNumberStep'))).pop();
+      await step(t, 600);
+      expect(setup.setup(t).flow[setup.setup(t).step], 'welcome', reason: 'closing the sheet stays on the welcome');
+      await signInFromWelcome(t);
       expect(s.onboarded, isTrue);
       expect(s.fasts.length, 3);
       expect(find.byType(SetupScreen), findsNothing);
@@ -415,30 +471,32 @@ void main() {
       await step(t, 6000);
     });
 
-    testWidgets('signing out later brings the welcome back, and signing in again opens the app', (t) async {
+    testWidgets('signing out keeps the app open with every fast on the phone, and Me offers the phone number again', (t) async {
       final (s, _) = await open(t, signed: true);
-      expect(find.byType(SetupScreen), findsNothing, reason: 'signed in: the app as usual');
+      expect(find.byType(SetupScreen), findsNothing);
       s.cloud.signOut();
       await step(t, 900);
-      expect(find.byType(SetupScreen), findsOneWidget);
-      expect(k('obPhone'), findsOneWidget);
-      await signInAtGate(t);
-      expect(find.byType(SetupScreen), findsNothing, reason: 'this phone was set up already');
+      expect(find.byType(SetupScreen), findsNothing, reason: 'no welcome in front of the app after signing out');
       expect(s.fasts, isNotEmpty, reason: 'nothing on the phone was lost');
+      expect(k('phone'), findsOneWidget);
       await t.pumpWidget(const SizedBox());
       await step(t, 6000);
     });
 
-    testWidgets('no gate before the China server exists, and never in the global app', (t) async {
-      CloudCfg.cnForTests = null;
-      await setup.fresh(t);
-      expect(k('obPhone'), findsNothing);
-      expect(setup.cta('开始'), findsOneWidget);
+    testWidgets('signed out, Friends asks for the phone number only there, and the backup is offered after a fast', (t) async {
+      final (s, _) = await open(t, me: false);
+      expect(s.cloud.signedIn, isFalse);
+      await t.tap(k('tab2'));
+      await step(t, 900);
+      expect(find.text('轻伴里只有朋友功能需要账号。', findRichText: true), findsOneWidget);
+      await t.tap(k('frSignIn'));
+      await step(t, 600);
+      expect(k('phNumberStep'), findsOneWidget, reason: 'the phone number, never Google or email');
+      expect(find.text('只有朋友功能需要账号。'), findsOneWidget);
+      final f = s.fasts.firstWhere((f) => f.end != null && isDone(f));
+      expect(s.saveAskDue(f, f.end!), isTrue, reason: 'the offer after a finished fast, as in Bluemoon (0.176.0)');
       await t.pumpWidget(const SizedBox());
-      editionOverride = null;
-      await setup.fresh(t);
-      expect(k('obPhone'), findsNothing);
-      expect(find.text('Get started'), findsOneWidget);
+      await step(t, 6000);
     });
   });
 
@@ -464,16 +522,17 @@ void main() {
       expect(cn['oneTap'], isTrue, reason: 'the China build adds it (tool/apply_brand.dart)');
     });
 
-    testWidgets('one tap on 本机号码一键登录 signs in without a text, and the setup goes on', (t) async {
+    testWidgets('one tap on 本机号码一键登录 signs in without a text, and the welcome stays', (t) async {
       ft.next = const OneTapResult(OneTapEnd.token, 'carrier-token');
       final s = await setup.fresh(t);
-      await t.tap(k('obPhone'));
+      await agree(t);
+      await t.tap(k('obSignIn'));
       await step(t, 900);
       expect(ft.runs, 1);
       expect(ft.look!.button, '本机号码一键登录');
       expect(ft.look!.other, '其他手机号登录');
       // the sheet's own line and the app's look go along, for the native sheet (ios/Runner/OneTapSkin.swift)
-      expect(ft.look!.lede, '新来的先回答几个小问题，用过的直接回到你的记录。');
+      expect(ft.look!.lede, '你的断食记录和设置会从备份中恢复。');
       expect(ft.look!.dark, isFalse); // tests run in the light look
       expect(ft.look!.mustAgree, '请阅读并同意协议');
       expect(ft.look!.termsUrl, endsWith('terms/?lang=zh'));
@@ -484,7 +543,7 @@ void main() {
       expect(s.cloud.auth!.phone, '8613900008762');
       expect(ft.closed, isTrue, reason: 'the carrier sheet is closed after signing in');
       expect(k('phNumberStep'), findsNothing, reason: 'our own sheet never opened');
-      expect(setup.setup(t).flow[setup.setup(t).step], 'why');
+      expect(setup.setup(t).flow[setup.setup(t).step], 'welcome', reason: 'no backup yet: the person goes on with 开始, as in Bluemoon');
       await step(t, 6000);
     });
 
@@ -492,7 +551,8 @@ void main() {
       for (final end in [OneTapEnd.other, OneTapEnd.unavailable]) {
         ft.next = OneTapResult(end, '', '600024 600008 蜂窝网络未开启');
         await setup.fresh(t);
-        await t.tap(k('obPhone'));
+        await agree(t);
+        await t.tap(k('obSignIn'));
         await step(t, 900);
         expect(k('phNumberStep'), findsOneWidget, reason: '$end');
         expect(find.text('一键登录这次没有成功，请用短信验证码登录。'), findsNothing, reason: 'nothing failed: the usual line');
@@ -506,17 +566,19 @@ void main() {
     testWidgets('closing the carrier sheet stays on the welcome', (t) async {
       ft.next = const OneTapResult(OneTapEnd.cancel);
       await setup.fresh(t);
-      await t.tap(k('obPhone'));
+      await agree(t);
+      await t.tap(k('obSignIn'));
       await step(t, 900);
       expect(k('phNumberStep'), findsNothing);
-      expect(k('obPhone'), findsOneWidget);
+      expect(k('obSignIn'), findsOneWidget);
     });
 
     testWidgets("when the server can't sign the number in (a second try within a minute), the code sheet takes over", (t) async {
       ft.next = const OneTapResult(OneTapEnd.token, 'carrier-token');
       fake.oneTapStatus = 429;
       final s = await setup.fresh(t);
-      await t.tap(k('obPhone'));
+      await agree(t);
+      await t.tap(k('obSignIn'));
       await step(t, 900);
       expect(s.cloud.signedIn, isFalse);
       expect(ft.closed, isTrue);
@@ -531,7 +593,8 @@ void main() {
       ft.next = const OneTapResult(OneTapEnd.token, 'carrier-token');
       fake.restStatus = 500;
       final s = await setup.fresh(t);
-      await t.tap(k('obPhone'));
+      await agree(t);
+      await t.tap(k('obSignIn'));
       await step(t, 900);
       expect(s.cloud.signedIn, isTrue);
       expect(k('phNumberStep'), findsNothing);

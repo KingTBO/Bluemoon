@@ -160,10 +160,10 @@ class Cloud extends ChangeNotifier {
 
   bool get signedIn => auth != null;
 
-  /// The China edition opens only signed in (Tengbo, 2026-12-06: "ask users to log in first with their phone before going in
-  /// to the app, so that's mandatory"; picked "A · Sign in first, on the welcome"). Only once its server exists, so test
-  /// builds without one still open. Home shows the welcome until then (lib/screens/home.dart, lib/screens/setup.dart).
-  bool get mustSignIn => isChina && CloudCfg.ready && !signedIn;
+  // 轻伴 opened only signed in from 0.159.0 (Tengbo, 2026-12-06). Since 0.271.0 it opens like Bluemoon, without an account
+  // (Tengbo, 2026-12-15, picked "先用后登"): China's rules on necessary personal information (2021, art. 4: a fitness or
+  // utility app's basic function needs none) and App Review 5.1.1(v) both ask that the timer work without a sign-in. The
+  // phone number is asked only for Friends and the backup (docs/china-edition.md).
 
   Future<void> load(SharedPreferences prefs) async {
     _prefs = prefs;
