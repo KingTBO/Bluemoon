@@ -4,6 +4,7 @@
 // joined; the group's plan changes one fast only. Nothing says who did not join.
 import 'dart:convert';
 
+import 'package:fasting_app/core/dates.dart';
 import 'package:fasting_app/core/friends.dart';
 import 'package:fasting_app/native/notify.dart';
 import 'package:fasting_app/state/friends.dart';
@@ -19,6 +20,8 @@ FakeFriends _fake({Map<String, dynamic>? ask, bool together = true}) => FakeFrie
 DateTime _in3h() => DateTime.fromMillisecondsSinceEpoch(Friends.clock() + 3 * 3600000);
 
 void main() {
+  setUpAll(() => frTogetherOn = true);
+  tearDownAll(() => frTogetherOn = false);
   test('the words and the rules', () {
     expect(togetherHours, [13, 16, 18, 20], reason: 'never 24 or 36 hours');
     final t = {'kind': 'time', 'from_name': 'Maya', 'people': [1, 2]}, p = {'kind': 'plan', 'goal_hours': 18, 'from_me': true, 'mine': true, 'people': [1]};
@@ -35,6 +38,23 @@ void main() {
     expect(frAskLive(a, at + 2 * 3600000), false, reason: 'two hours after the start it leaves');
     expect(frAskLive({'kind': 'plan'}, at + 20 * 3600000), true);
     expect(frAskLive(null, at), false);
+  });
+
+  testWidgets('off in this version: no pill, no ask loaded, a kept join forgotten, no notification', (t) async {
+    frTogetherOn = false;
+    try {
+      final fake = _fake();
+      final s = await openFriends(t, fake: fake, prefs: _tip);
+      expect(s.friends.view!.askOff, true);
+      expect(s.friends.view!.ask, isNull);
+      expect(k('frTogether'), findsNothing);
+      expect(k('frAsk'), findsNothing);
+      s.friends.joined = {'gid': 'g', 'kind': 'time', 'at': DateTime.now().millisecondsSinceEpoch + 3600000, 'day': dayKey(DateTime.now().millisecondsSinceEpoch)};
+      expect(s.friends.togetherAt(DateTime.now().millisecondsSinceEpoch), isNull);
+      await settle(t);
+    } finally {
+      frTogetherOn = true;
+    }
   });
 
   testWidgets('a database from before it: no pill, no line, nothing asked', (t) async {

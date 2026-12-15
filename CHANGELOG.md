@@ -6,6 +6,10 @@ Categories: **feature**, **fix**, **design**, **copy**, **docs**, **performance*
 
 Bluemoon and the China edition 轻伴 are kept apart for testers (Tengbo, 2026-12-06): a change only to 轻伴 says so in its first sentence (start it with "轻伴 (China edition):" or name the China edition), and Bluemoon's TestFlight "What to Test" leaves it out (`mobile/tool/testflight_external.mjs`). A change to both does not name 轻伴 in its first sentence.
 
+## 0.270.0
+
+- **design** Fasting together is taken out of Friends for now (Tengbo: "For friends, let's drop the fast together right now, and don't include it in the current version"). No group shows the "Fast together" line or an ask, its sheets never open, a join kept on the phone is forgotten and its start notification is never set. The code and the database stay, behind one switch (`frTogetherOn` in `mobile/lib/core/friends.dart`), so it can come back later. Poke, Cheers and the lit sky are unchanged.
+- Tested: `friends_together_test` (with the switch on, plus a new test that it is off by default), `friends_ui_test`, `friends_pat_test`, `friends_lit_test`, `notify_test`, `version_test`; `flutter analyze`.
 ## 0.269.0
 
 - **design** Ramadan mode is switched off for the launch (Tengbo: "we decided to go live with China first, and then we do rest of the world as agreed. And we will drop Ramadan ... I will hide the ramadan mode now in the app. But we shall still include that on the onboarding so we can have a understanding about that"). Nobody is in Ramadan mode, so Today, Days, Friends, Me and the notifications show none of it: no Ramadan mode row, prayer times, Qibla, Eid, lanterns, "Wake me for suhoor" or the tester preview. Setup still offers "Ramadan" as a reason and keeps the answer; its reply now says "Thanks. Ramadan mode is still on its way." (谢谢。斋月模式还在路上。), the plan step has no "Ramadan mode" row and the location step uses the everyday words. Someone who picked it keeps that choice in their saved data, so it comes back for them when the switch (`ramadanOn` in `mobile/lib/core/ramadan.dart`) is turned on again.
