@@ -58,6 +58,9 @@ Future<Store> open(WidgetTester t, int now, {Map<String, dynamic> more = const {
 }
 
 void main() {
+  // Ramadan mode is switched off for the launch (0.269.0); these tests keep it working for when it comes back
+  setUpAll(() => ramadanOn = true);
+  tearDownAll(() => ramadanOn = false);
   tearDown(() => TodayScreen.clock = Now.ms);
 
   group('the rules', () {

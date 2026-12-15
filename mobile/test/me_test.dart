@@ -4,6 +4,7 @@
 // a sheet's page change fades and resizes over many frames, never in one jump.
 import 'dart:convert';
 
+import 'package:fasting_app/core/ramadan.dart' show ramadanOn;
 import 'package:fasting_app/core/core.dart';
 import 'package:fasting_app/core/edition.dart';
 import 'package:fasting_app/main.dart';
@@ -78,6 +79,9 @@ Future<void> hold(WidgetTester t, String key, int ms) async {
 }
 
 void main() {
+  // Ramadan mode is switched off for the launch (0.269.0); these tests keep it working for when it comes back
+  setUpAll(() => ramadanOn = true);
+  tearDownAll(() => ramadanOn = false);
   setUp(() => Orb.flat = false);
 
   testWidgets('the groups of the web app, in its order, with the rows that work in this build', (t) async {
