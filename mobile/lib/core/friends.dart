@@ -345,7 +345,7 @@ const _errors = {
   'too_many': ['Too many tries. Try again in an hour.', '尝试次数太多，请一小时后再试。'],
   'patted': ['You poked them this week already.', '这周已经拍过了。'],
   'not_pattable': ['They’re fasting or resting now.', '对方现在在断食或休息。'],
-  'taken': ['Your group already has one for today.', '小组今天已经有一个了。'],
+  'taken': ['Your group already has one for today.', '今天小组已经发起过一起断食了。'],
   'gone': ['That one is over.', '这个邀请已经结束了。'],
   'not_ready': ['Not ready yet. Try again later.', '暂时还不能用，稍后再试。'],
   'offline': ['Offline. Showing the last update.', '已离线，显示的是上次更新。'],

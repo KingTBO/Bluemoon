@@ -253,6 +253,6 @@ void main() {
     s.hintsDone = ['start', 'body', 'pull', 'plan'];
     await visit(t, s);
     expect(find.textContaining('日出 '), findsWidgets);
-    expect(find.text('夜城今天的天空，月亮和太阳跟着它走。'), findsOneWidget);
+    expect(find.text('月亮和太阳，跟着夜城今天的天空走。'), findsOneWidget);
   });
 }

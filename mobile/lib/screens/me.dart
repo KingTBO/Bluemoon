@@ -243,7 +243,7 @@ class _MeScreenState extends State<MeScreen> {
                 ),
                 _row(pal, 'care', MeIcon.shield, 'gold', l('Health answers', '健康回答'), value: care ? l('Care mode on', '关怀模式已开启') : l('None', '无'), onTap: () => careSheet(context, s)),
               ], bottom: care ? 8 : 16),
-              if (care) _gf(pal, l('Care mode keeps Bluemoon gentle: shorter fasts, no streaks, no long fasts.', '关怀模式让轻伴更温和：较短的断食，没有连续天数，没有长时间断食。')),
+              if (care) _gf(pal, l('Care mode keeps Bluemoon gentle: shorter fasts, no streaks, no long fasts.', '关怀模式让轻伴更温和：断食更短，没有连续天数，也没有长时间断食。')),
               _gh(pal, l('Your data', '你的数据')),
               _group(pal, key: const ValueKey('grpData'), [
                 // Location (Tengbo, 2026-12-01): the place the sun and moon follow is about you, not about fasting

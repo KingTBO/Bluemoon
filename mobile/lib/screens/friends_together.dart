@@ -162,7 +162,7 @@ Future<void> _join(BuildContext context, Store s) async {
     context,
     a?['kind'] == 'plan'
         ? (s.friends.oncePlan(Friends.clock()) != null
-            ? (zh ? '已加入。你今天的这一次断食是 ${togetherPlan(a?['goal_hours'] as num? ?? 16)}。' : 'You’re in. Your fast today is ${togetherPlan(a?['goal_hours'] as num? ?? 16)}.')
+            ? (zh ? '已加入。今天这一次，你按 ${togetherPlan(a?['goal_hours'] as num? ?? 16)} 来。' : 'You’re in. Your fast today is ${togetherPlan(a?['goal_hours'] as num? ?? 16)}.')
             : (zh ? '已加入。你的计划保持不变。' : 'You’re in. Your own plan stays as it is.'))
         : (zh ? '已加入。${at == null ? '' : clockMs(at)} 会提醒你一次。' : 'You’re in. One reminder at ${at == null ? '' : clockMs(at)}.'),
   );

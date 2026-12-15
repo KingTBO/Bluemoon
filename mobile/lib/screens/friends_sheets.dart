@@ -1327,7 +1327,7 @@ class _ReportPick extends StatelessWidget {
   Widget build(BuildContext context) {
     final pal = Palette.of(context), zh = Lang.of(context);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      SheetHead(zh ? '举报成员' : 'Report someone', lede: zh ? '名字不合适，或有人不该在这里？我们会查看，对方不会知道是谁举报的。' : 'A name that isn’t okay, or someone who shouldn’t be here? We’ll take a look. They won’t be told who reported.'),
+      SheetHead(zh ? '举报成员' : 'Report someone', lede: zh ? '成员的名字不合适，或有人不该在这里？轻伴团队会查看，对方不会知道是谁举报的。' : 'A name that isn’t okay, or someone who shouldn’t be here? We’ll take a look. They won’t be told who reported.'),
       Group(children: [
         for (final m in people)
           Pressable(
@@ -1335,9 +1335,9 @@ class _ReportPick extends StatelessWidget {
             onTap: () {
               Haptics.play('light');
               final name = m['display_name'] as String? ?? '', uid = m['user_id'] as String? ?? '';
-              _confirm(context, zh ? '举报$name？' : 'Report $name?', zh ? '我们会查看，对方不会知道是谁举报的。' : 'We’ll take a look. They won’t be told who reported.', zh ? '举报' : 'Report', () async {
+              _confirm(context, zh ? '举报$name？' : 'Report $name?', zh ? '轻伴团队会查看，对方不会知道是谁举报的。' : 'We’ll take a look. They won’t be told who reported.', zh ? '举报' : 'Report', () async {
                 await s.friends.report(v.id, uid);
-                return zh ? '谢谢，我们会查看。' : 'Thanks. We’ll take a look.';
+                return zh ? '谢谢，轻伴团队会查看。' : 'Thanks. We’ll take a look.';
               });
             },
             child: Container(

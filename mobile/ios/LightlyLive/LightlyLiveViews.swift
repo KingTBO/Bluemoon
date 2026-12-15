@@ -728,8 +728,8 @@ struct Words {
   var burning: String { l("Fat burning speeds up", "脂肪燃烧加快") }
   /// the same on the opened island, where the whole line does not fit beside the camera (0.256.1)
   var burnShort: String { l("Fat burning", "燃脂中") }
-  /// before 12 hours, the clock time the flame lights: "Fat burning from 09:14" / "09:14 起燃脂"
-  func burnFrom(_ hm: String) -> String { l("Fat burning from \(hm)", "\(hm) 起燃脂") }
+  /// before 12 hours, the clock time the flame lights: "Fat burning from 09:14" / "09:14 起，脂肪燃烧加快"
+  func burnFrom(_ hm: String) -> String { l("Fat burning from \(hm)", "\(hm) 起，脂肪燃烧加快") }
   var started: String { ram ? l("Fajr", "晨礼") : l("Started", "开始") }
   var ended: String { l("Ended", "结束") }
   /// before the phone's "in 3 hours" / "3小时后"
