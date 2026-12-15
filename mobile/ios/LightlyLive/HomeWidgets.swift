@@ -51,7 +51,7 @@ struct WidgetState {
   /// the stages of "Your body now" inside this fast (0.247.0): when each begins, its sign ("waves", "sugar", "flame")
   /// and its name in the app's language; empty where the app sends none (Care mode, a Ramadan fast, no fast)
   var stages: [(Date, String, String)] = []
-  /// the same stages as the two characters 轻伴's red seal says for them (0.265.0): 平稳, 用糖, 燃脂, 生酮
+  /// the same stages as the two characters 轻伴's red seal says for them (0.267.0): 平稳, 用糖, 燃脂, 生酮
   var seals: [(Date, String)] = []
   /// Care mode: the seal keeps saying 节气 / 轻伴 (Tengbo, 2026-12-15: "关怀模式 就是保留 节气和轻伴")
   var care = false
@@ -137,7 +137,7 @@ struct WidgetState {
     stages.last(where: { $0.0 <= t }).map { ($0.1, $0.2) }
   }
 
-  /// What 轻伴's red seal says about the body at [t] (0.265.0; Tengbo, 2026-12-15: the seal "可以用这个来表达你身体的状态",
+  /// What 轻伴's red seal says about the body at [t] (0.267.0; Tengbo, 2026-12-15: the seal "可以用这个来表达你身体的状态",
   /// two characters, widgets only): the stage of "Your body now" while a fast runs (消化 until the first the app sent,
   /// then 平稳, 用糖, 燃脂, 生酮, never one beyond the plan), 达成 past the goal, 进食 in the eating window, 休息 on time
   /// off. Nil where the seal keeps saying 节气 / 轻伴: before a fast (the line already says 准备好了), in Care mode, and
@@ -515,7 +515,7 @@ struct QBOrb: View {
 }
 
 /// The red seal, two characters stacked, cream in a fine frame: the body's state while a fast runs, in the eating
-/// window and on time off (0.265.0, `WidgetState.bodySeal`; a tap on it opens "Your body now"), otherwise 节气 all year
+/// window and on time off (0.267.0, `WidgetState.bodySeal`; a tap on it opens "Your body now"), otherwise 节气 all year
 /// and 轻伴 in the season (0.243.1; it said 轻断, which Tengbo found should be the name).
 struct QBSeal: View {
   let text: String
@@ -627,7 +627,7 @@ struct QBWidget: View {
 
   private var look: QBLook { QBLook(night: s.night(t), spring: s.season(t) != nil) }
   private var phase: WidgetPhase { WidgetPhase.of(s, t) }
-  /// the body's state while there is one to tell (0.265.0), else 节气 / 轻伴 in the season
+  /// the body's state while there is one to tell (0.267.0), else 节气 / 轻伴 in the season
   private var bodySeal: String? { s.bodySeal(t) }
   private var sealText: String { bodySeal ?? (s.season(t) != nil ? "轻伴" : "节气") }
 
@@ -663,7 +663,7 @@ struct QBWidget: View {
   }
 
   /// The stage of "Your body now" took the caption's place on the medium widget in 0.248.0 ("🔥 燃脂中 · 还剩"); since
-  /// 0.265.0 the seal says it, so 轻伴's caption is "断食中 · 还剩" again (the same word twice was too much). Bluemoon's
+  /// 0.267.0 the seal says it, so 轻伴's caption is "断食中 · 还剩" again (the same word twice was too much). Bluemoon's
   /// medium widget keeps its StageCap.
   private func block(_ big: CGFloat, small: Bool, ink: Color) -> some View {
     let (lab, num, sub) = lines(big, small: small)
