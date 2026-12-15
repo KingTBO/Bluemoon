@@ -392,19 +392,6 @@ class MoonWallpaper : WallpaperService() {
             return km.isKeyguardLocked
         }
 
-        private var cardAt = 0L
-        private var cardOn = false
-
-        /// The running fast's Live Update card is showing (Android 16+, LiveFast.cardUp), looked at every 10 seconds.
-        private fun cardUp(now: Long): Boolean {
-            if (Build.VERSION.SDK_INT < 36) return false
-            if (now - cardAt > 10_000 || now < cardAt) {
-                cardAt = now
-                cardOn = LiveFast.cardUp(this@MoonWallpaper)
-            }
-            return cardOn
-        }
-
         /// Still when the phone's animations are turned off or it is saving battery: one picture a minute.
         private fun calm() {
             val off = try {
@@ -433,11 +420,10 @@ class MoonWallpaper : WallpaperService() {
             val litT = sky.p(now)
             val restT = if (waits) 1.0 else 0.0
             val says = if (waits) sky.say else null
-            // while a fast runs the lock screen has the time left under the clock, worded again each minute; on Android
-            // 16 and newer the fast's own Live Update card (and Samsung's Now Bar) already says it there, so the Moon
-            // keeps quiet while that card is up (Tengbo picked "1 + 3 · Tip, card on Android 16+", 2026-12-14: Samsung's
-            // notification cards covered the Moon's words)
-            val tick = if (says == null && !cardUp(now)) sky.tick(now) else null
+            // while a fast runs the lock screen has the time left under the clock, worded again each minute, also while
+            // the fast's own card is on the lock screen (Tengbo, 2026-12-15: "I would prefer the line back on the moon
+            // either way"; 0.257.0 to 0.263.1 left it out while the card was up)
+            val tick = if (says == null) sky.tick(now) else null
             val want = says ?: tick
             ticking = tick != null
             if (!want.contentEquals(words) || sky.tap != hintSaid) {

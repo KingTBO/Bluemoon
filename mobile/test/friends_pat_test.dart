@@ -16,9 +16,9 @@ FakeFriends _fake([Map<String, dynamic>? pats]) => FakeFriends(groups: [FakeFrie
 void main() {
   test('the words', () {
     expect(frPattedBy([], false), '');
-    expect(frPattedBy(['Maya'], false), 'Maya nudged you 👋');
+    expect(frPattedBy(['Maya'], false), 'Maya poked you 👋');
     expect(frPattedBy(['Maya'], true), 'Maya 拍了拍你 👋');
-    expect(frPattedBy(['Maya', 'Arjun'], false), 'Maya and Arjun nudged you 👋');
+    expect(frPattedBy(['Maya', 'Arjun'], false), 'Maya and Arjun poked you 👋');
     expect(frPattedBy(['Maya', 'Arjun', 'Mei'], true), 'Maya等 3 人 拍了拍你 👋');
     for (final w in [frPattedBy(['Maya'], false), frPattedBy(['Maya'], true), frErrorText('patted', false), frErrorText('patted', true)]) {
       expect(w.toLowerCase(), isNot(contains('lazy')));
@@ -29,7 +29,7 @@ void main() {
   testWidgets('a database from before it: no button anywhere', (t) async {
     final s = await openFriends(t, fake: _fake(), prefs: _tip);
     expect(s.friends.view!.pats, null);
-    expect(find.text('Nudge'), findsNothing);
+    expect(find.text('Poke'), findsNothing);
     await settle(t);
   });
 
@@ -39,7 +39,7 @@ void main() {
     await t.ensureVisible(k('frRow-u5'));
     await step(t, 600);
     expect(k('frPat-u5'), findsOneWidget);
-    expect(find.text('Nudge'), findsOneWidget);
+    expect(find.text('Poke'), findsOneWidget);
     for (final u in ['u1', 'u2', 'u3', 'u4', 'u6']) {
       expect(k('frPat-$u'), findsNothing, reason: 'fasting, resting or done: never nudged');
     }
@@ -53,8 +53,8 @@ void main() {
     final push = fake.to('/functions/v1/cheer-push').where((c) => c['kind'] == 'pat').toList();
     expect(push.length, 1);
     expect([push.single['gid'], push.single['to']], ['g1', 'u5']);
-    expect(find.text('You nudged Sam 👋'), findsOneWidget);
-    expect(find.text('Nudged'), findsOneWidget);
+    expect(find.text('You poked Sam 👋'), findsOneWidget);
+    expect(find.text('Poked'), findsOneWidget);
     // a second tap does nothing more
     await t.tap(k('frPat-u5'));
     await step(t, 1200);
@@ -68,7 +68,7 @@ void main() {
     await openFriends(t, fake: fake, prefs: _tip);
     await t.ensureVisible(k('frRow-u5'));
     await step(t, 600);
-    expect(find.text('Nudged'), findsOneWidget);
+    expect(find.text('Poked'), findsOneWidget);
     await t.tap(k('frPat-u5'));
     await step(t, 1200);
     expect(fake.to('pat_friend'), isEmpty);

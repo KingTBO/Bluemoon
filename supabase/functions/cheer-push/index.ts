@@ -133,8 +133,8 @@ const BUILT_IN: Record<string, Record<string, { title: string; body: string }>> 
   together_ask: { en: { title: '{name} wants to fast together ✨', body: '{group} · Open to see the time and join.' }, zh: { title: '{name} 想一起断食 ✨', body: '{group} · 打开看看时间，一起加入。' } },
   together_plan: { en: { title: '{name} asks: {plan} together today ✨', body: '{group} · Open to join.' }, zh: { title: '{name} 发起：今天一起 {plan} ✨', body: '{group} · 打开加入。' } },
   // 拍一拍 (0.262.0, supabase/group_pats.sql): a friend's nudge, by hand; an invitation, never a reproach
-  pat: { en: { title: '{name} nudged you 👋', body: 'Fast together tonight? · {group}' }, zh: { title: '{name} 拍了拍你 👋', body: '今晚一起断食吗？ · {group}' } },
-  pat_ask: { en: { title: '{name} nudged you 👋', body: '{group} is fasting together today. Join in?' }, zh: { title: '{name} 拍了拍你 👋', body: '「{group}」今天要一起断食，来吗？' } },
+  pat: { en: { title: '{name} poked you 👋', body: 'Fast together tonight? · {group}' }, zh: { title: '{name} 拍了拍你 👋', body: '今晚一起断食吗？ · {group}' } },
+  pat_ask: { en: { title: '{name} poked you 👋', body: '{group} is fasting together today. Join in?' }, zh: { title: '{name} 拍了拍你 👋', body: '「{group}」今天要一起断食，来吗？' } },
 };
 
 /// A Ramadan notification's words for one phone: Tengbo's own when the row is there, else the built-in ones.
