@@ -634,3 +634,17 @@ object LiveFast {
 class LiveTick : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) = LiveFast.post(context)
 }
+
+/**
+ * Puts the running fast's card back after the phone restarts or the app is updated: Android takes an app's
+ * notifications and alarms away then, and nothing else brought the card back until the app was opened (0.271.1;
+ * Tengbo, 2026-12-15, on his Pixel: the card showed "one time ... but then its gone"; Play updates a test app often).
+ * The Home Screen widgets are drawn again too, which sets their alarm again.
+ */
+class LiveBack : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action != Intent.ACTION_BOOT_COMPLETED && intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
+        LiveFast.post(context)
+        HomeWidgets.update(context)
+    }
+}

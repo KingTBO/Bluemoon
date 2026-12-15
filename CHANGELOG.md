@@ -9,7 +9,7 @@ Bluemoon and the China edition 轻伴 are kept apart for testers (Tengbo, 2026-1
 ## 0.271.1
 - **fix**: on Android the running fast's card (and its status bar chip) now comes back by itself after the app is updated or the phone restarts. Android takes an app's notifications and alarms away then, and the card stayed gone until the app was opened again (Tengbo, 2026-12-15, Pixel: "I see one time the timers on the home screen & the lock screen, but then its gone"; a test app is updated by Play often). A small receiver puts the card and the Home Screen widgets' next redraw back on both.
 - **chore**: the "livecard" check now also updates the app and restarts the emulator with a fast running, and fails if the card does not come back.
-- Tested: `test/version_test.dart`; the Kotlin is built by this pull request's Android jobs, and "livecard" ran first without the fix (to see the card go) and then with it.
+- Tested: `test/version_test.dart`; the Kotlin is built by this pull request's Android jobs, and "livecard" without the fix: the card was gone after an app update (0 cards) and after a restart (0 cards); then with it.
 
 ## 0.271.0
 
