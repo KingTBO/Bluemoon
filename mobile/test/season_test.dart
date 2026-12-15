@@ -26,7 +26,7 @@ import 'me_test.dart' show seeded, step, k, r;
 Future<Store> openMe(WidgetTester t, {int? day = 7, bool festive = true, bool china = true, Size size = const Size(412, 915), bool signed = true, bool dark = false}) async {
   if (china) {
     editionOverride = Edition.china;
-    if (signed) CloudCfg.cnForTests = ('https://cn.example.com', 'k'); // with a server 轻伴 opens only signed in
+    if (signed) CloudCfg.cnForTests = ('https://cn.example.com', 'k'); // with a server, as on a real phone
   }
   Cloud.client = FakeSupabase().client;
   final now = DateTime.now().millisecondsSinceEpoch;
