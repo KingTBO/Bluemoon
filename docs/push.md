@@ -90,7 +90,7 @@ Database: `supabase/group_fasts.sql` (Tengbo runs it once; until then the app sh
 
 No reminder to join, nothing when someone joins or leaves, nothing for people who did not join.
 
-## 拍一拍, a friend's nudge (0.262.0; in English the app says Poke since 0.266.0)
+## 拍一拍, a friend's nudge (0.262.0; in English the app says Poke since 0.267.1)
 
 A friend who has not fasted for three days can be nudged by someone in their group (`frPat`, `Friends.pat`). Needs
 `supabase/group_pats.sql` (until it is run the app shows no button) and a `cheer-push` deploy.
