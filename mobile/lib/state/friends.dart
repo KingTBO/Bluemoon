@@ -281,6 +281,12 @@ class Friends extends ChangeNotifier {
   Map<String, dynamic>? joined;
 
   Future<void> _loadAsk(FrView v, String t) async {
+    if (!frTogetherOn) {
+      v.ask = null;
+      v.askOff = true;
+      _unjoin();
+      return;
+    }
     try {
       final r = _rows(await cl.rpc('group_fast', {'p_gid': v.id, 'p_today': t}));
       v.ask = r.isEmpty ? null : r.first;
@@ -315,7 +321,7 @@ class Friends extends ChangeNotifier {
   /// it ends when that fast starts, when another plan is picked or when the day is over. Never in Care mode or Ramadan mode.
   String? oncePlan(int now) {
     final j = joined;
-    if (j == null || j['kind'] != 'plan' || j['day'] != dayKey(now) || j['used'] == true || s.cur != null || s.care || s.ramMode(now)) return null;
+    if (!frTogetherOn || j == null || j['kind'] != 'plan' || j['day'] != dayKey(now) || j['used'] == true || s.cur != null || s.care || s.ramMode(now)) return null;
     final h = j['hours'];
     return togetherHours.contains(h) ? '$h' : null;
   }
@@ -331,7 +337,7 @@ class Friends extends ChangeNotifier {
   /// When the group you joined starts together (ms), while that is still ahead; for the one notification.
   int? togetherAt(int now) {
     final j = joined, at = j?['at'];
-    return j != null && j['kind'] == 'time' && at is int && at > now ? at : null;
+    return frTogetherOn && j != null && j['kind'] == 'time' && at is int && at > now ? at : null;
   }
 
   /// Ask the open group to fast together: [start] (ms) for the same time, or [hours] for the same plan.
