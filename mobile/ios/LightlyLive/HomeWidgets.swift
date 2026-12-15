@@ -486,7 +486,7 @@ struct QBOrb: View {
   }
 }
 
-/// The red seal: 節氣 all year, 轻伴 in the season (0.243.1; it said 轻断, which Tengbo found should be the name). Two characters stacked, cream in a fine frame.
+/// The red seal: 节气 all year (simplified since 0.264.1; it was the traditional 節氣 until Tengbo picked 简体 after Chen's copy review), 轻伴 in the season (0.243.1; it said 轻断, which Tengbo found should be the name). Two characters stacked, cream in a fine frame.
 struct QBSeal: View {
   let text: String
   var body: some View {
@@ -592,7 +592,7 @@ struct QBWidget: View {
 
   private var look: QBLook { QBLook(night: s.night(t), spring: s.season(t) != nil) }
   private var phase: WidgetPhase { WidgetPhase.of(s, t) }
-  private var sealText: String { s.season(t) != nil ? "轻伴" : "節氣" }
+  private var sealText: String { s.season(t) != nil ? "轻伴" : "节气" }
 
   /// "断食中 · 还剩", or on 元宵 night in the season "今晚元宵 · 还剩"
   private var fastWord: String {
