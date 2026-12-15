@@ -7,8 +7,8 @@
 // random id made on this phone (not the account, not the phone number, not the device). Never weight, food, hours of a
 // fast, city, names or anything a friend wrote. Crash reports send the error and its stack, cut short.
 //
-// Nothing is sent before the person has agreed to the privacy policy, which in 轻伴 is the tick on the phone sign-in
-// (required before the app opens). Events wait on the phone and go in small batches; if the server can't be reached they
+// Nothing is sent before the person has agreed to the privacy policy: the card on 轻伴's first welcome (0.271.0,
+// lib/screens/cn_consent.dart) or the tick on the phone sign-in. Events wait on the phone and go in small batches; if the server can't be reached they
 // try again later, and at most 200 wait.
 import 'dart:async';
 import 'dart:convert';

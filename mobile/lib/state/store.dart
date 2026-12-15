@@ -139,6 +139,24 @@ class Store extends ChangeNotifier {
   /// Me, 节日外观: the season's look, on unless it was switched off. This phone only (a look, like the 3D moon).
   bool festive = true;
   static const festiveOffKey = 'qingban:festiveOff';
+
+  /// 轻伴's agreement to the Terms and the Privacy Policy on this phone (0.271.0): 'yes', 'no', or null before it was
+  /// asked. Until 0.271.0 the tick on the required phone sign-in was the agreement; since 轻伴 opens without an account
+  /// (Tengbo, 2026-12-15, "先用后登"), a small card asks once on the first welcome (lib/screens/cn_consent.dart). 'no'
+  /// still lets the person use 轻伴 (a fasting timer needs no personal information): only the anonymous counting stays off.
+  /// This phone only, never in the backup, and kept when the data is erased.
+  String? consent;
+  static const consentKey = 'qingban:consent';
+
+  /// Whether the welcome shows the agreement card: 轻伴 with its server, never asked on this phone, signed out.
+  bool get consentDue => isChina && CloudCfg.ready && consent == null && !cloud.signedIn;
+
+  void setConsent(bool yes) {
+    consent = yes ? 'yes' : 'no';
+    _prefs?.setString(consentKey, consent!);
+    if (yes) Stats.agreed();
+    notifyListeners();
+  }
   int? unwell;
   Map<int, int> unlocked = {};
   int? startedAt;
@@ -233,6 +251,7 @@ class Store extends ChangeNotifier {
     ramDemoTo = ramPreview == null ? null : _prefs!.getString(ramDemoToKey);
     springPreview = _prefs!.getString(springPreviewKey);
     festive = _prefs!.getBool(festiveOffKey) != true;
+    consent = _prefs!.getString(consentKey);
     visitAt = Now.ms();
     Haptics.enabled = haptics;
     Sounds.enabled = sounds;
@@ -411,11 +430,11 @@ class Store extends ChangeNotifier {
   bool get care => careOn(profile);
   List<Fast> get streakFasts => fasts.where((f) => f.plan != 'ramadan').toList();
   // ----- the offer to sign in and back up (0.176.0) -----
-  /// Whether the end of fast [f] makes the offer: only signed out (never in the China edition, which signs in
-  /// first), never once its ✕ was tapped; the first time on a fast that reached its goal, once more on any fast that
+  /// Whether the end of fast [f] makes the offer: only signed out (轻伴 too since 0.271.0, when it stopped asking for a
+  /// sign-in first), never once its ✕ was tapped; the first time on a fast that reached its goal, once more on any fast that
   /// ends a week or more after that, then never again (sign-in stays in Me).
   bool saveAskDue(Fast f, int t) {
-    if (isChina || cloud.signedIn || f.plan == 'ramadan') return false;
+    if (cloud.signedIn || f.plan == 'ramadan') return false;
     final a = saveAsk;
     if (a?['off'] == true) return false;
     final n = (a?['n'] as num?)?.toInt() ?? 0;
@@ -435,7 +454,7 @@ class Store extends ChangeNotifier {
 
   /// Whether "Your last fast" still shows the offer for [f]: the fast it was last made on, while signed out and not
   /// closed.
-  bool saveAskOn(Fast f) => !isChina && !cloud.signedIn && saveAsk != null && saveAsk!['off'] != true && saveAsk!['fid'] == f.id;
+  bool saveAskOn(Fast f) => !cloud.signedIn && saveAsk != null && saveAsk!['off'] != true && saveAsk!['fid'] == f.id;
 
   /// Its ✕: the offer goes for good.
   void saveAskOff() {
