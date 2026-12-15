@@ -61,6 +61,9 @@ String act(WidgetTester t) => (t.widget<Semantics>(find.ancestor(of: k('act'), m
 bool actShown(WidgetTester t) => t.widget<Visibility>(find.ancestor(of: k('act'), matching: find.byType(Visibility)).first).visible;
 
 void main() {
+  // Ramadan mode is switched off for the launch (0.269.0); these tests keep it working for when it comes back
+  setUpAll(() => ramadanOn = true);
+  tearDownAll(() => ramadanOn = false);
   tearDown(() => TodayScreen.clock = Now.ms);
 
   group('the rules on the phone', () {

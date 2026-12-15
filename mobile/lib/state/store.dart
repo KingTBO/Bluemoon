@@ -188,7 +188,7 @@ class Store extends ChangeNotifier {
   bool _ramOn = false; // Ramadan mode, only for people who chose it in setup (Me can turn it on later)
   /// Never in the China edition (Tengbo, 2026-12-06): no Ramadan mode, prayer times or Qibla there (religious content
   /// online needs a licence in mainland China, and Apple took Quran apps off the China store in 2021).
-  bool get ramOn => !isChina && _ramOn;
+  bool get ramOn => !isChina && ramadanOn && _ramOn;
   set ramOn(bool v) => _ramOn = v;
   List<String> careKeys = []; // the health answers behind Care mode: preg, diab, ed
   /// The birthday with its year ('YYYY-MM-DD'), asked in setup or added once in Me (Tengbo, 2026-11-30), and when it was
@@ -365,7 +365,7 @@ class Store extends ChangeNotifier {
         'profile': {...sub('profile'), 'fastedBefore': profile.fastedBefore, 'safety': profile.safety, 'care': careKeys, 'careOff': careOff, 'careUndo': careUndo},
         'theme': theme,
         'why': why,
-        'ramOn': ramOn,
+        'ramOn': _ramOn, // the person's own choice, kept while Ramadan mode is switched off (ramadanOn)
         'body': body,
         'bday': bday,
         'bdayAt': bdayAt,

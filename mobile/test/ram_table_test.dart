@@ -5,6 +5,7 @@
 // English and 中文. Run with TZ=Europe/Oslo (as CI does). Ramadan 1448 starts 8 February 2027, so 20 February is day 13.
 import 'dart:convert';
 
+import 'package:fasting_app/core/ramadan.dart' show ramadanOn;
 import 'package:fasting_app/core/now.dart';
 import 'package:fasting_app/core/core.dart';
 import 'package:fasting_app/core/friends.dart';
@@ -59,6 +60,9 @@ Future<Store> openRam(WidgetTester t, int now, {FakeFriends? fake, String lang =
 }
 
 void main() {
+  // Ramadan mode is switched off for the launch (0.269.0); these tests keep it working for when it comes back
+  setUpAll(() => ramadanOn = true);
+  tearDownAll(() => ramadanOn = false);
   setUp(() {
     Orb.flat = false;
     FrShare.region = () => 'NO';

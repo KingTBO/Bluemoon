@@ -7,6 +7,7 @@
 // in quiet hours), once per break, and a note at 08:00 the morning after a break ends; neither in Care mode.
 import 'dart:convert';
 
+import 'package:fasting_app/core/ramadan.dart' show ramadanOn;
 import 'package:fasting_app/core/now.dart';
 import 'package:fasting_app/core/core.dart' show deviceZoneName;
 import 'package:fasting_app/native/notify.dart';
@@ -64,6 +65,9 @@ Future<Store> store({Map<String, dynamic> extra = const {}, Map<String, Object> 
 Map<String, dynamic> fast(int start, num goalH) => {'cur': {'start': start, 'goalH': goalH, 'planId': '16'}, 'planId': '16'};
 
 void main() {
+  // Ramadan mode is switched off for the launch (0.269.0); these tests keep it working for when it comes back
+  setUpAll(() => ramadanOn = true);
+  tearDownAll(() => ramadanOn = false);
   TestWidgetsFlutterBinding.ensureInitialized();
   setUp(() {
     Notify.i.reset();

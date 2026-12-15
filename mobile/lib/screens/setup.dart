@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 
 import '../core/core.dart';
 import '../core/edition.dart';
+import '../core/ramadan.dart' show ramadanOn;
 import '../core/season.dart';
 import '../native/haptics.dart';
 import '../native/location.dart';

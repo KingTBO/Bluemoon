@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../core/core.dart';
 import '../core/edition.dart';
+import '../core/ramadan.dart' show ramadanOn;
 import '../native/haptics.dart';
 import '../state/ram.dart';
 import '../state/season.dart';
@@ -112,7 +113,7 @@ class PhoneCheck extends StatelessWidget {
                   ],
                 ),
                 // Ramadan 1448 begins about 8 February 2027: until then testers pretend today is a day of Ramadan
-                if (!isChina) _ramPreview(context, p),
+                if (!isChina && ramadanOn) _ramPreview(context, p),
                 // 轻伴's 节后轻断季 runs 14 February to 6 March 2027: until then testers pretend today is one of its days
                 if (isChina) _springPreview(context, p),
               ],

@@ -8,6 +8,13 @@ import 'dates.dart';
 import 'prayer.dart';
 import 'sun.dart';
 
+/// Ramadan mode is OFF for the launch (Tengbo, 2026-12-15: "we will drop Ramadan ... I will hide the ramadan mode now in
+/// the app. But we shall still include that on the onboarding so we can have a understanding about that"). Off, nobody
+/// is in Ramadan mode (Store.ramOn is false, as in the China edition), so Today, Days, Friends, Me, notifications and the
+/// tester preview show none of it; setup still offers "Ramadan" as an answer and keeps it in `why`, and a person's own
+/// choice is kept, so turning this on again brings it back for them. Tests turn it on to keep it working.
+bool ramadanOn = false;
+
 /// Umm al-Qura's Ramadan (its calendar written out, as the phone has no Islamic calendar in Dart): the local date of
 /// day 1 and the month's length, 29 or 30 days, never assumed 30. Checked against the Umm al-Qura calendar (Intl
 /// "islamic-umalqura") for 1446 to 1467 AH. Where the moon is sighted a day later the person moves day 1 ([RamAdjust]).

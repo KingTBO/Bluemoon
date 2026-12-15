@@ -5,6 +5,7 @@
 // starts ever reach it (Tengbo picked "B · The words come and go", 2026-12-11).
 import 'dart:convert';
 
+import 'package:fasting_app/core/ramadan.dart' show ramadanOn;
 import 'package:fasting_app/core/core.dart';
 import 'package:fasting_app/main.dart';
 import 'package:fasting_app/native/wallpaper.dart';
@@ -44,6 +45,9 @@ Future<Store> store({Map<String, dynamic>? cur, List<Map<String, dynamic>> fasts
 }
 
 void main() {
+  // Ramadan mode is switched off for the launch (0.269.0); these tests keep it working for when it comes back
+  setUpAll(() => ramadanOn = true);
+  tearDownAll(() => ramadanOn = false);
   TestWidgetsFlutterBinding.ensureInitialized();
 
   test('a running fast: its start and goal and the sky, and the words for when the Moon waits again', () async {
