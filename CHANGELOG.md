@@ -6,6 +6,11 @@ Categories: **feature**, **fix**, **design**, **copy**, **docs**, **performance*
 
 Bluemoon and the China edition 轻伴 are kept apart for testers (Tengbo, 2026-12-06): a change only to 轻伴 says so in its first sentence (start it with "轻伴 (China edition):" or name the China edition), and Bluemoon's TestFlight "What to Test" leaves it out (`mobile/tool/testflight_external.mjs`). A change to both does not name 轻伴 in its first sentence.
 
+## 0.270.1
+- **fix**: on Android the running fast's card (and its status bar chip) now comes back by itself after the app is updated or the phone restarts. Android takes an app's notifications and alarms away then, and the card stayed gone until the app was opened again (Tengbo, 2026-12-15, Pixel: "I see one time the timers on the home screen & the lock screen, but then its gone"; a test app is updated by Play often). A small receiver puts the card and the Home Screen widgets' next redraw back on both.
+- **chore**: the "livecard" check now also updates the app and restarts the emulator with a fast running, and fails if the card does not come back.
+- Tested: `test/version_test.dart`; the Kotlin is built by this pull request's Android jobs, and "livecard" ran first without the fix (to see the card go) and then with it.
+
 ## 0.270.0
 
 - **design** Fasting together is taken out of Friends for now (Tengbo: "For friends, let's drop the fast together right now, and don't include it in the current version"). No group shows the "Fast together" line or an ask, its sheets never open, a join kept on the phone is forgotten and its start notification is never set. The code and the database stay, behind one switch (`frTogetherOn` in `mobile/lib/core/friends.dart`), so it can come back later. Poke, Cheers and the lit sky are unchanged.
