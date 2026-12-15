@@ -6,6 +6,11 @@ Categories: **feature**, **fix**, **design**, **copy**, **docs**, **performance*
 
 Bluemoon and the China edition 轻伴 are kept apart for testers (Tengbo, 2026-12-06): a change only to 轻伴 says so in its first sentence (start it with "轻伴 (China edition):" or name the China edition), and Bluemoon's TestFlight "What to Test" leaves it out (`mobile/tool/testflight_external.mjs`). A change to both does not name 轻伴 in its first sentence.
 
+## 0.268.0
+
+- **design** Fasting together is taken out of Friends for now (Tengbo: "For friends, let's drop the fast together right now, and don't include it in the current version"). No group shows the "Fast together" line or an ask, its sheets never open, a join kept on the phone is forgotten and its start notification is never set. The code and the database stay, behind one switch (`frTogetherOn` in `mobile/lib/core/friends.dart`), so it can come back later. Poke, Cheers and the lit sky are unchanged.
+- Tested: `friends_together_test` (with the switch on, plus a new test that it is off by default), `friends_ui_test`, `friends_pat_test`, `friends_lit_test`, `notify_test`, `version_test`; `flutter analyze`.
+
 ## 0.266.1
 - **fix**: Friends: the sky lit up gold ("Sky lit tonight") when two people had reached their goal, even though others in the group had not started a fast that day (Tengbo, 2026-12-15, screenshot: "Not everyone finished the fast or started the fast. But the line still is on."). Now the sky lights only when everyone in the group who is not resting (time off, a cheat day, Ramadan's rest) has reached their own goal that day, and at least two people. Same rule for 轻伴's 同辉. Still nothing says who has not.
 - Tested: `friends_lit_test`, `friends_ui_test`, `version_test`; `flutter analyze` clean.

@@ -73,7 +73,9 @@ until it runs both answer `not_ready` and the app says so or falls back to the s
 Both carry only a name and the group's name: no times, no place, nothing about anyone's fast. Tapping one opens Friends
 on that group.
 
-## Fasting together (0.260.0)
+## Fasting together (0.260.0, switched off in 0.268.0)
+
+Off since 0.268.0 (`frTogetherOn`), so the app makes no asks and sends no `together` push; the function and tables stay.
 
 Someone asks their group to fast together (the same time, or the same plan; `mobile/lib/screens/friends_together.dart`).
 Database: `supabase/group_fasts.sql` (Tengbo runs it once; until then the app shows nothing of it). Words:

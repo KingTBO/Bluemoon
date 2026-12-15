@@ -1220,7 +1220,7 @@ class _GroupPageState extends State<_GroupPage> with TickerProviderStateMixin {
     final people = f.ordered(rows, v), pts = cn?.slots ?? lay.slots, nn = math.min(people.length, pts.length);
     // fasting together (0.260.0): today's sky of a group of two or more carries the ask, or the line to make one; an ask
     // whose start time is two hours gone leaves with nothing in its place (one ask per group and day)
-    final together = !created && widget.frozen == null && identical(rows, v.wk.b[6]) && f.signedIn && !v.askOff && (v.ask == null || frAskLive(v.ask, now));
+    final together = frTogetherOn && !created && widget.frozen == null && identical(rows, v.wk.b[6]) && f.signedIn && !v.askOff && (v.ask == null || frAskLive(v.ask, now));
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
       child: Center(

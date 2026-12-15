@@ -304,6 +304,11 @@ String frKidWord(String w, bool zh) => switch (w) {
 bool frSame(Map? a, Map? b) => a != null && b != null && jsonEncode(a) == jsonEncode(b);
 
 // ---------- fasting together (0.260.0) ----------
+/// Fasting together is OFF (Tengbo, 2026-12-15: "let's drop the fast together right now, and don't include it in the
+/// current version"). Off, no group loads or shows an ask, the pill and its sheets never open, a join kept on the phone is
+/// forgotten and its notification is never planned. The code stays for later; tests turn it on to keep it working.
+bool frTogetherOn = false;
+
 /// The plans a group can be asked to do together: the everyday ones only, never 24 or 36 hours or a custom goal.
 const togetherHours = [13, 16, 18, 20];
 
