@@ -41,7 +41,7 @@ const mp4 = join(OUT, `20261220-幕后60秒${x2}.mp4`), wav = join(OUT, 'music.w
 const run = (cmd, args) => { const r = spawnSync(cmd, args, { stdio: 'inherit' }); if (r.status) process.exit(r.status ?? 1); };
 
 if (stills) {
-  for (const t of [2, 8.5, 21.5, 35]) {
+  for (const t of [2.5, 4.8, 9, 11.6, 13.6, 16.2, 17.4, 19.5, 21.8, 25.4, 29.4, 35, 38.2, 44, 47]) {
     await page.evaluate(t => window.draw(t), t);
     await page.screenshot({ path: join(OUT, `still-${t.toFixed(1).padStart(4, '0')}.png`) });
   }
