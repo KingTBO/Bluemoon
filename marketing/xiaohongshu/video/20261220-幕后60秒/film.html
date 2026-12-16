@@ -2,7 +2,7 @@
 <meta charset="utf-8">
 <!-- 12/20 置顶视频，60 秒幕后预告片（样片）。画面只由时间 t（秒）决定：make.mjs 逐帧调用 window.draw(t) 再截图。
      口播先用字幕代替；三段真机录屏先用占位，录屏到了以后换进同一扇窗。颜色、字体和图文卡片是同一套（规范表.md）。
-     只有画线和淡入淡出，没有弹跳、扫光、粒子。朱红只出现两次：栏目标签的短线、开头的落日。 -->
+     只有画线和淡入淡出，没有弹跳、扫光、粒子。朱红只出现两次：栏目标签的短线、开头的落日（账号头像「落日与筷」）。 -->
 <style>
   @font-face { font-family: 'XHS Song'; src: url('../../.fonts/NotoSerifSC-VF.ttf'); font-weight: 200 900; }
   @font-face { font-family: 'XHS Mono'; src: local('JetBrains Mono'), url('file:///usr/share/fonts/truetype/jetbrains-mono/JetBrainsMono-Regular.ttf'); font-weight: 400; }
@@ -49,10 +49,11 @@
 <body>
 <canvas id="grain"></canvas>
 <svg id="art" viewBox="0 0 1080 1440" xmlns="http://www.w3.org/2000/svg">
-  <defs><clipPath id="above"><rect x="0" y="0" width="1080" height="760"/></clipPath></defs>
-  <!-- 1 · sunset: the account's own picture, a red half sun going under a line -->
-  <g id="sunset"><circle id="sun" cx="540" cy="690" r="112" fill="#B7312C" clip-path="url(#above)"/>
-    <line id="horizon" x1="96" y1="760" x2="96" y2="760" stroke="#2E2D2A" stroke-width="2.5"/></g>
+  <defs><clipPath id="above"><rect x="0" y="0" width="1080" height="730"/></clipPath></defs>
+  <!-- 1 · the account's own picture, drawn as it happens: the chopsticks are put down, the sun sets behind them.
+       Same shapes and sizes as profile/profile.mjs (the avatar "落日与筷"), moved down by 90 px. The last frame is the avatar. -->
+  <g id="sunset"><circle id="sun" cx="540" cy="682" r="214" fill="#B7312C" clip-path="url(#above)"/>
+    <g id="stickA"><path d="M206 726.5 L832.5 720 A13.5 13.5 0 0 1 832.5 747 L206 740.5 A7.0 7.0 0 0 1 206 726.5 Z" fill="#2E2D2A"/></g><g id="stickB"><path d="M236 774.5 L862.5 768 A13.5 13.5 0 0 1 862.5 795 L236 788.5 A7.0 7.0 0 0 1 236 774.5 Z" fill="#2E2D2A"/></g></g>
   <!-- 2 · nine timers that look the same: a spotless ring and a number. No brand, nobody's screen. -->
   <g id="rings"></g>
   <!-- 8 · one stroke a day -->
@@ -156,11 +157,13 @@ window.draw = t => {
   const o = (id, v) => { $(id).style.opacity = clamp(v).toFixed(4); };
   o('label', fade(t, ...T.label) * (1 - fade(t, ...T.labelOut)));
 
-  // 1 · the sun goes under the line
-  const hz = fade(t, .3, 1.5);
-  $('horizon').setAttribute('x2', (96 + 888 * hz).toFixed(1));
-  $('sun').setAttribute('cy', (690 + 190 * span(t, .5, 3.5)).toFixed(2));          // at an even pace, like the real one
-  o('sunset', (t >= .3 ? 1 : 0) * (1 - fade(t, 3.3, 4.0)));
+  // 1 · the chopsticks are put down, one, then the other; the sun sets behind them, at an even pace, and stops as the avatar
+  $('sun').setAttribute('cy', (682 - 262 * (1 - span(t, .4, 3.2))).toFixed(2));
+  o('sun', fade(t, .3, 1.0));
+  [['stickA', .7], ['stickB', .95]].forEach(([id, a]) => {
+    const d = fade(t, a, a + .6); o(id, d); $(id).setAttribute('transform', `translate(0 ${(-16 * (1 - d)).toFixed(2)})`);
+  });
+  o('sunset', 1 - fade(t, 3.7, 4.2));
 
   // 2 · nine timers that look the same; 3 · the others go, one stays, and it gives way to the sky
   [...$('rings').children].forEach((g, i) => {
