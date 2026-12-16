@@ -2,3 +2,4 @@
 out-*x/
 video/*/out/
 .models/
+video/*/cover/out/
