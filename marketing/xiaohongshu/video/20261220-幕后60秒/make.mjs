@@ -8,6 +8,7 @@
 //   node marketing/xiaohongshu/video/20261220-幕后60秒/make.mjs --mux       画面不重画，只重做音乐再合一次
 //   node marketing/xiaohongshu/video/20261220-幕后60秒/make.mjs --voice 录音.m4a   出完画面再合上口播（加 --keep 则画面不重画）
 //   再加 --bed 音乐.wav：把一段现成的背景音乐垫在口播下面（Tengbo 给的 D-bed-49s.wav；他说话时音乐自己让开约 4 dB），整条 -16 LUFS。音乐文件不进仓库
+//   --voice 可以写几次：第二条起是备用的录音，film.html 的 VOICE 里哪一组第四个数写 1，就用第二条（现在最后一句用的是上一条录音）
 //   加 --scale 2 出两倍分辨率的母版（2160×2880，文件名带「-2倍」），画面是矢量重画的，不是放大
 import { execSync, spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, rmSync, existsSync, writeFileSync } from 'node:fs';
@@ -28,8 +29,8 @@ const sAt = process.argv.indexOf('--scale'), scale = sAt > 0 ? Number(process.ar
 if (![1, 2].includes(scale)) { console.error('--scale 只能是 1 或 2'); process.exit(1); }
 const bAt = process.argv.indexOf('--bed'), bedFile = bAt > 0 ? process.argv[bAt + 1] : null;
 if (bAt > 0 && !(bedFile && existsSync(bedFile) && process.argv.includes('--voice'))) { console.error('--bed 后面要跟音乐文件，并且和 --voice 一起用'); process.exit(1); }
-const vAt = process.argv.indexOf('--voice'), voiceFile = vAt > 0 ? process.argv[vAt + 1] : null;
-if (vAt > 0 && !(voiceFile && existsSync(voiceFile))) { console.error('--voice 后面要跟录音文件'); process.exit(1); }
+const voiceFiles = process.argv.flatMap((a, i) => a === '--voice' ? [process.argv[i + 1]] : []), voiceFile = voiceFiles[0] ?? null;   // 可以给几条录音：film.html 的 VOICE 每组第四个数是用第几条（从 0 数，不写就是第一条）
+if (voiceFiles.some(f => !(f && existsSync(f)))) { console.error('--voice 后面要跟录音文件'); process.exit(1); }
 
 rmSync(FRAMES, { recursive: true, force: true }); mkdirSync(FRAMES, { recursive: true });
 const browser = await chromium.launch({ args: ['--force-color-profile=srgb', '--font-render-hinting=none', '--allow-file-access-from-files'] });
@@ -70,19 +71,24 @@ if (stills) {
  }
   // 口播：先把整段录音清理一遍，再按组切开摆好，量过响度提到 -16 LUFS。
   // 清理（Tengbo，2026-12-16：「杂音很多，听得见呼吸冲击话筒的声音」。量过：原来那道压缩把呼吸声相对人声抬高了 9 dB，换掉了）：
-  //   只用录音的第一个声道（手机两个话筒在 1 kHz 以上差别很大，加在一起会发虚、像有两个声音叠着）；先调到 -20 LUFS，后面的门限才对得上；
+  //   破风声先由 dewind.py 去掉（它出的是单声道：1.1 kHz 以上只用第一个话筒，两个话筒在高频差别很大，加在一起会发虚、像有两个声音叠着）；
+  //   再调到 -20 LUFS，后面的门限才对得上；
   //   切掉 80 Hz 以下；低频收 3 dB（嘴离话筒近，低频偏多），1.8 kHz 提 2 dB；只压最响的峰。
   //   第三版录音很干净（停顿里 -65 dBFS 以下，没有气声），他要「原音最纯粹」，所以扩展器也拿掉了，除此之外不动。
   //   不用降噪：RNNoise 试过，他听到「重音」（它会动人声的细节，句尾最明显），而录音本身的底噪比人声低 39 dB，用不着。
  if (voiceFile) {
   const lufs = (args) => { const r = spawnSync('ffmpeg', ['-hide_banner', '-nostats', ...args, '-f', 'null', '-'], { encoding: 'utf8' }); return Number(/I:\s+(-?[\d.]+) LUFS/.exec(r.stderr.slice(r.stderr.lastIndexOf('Summary')))[1]); };
-  const pre = -20 - lufs(['-i', voiceFile, '-af', 'pan=mono|c0=c0,ebur128']);
-  const clean = `[0:a]pan=mono|c0=c0,aresample=48000,volume=${pre.toFixed(2)}dB,highpass=f=80:poles=2,highpass=f=80:poles=2,lowshelf=f=220:g=-3:t=q:w=0.7,equalizer=f=1800:t=q:w=0.8:g=2,acompressor=threshold=-18dB:ratio=2.5:attack=10:release=120:knee=4,asplit=${voice.length}${voice.map((_, i) => `[c${i}]`).join('')}`;
+  // 每条录音先去破风（dewind.py，比较两个话筒），再各自调到 -20 LUFS、做同一套轻处理，然后按组切
+  const takes = voiceFiles.map((f, k) => { const w = join(OUT, `voice-take${k}.wav`); run('python3', [join(HERE, 'dewind.py'), f, w]); return w; });
+  if (voice.some(v => (v[3] ?? 0) >= takes.length)) { console.error(`film.html 的 VOICE 用到了第 ${Math.max(...voice.map(v => v[3] ?? 0)) + 1} 条录音，--voice 只给了 ${takes.length} 条`); process.exit(1); }
+  const inputs = takes.flatMap(w => ['-i', w]);
+  const clean = takes.map((w, k) => { const rows = voice.map((v, i) => [v, i]).filter(([v]) => (v[3] ?? 0) === k), pre = -20 - lufs(['-i', w, '-af', 'ebur128']);
+    return rows.length ? `[${k}:a]aresample=48000,volume=${pre.toFixed(2)}dB,highpass=f=80:poles=2,highpass=f=80:poles=2,lowshelf=f=220:g=-3:t=q:w=0.7,equalizer=f=1800:t=q:w=0.8:g=2,acompressor=threshold=-18dB:ratio=2.5:attack=10:release=120:knee=4,asplit=${rows.length}${rows.map(([, i]) => `[c${i}]`).join('')}` : null; }).filter(Boolean).join(';');
   const PRE = .12, POST = .3, cuts = voice.map(([at, a, b], i) => `[c${i}]atrim=${(a - PRE).toFixed(3)}:${(b + POST).toFixed(3)},asetpts=PTS-STARTPTS,afade=t=in:d=0.04,afade=t=out:st=${(b - a + PRE + POST - .15).toFixed(3)}:d=0.15,adelay=${Math.round((at - PRE) * 1000)}:all=1[v${i}]`);
   const chain = g => `${clean};${cuts.join(';')};${voice.map((_, i) => `[v${i}]`).join('')}amix=inputs=${voice.length}:normalize=0,volume=${g.toFixed(2)}dB,alimiter=limit=0.84:level=false,apad=whole_dur=${duration},aformat=sample_rates=48000:channel_layouts=stereo`;
-  const loud = g => lufs(['-i', voiceFile, '-filter_complex', chain(g) + ',ebur128']);
+  const loud = g => lufs([...inputs, '-filter_complex', chain(g) + ',ebur128']);
   let gain = -16 - loud(0); gain += -16 - loud(gain);                  // 第二次把限幅吃掉的那一点补回来
-  run('ffmpeg', ['-y', '-loglevel', 'error', '-i', voiceFile, '-filter_complex', chain(gain), '-c:a', 'pcm_s24le', voiceWav]);
+  run('ffmpeg', ['-y', '-loglevel', 'error', ...inputs, '-filter_complex', chain(gain), '-c:a', 'pcm_s24le', voiceWav]);
   run('ffmpeg', ['-y', '-loglevel', 'error', '-i', mp4, '-i', voiceWav, '-c:v', 'copy', '-c:a', 'aac', '-b:a', '320k', '-ar', '48000', '-movflags', '+faststart', '-shortest', withVoice]);
   console.log('带口播', withVoice, `提了 ${gain.toFixed(1)} dB，现在 ${loud(gain)} LUFS`);
   if (bedFile) {

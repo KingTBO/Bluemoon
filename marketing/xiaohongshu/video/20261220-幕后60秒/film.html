@@ -90,10 +90,11 @@ const SUBS = [                                                      // the words
   [42.9, 45.6, '它叫轻伴，还在做。'],
 ];
 // His recording (the third and final take, 「Pilestredet park 6」), cut at its own pauses: [second in the film, from, to in the recording]. Inside a group his own pauses stay as he made them.
+// A fourth number names another take (make.mjs: the second --voice file): the last line is the one from his second take, 「Pilestredet park 4」 (Tengbo: 「倒数第二条的录的那句话 … 更合适」).
 // Which words fall in which group: the pauses, checked against a transcript (SenseVoice, run locally); make.mjs --voice lays them under the picture.
 const VOICE = [
   [1.2, 3.44, 8.28], [6.9, 9.77, 15.11], [12.7, 16.29, 18.16], [15.8, 19.87, 21.17], [18.7, 22.37, 24.45],
-  [21.3, 25.72, 26.92], [24.3, 28.12, 29.74], [28.0, 30.78, 32.85], [33.5, 34.25, 39.52], [43.0, 41.26, 43.41],
+  [21.3, 25.72, 26.92], [24.3, 28.12, 29.74], [28.0, 30.78, 32.85], [33.5, 34.25, 39.52], [43.0, 37.97, 40.11, 1],
 ];
 window.DURATION = T.end; window.FPS = 30; window.TIMELINE = T; window.VOICE = VOICE;      // music.py places its notes by the same timeline
 
