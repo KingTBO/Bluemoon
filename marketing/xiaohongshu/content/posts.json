@@ -23,7 +23,7 @@
       "title": "断食时可以喝什么？一张表说清楚",
       "cards": [
         {"template": "cover-question", "lead": "断食时可以喝什么？", "title": ["一张表说清楚"]},
-        {"template": "point", "head": "这几样可以一直喝", "lines": ["白水、苏打水、气泡水", "黑咖啡、清茶"]},
+        {"template": "point", "head": "这几样可以喝", "lines": ["白水、苏打水、气泡水", "黑咖啡、清茶"]},
         {"template": "point", "head": "加了东西就不算", "lines": ["加奶、加糖、加蜂蜜", "一勺就不算了"]},
         {"template": "point", "head": "看着像没事", "lines": ["果汁、蜂蜜水、运动饮料", "喝完等于没断食"]},
         {"template": "point", "head": "无糖可乐算不算", "lines": ["多数说法不影响", "空腹喝容易胃胀"]},
@@ -95,8 +95,8 @@
       "cards": [
         {"template": "cover-question", "title": ["16+8总在", "晚上破功？"], "subtitle": "先改这一件事", "accent": ["？"]},
         {"template": "point", "head": "早上8点开吃的话", "lines": ["下午4点窗口就关了，", "晚饭和聚会全在外面"]},
-        {"template": "point", "head": "只改一件事：往后挪", "lines": ["中午12点开吃，", "晚上8点前吃完晚饭"]},
-        {"template": "point", "head": "还是16小时，没有变", "lines": ["最难的那一段，", "留给了睡觉"]},
+        {"template": "point", "head": "只改一件事", "lines": ["中午12点开吃，", "晚上8点前吃完晚饭"]},
+        {"template": "point", "head": "还是16小时", "lines": ["最难的那一段，", "留给了睡觉"]},
         {"template": "safety", "label": "安全提示", "lines": ["怀孕或哺乳期、未成年、", "在服药或有过进食障碍，", "先问医生，不要自己试"]},
         {"template": "ask", "lines": ["你一般晚上几点", "最想吃东西？"], "accent": ["？"]}
       ]
@@ -118,7 +118,7 @@
       "title": "为什么断食时总想着吃？不是饿，是习惯在叫你",
       "cards": [
         {"template": "cover-question", "title": ["为什么断食时", "总想着吃？"], "subtitle": "不是饿，是习惯在叫你", "accent": ["？"]},
-        {"template": "point", "head": "到点就想吃，是习惯", "lines": ["平时几点吃饭，", "身体就在几点提醒你"]},
+        {"template": "point", "head": "到点就想吃", "lines": ["平时几点吃饭，", "身体就在几点提醒你"]},
         {"template": "point", "head": "先喝杯水，等一等", "lines": ["这一阵想吃的感觉，", "常常过一会儿就淡了"]},
         {"template": "point", "head": "真不舒服，就吃", "lines": ["头晕、手抖、心慌，", "不用等到时间"]},
         {"template": "safety", "label": "安全提示", "lines": ["怀孕或哺乳期、未成年、", "在服药或有过进食障碍，", "先问医生，不要自己试"]},

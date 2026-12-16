@@ -62,11 +62,11 @@
       "name": "20261217-断食小抄-01",
       "template": "cover-question",
       "size": "1080×1440",
-      "titlePx": 117,
-      "thumbPx": 21.7,
+      "titlePx": 111,
+      "thumbPx": 20.6,
       "stress": false,
       "notes": [
-        "title 从 148px 缩到 117px"
+        "title 从 148px 缩到 111px"
       ],
       "errors": []
     },
@@ -183,10 +183,12 @@
       "name": "20261219-断食小抄-02",
       "template": "cover-question",
       "size": "1080×1440",
-      "titlePx": 148,
-      "thumbPx": 27.4,
+      "titlePx": 140,
+      "thumbPx": 25.9,
       "stress": false,
-      "notes": [],
+      "notes": [
+        "title 从 148px 缩到 140px"
+      ],
       "errors": []
     },
     {
@@ -194,14 +196,14 @@
       "date": "2026-12-19",
       "column": "断食小抄",
       "tag": "断食小抄・02",
-      "draft": true,
+      "draft": false,
       "cover": false,
       "file": "marketing/xiaohongshu/out/posts/20261219-断食小抄-02-2.png",
       "name": "20261219-断食小抄-02-2",
-      "template": "cover-table",
+      "template": "point",
       "size": "1080×1440",
-      "titlePx": 92,
-      "thumbPx": 17,
+      "titlePx": 108,
+      "thumbPx": 20,
       "stress": false,
       "notes": [],
       "errors": []
@@ -211,7 +213,7 @@
       "date": "2026-12-19",
       "column": "断食小抄",
       "tag": "断食小抄・02",
-      "draft": true,
+      "draft": false,
       "cover": false,
       "file": "marketing/xiaohongshu/out/posts/20261219-断食小抄-02-3.png",
       "name": "20261219-断食小抄-02-3",
@@ -228,33 +230,14 @@
       "date": "2026-12-19",
       "column": "断食小抄",
       "tag": "断食小抄・02",
-      "draft": true,
+      "draft": false,
       "cover": false,
       "file": "marketing/xiaohongshu/out/posts/20261219-断食小抄-02-4.png",
       "name": "20261219-断食小抄-02-4",
       "template": "point",
       "size": "1080×1440",
-      "titlePx": 88,
-      "thumbPx": 16.3,
-      "stress": false,
-      "notes": [
-        "title 从 108px 缩到 88px"
-      ],
-      "errors": []
-    },
-    {
-      "post": "20261219-断食小抄-02",
-      "date": "2026-12-19",
-      "column": "断食小抄",
-      "tag": "断食小抄・02",
-      "draft": true,
-      "cover": false,
-      "file": "marketing/xiaohongshu/out/posts/20261219-断食小抄-02-5.png",
-      "name": "20261219-断食小抄-02-5",
-      "template": "safety",
-      "size": "1080×1440",
-      "titlePx": null,
-      "thumbPx": null,
+      "titlePx": 108,
+      "thumbPx": 20,
       "stress": false,
       "notes": [],
       "errors": []
@@ -264,18 +247,67 @@
       "date": "2026-12-19",
       "column": "断食小抄",
       "tag": "断食小抄・02",
-      "draft": true,
+      "draft": false,
+      "cover": false,
+      "file": "marketing/xiaohongshu/out/posts/20261219-断食小抄-02-5.png",
+      "name": "20261219-断食小抄-02-5",
+      "template": "point",
+      "size": "1080×1440",
+      "titlePx": 108,
+      "thumbPx": 20,
+      "stress": false,
+      "notes": [],
+      "errors": []
+    },
+    {
+      "post": "20261219-断食小抄-02",
+      "date": "2026-12-19",
+      "column": "断食小抄",
+      "tag": "断食小抄・02",
+      "draft": false,
       "cover": false,
       "file": "marketing/xiaohongshu/out/posts/20261219-断食小抄-02-6.png",
       "name": "20261219-断食小抄-02-6",
+      "template": "flip",
+      "size": "1080×1440",
+      "titlePx": 200,
+      "thumbPx": 37,
+      "stress": false,
+      "notes": [],
+      "errors": []
+    },
+    {
+      "post": "20261219-断食小抄-02",
+      "date": "2026-12-19",
+      "column": "断食小抄",
+      "tag": "断食小抄・02",
+      "draft": false,
+      "cover": false,
+      "file": "marketing/xiaohongshu/out/posts/20261219-断食小抄-02-7.png",
+      "name": "20261219-断食小抄-02-7",
       "template": "ask",
       "size": "1080×1440",
-      "titlePx": 98,
-      "thumbPx": 18.1,
+      "titlePx": 124,
+      "thumbPx": 23,
       "stress": false,
-      "notes": [
-        "title 从 124px 缩到 98px"
-      ],
+      "notes": [],
+      "errors": []
+    },
+    {
+      "post": "20261219-断食小抄-02",
+      "date": "2026-12-19",
+      "column": "断食小抄",
+      "tag": "断食小抄・02",
+      "draft": false,
+      "cover": false,
+      "file": "marketing/xiaohongshu/out/posts/20261219-断食小抄-02-8.png",
+      "name": "20261219-断食小抄-02-8",
+      "template": "safety",
+      "size": "1080×1440",
+      "titlePx": null,
+      "thumbPx": null,
+      "stress": false,
+      "notes": [],
       "errors": []
     },
     {
@@ -359,10 +391,12 @@
       "name": "20261229-断食小抄-04",
       "template": "cover-question",
       "size": "1080×1440",
-      "titlePx": 148,
-      "thumbPx": 27.4,
+      "titlePx": 140,
+      "thumbPx": 25.9,
       "stress": false,
-      "notes": [],
+      "notes": [
+        "title 从 148px 缩到 140px"
+      ],
       "errors": []
     },
     {
@@ -429,12 +463,10 @@
       "name": "20270103-断食小抄-05-3",
       "template": "point",
       "size": "1080×1440",
-      "titlePx": 98,
-      "thumbPx": 18.1,
+      "titlePx": 108,
+      "thumbPx": 20,
       "stress": false,
-      "notes": [
-        "title 从 108px 缩到 98px"
-      ],
+      "notes": [],
       "errors": []
     },
     {
@@ -448,12 +480,10 @@
       "name": "20270103-断食小抄-05-4",
       "template": "point",
       "size": "1080×1440",
-      "titlePx": 92,
-      "thumbPx": 17,
+      "titlePx": 108,
+      "thumbPx": 20,
       "stress": false,
-      "notes": [
-        "title 从 108px 缩到 92px"
-      ],
+      "notes": [],
       "errors": []
     },
     {
@@ -518,10 +548,12 @@
       "name": "20270108-断食小抄-06",
       "template": "cover-question",
       "size": "1080×1440",
-      "titlePx": 148,
-      "thumbPx": 27.4,
+      "titlePx": 140,
+      "thumbPx": 25.9,
       "stress": false,
-      "notes": [],
+      "notes": [
+        "title 从 148px 缩到 140px"
+      ],
       "errors": []
     },
     {
@@ -535,12 +567,10 @@
       "name": "20270108-断食小抄-06-2",
       "template": "point",
       "size": "1080×1440",
-      "titlePx": 98,
-      "thumbPx": 18.1,
+      "titlePx": 108,
+      "thumbPx": 20,
       "stress": false,
-      "notes": [
-        "title 从 108px 缩到 98px"
-      ],
+      "notes": [],
       "errors": []
     },
     {
@@ -624,11 +654,11 @@
       "name": "20270110-断食小抄-07",
       "template": "cover-question",
       "size": "1080×1440",
-      "titlePx": 126,
-      "thumbPx": 23.3,
+      "titlePx": 120,
+      "thumbPx": 22.2,
       "stress": false,
       "notes": [
-        "title 从 148px 缩到 126px"
+        "title 从 148px 缩到 120px"
       ],
       "errors": []
     },
@@ -662,10 +692,12 @@
       "name": "20270115-断食小抄-08",
       "template": "cover-question",
       "size": "1080×1440",
-      "titlePx": 148,
-      "thumbPx": 27.4,
+      "titlePx": 140,
+      "thumbPx": 25.9,
       "stress": false,
-      "notes": [],
+      "notes": [
+        "title 从 148px 缩到 140px"
+      ],
       "errors": []
     },
     {
@@ -749,10 +781,12 @@
       "name": "20270129-断食小抄-10",
       "template": "cover-question",
       "size": "1080×1440",
-      "titlePx": 148,
-      "thumbPx": 27.4,
+      "titlePx": 140,
+      "thumbPx": 25.9,
       "stress": false,
-      "notes": [],
+      "notes": [
+        "title 从 148px 缩到 140px"
+      ],
       "errors": []
     },
     {
@@ -851,11 +885,11 @@
       "name": "20270212-断食小抄-11",
       "template": "cover-question",
       "size": "1080×1440",
-      "titlePx": 135,
-      "thumbPx": 25,
+      "titlePx": 127,
+      "thumbPx": 23.5,
       "stress": false,
       "notes": [
-        "title 从 148px 缩到 135px"
+        "title 从 148px 缩到 127px"
       ],
       "errors": []
     },
@@ -957,10 +991,12 @@
       "name": "20270223-断食小抄-13",
       "template": "cover-question",
       "size": "1080×1440",
-      "titlePx": 148,
-      "thumbPx": 27.4,
+      "titlePx": 140,
+      "thumbPx": 25.9,
       "stress": false,
-      "notes": [],
+      "notes": [
+        "title 从 148px 缩到 140px"
+      ],
       "errors": []
     },
     {
@@ -1110,10 +1146,12 @@
       "name": "cover-question-two-lines",
       "template": "cover-question",
       "size": "1080×1440",
-      "titlePx": 148,
-      "thumbPx": 27.4,
+      "titlePx": 140,
+      "thumbPx": 25.9,
       "stress": true,
-      "notes": [],
+      "notes": [
+        "title 从 148px 缩到 140px"
+      ],
       "errors": []
     },
     {
@@ -1127,11 +1165,11 @@
       "name": "cover-question-one-line",
       "template": "cover-question",
       "size": "1080×1440",
-      "titlePx": 80,
-      "thumbPx": 14.8,
+      "titlePx": 76,
+      "thumbPx": 14.1,
       "stress": true,
       "notes": [
-        "title 从 148px 缩到 80px"
+        "title 从 148px 缩到 76px"
       ],
       "errors": []
     },
@@ -1203,12 +1241,10 @@
       "name": "point",
       "template": "point",
       "size": "1080×1440",
-      "titlePx": 73,
-      "thumbPx": 13.5,
+      "titlePx": 108,
+      "thumbPx": 20,
       "stress": true,
-      "notes": [
-        "title 从 108px 缩到 73px"
-      ],
+      "notes": [],
       "errors": []
     },
     {
@@ -1241,11 +1277,10 @@
       "name": "safety-with-head",
       "template": "safety",
       "size": "1080×1440",
-      "titlePx": 69,
-      "thumbPx": 12.8,
+      "titlePx": 92,
+      "thumbPx": 17,
       "stress": true,
       "notes": [
-        "title 从 92px 缩到 69px",
         "lines 从 74px 缩到 69px"
       ],
       "errors": []
@@ -1349,11 +1384,6 @@
   "compares": [],
   "waiting": [],
   "drafts": [
-    "posts/20261219-断食小抄-02-2.png",
-    "posts/20261219-断食小抄-02-3.png",
-    "posts/20261219-断食小抄-02-4.png",
-    "posts/20261219-断食小抄-02-5.png",
-    "posts/20261219-断食小抄-02-6.png",
     "posts/20270103-断食小抄-05-2.png",
     "posts/20270103-断食小抄-05-3.png",
     "posts/20270103-断食小抄-05-4.png",

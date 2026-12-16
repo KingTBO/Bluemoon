@@ -146,6 +146,7 @@ for (const post of posts) for (const card of post.draw) {
   } else {
     // on an inner page the heading is a line too: heading + lines ≤ 3
     const rows = [...(INNER.includes(card.template) && card.head ? [card.head] : []), ...body];
+    if (card.template === 'point' && card.head && ems(card.head) > 8) bad(`要点卡小标题最多 8 个字（108px 下第 9 个字就出右边距）：「${card.head}」`);
     if (rows.length > 3) bad(`每页最多 3 行${rows.length > body.length ? '（小标题也算一行）' : ''}，现在 ${rows.length} 行`);
     for (const l of rows) if (ems(l) > 12) bad(`每行最多 12 字：「${l}」`);
   }
