@@ -20,15 +20,16 @@
       "date": "2026-12-19",
       "column": "断食小抄",
       "no": 2,
-      "draft": true,
       "title": "断食时可以喝什么？一张表说清楚",
       "cards": [
-        {"template": "cover-question", "title": ["断食时", "可以喝什么？"], "subtitle": "一张表说清楚", "accent": ["？"]},
-        {"template": "cover-table", "title": ["断食时可以喝什么？"], "subtitle": "一张表说清楚", "accent": ["？"], "columns": [{"head": "能喝", "mark": "yes", "items": ["白水", "无糖茶", "黑咖啡"]}, {"head": "不能喝", "mark": "no", "items": ["含糖饮料", "果汁、奶茶", "牛奶、酒"]}]},
-        {"template": "point", "head": "拿不准，看配料表", "lines": ["有糖、有奶、有果汁，", "就留到进食窗口再喝"]},
-        {"template": "point", "head": "咖啡和茶，别空腹猛喝", "lines": ["胃不舒服或者心慌，", "就换成白水"]},
-        {"template": "safety", "label": "安全提示", "lines": ["怀孕或哺乳期、未成年、", "在服药或有过进食障碍，", "先问医生，不要自己试"]},
-        {"template": "ask", "lines": ["断食的时候，", "你手边那杯是什么？"], "accent": ["？"]}
+        {"template": "cover-question", "lead": "断食时可以喝什么？", "title": ["一张表说清楚"]},
+        {"template": "point", "head": "这几样可以一直喝", "lines": ["白水、苏打水、气泡水", "黑咖啡、清茶"]},
+        {"template": "point", "head": "加了东西就不算", "lines": ["加奶、加糖、加蜂蜜", "一勺就不算了"]},
+        {"template": "point", "head": "看着像没事", "lines": ["果汁、蜂蜜水、运动饮料", "喝完等于没断食"]},
+        {"template": "point", "head": "无糖可乐算不算", "lines": ["多数说法不影响", "空腹喝容易胃胀"]},
+        {"template": "flip", "ground": "ink", "lead": "你以为没事", "title": ["一勺蜂蜜"], "subtitle": "断食就停了"},
+        {"template": "ask", "lines": ["你断食时", "最想喝什么？"], "accent": ["？"]},
+        {"template": "safety", "label": "安全提示", "lines": ["怀孕或哺乳期、未成年、", "在服药或有过进食障碍，", "先问医生，不要自己试"]}
       ]
     },
     {
