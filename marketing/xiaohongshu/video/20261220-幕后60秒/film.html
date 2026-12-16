@@ -53,7 +53,7 @@
 <div id="file" class="abs">mobile/lib/core/sun.dart</div>
 <div id="code"></div>
 
-<div id="say" class="abs"><span id="say1">计时器，从来不该被默认收钱。</span><span id="say2">健康，更是一样。</span></div>
+<div id="say" class="abs"><span id="say1">计时器从来不该被默认收钱。</span><span id="say2">健康，更是一样。</span></div>
 <div id="name" class="abs">轻伴</div><div id="still" class="abs">还在做</div>
 <div id="sub" class="abs"></div>
 <script>
@@ -71,23 +71,24 @@ const T = {
   label: [0.4, 1.2],
   carry: [0.2, 3.0], lay: [3.2, 4.4], grow: [3.3, 4.5], sink: [4.5, 5.9], sunOut: [6.3, 6.8],
   rings: [6.9, 8.8], paid: [11.7, 12.5], one: [13.9, 14.7], ringOut: [16.6, 17.4],
-  night: [16.8, 18.2], wax: [18.4, 29.4], swell: [17.0, 29.4], dawn: [23.4, 25.4], code: 19.8, skyOut: [31.6, 32.3],
-  say1: 33.4, say2: 36.4, sayOut: [40.4, 41.4],
-  name: [45.0, 50.8], labelOut: [50.0, 51.0], end: 52.0,     // the name takes its time (Tengbo: 「它叫轻伴」 was too quick)
+  night: [16.8, 18.2], wax: [18.4, 29.6], swell: [17.0, 29.6], dawn: [23.6, 25.6], code: 19.8, skyOut: [31.2, 32.0], codeOut: [34.4, 35.1],
+  say1: 36.0, say2: 39.0, sayOut: [43.0, 44.0],
+  name: [44.8, 50.6], labelOut: [49.8, 50.8], end: 52.0,
 };
 // the voice, as subtitles until it is recorded: [from, to, words]
-const SUBS = [
+const SUBS = [                                                      // Tengbo's final lines (2026-12-16), word for word
   [1.2, 3.2, '断食很安静。'],
   [3.5, 6.0, '到点，放下筷子。'],
-  [7.0, 9.4, '帮人计时的<i class="as"></i>App，长得都差不多。'],
+  [7.0, 9.4, '帮人计时的<i class="as"></i>App，长得都差不多，'],
   [9.6, 11.6, '一个一尘不染的圆圈。'],
   [11.8, 13.8, '很多还要先订阅。'],
   [15.0, 17.0, '我想把时间放进去。'],
-  [18.2, 20.8, '时间最好的样子，是天空。'],
-  [24.4, 26.8, '从月亮，到太阳。'],
-  [28.8, 31.4, '到了目标，正好圆满。'],
-  [41.8, 44.2, '所以自己做了一个。'],
-  [45.4, 49.2, '它叫轻伴，还在做。'],
+  [18.2, 20.6, '时间该有的样子，是天空。'],
+  [21.0, 23.0, '所以自己做了一个。'],
+  [24.6, 26.8, '从月亮，到太阳。'],
+  [28.4, 31.0, '走完这一圈，正好圆满。'],
+  [32.0, 34.4, '做到今天，还没做完。'],
+  [45.2, 49.0, '它叫轻伴，还在做。'],
 ];
 window.DURATION = T.end; window.FPS = 30;
 
@@ -163,10 +164,11 @@ window.draw = t => {
   $('moonDark').style.opacity = (1 - dawn).toFixed(4);
   o('daySun', fade(t, T.dawn[1] - .5, T.dawn[1] + .9));                    // the moon's light melts into the daylight first, then the sun is there
   o('moon', sky);
-  // the code that decides which of the two it is, line by line under the disc, in the colour of the hour; it leaves with the sky
+  // the code that decides which of the two it is, line by line under the disc, in the colour of the hour; it leaves a little after the sky
   $('file').style.color = $('code').style.color = mix('#6D6658', '#CFC8B8', night);
-  o('file', .8 * fade(t, T.code, T.code + .6) * sky);
-  [...$('code').children].forEach((d, i) => { d.style.opacity = ((i ? .8 : .55) * fade(t, T.code + .5 + i * .5, T.code + 1.1 + i * .5) * sky).toFixed(4); });
+  const under = fade(t, T.ringOut[0], T.night[1]) * (1 - fade(t, ...T.codeOut));      // it stays a moment after the sun has gone: 「做到今天，还没做完。」
+  o('file', .8 * fade(t, T.code, T.code + .6) * under);
+  [...$('code').children].forEach((d, i) => { d.style.opacity = ((i ? .8 : .55) * fade(t, T.code + .5 + i * .5, T.code + 1.1 + i * .5) * under).toFixed(4); });
 
   // 7 · the point: two lines, then three seconds in which nothing moves
   const sayOut = 1 - fade(t, ...T.sayOut);

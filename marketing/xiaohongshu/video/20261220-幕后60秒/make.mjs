@@ -26,7 +26,7 @@ if (!(await page.evaluate(d => window.setup(d), { code }))) { console.error('字
 const { duration, fps } = await page.evaluate(() => ({ duration: window.DURATION, fps: window.FPS }));
 
 if (stills) {
-  for (const t of [22, 26.5]) {
+  for (const t of [8, 10.5, 16, 19.5, 22, 25.6, 27, 29.8, 31.6, 33, 34.8, 37, 41, 44.4, 47, 51.5]) {
     await page.evaluate(t => window.draw(t), t);
     await page.screenshot({ path: join(OUT, `still-${t.toFixed(1).padStart(4, '0')}.png`) });
   }
