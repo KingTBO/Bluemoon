@@ -7,6 +7,7 @@
 //   node marketing/xiaohongshu/video/20261220-幕后60秒/make.mjs --music     出完画面再合上铺底音乐
 //   node marketing/xiaohongshu/video/20261220-幕后60秒/make.mjs --mux       画面不重画，只重做音乐再合一次
 //   node marketing/xiaohongshu/video/20261220-幕后60秒/make.mjs --voice 录音.m4a   出完画面再合上口播（加 --keep 则画面不重画）
+//   加 --scale 2 出两倍分辨率的母版（2160×2880，文件名带「-2倍」），画面是矢量重画的，不是放大
 import { execSync, spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, rmSync, existsSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -22,16 +23,18 @@ const code = src.slice(at, end + 1);
 if (at < 0 || code.length !== 7 || !code[1].startsWith('double moonAmt(')) { console.error('sun.dart 里的 moonAmt 变了，先看一眼再出片'); process.exit(1); }
 if (!existsSync(join(HERE, '..', '..', '.fonts', 'NotoSerifSC-VF.ttf'))) { console.error('先跑一次 node marketing/xiaohongshu/render.mjs，把字体下载到 .fonts/'); process.exit(1); }
 const stills = process.argv.includes('--stills'), keep = process.argv.includes('--keep'), muxOnly = process.argv.includes('--mux') || keep, music = process.argv.includes('--mux') || process.argv.includes('--music');
+const sAt = process.argv.indexOf('--scale'), scale = sAt > 0 ? Number(process.argv[sAt + 1]) : 1, x2 = scale === 1 ? '' : `-${scale}倍`;
+if (![1, 2].includes(scale)) { console.error('--scale 只能是 1 或 2'); process.exit(1); }
 const vAt = process.argv.indexOf('--voice'), voiceFile = vAt > 0 ? process.argv[vAt + 1] : null;
 if (vAt > 0 && !(voiceFile && existsSync(voiceFile))) { console.error('--voice 后面要跟录音文件'); process.exit(1); }
 
 rmSync(FRAMES, { recursive: true, force: true }); mkdirSync(FRAMES, { recursive: true });
 const browser = await chromium.launch({ args: ['--force-color-profile=srgb', '--font-render-hinting=none', '--allow-file-access-from-files'] });
-const page = await browser.newPage({ viewport: { width: 1080, height: 1440 }, deviceScaleFactor: 1 });
+const page = await browser.newPage({ viewport: { width: 1080, height: 1440 }, deviceScaleFactor: scale });
 await page.goto(pathToFileURL(join(HERE, 'film.html')).href);
 if (!(await page.evaluate(d => window.setup(d), { code }))) { console.error('字体没有读到（宋体在 .fonts/，代码用系统里的 JetBrains Mono）'); process.exit(1); }
 const { duration, fps, timeline, voice } = await page.evaluate(() => ({ duration: window.DURATION, fps: window.FPS, timeline: window.TIMELINE, voice: window.VOICE }));
-const mp4 = join(OUT, '20261220-幕后60秒.mp4'), wav = join(OUT, 'music.wav'), withMusic = join(OUT, '20261220-幕后60秒-带音乐.mp4'), voiceWav = join(OUT, 'voice.wav'), withVoice = join(OUT, '20261220-幕后60秒-带口播.mp4');
+const mp4 = join(OUT, `20261220-幕后60秒${x2}.mp4`), wav = join(OUT, 'music.wav'), withMusic = join(OUT, `20261220-幕后60秒${x2}-带音乐.mp4`), voiceWav = join(OUT, 'voice.wav'), withVoice = join(OUT, `20261220-幕后60秒${x2}-带口播.mp4`);
 const run = (cmd, args) => { const r = spawnSync(cmd, args, { stdio: 'inherit' }); if (r.status) process.exit(r.status ?? 1); };
 
 if (stills) {
@@ -49,7 +52,7 @@ if (stills) {
     if (f % 300 === 0) console.log(`${f}/${n}`);
   }
   const r = spawnSync('ffmpeg', ['-y', '-loglevel', 'error', '-framerate', String(fps), '-i', join(FRAMES, 'f%05d.png'),
-    '-c:v', 'libx264', '-profile:v', 'high', '-pix_fmt', 'yuv420p', '-crf', '14', '-preset', 'slow', '-movflags', '+faststart',
+    '-c:v', 'libx264', '-profile:v', 'high', '-pix_fmt', 'yuv420p', '-crf', scale === 1 ? '14' : '12', '-preset', 'slow', '-movflags', '+faststart',
     '-color_primaries', 'bt709', '-color_trc', 'bt709', '-colorspace', 'bt709', '-an', mp4], { stdio: 'inherit' });
   if (r.status) process.exit(r.status);
   rmSync(FRAMES, { recursive: true, force: true });
@@ -69,7 +72,7 @@ if (stills) {
   const loud = g => { const r = spawnSync('ffmpeg', ['-hide_banner', '-nostats', '-i', voiceFile, '-filter_complex', chain(g) + ',ebur128', '-f', 'null', '-'], { encoding: 'utf8' }); return Number(/I:\s+(-?[\d.]+) LUFS/.exec(r.stderr.slice(r.stderr.lastIndexOf('Summary')))[1]); };
   let gain = -16 - loud(0); gain += -16 - loud(gain);                  // 第二次把限幅吃掉的那一点补回来
   run('ffmpeg', ['-y', '-loglevel', 'error', '-i', voiceFile, '-filter_complex', chain(gain), '-c:a', 'pcm_s24le', voiceWav]);
-  run('ffmpeg', ['-y', '-loglevel', 'error', '-i', mp4, '-i', voiceWav, '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-movflags', '+faststart', '-shortest', withVoice]);
+  run('ffmpeg', ['-y', '-loglevel', 'error', '-i', mp4, '-i', voiceWav, '-c:v', 'copy', '-c:a', 'aac', '-b:a', '320k', '-ar', '48000', '-movflags', '+faststart', '-shortest', withVoice]);
   console.log('带口播', withVoice, `提了 ${gain.toFixed(1)} dB，现在 ${loud(gain)} LUFS`);
  }
 }
