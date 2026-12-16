@@ -104,7 +104,6 @@
     'ask': () => `<div class="frame">
       ${label(card.label)}${gap(1)}
       <h1 class="title fit">${lines(card.lines)}</h1>
-      <div class="hair"></div>
       ${gap(1.2)}${seal}</div>`,
 
     'calendar': () => `<div class="frame">

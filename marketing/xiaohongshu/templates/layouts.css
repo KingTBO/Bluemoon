@@ -40,7 +40,7 @@
 
 /* ── point · 要点卡：第几条 + 小标题 + 说明 ───────────────────────────────── */
 .t-point .no { font-size: 150px; font-weight: 300; line-height: 1; color: var(--ink2); }
-.t-point .title { margin-top: 30px; font-size: 110px; line-height: 1.18; }
+.t-point .title { margin-top: 30px; font-size: 108px; line-height: 1.18; } /* 固定 108，不随字数变 */
 .t-point .hair { margin-top: 52px; }
 .t-point .lines { margin-top: 48px; font-size: 72px; font-weight: 600; line-height: 1.52; }
 
@@ -48,11 +48,10 @@
 .t-safety .note { align-self: stretch; display: flex; gap: 50px; padding: 64px 0 66px; }
 .t-safety .bar { flex: none; width: 6px; background: var(--seal); margin: 12px 0 10px; }
 .t-safety .title { font-size: 92px; line-height: 1.2; margin-bottom: 30px; }
-.t-safety .lines { font-size: 72px; font-weight: 600; line-height: 1.56; }
+.t-safety .lines { font-size: 74px; font-weight: 600; line-height: 1.56; }
 
 /* ── ask · 结尾提问卡：一个问题 ──────────────────────────────────────────── */
 .t-ask .title { font-size: 124px; font-weight: 700; line-height: 1.3; }
-.t-ask .hair { margin-top: 52px; }
 
 /* ── calendar · 「今天的天」日历卡 ───────────────────────────────────────── */
 .t-calendar .date { font-size: 132px; font-weight: 300; line-height: 1; letter-spacing: .02em; color: var(--ink2); }
@@ -77,6 +76,7 @@
 /* ── flip · 反差卡：深底反白（"ground": "red" 是整块朱红底），栏目条位置不变、颜色反白 ── */
 body.t-flip { background: var(--ink); color: var(--paper); }
 body.t-flip.ground-red { background: var(--seal); }
+.t-flip .title .as { margin-right: .125em; } /* 反差卡大字里，数字和汉字之间只留 1/8 字宽 */
 .t-flip .label { color: color-mix(in srgb, var(--paper) 78%, transparent); }
 .t-flip .rule { background: var(--paper); }
 .t-flip .lead { margin-bottom: 40px; font-size: 64px; font-weight: 500; line-height: 1.3; color: color-mix(in srgb, var(--paper) 82%, transparent); }
