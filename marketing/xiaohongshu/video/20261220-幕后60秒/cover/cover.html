@@ -16,21 +16,27 @@ window.draw = async (s, opt) => {
   const big = 290; // 3 字 × 290 = 870 = 96→966
   const a = lineInk(L1, 64), b = lineInk(L2, big), d = lineInk(L3, 64);
   // even gaps between the ink of the three lines, 第三个 baseline fixed at 1000
-  const B2 = 1000, top2 = B2 - b.asc, bot2 = B2 + b.des;
+  const B2 = 1000 - (opt.up ?? 0), top2 = B2 - b.asc, bot2 = B2 + b.des;
   // g from the asked baselines 700 and 1130, averaged
-  const gA = top2 - (700 + a.des), gC = (1130 - d.asc) - bot2, g = Math.round((gA + gC) / 2);
+  const gA = top2 - (700 - (opt.up ?? 0) + a.des), gC = (1130 - (opt.up ?? 0) - d.asc) - bot2, g = Math.round((gA + gC) / 2);
   const B1 = top2 - g - a.des, B3 = bot2 + g + d.asc;
   put(L1, 64, X0, B1); put(L2, big, X0, B2); const end3 = put(L3, 64, X0, B3);
   // 栏目条: red rule 63×6 at (96,146), label 40 px, 24 px after it, centred on y=150
   x.fillStyle = RED; x.fillRect(96, 146, 63, 6);
   x.font = font(40); const lm = x.measureText('轻伴手记・01'); const lb = 150 + (lm.actualBoundingBoxAscent - lm.actualBoundingBoxDescent) / 2;
   x.fillStyle = INK; x.fillText('轻伴手记・01', 96 + 63 + 24, lb);
-  // seal 轻伴 (app's CnSeal): 72 wide, 朱红, thin paper line inside
-  const sw = 72, sh = 13 + 14 + 2 * 40 * 1.12, sx = X1 - sw, sy = opt.sealY;
-  x.fillStyle = RED; x.beginPath(); x.roundRect(sx, sy, sw, sh, 6); x.fill();
-  x.strokeStyle = SEALTXT; x.globalAlpha = .85; x.lineWidth = 1.5; x.beginPath(); x.roundRect(sx + 5.75, sy + 5.75, sw - 11.5, sh - 11.5, 3); x.stroke(); x.globalAlpha = 1;
-  x.fillStyle = SEALTXT; x.font = font(40); x.textAlign = 'center'; x.textBaseline = 'middle';
-  x.fillText('轻', sx + sw / 2, sy + 13 + 40 * 1.12 / 2); x.fillText('伴', sx + sw / 2, sy + 13 + 40 * 1.12 * 1.5); x.textAlign = 'left';
-  return { B1, B2, B3, g, gA, gC, ink1: [B1 - a.asc, B1 + a.des, a.w], ink2: [top2, bot2, b.w], ink3: [B3 - d.asc, B3 + d.des, d.w], end3, seal: [sx, sy, sx + sw, sy + sh] };
+  // seal 轻伴. v2 (Tengbo 2026-12-16 23:21): 墨色线框和字，直角，字和边框之间留 10%；右上，顶边 136，右边 966，宽 72 不变
+  const sw = 72, bw = 3, pad = sw * .1, sy = opt.sealY, sx = X1 - sw, CH = ['轻', '伴'];
+  x.font = font(100); const gm = CH.map(t => x.measureText(t));
+  const inkW = Math.max(...gm.map(m => m.actualBoundingBoxLeft + m.actualBoundingBoxRight)) / 100;
+  const inkH = gm.map(m => (m.actualBoundingBoxAscent + m.actualBoundingBoxDescent) / 100);
+  const px = (sw - 2 * bw - 2 * pad) / inkW, gap = pad * .6, sh = 2 * bw + 2 * pad + px * (inkH[0] + inkH[1]) + gap;
+  x.strokeStyle = INK; x.lineWidth = bw; x.strokeRect(sx + bw / 2, sy + bw / 2, sw - bw, sh - bw);
+  x.fillStyle = INK; x.font = font(px); x.textBaseline = 'alphabetic';
+  let yy = sy + bw + pad;
+  CH.forEach(t => { const m = x.measureText(t), w = m.actualBoundingBoxLeft + m.actualBoundingBoxRight;
+    x.fillText(t, sx + sw / 2 - w / 2 + m.actualBoundingBoxLeft, yy + m.actualBoundingBoxAscent); yy += m.actualBoundingBoxAscent + m.actualBoundingBoxDescent + gap; });
+  x.font = font(64); const comma = x.measureText('之后，').width - x.measureText('之后').width;
+  return { B1, B2, B3, g, gA, gC, ink1: [B1 - a.asc, B1 + a.des, a.w], ink2: [top2, bot2, b.w], ink3: [B3 - d.asc, B3 + d.des, d.w], end3, seal: [sx, sy, sx + sw, sy + sh], sealPx: px, big: 290, comma };
 };
 </script>
