@@ -16,13 +16,14 @@ for (const c of cards) for (const t of [c.lead, c.title, c.head, ...(c.lines || 
   const bad = [...t].filter(ch => /[\x20-\x2F\x3A-\x40\x5B-\x60\x7B-\x7E]/.test(ch) && ch !== '+');
   if (bad.length) throw new Error(`半角字符 ${JSON.stringify(bad)} in ${t}`);
 }
-const i = process.argv.indexOf('--body'), body = i > 0 ? +process.argv[i + 1] : 74;
-const dir = `out/body${body}`; mkdirSync(`${dir}/1080`, { recursive: true }); mkdirSync(`${dir}/2倍`, { recursive: true });
+const i = process.argv.indexOf('--body'), body = i > 0 ? +process.argv[i + 1] : 72;
+const j = process.argv.indexOf('--flip-wt'), flipWt = j > 0 ? +process.argv[j + 1] : 0; // 反差卡大字的字重，默认 900
+const dir = `out/body${body}${flipWt ? '-flip' + flipWt : ''}`; mkdirSync(`${dir}/1080`, { recursive: true }); mkdirSync(`${dir}/2倍`, { recursive: true });
 const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1080, height: 1440 } });
 await p.goto(new URL('cards.html', import.meta.url).href);
 const report = {};
 for (const c of cards) for (const s of [1, 2]) {
-  const info = await p.evaluate(([c, s, body]) => window.draw({ ...c, label: '断食小抄・03' }, s, { body }), [c, s, body]);
+  const info = await p.evaluate(([c, s, body, flipWt]) => window.draw({ ...c, label: '断食小抄・03' }, s, { body, flipWt }), [c, s, body, flipWt]);
   if (s === 1) report[c.name] = info;
   const data = await p.evaluate(() => document.getElementById('c').toDataURL('image/png'));
   writeFileSync(`${dir}/${s === 1 ? '1080' : '2倍'}/1224-断食小抄03-${c.name}${s === 2 ? '-2160x2880' : ''}.png`, Buffer.from(data.split(',')[1], 'base64'));
