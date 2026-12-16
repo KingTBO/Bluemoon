@@ -41,7 +41,7 @@ const mp4 = join(OUT, `20261220-幕后60秒${x2}.mp4`), wav = join(OUT, 'music.w
 const run = (cmd, args) => { const r = spawnSync(cmd, args, { stdio: 'inherit' }); if (r.status) process.exit(r.status ?? 1); };
 
 if (stills) {
-  for (const t of [2.5, 4.8, 9, 11.6, 13.6, 16.2, 17.4, 19.5, 21.8, 25.4, 29.4, 35, 38.2, 44, 47]) {
+  for (const t of [2.5, 5, 9, 11.6, 13.1, 14.4, 16.4, 17.7, 19.8, 22, 25.4, 29.4, 35, 38.2, 44]) {
     await page.evaluate(t => window.draw(t), t);
     await page.screenshot({ path: join(OUT, `still-${t.toFixed(1).padStart(4, '0')}.png`) });
   }
@@ -71,12 +71,13 @@ if (stills) {
   // 口播：先把整段录音清理一遍，再按组切开摆好，量过响度提到 -16 LUFS。
   // 清理（Tengbo，2026-12-16：「杂音很多，听得见呼吸冲击话筒的声音」。量过：原来那道压缩把呼吸声相对人声抬高了 9 dB，换掉了）：
   //   只用录音的第一个声道（手机两个话筒在 1 kHz 以上差别很大，加在一起会发虚、像有两个声音叠着）；先调到 -20 LUFS，后面的门限才对得上；
-  //   切掉 80 Hz 以下；很轻的扩展器把字与字之间的气声压一点；低频收 4 dB（嘴离话筒近，低频偏多），1.8 kHz 和 3.6 kHz 各提一点；只压最响的峰。
+  //   切掉 80 Hz 以下；低频收 3 dB（嘴离话筒近，低频偏多），1.8 kHz 提 2 dB；只压最响的峰。
+  //   第三版录音很干净（停顿里 -65 dBFS 以下，没有气声），他要「原音最纯粹」，所以扩展器也拿掉了，除此之外不动。
   //   不用降噪：RNNoise 试过，他听到「重音」（它会动人声的细节，句尾最明显），而录音本身的底噪比人声低 39 dB，用不着。
  if (voiceFile) {
   const lufs = (args) => { const r = spawnSync('ffmpeg', ['-hide_banner', '-nostats', ...args, '-f', 'null', '-'], { encoding: 'utf8' }); return Number(/I:\s+(-?[\d.]+) LUFS/.exec(r.stderr.slice(r.stderr.lastIndexOf('Summary')))[1]); };
   const pre = -20 - lufs(['-i', voiceFile, '-af', 'pan=mono|c0=c0,ebur128']);
-  const clean = `[0:a]pan=mono|c0=c0,aresample=48000,volume=${pre.toFixed(2)}dB,highpass=f=80:poles=2,highpass=f=80:poles=2,agate=threshold=0.022:ratio=1.7:range=0.35:attack=4:release=140:knee=6:detection=rms,lowshelf=f=220:g=-4:t=q:w=0.7,equalizer=f=1800:t=q:w=0.8:g=2.5,equalizer=f=3600:t=q:w=1:g=1.5,acompressor=threshold=-18dB:ratio=2.5:attack=10:release=120:knee=4,asplit=${voice.length}${voice.map((_, i) => `[c${i}]`).join('')}`;
+  const clean = `[0:a]pan=mono|c0=c0,aresample=48000,volume=${pre.toFixed(2)}dB,highpass=f=80:poles=2,highpass=f=80:poles=2,lowshelf=f=220:g=-3:t=q:w=0.7,equalizer=f=1800:t=q:w=0.8:g=2,acompressor=threshold=-18dB:ratio=2.5:attack=10:release=120:knee=4,asplit=${voice.length}${voice.map((_, i) => `[c${i}]`).join('')}`;
   const PRE = .12, POST = .3, cuts = voice.map(([at, a, b], i) => `[c${i}]atrim=${(a - PRE).toFixed(3)}:${(b + POST).toFixed(3)},asetpts=PTS-STARTPTS,afade=t=in:d=0.04,afade=t=out:st=${(b - a + PRE + POST - .15).toFixed(3)}:d=0.15,adelay=${Math.round((at - PRE) * 1000)}:all=1[v${i}]`);
   const chain = g => `${clean};${cuts.join(';')};${voice.map((_, i) => `[v${i}]`).join('')}amix=inputs=${voice.length}:normalize=0,volume=${g.toFixed(2)}dB,alimiter=limit=0.84:level=false,apad=whole_dur=${duration},aformat=sample_rates=48000:channel_layouts=stereo`;
   const loud = g => lufs(['-i', voiceFile, '-filter_complex', chain(g) + ',ebur128']);
