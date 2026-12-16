@@ -1,6 +1,6 @@
 <!doctype html>
 <meta charset="utf-8">
-<!-- 12/20 置顶视频，幕后预告片（样片），55 秒（文件夹名里的 60 秒是最初的长度）。画面只由时间 t（秒）决定：make.mjs 逐帧调用 window.draw(t) 再截图。
+<!-- 12/20 置顶视频，幕后预告片（样片），48 秒（文件夹名里的 60 秒是最初的长度）。画面只由时间 t（秒）决定：make.mjs 逐帧调用 window.draw(t) 再截图。
      口播先用字幕代替。全片没有任何 App 界面（Tengbo，2026-12-16）：日和月是画出来的，不是截图，也不冒充实拍。
      颜色、字体和图文卡片是同一套（规范表.md）。只有移动、画线和淡入淡出，没有弹跳、扫光、粒子。
      朱红只用在三处：栏目标签的短线、开头的落日（账号头像「落日与筷」）、白天的太阳。
@@ -20,12 +20,10 @@
   #sub i { font-style: normal; }
   #sub { left: 96px; width: 888px; top: 1236px; text-align: center; font-size: 40px; font-weight: 600; line-height: 1.3; color: var(--ink2); letter-spacing: .02em; }
 
-  /* 7 · the real code */
-  #file { left: 96px; top: 400px; font: 400 25px/1 'XHS Mono'; color: var(--ink2); }
-  #filehr { position: absolute; left: 96px; top: 448px; width: 888px; height: 2px; background: var(--hair); }
-  #code { position: absolute; left: 96px; top: 482px; width: 888px; font: 400 26px/44px 'XHS Mono'; font-variant-ligatures: none; }
-  #code div { white-space: pre-wrap; padding-left: 4ch; text-indent: -4ch; margin-bottom: 8px; }
-  #code div.c { color: var(--ink2); }
+  /* the real code, small and quiet under the sky it decides (no shot of its own, no line of voice) */
+  #file { left: 96px; top: 826px; font: 400 19px/1 'XHS Mono'; }
+  #code { position: absolute; left: 96px; top: 864px; width: 888px; font: 400 19px/32px 'XHS Mono'; font-variant-ligatures: none; }
+  #code div { white-space: pre-wrap; padding-left: 4ch; text-indent: -4ch; margin-bottom: 4px; }
 
   /* 8 · the point; 9 · the name */
   #say { left: 96px; top: 560px; font-size: 64px; font-weight: 900; line-height: 1.7; letter-spacing: .02em; }
@@ -52,7 +50,7 @@
 </svg>
 <div id="label" class="abs"><i></i><span>轻伴手记・01</span></div>
 
-<div id="file" class="abs">mobile/lib/core/sun.dart</div><div id="filehr"></div>
+<div id="file" class="abs">mobile/lib/core/sun.dart</div>
 <div id="code"></div>
 
 <div id="say" class="abs"><span id="say1">计时器，从来不该被默认收钱。</span><span id="say2">健康，更是一样。</span></div>
@@ -68,15 +66,14 @@ const hex = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16));
 const mix = (a, b, k) => { const x = hex(a), y = hex(b); return `rgb(${x.map((v, i) => Math.round(v + (y[i] - v) * clamp(k))).join(' ')})`; };
 const hold = (t, a, b, f = .6) => fade(t, a, a + f) * (1 - fade(t, b - f, b));   // in at a, gone by b
 
-// ── the timeline, in seconds: nine shots, fifty-five seconds ───────────────────────────────────────────────────────────────
+// ── the timeline, in seconds: eight shots, forty-eight seconds ───────────────────────────────────────────────────────────────
 const T = {
   label: [0.4, 1.2],
   carry: [0.2, 3.0], lay: [3.2, 4.4], grow: [3.3, 4.5], sink: [4.5, 5.9], sunOut: [6.3, 6.8],
   rings: [6.9, 8.8], paid: [11.7, 12.5], one: [13.9, 14.7], ringOut: [16.6, 17.4],
-  night: [16.8, 18.2], wax: [18.4, 30.8], swell: [17.0, 31.0], dawn: [24.6, 26.6], skyOut: [33.4, 34.1],
-  code: [34.3, 40.2],
-  say1: 41.6, say2: 44.6, sayOut: [48.8, 49.8],
-  name: [50.3, 53.9], labelOut: [53.2, 54.0], end: 55.0,
+  night: [16.8, 18.2], wax: [18.4, 29.4], swell: [17.0, 29.4], dawn: [23.4, 25.4], code: 19.8, skyOut: [31.6, 32.3],
+  say1: 33.4, say2: 36.4, sayOut: [40.4, 41.4],
+  name: [43.8, 47.0], labelOut: [46.3, 47.1], end: 48.0,
 };
 // the voice, as subtitles until it is recorded: [from, to, words]
 const SUBS = [
@@ -85,13 +82,12 @@ const SUBS = [
   [7.0, 9.4, '帮人计时的<i class="as"></i>App，长得都差不多。'],
   [9.6, 11.6, '一个一尘不染的圆圈。'],
   [11.8, 13.8, '很多还要先订阅。'],
-  [15.0, 17.0, '我想把天放进去。'],
-  [18.0, 20.2, '所以自己做了一个。'],
-  [20.5, 23.8, '夜里断食，月亮一点点亮起来。'],
-  [26.6, 29.6, '天亮了，换成太阳，接着亮。'],
-  [30.3, 33.1, '到了目标，正好圆满。'],
-  [34.6, 39.5, '背面是几行代码，决定此刻是月亮，还是太阳。'],
-  [50.5, 53.4, '它叫轻伴，还在做。'],
+  [15.0, 17.0, '我想把时间放进去。'],
+  [18.2, 20.8, '时间最好的样子，是天空。'],
+  [24.4, 26.8, '从月亮，到太阳。'],
+  [28.8, 31.4, '到了目标，正好圆满。'],
+  [41.8, 43.6, '所以自己做了一个。'],
+  [44.0, 46.6, '它叫轻伴，还在做。'],
 ];
 window.DURATION = T.end; window.FPS = 30;
 
@@ -110,7 +106,7 @@ window.setup = ({ code }) => {
   for (const id of ['stickA', 'stickB']) $(id).setAttribute('d', 'M0 -7 L626.5 -13.5 A13.5 13.5 0 0 1 626.5 13.5 L0 7 A7 7 0 0 1 0 -7 Z');
   // the code, exactly as it stands in the repository (make.mjs reads it from sun.dart)
   $('code').innerHTML = '';
-  code.forEach(line => { const d = document.createElement('div'); d.textContent = line; if (line.trim().startsWith('//')) d.className = 'c'; $('code').appendChild(d); });
+  code.forEach(line => { const d = document.createElement('div'); d.textContent = line; $('code').appendChild(d); });
   // paper: the same pale fibres as the cards (same seed)
   const cv = $('grain'), c = cv.getContext('2d'), dpr = window.devicePixelRatio || 1;
   cv.width = 1080 * dpr; cv.height = 1440 * dpr; c.scale(dpr, dpr);
@@ -158,26 +154,25 @@ window.draw = t => {
   const night = fade(t, ...T.night) * (1 - fade(t, ...T.dawn)), dawn = fade(t, ...T.dawn), sky = fade(t, T.ringOut[0], T.night[1]) * (1 - fade(t, ...T.skyOut));
   document.body.style.background = mix('#FBF6EC', '#2E2D2A', night); o('grain', 1 - night);
   $('label').style.color = $('sub').style.color = mix('#6D6658', '#CFC8B8', night);
-  const R = 104 + 86 * fade(t, T.swell[0], T.swell[0] + 2) + 30 * span(t, T.swell[0] + 2, T.swell[1]), CX = 540, CY = 680;
+  const up = fade(t, T.swell[0], T.swell[0] + 2), R = 104 + 76 * up + 20 * span(t, T.swell[0] + 2, T.swell[1]), CX = 540, CY = 680 - 110 * up;   // it rises a little, to leave room for the code
   const p = span(t, ...T.wax), f = .04 + .96 * (.5 * p + .5 * ease(p));                                  // an even pace, eased only at its two ends
-  for (const id of ['moonDark', 'sunRest']) $(id).setAttribute('r', R.toFixed(2));
+  for (const id of ['moonDark', 'sunRest']) { $(id).setAttribute('r', R.toFixed(2)); $(id).setAttribute('cy', CY.toFixed(2)); }
   const kx = (R * Math.abs(1 - 2 * f)).toFixed(2), rr = R.toFixed(2);
   const lit = `M${CX} ${(CY - R).toFixed(2)} A${rr} ${rr} 0 0 1 ${CX} ${(CY + R).toFixed(2)} A${kx} ${rr} 0 0 ${f < .5 ? 0 : 1} ${CX} ${(CY - R).toFixed(2)} Z`;
   $('moonLit').setAttribute('d', lit); $('sunLit').setAttribute('d', lit);
   $('moonDark').style.opacity = (1 - dawn).toFixed(4);
   o('daySun', fade(t, T.dawn[1] - .5, T.dawn[1] + .9));                    // the moon's light melts into the daylight first, then the sun is there
   o('moon', sky);
+  // the code that decides which of the two it is, line by line under the disc, in the colour of the hour; it leaves with the sky
+  $('file').style.color = $('code').style.color = mix('#6D6658', '#CFC8B8', night);
+  o('file', .8 * fade(t, T.code, T.code + .6) * sky);
+  [...$('code').children].forEach((d, i) => { d.style.opacity = ((i ? .8 : .55) * fade(t, T.code + .5 + i * .5, T.code + 1.1 + i * .5) * sky).toFixed(4); });
 
-  // 7 · the code, line by line
-  const codeOut = 1 - fade(t, T.code[1] - .6, T.code[1]);
-  o('file', fade(t, T.code[0], T.code[0] + .6) * codeOut); o('filehr', fade(t, T.code[0], T.code[0] + .6) * codeOut);
-  [...$('code').children].forEach((d, i) => { d.style.opacity = (fade(t, T.code[0] + .5 + i * .42, T.code[0] + 1.0 + i * .42) * codeOut).toFixed(4); });
-
-  // 8 · the point: two lines, then three seconds in which nothing moves
+  // 7 · the point: two lines, then three seconds in which nothing moves
   const sayOut = 1 - fade(t, ...T.sayOut);
   o('say1', fade(t, T.say1, T.say1 + .9) * sayOut); o('say2', fade(t, T.say2, T.say2 + .9) * sayOut);
 
-  // 9 · the name; the last second is paper
+  // 8 · the name; the last second is paper
   o('name', hold(t, T.name[0], T.name[1], .8)); o('still', hold(t, T.name[0] + .7, T.name[1], .8));
 
   const s = SUBS.find(s => t >= s[0] && t <= s[1]);
