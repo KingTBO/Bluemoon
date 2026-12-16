@@ -3,3 +3,4 @@ out-*x/
 video/*/out/
 .models/
 video/*/cover/out/
+single/*/out/
