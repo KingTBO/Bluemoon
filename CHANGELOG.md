@@ -6,6 +6,10 @@ Categories: **feature**, **fix**, **design**, **copy**, **docs**, **performance*
 
 Bluemoon and the China edition 轻伴 are kept apart for testers (Tengbo, 2026-12-06): a change only to 轻伴 says so in its first sentence (start it with "轻伴 (China edition):" or name the China edition), and Bluemoon's TestFlight "What to Test" leaves it out (`mobile/tool/testflight_external.mjs`). A change to both does not name 轻伴 in its first sentence.
 
+## 0.271.3
+- **fix**: on Android the running fast's card (and its status bar chip) now comes back by itself after the app is updated or the phone restarts. Android takes an app's notifications and alarms away then, and the card stayed gone until the app was opened again (Tengbo, 2026-12-15, Pixel: "I see one time the timers on the home screen & the lock screen, but then its gone"; a test app is updated by Play often). A small receiver puts the card and the Home Screen widgets' next redraw back on both.
+- **chore**: the "livecard" check now also updates the app and restarts the emulator with a fast running, and fails if the card does not come back.
+- Tested: `test/version_test.dart`; the Kotlin is built by this pull request's Android jobs, and "livecard" without the fix: the card was gone after an app update (0 cards) and after a restart (0 cards); then with it.
 ## 0.271.2
 
 - **chore**: 轻伴 (China edition): its TestFlight builds start again at 1 under a new TestFlight version, 0.271.0. Tengbo asked "where is that 720 coming from lol": on 15 December App Store Connect refused one sign-in (HTTP 401) while a build was numbered, the script fell back to the workflow's run number (718), and every build after it counted on from there (719, 720); Apple never lets a version's build numbers go back down, so Tengbo picked "换新版本 0.271.0，从 1 开始". Apple fully reviews the first build of the new version once.

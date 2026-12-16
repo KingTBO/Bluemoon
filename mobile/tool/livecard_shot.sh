@@ -111,6 +111,26 @@ post reached "$(fast $((18 * H + 40 * M)) $((-40 * M)) 0 0 en)";   shade shade-r
 post zh "$(fast $((54 * M)) $((17 * H + 6 * M)) 0 0 zh)";          shade shade-zh
 adb shell dumpsys notification --noredact | grep -A12 "pkg=$PKG.*id=7301" | head -30 | tr -d '\r' || true
 
+# The card must come back by itself when Android has taken it away: after the app is updated (Play updates a test app
+# often) and after the phone restarts. Android removes an app's notifications and alarms then (0.271.3; Tengbo,
+# 2026-12-15: on his Pixel the card "one time" showed, "but then its gone").
+post update "$(fast $((2 * H)) $((14 * H)) 0 0 en)"
+adb install -r "$APK" >/dev/null || { echo "::error::The test APK does not install again."; exit 1; }
+for _ in 1 2 3 4 5; do sleep 3; [ "$(there)" -ge 1 ] 2>/dev/null && break; done
+n=$(there); echo "cards after an app update: $n"
+if [ "${n:-0}" -ge 1 ]; then shade shade-after-update; else echo "::error::The card was gone after the app was updated and did not come back."; MISSING=1; fi
+adb reboot
+adb wait-for-device
+up=
+for _ in $(seq 120); do [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && { up=1; break; }; sleep 2; done
+[ -n "$up" ] || { echo "::error::The emulator did not start again after a restart."; MISSING=1; }
+sleep 10
+adb shell input keyevent 82; adb shell wm dismiss-keyguard; sleep 2
+for _ in 1 2 3 4 5; do [ "$(there)" -ge 1 ] 2>/dev/null && break; sleep 3; done
+n=$(there); echo "cards after a restart: $n"
+if [ "${n:-0}" -ge 1 ]; then shade shade-after-restart; else echo "::error::The card was gone after the phone restarted and did not come back."; MISSING=1; fi
+adb shell dumpsys notification --noredact | grep -A12 "pkg=$PKG.*id=7301" | head -20 | tr -d '\r' || true
+
 python3 -m pip install --quiet pillow 2>/dev/null || python3 -m pip install --quiet --break-system-packages pillow 2>/dev/null
 python3 - "$OUT" <<'PY'
 import base64, glob, io, os, sys
