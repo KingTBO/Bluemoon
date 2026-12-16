@@ -1,7 +1,9 @@
 // 12/20 置顶视频，幕后预告片（样片，49 秒；文件夹名里的 60 秒是最初的长度）：逐帧画 film.html，再用 ffmpeg 合成 MP4（1080×1440，30fps，H.264）。
-// 口播还没录，用字幕代替。铺底音乐由 music.py 算出来（numpy），再合进 MP4（AAC）。全片没有 App 界面，不需要录屏。
+// 口播还没录，用字幕代替。默认出无声样片（Tengbo，2026-12-16：「先把背景音乐去掉吧」，等他的录音）。
+// 要听铺底音乐时加 --music：music.py 把它算出来（numpy），再合进 MP4（AAC）。全片没有 App 界面，不需要录屏。
 //   node marketing/xiaohongshu/video/20261220-幕后60秒/make.mjs            样片 out/20261220-幕后60秒.mp4
 //   node marketing/xiaohongshu/video/20261220-幕后60秒/make.mjs --stills    只出定格，检查画面用
+//   node marketing/xiaohongshu/video/20261220-幕后60秒/make.mjs --music     出完画面再合上铺底音乐
 //   node marketing/xiaohongshu/video/20261220-幕后60秒/make.mjs --mux       画面不重画，只重做音乐再合一次
 import { execSync, spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, rmSync, existsSync, writeFileSync } from 'node:fs';
@@ -17,7 +19,7 @@ const at = src.findIndex(l => l.startsWith('/// 1 = moon, 0 = sun')), end = src.
 const code = src.slice(at, end + 1);
 if (at < 0 || code.length !== 7 || !code[1].startsWith('double moonAmt(')) { console.error('sun.dart 里的 moonAmt 变了，先看一眼再出片'); process.exit(1); }
 if (!existsSync(join(HERE, '..', '..', '.fonts', 'NotoSerifSC-VF.ttf'))) { console.error('先跑一次 node marketing/xiaohongshu/render.mjs，把字体下载到 .fonts/'); process.exit(1); }
-const stills = process.argv.includes('--stills'), muxOnly = process.argv.includes('--mux');
+const stills = process.argv.includes('--stills'), muxOnly = process.argv.includes('--mux'), music = muxOnly || process.argv.includes('--music');
 
 rmSync(FRAMES, { recursive: true, force: true }); mkdirSync(FRAMES, { recursive: true });
 const browser = await chromium.launch({ args: ['--force-color-profile=srgb', '--font-render-hinting=none', '--allow-file-access-from-files'] });
@@ -50,9 +52,11 @@ if (stills) {
   console.log('样片', mp4, `${duration} 秒，${n} 帧`);
  }
   // 音乐：按片子自己的时间线落音，用到 App 里的 start / goal / tick 三个声音
+ if (music) {
   writeFileSync(join(OUT, 'timeline.json'), JSON.stringify(timeline));
   run('python3', [join(HERE, 'music.py'), join(OUT, 'timeline.json'), wav, join(REPO, 'mobile', 'assets', 'sounds'), '-6']);
   run('ffmpeg', ['-y', '-loglevel', 'error', '-i', mp4, '-i', wav, '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-movflags', '+faststart', '-shortest', withMusic]);
   console.log('带音乐', withMusic);
+ }
 }
 await browser.close();
