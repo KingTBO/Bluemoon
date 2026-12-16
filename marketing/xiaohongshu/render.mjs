@@ -3,6 +3,7 @@
 //
 //   node marketing/xiaohongshu/render.mjs                 every post, the stress test, the review sheet
 //   node marketing/xiaohongshu/render.mjs --only 20261219-断食小抄-01   one post (its file name, or its id), no sheets
+//   node marketing/xiaohongshu/render.mjs --scale 2                     the same cards at twice the pixels, into out-2x/
 //   node marketing/xiaohongshu/render.mjs --clean         empty out/ first
 //
 // Needs Node 18+ and Playwright with Chromium (as mobile/tool/spring_tab_icons.mjs does), and curl for the first run,
@@ -17,9 +18,11 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-const HERE = dirname(fileURLToPath(import.meta.url)), REPO = join(HERE, '..', '..'), OUT = join(HERE, 'out');
-const rel = p => relative(REPO, p).replaceAll('\\', '/');
 const args = process.argv.slice(2), only = args.includes('--only') ? args[args.indexOf('--only') + 1] : null;
+// --scale 2：同样的版式按两倍像素导出（2160×2880），放在 out-2x/，不进仓库
+const SCALE = args.includes('--scale') ? +args[args.indexOf('--scale') + 1] : 1;
+const HERE = dirname(fileURLToPath(import.meta.url)), REPO = join(HERE, '..', '..'), OUT = join(HERE, SCALE === 1 ? 'out' : `out-${SCALE}x`);
+const rel = p => relative(REPO, p).replaceAll('\\', '/');
 const json = p => JSON.parse(readFileSync(join(HERE, p), 'utf8'));
 const stop = msg => { console.error('\n✗ ' + msg + '\n'); process.exit(1); };
 
@@ -170,7 +173,7 @@ const report = [], failures = [];
 for (const post of posts) for (const card of post.draw) {
   const size = sizeOf(card.template), file = join(OUT, card.out), where = `${post.id}/${card.name}`;
   const photoFile = card.photo ? join(HERE, card.photo) : null, photo = photoFile && existsSync(photoFile) ? pathToFileURL(photoFile).href : null;
-  const page = await browser.newPage({ viewport: { width: size.w, height: size.h }, deviceScaleFactor: 1 });
+  const page = await browser.newPage({ viewport: { width: size.w, height: size.h }, deviceScaleFactor: SCALE });
   await page.addInitScript(d => { window.CARD = d; }, { card, size, safe: safeOf(size), colors, fonts, photo });
   await page.goto(pathToFileURL(join(HERE, 'templates', 'card.html')).href);
   await page.waitForFunction(() => window.REPORT, null, { timeout: 30000 });

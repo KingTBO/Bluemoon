@@ -163,7 +163,8 @@
 
   // ── paper: a few pale fibres, the same on every card (a fixed seed), nothing else ──────────────────────────────────
   const cv = document.getElementById('grain'), g = cv.getContext('2d');
-  cv.width = C.size.w; cv.height = C.size.h;
+  const dpr = window.devicePixelRatio || 1; // --scale 2：纤维也按两倍像素画，不是放大
+  cv.width = C.size.w * dpr; cv.height = C.size.h * dpr; g.scale(dpr, dpr);
   let seed = 20270214;
   const rnd = () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   g.lineCap = 'round';

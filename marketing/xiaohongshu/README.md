@@ -24,6 +24,7 @@ node marketing/xiaohongshu/render.mjs
 | `node marketing/xiaohongshu/render.mjs` | 全部重渲（先清空 `out/`） |
 | `node marketing/xiaohongshu/render.mjs --only 20261222-今天的天-01` | 只渲一篇（写它封面的文件名，不带 `.png`），改字时看得快；不重画联系表 |
 | `node marketing/xiaohongshu/render.mjs --only 20261222-今天的天-01 --clean` | 只渲一篇，并先清空 `out/` |
+| `node marketing/xiaohongshu/render.mjs --scale 2 --only 20261217-断食小抄-01` | 同样的版式按两倍像素导出（2160×2880，更清楚），放在 `out-2x/`，不进仓库；可以和 `--only` 一起用 |
 
 需要：Node 18 以上、Playwright 带 Chromium（和 `mobile/tool/spring_tab_icons.mjs` 一样）、第一次要 `curl` 下载字体。
 没有 Playwright 就装一次：`npm i -g playwright && npx playwright install chromium`。
