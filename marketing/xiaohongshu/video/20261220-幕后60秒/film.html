@@ -1,6 +1,6 @@
 <!doctype html>
 <meta charset="utf-8">
-<!-- 12/20 置顶视频，60 秒幕后预告片（样片）。画面只由时间 t（秒）决定：make.mjs 逐帧调用 window.draw(t) 再截图。
+<!-- 12/20 置顶视频，幕后预告片（样片），55 秒（文件夹名里的 60 秒是最初的长度）。画面只由时间 t（秒）决定：make.mjs 逐帧调用 window.draw(t) 再截图。
      口播先用字幕代替。全片没有任何 App 界面（Tengbo，2026-12-16）：日和月是画出来的，不是截图，也不冒充实拍。
      颜色、字体和图文卡片是同一套（规范表.md）。只有移动、画线和淡入淡出，没有弹跳、扫光、粒子。
      朱红只用在三处：栏目标签的短线、开头的落日（账号头像「落日与筷」）、白天的太阳。
@@ -27,12 +27,7 @@
   #code div { white-space: pre-wrap; padding-left: 4ch; text-indent: -4ch; margin-bottom: 8px; }
   #code div.c { color: var(--ink2); }
 
-  /* 8 · one stroke a day */
-  #day { left: 96px; top: 930px; font-size: 72px; font-weight: 700; line-height: 1; }
-  #date { right: 96px; top: 956px; font-size: 34px; font-weight: 500; line-height: 1; color: var(--ink2); letter-spacing: .04em; }
-  #undone { left: 96px; top: 1036px; font-size: 38px; font-weight: 500; line-height: 1; color: var(--ink2); letter-spacing: .3em; }
-
-  /* 9 · the point; 10 · the name */
+  /* 8 · the point; 9 · the name */
   #say { left: 96px; top: 560px; font-size: 64px; font-weight: 900; line-height: 1.7; letter-spacing: .02em; }
   #say span { display: block; }
   #name { left: 0; width: 1080px; top: 560px; text-align: center; font-size: 168px; font-weight: 900; line-height: 1; letter-spacing: .12em; text-indent: .12em; }
@@ -54,15 +49,12 @@
        when day comes it is a sun, as far along as the moon was, and it goes on filling. No screen of the app. -->
   <g id="moon"><circle id="moonDark" cx="540" cy="680" r="200" fill="#3D3C38"/><path id="moonLit" fill="#FBF6EC"/>
     <g id="daySun"><circle id="sunRest" cx="540" cy="680" r="200" fill="#B7312C" fill-opacity=".13"/><path id="sunLit" fill="#B7312C"/></g></g>
-  <!-- 8 · one stroke a day -->
-  <g id="strokes"><line id="base" x1="96" y1="860" x2="96" y2="860" stroke="#2E2D2A" stroke-opacity=".2" stroke-width="2"/><g id="days"></g></g>
 </svg>
 <div id="label" class="abs"><i></i><span>轻伴手记・01</span></div>
 
 <div id="file" class="abs">mobile/lib/core/sun.dart</div><div id="filehr"></div>
 <div id="code"></div>
 
-<div id="day" class="abs"></div><div id="date" class="abs"></div><div id="undone" class="abs">未完成</div>
 <div id="say" class="abs"><span id="say1">计时器，从来不该被默认收钱。</span><span id="say2">健康，更是一样。</span></div>
 <div id="name" class="abs">轻伴</div><div id="still" class="abs">还在做</div>
 <div id="sub" class="abs"></div>
@@ -76,15 +68,15 @@ const hex = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16));
 const mix = (a, b, k) => { const x = hex(a), y = hex(b); return `rgb(${x.map((v, i) => Math.round(v + (y[i] - v) * clamp(k))).join(' ')})`; };
 const hold = (t, a, b, f = .6) => fade(t, a, a + f) * (1 - fade(t, b - f, b));   // in at a, gone by b
 
-// ── the timeline, in seconds: ten shots, sixty seconds ───────────────────────────────────────────────────────────────
+// ── the timeline, in seconds: nine shots, fifty-five seconds ───────────────────────────────────────────────────────────────
 const T = {
   label: [0.4, 1.2],
   carry: [0.2, 3.0], lay: [3.2, 4.4], grow: [3.3, 4.5], sink: [4.5, 5.9], sunOut: [6.3, 6.8],
   rings: [6.9, 8.8], paid: [11.7, 12.5], one: [13.9, 14.7], ringOut: [16.6, 17.4],
   night: [16.8, 18.2], wax: [18.4, 30.8], swell: [17.0, 31.0], dawn: [24.6, 26.6], skyOut: [33.4, 34.1],
-  code: [34.3, 40.0], days: [40.5, 44.3], strokes: [40.0, 46.0], undone: 44.5,
-  say1: 46.6, say2: 49.6, sayOut: [53.8, 54.8],
-  name: [55.3, 58.9], labelOut: [58.2, 59.0], end: 60.0,
+  code: [34.3, 40.2],
+  say1: 41.6, say2: 44.6, sayOut: [48.8, 49.8],
+  name: [50.3, 53.9], labelOut: [53.2, 54.0], end: 55.0,
 };
 // the voice, as subtitles until it is recorded: [from, to, words]
 const SUBS = [
@@ -99,25 +91,11 @@ const SUBS = [
   [26.6, 29.6, '天亮了，换成太阳，接着亮。'],
   [30.3, 33.1, '到了目标，正好圆满。'],
   [34.6, 39.5, '背面是几行代码，决定此刻是月亮，还是太阳。'],
-  [40.6, 45.5, '做到今天，第五十五天，还没做完。'],
-  [55.5, 58.4, '它叫轻伴，还在做。'],
+  [50.5, 53.4, '它叫轻伴，还在做。'],
 ];
 window.DURATION = T.end; window.FPS = 30;
 
-// ── one stroke per day: its height is that day's number of commits (commits.json, real) ─────────────────────────────
-let DAYS = [];
-const X0 = 96, PITCH = 888 / 55, BASE = 860, slotX = i => X0 + PITCH * (i + .5);
-const tall = c => 14 + 130 * Math.sqrt(c / 113);
-window.setup = ({ days, code }) => {
-  DAYS = days;
-  const g = $('days'); g.innerHTML = '';
-  DAYS.forEach((d, i) => {
-    const known = d.commits != null, r = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
-    r.setAttribute('x', slotX(i) - 3.5); r.setAttribute('width', 7); r.dataset.h = known ? (d.commits ? tall(d.commits) : 0) : 44;
-    if (known) r.setAttribute('fill', '#2E2D2A');
-    else { r.setAttribute('fill', 'none'); r.setAttribute('stroke', '#6D6658'); r.setAttribute('stroke-width', 1.5); r.setAttribute('stroke-dasharray', '4 4'); }
-    g.appendChild(r);
-  });
+window.setup = ({ code }) => {
   // nine round timers: the same ring, the same number in the middle, only the time differs
   const NS = 'http://www.w3.org/2000/svg', R = 104, LEN = 2 * Math.PI * R, rg = $('rings'); rg.innerHTML = '';
   ['06:20', '11:45', '03:10', '14:05', '09:30', '12:50', '07:15', '15:40', '10:00'].forEach((hm, i) => {
@@ -147,10 +125,6 @@ window.setup = ({ days, code }) => {
   return Promise.all([document.fonts.load('900 92px "XHS Song"', document.body.textContent + SUBS.map(s => s[2]).join('')), document.fonts.load('400 26px "XHS Mono"', 'moonAmt')])
     .then(([a, b]) => a.length && b.length);
 };
-
-const dayAt = t => { const p = span(t, ...T.days); return 1 + (DAYS.length - 1) * clamp(.33 * p + .67 * p * p * (3 - 2 * p)); };
-const num = n => `第<span class="as"></span>${n}<span class="as"></span>天`;
-const md = s => { const [, m, d] = s.split('-'); return `${+m}.${d}`; };
 
 window.draw = t => {
   const o = (id, v) => { $(id).style.opacity = clamp(v).toFixed(4); };
@@ -199,22 +173,11 @@ window.draw = t => {
   o('file', fade(t, T.code[0], T.code[0] + .6) * codeOut); o('filehr', fade(t, T.code[0], T.code[0] + .6) * codeOut);
   [...$('code').children].forEach((d, i) => { d.style.opacity = (fade(t, T.code[0] + .5 + i * .42, T.code[0] + 1.0 + i * .42) * codeOut).toFixed(4); });
 
-  // 8 · day after day, to day 55, not finished
-  const sOn = hold(t, ...T.strokes), df = t < T.days[0] ? 1 : dayAt(t), last = Math.max(1, Math.floor(df + 1e-6));
-  o('strokes', sOn); $('base').setAttribute('x2', (96 + 888 * fade(t, T.strokes[0], T.days[0] + .8)).toFixed(1));
-  [...$('days').children].forEach((r, i) => {
-    const g = i === 0 ? fade(t, T.days[0] - .3, T.days[0] + .2) : (t < T.days[0] ? 0 : ease(clamp((df - (i + 1)) / .9 + 1)));
-    const h = +r.dataset.h * g; r.setAttribute('y', (BASE - h).toFixed(2)); r.setAttribute('height', h.toFixed(2)); r.style.opacity = g > 0 ? 1 : 0;
-  });
-  if (DAYS.length) { $('day').innerHTML = num(last); $('date').textContent = md(DAYS[last - 1].date); }
-  o('day', sOn * fade(t, T.days[0] - .3, T.days[0] + .2)); o('date', sOn * fade(t, T.days[0] - .3, T.days[0] + .2));
-  o('undone', sOn * fade(t, T.undone, T.undone + .6));
-
-  // 9 · the point: two lines, then three seconds in which nothing moves
+  // 8 · the point: two lines, then three seconds in which nothing moves
   const sayOut = 1 - fade(t, ...T.sayOut);
   o('say1', fade(t, T.say1, T.say1 + .9) * sayOut); o('say2', fade(t, T.say2, T.say2 + .9) * sayOut);
 
-  // 10 · the name; the last second is paper
+  // 9 · the name; the last second is paper
   o('name', hold(t, T.name[0], T.name[1], .8)); o('still', hold(t, T.name[0] + .7, T.name[1], .8));
 
   const s = SUBS.find(s => t >= s[0] && t <= s[1]);
