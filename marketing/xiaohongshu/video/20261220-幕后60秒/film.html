@@ -1,6 +1,6 @@
 <!doctype html>
 <meta charset="utf-8">
-<!-- 12/20 置顶视频，幕后预告片（样片），48 秒（文件夹名里的 60 秒是最初的长度）。画面只由时间 t（秒）决定：make.mjs 逐帧调用 window.draw(t) 再截图。
+<!-- 12/20 置顶视频，幕后预告片（样片），52 秒（文件夹名里的 60 秒是最初的长度）。画面只由时间 t（秒）决定：make.mjs 逐帧调用 window.draw(t) 再截图。
      口播先用字幕代替。全片没有任何 App 界面（Tengbo，2026-12-16）：日和月是画出来的，不是截图，也不冒充实拍。
      颜色、字体和图文卡片是同一套（规范表.md）。只有移动、画线和淡入淡出，没有弹跳、扫光、粒子。
      朱红只用在三处：栏目标签的短线、开头的落日（账号头像「落日与筷」）、白天的太阳。
@@ -66,14 +66,14 @@ const hex = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16));
 const mix = (a, b, k) => { const x = hex(a), y = hex(b); return `rgb(${x.map((v, i) => Math.round(v + (y[i] - v) * clamp(k))).join(' ')})`; };
 const hold = (t, a, b, f = .6) => fade(t, a, a + f) * (1 - fade(t, b - f, b));   // in at a, gone by b
 
-// ── the timeline, in seconds: eight shots, forty-eight seconds ───────────────────────────────────────────────────────────────
+// ── the timeline, in seconds: eight shots, fifty-two seconds ───────────────────────────────────────────────────────────────
 const T = {
   label: [0.4, 1.2],
   carry: [0.2, 3.0], lay: [3.2, 4.4], grow: [3.3, 4.5], sink: [4.5, 5.9], sunOut: [6.3, 6.8],
   rings: [6.9, 8.8], paid: [11.7, 12.5], one: [13.9, 14.7], ringOut: [16.6, 17.4],
   night: [16.8, 18.2], wax: [18.4, 29.4], swell: [17.0, 29.4], dawn: [23.4, 25.4], code: 19.8, skyOut: [31.6, 32.3],
   say1: 33.4, say2: 36.4, sayOut: [40.4, 41.4],
-  name: [43.8, 47.0], labelOut: [46.3, 47.1], end: 48.0,
+  name: [45.0, 50.8], labelOut: [50.0, 51.0], end: 52.0,     // the name takes its time (Tengbo: 「它叫轻伴」 was too quick)
 };
 // the voice, as subtitles until it is recorded: [from, to, words]
 const SUBS = [
@@ -86,8 +86,8 @@ const SUBS = [
   [18.2, 20.8, '时间最好的样子，是天空。'],
   [24.4, 26.8, '从月亮，到太阳。'],
   [28.8, 31.4, '到了目标，正好圆满。'],
-  [41.8, 43.6, '所以自己做了一个。'],
-  [44.0, 46.6, '它叫轻伴，还在做。'],
+  [41.8, 44.2, '所以自己做了一个。'],
+  [45.4, 49.2, '它叫轻伴，还在做。'],
 ];
 window.DURATION = T.end; window.FPS = 30;
 
@@ -173,7 +173,7 @@ window.draw = t => {
   o('say1', fade(t, T.say1, T.say1 + .9) * sayOut); o('say2', fade(t, T.say2, T.say2 + .9) * sayOut);
 
   // 8 · the name; the last second is paper
-  o('name', hold(t, T.name[0], T.name[1], .8)); o('still', hold(t, T.name[0] + .7, T.name[1], .8));
+  o('name', hold(t, T.name[0], T.name[1], 1.2)); o('still', hold(t, T.name[0] + 1.2, T.name[1], 1.2));
 
   const s = SUBS.find(s => t >= s[0] && t <= s[1]);
   $('sub').innerHTML = s ? s[2] : ''; o('sub', s ? hold(t, s[0], s[1], .3) : 0);
