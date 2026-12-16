@@ -110,7 +110,7 @@ node marketing/xiaohongshu/profile/profile.mjs
 ```
 
 - `profile/avatar.png`：1080 × 1080，小红书会裁成圆形，画面都在圆里。
-- `profile/background.png`：2000 × 1600（5:4）。字放在右上，因为主页的头像、名字、简介和数字压在左边和下半。上传后如果还被挡住，改 `profile.mjs` 里的坐标再跑一次。
+- `profile/background.png`：2000 × 1600（5:4）。字放在名字右边那一块空处，位置是照 2026-12-16 的主页截图量的（顶部按钮、名字、关注数和简介都不压到）。小红书改版或换了很不一样的手机后如果被挡，改 `profile.mjs` 里的坐标再跑一次，量法写在那里的注释里。
 
 颜色读 `tokens.json`，字体是 `.fonts/` 里的思源宋体，和卡片是同一套。这两张图不在 `out/` 里，整套重渲不会删掉它们。
 

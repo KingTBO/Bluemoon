@@ -49,12 +49,14 @@ const pictures = {
     <clipPath id="h"><rect width="1080" height="640"/></clipPath>
     <circle cx="540" cy="592" r="214" fill="${c.seal}" clip-path="url(#h)"/>
     ${stick(206, 846, 630, 14, 27)}${stick(236, 876, 678, 14, 27)}`],
-  // 背景：竖排的名字和一行「不催你」，放在右上。主页的头像、名字、简介和数字在左边和下半，字要躲开它们。
+  // 背景：竖排的名字和一行「不催你」。位置是照 Tengbo 2026-12-16 的主页截图（440 pt 宽的 iPhone）量出来的：
+  // 小红书把图按宽度铺满，再往上提一点（屏幕 y ≈ 0.22 × 图的 y − 21 pt）。顶部按钮到 93 pt，名字和小红书号在左边到 x ≈ 268 pt，
+  // 关注数那一行从 230 pt 起，简介在它下面通栏。空着的只有右边这一块：图上 x 1480–1800，y 590–1075。字都放在里面。
   'background.png': [2000, 1600, `
-    <circle cx="1664" cy="252" r="40" fill="${c.seal}"/>
+    <circle cx="1697" cy="616" r="26" fill="${c.seal}"/>
     <g font-family="S" text-anchor="middle">
-      <g fill="${c.ink}" font-weight="900" font-size="112"><text x="1664" y="420">日</text><text x="1664" y="552">落</text><text x="1664" y="684">停</text><text x="1664" y="816">筷</text></g>
-      <g fill="${c.ink2}" font-weight="600" font-size="64"><text x="1508" y="404">不</text><text x="1508" y="494">催</text><text x="1508" y="584">你</text></g>
+      <g fill="${c.ink}" font-weight="900" font-size="90"><text x="1697" y="749">日</text><text x="1697" y="853">落</text><text x="1697" y="957">停</text><text x="1697" y="1061">筷</text></g>
+      <g fill="${c.ink2}" font-weight="600" font-size="54"><text x="1540" y="738">不</text><text x="1540" y="814">催</text><text x="1540" y="890">你</text></g>
     </g>`],
 };
 
