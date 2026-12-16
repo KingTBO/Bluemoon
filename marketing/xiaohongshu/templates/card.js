@@ -33,7 +33,7 @@
     return out;
   };
   const lines = (arr, cls) => (arr || []).map(l => `<span class="line safe ${cls || ''}">${rich(l)}</span>`).join('');
-  const seal = '<div class="seal safe"><span>轻</span><span>伴</span></div>';
+  const seal = card.seal === false ? '' : '<div class="seal safe"><span>轻</span><span>伴</span></div>';
   const gap = n => `<div style="flex:${n}"></div>`;
   const label = t => `<div class="label safe"><div class="rule"></div>${t ? `<span>${esc(t)}</span>` : ''}</div>`;
 
@@ -79,7 +79,7 @@
     'point': () => `<div class="frame">
       ${label(card.label)}${gap(.7)}
       ${card.no ? `<div class="no"><span class="line safe">${esc(String(card.no))}</span></div>` : ''}
-      <h1 class="title fit">${lines([card.head])}</h1>
+      <h1 class="title fit"${card.size ? ` style="font-size:${+card.size}px"` : ''}>${lines([card.head])}</h1>
       <div class="hair"></div>
       <div class="lines fit">${lines(card.lines)}</div>
       ${gap(1.2)}${seal}</div>`,

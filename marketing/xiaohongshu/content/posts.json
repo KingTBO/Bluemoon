@@ -5,15 +5,15 @@
       "date": "2026-12-17",
       "column": "断食小抄",
       "no": 1,
-      "draft": true,
+      "seal": false,
       "title": "第一次做 16+8，别从 16 小时开始",
       "cards": [
-        {"template": "cover-question", "title": ["第一次做 16+8，", "别从 16 小时开始"]},
-        {"template": "point", "head": "先从 13 小时开始", "lines": ["晚上 7 点吃完晚饭，", "早上 8 点吃早饭"]},
-        {"template": "point", "head": "顺了，再往后加", "lines": ["每次多一个小时，", "不用一步到 16"]},
-        {"template": "point", "head": "睡觉的时间也算", "lines": ["一大半是睡过去的，", "没有听起来那么长"]},
-        {"template": "safety", "label": "安全提示", "lines": ["怀孕或哺乳期、未成年、", "在服药或有过进食障碍，", "先问医生，不要自己试"]},
-        {"template": "ask", "lines": ["你的第一次，", "是从几个小时开始的？"], "accent": ["？"]}
+        {"template": "cover-question", "lead": "第一次做 16+8，", "title": ["别从 16 小时开始"]},
+        {"template": "point", "no": false, "size": 110, "head": "先算一下", "lines": ["昨晚几点放下筷子", "今早几点吃第一口"]},
+        {"template": "point", "no": false, "size": 110, "head": "你已经在做了", "lines": ["晚上八点吃完饭", "早上八点再吃，12 小时"]},
+        {"template": "point", "no": false, "size": 110, "head": "第一次只挪一小时", "lines": ["先把早饭往后推", "一周只动一次"]},
+        {"template": "ask", "lines": ["你昨晚到今早", "隔了几个小时？"], "accent": ["？"]},
+        {"template": "safety", "label": "安全提示", "lines": ["怀孕或哺乳期、未成年、", "在服药或有过进食障碍，", "先问医生，不要自己试"]}
       ]
     },
     {
@@ -35,10 +35,9 @@
       "date": "2026-12-20",
       "column": "轻伴手记",
       "no": 1,
-      "titleDraft": true,
-      "title": "一个断食的人，为什么自己做了个 App",
+      "title": "我做了一个不催我的 App",
       "cards": [
-        {"template": "cover-journal", "lead": "一个断食的人，", "title": ["为什么自己", "做了个 App"]}
+        {"template": "cover-journal", "title": ["我做了一个", "不催我的"], "subtitle": " App"}
       ]
     },
     {
@@ -72,9 +71,9 @@
       "date": "2026-12-29",
       "column": "断食小抄",
       "no": 4,
-      "title": "断食第 12、16、24 小时，身体分别在做什么",
+      "title": "身体在做什么：我确定的，和还不知道的",
       "cards": [
-        {"template": "cover-question", "lead": "断食第 12、16、24 小时，", "title": ["身体分别", "在做什么"]}
+        {"template": "cover-question", "lead": "身体在做什么：", "title": ["我确定的，", "和还不知道的"]}
       ]
     },
     {
@@ -138,9 +137,9 @@
       "date": "2027-01-13",
       "column": "不催你",
       "no": 3,
-      "title": "断食不是赎罪",
+      "title": "别人一天吃两顿，不代表你也要",
       "cards": [
-        {"template": "statement", "lines": ["断食", "不是赎罪"]}
+        {"template": "statement", "lines": ["别人一天吃两顿，", "不代表你也要"]}
       ]
     },
     {
@@ -246,7 +245,7 @@
       ]
     },
     {
-      "date": "2027-02-09",
+      "date": "2027-02-12",
       "column": "断食小抄",
       "no": 11,
       "title": "年过完了，想重启 16+8？先做这 3 件事",
@@ -255,12 +254,12 @@
       ]
     },
     {
-      "date": "2027-02-12",
+      "date": "2027-02-14",
       "column": "不催你",
       "no": 6,
-      "title": "开工第一天：不想变好也没关系",
+      "title": "开工第一天，不想变好也没关系",
       "cards": [
-        {"template": "statement", "lines": ["开工第一天：", "不想变好", "也没关系"]}
+        {"template": "statement", "lines": ["开工第一天，", "不想变好", "也没关系"]}
       ]
     },
     {
@@ -331,10 +330,9 @@
       "date": "2027-03-03",
       "column": "不催你",
       "no": 8,
-      "titleDraft": true,
-      "title": "不用打卡、不排名、不提醒你「又断了」",
+      "title": "断了三天，不算白做",
       "cards": [
-        {"template": "statement", "lines": ["不用打卡、", "不排名、", "不提醒你「又断了」"]}
+        {"template": "statement", "lines": ["断了三天，", "不算白做"]}
       ]
     },
     {

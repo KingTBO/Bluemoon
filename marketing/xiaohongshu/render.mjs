@@ -88,7 +88,7 @@ for (const post of all) {
     if (!post.column || /[\\/:*?"<>|\s.]/.test(post.column)) { problems.push(`${post.date}：column（栏目）不能空，也不能带空格和 / \\ : * ? " < > | .`); continue; }
     post.no ??= rank[post.column].indexOf(post) + 1;
     post.slug = `${d[1]}${d[2]}${d[3]}-${post.column}-${pad(post.no)}`;
-    post.tag = `${post.column} · ${pad(post.no)}`;
+    post.tag = `${post.column}・${pad(post.no)}`;
     post.md = `${+d[2]}/${+d[3]}`;
     post.id ??= post.slug;
     const twin = all.find(p => p !== post && p.column === post.column && p.no === post.no && p.slug);
@@ -108,7 +108,8 @@ for (const post of all) {
     names.set(card.out, post.id);
     if (card.template === 'point') card.no ??= ++points; // 要点卡：第几条
     if (post.slug) {
-      card.label ??= post.tag; // 左上角：栏目名 · 序号
+      card.label ??= post.tag; // 左上角：栏目名・序号
+      if (post.seal === false) card.seal ??= false; // "seal": false：这一篇不盖「轻伴」印
       if (card.template === 'calendar') card.date ??= post.md;
       if (post.draft && n > 1) card.draft ??= true;
       if (post.titleDraft && n === 1) card.draft ??= '标题待定'; // the title itself is still being written
