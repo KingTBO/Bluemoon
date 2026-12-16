@@ -1,8 +1,9 @@
 <!doctype html>
 <meta charset="utf-8">
 <!-- 12/20 置顶视频，60 秒幕后预告片（样片）。画面只由时间 t（秒）决定：make.mjs 逐帧调用 window.draw(t) 再截图。
-     口播先用字幕代替；三段真机录屏先用占位，录屏到了以后换进同一扇窗。颜色、字体和图文卡片是同一套（规范表.md）。
-     只有画线和淡入淡出，没有弹跳、扫光、粒子。朱红只出现两次：栏目标签的短线、开头的落日（账号头像「落日与筷」）。 -->
+     口播先用字幕代替。全片没有任何 App 界面（Tengbo，2026-12-16）：日和月是画出来的，不是截图，也不冒充实拍。
+     颜色、字体和图文卡片是同一套（规范表.md）。只有移动、画线和淡入淡出，没有弹跳、扫光、粒子。
+     朱红只用在三处：栏目标签的短线、开头的落日（账号头像「落日与筷」）、白天的太阳。 -->
 <style>
   @font-face { font-family: 'XHS Song'; src: url('../../.fonts/NotoSerifSC-VF.ttf'); font-weight: 200 900; }
   @font-face { font-family: 'XHS Mono'; src: local('JetBrains Mono'), url('file:///usr/share/fonts/truetype/jetbrains-mono/JetBrainsMono-Regular.ttf'); font-weight: 400; }
@@ -17,16 +18,6 @@
   #label i { display: block; width: 64px; height: 6px; background: var(--seal); }
   #sub i { font-style: normal; }
   #sub { left: 96px; width: 888px; top: 1236px; text-align: center; font-size: 40px; font-weight: 600; line-height: 1.3; color: var(--ink2); letter-spacing: .02em; }
-
-  /* 4-6 · the window the phone recordings will play in */
-  #phone { position: absolute; left: 320px; top: 196px; width: 440px; height: 954px; border-radius: 56px; overflow: hidden; background: var(--ink); }
-  #phone .slot { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
-  #phone .slot b { font-size: 46px; font-weight: 700; line-height: 1; }
-  #phone .slot span { margin-top: 30px; font-size: 29px; line-height: 1.6; font-weight: 500; opacity: .8; }
-  #phone .slot em { margin-top: 44px; font-style: normal; font-size: 24px; letter-spacing: .3em; opacity: .5; }
-  #p1, #p2 { background: var(--ink); color: var(--paper); }
-  #p3 { background: #EDE5D3; color: var(--ink); }
-  #credit { left: 96px; width: 888px; top: 1178px; text-align: center; font-size: 25px; color: var(--ink2); line-height: 1; letter-spacing: .06em; }
 
   /* 7 · the real code */
   #file { left: 96px; top: 400px; font: 400 25px/1 'XHS Mono'; color: var(--ink2); }
@@ -49,24 +40,23 @@
 <body>
 <canvas id="grain"></canvas>
 <svg id="art" viewBox="0 0 1080 1440" xmlns="http://www.w3.org/2000/svg">
-  <defs><clipPath id="above"><rect x="0" y="0" width="1080" height="730"/></clipPath></defs>
-  <!-- 1 · the account's own picture, drawn as it happens: the chopsticks are put down, the sun sets behind them.
-       Same shapes and sizes as profile/profile.mjs (the avatar "落日与筷"), moved down by 90 px. The last frame is the avatar. -->
-  <g id="sunset"><circle id="sun" cx="540" cy="682" r="214" fill="#B7312C" clip-path="url(#above)"/>
-    <g id="stickA"><path d="M206 726.5 L832.5 720 A13.5 13.5 0 0 1 832.5 747 L206 740.5 A7.0 7.0 0 0 1 206 726.5 Z" fill="#2E2D2A"/></g><g id="stickB"><path d="M236 774.5 L862.5 768 A13.5 13.5 0 0 1 862.5 795 L236 788.5 A7.0 7.0 0 0 1 236 774.5 Z" fill="#2E2D2A"/></g></g>
+  <defs><clipPath id="above"><rect x="0" y="0" width="1080" height="730"/></clipPath><clipPath id="inMoon"><circle id="moonClip" cx="540" cy="680" r="200"/></clipPath>
+    <filter id="soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="9"/></filter></defs>
+  <!-- 1 · the account's own picture, as a small ceremony: a pair of chopsticks carries the sun in and sets it down,
+       the chopsticks are laid side by side, and the sun goes down behind them. The last frame is the avatar
+       (same shapes and sizes as profile/profile.mjs, moved down by 90 px). A stick is drawn from its tip, lying along +x. -->
+  <g id="sunset"><circle id="sun" cx="540" cy="500" r="64" fill="#B7312C" clip-path="url(#above)"/>
+    <path id="stickA" class="stick" fill="#2E2D2A"/><path id="stickB" class="stick" fill="#2E2D2A"/></g>
   <!-- 2 · nine timers that look the same: a spotless ring and a number. No brand, nobody's screen. -->
   <g id="rings"></g>
+  <!-- 4-6 · the sky, drawn: a moon that fills as the fast goes on, full at the goal; by day, a sun. No screen of the app. -->
+  <g id="moon"><circle id="moonDark" cx="540" cy="680" r="200" fill="#3D3C38"/><path id="moonLit" fill="#FBF6EC"/>
+    <g clip-path="url(#inMoon)"><g id="maria" filter="url(#soft)" fill="#2E2D2A"></g></g>
+    <circle id="daySun" cx="540" cy="680" r="170" fill="#B7312C"/></g>
   <!-- 8 · one stroke a day -->
   <g id="strokes"><line id="base" x1="96" y1="860" x2="96" y2="860" stroke="#2E2D2A" stroke-opacity=".2" stroke-width="2"/><g id="days"></g></g>
 </svg>
 <div id="label" class="abs"><i></i><span>轻伴手记・01</span></div>
-
-<div id="phone">
-  <div id="p1" class="slot"><b>真机录屏<span class="as"></span>1</b><span>夜里的「今天」<br>点下开始，月亮亮起来</span><em>占位</em></div>
-  <div id="p2" class="slot"><b>真机录屏<span class="as"></span>2</b><span>往下拉<br>月亮变成真实的月面</span><em>占位</em></div>
-  <div id="p3" class="slot"><b>真机录屏<span class="as"></span>3</b><span>白天的「今天」<br>太阳</span><em>占位</em></div>
-</div>
-<div id="credit" class="abs">月面图像来自<span class="as"></span>NASA</div>
 
 <div id="file" class="abs">mobile/lib/core/sun.dart</div><div id="filehr"></div>
 <div id="code"></div>
@@ -81,27 +71,31 @@ const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 const span = (t, a, b) => clamp((t - a) / (b - a));
 const ease = x => x * x * (3 - 2 * x);                              // slow, even, slow: nothing overshoots
 const fade = (t, a, b) => ease(span(t, a, b));
+const hex = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16));
+const mix = (a, b, k) => { const x = hex(a), y = hex(b); return `rgb(${x.map((v, i) => Math.round(v + (y[i] - v) * clamp(k))).join(' ')})`; };
 const hold = (t, a, b, f = .6) => fade(t, a, a + f) * (1 - fade(t, b - f, b));   // in at a, gone by b
 
 // ── the timeline, in seconds: ten shots, sixty seconds ───────────────────────────────────────────────────────────────
 const T = {
-  label: [0.4, 1.2], sunset: [0.3, 4.0],
-  rings: [4.3, 6.7], one: [10.4, 11.4], ringOut: [14.7, 15.5],
-  phone: [15.0, 34.0], p2: 23.0, p3: 29.0, credit: [23.6, 28.8],
+  label: [0.4, 1.2],
+  carry: [0.4, 2.0], lay: [2.2, 3.5], grow: [2.3, 3.5], sink: [3.7, 5.3], sunOut: [5.7, 6.2],
+  rings: [6.3, 8.4], one: [11.4, 12.3], ringOut: [14.6, 15.4],
+  night: [14.8, 16.3], wax: [16.6, 23.4], swell: [15.0, 28.0], maria: [22.6, 24.6], dawn: [27.6, 30.0], skyOut: [33.2, 34.0],
   code: [34.3, 40.0], days: [40.5, 44.3], strokes: [40.0, 46.0], undone: 44.5,
   say1: 46.6, say2: 49.6, sayOut: [53.8, 54.8],
   name: [55.3, 58.9], labelOut: [58.2, 59.0], end: 60.0,
 };
 // the voice, as subtitles until it is recorded: [from, to, words]
 const SUBS = [
-  [0.8, 3.7, '断食很安静。到点，放下筷子。'],
-  [4.4, 7.6, '帮人计时的<i class="as"></i>App，长得都差不多。'],
-  [7.9, 10.9, '一个一尘不染的圆圈。'],
-  [12.3, 14.6, '我想把天放进去。'],
-  [15.6, 19.2, '所以自己做了一个。'],
-  [19.5, 22.7, '夜里，屏幕上是月亮。'],
-  [23.6, 27.8, '往下拉，是真的月面。'],
-  [29.6, 33.4, '天亮了，换成太阳。'],
+  [0.8, 2.5, '断食很安静。'],
+  [2.7, 5.4, '到点，放下筷子。'],
+  [6.4, 9.0, '帮人计时的<i class="as"></i>App，长得都差不多。'],
+  [9.3, 11.6, '一个一尘不染的圆圈。'],
+  [12.6, 14.7, '我想把天放进去。'],
+  [15.6, 18.4, '所以自己做了一个。'],
+  [18.8, 22.6, '夜里断食，月亮一点点亮起来。'],
+  [23.4, 26.6, '到了目标，是满月。'],
+  [29.7, 33.0, '天亮了，换成太阳。'],
   [34.6, 39.5, '背面是几行代码，决定此刻是月亮，还是太阳。'],
   [40.6, 45.5, '做到今天，第五十五天，还没做完。'],
   [55.5, 58.4, '它叫轻伴，还在做。'],
@@ -131,6 +125,11 @@ window.setup = ({ days, code }) => {
       `<text x="${cx}" y="${cy + 15}" text-anchor="middle" font-family="XHS Song" font-weight="600" font-size="42" fill="#2E2D2A" letter-spacing="1">${hm}</text>`;
     rg.appendChild(g);
   });
+  // a chopstick from its tip: 640 long, 14 thick at the tip, 27 at the hand end (the avatar's own)
+  for (const id of ['stickA', 'stickB']) $(id).setAttribute('d', 'M0 -7 L626.5 -13.5 A13.5 13.5 0 0 1 626.5 13.5 L0 7 A7 7 0 0 1 0 -7 Z');
+  // the moon's seas, drawn as a few soft patches (a drawing, not a photograph); positions in units of the radius
+  $('maria').innerHTML = [[-.36, -.3, .27], [.06, -.48, .19], [-.08, .12, .23], [.36, .04, .15], [.2, .5, .13], [-.5, .34, .1]]
+    .map(([x, y, r]) => `<circle data-x="${x}" data-y="${y}" data-r="${r}"/>`).join('');
   // the code, exactly as it stands in the repository (make.mjs reads it from sun.dart)
   $('code').innerHTML = '';
   code.forEach(line => { const d = document.createElement('div'); d.textContent = line; if (line.trim().startsWith('//')) d.className = 'c'; $('code').appendChild(d); });
@@ -157,13 +156,20 @@ window.draw = t => {
   const o = (id, v) => { $(id).style.opacity = clamp(v).toFixed(4); };
   o('label', fade(t, ...T.label) * (1 - fade(t, ...T.labelOut)));
 
-  // 1 · the chopsticks are put down, one, then the other; the sun sets behind them, at an even pace, and stops as the avatar
-  $('sun').setAttribute('cy', (682 - 262 * (1 - span(t, .4, 3.2))).toFixed(2));
-  o('sun', fade(t, .3, 1.0));
-  [['stickA', .7], ['stickB', .95]].forEach(([id, a]) => {
-    const d = fade(t, a, a + .6); o(id, d); $(id).setAttribute('transform', `translate(0 ${(-16 * (1 - d)).toFixed(2)})`);
+  // 1 · the chopsticks carry the sun in and set it down; they are laid side by side; the sun grows and goes down behind them
+  const carry = fade(t, ...T.carry), P = [820 - 280 * carry, 250 + 250 * carry], RS = 64;          // where the sun is held
+  const grow = fade(t, ...T.grow), r = RS + (214 - RS) * grow;
+  $('sun').setAttribute('cx', P[0].toFixed(2)); $('sun').setAttribute('r', r.toFixed(2));
+  $('sun').setAttribute('cy', (P[1] + 182 * span(t, ...T.sink)).toFixed(2));                         // at an even pace, like the real one
+  o('sun', fade(t, .3, .9));
+  [['stickA', -1, 206, 733.5, 0], ['stickB', 1, 236, 781.5, .1]].forEach(([id, side, fx, fy, wait]) => {
+    // held: each stick lies against the sun, tips a little past it, hand ends up and to the right
+    const a = (-38 + side * 5) * Math.PI / 180, d = [Math.cos(a), Math.sin(a)], n = [-d[1], d[0]];
+    const hx = P[0] + side * n[0] * (RS + 8) - d[0] * 46, hy = P[1] + side * n[1] * (RS + 8) - d[1] * 46;
+    const k = fade(t, T.lay[0] + wait, T.lay[1] - .1 + wait);                                           // 0 held → 1 lying in its place
+    $(id).setAttribute('transform', `translate(${(hx + (fx - hx) * k).toFixed(2)} ${(hy + (fy - hy) * k).toFixed(2)}) rotate(${((-38 + side * 5) * (1 - k)).toFixed(3)})`);
   });
-  o('sunset', 1 - fade(t, 3.7, 4.2));
+  o('sunset', 1 - fade(t, ...T.sunOut));
 
   // 2 · nine timers that look the same; 3 · the others go, one stays, and it gives way to the sky
   [...$('rings').children].forEach((g, i) => {
@@ -171,10 +177,19 @@ window.draw = t => {
     g.style.opacity = (fade(t, a, a + .6) * (i === 4 ? 1 - fade(t, ...T.ringOut) : 1 - fade(t, ...T.one))).toFixed(4);
   });
 
-  // 4-6 · the phone window: three recordings, one after the other
-  o('phone', hold(t, ...T.phone, .8));
-  o('p1', 1 - fade(t, T.p2 - .3, T.p2 + .3)); o('p2', fade(t, T.p2 - .3, T.p2 + .3) * (1 - fade(t, T.p3 - .3, T.p3 + .3))); o('p3', fade(t, T.p3 - .3, T.p3 + .3));
-  o('credit', hold(t, ...T.credit));
+  // 4-6 · night: the last ring becomes the moon, which fills as the fast goes on and is full at the goal; then day, and a sun
+  const night = fade(t, ...T.night) * (1 - fade(t, ...T.dawn)), dawn = fade(t, ...T.dawn), sky = fade(t, T.ringOut[0], T.night[1]) * (1 - fade(t, ...T.skyOut));
+  document.body.style.background = mix('#FBF6EC', '#2E2D2A', night); o('grain', 1 - night);
+  $('label').style.color = $('sub').style.color = mix('#6D6658', '#CFC8B8', night);
+  const R = 104 + 96 * fade(t, T.swell[0], T.swell[0] + 2) + 50 * span(t, T.swell[0] + 2, T.swell[1]), f = .05 + .95 * fade(t, ...T.wax), CX = 540, CY = 680;
+  for (const id of ['moonDark', 'moonClip']) $(id).setAttribute('r', R.toFixed(2));
+  const kx = (R * Math.abs(1 - 2 * f)).toFixed(2), rr = R.toFixed(2);
+  $('moonLit').setAttribute('d', `M${CX} ${(CY - R).toFixed(2)} A${rr} ${rr} 0 0 1 ${CX} ${(CY + R).toFixed(2)} A${kx} ${rr} 0 0 ${f < .5 ? 0 : 1} ${CX} ${(CY - R).toFixed(2)} Z`);
+  $('moonDark').style.opacity = (1 - dawn).toFixed(4);
+  [...$('maria').children].forEach(c => { c.setAttribute('cx', (CX + c.dataset.x * R).toFixed(2)); c.setAttribute('cy', (CY + c.dataset.y * R).toFixed(2)); c.setAttribute('r', (c.dataset.r * R).toFixed(2)); });
+  o('maria', .075 * fade(t, ...T.maria) * (1 - fade(t, T.dawn[0], T.dawn[0] + 1.2)));
+  o('daySun', fade(t, T.dawn[1] - .5, T.dawn[1] + .9));
+  o('moon', sky);
 
   // 7 · the code, line by line
   const codeOut = 1 - fade(t, T.code[1] - .6, T.code[1]);
