@@ -1,10 +1,12 @@
 // 12/20 置顶视频，幕后预告片（样片，49 秒；文件夹名里的 60 秒是最初的长度）：逐帧画 film.html，再用 ffmpeg 合成 MP4（1080×1440，30fps，H.264）。
-// 口播还没录，用字幕代替。默认出无声样片（Tengbo，2026-12-16：「先把背景音乐去掉吧」，等他的录音）。
+// 默认出无声样片，字幕就是口播（Tengbo，2026-12-16：「先把背景音乐去掉吧」）。他自己录口播：加 --voice <录音文件>，
+// 按 film.html 里的 VOICE（录音里每一组的起止，和它落在片子的第几秒）切开、摆好、调到 -16 LUFS，再合进 MP4。录音不进仓库。
 // 要听铺底音乐时加 --music：music.py 把它算出来（numpy），再合进 MP4（AAC）。全片没有 App 界面，不需要录屏。
 //   node marketing/xiaohongshu/video/20261220-幕后60秒/make.mjs            样片 out/20261220-幕后60秒.mp4
 //   node marketing/xiaohongshu/video/20261220-幕后60秒/make.mjs --stills    只出定格，检查画面用
 //   node marketing/xiaohongshu/video/20261220-幕后60秒/make.mjs --music     出完画面再合上铺底音乐
 //   node marketing/xiaohongshu/video/20261220-幕后60秒/make.mjs --mux       画面不重画，只重做音乐再合一次
+//   node marketing/xiaohongshu/video/20261220-幕后60秒/make.mjs --voice 录音.m4a   出完画面再合上口播（加 --keep 则画面不重画）
 import { execSync, spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, rmSync, existsSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -19,19 +21,21 @@ const at = src.findIndex(l => l.startsWith('/// 1 = moon, 0 = sun')), end = src.
 const code = src.slice(at, end + 1);
 if (at < 0 || code.length !== 7 || !code[1].startsWith('double moonAmt(')) { console.error('sun.dart 里的 moonAmt 变了，先看一眼再出片'); process.exit(1); }
 if (!existsSync(join(HERE, '..', '..', '.fonts', 'NotoSerifSC-VF.ttf'))) { console.error('先跑一次 node marketing/xiaohongshu/render.mjs，把字体下载到 .fonts/'); process.exit(1); }
-const stills = process.argv.includes('--stills'), muxOnly = process.argv.includes('--mux'), music = muxOnly || process.argv.includes('--music');
+const stills = process.argv.includes('--stills'), keep = process.argv.includes('--keep'), muxOnly = process.argv.includes('--mux') || keep, music = process.argv.includes('--mux') || process.argv.includes('--music');
+const vAt = process.argv.indexOf('--voice'), voiceFile = vAt > 0 ? process.argv[vAt + 1] : null;
+if (vAt > 0 && !(voiceFile && existsSync(voiceFile))) { console.error('--voice 后面要跟录音文件'); process.exit(1); }
 
 rmSync(FRAMES, { recursive: true, force: true }); mkdirSync(FRAMES, { recursive: true });
 const browser = await chromium.launch({ args: ['--force-color-profile=srgb', '--font-render-hinting=none', '--allow-file-access-from-files'] });
 const page = await browser.newPage({ viewport: { width: 1080, height: 1440 }, deviceScaleFactor: 1 });
 await page.goto(pathToFileURL(join(HERE, 'film.html')).href);
 if (!(await page.evaluate(d => window.setup(d), { code }))) { console.error('字体没有读到（宋体在 .fonts/，代码用系统里的 JetBrains Mono）'); process.exit(1); }
-const { duration, fps, timeline } = await page.evaluate(() => ({ duration: window.DURATION, fps: window.FPS, timeline: window.TIMELINE }));
-const mp4 = join(OUT, '20261220-幕后60秒.mp4'), wav = join(OUT, 'music.wav'), withMusic = join(OUT, '20261220-幕后60秒-带音乐.mp4');
+const { duration, fps, timeline, voice } = await page.evaluate(() => ({ duration: window.DURATION, fps: window.FPS, timeline: window.TIMELINE, voice: window.VOICE }));
+const mp4 = join(OUT, '20261220-幕后60秒.mp4'), wav = join(OUT, 'music.wav'), withMusic = join(OUT, '20261220-幕后60秒-带音乐.mp4'), voiceWav = join(OUT, 'voice.wav'), withVoice = join(OUT, '20261220-幕后60秒-带口播.mp4');
 const run = (cmd, args) => { const r = spawnSync(cmd, args, { stdio: 'inherit' }); if (r.status) process.exit(r.status ?? 1); };
 
 if (stills) {
-  for (const t of [8, 10.5, 16, 19.5, 22, 25.6, 27, 29.8, 31.6, 33, 34.8, 37, 41, 44.4, 47, 51.5]) {
+  for (const t of [2, 4.2, 8.5, 11.2, 13.2, 15.8, 19, 21.5, 25.6, 29.8, 35, 38, 43.3, 44.8, 47]) {
     await page.evaluate(t => window.draw(t), t);
     await page.screenshot({ path: join(OUT, `still-${t.toFixed(1).padStart(4, '0')}.png`) });
   }
@@ -57,6 +61,16 @@ if (stills) {
   run('python3', [join(HERE, 'music.py'), join(OUT, 'timeline.json'), wav, join(REPO, 'mobile', 'assets', 'sounds'), '-6']);
   run('ffmpeg', ['-y', '-loglevel', 'error', '-i', mp4, '-i', wav, '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-movflags', '+faststart', '-shortest', withMusic]);
   console.log('带音乐', withMusic);
+ }
+  // 口播：每一组前后各留一点他自己的静音，淡入淡出，去掉 80 Hz 以下，轻轻压一下，量过响度再提到 -16 LUFS
+ if (voiceFile) {
+  const PRE = .12, POST = .3, cuts = voice.map(([at, a, b], i) => `[0:a]atrim=${(a - PRE).toFixed(3)}:${(b + POST).toFixed(3)},asetpts=PTS-STARTPTS,afade=t=in:d=0.04,afade=t=out:st=${(b - a + PRE + POST - .15).toFixed(3)}:d=0.15,adelay=${Math.round((at - PRE) * 1000)}:all=1[v${i}]`);
+  const chain = g => `${cuts.join(';')};${voice.map((_, i) => `[v${i}]`).join('')}amix=inputs=${voice.length}:normalize=0,highpass=f=80,acompressor=threshold=-34dB:ratio=2.5:attack=8:release=160,volume=${g.toFixed(2)}dB,alimiter=limit=0.84:level=false,apad=whole_dur=${duration},aformat=sample_rates=48000:channel_layouts=stereo`;
+  const loud = g => { const r = spawnSync('ffmpeg', ['-hide_banner', '-nostats', '-i', voiceFile, '-filter_complex', chain(g) + ',ebur128', '-f', 'null', '-'], { encoding: 'utf8' }); return Number(/I:\s+(-?[\d.]+) LUFS/.exec(r.stderr.slice(r.stderr.lastIndexOf('Summary')))[1]); };
+  let gain = -16 - loud(0); gain += -16 - loud(gain);                  // 第二次把限幅吃掉的那一点补回来
+  run('ffmpeg', ['-y', '-loglevel', 'error', '-i', voiceFile, '-filter_complex', chain(gain), '-c:a', 'pcm_s24le', voiceWav]);
+  run('ffmpeg', ['-y', '-loglevel', 'error', '-i', mp4, '-i', voiceWav, '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-movflags', '+faststart', '-shortest', withVoice]);
+  console.log('带口播', withVoice, `提了 ${gain.toFixed(1)} dB，现在 ${loud(gain)} LUFS`);
  }
 }
 await browser.close();

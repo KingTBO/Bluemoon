@@ -70,26 +70,32 @@ const hold = (t, a, b, f = .6) => fade(t, a, a + f) * (1 - fade(t, b - f, b));  
 const T = {
   label: [0.4, 1.2],
   carry: [0.2, 3.0], lay: [3.2, 4.4], grow: [3.3, 4.5], sink: [4.5, 5.9], sunOut: [6.3, 6.8],
-  rings: [6.9, 8.8], paid: [11.7, 12.5], one: [13.9, 14.7], ringOut: [16.6, 17.4],
+  rings: [6.9, 8.8], paid: [12.4, 13.2], one: [14.3, 15.1], ringOut: [16.6, 17.4],
   night: [16.8, 18.2], wax: [18.4, 29.6], swell: [17.0, 29.6], dawn: [23.6, 25.6], code: 19.8, skyOut: [31.6, 32.3], codeOut: [31.6, 32.3],
-  say1: 33.4, say2: 36.4, sayOut: [40.4, 41.4],
+  say1: 33.4, say2: 37.3, sayOut: [40.4, 41.4],
   name: [42.2, 48.0], labelOut: [47.2, 48.2], end: 49.0,
 };
 // the voice, as subtitles until it is recorded: [from, to, words]
-const SUBS = [                                                      // Tengbo's final lines (2026-12-16), word for word
-  [1.2, 3.4, '断食本来就该很安静。'],
-  [3.6, 6.0, '到点了，就放下筷子。'],
-  [7.0, 9.4, '现在帮人计时的<i class="as"></i>APP，长得都差不多，'],
-  [9.6, 11.6, '都是一尘不染的圆圈。'],
-  [11.8, 13.8, '很多还要先订阅。'],
-  [15.0, 17.0, '我想把时间放进去。'],
-  [18.2, 20.6, '时间该有的样子，是天空。'],
-  [21.0, 23.0, '所以自己做了一个。'],
-  [24.6, 26.8, '从月亮，到太阳。'],
-  [28.4, 31.0, '走完这一圈，正好圆满。'],
-  [42.6, 46.4, '它叫轻伴，还在做。'],
+const SUBS = [                                                      // Tengbo's final lines (2026-12-16), word for word; timed to his own recording (VOICE below)
+  [1.1, 3.2, '断食本来就该很安静。'],
+  [3.3, 5.4, '到点了，就放下筷子。'],
+  [6.9, 10.2, '现在帮人计时的<i class="as"></i>APP，长得都差不多，'],
+  [10.4, 12.3, '都是一尘不染的圆圈。'],
+  [12.4, 14.3, '很多还要先订阅。'],
+  [15.2, 16.9, '我想把时间放进去。'],
+  [18.1, 20.5, '时间该有的样子，是天空。'],
+  [20.9, 22.5, '所以自己做了一个。'],
+  [24.2, 26.3, '从月亮，到太阳。'],
+  [28.1, 30.7, '走完这一圈，正好圆满。'],
+  [42.9, 45.4, '它叫轻伴，还在做。'],
 ];
-window.DURATION = T.end; window.FPS = 30; window.TIMELINE = T;      // music.py places its notes by the same timeline
+// His recording, cut at its own pauses: [second in the film, from, to in the recording]. Inside a group his own pauses stay as he made them.
+// Which words fall in which group was read from the pauses alone (the recording was not heard); make.mjs --voice lays them under the picture.
+const VOICE = [
+  [1.2, 1.29, 5.02], [7.0, 6.61, 11.53], [12.5, 12.30, 13.69], [15.3, 15.17, 16.31], [18.2, 17.40, 19.22],
+  [21.0, 20.55, 21.58], [24.3, 22.76, 24.25], [28.2, 25.35, 27.29], [33.5, 28.75, 33.69], [43.0, 35.01, 36.88],
+];
+window.DURATION = T.end; window.FPS = 30; window.TIMELINE = T; window.VOICE = VOICE;      // music.py places its notes by the same timeline
 
 window.setup = ({ code }) => {
   // nine round timers: the same ring, the same number in the middle, only the time differs
