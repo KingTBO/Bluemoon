@@ -3,7 +3,8 @@
 <!-- 12/20 置顶视频，60 秒幕后预告片（样片）。画面只由时间 t（秒）决定：make.mjs 逐帧调用 window.draw(t) 再截图。
      口播先用字幕代替。全片没有任何 App 界面（Tengbo，2026-12-16）：日和月是画出来的，不是截图，也不冒充实拍。
      颜色、字体和图文卡片是同一套（规范表.md）。只有移动、画线和淡入淡出，没有弹跳、扫光、粒子。
-     朱红只用在三处：栏目标签的短线、开头的落日（账号头像「落日与筷」）、白天的太阳。 -->
+     朱红只用在三处：栏目标签的短线、开头的落日（账号头像「落日与筷」）、白天的太阳。
+     那个圆随断食一点点亮，到目标正好圆满；它是月亮还是太阳，只看那时是夜里还是白天（App 本来就是这样）。 -->
 <style>
   @font-face { font-family: 'XHS Song'; src: url('../../.fonts/NotoSerifSC-VF.ttf'); font-weight: 200 900; }
   @font-face { font-family: 'XHS Mono'; src: local('JetBrains Mono'), url('file:///usr/share/fonts/truetype/jetbrains-mono/JetBrainsMono-Regular.ttf'); font-weight: 400; }
@@ -40,19 +41,19 @@
 <body>
 <canvas id="grain"></canvas>
 <svg id="art" viewBox="0 0 1080 1440" xmlns="http://www.w3.org/2000/svg">
-  <defs><clipPath id="above"><rect x="0" y="0" width="1080" height="730"/></clipPath><clipPath id="inMoon"><circle id="moonClip" cx="540" cy="680" r="200"/></clipPath>
-    <filter id="soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="9"/></filter></defs>
+  <defs><clipPath id="above"><rect x="0" y="0" width="1080" height="730"/></clipPath></defs>
   <!-- 1 · the account's own picture, as a small ceremony: a pair of chopsticks carries the sun in and sets it down,
        the chopsticks are laid side by side, and the sun goes down behind them. The last frame is the avatar
        (same shapes and sizes as profile/profile.mjs, moved down by 90 px). A stick is drawn from its tip, lying along +x. -->
   <g id="sunset"><circle id="sun" cx="540" cy="500" r="64" fill="#B7312C" clip-path="url(#above)"/>
     <path id="stickA" class="stick" fill="#2E2D2A"/><path id="stickB" class="stick" fill="#2E2D2A"/></g>
-  <!-- 2 · nine timers that look the same: a spotless ring and a number. No brand, nobody's screen. -->
+  <!-- 2 · nine timers that look the same: a spotless ring and a number; in six of them the number gives way to 「订阅」.
+       No brand, nobody's screen. -->
   <g id="rings"></g>
-  <!-- 4-6 · the sky, drawn: a moon that fills as the fast goes on, full at the goal; by day, a sun. No screen of the app. -->
+  <!-- 4-6 · the sky, drawn: one disc that fills as the fast goes on and is full at the goal. By night it is a moon;
+       when day comes it is a sun, as far along as the moon was, and it goes on filling. No screen of the app. -->
   <g id="moon"><circle id="moonDark" cx="540" cy="680" r="200" fill="#3D3C38"/><path id="moonLit" fill="#FBF6EC"/>
-    <g clip-path="url(#inMoon)"><g id="maria" filter="url(#soft)" fill="#2E2D2A"></g></g>
-    <circle id="daySun" cx="540" cy="680" r="170" fill="#B7312C"/></g>
+    <g id="daySun"><circle id="sunRest" cx="540" cy="680" r="200" fill="#B7312C" fill-opacity=".13"/><path id="sunLit" fill="#B7312C"/></g></g>
   <!-- 8 · one stroke a day -->
   <g id="strokes"><line id="base" x1="96" y1="860" x2="96" y2="860" stroke="#2E2D2A" stroke-opacity=".2" stroke-width="2"/><g id="days"></g></g>
 </svg>
@@ -78,24 +79,25 @@ const hold = (t, a, b, f = .6) => fade(t, a, a + f) * (1 - fade(t, b - f, b));  
 // ── the timeline, in seconds: ten shots, sixty seconds ───────────────────────────────────────────────────────────────
 const T = {
   label: [0.4, 1.2],
-  carry: [0.4, 2.0], lay: [2.2, 3.5], grow: [2.3, 3.5], sink: [3.7, 5.3], sunOut: [5.7, 6.2],
-  rings: [6.3, 8.4], one: [11.4, 12.3], ringOut: [14.6, 15.4],
-  night: [14.8, 16.3], wax: [16.6, 23.4], swell: [15.0, 28.0], maria: [22.6, 24.6], dawn: [27.6, 30.0], skyOut: [33.2, 34.0],
+  carry: [0.2, 3.0], lay: [3.2, 4.4], grow: [3.3, 4.5], sink: [4.5, 5.9], sunOut: [6.3, 6.8],
+  rings: [6.9, 8.8], paid: [11.7, 12.5], one: [13.9, 14.7], ringOut: [16.6, 17.4],
+  night: [16.8, 18.2], wax: [18.4, 30.8], swell: [17.0, 31.0], dawn: [24.6, 26.6], skyOut: [33.4, 34.1],
   code: [34.3, 40.0], days: [40.5, 44.3], strokes: [40.0, 46.0], undone: 44.5,
   say1: 46.6, say2: 49.6, sayOut: [53.8, 54.8],
   name: [55.3, 58.9], labelOut: [58.2, 59.0], end: 60.0,
 };
 // the voice, as subtitles until it is recorded: [from, to, words]
 const SUBS = [
-  [0.8, 2.5, '断食很安静。'],
-  [2.7, 5.4, '到点，放下筷子。'],
-  [6.4, 9.0, '帮人计时的<i class="as"></i>App，长得都差不多。'],
-  [9.3, 11.6, '一个一尘不染的圆圈。'],
-  [12.6, 14.7, '我想把天放进去。'],
-  [15.6, 18.4, '所以自己做了一个。'],
-  [18.8, 22.6, '夜里断食，月亮一点点亮起来。'],
-  [23.4, 26.6, '到了目标，是满月。'],
-  [29.7, 33.0, '天亮了，换成太阳。'],
+  [1.2, 3.2, '断食很安静。'],
+  [3.5, 6.0, '到点，放下筷子。'],
+  [7.0, 9.4, '帮人计时的<i class="as"></i>App，长得都差不多。'],
+  [9.6, 11.6, '一个一尘不染的圆圈。'],
+  [11.8, 13.8, '很多还要先订阅。'],
+  [15.0, 17.0, '我想把天放进去。'],
+  [18.0, 20.2, '所以自己做了一个。'],
+  [20.5, 23.8, '夜里断食，月亮一点点亮起来。'],
+  [26.6, 29.6, '天亮了，换成太阳，接着亮。'],
+  [30.3, 33.1, '到了目标，正好圆满。'],
   [34.6, 39.5, '背面是几行代码，决定此刻是月亮，还是太阳。'],
   [40.6, 45.5, '做到今天，第五十五天，还没做完。'],
   [55.5, 58.4, '它叫轻伴，还在做。'],
@@ -122,14 +124,12 @@ window.setup = ({ days, code }) => {
     const cx = 206 + 334 * (i % 3), cy = 400 + 280 * Math.floor(i / 3), [h, m] = hm.split(':').map(Number), g = document.createElementNS(NS, 'g');
     g.innerHTML = `<circle cx="${cx}" cy="${cy}" r="${R}" fill="none" stroke="#D1CDC4" stroke-width="7"/>` +
       `<circle cx="${cx}" cy="${cy}" r="${R}" fill="none" stroke="#2E2D2A" stroke-width="7" stroke-linecap="round" stroke-dasharray="${(LEN * (h + m / 60) / 16).toFixed(1)} ${LEN}" transform="rotate(-90 ${cx} ${cy})"/>` +
-      `<text x="${cx}" y="${cy + 15}" text-anchor="middle" font-family="XHS Song" font-weight="600" font-size="42" fill="#2E2D2A" letter-spacing="1">${hm}</text>`;
+      `<text x="${cx}" y="${cy + 15}" text-anchor="middle" font-family="XHS Song" font-weight="600" font-size="42" fill="#2E2D2A" letter-spacing="1">${hm}</text>` +
+      ([0, 2, 3, 5, 6, 8].includes(i) ? `<text class="paid" x="${cx + 2}" y="${cy + 15}" text-anchor="middle" font-family="XHS Song" font-weight="600" font-size="42" fill="#2E2D2A" letter-spacing="4">订阅</text>` : '');
     rg.appendChild(g);
   });
   // a chopstick from its tip: 640 long, 14 thick at the tip, 27 at the hand end (the avatar's own)
   for (const id of ['stickA', 'stickB']) $(id).setAttribute('d', 'M0 -7 L626.5 -13.5 A13.5 13.5 0 0 1 626.5 13.5 L0 7 A7 7 0 0 1 0 -7 Z');
-  // the moon's seas, drawn as a few soft patches (a drawing, not a photograph); positions in units of the radius
-  $('maria').innerHTML = [[-.36, -.3, .27], [.06, -.48, .19], [-.08, .12, .23], [.36, .04, .15], [.2, .5, .13], [-.5, .34, .1]]
-    .map(([x, y, r]) => `<circle data-x="${x}" data-y="${y}" data-r="${r}"/>`).join('');
   // the code, exactly as it stands in the repository (make.mjs reads it from sun.dart)
   $('code').innerHTML = '';
   code.forEach(line => { const d = document.createElement('div'); d.textContent = line; if (line.trim().startsWith('//')) d.className = 'c'; $('code').appendChild(d); });
@@ -156,12 +156,12 @@ window.draw = t => {
   const o = (id, v) => { $(id).style.opacity = clamp(v).toFixed(4); };
   o('label', fade(t, ...T.label) * (1 - fade(t, ...T.labelOut)));
 
-  // 1 · the chopsticks carry the sun in and set it down; they are laid side by side; the sun grows and goes down behind them
-  const carry = fade(t, ...T.carry), P = [820 - 280 * carry, 250 + 250 * carry], RS = 64;          // where the sun is held
+  // 1 · the chopsticks come in from the top right already holding the sun, slowly, and set it down; they are laid side by side;
+  //     the sun grows and goes down behind them
+  const carry = fade(t, ...T.carry), P = [1230 - 690 * carry, -110 + 610 * carry], RS = 64;        // where the sun is held
   const grow = fade(t, ...T.grow), r = RS + (214 - RS) * grow;
   $('sun').setAttribute('cx', P[0].toFixed(2)); $('sun').setAttribute('r', r.toFixed(2));
   $('sun').setAttribute('cy', (P[1] + 182 * span(t, ...T.sink)).toFixed(2));                         // at an even pace, like the real one
-  o('sun', fade(t, .3, .9));
   [['stickA', -1, 206, 733.5, 0], ['stickB', 1, 236, 781.5, .1]].forEach(([id, side, fx, fy, wait]) => {
     // held: each stick lies against the sun, tips a little past it, hand ends up and to the right
     const a = (-38 + side * 5) * Math.PI / 180, d = [Math.cos(a), Math.sin(a)], n = [-d[1], d[0]];
@@ -175,20 +175,23 @@ window.draw = t => {
   [...$('rings').children].forEach((g, i) => {
     const order = [4, 1, 3, 5, 7, 0, 2, 6, 8].indexOf(i), a = T.rings[0] + (T.rings[1] - T.rings[0]) * order / 8;
     g.style.opacity = (fade(t, a, a + .6) * (i === 4 ? 1 - fade(t, ...T.ringOut) : 1 - fade(t, ...T.one))).toFixed(4);
+    const paid = g.querySelector('.paid');                               // in six of the nine, the time gives way to 「订阅」
+    if (paid) { const k = fade(t, ...T.paid); paid.style.opacity = k.toFixed(4); paid.previousElementSibling.style.opacity = (1 - k).toFixed(4); }
   });
 
-  // 4-6 · night: the last ring becomes the moon, which fills as the fast goes on and is full at the goal; then day, and a sun
+  // 4-6 · night: the last ring becomes a disc that fills as the fast goes on and is full at the goal. It is a moon while it is
+  //       night; day comes when it is about half, and it is a sun from there, as far along as the moon was
   const night = fade(t, ...T.night) * (1 - fade(t, ...T.dawn)), dawn = fade(t, ...T.dawn), sky = fade(t, T.ringOut[0], T.night[1]) * (1 - fade(t, ...T.skyOut));
   document.body.style.background = mix('#FBF6EC', '#2E2D2A', night); o('grain', 1 - night);
   $('label').style.color = $('sub').style.color = mix('#6D6658', '#CFC8B8', night);
-  const R = 104 + 96 * fade(t, T.swell[0], T.swell[0] + 2) + 50 * span(t, T.swell[0] + 2, T.swell[1]), f = .05 + .95 * fade(t, ...T.wax), CX = 540, CY = 680;
-  for (const id of ['moonDark', 'moonClip']) $(id).setAttribute('r', R.toFixed(2));
+  const R = 104 + 86 * fade(t, T.swell[0], T.swell[0] + 2) + 30 * span(t, T.swell[0] + 2, T.swell[1]), CX = 540, CY = 680;
+  const p = span(t, ...T.wax), f = .04 + .96 * (.5 * p + .5 * ease(p));                                  // an even pace, eased only at its two ends
+  for (const id of ['moonDark', 'sunRest']) $(id).setAttribute('r', R.toFixed(2));
   const kx = (R * Math.abs(1 - 2 * f)).toFixed(2), rr = R.toFixed(2);
-  $('moonLit').setAttribute('d', `M${CX} ${(CY - R).toFixed(2)} A${rr} ${rr} 0 0 1 ${CX} ${(CY + R).toFixed(2)} A${kx} ${rr} 0 0 ${f < .5 ? 0 : 1} ${CX} ${(CY - R).toFixed(2)} Z`);
+  const lit = `M${CX} ${(CY - R).toFixed(2)} A${rr} ${rr} 0 0 1 ${CX} ${(CY + R).toFixed(2)} A${kx} ${rr} 0 0 ${f < .5 ? 0 : 1} ${CX} ${(CY - R).toFixed(2)} Z`;
+  $('moonLit').setAttribute('d', lit); $('sunLit').setAttribute('d', lit);
   $('moonDark').style.opacity = (1 - dawn).toFixed(4);
-  [...$('maria').children].forEach(c => { c.setAttribute('cx', (CX + c.dataset.x * R).toFixed(2)); c.setAttribute('cy', (CY + c.dataset.y * R).toFixed(2)); c.setAttribute('r', (c.dataset.r * R).toFixed(2)); });
-  o('maria', .075 * fade(t, ...T.maria) * (1 - fade(t, T.dawn[0], T.dawn[0] + 1.2)));
-  o('daySun', fade(t, T.dawn[1] - .5, T.dawn[1] + .9));
+  o('daySun', fade(t, T.dawn[1] - .5, T.dawn[1] + .9));                    // the moon's light melts into the daylight first, then the sun is there
   o('moon', sky);
 
   // 7 · the code, line by line
