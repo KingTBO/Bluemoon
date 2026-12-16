@@ -89,7 +89,7 @@ const SUBS = [                                                      // Tengbo's 
   [28.4, 31.0, '走完这一圈，正好圆满。'],
   [42.6, 46.4, '它叫轻伴，还在做。'],
 ];
-window.DURATION = T.end; window.FPS = 30;
+window.DURATION = T.end; window.FPS = 30; window.TIMELINE = T;      // music.py places its notes by the same timeline
 
 window.setup = ({ code }) => {
   // nine round timers: the same ring, the same number in the middle, only the time differs
