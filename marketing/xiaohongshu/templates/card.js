@@ -128,8 +128,9 @@
   };
   if (!T[card.template]) { R.errors.push(`没有这个模板：${card.template}`); window.REPORT = R; return; }
   body.insertAdjacentHTML('beforeend', T[card.template]());
-  // an inner page whose words are not confirmed yet says so, small, top right; it goes when "draft" is taken out
-  if (card.draft) body.insertAdjacentHTML('beforeend', '<div class="draft safe">草稿</div>');
+  // a card whose words are not confirmed yet says so, small, top right: 「草稿」 on an inner page, 「标题待定」 on a cover
+  // whose title is still being written; it goes when "draft" / "titleDraft" is taken out
+  if (card.draft) body.insertAdjacentHTML('beforeend', `<div class="draft safe">${card.draft === true ? '草稿' : esc(String(card.draft))}</div>`);
   if (C.photo) await Promise.all([...document.images].map(im => im.decode().catch(() => R.errors.push('照片打不开：' + card.photo))));
 
   // ── fit: a block whose widest line is wider than its room gets a smaller size, all its lines together ──────────────

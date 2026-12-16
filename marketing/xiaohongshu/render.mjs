@@ -78,7 +78,7 @@ const INNER = ['page', 'point', 'safety', 'ask'];
 const WORDS = ['title', 'lines', 'subtitle', 'lead', 'head', 'term'];
 const empty = card => WORDS.every(k => !card[k] || (Array.isArray(card[k]) ? !card[k].join('').trim() : !String(card[k]).trim())) && !(card.columns || []).length;
 const all = [...json('content/posts.json').posts, ...(only ? [] : json('content/stress.json').posts)];
-const problems = [], waiting = [], drafts = [], names = new Map(), pad = n => String(n).padStart(2, '0');
+const problems = [], waiting = [], drafts = [], titleDrafts = [], names = new Map(), pad = n => String(n).padStart(2, '0');
 const rank = {}; // 栏目 → its dated posts in the order of their dates
 for (const p of all.filter(p => p.date && p.column).sort((a, b) => a.date < b.date ? -1 : 1)) (rank[p.column] ??= []).push(p);
 for (const post of all) {
@@ -111,8 +111,10 @@ for (const post of all) {
       card.label ??= post.tag; // 左上角：栏目名 · 序号
       if (card.template === 'calendar') card.date ??= post.md;
       if (post.draft && n > 1) card.draft ??= true;
+      if (post.titleDraft && n === 1) card.draft ??= '标题待定'; // the title itself is still being written
     }
-    if (card.draft) drafts.push(card.out);
+    if (card.draft === true) drafts.push(card.out);
+    if (card.draft === '标题待定') titleDrafts.push(card.out);
     post.draw.push(card);
   }
 }
@@ -231,15 +233,16 @@ if (!only) {
   const loose = report.filter(r => !r.date && !r.stress), stress = report.filter(r => r.stress);
   const W = 2360, wOf = r => (r.template === 'video' ? 255 : 340);
   const html = sheet(W, `<h1>轻伴 · 小红书 review 联系表</h1><p>重渲命令：node marketing/xiaohongshu/render.mjs　·　文案：marketing/xiaohongshu/content/posts.json　·　每张图下面是它的路径</p>
-    ${sets.map(rs => `<h2>${rs[0].date} · ${rs[0].tag} · ${rs.length} 张${rs.some(r => r.draft) ? '　（右上角写着「草稿」的内页，文案是待确认的草稿）' : ''}</h2><div class="row">${rs.map(r => cell(r, 340)).join('')}</div>`).join('')}
+    ${sets.map(rs => `<h2>${rs[0].date} · ${rs[0].tag} · ${rs.length} 张${rs.some(r => r.draft) ? '　（右上角有「草稿」或「标题待定」的卡还没定稿）' : ''}</h2><div class="row">${rs.map(r => cell(r, 340)).join('')}</div>`).join('')}
     ${loose.length ? `<h2>没有日期的样张（方向 A / B / C、内页、日历卡、单图、手记、视频字卡）</h2><div class="row">${loose.map(r => cell(r, wOf(r))).join('')}${compares.map(c => `<figure><img src="${src(c.file)}" style="width:${c.w}px"><figcaption style="max-width:${c.w}px"><b>${c.file}</b><br>信息流里的大小：每张 200px 宽，1:1 没有放大</figcaption></figure>`).join('')}</div>` : ''}
     ${stress.length ? `<h2>最长文字测试（不是成品文案）：每个模板塞满规则允许的最长文字</h2><div class="row">${stress.map(r => cell(r, 200)).join('')}</div>` : ''}
     <h2>颜色出处（渲染前逐个核对过，色值还在这些文件里）</h2><div class="sw">${colorRows.map(c => `<div><i style="background:${c.value}"></i><b style="color:${colors.ink}">${c.value}</b> ${c.use}<br>${c.source}<br>${c.symbol}</div>`).join('')}</div>`);
   await shot(html, join(OUT, 'review-contact-sheet.png'), W);
 }
 await browser.close();
-if (!only) writeFileSync(join(OUT, 'report.json'), JSON.stringify({ colors: colorRows, cards: report, compares, waiting, drafts: only ? [] : drafts }, null, 2) + '\n');
+if (!only) writeFileSync(join(OUT, 'report.json'), JSON.stringify({ colors: colorRows, cards: report, compares, waiting, drafts: only ? [] : drafts, titleDrafts: only ? [] : titleDrafts }, null, 2) + '\n');
 for (const w of waiting) console.log('· ' + w);
 if (drafts.length && !only) console.log(`· ${drafts.length} 张内页的文案还是草稿（图上右上角写着「草稿」）；确认后删掉那一篇的 "draft": true 再跑一次`);
+if (titleDrafts.length && !only) console.log(`· ${titleDrafts.length} 张封面的标题还没定（右上角写着「标题待定」）；定了以后改 title 和封面的字，删掉那一篇的 "titleDraft": true 再跑一次`);
 if (failures.length) stop('有卡片没过检查：\n  ' + failures.join('\n  '));
 console.log(`\n全部通过：${report.length} 张卡片，产物在 ${rel(OUT)}/`);
