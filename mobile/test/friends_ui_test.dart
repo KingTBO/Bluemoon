@@ -361,6 +361,25 @@ void main() {
       await settle(t);
     });
 
+    // Tengbo, 16 Dec 2026: "the shooting start animation stars, and then I go to the other tabs, then somehow that star
+    // stays on the screen ... Until I go back to the friend tab"
+    testWidgets('a star in flight leaves with the tab, and flies again when Friends shows', (t) async {
+      final s = await openFriends(t, fake: cheerful());
+      expect(flight(), findsOneWidget);
+      await t.tap(k('tab0'));
+      await step(t, 700);
+      expect(flight(), findsNothing, reason: 'nothing hangs over Today');
+      await step(t, 3000);
+      expect(flight(), findsNothing);
+      await t.tap(k('tab2'));
+      await step(t, 300);
+      expect(flight(), findsOneWidget, reason: 'the cheer that had not landed flies in now');
+      await step(t, 6000);
+      expect(flight(), findsNothing);
+      expect(s.friends.seen['g1'], isNotNull);
+      await settle(t);
+    });
+
     testWidgets('held, a gold ring runs round Cheer and the cheer goes when it closes; a tap sends it at once', (t) async {
       final fake = cheerful();
       final s = await openFriends(t, fake: fake);
