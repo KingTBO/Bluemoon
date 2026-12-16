@@ -101,6 +101,19 @@ node marketing/xiaohongshu/render.mjs
 | `out/report.json` | 每张卡的尺寸、标题字号、缩略图里的字号、备注，以及还空着的卡和还是草稿的卡 |
 | `out/_stress/` | 最长标题测试 |
 
+## 头像和主页背景
+
+账号叫「日落停筷」（Tengbo，2026-12-16：不叫 App 的名字，轻伴写在简介里）。头像和背景图各从三个方向里挑了一个：头像「A 落日与筷」，背景「乙 一句话」。
+
+```
+node marketing/xiaohongshu/profile/profile.mjs
+```
+
+- `profile/avatar.png`：1080 × 1080，小红书会裁成圆形，画面都在圆里。
+- `profile/background.png`：2000 × 1600（5:4）。字放在右上，因为主页的头像、名字、简介和数字压在左边和下半。上传后如果还被挡住，改 `profile.mjs` 里的坐标再跑一次。
+
+颜色读 `tokens.json`，字体是 `.fonts/` 里的思源宋体，和卡片是同一套。这两张图不在 `out/` 里，整套重渲不会删掉它们。
+
 ## 颜色
 
 颜色不在这里定，全部抄自 App 里已有的色值，出处写在 `tokens.json` 的 `source`：
@@ -150,6 +163,7 @@ marketing/xiaohongshu/
   tokens.json           颜色和出处
   fonts.json            字体、下载地址、SHA-256、许可证
   photos/               实拍图
+  profile/              账号「日落停筷」的头像和主页背景图（profile.mjs 画，见下）
   out/                  产物
 ```
 
