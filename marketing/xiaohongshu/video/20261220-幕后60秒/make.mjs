@@ -7,6 +7,7 @@
 //   node marketing/xiaohongshu/video/20261220-幕后60秒/make.mjs --music     出完画面再合上铺底音乐
 //   node marketing/xiaohongshu/video/20261220-幕后60秒/make.mjs --mux       画面不重画，只重做音乐再合一次
 //   node marketing/xiaohongshu/video/20261220-幕后60秒/make.mjs --voice 录音.m4a   出完画面再合上口播（加 --keep 则画面不重画）
+//   再加 --bed 音乐.wav：把一段现成的背景音乐垫在口播下面（Tengbo 给的 D-bed-49s.wav；他说话时音乐自己让开约 4 dB），整条 -16 LUFS。音乐文件不进仓库
 //   加 --scale 2 出两倍分辨率的母版（2160×2880，文件名带「-2倍」），画面是矢量重画的，不是放大
 import { execSync, spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, rmSync, existsSync, writeFileSync } from 'node:fs';
@@ -25,6 +26,8 @@ if (!existsSync(join(HERE, '..', '..', '.fonts', 'NotoSerifSC-VF.ttf'))) { conso
 const stills = process.argv.includes('--stills'), keep = process.argv.includes('--keep'), muxOnly = process.argv.includes('--mux') || keep, music = process.argv.includes('--mux') || process.argv.includes('--music');
 const sAt = process.argv.indexOf('--scale'), scale = sAt > 0 ? Number(process.argv[sAt + 1]) : 1, x2 = scale === 1 ? '' : `-${scale}倍`;
 if (![1, 2].includes(scale)) { console.error('--scale 只能是 1 或 2'); process.exit(1); }
+const bAt = process.argv.indexOf('--bed'), bedFile = bAt > 0 ? process.argv[bAt + 1] : null;
+if (bAt > 0 && !(bedFile && existsSync(bedFile) && process.argv.includes('--voice'))) { console.error('--bed 后面要跟音乐文件，并且和 --voice 一起用'); process.exit(1); }
 const vAt = process.argv.indexOf('--voice'), voiceFile = vAt > 0 ? process.argv[vAt + 1] : null;
 if (vAt > 0 && !(voiceFile && existsSync(voiceFile))) { console.error('--voice 后面要跟录音文件'); process.exit(1); }
 
@@ -74,6 +77,16 @@ if (stills) {
   run('ffmpeg', ['-y', '-loglevel', 'error', '-i', voiceFile, '-filter_complex', chain(gain), '-c:a', 'pcm_s24le', voiceWav]);
   run('ffmpeg', ['-y', '-loglevel', 'error', '-i', mp4, '-i', voiceWav, '-c:v', 'copy', '-c:a', 'aac', '-b:a', '320k', '-ar', '48000', '-movflags', '+faststart', '-shortest', withVoice]);
   console.log('带口播', withVoice, `提了 ${gain.toFixed(1)} dB，现在 ${loud(gain)} LUFS`);
+  if (bedFile) {
+   // 音乐提 BED dB，人声一响就压下去一点（慢起慢落，听不出抽动），两条相加后再量一次，整条回到 -16 LUFS
+   const BED = 5, mixWav = join(OUT, 'mix.wav'), withBoth = join(OUT, `20261220-幕后60秒${x2}-带口播和音乐.mp4`);
+   const both = g => `[1:a]aformat=sample_rates=48000:channel_layouts=stereo,volume=${BED}dB,afade=t=out:st=${duration - 1.2}:d=1.2[b];[0:a]asplit[v][sc];[b][sc]sidechaincompress=threshold=0.05:ratio=2:attack=150:release=700[bd];[v][bd]amix=inputs=2:normalize=0,volume=${g.toFixed(2)}dB,alimiter=limit=0.84:level=false`;
+   const l2 = g => { const r = spawnSync('ffmpeg', ['-hide_banner', '-nostats', '-i', voiceWav, '-i', bedFile, '-filter_complex', both(g) + ',ebur128', '-f', 'null', '-'], { encoding: 'utf8' }); return Number(/I:\s+(-?[\d.]+) LUFS/.exec(r.stderr.slice(r.stderr.lastIndexOf('Summary')))[1]); };
+   const g2 = -16 - l2(0);
+   run('ffmpeg', ['-y', '-loglevel', 'error', '-i', voiceWav, '-i', bedFile, '-filter_complex', both(g2), '-c:a', 'pcm_s24le', mixWav]);
+   run('ffmpeg', ['-y', '-loglevel', 'error', '-i', mp4, '-i', mixWav, '-c:v', 'copy', '-c:a', 'aac', '-b:a', '320k', '-ar', '48000', '-movflags', '+faststart', '-shortest', withBoth]);
+   console.log('带口播和音乐', withBoth, `整条 ${l2(g2)} LUFS`);
+  }
  }
 }
 await browser.close();
