@@ -4,23 +4,23 @@ window.draw = async (s, opt) => {
   const f = new FontFace('S', 'url(../../../.fonts/NotoSerifSC-VF.ttf)', { weight: '200 900' }); await f.load(); document.fonts.add(f);
   const c = document.getElementById('c'); c.width = W * s; c.height = H * s; const x = c.getContext('2d'); x.scale(s, s);
   x.fillStyle = P; x.fillRect(0, 0, W, H);
-  const font = px => `600 ${px}px S`;
+  const font = (px, wt = 600) => `${wt} ${px}px S`; // 大字「第三个」900，和小抄的大字一样（Tengbo 2026-12-17 00:12）
   // segments: text, with a 1/4-em gap between 汉字 and Latin (规范表: no typed spaces)
   const segs = (str, px) => { x.font = font(px); return str.split('|'); };
-  const lineInk = (parts, px) => { x.font = font(px); let w = 0, asc = 0, des = 0;
+  const lineInk = (parts, px, wt) => { x.font = font(px, wt); let w = 0, asc = 0, des = 0;
     parts.forEach((t, i) => { const m = x.measureText(t); asc = Math.max(asc, m.actualBoundingBoxAscent); des = Math.max(des, m.actualBoundingBoxDescent); w += m.width + (i < parts.length - 1 ? px / 4 : 0); });
     return { w, asc, des }; };
-  const put = (parts, px, bx, by) => { x.font = font(px); x.fillStyle = INK; x.textBaseline = 'alphabetic'; let cx = bx;
+  const put = (parts, px, bx, by, wt) => { x.font = font(px, wt); x.fillStyle = INK; x.textBaseline = 'alphabetic'; let cx = bx;
     parts.forEach((t, i) => { x.fillText(t, cx, by); cx += x.measureText(t).width + (i < parts.length - 1 ? px / 4 : 0); }); return cx; };
   const L1 = ['用了两个', 'App', '之后，'], L2 = ['第三个'], L3 = ['我自己做了一个'];
   const big = 290; // 3 字 × 290 = 870 = 96→966
-  const a = lineInk(L1, 64), b = lineInk(L2, big), d = lineInk(L3, 64);
+  const a = lineInk(L1, 64), b = lineInk(L2, big, 900), d = lineInk(L3, 64);
   // even gaps between the ink of the three lines, 第三个 baseline fixed at 1000
   const B2 = 1000 - (opt.up ?? 0), top2 = B2 - b.asc, bot2 = B2 + b.des;
   // g from the asked baselines 700 and 1130, averaged
   const gA = top2 - (700 - (opt.up ?? 0) + a.des), gC = (1130 - (opt.up ?? 0) - d.asc) - bot2, g = Math.round((gA + gC) / 2);
   const B1 = top2 - g - a.des, B3 = bot2 + g + d.asc;
-  put(L1, 64, X0, B1); put(L2, big, X0, B2); const end3 = put(L3, 64, X0, B3);
+  put(L1, 64, X0, B1); put(L2, big, X0, B2, 900); const end3 = put(L3, 64, X0, B3);
   // 栏目条: red rule 63×6 at (96,146), label 40 px, 24 px after it, centred on y=150
   x.fillStyle = RED; x.fillRect(96, 146, 63, 6);
   x.font = font(40); const lm = x.measureText('轻伴手记・01'); const lb = 150 + (lm.actualBoundingBoxAscent - lm.actualBoundingBoxDescent) / 2;
