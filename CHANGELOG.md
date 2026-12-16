@@ -6,6 +6,11 @@ Categories: **feature**, **fix**, **design**, **copy**, **docs**, **performance*
 
 Bluemoon and the China edition 轻伴 are kept apart for testers (Tengbo, 2026-12-06): a change only to 轻伴 says so in its first sentence (start it with "轻伴 (China edition):" or name the China edition), and Bluemoon's TestFlight "What to Test" leaves it out (`mobile/tool/testflight_external.mjs`). A change to both does not name 轻伴 in its first sentence.
 
+## 0.271.4
+
+- **fix** A cheer's shooting star no longer hangs on the screen after leaving Friends (Tengbo: "Once I opened the friends, and receive a cheer from a friend, and the shooting start animation stars, and then I go to the other tabs, then somehow that star stays on the screen temporarily. Until I go back to the friend tab"). The star is drawn above every tab, and its clock stopped with the Friends tab, so it froze over Today or Me. Now it is taken down when another tab takes the screen; a cheer to you that had not landed flies in again when Friends shows, and one you sent lands quietly.
+- Tested: new `friends_ui_test` "a star in flight leaves with the tab, and flies again when Friends shows" (fails on the old code: the star stays over Today), `friends_ui_test`, `friends_pat_test`, `friends_lit_test`, `tab_swipe_test`, `version_test`; `flutter analyze`.
+
 ## 0.271.3
 - **fix**: on Android the running fast's card (and its status bar chip) now comes back by itself after the app is updated or the phone restarts. Android takes an app's notifications and alarms away then, and the card stayed gone until the app was opened again (Tengbo, 2026-12-15, Pixel: "I see one time the timers on the home screen & the lock screen, but then its gone"; a test app is updated by Play often). A small receiver puts the card and the Home Screen widgets' next redraw back on both.
 - **chore**: the "livecard" check now also updates the app and restarts the emulator with a fast running, and fails if the card does not come back.

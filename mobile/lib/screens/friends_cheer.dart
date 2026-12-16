@@ -145,8 +145,34 @@ class _CheerFlightsState extends State<CheerFlights> with SingleTickerProviderSt
   void didChangeDependencies() {
     super.didChangeDependencies();
     // the tab coming into view (its tickers turn on): cheers that came while it was out of sight fly now
-    if (TickerMode.valuesOf(context).enabled) SchedulerBinding.instance.addPostFrameCallback((_) => _pull());
+    if (TickerMode.valuesOf(context).enabled) {
+      SchedulerBinding.instance.addPostFrameCallback((_) => _pull());
+    } else {
+      _away();
+    }
   }
+
+  /// Another tab took the screen mid-flight. The star is drawn above every tab (the root overlay) and its clock stops with
+  /// the tab's tickers, so it would hang frozen over Today or Me (Tengbo, 2026-12-16: "that star animation shape just stay
+  /// there on the screen"). Take it down; a cheer to you that had not landed flies again when Friends shows, one you sent
+  /// lands quietly (its button already says Cheered).
+  void _away() {
+    final f = _on;
+    _entry?.remove();
+    _entry = null;
+    if (f == null) return;
+    _c.stop();
+    _on = null;
+    if (_landed) return;
+    _landed = true;
+    if (f.tap == null) {
+      _q.insert(0, f);
+    } else {
+      widget.fx.land(f.to);
+    }
+  }
+
+  bool get _seen => mounted && TickerMode.valuesOf(context).enabled;
 
   @override
   void didUpdateWidget(CheerFlights o) {
@@ -203,8 +229,11 @@ class _CheerFlightsState extends State<CheerFlights> with SingleTickerProviderSt
       final f = _q.removeAt(0);
       // measured before the glide, so the button's spot moves with the page through it
       _sky0 = _g(Offset.zero) ?? Offset.zero;
+      // the tab went out of sight while it waited: the flight waits for Friends to show again
+      if (!_seen) return _q.insert(0, f);
       if (f.tap != null) await _show(f.to);
       if (!mounted) return;
+      if (!_seen) return _q.insert(0, f);
       final o = Overlay.maybeOf(context, rootOverlay: true);
       if (o == null) return;
       setState(() {
