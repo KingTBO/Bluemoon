@@ -130,6 +130,23 @@
       "cover": false,
       "file": "marketing/xiaohongshu/out/posts/20261217-断食小抄-01-5.png",
       "name": "20261217-断食小抄-01-5",
+      "template": "flip",
+      "size": "1080×1440",
+      "titlePx": 200,
+      "thumbPx": 37,
+      "stress": false,
+      "notes": [],
+      "errors": []
+    },
+    {
+      "post": "20261217-断食小抄-01",
+      "date": "2026-12-17",
+      "column": "断食小抄",
+      "tag": "断食小抄・01",
+      "draft": false,
+      "cover": false,
+      "file": "marketing/xiaohongshu/out/posts/20261217-断食小抄-01-6.png",
+      "name": "20261217-断食小抄-01-6",
       "template": "ask",
       "size": "1080×1440",
       "titlePx": 124,
@@ -145,8 +162,8 @@
       "tag": "断食小抄・01",
       "draft": false,
       "cover": false,
-      "file": "marketing/xiaohongshu/out/posts/20261217-断食小抄-01-6.png",
-      "name": "20261217-断食小抄-01-6",
+      "file": "marketing/xiaohongshu/out/posts/20261217-断食小抄-01-7.png",
+      "name": "20261217-断食小抄-01-7",
       "template": "safety",
       "size": "1080×1440",
       "titlePx": null,
@@ -203,9 +220,7 @@
       "titlePx": 110,
       "thumbPx": 20.4,
       "stress": false,
-      "notes": [
-        "title 从 128px 缩到 110px"
-      ],
+      "notes": [],
       "errors": []
     },
     {
@@ -223,7 +238,7 @@
       "thumbPx": 16.3,
       "stress": false,
       "notes": [
-        "title 从 128px 缩到 88px"
+        "title 从 110px 缩到 88px"
       ],
       "errors": []
     },
@@ -397,12 +412,10 @@
       "name": "20270103-断食小抄-05-2",
       "template": "point",
       "size": "1080×1440",
-      "titlePx": 109,
-      "thumbPx": 20.2,
+      "titlePx": 110,
+      "thumbPx": 20.4,
       "stress": false,
-      "notes": [
-        "title 从 128px 缩到 109px"
-      ],
+      "notes": [],
       "errors": []
     },
     {
@@ -420,7 +433,7 @@
       "thumbPx": 18.1,
       "stress": false,
       "notes": [
-        "title 从 128px 缩到 98px"
+        "title 从 110px 缩到 98px"
       ],
       "errors": []
     },
@@ -439,7 +452,7 @@
       "thumbPx": 17,
       "stress": false,
       "notes": [
-        "title 从 128px 缩到 92px"
+        "title 从 110px 缩到 92px"
       ],
       "errors": []
     },
@@ -526,7 +539,7 @@
       "thumbPx": 18.1,
       "stress": false,
       "notes": [
-        "title 从 128px 缩到 98px"
+        "title 从 110px 缩到 98px"
       ],
       "errors": []
     },
@@ -544,9 +557,7 @@
       "titlePx": 110,
       "thumbPx": 20.4,
       "stress": false,
-      "notes": [
-        "title 从 128px 缩到 110px"
-      ],
+      "notes": [],
       "errors": []
     },
     {
@@ -560,12 +571,10 @@
       "name": "20270108-断食小抄-06-4",
       "template": "point",
       "size": "1080×1440",
-      "titlePx": 126,
-      "thumbPx": 23.3,
+      "titlePx": 110,
+      "thumbPx": 20.4,
       "stress": false,
-      "notes": [
-        "title 从 128px 缩到 126px"
-      ],
+      "notes": [],
       "errors": []
     },
     {
@@ -1194,11 +1203,11 @@
       "name": "point",
       "template": "point",
       "size": "1080×1440",
-      "titlePx": 73,
-      "thumbPx": 13.5,
+      "titlePx": 74,
+      "thumbPx": 13.7,
       "stress": true,
       "notes": [
-        "title 从 128px 缩到 73px"
+        "title 从 110px 缩到 74px"
       ],
       "errors": []
     },
@@ -1217,7 +1226,7 @@
       "thumbPx": null,
       "stress": true,
       "notes": [
-        "lines 从 74px 缩到 69px"
+        "lines 从 72px 缩到 69px"
       ],
       "errors": []
     },
@@ -1237,7 +1246,7 @@
       "stress": true,
       "notes": [
         "title 从 92px 缩到 69px",
-        "lines 从 74px 缩到 69px"
+        "lines 从 72px 缩到 69px"
       ],
       "errors": []
     },

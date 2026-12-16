@@ -56,7 +56,9 @@ node marketing/xiaohongshu/render.mjs
 - **内页以后再补**：只写封面一张卡就行。以后在 `cards` 里接着加内页卡，再跑一次命令，内页就出来了。想先占位，可以把内页卡写上、字留空（`"head": "", "lines": []`）：空卡会跳过，命令最后会列出哪些还空着。
 - **草稿**：一篇带 `"draft": true` 时，它的内页右上角会写「草稿」，表示文案还没确认。确认后删掉这一行再跑一次，「草稿」就没了。
 - **标题待定**：一篇带 `"titleDraft": true` 时，封面右上角会写「标题待定」，表示标题还在起（2026-12-16 起交给豆包）。定了以后同时改 `title` 和封面上的字，删掉这一行再跑一次。
-- **不盖印**：一篇带 `"seal": false` 时，这一篇所有卡都不画「轻伴」朱印（定稿要求「不加 logo」的那篇用它，第一篇是 12/17）。
+- **不盖印**：图上默认不画「轻伴」朱印，也不放账号名、logo、页码（2026-12-16 定，小红书自己会显示账号）。一篇写 `"seal": true` 才盖。
+- **不打空格**：汉字和数字、字母之间不打空格，写「别从16小时开始」。模板自动加 1/4 字宽的字距；全角标点后面紧跟数字时，标点只占半个字宽。每个字符都算 1 个字（汉字、数字、标点、空格）。
+- **版式规范**：字号、边距、颜色以 [规范表.md](规范表.md) 为准，改模板就整套一起重出。
 - 没有 `date` 和 `column` 的记录（比如视频字卡样张）要写 `id` 和每张卡的 `file`，产物在 `out/<id>/<file>.png`。
 
 四个栏目各用一个模板（都是同一套纸、墨、宋体、印章）：断食小抄用 `cover-question`（方向 A 大字提问），不催你用 `statement`，今天的天用 `calendar`，轻伴手记用 `cover-journal`。
@@ -67,11 +69,12 @@ node marketing/xiaohongshu/render.mjs
 | `cover-table` | 对照表（封面 B，现在当内页用） | `title`、`subtitle`、`columns`：每栏 `head`、`mark`（`yes` 画圈，`no` 画叉）、`items`；文案还没定的栏写 `"todo": 3`，画 3 条占位线 |
 | `cover-photo` | 封面 C 实拍 + 左下角压字 | `title`、`subtitle`、`photo`（照片路径，如 `photos/cup.jpg`）、`photo_note`（占位块上写的字） |
 | `cover-journal` | 轻伴手记封面 | `lead`（标题前的小字引子）、`title`、`subtitle`、`strike`（这些字划一道朱红线）、`accent` |
-| `point` | 要点卡 | `head`（小标题）、`lines`；大数字自动是第几条要点（`"no": 2` 可以自己指定，`"no": false` 不画数字）；`"size": 110` 把小标题定成 110px，同一篇几张要点卡字号不一样时用它拉齐 |
+| `point` | 要点卡 | `head`（小标题）、`lines`；默认不画第几条的数字（`"no": true` 自动编号，`"no": 2` 自己指定） |
 | `safety` | 安全提示卡 | `label`（如「安全提示」）、`lines`，可选 `head` |
 | `ask` | 结尾提问卡 | `lines`（一个问题）、`accent` |
 | `page` | 内页（大字栏名） | `mark`、`head`、`lines` |
 | `calendar` | 「今天的天」日历卡 | `term`（节气，毛笔字）、`lines`；日期自动取 `date`。标题里「冬至：」的冒号不画，由毛笔大字代替 |
+| `flip` | 反差卡：深底反白，每篇最多一张，放在提问卡前 | `lead`（上方小字）、`title`（一行大字，最多 6 个字符）、`subtitle`（下方小字）、`ground`（`ink` 深底，`red` 整块朱红底） |
 | `statement` | 「不催你」单图 | `lines` |
 | `video` | 1080×1920 视频字卡 | `lines`、`accent` |
 

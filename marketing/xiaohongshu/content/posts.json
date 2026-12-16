@@ -1,17 +1,17 @@
 {
-  "_note": "一篇内容一条记录，只改这里的字，然后跑 node marketing/xiaohongshu/render.mjs。date 日期，column 栏目，no 栏目里第几篇（封面左上角和文件名用它），title 标题原文，cards 第一张是封面。带 \"draft\": true 的那一篇，内页文案是待确认的草稿，图上会写「草稿」；确认后删掉这一行。带 \"titleDraft\": true 的那一篇，标题还没定（豆包在起），封面右上角写「标题待定」。字段说明在 README.md。",
+  "_note": "一篇内容一条记录，只改这里的字，然后跑node marketing/xiaohongshu/render.mjs。date日期，column栏目，no栏目里第几篇（封面左上角和文件名用它），title标题原文，cards第一张是封面。带 \"draft\": true的那一篇，内页文案是待确认的草稿，图上会写「草稿」；确认后删掉这一行。带 \"titleDraft\": true的那一篇，标题还没定（豆包在起），封面右上角写「标题待定」。字段说明在README.md。",
   "posts": [
     {
       "date": "2026-12-17",
       "column": "断食小抄",
       "no": 1,
-      "seal": false,
-      "title": "第一次做 16+8，别从 16 小时开始",
+      "title": "第一次做16+8，别从16小时开始",
       "cards": [
-        {"template": "cover-question", "lead": "第一次做 16+8，", "title": ["别从 16 小时开始"]},
-        {"template": "point", "no": false, "size": 110, "head": "先算一下", "lines": ["昨晚几点放下筷子", "今早几点吃第一口"]},
-        {"template": "point", "no": false, "size": 110, "head": "你已经在做了", "lines": ["晚上八点吃完饭", "早上八点再吃，12 小时"]},
-        {"template": "point", "no": false, "size": 110, "head": "第一次只挪一小时", "lines": ["先把早饭往后推", "一周只动一次"]},
+        {"template": "cover-question", "lead": "第一次做16+8，", "title": ["别从16小时开始"]},
+        {"template": "point", "head": "先算一下", "lines": ["昨晚几点放下筷子", "今早几点吃第一口"]},
+        {"template": "point", "head": "你已经在做了", "lines": ["晚上八点吃完饭", "早上八点再吃，12小时"]},
+        {"template": "point", "head": "第一次只挪一小时", "lines": ["先把早饭往后推", "一周只动一次"]},
+        {"template": "flip", "ground": "ink", "lead": "你可能已经在做", "title": ["12小时"], "subtitle": "还不算断食"},
         {"template": "ask", "lines": ["你昨晚到今早", "隔了几个小时？"], "accent": ["？"]},
         {"template": "safety", "label": "安全提示", "lines": ["怀孕或哺乳期、未成年、", "在服药或有过进食障碍，", "先问医生，不要自己试"]}
       ]
@@ -35,9 +35,9 @@
       "date": "2026-12-20",
       "column": "轻伴手记",
       "no": 1,
-      "title": "我做了一个不催我的 App",
+      "title": "我做了一个不催我的App",
       "cards": [
-        {"template": "cover-journal", "title": ["我做了一个", "不催我的"], "subtitle": " App"}
+        {"template": "cover-journal", "title": ["我做了一个", "不催我的"], "subtitle": "App"}
       ]
     },
     {
@@ -53,9 +53,9 @@
       "date": "2026-12-24",
       "column": "断食小抄",
       "no": 3,
-      "title": "16+8 的进食窗口，几点开始更合适？",
+      "title": "16+8的进食窗口，几点开始更合适？",
       "cards": [
-        {"template": "cover-question", "lead": "16+8 的进食窗口，", "title": ["几点开始", "更合适？"], "accent": ["？"]}
+        {"template": "cover-question", "lead": "16+8的进食窗口，", "title": ["几点开始", "更合适？"], "accent": ["？"]}
       ]
     },
     {
@@ -80,9 +80,9 @@
       "date": "2027-01-01",
       "column": "不催你",
       "no": 2,
-      "title": "新年第一天，不立 flag",
+      "title": "新年第一天，不立flag",
       "cards": [
-        {"template": "statement", "lines": ["新年第一天，", "不立 flag"]}
+        {"template": "statement", "lines": ["新年第一天，", "不立flag"]}
       ]
     },
     {
@@ -90,12 +90,12 @@
       "column": "断食小抄",
       "no": 5,
       "draft": true,
-      "title": "16+8 总在晚上破功？先改这一件事",
+      "title": "16+8总在晚上破功？先改这一件事",
       "cards": [
-        {"template": "cover-question", "title": ["16+8 总在", "晚上破功？"], "subtitle": "先改这一件事", "accent": ["？"]},
-        {"template": "point", "head": "早上 8 点开吃的话", "lines": ["下午 4 点窗口就关了，", "晚饭和聚会全在外面"]},
-        {"template": "point", "head": "只改一件事：往后挪", "lines": ["中午 12 点开吃，", "晚上 8 点前吃完晚饭"]},
-        {"template": "point", "head": "还是 16 小时，没有变", "lines": ["最难的那一段，", "留给了睡觉"]},
+        {"template": "cover-question", "title": ["16+8总在", "晚上破功？"], "subtitle": "先改这一件事", "accent": ["？"]},
+        {"template": "point", "head": "早上8点开吃的话", "lines": ["下午4点窗口就关了，", "晚饭和聚会全在外面"]},
+        {"template": "point", "head": "只改一件事：往后挪", "lines": ["中午12点开吃，", "晚上8点前吃完晚饭"]},
+        {"template": "point", "head": "还是16小时，没有变", "lines": ["最难的那一段，", "留给了睡觉"]},
         {"template": "safety", "label": "安全提示", "lines": ["怀孕或哺乳期、未成年、", "在服药或有过进食障碍，", "先问医生，不要自己试"]},
         {"template": "ask", "lines": ["你一般晚上几点", "最想吃东西？"], "accent": ["？"]}
       ]
@@ -166,27 +166,27 @@
       "column": "轻伴手记",
       "no": 2,
       "titleDraft": true,
-      "title": "我做了个断食 App，第一件事是把「打卡」删了",
+      "title": "我做了个断食App，第一件事是把「打卡」删了",
       "cards": [
-        {"template": "cover-journal", "lead": "我做了个断食 App，", "title": ["第一件事是", "把「打卡」删了"], "strike": ["打卡"]}
+        {"template": "cover-journal", "lead": "我做了个断食App，", "title": ["第一件事是", "把「打卡」删了"], "strike": ["打卡"]}
       ]
     },
     {
       "date": "2027-01-24",
       "column": "断食小抄",
       "no": 9,
-      "title": "复食第一口吃什么？24 小时断食后先别碰这些",
+      "title": "复食第一口吃什么？24小时断食后先别碰这些",
       "cards": [
-        {"template": "cover-question", "title": ["复食第一口", "吃什么？"], "subtitle": "24 小时断食后先别碰这些", "accent": ["？"]}
+        {"template": "cover-question", "title": ["复食第一口", "吃什么？"], "subtitle": "24小时断食后先别碰这些", "accent": ["？"]}
       ]
     },
     {
       "date": "2027-01-27",
       "column": "轻伴手记",
       "no": 3,
-      "title": "有人问我为什么不做 AI 教练",
+      "title": "有人问我为什么不做AI教练",
       "cards": [
-        {"template": "cover-journal", "lead": "有人问我", "title": ["为什么", "不做 AI 教练"]}
+        {"template": "cover-journal", "lead": "有人问我", "title": ["为什么", "不做AI教练"]}
       ]
     },
     {
@@ -239,18 +239,18 @@
       "date": "2027-02-07",
       "column": "轻伴手记",
       "no": 5,
-      "title": "做了很久的 App，下周要见人了",
+      "title": "做了很久的App，下周要见人了",
       "cards": [
-        {"template": "cover-journal", "lead": "做了很久的 App，", "title": ["下周要见人了"]}
+        {"template": "cover-journal", "lead": "做了很久的App，", "title": ["下周要见人了"]}
       ]
     },
     {
       "date": "2027-02-12",
       "column": "断食小抄",
       "no": 11,
-      "title": "年过完了，想重启 16+8？先做这 3 件事",
+      "title": "年过完了，想重启16+8？先做这3件事",
       "cards": [
-        {"template": "cover-question", "title": ["年过完了，", "想重启 16+8？"], "subtitle": "先做这 3 件事", "accent": ["？"]}
+        {"template": "cover-question", "title": ["年过完了，", "想重启16+8？"], "subtitle": "先做这3件事", "accent": ["？"]}
       ]
     },
     {
@@ -275,9 +275,9 @@
       "date": "2027-02-16",
       "column": "断食小抄",
       "no": 12,
-      "title": "节后轻断季 Day 3：最难的是晚上那一顿",
+      "title": "节后轻断季Day 3：最难的是晚上那一顿",
       "cards": [
-        {"template": "cover-question", "lead": "节后轻断季 Day 3：", "title": ["最难的是", "晚上那一顿"]}
+        {"template": "cover-question", "lead": "节后轻断季Day 3：", "title": ["最难的是", "晚上那一顿"]}
       ]
     },
     {
@@ -302,9 +302,9 @@
       "date": "2027-02-23",
       "column": "断食小抄",
       "no": 13,
-      "title": "轻断食 7 天，怎么知道自己适不适合？",
+      "title": "轻断食7天，怎么知道自己适不适合？",
       "cards": [
-        {"template": "cover-question", "lead": "轻断食 7 天，", "title": ["怎么知道自己", "适不适合？"], "accent": ["？"]}
+        {"template": "cover-question", "lead": "轻断食7天，", "title": ["怎么知道自己", "适不适合？"], "accent": ["？"]}
       ]
     },
     {
@@ -339,9 +339,9 @@
       "date": "2027-03-05",
       "column": "轻伴手记",
       "no": 8,
-      "title": "21 天结束了，我们不做结业证书",
+      "title": "21天结束了，我们不做结业证书",
       "cards": [
-        {"template": "cover-journal", "lead": "21 天结束了，", "title": ["我们不做", "结业证书"]}
+        {"template": "cover-journal", "lead": "21天结束了，", "title": ["我们不做", "结业证书"]}
       ]
     },
     {

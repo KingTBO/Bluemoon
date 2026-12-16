@@ -7,6 +7,7 @@
   root.style.setProperty('--h', C.size.h + 'px');
   for (const [k, v] of Object.entries(C.colors)) root.style.setProperty('--' + k, v);
   body.classList.add('t-' + card.template);
+  if (card.ground) body.classList.add('ground-' + card.ground); // 反差卡：ink 深底，red 朱红底
 
   // Fonts come from files, never from the machine: a card looks the same on a Mac and on a bare Linux box.
   const faces = C.fonts.map(f => new FontFace(f.family, `url("${f.url}")`, { weight: f.weight }));
@@ -22,6 +23,11 @@
       for (const w of words || []) for (let i = s.indexOf(w); i >= 0; i = s.indexOf(w, i + w.length)) for (let j = i; j < i + w.length; j++) cls[j] += ' ' + c;
     };
     mark(card.accent, 'red'); mark(card.strike, 'strike');
+    // 汉字和数字、字母挨着的地方，模板加 1/4 字宽的字距（class as）；文案里不打空格
+    const H = /\p{Script=Han}/u, A = /[A-Za-z0-9]/;
+    for (let k = 0; k + 1 < s.length; k++) if ((H.test(s[k]) && A.test(s[k + 1])) || (A.test(s[k]) && H.test(s[k + 1]))) cls[k] += ' as';
+    // 全角标点后面紧跟数字、字母时，标点只占半个字宽（halt），不留一大段空白；字还是全角的那个字
+    for (let k = 0; k + 1 < s.length; k++) if (/[，、。：；！？]/.test(s[k]) && A.test(s[k + 1])) cls[k] += ' ht';
     let out = '', i = 0;
     while (i < s.length) {
       let j = i;
@@ -33,7 +39,7 @@
     return out;
   };
   const lines = (arr, cls) => (arr || []).map(l => `<span class="line safe ${cls || ''}">${rich(l)}</span>`).join('');
-  const seal = card.seal === false ? '' : '<div class="seal safe"><span>轻</span><span>伴</span></div>';
+  const seal = card.seal !== true ? '' : '<div class="seal safe"><span>轻</span><span>伴</span></div>';
   const gap = n => `<div style="flex:${n}"></div>`;
   const label = t => `<div class="label safe"><div class="rule"></div>${t ? `<span>${esc(t)}</span>` : ''}</div>`;
 
@@ -98,7 +104,7 @@
     'ask': () => `<div class="frame">
       ${label(card.label)}${gap(1)}
       <h1 class="title fit">${lines(card.lines)}</h1>
-      <div class="rule safe under"></div>
+      <div class="hair"></div>
       ${gap(1.2)}${seal}</div>`,
 
     'calendar': () => `<div class="frame">
@@ -108,6 +114,14 @@
       ${gap(1)}
       <div class="hair"></div>
       <div class="foot"><div class="lines fit" data-max="760">${lines(card.lines)}</div>${seal}</div></div>`,
+
+    // 反差卡：深底（或整块朱红底）反白，只放这一篇最让人意外的一句；每篇最多一张
+    'flip': () => `<div class="frame">
+      ${label(card.label)}${gap(1)}
+      ${card.lead ? `<p class="lead fit">${lines([card.lead])}</p>` : ''}
+      <h1 class="title fit">${lines(card.title)}</h1>
+      ${card.subtitle ? `<p class="sub fit">${lines([card.subtitle])}</p>` : ''}
+      ${gap(1.2)}${seal}</div>`,
 
     'statement': () => `<div class="frame">
       ${label(card.label)}${gap(1.15)}
@@ -157,7 +171,7 @@
   for (let i = 0, n = Math.round(C.size.w * C.size.h / 8000); i < n; i++) {
     const x = rnd() * C.size.w, y = rnd() * C.size.h, a = rnd() * Math.PI, len = 14 + rnd() * 46, bend = (rnd() - .5) * 14;
     const dx = Math.cos(a) * len, dy = Math.sin(a) * len;
-    g.strokeStyle = C.colors.ink; g.globalAlpha = .018 + rnd() * .024; g.lineWidth = .8 + rnd() * .5;
+    g.strokeStyle = card.template === 'flip' ? C.colors.paper : C.colors.ink; g.globalAlpha = .018 + rnd() * .024; g.lineWidth = .8 + rnd() * .5;
     g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + dx / 2 - dy / len * bend, y + dy / 2 + dx / len * bend, x + dx, y + dy); g.stroke();
   }
 

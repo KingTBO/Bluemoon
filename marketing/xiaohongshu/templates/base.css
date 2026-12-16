@@ -16,6 +16,9 @@ body {
 .frame { position: absolute; left: 96px; right: 96px; top: 132px; bottom: 164px; display: flex; flex-direction: column; align-items: flex-start; }
 
 h1, p { margin: 0; font-weight: inherit; font-size: inherit; }
+/* 汉字和数字、字母之间 1/4 字宽，用字距不用空格（card.js 标 class as） */
+.as { margin-right: .25em; }
+.ht { font-feature-settings: "halt"; margin-right: .1em; }
 .line { display: block; width: max-content; white-space: nowrap; }
 .title { font-weight: 900; line-height: 1.22; }
 .red { color: var(--seal); }

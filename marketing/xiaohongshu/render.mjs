@@ -41,7 +41,7 @@ const COVERS = ['cover-question', 'cover-table', 'cover-photo', 'cover-journal']
 const BANNED = ['减肥', '燃脂', '瘦', '代谢', '排毒', '自噬', '卡路里', '体脂', '大卡', '千卡'];
 const THUMB = 200, THUMB_MIN = 14; // a cover title must stay at least 14 px tall in a 200 px wide thumbnail
 const han = s => (s.match(/\p{Script=Han}/gu) || []).length;
-const ems = s => Array.from(s).reduce((n, c) => n + (c.charCodeAt(0) < 0x2000 ? .5 : 1), 0); // 汉字和全角标点 1，英文数字半个
+const ems = s => Array.from(s).length; // 每个字符都算 1：汉字、数字、字母、标点、空格（2026-12-16 定）
 
 // ── 1. colours: each one must still stand in the app file it was copied from ────────────────────────────────────────
 const tokens = json('tokens.json'), colors = {}, colorRows = [];
@@ -106,10 +106,10 @@ for (const post of all) {
     if (!card.name) { problems.push(`${post.id}：这张卡没有 file`); continue; }
     if (names.has(card.out)) problems.push(`${card.out} 重名了：${names.get(card.out)} 和 ${post.id}`);
     names.set(card.out, post.id);
-    if (card.template === 'point') card.no ??= ++points; // 要点卡：第几条
+    if (card.template === 'point' && card.no === true) card.no = ++points; // 要点卡：默认不画第几条（不加页码），"no": true 才画
     if (post.slug) {
       card.label ??= post.tag; // 左上角：栏目名・序号
-      if (post.seal === false) card.seal ??= false; // "seal": false：这一篇不盖「轻伴」印
+      if (post.seal === true) card.seal ??= true; // 默认不盖「轻伴」印（图上不加 logo）；"seal": true 才盖
       if (card.template === 'calendar') card.date ??= post.md;
       if (post.draft && n > 1) card.draft ??= true;
       if (post.titleDraft && n === 1) card.draft ??= '标题待定'; // the title itself is still being written
@@ -129,6 +129,12 @@ for (const post of posts) for (const card of post.draw) {
     if (/\p{Extended_Pictographic}/u.test(t)) bad(`「${t}」里有 emoji`);
   }
   const body = card.title || card.lines || [];
+  if (card.template === 'flip') {
+    if (!['ink', 'red', undefined].includes(card.ground)) bad(`反差卡的 ground 只能是 ink 或 red`);
+    if (body.length !== 1 || ems(body[0]) > 6) bad(`反差卡的大字只放一行，最多 6 个字符`);
+    if (post.draw.filter(c => c.template === 'flip').length > 1) bad(`一篇只能有一张反差卡`);
+    for (const l of [card.lead, card.subtitle].filter(Boolean)) if (ems(l) > 12) bad(`每行最多 12 字：「${l}」`);
+  }
   for (const l of body) if (han(l) === 1 && ems(l) <= 2) bad(`孤字成行：「${l}」`);
   if (COVERS.includes(card.template)) {
     const n = han(card.title.join(''));
