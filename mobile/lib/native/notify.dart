@@ -209,6 +209,10 @@ class Notify extends ChangeNotifier {
         if (at <= now) continue;
         // not while a fast is running (or planned to run) through that time
         if (c != null && at < c.start + ((c.goalH + 4) * H).round()) continue;
+        // nothing during a cheat day (Tengbo, 2026-12-17: "once users turn on the cheat day, we shall not give them
+        // notifications. Only notifications after the cheat day is cancelled"): not while Start is closed, nor for a
+        // fast that would end on a cheat day; taking the cheat day back plans them again
+        if (s.cheatNow(at) || s.flex.used.contains(dayKey(at + (p.fast * H).round()))) continue;
         out.add(Planned(idStart + k, at, n.words('start', zh, {'plan': planTxt, 'time': us})));
         k++;
       }
@@ -216,7 +220,7 @@ class Notify extends ChangeNotifier {
     // fasting together, same time (0.260.0): one note when the group you joined starts, only if you are not fasting yet;
     // always on (joining is the ask for it), with the start's own sound, and nothing after it
     final tg = s.friends.togetherAt(now);
-    if (tg != null && c == null && !s.ramMode(now) && s.offNow(tg) == null) {
+    if (tg != null && c == null && !s.ramMode(now) && s.offNow(tg) == null && !s.cheatNow(tg)) {
       out.add(Planned(idTogether, tg, n.words('together', zh, {'group': '${s.friends.joined?['group'] ?? ''}'})));
     }
     // the morning after a break ends (0.163.0): not in Care mode; a break ended early is no longer running, so it has no note
