@@ -41,6 +41,8 @@ class FakeFriends {
   bool profile;
   List<Map<String, dynamic>> groups;
   int size; // people in g1
+  int invited; // people current_invite counts (6 = a full group)
+  int previewed; // people invite_preview counts
 
   /// What a newer database adds to today's rows, by person (still_fasting, goal_reached, another status).
   final Map<String, Map<String, dynamic>> more;
@@ -62,7 +64,7 @@ class FakeFriends {
   /// g1: {can, done, to_me, off}; pat_friend moves a friend from can to done, set_pats sets off.
   Map<String, dynamic>? pats;
   Map<String, dynamic>? ask;
-  FakeFriends({this.profile = true, List<Map<String, dynamic>>? groups, this.size = 6, this.more = const {}, this.old = false, this.oldKids = false, this.cheers, this.together = false, this.ask, this.pats}) : groups = groups ?? [];
+  FakeFriends({this.profile = true, List<Map<String, dynamic>>? groups, this.size = 6, this.invited = 4, this.previewed = 5, this.more = const {}, this.old = false, this.oldKids = false, this.cheers, this.together = false, this.ask, this.pats}) : groups = groups ?? [];
 
   static const _me = {'user_id': 'u1', 'display_name': 'Tengbo', 'avatar': 'crescent', 'is_me': true};
 
@@ -127,7 +129,7 @@ class FakeFriends {
       case 'group_roster':
         return j([for (final x in board(a['p_gid'] as String, a['p_today'] ?? dayKey(DateTime.now().millisecondsSinceEpoch), dayKey(DateTime.now().millisecondsSinceEpoch))) {'user_id': x['user_id'], 'display_name': x['display_name'], 'avatar': x['avatar'], 'role': x['is_me'] == true ? 'owner' : 'member', 'is_me': x['is_me'], 'sharing': true}]);
       case 'current_invite':
-        return j([{'code': 'K7QM4XD9', 'member_count': size, 'max_members': 10}]);
+        return j([{'code': 'K7QM4XD9', 'member_count': invited, 'max_members': 6}]);
       case 'upsert_profile':
         profile = true;
         return j(null);
@@ -136,7 +138,7 @@ class FakeFriends {
         size = 1;
         return j([{'group_id': 'g1', 'code': 'K7QM4XD9'}]);
       case 'invite_preview':
-        return j(a['p_code'] == 'K7QM4XD9' ? [{'group_name': 'Morning crew', 'inviter_name': 'Maya', 'member_count': 5, 'avatars': ['lantern', 'sunrise', 'tea']}] : []);
+        return j(a['p_code'] == 'K7QM4XD9' ? [{'group_name': 'Morning crew', 'inviter_name': 'Maya', 'member_count': previewed, 'avatars': ['lantern', 'sunrise', 'tea']}] : []);
       case 'join_group':
         groups = [g('g1', 'Morning crew', 6, 'member')];
         size = 6;
@@ -268,12 +270,40 @@ void main() {
     await t.enterText(k('frCodeIn'), 'k7qm-4xd9');
     await tapK(t, 'frCodeGo', 1200);
     expect(find.text('Join “Morning crew”?'), findsOneWidget);
-    expect(find.text('Invited by Maya · 5 of 10 people'), findsOneWidget);
+    expect(find.text('Invited by Maya · 5 of 6 people'), findsOneWidget);
     expect(find.text('The group never sees'), findsOneWidget);
     await tapK(t, 'frJoin', 2500);
     expect(fake.to('join_group').single, {'p_code': 'K7QM4XD9'});
     expect(find.text('Morning crew'), findsOneWidget);
     expect(fake.to('publish_me'), isNotEmpty, reason: 'joining shares this phone’s day at once');
+    await settle(t);
+  });
+
+  testWidgets('free limit: one group of up to six, said kindly, never a paid word (Tengbo, 2026-12-17)', (t) async {
+    // a full group: its invite sheet says so instead of a code
+    final fake = FakeFriends(groups: [FakeFriends.g('g1', 'Morning crew', 6)], invited: 6);
+    final s = await openFriends(t, fake: fake, prefs: {'lightly:friends': jsonEncode({'tip': 1})});
+    expect(k('frNewRow'), findsNothing);
+    expect(k('frCodeRow'), findsNothing);
+    await tapK(t, 'frInvite', 1200);
+    expect(k('frQr'), findsNothing);
+    expect(find.text('This group is full. A group has up to 6 people.'), findsOneWidget);
+    await step(t, 4000);
+    // already in a group: a code is refused before it reaches the server
+    frCodeSheet(t.element(find.text('Morning crew').first), s, open: (_) {});
+    await step(t, 600);
+    expect(find.text('You’re in a group already. Leave it to join another.'), findsOneWidget);
+    expect(find.textContaining(RegExp('VIP|Plus|paid|Premium|会员')), findsNothing);
+    await step(t, 4000);
+    // a link to a full group: no join is tried
+    s.friends.groups = [];
+    frConsentSheet(t.element(find.text('Morning crew').first), s, 'K7QM4XD9', {'group_name': 'Big crew', 'inviter_name': 'Maya', 'member_count': 6, 'avatars': <String>[]}, open: (_) {});
+    await step(t, 800);
+    expect(find.text('Invited by Maya · 6 of 6 people'), findsOneWidget);
+    await tapK(t, 'frJoin', 1000);
+    expect(fake.to('join_group'), isEmpty);
+    expect(find.text('This group is full. A group has up to 6 people.'), findsOneWidget);
+    await step(t, 6000);
     await settle(t);
   });
 
@@ -718,9 +748,16 @@ void main() {
     expect(fake.to('upsert_profile').single, {'p_name': 'Teebo', 'p_avatar': 'crescent'});
     expect(s.friends.profile?['display_name'], 'Teebo');
     expect(find.text('Your name in groups'), findsNothing, reason: 'the sheet closes once saved');
-    // a new group shows the name it will use, and it can be changed right there
+    // one group is the free limit (0.272.0): settings offer no second group
     await tapK(t, 'frMore', 1200);
-    await tapK(t, 'frSetNew', 1000);
+    expect(k('frSetNew'), findsNothing);
+    expect(k('frSetCode'), findsNothing);
+    Navigator.of(t.element(k('frLeave'))).pop();
+    await step(t, 800);
+    // a new group shows the name it will use, and it can be changed right there
+    s.friends.groups = [];
+    frNewGroup(t.element(find.text('Morning crew').first), s, open: (_) {});
+    await step(t, 1000);
     expect(t.widget<Text>(k('frNewName-v')).data, 'Teebo');
     await tapK(t, 'frNewName', 1000);
     await t.enterText(k('frNameIn'), 'Tengbo Z');
@@ -736,7 +773,7 @@ void main() {
     expect(k('frCard-g1'), findsOneWidget);
     expect(k('frCard-g2'), findsOneWidget);
     expect(find.text('Sagittarius sky'), findsNWidgets(2));
-    expect(k('frNewRow'), findsOneWidget);
+    expect(k('frNewRow'), findsNothing, reason: 'one group is the free limit (0.272.0); people in two keep them');
     await tapK(t, 'frCard-g2', 1500);
     expect(s.friends.view?.id, 'g2');
     expect(k('frBack'), findsOneWidget);

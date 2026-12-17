@@ -584,13 +584,13 @@ class _FriendsScreenState extends State<FriendsScreen> with TickerProviderStateM
     final sub = '${personCount(n, zh)} · ${fasting > 0 ? (zh ? '$fasting 人断食中' : '$fasting fasting now') : (zh ? '今天安静' : 'Quiet today')}';
     final w = f.wk[id], rows0 = w?.b[6] ?? const <FrRow>[];
     final rows = [...rows0.where((r) => r['is_me'] == true), ...rows0.where((r) => r['is_me'] != true)];
-    final big = math.max(rows.length, n) > 5, pts = big ? _kc10 : _kc6, h = big ? 330.0 : 262.0, nn = math.min(rows.length, pts.length);
+    final big = math.max(rows.length, n) > 6, pts = big ? _kc10 : _kc6, h = big ? 330.0 : 262.0, nn = math.min(rows.length, pts.length);
     final sg = signAt(f.today()), ink = SkyInk.of(context);
     final sky = FrSky(
       h: h,
       maxW: 9999,
       stars: [for (var i = 0; i < nn; i++) _star(rows[i], pts[i])],
-      seats: pts.sublist(math.max(nn, 1), big ? 10 : 6),
+      seats: n >= frMaxMembers ? const [] : pts.sublist(math.min(math.max(nn, 1), pts.length), pts.length),
       title: g['name'] as String? ?? '',
       sub: sub,
       card: true,
@@ -1229,7 +1229,7 @@ class _GroupPageState extends State<_GroupPage> with TickerProviderStateMixin {
           h: created ? 360 : 400,
           up: created ? 24 : 0,
           stars: [for (var i = 0; i < nn; i++) _star(people[i], pts[i])],
-          seats: pts.sublist(nn, 10),
+          seats: pts.sublist(nn, math.max(nn, frMaxMembers)),
           art: cn == null && lay.fig ? lay.art : null,
           artByHeight: created,
           cn: cn,

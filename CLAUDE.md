@@ -10,6 +10,7 @@ If a rule here and an older line in AGENTS.md disagree, this page is newer. Fix 
 - A fasting timer that follows the sky. Today shows a moon at night and a sun by day, by the phone's local sunrise and sunset. The disc fills as the fast goes on and is full at the goal. Pull down or tap it for a close-up of the real Moon or Sun (NASA maps).
 - Four tabs: **Today**, **Days** (history and calendar), **Friends**, **Me** (settings, account, Care).
 - **Fasting alone is the main experience.** Friends (small groups under a star-sign sky, with Cheers) is a small, optional extra.
+- **Friends is free: one group of up to 6 people** (Tengbo, 2026-12-17, since 0.272.0: "the app shall already be 1 group with 6 people max, when the paid is coming, then they can do up to 3 groups with 10 people"). `frMaxGroups`/`frMaxMembers` in `mobile/lib/core/friends.dart`, enforced by the server (`supabase/friends_free_cap.sql`). People already in more or bigger groups keep them; a full group takes no one new. Nothing in the app mentions a paid tier until the paid membership exists.
 - For English and Chinese speakers. Every word people can see exists in both languages.
 - **Owner: Tengbo** (GitHub `KingTBO`). Product and design calls are Tengbo's. For anything people will see, show pictures of two or three options and let Tengbo pick before building it for real.
 

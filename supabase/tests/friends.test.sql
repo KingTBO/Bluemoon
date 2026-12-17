@@ -46,7 +46,7 @@ do $$ begin assert (select display_name from public.profiles where user_id = aut
 select public.upsert_profile('Eve', 'lantern');
 do $$ begin assert (select avatar from public.profiles where user_id = auth.uid()) = 'lantern', 'profile updates'; end $$;
 
--- ===== groups, the cap of 3, the invite =====
+-- ===== groups, the cap of 1 (free, 0.272.0), the invite =====
 :as_a
 do $$ declare g uuid; c text; begin
   select group_id, code into g, c from public.create_group('  Morning crew ');
@@ -57,12 +57,12 @@ do $$ begin
   assert (select count(*) from public.groups where name = 'Morning crew') = 1, 'name is trimmed';
   assert (select role from public.group_members m join public.groups g on g.id = m.group_id where g.name = 'Morning crew') = 'owner';
   assert (select count(*) from public.group_invites) = 1;
+  assert (select g.max_members from public.groups g where g.name = 'Morning crew') = 6, 'a new group takes up to 6';
 end $$;
 :as_a
 do $$ declare ok boolean; begin
-  perform public.create_group('Second'); perform public.create_group('Third');
-  ok := false; begin perform public.create_group('Fourth'); exception when others then ok := sqlerrm = 'group_cap'; end; assert ok, 'a 4th group is refused';
-  assert (select count(*) from public.my_groups(current_date)) = 3, 'my_groups lists the three';
+  ok := false; begin perform public.create_group('Second'); exception when others then ok := sqlerrm = 'group_cap'; end; assert ok, 'a 2nd group is refused';
+  assert (select count(*) from public.my_groups(current_date)) = 1, 'my_groups lists the one';
 end $$;
 :as_admin
 -- keep only the first group for the rest
@@ -115,7 +115,7 @@ do $$ begin assert not exists (select 1 from public.invite_preview((select code 
 :as_e
 do $$ declare c text := (select code from t_code); begin assert (select status from public.join_group(c)) = 'full', 'the member limit is enforced in the database'; end $$;
 :as_admin
-update public.groups set max_members = 10 where id = (select gid from t_g);
+update public.groups set max_members = 6 where id = (select gid from t_g);
 update public.group_invites set expires_at = now() - interval '1 minute';
 :as_anon
 do $$ begin assert not exists (select 1 from public.invite_preview((select code from t_code))), 'expired: nothing'; end $$;
@@ -135,10 +135,10 @@ end $$;
 :as_admin
 delete from public.join_attempts;
 
--- ===== a person in 3 groups cannot join a 4th =====
+-- ===== a person in a group cannot join a second =====
 :as_e
-do $$ declare i int; begin for i in 1..3 loop perform public.create_group('E group ' || i); end loop; end $$;
-do $$ declare c text := (select code from t_code); begin assert (select status from public.join_group(c)) = 'cap', 'the cap of three groups holds when joining'; end $$;
+do $$ begin perform public.create_group('E group 1'); end $$;
+do $$ declare c text := (select code from t_code); begin assert (select status from public.join_group(c)) = 'cap', 'the cap of one group holds when joining'; end $$;
 :as_admin
 delete from public.groups where name like 'E group %';
 
@@ -462,7 +462,7 @@ end $$;
 :as_b
 do $$ declare g uuid := (select gid from t_g); ok boolean; r record; begin
   select * into r from public.current_invite(g);
-  assert r.code = (select code from t_code) and r.member_count = 4 and r.max_members = 10, 'a member can read the current invite';
+  assert r.code = (select code from t_code) and r.member_count = 4 and r.max_members = 6, 'a member can read the current invite';
   ok := false; begin perform public.create_invite(g); exception when others then ok := sqlerrm = 'not_owner'; end; assert ok, 'only the owner resets the link';
   ok := false; begin perform public.rename_group(g, 'Hijacked'); exception when others then ok := sqlerrm = 'not_owner'; end; assert ok, 'only the owner renames';
   ok := false; begin perform public.remove_member(g, 'c0000000-0000-0000-0000-00000000000c'); exception when others then ok := sqlerrm = 'not_owner'; end; assert ok, 'only the owner removes';
