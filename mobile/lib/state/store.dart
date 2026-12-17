@@ -546,6 +546,22 @@ class Store extends ChangeNotifier {
   TimeOff? offNow(int now) => offActive(off, now);
   bool cheatToday(int now) => flex.used.contains(dayKey(now));
 
+  /// A cheat day is on now, so no fast may start (Tengbo, 2026-12-17: "我刚才用了弹性日 怎么还能断食呢 … 用了就不应该再断食了"):
+  /// today's cheat day until its end ([cheatSpan]'s b, when fasting starts again; the whole day without one), and
+  /// tomorrow's from tonight's planned start, the fast it skips. To fast anyway, the cheat day is taken back first.
+  bool cheatNow(int now) {
+    if (cur != null) return false;
+    final k = dayKey(now);
+    if (flex.used.contains(k)) {
+      final sp = cheatSpan(k);
+      return sp == null || now < sp.b;
+    }
+    final k1 = addDays(k, 1);
+    if (!flex.used.contains(k1)) return false;
+    final sp = cheatSpan(k1);
+    return sp != null && now >= sp.a;
+  }
+
   /// A cheat day set ahead for tomorrow (the app's own rule, see [flexAheadBlock]).
   bool cheatTomorrow(int now) => flex.used.contains(addDays(dayKey(now), 1));
   /// The cheat day on [k] the way people think of it (Tengbo, 2026-12-01: "from 8 tonight to 8 tomorrow night"): the

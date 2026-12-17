@@ -190,4 +190,34 @@ void main() {
       }
     });
   }
+  // A cheat day closes Start (Tengbo, 2026-12-17: "用了就不应该再断食了呀", Bluemoon the same: "他们要先取消 弹性日 才能再断食").
+  group('a cheat day closes Start while it is on', () {
+    int at(int d, int h, [int m = 0]) => DateTime(2026, 12, 10 + d, h, m).millisecondsSinceEpoch;
+    Store mk(List<String> used) => Store()
+      ..fasts.add(Fast.fromJson({'id': 'a', 'start': at(0, 12) - 16 * H, 'end': at(0, 12), 'goalH': 16, 'plan': '16'}))
+      ..flex.used = used;
+    test('set ahead for tomorrow: open until tonight\'s planned start, closed from it', () {
+      final s = mk([dayKey(at(1, 12))]);
+      expect(s.cheatSpan(dayKey(at(1, 12)))?.a, at(0, 20));
+      expect(s.cheatNow(at(0, 19, 59)), isFalse);
+      expect(s.cheatNow(at(0, 20)), isTrue);
+      expect(s.cheatNow(at(1, 19, 59)), isTrue, reason: 'the cheat day runs until tomorrow night');
+    });
+    test('today\'s cheat day: closed until fasting starts again, then open', () {
+      final s = mk([dayKey(at(1, 12))]);
+      expect(s.cheatNow(at(1, 10)), isTrue);
+      expect(s.cheatNow(at(1, 20)), isFalse);
+    });
+    test('a cheat day with no planned fast leading into it holds the whole day', () {
+      final s = Store()..flex.used = [dayKey(at(0, 9))];
+      expect(s.cheatNow(at(0, 9)), isTrue);
+      expect(s.cheatNow(at(0, 23, 59)), isTrue);
+      expect(s.cheatNow(at(1, 0, 1)), isFalse);
+    });
+    test('no cheat day, or a fast running: Start is never closed by it', () {
+      expect(mk([]).cheatNow(at(0, 21)), isFalse);
+      final s = mk([dayKey(at(1, 12))])..start(planById('16', 16), at(0, 20));
+      expect(s.cheatNow(at(0, 21)), isFalse);
+    });
+  });
 }

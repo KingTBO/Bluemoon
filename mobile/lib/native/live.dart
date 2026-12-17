@@ -71,7 +71,7 @@ class LiveFast {
   /// tap more than 15 minutes after the planned time). Returns whether it started. [quiet]: no buzz or sound (轻伴's
   /// widget, whose tap is felt on the Home Screen, not in the app).
   static bool startFromLink(Store s, int now, {bool quiet = false}) {
-    if (s.cur != null || s.offNow(now) != null || s.ramMode(now)) return false;
+    if (s.cur != null || s.offNow(now) != null || s.cheatNow(now) || s.ramMode(now)) return false;
     final p = s.plan;
     if (p.longGoal || !s.planOk(s.planId)) return false;
     final m = s.missedStart(now);
