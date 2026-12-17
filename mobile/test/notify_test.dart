@@ -9,7 +9,7 @@ import 'dart:convert';
 
 import 'package:fasting_app/core/ramadan.dart' show ramadanOn;
 import 'package:fasting_app/core/now.dart';
-import 'package:fasting_app/core/core.dart' show deviceZoneName;
+import 'package:fasting_app/core/core.dart' show deviceZoneName, dayKey;
 import 'package:fasting_app/native/notify.dart';
 import 'package:fasting_app/native/push.dart';
 import 'package:fasting_app/screens/notify_sheet.dart';
@@ -113,6 +113,15 @@ void main() {
     expect(Notify.want(s, Notify.i, at(1, 1), false).map((x) => x.id), [Notify.idCheck]);
     Notify.i.on = {'goal': false, 'check': false, 'start': false};
     expect(Notify.want(s, Notify.i, at(0, 9), false), isEmpty);
+  });
+
+  test('a cheat day: no Time to start until it ends; taking it back plans them again (Tengbo, 2026-12-17)', () async {
+    Notify.i.on = {...Notify.defaults, 'start': true};
+    final s = await store(extra: {'prefs': {'usualStart': '20:00'}, 'flex': {'bank': 0, 'used': [dayKey(at(1, 12))]}});
+    final w = Notify.want(s, Notify.i, at(0, 9), false).where((x) => x.id >= Notify.idStart && x.id < Notify.idStart + 7);
+    expect(w.first.at, at(2, 20), reason: "tonight's fast would end on the cheat day, and the cheat day itself is quiet");
+    final back = await store(extra: {'prefs': {'usualStart': '20:00'}});
+    expect(Notify.want(back, Notify.i, at(0, 9), false).first.at, at(0, 20));
   });
 
   test('Time to start: off by default; on, the next 7 days at the usual time, not while a fast runs, not in Ramadan mode', () async {

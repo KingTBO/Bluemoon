@@ -6,6 +6,11 @@ Categories: **feature**, **fix**, **design**, **copy**, **docs**, **performance*
 
 Bluemoon and the China edition 轻伴 are kept apart for testers (Tengbo, 2026-12-06): a change only to 轻伴 says so in its first sentence (start it with "轻伴 (China edition):" or name the China edition), and Bluemoon's TestFlight "What to Test" leaves it out (`mobile/tool/testflight_external.mjs`). A change to both does not name 轻伴 in its first sentence.
 
+## 0.272.3
+
+- **fix** No "Time to start" notification during a cheat day. Tengbo: "once users turn on the cheat day, we shall not give them notifications. Only notifications after the cheat day is cancelled", after one arrived the evening a cheat day was used. Time to start now skips every start time while Start is closed by a cheat day and every fast that would end on one; the reminders come back by themselves once the cheat day is taken back, or after it ends. The "fasting together" start note is skipped on a cheat day too. Goal reached and the check-in only follow a running fast, so they were already quiet. In Bluemoon and 轻伴.
+- Tested: `notify_test` (new: a cheat day keeps Time to start quiet, taking it back plans it again), `next_fast_test`, `today_test`, `version_test`; `flutter analyze`.
+
 ## 0.272.2
 
 - **fix** Using a cheat day closes Start fast straight away, and the button looks closed. Tengbo: "如果比如我今天下午三点断食 完成 原本今天晚上八点半开始断食的 但我用了弹性日 那么我用了之后 开始断食的这个键 就应该不能被按了直接 如果说用户要去按 那这个键就会去提醒". In 0.272.1 a cheat day set for tomorrow closed Start only from tonight's planned start; now it closes the moment it is used, Today shows the cheat day at once, and Start is dimmed. A tap on it still gives the short buzz and "It’s your cheat day. To fast, tap Take back at the top first." The cheat day sheet for tomorrow says "To fast after all, take it back first." In Bluemoon and 轻伴.
