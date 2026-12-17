@@ -6,6 +6,11 @@ Categories: **feature**, **fix**, **design**, **copy**, **docs**, **performance*
 
 Bluemoon and the China edition 轻伴 are kept apart for testers (Tengbo, 2026-12-06): a change only to 轻伴 says so in its first sentence (start it with "轻伴 (China edition):" or name the China edition), and Bluemoon's TestFlight "What to Test" leaves it out (`mobile/tool/testflight_external.mjs`). A change to both does not name 轻伴 in its first sentence.
 
+## 0.272.2
+
+- **fix** Using a cheat day closes Start fast straight away, and the button looks closed. Tengbo: "如果比如我今天下午三点断食 完成 原本今天晚上八点半开始断食的 但我用了弹性日 那么我用了之后 开始断食的这个键 就应该不能被按了直接 如果说用户要去按 那这个键就会去提醒". In 0.272.1 a cheat day set for tomorrow closed Start only from tonight's planned start; now it closes the moment it is used, Today shows the cheat day at once, and Start is dimmed. A tap on it still gives the short buzz and "It’s your cheat day. To fast, tap Take back at the top first." The cheat day sheet for tomorrow says "To fast after all, take it back first." In Bluemoon and 轻伴.
+- Tested: `today_test` (used at once: Start dimmed, a tap says how to open it), `next_fast_test` (closed from the moment it is used), `live_test`, `home_widgets_test`, `alignment_test`, `first_hints_test`, `version_test`; `flutter analyze`.
+
 ## 0.272.1
 
 - **fix** A cheat day now really is a day off from fasting, in Bluemoon and 轻伴 (Tengbo: "我刚才用了弹性日 怎么还能断食呢 在轻伴 用了就不应该再断食了呀" and "bluemoon也是一样的 他们要先取消 弹性日 才能再断食"). While it is on, Start fast gives a short buzz and says "It’s your cheat day. To fast, tap Take back at the top first." (今天是弹性日。想断食的话，先点上方的“收回”。), and Start on the Lock Screen, the notification or 轻伴's widget opens the app instead of starting. A cheat day set for tomorrow shows on Today from tonight's planned start, the fast it skips, and ends when fasting starts again tomorrow night. Take back returns it and opens Start. The cheat day sheet now says "To fast after all, take it back first." This replaces the rule of 1 December that let a fast start on a cheat day.

@@ -196,10 +196,10 @@ void main() {
     Store mk(List<String> used) => Store()
       ..fasts.add(Fast.fromJson({'id': 'a', 'start': at(0, 12) - 16 * H, 'end': at(0, 12), 'goalH': 16, 'plan': '16'}))
       ..flex.used = used;
-    test('set ahead for tomorrow: open until tonight\'s planned start, closed from it', () {
+    test('set ahead for tomorrow: closed from the moment it is used (Tengbo: "我用了之后 开始断食的这个键 就应该不能被按了")', () {
       final s = mk([dayKey(at(1, 12))]);
       expect(s.cheatSpan(dayKey(at(1, 12)))?.a, at(0, 20));
-      expect(s.cheatNow(at(0, 19, 59)), isFalse);
+      expect(s.cheatNow(at(0, 15)), isTrue, reason: 'used at 15:00, before tonight\'s 20:00 start');
       expect(s.cheatNow(at(0, 20)), isTrue);
       expect(s.cheatNow(at(1, 19, 59)), isTrue, reason: 'the cheat day runs until tomorrow night');
     });

@@ -574,7 +574,7 @@ class _CheatSheetState extends State<_CheatSheet> with SingleTickerProviderState
     // a cheat day already set for tomorrow: what it does, and that it is never wasted
     final set = span != null
         ? l('Your streak holds. To fast after all, take it back first.', '连续记录不会断。想断食的话，先收回弹性日。')
-        : l('Tomorrow keeps your streak. Reach your goal that day after all, and it comes back.', '明天的连续记录不会断。如果那天还是达成了目标，弹性日会自动退回。');
+        : l('Tomorrow keeps your streak. To fast after all, take it back first.', '明天的连续记录不会断。想断食的话，先收回弹性日。');
     final note = tg.ahead && used
         ? set
         : sk == null
