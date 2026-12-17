@@ -4,7 +4,7 @@ const { chromium } = createRequire('/usr/local/lib/node_modules_global/')('playw
 process.chdir(fileURLToPath(new URL('.', import.meta.url)));
 const label = '断食小抄・03';
 const cards = [
-  { name: '01_封面', kind: 'cover', lead: '16+8的窗口，定在几点', title: '按起床时间算' },
+  { name: '01_封面', kind: 'cover', lead: '16+8的窗口，定在几点', title: '别从12点算' }, // Tengbo 2026-12-17 15:31 换（原「按起床时间算」）
   { name: '02_要点1', kind: 'point', head: '先看起床时间', lines: ['起床后一到两小时吃第一口', '这一口往后数八小时'] },
   { name: '03_要点2', kind: 'point', head: '终点要反过来算', lines: ['睡前留三小时空着', '胃不用在你躺着时加班'] },
   { name: '04_要点3', kind: 'point', head: '换作息时只挪一头', lines: ['先动早饭，或者先动晚饭', '一周只挪一小时'] },

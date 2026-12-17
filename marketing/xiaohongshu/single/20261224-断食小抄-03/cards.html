@@ -44,7 +44,7 @@ window.draw = async (card, s, opt = {}) => {
     const a = put('lead', card.lead, 64, 501, 'left');
     // 大字撑满版心 96→966（和 01、02 期一样），字距 .05em；字号按墨迹宽度算
     let fpx = 120; for (let k = 0; k < 4; k++) { const q = glyphs(card.title, fpx, .05, 900); fpx = fpx * (R - L) / (q.inkR - q.inkL); }
-    fpx = Math.floor(fpx * 2) / 2; out.coverPx = fpx;
+    fpx = Math.min(148, Math.floor(fpx * 2) / 2); out.coverPx = fpx; // 规范表：封面大字最大 148
     put('title', card.title, fpx, a.inkBottom + 44, 'left', 900, fg, .05);
   } else if (card.kind === 'point') {     // 小标题 108；细线 1 px 墨黑 96→966；两行正文，行距 110
     const h = put('head', card.head, 108, 446, 'left', 900);
