@@ -258,6 +258,14 @@ void main() {
     expect(s.flex.bank, 0);
     expect(find.text('Cheat day set. Your streak holds.'), findsOneWidget);
     await settle(t, 3500);
+    // used, so Start is closed at once, not only from tonight's start (Tengbo, 2026-12-17, his fast ended at 15:00 with
+    // the next one due at 20:30: "我用了之后 开始断食的这个键 就应该不能被按了直接 如果说用户要去按 那这个键就会去提醒")
+    expect(find.byKey(const ValueKey('actDim')), findsOneWidget);
+    await t.tap(find.byKey(const ValueKey('act')));
+    await settle(t, 800);
+    expect(s.cur, isNull);
+    expect(find.text('It’s your cheat day. To fast, tap Take back at the top first.'), findsOneWidget);
+    await settle(t, 6000);
     // Today's card says so
     expect(t.widget<Text>(find.byKey(const ValueKey('streakSub'))).data, 'Cheat day until ${nearTxt(sp.b, n, false)}');
     // the sheet shows when it ends, and the way back

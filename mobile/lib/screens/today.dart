@@ -879,7 +879,7 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
                           maintainSize: true,
                           maintainAnimation: true,
                           maintainState: true,
-                          child: _actButton(c, act, ending, brk || chd, tap: ramTap, quiet: ramTap != null && !breakAsk),
+                          child: _actButton(c, act, ending, brk || chd, tap: ramTap, quiet: ramTap != null && !breakAsk, dim: chd),
                         )),
                       if (late != null) ...[
                         const SizedBox(height: 8),
@@ -1650,7 +1650,9 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
     ),
   );
 
-  Widget _actButton(SkyTheme c, String label, bool ending, bool rest, {VoidCallback? tap, bool quiet = false}) {
+  /// [dim]: a cheat day is on, so Start looks closed; a tap still says how to open it (Tengbo, 2026-12-17: "开始断食的这个键
+  /// 就应该不能被按了 … 如果说用户要去按 那这个键就会去提醒").
+  Widget _actButton(SkyTheme c, String label, bool ending, bool rest, {VoidCallback? tap, bool quiet = false, bool dim = false}) {
     final p = Palette.of(context);
     final glass = ending || quiet;
     // on the season's paper Start is seal red with cream words, as setup's buttons are, and the glass has an ink hairline
@@ -1707,6 +1709,8 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
         onTap: tap ?? (ending ? _endAsk : () => startFlow(from: _late)),
         child: tap != null
             ? GestureDetector(behavior: HitTestBehavior.opaque, onTap: tap, child: btn)
+            : dim
+            ? GestureDetector(behavior: HitTestBehavior.opaque, onTap: () => startFlow(from: _late), child: Opacity(key: const ValueKey('actDim'), opacity: .4, child: btn))
             : GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTapDown: ending ? (_) => _holdBegin() : null,
