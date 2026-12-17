@@ -168,7 +168,13 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
   /// [from]: the planned start this fast counts from, when it was missed (Today's "Start from 20:00"); null = now.
   void startFlow({int? from}) {
     final t = now;
-    // a cheat day never blocks Start: a fast begun on it ends, and counts, on the next day (Tengbo, 2026-12-01)
+    // a cheat day closes Start until it ends; Take back opens it again (Tengbo, 2026-12-17, which replaces 2026-12-01's
+    // "a cheat day never blocks Start")
+    if (s.cheatNow(t)) {
+      Haptics.play('nope');
+      Toast.show(context, _l('It’s your cheat day. To fast, tap Take back at the top first.', '今天是弹性日。想断食的话，先点上方的“收回”。'));
+      return;
+    }
     if (s.offNow(t) != null) {
       Haptics.play('nope');
       Toast.show(context, _l('Ready to fast? Tap End break at the top first.', '准备好断食了吗？先点上方的“结束休息”。'));
@@ -204,7 +210,7 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
 
   void beginFast(Plan p, {int? from}) {
     final t = now;
-    if (s.offNow(t) != null) return;
+    if (s.offNow(t) != null || s.cheatNow(t)) return;
     // never later than now, and only a start Today offered (the planned one, still before its goal)
     final at = from != null && from <= t && from == s.missedStart(t) ? from : t;
     s.hintDo('start');
@@ -372,7 +378,7 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
     final sk = SkyNow.of(s, t), sun = sk.sun, hp = sk.hp;
     final cur = s.cur, le = s.lastFast, p = s.plan;
     var mode = cur != null ? 'fast' : (le != null && le.ended && t - le.end! < s.eatFor(le) * H ? 'eat' : 'idle');
-    final offA = s.offNow(t), brk = offA != null && cur == null, chd = s.cheatToday(t) && cur == null; // a running fast shows as a fast
+    final offA = s.offNow(t), brk = offA != null && cur == null, chd = s.cheatNow(t); // a running fast shows as a fast; a cheat day shows from tonight's skipped start until fasting starts again (0.272.1)
     if (brk || chd) mode = 'idle';
     // Ramadan by the hour (design B): [rp] the phase with the night's or day's two ends; [rw] the calendar's day 1 when
     // the person begins a day later; [rn] the evening and the night (iftar, then when suhoor ends); [ramF] today's fast
@@ -1161,7 +1167,7 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
       action = _l('End break', '结束休息');
     } else {
       // until the hour fasting starts again, when a planned fast was skipped for it; else just the day
-      final span = s.cheatSpan(dayKey(t));
+      final span = s.cheatToday(t) ? s.cheatSpan(dayKey(t)) : s.cheatSpan(addDays(dayKey(t), 1));
       main = span != null && t < span.b ? _l('Cheat day until ${nearTxt(span.b, t, false)}', '弹性日到${nearTxt(span.b, t, true)}') : _l('Cheat day today', '今天是弹性日');
       action = _l('Take back', '收回');
     }

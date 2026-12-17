@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:io';
 
+import 'package:fasting_app/native/live.dart';
 import 'package:fasting_app/core/core.dart';
 import 'package:fasting_app/core/days.dart' as days;
 import 'package:fasting_app/main.dart';
@@ -267,7 +268,7 @@ void main() {
     expect(find.descendant(of: row, matching: find.text('Cheat day ends')), findsOneWidget);
     expect(find.descendant(of: row, matching: find.text(nearTxt(sp.b, n, false, cap: true))), findsOneWidget);
     expect(find.text('Cheat day from'), findsNothing);
-    expect(find.text('Your streak holds. Fast anyway and reach your goal, and the cheat day comes back.'), findsOneWidget);
+    expect(find.text('Your streak holds. To fast after all, take it back first.'), findsOneWidget);
     expect(find.text('Hold to use a cheat day'), findsNothing);
     await t.ensureVisible(find.byKey(const ValueKey('cheatBack')));
     await t.pump();
@@ -300,7 +301,7 @@ void main() {
     expect(nearTxt(DateTime(2026, 12, 3, 14).millisecondsSinceEpoch, now, false), 'Thu 14:00');
   });
 
-  testWidgets('Start works on a cheat day, and a goal reached that day gives the cheat day back', (t) async {
+  testWidgets('a cheat day closes Start until it is taken back (Tengbo, 2026-12-17), and a goal reached that day gives it back', (t) async {
     final n = DateTime.now().millisecondsSinceEpoch, today = dayKey(n);
     final s = await open(t, jsonEncode({
       'v': 1,
@@ -309,13 +310,25 @@ void main() {
     }));
     expect(find.text('Cheat day today'), findsOneWidget);
     expect(find.text('Your streak holds today.'), findsOneWidget);
-    // nothing to take back first: the fast that starts now ends, and counts, on its own day
+    // "用了就不应该再断食了": Start says to take the cheat day back first, and nothing starts
+    await t.tap(find.text('Start fast'));
+    await settle(t, 800);
+    expect(s.cur, isNull);
+    expect(find.text('It’s your cheat day. To fast, tap Take back at the top first.'), findsOneWidget);
+    expect(LiveFast.startFromLink(s, n, quiet: true), isFalse, reason: 'nor from the Lock Screen or a widget');
+    await settle(t, 6000);
+    // taken back: Start opens again
+    await t.tap(find.text('Cheat day today'));
+    await settle(t, 1000);
+    await t.tap(find.byKey(const ValueKey('cheatBack')));
+    await settle(t, 1000);
+    expect(s.flex.used, isEmpty);
     await t.tap(find.text('Start fast'));
     await settle(t, 800);
     expect(s.cur, isNotNull);
-    expect(find.textContaining('Take back'), findsNothing);
     expect(find.text('Cheat day today'), findsNothing, reason: 'a running fast shows as a fast');
-    expect(s.flex.used, [today], reason: 'the cheat day stays');
+    // a fast already running when the day became a cheat day: ending early keeps the cheat day, a goal gives it back
+    s.flex.used = [today];
     // ended early on the cheat day: the cheat day still holds the day
     s.cur!.start = n - 2 * H;
     expect(isDone(s.end(n)!), isFalse);
