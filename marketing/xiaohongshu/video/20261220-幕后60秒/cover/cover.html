@@ -12,7 +12,7 @@ window.draw = async (s, opt) => {
     return { w, asc, des }; };
   const put = (parts, px, bx, by, wt) => { x.font = font(px, wt); x.fillStyle = INK; x.textBaseline = 'alphabetic'; let cx = bx;
     parts.forEach((t, i) => { x.fillText(t, cx, by); cx += x.measureText(t).width + (i < parts.length - 1 ? px / 4 : 0); }); return cx; };
-  const L1 = ['用了两个', 'App', '之后，'], L2 = ['第三个'], L3 = ['我自己做了一个'];
+  const L1 = ['用了两个断食', 'App', '之后，'], L2 = ['第三个'], L3 = ['我自己做了一个']; // 「断食」Tengbo 2026-12-17 15:18 加
   const big = 290; // 3 字 × 290 = 870 = 96→966
   const a = lineInk(L1, 64), b = lineInk(L2, big, 900), d = lineInk(L3, 64);
   // even gaps between the ink of the three lines, 第三个 baseline fixed at 1000
