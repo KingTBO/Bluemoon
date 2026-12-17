@@ -2,7 +2,7 @@
 import { createRequire } from 'module'; import { writeFileSync, mkdirSync } from 'fs'; import { fileURLToPath } from 'url';
 const { chromium } = createRequire('/usr/local/lib/node_modules_global/')('playwright');
 process.chdir(fileURLToPath(new URL('.', import.meta.url))); mkdirSync('out', { recursive: true });
-const song = process.argv.includes('--song'), name = `out/1222-今天的天01-冬至${song ? '-宋体对照' : ''}-第2版`;
+const song = process.argv.includes('--song'), name = `out/1222-今天的天01-冬至${song ? '-宋体对照' : ''}-第3版`;
 const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1080, height: 1440 } });
 await p.goto(new URL('poster.html', import.meta.url).href);
 for (const s of [1, 2]) {
