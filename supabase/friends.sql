@@ -25,7 +25,7 @@ create table if not exists public.groups (
   id uuid primary key default gen_random_uuid(),
   name text not null check (char_length(btrim(name)) between 1 and 32),
   kind text not null default 'friends' check (kind in ('friends','family','ramadan')),
-  max_members int not null default 10 check (max_members between 2 and 10),
+  max_members int not null default 6 check (max_members between 2 and 10),  -- free: 6 (supabase/friends_free_cap.sql); 10 kept for the paid tier later
   created_at timestamptz not null default now()
 );
 
@@ -256,7 +256,7 @@ declare me uuid := friends_private.me(); gid uuid; c text;
 begin
   perform 1 from public.profiles p where p.user_id = me for update;
   if not found then raise exception 'no_profile'; end if;
-  if (select count(*) from public.group_members m where m.user_id = me) >= 3 then raise exception 'group_cap'; end if;
+  if (select count(*) from public.group_members m where m.user_id = me) >= 1 then raise exception 'group_cap'; end if;
   insert into public.groups (name) values (btrim(p_name)) returning id into gid;
   insert into public.group_members (group_id, user_id, role) values (gid, me, 'owner');
   c := friends_private.new_code();
@@ -335,7 +335,7 @@ begin
   if (select count(*) from public.group_members m where m.group_id = g.id) >= g.max_members then
     return query select 'full'::text, null::uuid; return;
   end if;
-  if (select count(*) from public.group_members m where m.user_id = me) >= 3 then
+  if (select count(*) from public.group_members m where m.user_id = me) >= 1 then
     return query select 'cap'::text, null::uuid; return;
   end if;
   insert into public.group_members (group_id, user_id) values (g.id, me);

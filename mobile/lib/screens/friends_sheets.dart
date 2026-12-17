@@ -388,7 +388,7 @@ class _NewState extends State<_New> {
     SheetHead(_l(context, 'New group', '新建小组')),
     const SizedBox(height: 10),
     _Field(label: _l(context, 'Group name', '小组名称'), ctl: _in, max: frGroupNameMax, k: 'frGroupIn', onDone: _go),
-    Note(_l(context, 'Up to 10 people.', '最多 10 人。')),
+    Note(_l(context, 'Up to $frMaxMembers people.', '最多 $frMaxMembers 人。')),
     // the name the group will see, changeable before the group is made (Tengbo, 2026-11-30)
     Group(children: [
       _Row('frNewName', _personD, 'grey', _l(context, 'Your name', '你的名字'),
@@ -420,6 +420,11 @@ class _InviteState extends State<_Invite> {
       if (!mounted) return;
       if (r == null) {
         _gone(_nav(context), frErrorText('no_invite', Lang.of(context)));
+        return;
+      }
+      // a group has up to six people (groups that were bigger before 0.272.0 keep theirs, but take no one new)
+      if (((r['member_count'] as num?)?.toInt() ?? 0) >= frMaxMembers) {
+        _gone(_nav(context), frErrorText('full', Lang.of(context)));
         return;
       }
       setState(() => inv = r);
@@ -930,6 +935,15 @@ class _ConsentState extends State<_Consent> {
   Future<void> _join() async {
     if (busy) return;
     if (f.profile == null) return _swap(context, (r) => frNameSheet(r, widget.s, next: _again));
+    // one group of up to six people; the server says the same once supabase/friends_free_cap.sql has run
+    // (an invite to a group of one's own goes through: the server answers 'already' and it opens)
+    final mine = f.groups.any((g) => g['name'] == widget.g['group_name']);
+    final full = !mine && ((widget.g['member_count'] as num?)?.toInt() ?? 0) >= frMaxMembers;
+    if (!mine && (f.groups.length >= frMaxGroups || full)) {
+      final root = _nav(context).context;
+      _nav(context).pop();
+      return Toast.show(root, frErrorText(full ? 'full' : 'group_cap', Lang.of(root)));
+    }
     setState(() => busy = true);
     try {
       final (st, gid) = await f.join(widget.code);
@@ -1286,7 +1300,8 @@ class _SettingsState extends State<_Settings> {
         // your own name, which every group you are in shows (Tengbo, 2026-11-30: the owner could not change it after creating)
         _Row('frSetName', _personD, 'grey', l('Your name in groups', '我的名字'), value: (f.profile?['display_name'] as String?) ?? '', onTap: () => _swap(context, (root) => frNameSheet(root, s))),
       ]),
-      if (f.groups.length == 1)
+      // one group is the free limit (0.272.0): no second one to make or join
+      if (f.groups.length == 1 && frMaxGroups > 1)
         Group(children: [
           _Row('frSetNew', _plusD, 'gold', l('New group', '新建小组'), onTap: () => _swap(context, (root) => frNewGroup(root, s, open: _opener(s)))),
           _Row('frSetCode', _linkD, 'gold', l('Join with a code', '用邀请码加入'), onTap: () => _swap(context, (root) => frCodeSheet(root, s, open: _opener(s)))),
@@ -1492,7 +1507,7 @@ class _SkiesState extends State<_Skies> {
                         for (var j = 0; j < n; j++)
                           SkyStar(uid: widget.people[j].uid, name: widget.people[j].name, avatar: widget.people[j].avatar, disc: widget.people[j].disc, at: lay.slots[j], crown: widget.people[j].crown, streak: widget.people[j].streak),
                       ],
-                      seats: lay.slots.sublist(n, 10),
+                      seats: lay.slots.sublist(n, math.max(n, frMaxMembers)),
                       title: name,
                       sub: cap,
                       topRight: k == 0 ? _NowPill(_l(context, 'Now', '现在')) : null,

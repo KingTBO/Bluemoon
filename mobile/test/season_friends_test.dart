@@ -164,7 +164,7 @@ void main() {
   }
 
   test('ten places, all left of the 节气 column, five under five on the same strings', () {
-    expect(springSlots.length, frMaxMembers);
+    expect(springSlots.length, frSkySeats);
     for (var i = 0; i < 5; i++) {
       expect(springSlots[i + 5][0], springSlots[i][0]);
       expect(springSlots[i + 5][1] - springSlots[i][1], greaterThan(90));
