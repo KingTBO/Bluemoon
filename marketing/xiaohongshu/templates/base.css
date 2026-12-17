@@ -27,8 +27,8 @@ h1, p { margin: 0; font-weight: inherit; font-size: inherit; }
 .soft { color: var(--ink2); }
 
 /* 朱红 only in small things: this short rule, the seal, a key word */
-.rule { width: 64px; height: 6px; background: var(--seal); flex: none; }
-.label { display: flex; align-items: center; gap: 24px; font-size: 34px; font-weight: 600; letter-spacing: .2em; color: var(--ink2); line-height: 1; }
+.rule { width: 63px; height: 6px; background: var(--seal); flex: none; }
+.label { display: flex; align-items: center; gap: 24px; margin-top: -3px; font-size: 40px; font-weight: 600; letter-spacing: .08em; color: var(--ink); line-height: 1; } /* 40 号墨黑，和 03 期、冬至、12/20 封面一样（Tengbo 2026-12-17 选「甲 全部用 40 号墨黑」）；上移 3 px 让红线仍在 y = 146 */
 .hair { height: 2px; align-self: stretch; background: color-mix(in srgb, var(--ink) 20%, transparent); flex: none; }
 
 /* The seal 轻伴: 朱红 with a thin paper line inside, as CnSeal in mobile/lib/screens/friends_sky_cn.dart */
