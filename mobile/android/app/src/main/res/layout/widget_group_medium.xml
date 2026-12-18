@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The group's medium Home Screen widget (GroupWidgets.kt, 0.263.0): the night sky (a drawable), the faces of the group as
+     one small picture, and under them the group's name and one line. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/gw_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:layoutDirection="ltr">
+
+    <ImageView
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no"
+        android:scaleType="fitXY"
+        android:src="@drawable/widget_sky_night_medium" />
+
+    <ImageView
+        android:id="@+id/gw_faces"
+        android:layout_width="310dp"
+        android:layout_height="44dp"
+        android:layout_gravity="top|start"
+        android:layout_marginStart="13dp"
+        android:layout_marginTop="11dp"
+        android:importantForAccessibility="no"
+        android:scaleType="fitStart" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom"
+        android:orientation="vertical"
+        android:paddingStart="16dp"
+        android:paddingEnd="12dp"
+        android:paddingBottom="14dp">
+
+        <TextView
+            android:id="@+id/gw_cap"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:alpha="0.62"
+            android:ellipsize="end"
+            android:fontFamily="@font/instrument_sans_semibold"
+            android:letterSpacing="0.12"
+            android:maxLines="1"
+            android:textColor="#FFFFFFFF"
+            android:textSize="11sp" />
+
+        <TextView
+            android:id="@+id/gw_line"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="3dp"
+            android:ellipsize="end"
+            android:fontFamily="@font/instrument_sans_semibold"
+            android:maxLines="1"
+            android:textColor="#FFFFFFFF"
+            android:textSize="17sp" />
+    </LinearLayout>
+</FrameLayout>

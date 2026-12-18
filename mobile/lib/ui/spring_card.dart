@@ -1,0 +1,115 @@
+import 'package:flutter/widgets.dart';
+
+import 'sky.dart';
+import 'spring_look.dart';
+import 'theme.dart';
+
+/// Today's cream card in 轻伴's 「节后轻断季」 (Tengbo, 2026-12-10: the one thing the season adds to Today; he turned
+/// down every decoration on the sky itself): 「节后轻断 · 第 N 天」 and a dot for each of the season's days. A day
+/// with a fast is seal red, the others pale, today has a ring. It counts the day of the season, nothing else: a day
+/// without a fast costs nothing, and nothing here is a streak, a score or a nudge.
+class SpringCard extends StatelessWidget {
+  /// Today's number in the season (1 = the first day) and how many days it has.
+  final int day, days;
+
+  /// The numbers of the days that have a fast.
+  final Set<int> lit;
+
+  /// The quiet words at the right: the cheat days, as under the everyday streak (0.227.0, Tengbo: "banner 最好也能加上，
+  /// 就是还有一个弹性日"), with 「今晚元宵」 first on that night.
+  final String note;
+  final VoidCallback? onTap;
+  const SpringCard({super.key, required this.day, required this.days, required this.lit, required this.note, this.onTap});
+
+  static const paper = Color(0xFFFBF6EC), ink = Color(0xFF2E2D2A), ink2 = Color(0xFF6D6658);
+
+  @override
+  Widget build(BuildContext context) {
+    // on the paper sky (0.211.0) the card is white glass with a red hairline by day, and a dim pane on the ink night
+    final sky = SkyScope.of(context), pn = sky.paper && sky.dark, pd = sky.paper && !sky.dark;
+    final bg = pn ? const Color(0x14FFFFFF) : (pd ? const Color(0xA6FFFFFF) : paper);
+    final edge = pn ? const Color(0x26F6ECDD) : (pd ? SpringColors.seal.withValues(alpha: .16) : null);
+    final title = pn ? const Color(0xFFF08C7E) : SpringColors.seal, noteC = pn ? const Color(0xFFCFC3B3) : ink2;
+    final dots = pn ? const (pale: Color(0xFF5A3A34), fut: Color(0xFF3A332E), ring: Color(0xFFF6ECDD)) : (pale: SpringColors.seal.withValues(alpha: .18), fut: SpringColors.seal.withValues(alpha: .18), ring: ink);
+    return Semantics(
+      container: true,
+      button: onTap != null,
+      label: '节后轻断，第 $day 天，共 $days 天。其中 ${lit.length} 天有断食。',
+      child: ExcludeSemantics(
+        child: GestureDetector(
+          onTap: onTap,
+          behavior: HitTestBehavior.opaque,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 62),
+            padding: const EdgeInsets.fromLTRB(14, 10, 14, 11),
+            decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(16), border: edge == null ? null : Border.all(color: edge, width: .5)),
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Row(children: [
+                Expanded(
+                  child: Text('节后轻断 · 第 $day 天',
+                      key: const ValueKey('springCardDay'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontFamily: kFont, fontSize: 14, fontWeight: FontWeight.w600, height: 1.3, letterSpacing: 0, color: title)),
+                ),
+                Text(note, key: const ValueKey('springCardNote'), maxLines: 1, style: TextStyle(fontFamily: kFont, fontSize: 14, height: 1.3, letterSpacing: 0, color: noteC)),
+              ]),
+              const SizedBox(height: 9),
+              SizedBox(height: 14, child: CustomPaint(key: const ValueKey('springDots'), painter: SpringDots(day, days, lit, pale: dots.pale, fut: dots.fut, ring: dots.ring))),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The small seal beside Today's disc on the season's paper (0.211.0): the 农历 date, 正月初八, in Song type inside a
+/// thin red frame, read top to bottom like a painter's mark. Only a date; it counts nothing.
+class SpringSeal extends StatelessWidget {
+  final String text;
+  const SpringSeal(this.text, {super.key});
+  @override
+  Widget build(BuildContext context) => Semantics(
+        label: '农历$text',
+        child: ExcludeSemantics(
+          child: Container(
+            key: const ValueKey('springSeal'),
+            padding: const EdgeInsets.fromLTRB(5, 5, 5, 4),
+            decoration: BoxDecoration(border: Border.all(color: SpringColors.seal.withValues(alpha: .9), width: 1.4), borderRadius: BorderRadius.circular(4)),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              for (final ch in text.split(''))
+                Text(ch, textScaler: TextScaler.noScaling, style: const TextStyle(fontFamily: 'QingbanSong', fontSize: 12.5, fontWeight: FontWeight.w700, height: 1.2, color: SpringColors.seal)),
+            ]),
+          ),
+        ),
+      );
+}
+
+/// The season's days as dots, spread over the card's width: seal red with a fast, pale without, a ring on today.
+class SpringDots extends CustomPainter {
+  final int day, days;
+  final Set<int> lit;
+  final Color pale, fut, ring;
+  const SpringDots(this.day, this.days, this.lit, {required this.pale, required this.fut, required this.ring});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    // 10 pt dots, 6 pt apart where there is room (a 393 pt phone); closer on a narrow phone, never touching
+    final d = ((size.width - (days - 1) * 3.5 - 4) / days).clamp(6.0, 10.0);
+    final step = days < 2 ? 0.0 : ((size.width - 4 - d) / (days - 1)).clamp(0.0, d + 6);
+    final on = Paint()..color = SpringColors.seal, past = Paint()..color = pale, toCome = Paint()..color = fut;
+    final ringP = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2
+      ..color = ring;
+    for (var i = 1; i <= days; i++) {
+      final c = Offset(2 + d / 2 + (i - 1) * step, size.height / 2);
+      canvas.drawCircle(c, d / 2, lit.contains(i) ? on : (i < day ? past : toCome));
+      if (i == day) canvas.drawCircle(c, d / 2 + 1, ringP);
+    }
+  }
+
+  @override
+  bool shouldRepaint(SpringDots o) => o.day != day || o.days != days || o.lit.length != lit.length || !o.lit.containsAll(lit) || o.pale != pale || o.fut != fut || o.ring != ring;
+}

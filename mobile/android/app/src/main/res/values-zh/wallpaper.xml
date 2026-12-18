@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 月亮壁纸 (MoonWallpaper.kt). 与 strings.xml 分开：那个文件由 tool/apply_brand.dart 生成。 -->
+<resources>
+    <string name="wp_label">月亮</string>
+    <string name="wp_desc">真实的月亮，断食走到哪里，就亮到哪里。白天是太阳。</string>
+</resources>
