@@ -120,8 +120,14 @@ class Flex {
   int? bank;
   String? mon;
   List<String> used;
-  Flex({this.bank, this.mon, List<String>? used}) : used = used ?? [];
-  Map<String, dynamic> toJson() => {'bank': bank, 'mon': mon, 'used': used};
+  /// When each day was last set as a cheat day ([on]) or taken back ([back]), so a backup that still lists a day that
+  /// was taken back on this phone never brings it back (cloud/merge.dart: the later of the two wins).
+  Map<String, int> on, back;
+  Flex({this.bank, this.mon, List<String>? used, Map<String, int>? on, Map<String, int>? back})
+      : used = used ?? [],
+        on = on ?? {},
+        back = back ?? {};
+  Map<String, dynamic> toJson() => {'bank': bank, 'mon': mon, 'used': used, if (on.isNotEmpty) 'on': on, if (back.isNotEmpty) 'back': back};
 }
 
 Flex flexRefill(Flex flex, int? startMs, int now, {int cap = flexCap}) {

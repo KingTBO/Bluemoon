@@ -34,8 +34,21 @@ Map<String, dynamic> merge(Map<String, dynamic> a, Map<String, dynamic> b) {
     if (!del.contains(id)) byId[id] = f;
   }
   out['fasts'] = _byStart(byId.values);
-  final used = <String>{for (final d in [..._list(_map(a['flex'])['used']), ..._list(_map(b['flex'])['used'])]) '$d'}.toList()..sort();
-  out['flex'] = {..._map(n['flex']), 'used': used};
+  // cheat days are joined, but a day taken back after it was last set stays taken back (Tengbo, 2026-12-18: one taken
+  // back on Thursday came back on Friday from the backup); the times are only on copies made since 0.272.4
+  final fa = _map(a['flex']), fb = _map(b['flex']);
+  Map<String, int> latest(String f) {
+    final m = <String, int>{};
+    for (final x in [_map(fa[f]), _map(fb[f])]) {
+      for (final e in x.entries) {
+        if (_n(e.value) > (m[e.key] ?? 0)) m[e.key] = _n(e.value).toInt();
+      }
+    }
+    return m;
+  }
+  final on = latest('on'), back = latest('back');
+  final used = <String>{for (final d in [..._list(fa['used']), ..._list(fb['used'])]) '$d'}.where((d) => back[d] == null || back[d]! <= (on[d] ?? 0)).toList()..sort();
+  out['flex'] = {..._map(n['flex']), 'used': used, if (on.isNotEmpty) 'on': on, if (back.isNotEmpty) 'back': back};
   final sa = [a['startedAt'], b['startedAt']].where(_truthy).map(_n).toList();
   out['startedAt'] = sa.isEmpty ? null : sa.reduce((x, y) => x < y ? x : y);
   // keep this device's own coordinates; with none here, the phone's own time zone
