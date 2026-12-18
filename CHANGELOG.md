@@ -6,6 +6,11 @@ Categories: **feature**, **fix**, **design**, **copy**, **docs**, **performance*
 
 Bluemoon and the China edition 轻伴 are kept apart for testers (Tengbo, 2026-12-06): a change only to 轻伴 says so in its first sentence (start it with "轻伴 (China edition):" or name the China edition), and Bluemoon's TestFlight "What to Test" leaves it out (`mobile/tool/testflight_external.mjs`). A change to both does not name 轻伴 in its first sentence.
 
+## 0.272.4
+
+- **fix** A cheat day that was taken back no longer comes back from the backup. Tengbo: "我昨天已经把弹性日给收回去了 重新断食了 怎么今天早上还有要收回弹性日". The backup joined the cheat days of both copies, so the older copy in the cloud, which still listed Friday, put it back after it was taken back on the phone (the bank still showed 1, since only the day came back). Now the phone remembers when each cheat day was set and taken back, and when the two copies are joined the later one wins. A day taken back before this update has no such time, so take it back once more after updating. In Bluemoon and 轻伴.
+- Tested: `merge_test` (new: taken back stays taken back, set again stays set, the web app's own merge cases unchanged), `cloud_client_test`, `preview_sync_test`, `today_test`, `next_fast_test`, `core_parity_test`, `notify_test`, `version_test`; `flutter analyze`.
+
 ## 0.272.3
 
 - **fix** No "Time to start" notification during a cheat day. Tengbo: "once users turn on the cheat day, we shall not give them notifications. Only notifications after the cheat day is cancelled", after one arrived the evening a cheat day was used. Time to start now skips every start time while Start is closed by a cheat day and every fast that would end on one; the reminders come back by themselves once the cheat day is taken back, or after it ends. The "fasting together" start note is skipped on a cheat day too. Goal reached and the check-in only follow a running fast, so they were already quiet. In Bluemoon and 轻伴.

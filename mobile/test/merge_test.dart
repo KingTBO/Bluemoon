@@ -33,6 +33,18 @@ void main() {
     expect(m['mod'], 2);
   });
 
+  test('a cheat day taken back stays taken back, and one set again after that stays (Tengbo, 2026-12-18)', () {
+    // the phone took Friday back at 300; the backup, made before, still lists it (older apps keep no times)
+    final phone = {'mod': 5, 'flex': {'bank': 1, 'used': <String>[], 'on': {'2026-12-18': 100}, 'back': {'2026-12-18': 300}}};
+    final cloud = {'mod': 2, 'flex': {'bank': 0, 'used': ['2026-12-11', '2026-12-18']}};
+    final m = merge(phone, cloud);
+    expect((m['flex'] as Map)['used'], ['2026-12-11'], reason: 'Friday stays taken back; other days are still joined');
+    expect(merge(cloud, phone)['flex']['used'], ['2026-12-11'], reason: 'whichever copy is newer');
+    // set again later (on 400 > back 300): it stays
+    final again = {'mod': 6, 'flex': {'bank': 0, 'used': ['2026-12-18'], 'on': {'2026-12-18': 400}, 'back': {'2026-12-18': 300}}};
+    expect(merge(again, phone)['flex']['used'], ['2026-12-18']);
+  });
+
   test('a precise location never goes into the backup', () {
     final s = scrub({'place': {'key': 'here', 'lat': 59.91, 'lon': 10.75}});
     expect(s['place'], {'key': 'here', 'lat': null, 'lon': null});

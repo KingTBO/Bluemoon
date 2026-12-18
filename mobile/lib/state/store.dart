@@ -279,7 +279,7 @@ class Store extends ChangeNotifier {
     fasts = [for (final f in (j['fasts'] as List? ?? const [])) if (f is Map && f['start'] is num) Fast.fromJson(f.cast<String, dynamic>())];
     final fl = j['flex'] as Map<String, dynamic>?;
     if (fl != null) {
-      flex = Flex(bank: (fl['bank'] as num?)?.toInt(), mon: fl['mon'] as String?, used: [for (final k in (fl['used'] as List? ?? const [])) k as String]);
+      flex = Flex(bank: (fl['bank'] as num?)?.toInt(), mon: fl['mon'] as String?, used: [for (final k in (fl['used'] as List? ?? const [])) k as String], on: _msMap(fl['on']), back: _msMap(fl['back']));
     }
     off = [for (final o in (j['off'] as List? ?? const [])) TimeOff.fromJson(o as Map<String, dynamic>)];
     ramOff = [for (final k in (j['ramOff'] as List? ?? const [])) if (k is String) k];
@@ -589,7 +589,7 @@ class Store extends ChangeNotifier {
 
   void flexTick(int now) {
     final f = flexRefill(flex, startedAt ?? now, now);
-    flex = Flex(bank: f.bank, mon: f.mon, used: flex.used);
+    flex = Flex(bank: f.bank, mon: f.mon, used: flex.used, on: flex.on, back: flex.back);
   }
 
   /// The day the next cheat day arrives (a Monday), for the cheat day sheets.
@@ -645,6 +645,7 @@ class Store extends ChangeNotifier {
     final k = dayKey(now);
     if (isDone(f) && flex.used.contains(k)) {
       flex.used = flex.used.where((x) => x != k).toList();
+      flex.back[k] = Now.ms();
       flex.bank = ((flex.bank ?? 0) + 1).clamp(0, flexCap);
     }
     save();
@@ -750,12 +751,15 @@ class Store extends ChangeNotifier {
   void useCheat(String k) {
     Stats.log('cheat_day');
     flex.used = [...flex.used, k];
+    flex.on[k] = Now.ms();
     flex.bank = (flex.bank ?? 0) - 1;
     save();
   }
 
   void undoCheat(String k) {
     flex.used = flex.used.where((x) => x != k).toList();
+    // remembered with its time, so the backup's older copy (which still lists the day) cannot bring it back
+    flex.back[k] = Now.ms();
     flex.bank = ((flex.bank ?? 0) + 1).clamp(0, flexCap);
     save();
   }
@@ -818,7 +822,7 @@ class Store extends ChangeNotifier {
       bdayAt = now;
     }
     startedAt ??= now;
-    flex = Flex(bank: flex.bank, mon: flex.mon ?? mondayOf(startedAt!), used: flex.used);
+    flex = Flex(bank: flex.bank, mon: flex.mon ?? mondayOf(startedAt!), used: flex.used, on: flex.on, back: flex.back);
     save();
   }
 
@@ -899,7 +903,7 @@ class Store extends ChangeNotifier {
       // Care mode ends: long fasts start again from zero (the first-timer ladder)
       profile = const Profile(fastedBefore: false, safety: false);
       unlocked = {};
-      flex = Flex(bank: flex.bank, mon: mondayOf(now), used: flex.used);
+      flex = Flex(bank: flex.bank, mon: mondayOf(now), used: flex.used, on: flex.on, back: flex.back);
     }
     save();
   }
@@ -995,3 +999,6 @@ class Store extends ChangeNotifier {
     notifyListeners();
   }
 }
+
+/// A {day: ms} map from saved JSON (cheat days set and taken back).
+Map<String, int> _msMap(dynamic x) => x is Map ? {for (final e in x.entries) if (e.value is num) '${e.key}': (e.value as num).toInt()} : {};
