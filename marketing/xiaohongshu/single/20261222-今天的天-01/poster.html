@@ -1,0 +1,32 @@
+<!doctype html><meta charset="utf-8"><body style="margin:0"><canvas id="c"></canvas><script>
+// 今天的天・01 冬至（Tengbo 2026-12-16 23:40 的版式说明；「冬至」用朋友页节气的毛笔字：「我是说节气的字体」）
+// 每行「顶端」= 字的墨迹顶端；整行水平居中，字距不算最后一个字后面那份
+const P = '#FBF6EC', INK = '#2E2D2A', RED = '#B7312C', W = 1080, H = 1440;
+window.draw = async (s, opt = {}) => {
+  for (const [n, u, w] of [['S', '../../.fonts/NotoSerifSC-VF.ttf', '200 900'], ['B', '../../../../mobile/assets/fonts/QingbanBrush.ttf', '400']]) {
+    const f = new FontFace(n, `url(${u})`, { weight: w }); await f.load(); document.fonts.add(f); }
+  const c = document.getElementById('c'); c.width = W * s; c.height = H * s; const x = c.getContext('2d'); x.scale(s, s);
+  x.fillStyle = P; x.fillRect(0, 0, W, H); x.textBaseline = 'alphabetic';
+  const out = {};
+  const line = (key, text, fam, px, track, topPct, wt = 600) => {
+    x.font = fam === 'B' ? `400 ${px}px B` : `${wt} ${px}px S`;
+    const ch = [...text], ms = ch.map(t => x.measureText(t)), sp = track * px;
+    const w = ms.reduce((a, m) => a + m.width, 0) + sp * (ch.length - 1), asc = Math.max(...ms.map(m => m.actualBoundingBoxAscent));
+    const top = H * topPct / 100, base = top + asc; let cx = (W - w) / 2;
+    x.fillStyle = INK; ch.forEach((t, i) => { x.fillText(t, cx, base); cx += ms[i].width + sp; });
+    out[key] = { px, top: +top.toFixed(1), base: +base.toFixed(1), bottom: +(base + Math.max(...ms.map(m => m.actualBoundingBoxDescent))).toFixed(1), x0: +((W - w) / 2).toFixed(1), w: +w.toFixed(1) };
+  };
+  // 1 栏目条：红线 63×6，左 8.9%、顶 10.1%；右侧 24px「今天的天・01」40 号，字距略松，对红线垂直居中
+  const rx = W * .089, ry = H * .101; x.fillStyle = RED; x.fillRect(rx, ry, 63, 6);
+  x.font = '600 40px S'; const lab = [...'今天的天・01'], lsp = 40 * .08, lm = x.measureText('今天的天');
+  const lb = ry + 3 + (lm.actualBoundingBoxAscent - lm.actualBoundingBoxDescent) / 2; let lx = rx + 63 + 24; x.fillStyle = INK;
+  lab.forEach(t => { x.fillText(t, lx, lb); lx += x.measureText(t).width + lsp; });
+  out.label = { rule: [+rx.toFixed(1), +ry.toFixed(1)], base: +lb.toFixed(1) };
+  // 2 主体四行
+  line('dongzhi', '冬至', opt.brush === false ? 'S' : 'B', 54, .2, 34.9);
+  line('l2', '一年里', 'S', 150, .03, 42.5, 900); // 大字 900，和小抄的大字一样（Tengbo 2026-12-17 00:12）
+  line('l3', '最长的夜', 'S', 150, .03, 54.9, 900);
+  line('l4', '天黑得早，晚饭往前挪半小时', 'S', 60, .05, 70.4); // Tengbo 2026-12-17 10:45 换了这句（原来是「今天别逼自己早起」）
+  return out;
+};
+</script>

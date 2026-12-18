@@ -1,0 +1,162 @@
+<!doctype html>
+<meta charset="utf-8">
+<!-- 12/20 轻伴手记・01 置顶视频。纯动画，没有音轨。画面只由时间 t（秒）决定：make.mjs 逐帧调用 window.draw(t) 再截图。
+     颜色、字体、边距和图文卡片是同一套（规范表.md）。不用弹跳、回弹、扫光、粒子：只有画线、淡入淡出和匀速的填充。 -->
+<style>
+  @font-face { font-family: 'XHS Song'; src: url('../../.fonts/NotoSerifSC-VF.ttf'); font-weight: 200 900; }
+  :root { --paper: #FBF6EC; --ink: #2E2D2A; --ink2: #6D6658; --seal: #B7312C; }
+  html, body { margin: 0; padding: 0; }
+  body { position: relative; overflow: hidden; width: 1080px; height: 1440px; background: var(--paper); color: var(--ink);
+    font-family: 'XHS Song'; font-weight: 500; font-synthesis: none; -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision; }
+  #grain, #art { position: absolute; inset: 0; width: 1080px; height: 1440px; }
+  .abs { position: absolute; white-space: nowrap; }
+  .as { margin-right: .25em; }
+  #label { left: 96px; top: 132px; display: flex; align-items: center; gap: 24px; font-size: 34px; font-weight: 600; letter-spacing: .2em; color: var(--ink2); line-height: 1; }
+  #label i { display: block; width: 64px; height: 6px; background: var(--seal); }
+  #day { left: 96px; top: 1052px; font-size: 56px; font-weight: 700; line-height: 1; }
+  #date { right: 96px; top: 1066px; font-size: 34px; font-weight: 500; line-height: 1; color: var(--ink2); letter-spacing: .04em; }
+  .word { top: 822px; width: 270px; text-align: center; font-size: 46px; font-weight: 600; line-height: 60px; color: var(--ink2); }
+  #say { left: 96px; top: 806px; font-size: 84px; font-weight: 900; line-height: 1.26; letter-spacing: .02em; }
+  #say span { display: block; }
+</style>
+<body>
+<canvas id="grain"></canvas>
+<svg id="art" viewBox="0 0 1080 1440" xmlns="http://www.w3.org/2000/svg">
+  <defs><clipPath id="disc"><circle cx="540" cy="520" r="228"/></clipPath></defs>
+  <!-- the fill: one flat level rising inside the circle -->
+  <rect id="fill" x="300" y="760" width="480" height="0" fill="#2E2D2A" clip-path="url(#disc)"/>
+  <!-- drafts that came and went -->
+  <circle id="ghost" cx="540" cy="520" r="262" fill="none" stroke="#6D6658" stroke-width="2" stroke-dasharray="4 10"/>
+  <g id="cross" stroke="#6D6658" stroke-width="2"><line x1="540" y1="250" x2="540" y2="790"/><line x1="270" y1="520" x2="810" y2="520"/></g>
+  <line id="tick" x1="540" y1="272" x2="540" y2="300" stroke="#2E2D2A" stroke-width="4"/>
+  <!-- the circle, drawn once, from the top, clockwise -->
+  <circle id="ring" cx="540" cy="520" r="230" fill="none" stroke="#2E2D2A" stroke-width="5" transform="rotate(-90 540 520)"/>
+  <!-- the three boxes that were never filled -->
+  <g id="boxes" fill="none" stroke="#6D6658" stroke-width="2.5" stroke-dasharray="10 9">
+    <rect id="boxA" x="96" y="800" width="270" height="104"/>
+    <rect id="boxB" x="405" y="800" width="270" height="104"/>
+    <rect id="boxC" x="714" y="800" width="270" height="104"/>
+  </g>
+  <g stroke="#B7312C" stroke-width="6">
+    <line id="cutA" x1="126" y1="853" x2="126" y2="853"/>
+    <line id="cutB" x1="435" y1="853" x2="435" y2="853"/>
+    <line id="cutC" x1="744" y1="853" x2="744" y2="853"/>
+  </g>
+  <!-- one stroke a day -->
+  <line id="base" x1="96" y1="1262" x2="96" y2="1262" stroke="#2E2D2A" stroke-opacity=".2" stroke-width="2"/>
+  <g id="days"></g>
+</svg>
+<div id="label" class="abs"><i></i><span>轻伴手记・01</span></div>
+<div id="day" class="abs"></div>
+<div id="date" class="abs"></div>
+<div id="wA" class="abs word" style="left:96px">排行榜</div>
+<div id="wB" class="abs word" style="left:405px">广告</div>
+<div id="wC" class="abs word" style="left:714px">喊你回来</div>
+<div id="say" class="abs"><span>我停下来的那天，</span><span>它什么也不说</span></div>
+<script>
+const $ = id => document.getElementById(id);
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const span = (t, a, b) => clamp((t - a) / (b - a));              // 0 → 1 between a and b
+const ease = x => x * x * (3 - 2 * x);                            // slow, even, slow: nothing overshoots
+const fade = (t, a, b) => ease(span(t, a, b));
+const hold = (t, inA, inB, outA, outB) => fade(t, inA, inB) * (1 - fade(t, outA, outB));
+
+// ── the timeline, in seconds ──────────────────────────────────────────────────────────────────────────────────────────
+const T = {
+  label: [0.4, 1.2], ring: [1.2, 4.6], count: [4.0, 4.8],
+  days: [5.0, 20.0],                        // day 1 → day 55, slow, then quicker, then slow again
+  words: [20.9, 22.1, 23.3], cuts: [24.8, 25.9, 27.0], clear: [28.4, 29.8],
+  quiet: [29.8, 31.0], back: [49.8, 50.4],            // the days step back while the circle fills, and return for the next day
+  fill: [31.0, 36.5], say: [42.5, 43.9], sayOut: [48.6, 49.8],   // 36.5 → 42.5: six seconds in which nothing happens
+  next: [50.4, 51.2], out: [53.6, 55.0], end: 55.0,
+};
+window.DURATION = T.end; window.FPS = 30;
+const FILL = .58, LEN = 2 * Math.PI * 230;
+
+// ── one stroke per day: its height is that day's number of commits (commits.json, real) ───────────────────────────────
+let DAYS = [];
+const X0 = 96, PITCH = 888 / 56, BASE = 1262, slotX = i => X0 + PITCH * (i + .5);
+const tall = c => 14 + 130 * Math.sqrt(c / 113);
+window.setup = data => {
+  DAYS = data.days;
+  const g = $('days'); g.innerHTML = '';
+  for (let i = 0; i <= DAYS.length; i++) {           // one slot more: day 56, which has not happened
+    const d = DAYS[i], known = d && d.commits != null, r = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+    r.setAttribute('x', slotX(i) - 3.5); r.setAttribute('width', 7); r.dataset.h = known ? (d.commits ? tall(d.commits) : 0) : 44;
+    if (known) r.setAttribute('fill', '#2E2D2A');
+    else { r.setAttribute('fill', 'none'); r.setAttribute('stroke', '#6D6658'); r.setAttribute('stroke-width', 1.5); r.setAttribute('stroke-dasharray', '4 4'); }
+    g.appendChild(r);
+  }
+  // paper: the same pale fibres as the cards (same seed)
+  const cv = $('grain'), c = cv.getContext('2d'), dpr = window.devicePixelRatio || 1;
+  cv.width = 1080 * dpr; cv.height = 1440 * dpr; c.scale(dpr, dpr);
+  let seed = 20270214;
+  const rnd = () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  c.lineCap = 'round';
+  for (let i = 0, n = Math.round(1080 * 1440 / 8000); i < n; i++) {
+    const x = rnd() * 1080, y = rnd() * 1440, a = rnd() * Math.PI, len = 14 + rnd() * 46, bend = (rnd() - .5) * 14, dx = Math.cos(a) * len, dy = Math.sin(a) * len;
+    c.strokeStyle = '#2E2D2A'; c.globalAlpha = .018 + rnd() * .024; c.lineWidth = .8 + rnd() * .5;
+    c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + dx / 2 - dy / len * bend, y + dy / 2 + dx / len * bend, x + dx, y + dy); c.stroke();
+  }
+  return document.fonts.load('900 92px "XHS Song"', '我停下来的那天，它什么也不说第天轻伴手记排行榜广告喊你回来0123456789.').then(f => f.length);
+};
+
+// which day the counter shows at time t (a real number: 1 … 55)
+const dayAt = t => {
+  if (t < T.days[0]) return t >= T.count[0] ? 1 : 0;
+  const p = span(t, ...T.days), n = DAYS.length;
+  // the first days are counted one by one, the middle runs, the last days slow down again
+  const q = .33 * p + .67 * p * p * (3 - 2 * p);
+  return 1 + (n - 1) * clamp(q);
+};
+const num = n => `第<span class="as"></span>${n}<span class="as"></span>天`;
+const md = s => { const [, m, d] = s.split('-'); return `${+m}.${d}`; };
+
+window.draw = t => {
+  const o = (id, v) => { $(id).style.opacity = v.toFixed(4); };
+  // 1 · the circle
+  o('label', fade(t, ...T.label));
+  const ring = ease(span(t, ...T.ring));
+  $('ring').setAttribute('stroke-dasharray', `${(LEN * ring).toFixed(2)} ${LEN}`); o('ring', t >= T.ring[0] ? 1 : 0);
+
+  // 2 · day after day
+  const df = dayAt(t), last = Math.floor(df + 1e-6), next = fade(t, ...T.next);
+  const shown = next >= .5 ? DAYS.length + 1 : Math.max(1, last);
+  $('day').innerHTML = num(shown);
+  $('date').textContent = next >= .5 ? '12.21' : md(DAYS[Math.max(1, last) - 1].date);
+  const flip = t >= T.next[0] && t < T.next[1] ? Math.abs(1 - 2 * next) : 1;           // the number changes through a short fade
+  o('day', fade(t, ...T.count) * flip); o('date', fade(t, ...T.count) * flip);
+  const base = fade(t, T.count[0], T.days[0] + 2.5);
+  $('base').setAttribute('x2', (96 + 888 * base).toFixed(1));
+  [...$('days').children].forEach((r, i) => {
+    const isNext = i === DAYS.length;
+    let g = 0;                                                                              // 0 → 1: the stroke grows from the line upward
+    if (isNext) g = next; else if (i === 0) g = fade(t, T.count[1] - .3, T.count[1] + .3); else g = ease(clamp((df - (i + 1)) / .9 + 1));
+    const h = +r.dataset.h * g; r.setAttribute('y', (BASE - h).toFixed(2)); r.setAttribute('height', h.toFixed(2)); r.style.opacity = g > 0 ? 1 : 0;
+  });
+  // drafts: lines that were tried and taken away again (tied to the day, so they belong to the time passing)
+  const onDay = (a, b) => ease(clamp((df - a) / 1.2)) * (b ? 1 - ease(clamp((df - b) / 1.2)) : 1);
+  o('tick', onDay(6)); o('ghost', onDay(13, 24) * .9); o('cross', onDay(27, 38) * .55);
+  const clear = fade(t, ...T.clear);
+  o('boxA', onDay(17) * (1 - clear)); o('boxB', onDay(30) * (1 - clear)); o('boxC', onDay(43) * (1 - clear));
+
+  // 3 · what it will not do: three words, each struck out
+  ['A', 'B', 'C'].forEach((k, i) => {
+    o('w' + k, fade(t, T.words[i], T.words[i] + .7) * (1 - clear));
+    const x1 = [126, 435, 744][i], c = ease(span(t, T.cuts[i], T.cuts[i] + .55));
+    $('cut' + k).setAttribute('x2', (x1 + 210 * c).toFixed(1)); o('cut' + k, c > 0 ? 1 - clear : 0);
+  });
+
+  // 4 · it fills, it stops, nothing happens, one sentence
+  const lv = span(t, ...T.fill), fillH = 456 * FILL * (lv < 1 ? lv * (2 - lv) * .5 + lv * .5 : 1);   // steady, easing a little into the stop; no settle
+  $('fill').setAttribute('y', (748 - fillH).toFixed(2)); $('fill').setAttribute('height', fillH.toFixed(2));
+  o('say', hold(t, ...T.say, ...T.sayOut));
+
+  // 5 · the next day; then paper
+  const out = 1 - fade(t, ...T.out), quiet = 1 - .72 * (fade(t, ...T.quiet) - fade(t, ...T.back));
+  $('art').style.opacity = out.toFixed(4);
+  $('days').style.opacity = quiet.toFixed(4); $('base').style.opacity = quiet.toFixed(4);
+  $('label').style.opacity = (+$('label').style.opacity * out).toFixed(4);
+  for (const id of ['day', 'date']) $(id).style.opacity = (+$(id).style.opacity * out * quiet).toFixed(4);
+};
+</script>
