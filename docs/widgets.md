@@ -42,7 +42,7 @@ picked "W2 头像" over the group's sky (pictures: `/mnt/project-files/fasting-a
 - Freshness: the phone cannot read the group without the app. The app reads today's board of that group when it opens
   or comes back, only while a group widget is placed (`groupOn`) and at most every two minutes, and hands it over
   whenever Friends reads it anyway. After `until` (three hours, or midnight) the widget marks nobody and says
-  "6 people". In Ramadan mode it is plain too.
+  "4 people". In Ramadan mode it is plain too.
 - No group, signed out, or Friends not offered: "Friends / Open the app to see your group". A tap opens Friends
   (`<app id>://friends`).
 - Pictures: boards "group" and "group2" of `mobile/tool/widgets/preview.sh` (iPhone) and the `group-*` pictures of

@@ -10,10 +10,10 @@ import 'days.dart';
 import 'fasts.dart';
 import 'plans.dart';
 
-// Friends is free: one group of up to 6 people (Tengbo, 2026-12-17: "the app shall already be 1 group with 6 people
-// max, when the paid is coming, then they can do up to 3 groups with 10 people"). Nothing in the app mentions a paid
-// tier yet. People who were in more or bigger groups before 0.272.0 keep them, so skies still draw up to [frSkySeats].
-const frMaxMembers = 6, frMaxGroups = 1, frSkySeats = 10, frNameMax = 24, frGroupNameMax = 32, frInviteDays = 7;
+// Friends is free: one group of up to 4 people (Tengbo, 2026-12-19: "for the free versions, the friends feature were
+// limited to one group with 4 people only"; 6 from 0.272.0, Tengbo 2026-12-17). With the paid membership later: up to
+// 3 groups of 10. Nothing in the app mentions a paid tier yet. People who were in more or bigger groups before 0.272.0 keep them, so skies still draw up to [frSkySeats].
+const frMaxMembers = 4, frMaxGroups = 1, frSkySeats = 10, frNameMax = 24, frGroupNameMax = 32, frInviteDays = 7;
 const frPollMs = 60000;
 
 /// The sky pictures friends can pick (the Eclipse unlock and photos are never shared).
@@ -350,7 +350,7 @@ const _errors = {
   'not_owner': ['Only the owner can do that.', '只有群主可以这样做。'],
   'not_cheerable': ['Cheer someone who is fasting.', '给正在断食的人加油。'],
   'invalid': ['This invite isn’t valid any more. Ask for a new one.', '这个邀请已失效，请向对方要一个新的。'],
-  'full': ['This group is full. A group has up to 6 people.', '这个小组已满员。每个小组最多 6 人。'],
+  'full': ['This group is full. A group has up to 4 people.', '这个小组已满员。每个小组最多 4 人。'],
   'cap': ['You’re in a group already. Leave it to join another.', '你已经在一个小组里了。退出后才能加入新的。'],
   'too_many': ['Too many tries. Try again in an hour.', '尝试次数太多，请一小时后再试。'],
   'patted': ['You poked them this week already.', '这周已经拍过了。'],
