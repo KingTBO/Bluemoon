@@ -6,6 +6,12 @@ Categories: **feature**, **fix**, **design**, **copy**, **docs**, **performance*
 
 Bluemoon and the China edition 轻伴 are kept apart for testers (Tengbo, 2026-12-06): a change only to 轻伴 says so in its first sentence (start it with "轻伴 (China edition):" or name the China edition), and Bluemoon's TestFlight "What to Test" leaves it out (`mobile/tool/testflight_external.mjs`). A change to both does not name 轻伴 in its first sentence.
 
+## 0.273.0
+
+- **feature**: Custom opens to 72 hours step by step. Tengbo asked (2026-12-19): "如果是24小时和36小时之间的，那先提示他们先做24小时，然后才能再做这个。如果是超过36个小时的，那就提示先得有一次36个小时". Custom now reaches 36 hours once a fast of 24 hours or more has reached its goal (until now it stayed at 23 until a 36-hour fast), and past 36 once a 36-hour fast has. The check before a fast of 24 hours or more stays as it is. Rests, the once-a-month limit over 36 hours and Care mode are unchanged.
+- **design**: the Custom wheel always runs from 10 to 72 hours. Hours not open yet are grey, and stopping on one says in one line what opens it ("Finish one 24-hour fast first, then you can pick 24 to 36 hours." / 先完成一次 24 小时断食，才能选 24 到 36 小时。) and keeps the highest open hour (Tengbo picked "甲 一直显示到 72，没解锁的变灰"). Care mode keeps its own short wheel; setup's wheel is unchanged.
+- Tested: `custom_long_test.dart` (the three steps, why each grey hour is grey, the wheel run to 72 in the plan sheet, 中文 lines), `custom_short_test`, `plan_ladder_test`, `today_test`, `me_test`, `alignment_test`, `eat_again_test`, `core_parity_test`, `ramadan_off_test`; `flutter analyze`. Screens looked at in 中文 and English, light and dark (/mnt/project-files/fasting-app/longer-fasts/steps/).
+
 ## 0.272.4
 
 - **fix** A cheat day that was taken back no longer comes back from the backup. Tengbo: "我昨天已经把弹性日给收回去了 重新断食了 怎么今天早上还有要收回弹性日". The backup joined the cheat days of both copies, so the older copy in the cloud, which still listed Friday, put it back after it was taken back on the phone (the bank still showed 1, since only the day came back). Now the phone remembers when each cheat day was set and taken back, and when the two copies are joined the later one wins. A day taken back before this update has no such time, so take it back once more after updating. In Bluemoon and 轻伴.

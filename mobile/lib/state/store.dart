@@ -531,6 +531,9 @@ class Store extends ChangeNotifier {
   /// How far Custom goes now (to 72 hours once earned, shorter while resting: customRange in core/fasts.dart).
   int cMax([int? now]) => customMaxNow(profile, fasts, now ?? Now.ms(), unwell: unwell);
   ({int max, int until}) cRange([int? now]) => customRange(profile, fasts, now ?? Now.ms(), unwell: unwell);
+  /// The Custom wheel's top (72 but in Care mode) and why an hour above cMax is greyed (customLock, 0.273.0).
+  int cTop() => customWheelTop(profile, fasts);
+  ({String k, int until})? cLock(int h, [int? now]) => customLock(profile, fasts, now ?? Now.ms(), h, unwell: unwell);
 
   /// A running fast whose custom goal has been raised past its check (24 hours, or over 36) waits for that check before
   /// the new goal counts (setCustom); the plan sheet then offers it.

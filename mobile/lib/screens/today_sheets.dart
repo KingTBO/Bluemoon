@@ -282,32 +282,89 @@ class _PlanSheetState extends State<_PlanSheet> {
   }
 }
 
-/// The custom plan's wheel: 10 hours up to what this person can do now, as the web app's goalField('cH'): a
-/// "Fasting goal (hours)" row under Custom whose wheel opens with "hours" fixed beside the numbers.
-class _CustomWheel extends StatelessWidget {
+/// The custom plan's wheel: 10 hours up to 72 (Care mode: its own cap), as the web app's goalField('cH'): a "Fasting
+/// goal (hours)" row under Custom whose wheel opens with "hours" fixed beside the numbers. Hours not open yet are grey,
+/// and stopping on one says what opens it and keeps the highest open hour (Tengbo picked "甲 一直显示到 72，没解锁的变灰", 0.273.0).
+class _CustomWheel extends StatefulWidget {
   final Store s;
   final VoidCallback? onChange;
   const _CustomWheel({required this.s, this.onChange});
   @override
+  State<_CustomWheel> createState() => _CustomWheelState();
+}
+
+/// The line under the wheel for a grey hour (customLock).
+String customLockLine(({String k, int until}) lk, bool zh) {
+  String l(String en, String z) => zh ? z : en;
+  switch (lk.k) {
+    case 'base':
+      return l('Finish 3 fasts of 13 hours or more first, then you can pick up to 23 hours.', '先完成 3 次 13 小时以上的断食，才能选到 23 小时。');
+    case 'd24':
+      return l('Finish one 24-hour fast first, then you can pick 24 to 36 hours.', '先完成一次 24 小时断食，才能选 24 到 36 小时。');
+    case 'd36':
+      return l('Finish one 36-hour fast first, then you can pick more than 36 hours.', '先完成一次 36 小时断食，才能选 36 小时以上。');
+    case 'gap':
+      return l('Over 36 hours once a month. Again from ${dateLbl(lk.until, zh)}.', '超过 36 小时每月一次，${dateLbl(lk.until, zh)}起可以再选。');
+    default:
+      return l('Rest first. Longer again from ${dateLbl(lk.until, zh)}.', '先休息一下，${dateLbl(lk.until, zh)}起可以更长。');
+  }
+}
+
+class _CustomWheelState extends State<_CustomWheel> {
+  @override
   Widget build(BuildContext context) {
-    final max = s.cMax(), zh = Lang.of(context), pal = Palette.of(context);
+    final zh = Lang.of(context);
     return PkField(
       key: const ValueKey('cH'),
       label: zh ? '断食目标（小时）' : 'Fasting goal (hours)',
-      value: '${s.customH}',
-      wheel: (c) => WheelBox(unit: zh ? '小时' : 'hours', columns: [
+      value: '${widget.s.customH}',
+      wheel: (c) => _CustomWheelOpen(s: widget.s, onChange: () {
+        setState(() {});
+        widget.onChange?.call();
+      }),
+    );
+  }
+}
+
+/// The open wheel and, under it, why a grey hour is grey. Made again each time the wheel opens, so the line never
+/// outlives the hour it was about.
+class _CustomWheelOpen extends StatefulWidget {
+  final Store s;
+  final VoidCallback onChange;
+  const _CustomWheelOpen({required this.s, required this.onChange});
+  @override
+  State<_CustomWheelOpen> createState() => _CustomWheelOpenState();
+}
+
+class _CustomWheelOpenState extends State<_CustomWheelOpen> {
+  int? _peek; // a grey hour the wheel stands on, never saved
+
+  @override
+  Widget build(BuildContext context) {
+    final s = widget.s, now = _now(), max = s.cMax(now), top = s.cTop(), zh = Lang.of(context), pal = Palette.of(context);
+    final lk = _peek == null ? null : s.cLock(_peek!, now);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      WheelBox(unit: zh ? '小时' : 'hours', columns: [
         KeptPicker(
           key: const ValueKey('customWheel'),
           index: s.customH - customMin,
           onSelectedItemChanged: (i) {
             Haptics.play('select');
-            s.setCustom(customMin + i, _now());
-            onChange?.call();
+            final h = customMin + i;
+            s.setCustom(math.min(h, max), _now()); // a grey hour keeps the highest open one
+            setState(() => _peek = h <= max ? null : h);
+            widget.onChange();
           },
-          children: [for (var h = customMin; h <= max; h++) WheelBox.unitRow(Text('$h', style: WheelBox.text(pal)))],
+          children: [for (var h = customMin; h <= math.max(top, max); h++) WheelBox.unitRow(Text('$h', style: WheelBox.text(pal, off: h > max)))],
         ),
       ]),
-    );
+      if (lk != null)
+        Padding(
+          key: const ValueKey('customLocked'),
+          padding: const EdgeInsets.fromLTRB(16, 6, 16, 14),
+          child: Text(customLockLine(lk, zh), textAlign: TextAlign.center, style: TextStyle(fontSize: 13, height: 1.3, color: pal.label2)),
+        ),
+    ]);
   }
 }
 
