@@ -57,7 +57,7 @@ do $$ begin
   assert (select count(*) from public.groups where name = 'Morning crew') = 1, 'name is trimmed';
   assert (select role from public.group_members m join public.groups g on g.id = m.group_id where g.name = 'Morning crew') = 'owner';
   assert (select count(*) from public.group_invites) = 1;
-  assert (select g.max_members from public.groups g where g.name = 'Morning crew') = 6, 'a new group takes up to 6';
+  assert (select g.max_members from public.groups g where g.name = 'Morning crew') = 4, 'a new group takes up to 4';
 end $$;
 :as_a
 do $$ declare ok boolean; begin

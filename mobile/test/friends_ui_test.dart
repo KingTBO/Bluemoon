@@ -41,7 +41,7 @@ class FakeFriends {
   bool profile;
   List<Map<String, dynamic>> groups;
   int size; // people in g1
-  int invited; // people current_invite counts (6 = a full group)
+  int invited; // people current_invite counts (4 = a full group)
   int previewed; // people invite_preview counts
 
   /// What a newer database adds to today's rows, by person (still_fasting, goal_reached, another status).
@@ -64,7 +64,7 @@ class FakeFriends {
   /// g1: {can, done, to_me, off}; pat_friend moves a friend from can to done, set_pats sets off.
   Map<String, dynamic>? pats;
   Map<String, dynamic>? ask;
-  FakeFriends({this.profile = true, List<Map<String, dynamic>>? groups, this.size = 6, this.invited = 4, this.previewed = 5, this.more = const {}, this.old = false, this.oldKids = false, this.cheers, this.together = false, this.ask, this.pats}) : groups = groups ?? [];
+  FakeFriends({this.profile = true, List<Map<String, dynamic>>? groups, this.size = 6, this.invited = 2, this.previewed = 3, this.more = const {}, this.old = false, this.oldKids = false, this.cheers, this.together = false, this.ask, this.pats}) : groups = groups ?? [];
 
   static const _me = {'user_id': 'u1', 'display_name': 'Tengbo', 'avatar': 'crescent', 'is_me': true};
 
@@ -129,7 +129,7 @@ class FakeFriends {
       case 'group_roster':
         return j([for (final x in board(a['p_gid'] as String, a['p_today'] ?? dayKey(DateTime.now().millisecondsSinceEpoch), dayKey(DateTime.now().millisecondsSinceEpoch))) {'user_id': x['user_id'], 'display_name': x['display_name'], 'avatar': x['avatar'], 'role': x['is_me'] == true ? 'owner' : 'member', 'is_me': x['is_me'], 'sharing': true}]);
       case 'current_invite':
-        return j([{'code': 'K7QM4XD9', 'member_count': invited, 'max_members': 6}]);
+        return j([{'code': 'K7QM4XD9', 'member_count': invited, 'max_members': 4}]);
       case 'upsert_profile':
         profile = true;
         return j(null);
@@ -270,7 +270,7 @@ void main() {
     await t.enterText(k('frCodeIn'), 'k7qm-4xd9');
     await tapK(t, 'frCodeGo', 1200);
     expect(find.text('Join “Morning crew”?'), findsOneWidget);
-    expect(find.text('Invited by Maya · 5 of 6 people'), findsOneWidget);
+    expect(find.text('Invited by Maya · 3 of 4 people'), findsOneWidget);
     expect(find.text('The group never sees'), findsOneWidget);
     await tapK(t, 'frJoin', 2500);
     expect(fake.to('join_group').single, {'p_code': 'K7QM4XD9'});
@@ -279,15 +279,15 @@ void main() {
     await settle(t);
   });
 
-  testWidgets('free limit: one group of up to six, said kindly, never a paid word (Tengbo, 2026-12-17)', (t) async {
+  testWidgets('free limit: one group of up to four, said kindly, never a paid word (Tengbo, 2026-12-17 and 2026-12-19)', (t) async {
     // a full group: its invite sheet says so instead of a code
-    final fake = FakeFriends(groups: [FakeFriends.g('g1', 'Morning crew', 6)], invited: 6);
+    final fake = FakeFriends(groups: [FakeFriends.g('g1', 'Morning crew', 4)], invited: 4);
     final s = await openFriends(t, fake: fake, prefs: {'lightly:friends': jsonEncode({'tip': 1})});
     expect(k('frNewRow'), findsNothing);
     expect(k('frCodeRow'), findsNothing);
     await tapK(t, 'frInvite', 1200);
     expect(k('frQr'), findsNothing);
-    expect(find.text('This group is full. A group has up to 6 people.'), findsOneWidget);
+    expect(find.text('This group is full. A group has up to 4 people.'), findsOneWidget);
     await step(t, 4000);
     // already in a group: a code is refused before it reaches the server
     frCodeSheet(t.element(find.text('Morning crew').first), s, open: (_) {});
@@ -297,12 +297,12 @@ void main() {
     await step(t, 4000);
     // a link to a full group: no join is tried
     s.friends.groups = [];
-    frConsentSheet(t.element(find.text('Morning crew').first), s, 'K7QM4XD9', {'group_name': 'Big crew', 'inviter_name': 'Maya', 'member_count': 6, 'avatars': <String>[]}, open: (_) {});
+    frConsentSheet(t.element(find.text('Morning crew').first), s, 'K7QM4XD9', {'group_name': 'Big crew', 'inviter_name': 'Maya', 'member_count': 4, 'avatars': <String>[]}, open: (_) {});
     await step(t, 800);
-    expect(find.text('Invited by Maya · 6 of 6 people'), findsOneWidget);
+    expect(find.text('Invited by Maya · 4 of 4 people'), findsOneWidget);
     await tapK(t, 'frJoin', 1000);
     expect(fake.to('join_group'), isEmpty);
-    expect(find.text('This group is full. A group has up to 6 people.'), findsOneWidget);
+    expect(find.text('This group is full. A group has up to 4 people.'), findsOneWidget);
     await step(t, 6000);
     await settle(t);
   });

@@ -1,11 +1,11 @@
--- Friends is free: one group of up to 6 people (Tengbo, 2026-12-17). Bluemoon 0.272.0.
+-- Friends is free: one group of up to 4 people (Tengbo, 2026-12-19; 6 from 0.272.0, 2026-12-17). Bluemoon 0.274.0.
 -- Run once in the Supabase SQL editor (project eqvdxzbnumuudkqfkyyb). Safe to run again.
--- Nobody is removed: people already in 2 or 3 groups keep them, and groups with more than 6 people keep everyone,
+-- Nobody is removed: people already in 2 or 3 groups keep them, and groups with more than 4 people keep everyone,
 -- but a full group takes no one new and nobody can make or join a second group.
 -- Later, with the paid membership, these caps become 3 groups of 10 for members who pay.
 
-alter table public.groups alter column max_members set default 6;
-update public.groups set max_members = 6 where max_members > 6;
+alter table public.groups alter column max_members set default 4;
+update public.groups set max_members = 4 where max_members > 4;
 
 create or replace function public.create_group(p_name text) returns table(group_id uuid, code text)
 language plpgsql security definer set search_path = '' as $$

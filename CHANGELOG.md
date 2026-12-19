@@ -6,6 +6,11 @@ Categories: **feature**, **fix**, **design**, **copy**, **docs**, **performance*
 
 Bluemoon and the China edition 轻伴 are kept apart for testers (Tengbo, 2026-12-06): a change only to 轻伴 says so in its first sentence (start it with "轻伴 (China edition):" or name the China edition), and Bluemoon's TestFlight "What to Test" leaves it out (`mobile/tool/testflight_external.mjs`). A change to both does not name 轻伴 in its first sentence.
 
+## 0.274.0
+
+- **feature** Friends is now one group of up to 4 people for everyone (Tengbo: "for the free versions, the friends feature were limited to one group with 4 people only"). It was 6 since 0.272.0. New group says "Up to 4 people.", a full group's invite says "This group is full. A group has up to 4 people.", and the sky shows empty seats only up to four. Nobody is removed: a group that already has 5 or 6 people keeps everyone but takes no one new. The app still says nothing about a paid tier. The server keeps the same limit once Tengbo runs `supabase/friends_free_cap.sql` again (new groups hold 4, existing groups set to 4 without removing anyone), on Bluemoon's Supabase and on 轻伴's China server. In Bluemoon and 轻伴.
+- Tested: database tests (`scripts/test-friends-db.sh`, now with four); `friends_ui_test`, `season_friends_test`, `group_widget_test`, `friends_lit_test`, `friends_pat_test`, `tab_swipe_test`, `invite_share_test`, `version_test`; `flutter analyze`.
+
 ## 0.273.0
 
 - **feature**: Custom opens to 72 hours step by step. Tengbo asked (2026-12-19): "如果是24小时和36小时之间的，那先提示他们先做24小时，然后才能再做这个。如果是超过36个小时的，那就提示先得有一次36个小时". Custom now reaches 36 hours once a fast of 24 hours or more has reached its goal (until now it stayed at 23 until a 36-hour fast), and past 36 once a 36-hour fast has. The check before a fast of 24 hours or more stays as it is. Rests, the once-a-month limit over 36 hours and Care mode are unchanged.

@@ -25,7 +25,7 @@ create table if not exists public.groups (
   id uuid primary key default gen_random_uuid(),
   name text not null check (char_length(btrim(name)) between 1 and 32),
   kind text not null default 'friends' check (kind in ('friends','family','ramadan')),
-  max_members int not null default 6 check (max_members between 2 and 10),  -- free: 6 (supabase/friends_free_cap.sql); 10 kept for the paid tier later
+  max_members int not null default 4 check (max_members between 2 and 10),  -- free: 4 (supabase/friends_free_cap.sql); 10 kept for the paid tier later
   created_at timestamptz not null default now()
 );
 

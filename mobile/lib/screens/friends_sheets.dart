@@ -422,7 +422,7 @@ class _InviteState extends State<_Invite> {
         _gone(_nav(context), frErrorText('no_invite', Lang.of(context)));
         return;
       }
-      // a group has up to six people (groups that were bigger before 0.272.0 keep theirs, but take no one new)
+      // a group has up to four people (groups that were bigger before 0.274.0 keep theirs, but take no one new)
       if (((r['member_count'] as num?)?.toInt() ?? 0) >= frMaxMembers) {
         _gone(_nav(context), frErrorText('full', Lang.of(context)));
         return;
@@ -935,7 +935,7 @@ class _ConsentState extends State<_Consent> {
   Future<void> _join() async {
     if (busy) return;
     if (f.profile == null) return _swap(context, (r) => frNameSheet(r, widget.s, next: _again));
-    // one group of up to six people; the server says the same once supabase/friends_free_cap.sql has run
+    // one group of up to four people; the server says the same once supabase/friends_free_cap.sql has run
     // (an invite to a group of one's own goes through: the server answers 'already' and it opens)
     final mine = f.groups.any((g) => g['name'] == widget.g['group_name']);
     final full = !mine && ((widget.g['member_count'] as num?)?.toInt() ?? 0) >= frMaxMembers;
