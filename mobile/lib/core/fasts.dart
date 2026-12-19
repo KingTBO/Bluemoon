@@ -97,8 +97,11 @@ int customMax(Profile? profile, List<Fast> fasts) {
 }
 
 /// Custom past 23 hours (Tengbo picked "乙 · 自定义最长到 72 小时", 2026-12-13, after a friend who has fasted 100 hours
-/// more than once, and Zero's custom goes to 7 days for its paying members). The steps, from the board the pick came from:
-/// - it opens once a fast of 36 hours or more has run to its goal, and never in Care mode;
+/// more than once, and Zero's custom goes to 7 days for its paying members), opened step by step since 0.273.0 (Tengbo,
+/// 2026-12-19: "如果是24小时和36小时之间的，那先提示他们先做24小时，然后才能再做这个。如果是超过36个小时的，那就提示先得有一次36个小时";
+/// picked "甲 一直显示到 72，没解锁的变灰"). The steps:
+/// - 24 to 36 hours open once a fast with a goal of 24 hours or more has reached it; over 36 once one of 36 hours or more
+///   has; never in Care mode;
 /// - 14 days after any fast that ran 36 hours or more, and 14 days after feeling unwell, Custom stops at 23 again;
 /// - a goal over 36 hours at most once in 30 days (in between, Custom stops at 36);
 /// - every goal of 24 hours or more starts only after its check on Today (longSafety), five lines over 36 hours.
@@ -106,14 +109,19 @@ int customMax(Profile? profile, List<Fast> fasts) {
 /// past any goal, as for every fast. Numbers are product judgement and wait for a doctor's read before release.
 const customRestMs = 14 * D, customOver36Ms = 30 * D;
 
+bool customDayEarned(Profile? profile, List<Fast> fasts) =>
+    !careOn(profile) && fasts.any((f) => f.ended && f.goalH >= 24 && isDone(f));
 bool customLongEarned(Profile? profile, List<Fast> fasts) =>
     !careOn(profile) && fasts.any((f) => f.ended && f.goalH >= 36 && isDone(f));
 
-/// How far Custom goes now, and until when it stays shorter (0 when it doesn't): customMax's range, stretched to 72 hours
-/// for someone who has earned it, minus the rests above.
+/// How far this person has earned Custom, rests aside: 72 after a 36 hour fast, 36 after a 24 hour one, else customMax.
+int customEarned(Profile? profile, List<Fast> fasts) =>
+    customLongEarned(profile, fasts) ? customLong : customDayEarned(profile, fasts) ? 36 : customMax(profile, fasts);
+
+/// How far Custom goes now, and until when it stays shorter (0 when it doesn't): customEarned minus the rests above.
 ({int max, int until}) customRange(Profile? profile, List<Fast> fasts, int now, {int? unwell}) {
-  final base = customMax(profile, fasts);
-  if (!customLongEarned(profile, fasts)) return (max: base, until: 0);
+  final base = customMax(profile, fasts), earned = customEarned(profile, fasts);
+  if (earned <= base) return (max: base, until: 0);
   var rest = 0;
   if (unwell != null && unwell != 0 && now - unwell < customRestMs) rest = unwell + customRestMs;
   for (final f in fasts) {
@@ -121,12 +129,28 @@ bool customLongEarned(Profile? profile, List<Fast> fasts) =>
     if (now - f.end! < customRestMs) rest = math.max(rest, f.end! + customRestMs);
   }
   if (rest > now) return (max: base, until: rest);
-  var gap = 0;
-  for (final f in fasts) {
-    if (f.ended && f.goalH > 36 && now - f.end! < customOver36Ms) gap = math.max(gap, f.end! + customOver36Ms);
+  if (earned > 36) {
+    var gap = 0;
+    for (final f in fasts) {
+      if (f.ended && f.goalH > 36 && now - f.end! < customOver36Ms) gap = math.max(gap, f.end! + customOver36Ms);
+    }
+    if (gap > now) return (max: 36, until: gap);
   }
-  if (gap > now) return (max: 36, until: gap);
-  return (max: customLong, until: 0);
+  return (max: earned, until: 0);
+}
+
+/// How far the Custom wheel shows: to 72 hours for everyone but Care mode, the hours not open yet greyed (0.273.0).
+int customWheelTop(Profile? profile, List<Fast> fasts) => careOn(profile) ? customMax(profile, fasts) : customLong;
+
+/// Why Custom can't be [h] hours now, or null when it can: 'base' (three fasts of 13 hours first), 'd24' (one 24 hour
+/// fast first), 'd36' (one 36 hour fast first), 'rest' or 'gap' (earned, but resting until [until]).
+({String k, int until})? customLock(Profile? profile, List<Fast> fasts, int now, int h, {int? unwell}) {
+  final r = customRange(profile, fasts, now, unwell: unwell);
+  if (h <= r.max) return null;
+  if (h <= customEarned(profile, fasts)) return (k: r.max == 36 ? 'gap' : 'rest', until: r.until);
+  if (h <= 23) return (k: 'base', until: 0);
+  if (h <= 36) return (k: 'd24', until: 0);
+  return (k: 'd36', until: 0);
 }
 
 int customMaxNow(Profile? profile, List<Fast> fasts, int now, {int? unwell}) => customRange(profile, fasts, now, unwell: unwell).max;
