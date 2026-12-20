@@ -152,5 +152,25 @@ void main() {
     expect(brand, contains('<string>group.\$iosId</string>'));
     expect(File('ios/TakeoutShield/TakeoutShield.entitlements').readAsStringSync(), contains('group.app.bluemoon.fasting.cn'));
     expect(File('ios/Runner/Runner.entitlements').readAsStringSync(), isNot(contains('application-groups')));
+    // the page's buttons (前往轻伴, 我再等等) live in a second extension, built into 轻伴 alone like the page
+    expect(pbx, contains('/* TakeoutShieldAction */ = {\n\t\t\tisa = PBXNativeTarget;'));
+    expect(embed, isNot(contains('TakeoutShieldAction.appex')));
+    expect(runner, isNot(contains('A1B2C3D4E5F600000000009F')));
+    expect(brand, contains('A1B2C3D4E5F6000000000095 /* TakeoutShieldAction.appex in Embed Foundation Extensions */'));
+    expect(brand, contains('A1B2C3D4E5F600000000009F /* PBXTargetDependency */'));
+    expect(brand, contains('TakeoutShieldAction|TakeoutShield'));
+    expect(File('ios/TakeoutShieldAction/TakeoutShieldAction.entitlements').readAsStringSync(), contains('family-controls'));
+  });
+
+  test('the shield page: 轻伴 logo, 前往轻伴 and 我再等等, and nothing that lets the app open', () {
+    final page = File('ios/TakeoutShield/ShieldConfigurationExtension.swift').readAsStringSync();
+    expect(page, contains('"ShieldLogo"'));
+    expect(page, contains('text: "前往轻伴"'));
+    expect(page, contains('text: "我再等等"'));
+    expect(page, contains('backgroundBlurStyle: nil'));
+    final act = File('ios/TakeoutShieldAction/ShieldActionExtension.swift').readAsStringSync();
+    expect(act, isNot(contains('.defer')), reason: 'no button lifts or waits out the shield');
+    expect(act, contains('done(.close)'));
+    expect(File('ios/TakeoutShieldAction/Info.plist').readAsStringSync(), contains('com.apple.ManagedSettings.shield-action-service'));
   });
 }
