@@ -776,3 +776,145 @@ extension _Cn on SetupState {
     );
   }
 }
+
+/// The compass of your sky, on 轻伴's location page (Tengbo, 2026-12-21: "那个日出日落的时间线 … 可以更加动态一点 比如这个
+/// compass 但是日出和日落 应该是E and W"). A dial of ticks like the rulers', 东 南 西 北, and one needle that carries the sun
+/// from the bearing where it really rises in that city to the bearing where it sets; the ticks it has passed turn to ink over
+/// a soft wedge, and at sunset the sun turns into the moon. The noon sun is on top: south on top north of the equator, so the
+/// east is on the left and the sun goes from left to right, as it does for someone who faces it; north on top south of it.
+/// It is a picture of the day, not a compass: it never turns with the phone. [t] is the stage's clock in seconds (0 to 3.2).
+class _CnCompass extends StatelessWidget {
+  final double t, size;
+  final _Ink ink;
+  final ({double rise, double set})? az; // null in the polar night or day: the dial alone
+  final bool southUp;
+  final String rise, set;
+  final Color mark;
+  const _CnCompass({super.key, required this.t, required this.ink, required this.size, required this.az, required this.southUp, required this.rise, required this.set, required this.mark});
+
+  static double ph(double t, double delay, double dur, [Curve c = Curves.linear]) => c.transform(((t - delay) / dur).clamp(0.0, 1.0));
+
+  @override
+  Widget build(BuildContext context) {
+    final r = size / 2 - 28, k = r / 132, c = size / 2;
+    final endOp = .35 + .65 * ph(t, 2.15, .6, const Cubic(.16, 1, .3, 1));
+    final num = TextStyle(fontSize: math.max(19, 24 * k), fontWeight: FontWeight.w700, height: 1.1, letterSpacing: -.4, color: ink.label, fontFeatures: const [FontFeature.tabularFigures()]);
+    final lab = TextStyle(fontSize: math.max(11, 12 * k), fontWeight: FontWeight.w600, height: 1.3, color: ink.label2);
+    Widget end(String key, String label, String time, double dx, double op) => Positioned(
+          left: c + dx - 50,
+          width: 100,
+          top: c + 16 * k, // the half of the dial the needle never crosses
+          child: Opacity(
+            opacity: op,
+            child: MediaQuery.withClampedTextScaling(
+              maxScaleFactor: 1.15,
+              child: Column(mainAxisSize: MainAxisSize.min, children: [Text(label, style: lab), Text(time, key: ValueKey(key), style: num)]),
+            ),
+          ),
+        );
+    // the sun rises on the east side: on the left with the south on top, on the right with the north on top
+    final dx = math.max(56 * k, 46.0) * (southUp ? -1 : 1);
+    return SizedBox(
+      width: size,
+      height: size,
+      child: Stack(children: [
+        Positioned.fill(child: RepaintBoundary(child: CustomPaint(painter: _CompassPainter(t: t, ink: ink, az: az, southUp: southUp, mark: mark, r: r)))),
+        end('skyRise', '日出', rise, dx, 1),
+        end('skySet', '日落', set, -dx, endOp),
+      ]),
+    );
+  }
+}
+
+class _CompassPainter extends CustomPainter {
+  final double t, r;
+  final _Ink ink;
+  final ({double rise, double set})? az;
+  final bool southUp;
+  final Color mark;
+  _CompassPainter({required this.t, required this.ink, required this.az, required this.southUp, required this.mark, required this.r});
+
+  /// Where the needle points, in degrees clockwise from north, [walk] of the way through the day: from the sunrise bearing
+  /// through the noon side (the south with the south on top) to the sunset bearing.
+  static double bearing(({double rise, double set}) az, bool southUp, double walk) =>
+      southUp ? az.rise + (az.set - az.rise) * walk : az.rise - (az.rise + 360 - az.set) * walk;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final c = size.center(Offset.zero), k = r / 132, rad = math.pi / 180;
+    double th(double b) => (southUp ? b - 180 : b) * rad; // the angle on the page, clockwise from the top
+    Offset at(double b, double d) => c + Offset(math.sin(th(b)), -math.cos(th(b))) * d;
+    final arrive = _CnCompass.ph(t, 0, .35, Curves.easeOut), walk = _CnCompass.ph(t, .35, 2, const Cubic(.45, 0, .2, 1)), turn = _CnCompass.ph(t, 2.15, .5, Curves.ease);
+    final a = az, s = ((t - 2.3) / .9).clamp(0.0, 1.0);
+    final done = a == null ? 0.0 : bearing(a, southUp, walk);
+    // the needle swings in from the north, walks the day, and settles with a small shake as a needle does
+    final shake = s > 0 && s < 1 ? 5 * math.exp(-5 * s) * math.sin(s * 15) : 0.0;
+    final point = a == null ? 0.0 : done + shake + (1 - arrive) * (southUp ? -60 : 60);
+    bool passed(double d) {
+      if (a == null || arrive < 1) return false;
+      return southUp ? d >= a.rise - .01 && d <= done + .01 : (d <= a.rise + .01 && d >= done - .01) || (done < 0 && d >= done + 360 - .01);
+    }
+
+    // a soft wedge under the part of the day that has passed, as under the rulers
+    if (a != null && arrive >= 1 && walk > 0) {
+      final from = th(a.rise) - math.pi / 2, sweep = (done - a.rise) * rad, rr = r - 14 * k;
+      canvas.drawPath(
+          Path()
+            ..moveTo(c.dx, c.dy)
+            ..arcTo(Rect.fromCircle(center: c, radius: rr), from, sweep, false)
+            ..close(),
+          Paint()..shader = RadialGradient(colors: [ink.label.withValues(alpha: 0), ink.label.withValues(alpha: ink.label.a * .10)]).createShader(Rect.fromCircle(center: c, radius: rr)));
+    }
+    // the ticks: every 5 degrees, longer every 15, longest at the four directions
+    for (var d = 0; d < 360; d += 5) {
+      final day = passed(d.toDouble()), card = d % 90 == 0, len = (card ? 12 : d % 15 == 0 ? 9 : 5) * k;
+      canvas.drawLine(at(d.toDouble(), r), at(d.toDouble(), r - len), Paint()
+        ..color = day ? ink.label : ink.label3
+        ..strokeWidth = day ? 2.4 : (card ? 1.8 : 1.3)
+        ..strokeCap = StrokeCap.round);
+    }
+    // the four directions; the east and the west a little stronger, they are what the page is about
+    for (final (ch, d) in const [('北', 0.0), ('东', 90.0), ('南', 180.0), ('西', 270.0)]) {
+      final strong = d == 90 || d == 270;
+      final tp = TextPainter(
+          text: TextSpan(text: ch, style: TextStyle(fontSize: (strong ? 19 : 16) * math.max(k, .85), fontWeight: FontWeight.w700, height: 1, color: strong ? ink.label : ink.label2)),
+          textDirection: TextDirection.ltr)
+        ..layout();
+      tp.paint(canvas, at(d, r - 30 * k) - Offset(tp.width / 2, tp.height / 2));
+    }
+    // the needle: its long side toward the sun, a short quiet tail
+    final u = Offset(math.sin(th(point)), -math.cos(th(point))), n = Offset(-u.dy, u.dx) * (6.5 * k), tip = r - 48 * k;
+    canvas.drawPath(Path()..addPolygon([c - u * (34 * k), c + n, c - n], true), Paint()..color = ink.label.withValues(alpha: ink.label.a * .22));
+    canvas.drawPath(Path()..addPolygon([c + u * tip, c + n, c - n], true), Paint()..color = mark);
+    canvas.drawCircle(c, 8.5 * k, Paint()..color = ink.onBtn);
+    canvas.drawCircle(c, 8.5 * k, Paint()
+      ..color = ink.label
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.6);
+    if (a == null) return;
+    // the sun rides outside the ticks where the needle points, and turns into the moon at sunset (the arc's own sun and moon)
+    final p = c + u * (r + 17), rs = 11.0, box = Rect.fromCircle(center: p, radius: rs);
+    if (turn < 1) {
+      canvas.drawCircle(p, rs, Paint()
+        ..color = Color.fromRGBO(255, 190, 40, .45 * (1 - turn) * arrive)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 10));
+      canvas.drawCircle(
+          p,
+          rs,
+          Paint()
+            ..shader = const RadialGradient(center: Alignment(-.2, -.28), colors: [Color(0xFFFFF6C2), Color(0xFFFFD21F), Color(0xFFF5A800)], stops: [0, .5, 1]).createShader(box)
+            ..color = Color.fromRGBO(0, 0, 0, (1 - turn) * arrive));
+    }
+    if (turn > 0) {
+      canvas.saveLayer(box.inflate(24), Paint()..color = Color.fromRGBO(0, 0, 0, turn));
+      canvas.drawCircle(p, rs + 2, Paint()
+        ..color = const Color(0x73FFF8E1)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8));
+      canvas.drawCircle(p, rs, Paint()..shader = const RadialGradient(center: Alignment(-.24, -.32), colors: [Color(0xFFFFFFFF), Color(0xFFEEE8D9), Color(0xFFCFC7B2)], stops: [0, .55, 1]).createShader(box));
+      canvas.restore();
+    }
+  }
+
+  @override
+  bool shouldRepaint(_CompassPainter o) => o.t != t || o.ink != ink || o.az != az || o.southUp != southUp || o.mark != mark || o.r != r;
+}

@@ -302,6 +302,13 @@ every round: `/mnt/project-files/fasting-app/china/onboarding-redo/`. The whole 
 - **Centred by the ink** (`_cnMid`, `cnHang`): a full-width ？ or 。 fills a whole square and sits in its left, so a
   centred line that ends in one reads as pushed to the left ("这个你确定是居中吗？你和开 并在一起了"). Each centred line
   gets the empty part of its last mark added in front of it. Use `_cnMid` for a new centred line on these pages.
+- **The compass of your sky** (`_CnCompass` in `setup_cn.dart`, `sunBearings` in `lib/core/sun.dart`; Tengbo, 2026-12-21:
+  "那个日出日落的时间线 … 可以更加动态一点 比如这个compass 但是日出和日落 应该是E and W", picked "甲 罗盘，上南左东右西"):
+  the location page shows a dial of ticks with 东 南 西 北 and one needle that carries the sun from the bearing where it
+  rises in that city to the bearing where it sets, 日出 on the east side and 日落 on the west. The noon sun is on top: the
+  south north of the equator (east on the left, the sun going left to right), the north south of it. It is a picture of
+  the day and never turns with the phone; don't wire it to a sensor. No map on this page or anywhere in 轻伴 without
+  Chen or a lawyer first: a dotted globe was drawn and left out because a map there may need review under China's map rules (not confirmed).
 - **Layout** (`mobile/lib/screens/setup_cn.dart`, `_cnFrame`): Back and the moon in a 56 pt header, a centred title
   of 34 pt (30 on a phone under 700 pt high) on one line where its words allow ("这个应该写在一行里"; the two weight
   pages keep two, broken by hand; a long line shrinks, never breaks), one centred line under it, rows as

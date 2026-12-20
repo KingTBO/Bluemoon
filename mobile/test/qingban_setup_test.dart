@@ -448,4 +448,75 @@ void main() {
       expect(t.takeException(), isNull);
     });
   });
+
+  // The compass of your sky (Tengbo, 2026-12-21: "那个日出日落的时间线 … 可以更加动态一点 比如这个compass 但是日出和日落
+  // 应该是E and W"): the sun rises in the east and sets in the west, with the noon sun on top.
+  group('the compass on 你的天空', () {
+    Future<Store> toSky(WidgetTester t, {bool festive = true, bool reduce = false, Size size = const Size(412, 915)}) async {
+      final s = await open(t, festive: festive, reduce: reduce, size: size);
+      await tapCta(t, '开始');
+      await t.tap(k('why-snack'));
+      await step(t, 300);
+      await tapCta(t, '继续');
+      await step(t, 3500);
+      expect(at(t), 'sky');
+      return s;
+    }
+
+    testWidgets('日出 on the east side, 日落 on the west, both inside the dial and the dial in the middle of the page', (t) async {
+      for (final size in const [Size(412, 915), Size(360, 780), Size(430, 932)]) {
+        await toSky(t, size: size);
+        final dial = r(t, 'skyHero'), rise = r(t, 'skyRise'), set = r(t, 'skySet');
+        expect(dial.center.dx, closeTo(size.width / 2, .5), reason: 'centred at $size');
+        expect(dial.left, greaterThanOrEqualTo(16));
+        expect(dial.width, dial.height);
+        expect(find.descendant(of: k('skyHero'), matching: find.text('日出')), findsOneWidget);
+        expect(find.descendant(of: k('skyHero'), matching: find.text('日落')), findsOneWidget);
+        expect(words(t, 'skyRise'), matches(RegExp(r'^\d\d:\d\d$')));
+        // Shanghai is north of the equator: the south is on top, so the east and the sunrise are on the left
+        expect(rise.center.dx, lessThan(dial.center.dx));
+        expect(set.center.dx, greaterThan(dial.center.dx));
+        expect(dial.center.dx - rise.center.dx, closeTo(set.center.dx - dial.center.dx, .5), reason: 'the two times mirror each other');
+        expect(rise.top, greaterThan(dial.center.dy), reason: 'under the middle, where the needle never goes');
+        expect(rise.right, lessThan(set.left), reason: 'the two times do not touch at $size');
+        expect(t.takeException(), isNull);
+        await t.pumpWidget(const SizedBox());
+      }
+    });
+
+    testWidgets('south of the equator the north is on top and the sunrise is on the right', (t) async {
+      final s = await toSky(t);
+      s.setPlace(const Place('pick', lat: -33.87, lon: 151.21, zone: 'Australia/Sydney', en: 'Sydney', zh: '悉尼'));
+      setup(t).refresh(() {});
+      await step(t, 4500); // past the backup's own wait after a change
+      final dial = r(t, 'skyHero');
+      expect(r(t, 'skyRise').center.dx, greaterThan(dial.center.dx));
+      expect(r(t, 'skySet').center.dx, lessThan(dial.center.dx));
+      expect(t.takeException(), isNull);
+    });
+
+    testWidgets('where the sun does not rise the dial stays, with no times', (t) async {
+      final s = await toSky(t);
+      s.setPlace(const Place('pick', lat: 78.22, lon: 15.65, zone: 'Arctic/Longyearbyen', en: 'Longyearbyen', zh: '朗伊尔城'));
+      setup(t).refresh(() {});
+      await step(t, 4500);
+      final polar = sunTimes(placeInfo(s.place)).polar != null;
+      if (polar) {
+        expect(words(t, 'skyRise'), '–');
+        expect(words(t, 'skySet'), '–');
+      }
+      expect(k('skyHero'), findsOneWidget);
+      expect(t.takeException(), isNull);
+    });
+
+    testWidgets('Reduce Motion, the everyday look and dark mode draw it without a fault', (t) async {
+      await toSky(t, reduce: true);
+      expect(k('skyHero'), findsOneWidget);
+      expect(t.takeException(), isNull);
+      await t.pumpWidget(const SizedBox());
+      await toSky(t, festive: false);
+      expect(k('skyHero'), findsOneWidget);
+      expect(t.takeException(), isNull);
+    });
+  });
 }

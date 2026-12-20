@@ -752,7 +752,7 @@ extension _Steps on SetupState {
     final cn = isChina; // 轻伴: the centred title, ink buttons, and the privacy line over the button (setup_cn.dart)
     final ink = cn ? _cnInk(pal) : (sp != null ? _Ink.paper(sp) : _Ink.sky(pal));
     final p = s.place, hereOk = p.key == 'here' && !hereStale(p), picked = p.key != 'here' && p.key != 'zone', set = hereOk || picked;
-    final now = Now.ms(), sun = sunTimes(placeInfo(p, now), now), pol = sun.polar != null;
+    final now = Now.ms(), pi = placeInfo(p, now), sun = sunTimes(pi, now), pol = sun.polar != null;
     // once the place is known the line is the city alone, as a weather app shows it (Tengbo, 2 Dec 2026); a shared
     // location takes the arrow that marks where you are. Only a spot with no listed city near keeps the old words.
     final city = hereOk ? hereCity(p, zh) : (picked ? placeName(p, zh) : null);
@@ -796,6 +796,22 @@ extension _Steps on SetupState {
           ),
           ],
           const Spacer(flex: 6),
+          if (cn)
+            // 轻伴: the compass of your sky, the sun walking from where it rises in the east to where it sets in the west
+            Center(
+              child: _CnCompass(
+                key: const ValueKey('skyHero'),
+                t: t,
+                ink: ink,
+                size: math.min((mq.size.height * .375).clamp(220.0, 320.0), mq.size.width - 32),
+                az: pol ? null : sunBearings(pi, now),
+                southUp: pi.lat >= 0,
+                rise: pol ? '–' : clockH(sun.rise),
+                set: pol ? '–' : clockH(sun.set),
+                mark: sp != null ? SpringColors.seal : ink.label,
+              ),
+            )
+          else ...[
           Center(child: SizedBox(key: const ValueKey('skyHero'), width: W, height: hh, child: RepaintBoundary(child: CustomPaint(painter: _ArcPainter(t: t, ink: ink))))),
           Padding(
             padding: short ? const EdgeInsets.fromLTRB(2, 10, 2, 4) : const EdgeInsets.fromLTRB(2, 16, 2, 8),
@@ -813,6 +829,7 @@ extension _Steps on SetupState {
               ),
             ]),
           ),
+          ],
           const Spacer(flex: 10),
           if (cn) _CnSay(key: const ValueKey('obSkySay'), text: say, ink: ink, near: hereOk && city != null) else _Say(key: const ValueKey('obSkySay'), text: say, ink: ink, m: EdgeInsets.zero, near: hereOk && city != null),
         ];
