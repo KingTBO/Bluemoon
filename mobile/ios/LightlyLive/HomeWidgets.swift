@@ -1270,7 +1270,7 @@ struct GroupState {
   /// The line under the name at `t`: who is fasting while the look is fresh, else how many people.
   func line(_ t: Date, long: Bool) -> String {
     let n = people.count
-    if t >= until { return zh ? "\(n) 位朋友" : (n == 1 ? "1 person" : "\(n) people") }
+    if t >= until { return zh ? (WidgetState.china ? "\(n) 位搭子" : "\(n) 位朋友") : (n == 1 ? "1 person" : "\(n) people") }
     let f = people.filter { $0.1 == "f" }.count, r = people.filter { $0.1 == "r" }.count
     if f + r == 0 { return zh ? "现在没人在断食" : "No one fasting right now" }
     if !long || r == 0 || f == 0 {
@@ -1312,7 +1312,7 @@ struct GroupWidget: Widget {
         .transition(.identity)
         .animation(nil, value: e.date)
     }
-    .configurationDisplayName(WidgetState.china ? "朋友" : "Friends")
+    .configurationDisplayName(WidgetState.china ? "搭子" : "Friends")
     .description(WidgetState.china ? "小组里谁在断食，一眼就能看到。" : "See who in your group is fasting.")
     .supportedFamilies([.systemSmall, .systemMedium])
     .qbMarginsOff()
@@ -1359,7 +1359,7 @@ struct GroupWidgetView: View {
     VStack(alignment: .leading, spacing: 0) {
       if g == nil {
         Spacer(minLength: 0)
-        Text(zh ? "朋友" : "FRIENDS").font(font(11, .semibold)).tracking(zh ? 0.4 : 1.4).opacity(0.62)
+        Text(zh ? (WidgetState.china ? "搭子" : "朋友") : "FRIENDS").font(font(11, .semibold)).tracking(zh ? 0.4 : 1.4).opacity(0.62)
         Text(zh ? "打开 App 看看小组" : "Open the app to see your group")
           .font(font(wide ? 17 : 15, .semibold)).lineLimit(2).padding(.top, 3)
       } else {

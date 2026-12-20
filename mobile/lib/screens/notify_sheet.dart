@@ -1,5 +1,6 @@
 import 'package:flutter/cupertino.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../core/edition.dart';
 
 import '../native/notify.dart';
 import '../native/push.dart';
@@ -51,7 +52,7 @@ class _NotifySheet extends StatelessWidget {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            SheetHead(l('Notifications', '通知'), lede: l('Only about your own fast and your friends. Quiet from 22:00 to 07:00.', '只关于你自己的断食和你的朋友。22:00 至 07:00 保持安静。')),
+            SheetHead(l('Notifications', '通知'), lede: l('Only about your own fast and your friends. Quiet from 22:00 to 07:00.', dz('只关于你自己的断食和你的朋友。22:00 至 07:00 保持安静。'))),
             if (denied) ...[
               Note(l('Notifications are off for Bluemoon in the phone\'s Settings.', '轻伴的通知已在手机设置中关闭。')),
               if (!androidLook) Btn(l('Open Settings', '打开设置'), onTap: () => launchUrl(Uri.parse('app-settings:'))),
@@ -66,12 +67,12 @@ class _NotifySheet extends StatelessWidget {
               ]),
             ],
             if (friends) ...[
-              head(l('Friends', '朋友')),
+              head(l('Friends', dz('朋友'))),
               Group(children: [
                 SwitchRow(
                   key: const ValueKey('nt-cheer'),
                   title: l('Cheers', '加油'),
-                  sub: l('When a friend cheers you', '朋友为你加油时'),
+                  sub: l('When a friend cheers you', dz('朋友为你加油时')),
                   on: !denied && Push.i.on,
                   onChanged: denied ? null : (v) => Push.i.setOn(v),
                 ),
@@ -80,7 +81,7 @@ class _NotifySheet extends StatelessWidget {
                   SwitchRow(
                     key: const ValueKey('nt-pat'),
                     title: l('Pokes', '拍一拍'),
-                    sub: l('A friend can poke you to fast together when you haven’t fasted for 3 days', '3 天没断食时，朋友可以拍一拍你，邀你一起断食'),
+                    sub: l('A friend can poke you to fast together when you haven’t fasted for 3 days', dz('3 天没断食时，朋友可以拍一拍你，邀你一起断食')),
                     on: s.friends.patsOn,
                     onChanged: (v) => s.friends.setPats(v),
                   ),

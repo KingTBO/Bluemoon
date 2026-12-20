@@ -109,7 +109,7 @@ void main(List<String> args) {
   // and why Scan QR code (Friends) asks for the camera
   final cam = {
     'en': 'Scan a friend’s invite QR code. Nothing is recorded or saved.',
-    'zh': '扫描朋友的邀请二维码。不会录像，也不会保存任何内容。',
+    'zh': zhOnly ? '扫描搭子的邀请二维码。不会录像，也不会保存任何内容。' : '扫描朋友的邀请二维码。不会录像，也不会保存任何内容。',
   };
   // and why 轻伴's invite (保存二维码) asks to add to Photos (lib/screens/friends_sheets.dart; Bluemoon never asks)
   final photo = {
@@ -125,7 +125,7 @@ void main(List<String> args) {
   // and why Me's Apple Health switches ask to read and to save (lib/native/health.dart)
   final hRead = {
     'en': '$en reads your weight from your scale, and your sleep and resting heart rate during fasts, only if you turn them on in Me. It stays on this phone and is never shared with friends.',
-    'zh': '只有在「我的」里打开后，$zh 才会读取体重秤的体重，以及断食期间的睡眠和静息心率。数据只留在这台手机上，绝不会分享给朋友。',
+    'zh': '只有在「我的」里打开后，$zh 才会读取体重秤的体重，以及断食期间的睡眠和静息心率。数据只留在这台手机上，绝不会分享给${zhOnly ? '搭子' : '朋友'}。',
   };
   final hWrite = {
     'en': '$en saves the weight you enter to Apple Health, only if you turn it on in Me.',

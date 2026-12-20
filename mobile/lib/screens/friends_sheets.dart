@@ -188,14 +188,14 @@ void frSignInSheet(BuildContext context, Store s, {bool back = false, bool save 
     ? phoneSignInSheet(
         context,
         s,
-        lede: back ? ('Your fasts and settings come back from your backup.', '你的断食记录和设置会从备份中恢复。') : save ? _saveLede : ('Only Friends needs an account.', '只有朋友功能需要账号。'),
+        lede: back ? ('Your fasts and settings come back from your backup.', '你的断食记录和设置会从备份中恢复。') : save ? _saveLede : ('Only Friends needs an account.', dz('只有朋友功能需要账号。')),
       )
     : showSheet(context, (c) {
   final pal = Palette.of(c);
   return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
     SheetHead(
       _l(c, 'Sign in', '登录'),
-      lede: back ? _l(c, 'Your fasts and settings come back from your backup.', '你的断食记录和设置会从备份中恢复。') : save ? _l(c, _saveLede.$1, _saveLede.$2) : _l(c, 'Only Friends needs an account.', '只有朋友功能需要账号。'),
+      lede: back ? _l(c, 'Your fasts and settings come back from your backup.', '你的断食记录和设置会从备份中恢复。') : save ? _l(c, _saveLede.$1, _saveLede.$2) : _l(c, 'Only Friends needs an account.', dz('只有朋友功能需要账号。')),
     ),
     Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
@@ -438,11 +438,11 @@ class _InviteState extends State<_Invite> {
   Widget build(BuildContext context) {
     final pal = Palette.of(context), i = inv;
     if (i == null) {
-      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [SheetHead(_l(context, 'Invite friends', '邀请朋友')), const Note('…')]);
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [SheetHead(_l(context, 'Invite friends', dz('邀请朋友'))), const Note('…')]);
     }
     final code = i['code'] as String? ?? '', link = joinLink(frJoinBase, code);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      SheetHead(_l(context, 'Invite friends', '邀请朋友')),
+      SheetHead(_l(context, 'Invite friends', dz('邀请朋友'))),
       const SizedBox(height: 10),
       Center(
         child: Semantics(
@@ -534,7 +534,7 @@ const cnGetLink = 'https://testflight.apple.com/join/F9PepAvY';
 String cnInviteText(String code, {String get = cnGetLink}) =>
     '来轻伴和我一起断食吧！\n'
     '① ${get.isEmpty ? '在 App Store 搜索「轻伴断食」下载' : '下载轻伴：$get'}\n'
-    '② 打开轻伴 › 朋友 › 我有邀请码，输入 ${formatCode(code)}';
+    '② 打开轻伴 › 搭子 › 我有邀请码，输入 ${formatCode(code)}';
 
 /// Messages comes first where people text more than they WhatsApp: the US and Canada (by the phone's region).
 bool messagesFirst(String? region) => const {'US', 'CA'}.contains(region?.toUpperCase());
@@ -730,7 +730,7 @@ class _CodeState extends State<_Code> {
   Widget build(BuildContext context) {
     final pal = Palette.of(context);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      SheetHead(_l(context, 'Invite code', '邀请码'), lede: _l(context, 'Type the 8 characters a friend sent you.', '输入朋友发给你的 8 位邀请码。')),
+      SheetHead(_l(context, 'Invite code', '邀请码'), lede: _l(context, 'Type the 8 characters a friend sent you.', dz('输入朋友发给你的 8 位邀请码。'))),
       _Field(label: _l(context, 'Code', '邀请码'), ctl: _in, max: 12, hint: 'K7QM 4XD9', code: true, k: 'frCodeIn', onDone: _go),
       if (err.isNotEmpty)
         Padding(
@@ -770,7 +770,7 @@ class _ScanState extends State<_Scan> {
     super.dispose();
   }
 
-  String _hint(bool zh) => zh ? '把相机对准朋友手机上的二维码。不会录像，也不会保存任何内容。' : 'Point the camera at the QR code on your friend’s phone. Nothing is recorded or saved.';
+  String _hint(bool zh) => zh ? dz('把相机对准朋友手机上的二维码。不会录像，也不会保存任何内容。') : 'Point the camera at the QR code on your friend’s phone. Nothing is recorded or saved.';
 
   Future<void> _text(String t) async {
     if (done || !mounted) return;
@@ -1295,7 +1295,7 @@ class _SettingsState extends State<_Settings> {
         child: Transform.translate(offset: const Offset(0, -8), child: Text(l('When it’s off, this group sees you as resting.', '关闭后，这个小组会看到你在休息。'), style: TextStyle(fontSize: 13, height: 1.35, color: pal.label2))),
       ),
       Group(children: [
-        _Row('frSetInvite', _plusD, 'gold', l('Invite friends', '邀请朋友'), onTap: () => _swap(context, (root) => frInviteSheet(root, s, v.id, v.name))),
+        _Row('frSetInvite', _plusD, 'gold', l('Invite friends', dz('邀请朋友')), onTap: () => _swap(context, (root) => frInviteSheet(root, s, v.id, v.name))),
         if (v.role == 'owner') _Row('frRename', _penD, 'grey', l('Rename group', '重命名小组'), onTap: () => _swap(context, (root) => showSheet(root, (c) => _Rename(s: s, v: v)))),
         // your own name, which every group you are in shows (Tengbo, 2026-11-30: the owner could not change it after creating)
         _Row('frSetName', _personD, 'grey', l('Your name in groups', '我的名字'), value: (f.profile?['display_name'] as String?) ?? '', onTap: () => _swap(context, (root) => frNameSheet(root, s))),

@@ -5,6 +5,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatform;
 
 import '../core/core.dart';
+import '../core/edition.dart';
 import '../native/haptics.dart';
 import '../native/location.dart';
 import '../native/lock.dart';
@@ -662,7 +663,7 @@ class _CareState extends State<_Care> {
       case 'confirm':
         final was = s.care;
         var what = was ? l('Care mode is already on.', '关怀模式已经开启。') : l('Fasts stay at 16:8 or shorter, with no streaks.', '断食最长 ${ratio(16, 8)}，没有连续天数。');
-        if (k == 'ed') what += l(' Friends is hidden.', '朋友标签页会隐藏。');
+        if (k == 'ed') what += l(' Friends is hidden.', dz('朋友标签页会隐藏。'));
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [

@@ -241,9 +241,9 @@ void main() {
   }
 
   test('the 轻伴 words carry the code in groups of four', () {
-    expect(cnInviteText('k7qm4xd9', get: ''), '来轻伴和我一起断食吧！\n① 在 App Store 搜索「轻伴断食」下载\n② 打开轻伴 › 朋友 › 我有邀请码，输入 K7QM 4XD9');
+    expect(cnInviteText('k7qm4xd9', get: ''), '来轻伴和我一起断食吧！\n① 在 App Store 搜索「轻伴断食」下载\n② 打开轻伴 › 搭子 › 我有邀请码，输入 K7QM 4XD9');
     expect(cnInviteText('k7qm4xd9', get: 'https://testflight.apple.com/join/AbCd1234'),
-        '来轻伴和我一起断食吧！\n① 下载轻伴：https://testflight.apple.com/join/AbCd1234\n② 打开轻伴 › 朋友 › 我有邀请码，输入 K7QM 4XD9');
+        '来轻伴和我一起断食吧！\n① 下载轻伴：https://testflight.apple.com/join/AbCd1234\n② 打开轻伴 › 搭子 › 我有邀请码，输入 K7QM 4XD9');
     expect(cnInviteText('k7qm4xd9'), contains('① 下载轻伴：https://testflight.apple.com/join/')); // 内部粉丝群 while in testing
     expect(inviteMessage(false, '', _link), 'Fast with me on Bluemoon: $_link');
     expect(jsonEncode(smsUri('a b&c', ios: true).toString()), contains('a%20b%26c'));

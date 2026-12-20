@@ -462,7 +462,7 @@ class _MeScreenState extends State<MeScreen> {
                     weight: FontWeight.w500,
                     onTap: () {
                       Haptics.play('light');
-                      phoneSignInSheet(context, s, lede: ('Signing in only backs up your fasts and opens Friends.', '登录只用来备份记录和使用朋友功能。'));
+                      phoneSignInSheet(context, s, lede: ('Signing in only backs up your fasts and opens Friends.', dz('登录只用来备份记录和使用朋友功能。')));
                     },
                   )
                 else ...[

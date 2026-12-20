@@ -96,6 +96,13 @@ void main() {
     expect(planLabel(planById('36')), '36h');
   });
 
+  test('轻伴 calls Friends 搭子; Bluemoon\'s 中文 keeps 朋友 (Tengbo picked "搭子", 2026-12-20)', () {
+    expect(dz('邀请朋友'), '邀请朋友');
+    editionOverride = Edition.china;
+    expect(dz('邀请朋友'), '邀请搭子');
+    expect(dz('只有朋友功能需要账号。'), '只有搭子功能需要账号。');
+  });
+
   test('mainland mobile numbers, however they are typed', () {
     expect(cnPhone('13800138000'), '+8613800138000');
     expect(cnPhone('138 0013 8000'), '+8613800138000');
@@ -486,13 +493,15 @@ void main() {
     testWidgets('signed out, Friends asks for the phone number only there, and the backup is offered after a fast', (t) async {
       final (s, _) = await open(t, me: false);
       expect(s.cloud.signedIn, isFalse);
+      expect(find.text('搭子'), findsWidgets, reason: '轻伴 calls Friends 搭子 (Tengbo, 2026-12-20)');
+      expect(find.text('朋友'), findsNothing);
       await t.tap(k('tab2'));
       await step(t, 900);
-      expect(find.text('轻伴里只有朋友功能需要账号。', findRichText: true), findsOneWidget);
+      expect(find.text('轻伴里只有搭子功能需要账号。', findRichText: true), findsOneWidget);
       await t.tap(k('frSignIn'));
       await step(t, 600);
       expect(k('phNumberStep'), findsOneWidget, reason: 'the phone number, never Google or email');
-      expect(find.text('只有朋友功能需要账号。'), findsOneWidget);
+      expect(find.text('只有搭子功能需要账号。'), findsOneWidget);
       final f = s.fasts.firstWhere((f) => f.end != null && isDone(f));
       expect(s.saveAskDue(f, f.end!), isTrue, reason: 'the offer after a finished fast, as in Bluemoon (0.176.0)');
       await t.pumpWidget(const SizedBox());
