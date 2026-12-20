@@ -285,6 +285,14 @@ and its number in App Store Connect, a China privacy policy (it must say that �
 飞书 group, run in mainland China, since 0.192.1), China push, and keeping mainland China unticked in the
 global Bluemoon's availability.
 
+## 性别 on the health step (0.276.0)
+
+Tengbo, 2026-12-20, picked "甲 放在健康那一步" (`/mnt/project-files/fasting-app/china/gender/gender-options.png`): setup's
+health step asks 性别 (女 / 男 / 不想说) above the health answers, titled 先了解一下你, and Me › 健康回答 can change it.
+It exists for the period row: `Store.periodOk` is false only for 男 (and in Bluemoon). 男 also takes 怀孕或哺乳期 away.
+Kept on the phone (`Store.sex`, `qingban:sex`), never in the backup, forgotten on erase. Chen reads the words. Tests:
+`mobile/test/qingban_sex_test.dart`.
+
 ## The agreement on the first welcome (0.271.0)
 
 Tengbo, 2026-12-15, picked "甲 第一次打开时弹窗" (`/mnt/project-files/fasting-app/china/sign-in-optional/privacy-consent-options.png`):

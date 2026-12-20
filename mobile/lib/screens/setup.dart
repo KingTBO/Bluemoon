@@ -51,6 +51,7 @@ String _ymd(DateTime d) => '${d.year}-${'${d.month}'.padLeft(2, '0')}-${'${d.day
 
 class SetupAnswers {
   String fasted = 'first';
+  String? sex; // 轻伴 only: 'f', 'm' or 'x' (不想说), asked on the health step
   List<String> why = [];
   String? whyLast;
   List<String> safe = [];
@@ -605,6 +606,7 @@ class SetupState extends State<SetupScreen> with TickerProviderStateMixin {
     }
     final from = _now();
     leaving = true; // before the store says setup is done, so the welcome's sign-in path doesn't take it for a backup
+    if (isChina) s.setSex(ob.sex);
     s.finishSetup(why: ob.why, fastedBefore: ob.before, safe: ob.safe, plan: ob.plan, customH: ch, start: ob.start, body: body, bday: ob.bday == null || ob.skip ? null : _ymd(ob.bday!)); // a skipped starting point keeps nothing
     setState(() => leaving = true);
     // the sun flies into the disc on Today, then this layer fades and Today's own disc takes over

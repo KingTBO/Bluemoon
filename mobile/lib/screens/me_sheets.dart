@@ -747,10 +747,30 @@ class _CareState extends State<_Care> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SheetHead(l('Health answers', '健康回答'), lede: l('These keep Bluemoon gentle for you.', '这些回答让轻伴对你更温和。')),
+        // 轻伴's 性别 from setup (0.276.0), changed here; 男 hides 怀孕或哺乳期 unless it is already ticked (and the period row)
+        if (isChina) ...[
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 6),
+            child: Text(l('Gender', '性别'), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Palette.of(context).label2)),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 18),
+            child: Seg(
+              key: const ValueKey('careSex'),
+              labels: [l('Female', '女'), l('Male', '男'), l('Rather not say', '不想说')],
+              selected: s.sex == null ? null : const ['f', 'm', 'x'].indexOf(s.sex!),
+              onTap: (i) {
+                Haptics.play('select');
+                s.setSex(const ['f', 'm', 'x'][i]);
+                setState(() {});
+              },
+            ),
+          ),
+        ],
         Group(
           children: [
             for (final key in ['preg', 'diab', 'ed', 'earlier'])
-              if (key != 'earlier' || cur.contains(key))
+              if ((key != 'earlier' || cur.contains(key)) && (key != 'preg' || s.sex != 'm' || cur.contains(key)))
                 CheckRow(
                   key: ValueKey('care-$key'),
                   label: l(_careTxt[key]![0], _careTxt[key]![1]),
