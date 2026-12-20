@@ -6,10 +6,12 @@ Categories: **feature**, **fix**, **design**, **copy**, **docs**, **performance*
 
 Bluemoon and the China edition 轻伴 are kept apart for testers (Tengbo, 2026-12-06): a change only to 轻伴 says so in its first sentence (start it with "轻伴 (China edition):" or name the China edition), and Bluemoon's TestFlight "What to Test" leaves it out (`mobile/tool/testflight_external.mjs`). A change to both does not name 轻伴 in its first sentence.
 
-## 0.275.1
+## 0.277.0
 
+- **design** 轻伴 (China edition): the page over a shielded takeout app. Tengbo's verdict on the first try was "这个页面也太丑了", so it now uses the night sky. Apple's blur used to let the takeout app's colours show through; now the background is a solid dark blue (Today's night), with Today's real Moon in the middle, white words and a gold 好 button. This is option 乙 · 夜空真月亮 on the board `takeout-shield/qingban-shield-page-options.png`. Apple decides the type, sizes and layout; only the colours, the picture, the two lines and the button are ours.
+- **fix** 轻伴 (China edition): the shield page now says how long is left and when the fast ends ("还剩 4 小时 12 分，结束于 18:42。" over "想打开，就先在轻伴里结束这次断食。"). On Tengbo's phone it showed only the second line: the page's extension could not read the keychain item the widgets share. The app now hands it the running fast's goal time, and nothing else, through an App Group only 轻伴's build has (`group.app.bluemoon.fasting.cn`, added by `apply_brand`), and removes it when no fast runs.
 - **fix** 轻伴 (China edition): 断食时挡外卖 no longer looks stuck while iOS gets ready to ask for the Screen Time permission. Tengbo, on his iPhone: "after I tried to turn it on, it will wait like 10 seconds to show up the notification of access screen time". The wait is Apple's own; other developers report the same on Apple's forums. Now the switch turns on at once and the line under it says 正在请求屏幕使用时间权限… until Apple's sheet comes. If she says no, it goes back off. A second tap while waiting asks nothing again. The sheet also asks the phone for the state as soon as it opens.
-- Tested: `takeout_shield_test` (new: with Apple's answer held back, the switch is on at once, the line says it is asking, and a second tap sends nothing; then it settles on), `version_test`; `flutter analyze`.
+- Tested: `takeout_shield_test` (new: with Apple's answer held back, the switch is on at once, the line says it is asking, and a second tap sends nothing; then it settles on; the shield's App Group is only in 轻伴's build), `version_test`; `flutter analyze`; `apply_brand --edition cn` on a scratch copy adds the Family Controls entitlement and `group.app.bluemoon.fasting.cn` to the app. The page itself shows only on a real iPhone: this pull request's 轻伴 TestFlight build.
 
 ## 0.275.0
 

@@ -16,17 +16,21 @@ final class ShieldConfigurationExtension: ShieldConfigurationDataSource {
   override func configuration(shielding webDomain: WebDomain) -> ShieldConfiguration { Self.page() }
   override func configuration(shielding webDomain: WebDomain, in category: ActivityCategory) -> ShieldConfiguration { Self.page() }
 
-  static let red = UIColor(red: 0xB7 / 255, green: 0x31 / 255, blue: 0x2C / 255, alpha: 1) // 轻伴's seal red
+  /// Tengbo's pick of the page's look (board takeout-shield/qingban-shield-page-options.png): 乙 · 夜空真月亮, the night
+  /// sky of Today with its real Moon, white words and a gold button, solid, so the takeout app's colours never show
+  /// through (his first try had Apple's blur: "这个页面也太丑了").
+  static let night = UIColor(red: 0x0E / 255, green: 0x14 / 255, blue: 0x30 / 255, alpha: 1)
+  static let gold = UIColor(red: 1, green: 0xCC / 255, blue: 0, alpha: 1)
 
   static func page(now: Date = Date()) -> ShieldConfiguration {
     ShieldConfiguration(
-      backgroundBlurStyle: .systemThickMaterial,
-      backgroundColor: nil,
-      icon: UIImage(systemName: "moon.stars.fill")?.withTintColor(red, renderingMode: .alwaysOriginal),
-      title: ShieldConfiguration.Label(text: "正在断食", color: .label),
-      subtitle: ShieldConfiguration.Label(text: words(snapshot(), now: now), color: .secondaryLabel),
-      primaryButtonLabel: ShieldConfiguration.Label(text: "好", color: .white),
-      primaryButtonBackgroundColor: red,
+      backgroundBlurStyle: nil,
+      backgroundColor: night,
+      icon: UIImage(named: "ShieldMoon") ?? UIImage(systemName: "moon.fill")?.withTintColor(gold, renderingMode: .alwaysOriginal),
+      title: ShieldConfiguration.Label(text: "正在断食", color: .white),
+      subtitle: ShieldConfiguration.Label(text: words(snapshot(), now: now), color: UIColor.white.withAlphaComponent(0.72)),
+      primaryButtonLabel: ShieldConfiguration.Label(text: "好", color: UIColor(red: 0x1C / 255, green: 0x1C / 255, blue: 0x1E / 255, alpha: 1)),
+      primaryButtonBackgroundColor: gold,
       secondaryButtonLabel: nil
     )
   }
@@ -34,16 +38,24 @@ final class ShieldConfigurationExtension: ShieldConfigurationDataSource {
   /// "还剩 4 小时 12 分，结束于 02:00。想打开，就先在轻伴里结束这次断食。"
   static func words(_ snap: [String: Any]?, now: Date) -> String {
     let out = "想打开，就先在轻伴里结束这次断食。"
-    guard let g = (snap?["goal"] as? NSNumber)?.doubleValue else { return out }
+    guard let g = (snap?["goal"] as? NSNumber)?.doubleValue ?? shared() else { return out }
     let goal = Date(timeIntervalSince1970: g / 1000)
     let f = DateFormatter()
     f.locale = Locale(identifier: "zh_CN")
     f.dateFormat = "HH:mm"
     let left = Int(goal.timeIntervalSince(now) / 60)
-    if left <= 0 { return "已经达到目标了（\(f.string(from: goal))）。\(out)" }
+    if left <= 0 { return "已经达到目标了（\(f.string(from: goal))）。\n\(out)" }
     let h = left / 60, m = left % 60
     let time = h > 0 ? (m > 0 ? "\(h) 小时 \(m) 分" : "\(h) 小时") : "\(m) 分钟"
-    return "还剩 \(time)，结束于 \(f.string(from: goal))。\(out)"
+    return "还剩 \(time)，结束于 \(f.string(from: goal))。\n\(out)"
+  }
+
+  /// The running fast's goal (ms) from the App Group the app shares with this extension (TakeoutShield.share): a shield
+  /// extension can read its App Group, which is where the time comes from on a phone (Tengbo's first try showed no time).
+  static func shared() -> Double? {
+    let app = (Bundle.main.bundleIdentifier ?? "").replacingOccurrences(of: ".TakeoutShield", with: "")
+    let g = UserDefaults(suiteName: "group." + app)?.double(forKey: "goal") ?? 0
+    return g > 0 ? g : nil
   }
 
   /// The widgets' snapshot: the main app's id is this extension's without ".TakeoutShield".

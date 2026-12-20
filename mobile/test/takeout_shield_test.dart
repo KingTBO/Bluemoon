@@ -148,5 +148,9 @@ void main() {
     expect(brand, contains('A1B2C3D4E5F6000000000077 /* TakeoutShield.appex in Embed Foundation Extensions */'));
     expect(brand, contains('A1B2C3D4E5F6000000000081 /* PBXTargetDependency */'));
     expect(brand, contains('RunnerTests|LightlyLive|TakeoutShield'));
+    // the page reads the fast's goal from an App Group only 轻伴 has (its first try on a phone showed no time)
+    expect(brand, contains('<string>group.\$iosId</string>'));
+    expect(File('ios/TakeoutShield/TakeoutShield.entitlements').readAsStringSync(), contains('group.app.bluemoon.fasting.cn'));
+    expect(File('ios/Runner/Runner.entitlements').readAsStringSync(), isNot(contains('application-groups')));
   });
 }

@@ -174,7 +174,9 @@ void main(List<String> args) {
     final ent = File('ios/Runner/Runner.entitlements');
     final e = ent.readAsStringSync();
     if (!e.contains('com.apple.developer.family-controls')) {
-      ent.writeAsStringSync(e.replaceFirst('<dict>\n', '<dict>\n\t<key>com.apple.developer.family-controls</key>\n\t<true/>\n'));
+      // and the App Group it shares the running fast's goal through with the shield page (TakeoutShield.share)
+      ent.writeAsStringSync(e.replaceFirst('<dict>\n',
+          '<dict>\n\t<key>com.apple.developer.family-controls</key>\n\t<true/>\n\t<key>com.apple.security.application-groups</key>\n\t<array>\n\t\t<string>group.$iosId</string>\n\t</array>\n'));
     }
   }
   final launch = File('ios/Runner/Base.lproj/LaunchScreen.storyboard');

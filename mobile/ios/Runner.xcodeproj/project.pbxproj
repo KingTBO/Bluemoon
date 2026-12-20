@@ -36,6 +36,8 @@
 		A1B2C3D4E5F6000000000071 /* TakeoutShield.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000000000070 /* TakeoutShield.swift */; };
 		A1B2C3D4E5F6000000000073 /* ShieldConfigurationExtension.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000000000072 /* ShieldConfigurationExtension.swift */; };
 		A1B2C3D4E5F6000000000077 /* TakeoutShield.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000000000076 /* TakeoutShield.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		A1B2C3D4E5F6000000000083 /* ShieldMoon@2x.png in Resources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000000000084 /* ShieldMoon@2x.png */; };
+		A1B2C3D4E5F6000000000085 /* ShieldMoon@3x.png in Resources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000000000086 /* ShieldMoon@3x.png */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -129,6 +131,8 @@
 		A1B2C3D4E5F6000000000074 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		A1B2C3D4E5F6000000000075 /* TakeoutShield.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = TakeoutShield.entitlements; sourceTree = "<group>"; };
 		A1B2C3D4E5F6000000000076 /* TakeoutShield.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = TakeoutShield.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		A1B2C3D4E5F6000000000084 /* ShieldMoon@2x.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "ShieldMoon@2x.png"; sourceTree = "<group>"; };
+		A1B2C3D4E5F6000000000086 /* ShieldMoon@3x.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "ShieldMoon@3x.png"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -247,6 +251,8 @@
 				A1B2C3D4E5F6000000000072 /* ShieldConfigurationExtension.swift */,
 				A1B2C3D4E5F6000000000074 /* Info.plist */,
 				A1B2C3D4E5F6000000000075 /* TakeoutShield.entitlements */,
+				A1B2C3D4E5F6000000000084 /* ShieldMoon@2x.png */,
+				A1B2C3D4E5F6000000000086 /* ShieldMoon@3x.png */,
 			);
 			path = TakeoutShield;
 			sourceTree = "<group>";
@@ -420,6 +426,8 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A1B2C3D4E5F6000000000083 /* ShieldMoon@2x.png in Resources */,
+				A1B2C3D4E5F6000000000085 /* ShieldMoon@3x.png in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
