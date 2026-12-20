@@ -111,6 +111,8 @@ extension _Steps on SetupState {
   /// One step, laid out like the web app's .ob-step: the header (Back, the moon's place, the language), the body, and the buttons at the foot.
   Widget stepView(int i) {
     final k = flow[i], pal = Palette.of(context), zh = Lang.of(context), mq = MediaQuery.of(context);
+    // 轻伴 has its own pages (setup_cn.dart); your sky and You're set below are shared and wear its look
+    if (isChina && k != 'sky' && k != 'summary') return _cnStep(i);
     String l(String en, String z) => zh ? z : en;
     final sp = springOn ? SpringColors(pal.dark) : null; // 节后轻断季: every step on paper (setup_spring.dart)
     var ink = sp != null ? _Ink.paper(sp) : _Ink.plain(pal);
@@ -401,7 +403,8 @@ extension _Steps on SetupState {
 
   double _bigSlot(double h) => h < 600 ? 160 : (h < 720 ? 188 : 236);
 
-  Widget _frame(int i, String k, _Ink ink, Widget bg, List<Widget> body, List<Widget> cta, bool grow, int id, MediaQueryData mq, bool zh, {Widget? over}) {
+  Widget _frame(int i, String k, _Ink ink, Widget bg, List<Widget> body, List<Widget> cta, bool grow, int id, MediaQueryData mq, bool zh, {Widget? over, Widget? note}) {
+    if (isChina) return _cnFrame(i, k, ink, bg, body, cta, id, mq, grow: grow, note: note, over: over);
     final n = flow.length;
     var idx = 0;
     // the moon's place is measured where it rests, so it never moves with the entrance
@@ -746,7 +749,8 @@ extension _Steps on SetupState {
   Widget _skyStep(int i, String k, Palette pal, bool zh, MediaQueryData mq, int id) {
     String l(String en, String z) => zh ? z : en;
     final sp = springOn ? SpringColors(pal.dark) : null; // 节后轻断季: the sun's walk is drawn on the paper
-    final ink = sp != null ? _Ink.paper(sp) : _Ink.sky(pal);
+    final cn = isChina; // 轻伴: the centred title, ink buttons, and the privacy line over the button (setup_cn.dart)
+    final ink = cn ? _cnInk(pal) : (sp != null ? _Ink.paper(sp) : _Ink.sky(pal));
     final p = s.place, hereOk = p.key == 'here' && !hereStale(p), picked = p.key != 'here' && p.key != 'zone', set = hereOk || picked;
     final now = Now.ms(), sun = sunTimes(placeInfo(p, now), now), pol = sun.polar != null;
     // once the place is known the line is the city alone, as a weather app shows it (Tengbo, 2 Dec 2026); a shared
@@ -772,6 +776,9 @@ extension _Steps on SetupState {
         double ph(double delay, double dur, [Curve c = Curves.linear]) => c.transform(((t - delay) / dur).clamp(0.0, 1.0));
         final endOp = .35 + .65 * ph(2.15, .6, const Cubic(.16, 1, .3, 1));
         final body = <Widget>[
+          if (cn)
+            _cnHead(ink, '轻伴跟着你\n真实的天空走', '计时器白天是太阳，天黑后是月亮，跟着你那里真实的日出日落升起和落下。所以需要你的位置。', minH: 0)
+          else ...[
           Padding(
             padding: const EdgeInsets.only(top: 18, bottom: 8),
             child: Text(l('Bluemoon moves with your real sky', '轻伴跟着你真实的天空走'),
@@ -787,6 +794,7 @@ extension _Steps on SetupState {
               style: TextStyle(fontSize: 17, height: 1.4, color: ink.label2),
             ),
           ),
+          ],
           const Spacer(flex: 6),
           Center(child: SizedBox(key: const ValueKey('skyHero'), width: W, height: hh, child: RepaintBoundary(child: CustomPaint(painter: _ArcPainter(t: t, ink: ink))))),
           Padding(
@@ -806,8 +814,9 @@ extension _Steps on SetupState {
             ]),
           ),
           const Spacer(flex: 10),
-          _Say(key: const ValueKey('obSkySay'), text: say, ink: ink, m: EdgeInsets.zero, near: hereOk && city != null),
+          if (cn) _CnSay(key: const ValueKey('obSkySay'), text: say, ink: ink, near: hereOk && city != null) else _Say(key: const ValueKey('obSkySay'), text: say, ink: ink, m: EdgeInsets.zero, near: hereOk && city != null),
         ];
+        final privacy = Text(l('Only your city is used, and it stays on this phone.', '只用到城市，而且只留在这台手机上。'), textAlign: TextAlign.center, style: TextStyle(fontSize: 13, height: 1.35, color: ink.label2));
         final cta = <Widget>[
           if (set || ob.geoBusy)
             _Btn(l('Continue', '继续'), ink: ink, onTap: next)
@@ -816,18 +825,15 @@ extension _Steps on SetupState {
           else
             _Btn(l('Use my location', '使用我的位置'), ink: ink, onTap: useLocation),
           if (!(set || ob.geoBusy)) _Btn(l('Not now', '暂时不用'), ink: ink, quiet: true, onTap: next),
-          Padding(
-            padding: EdgeInsets.fromLTRB(8, short ? 6 : 10, 8, 0),
-            child: Text(l('Only your city is used, and it stays on this phone.', '只用到城市，而且只留在这台手机上。'), textAlign: TextAlign.center, style: TextStyle(fontSize: 13, height: 1.35, color: ink.label2)),
-          ),
+          if (!cn) Padding(padding: EdgeInsets.fromLTRB(8, short ? 6 : 10, 8, 0), child: privacy),
         ];
-        final bg = sp != null ? _paper(sp, mq) : Stack(fit: StackFit.expand, children: [
+        final bg = sp != null ? (cn ? _cnBg(pal) : _paper(sp, mq)) : Stack(fit: StackFit.expand, children: [
           _grad(_skyGrad('day', pal.dark)),
           Opacity(opacity: ph(.35, 1.9, const Cubic(.45, 0, .25, 1)), child: _grad(_skyGrad('sunset', pal.dark))),
           if (pal.dark)
             Positioned(left: 0, right: 0, top: 0, height: mq.size.height * .42, child: Opacity(opacity: ph(2.1, 1, Curves.ease), child: _ObStars(on: true))),
         ]);
-        return _frame(i, k, ink, bg, body, cta, true, id, mq, zh);
+        return _frame(i, k, ink, bg, body, cta, true, id, mq, zh, note: cn ? privacy : null);
       },
     );
   }
@@ -872,9 +878,14 @@ extension _Steps on SetupState {
     // the ink follows the sky: by day the dawn colours as soon as it arrives, after dark white as the page darkens
     final day = skyOn && finSun, night = skyOn && !finSun;
     // 节后轻断季: the page is paper until the sky arrives, and the night's button is white (no yellow on this page)
-    final sp = springOn ? SpringColors(pal.dark) : null, rest = sp != null ? _Ink.paper(sp) : _Ink.plain(pal);
-    final ink = day ? _Ink.sky(pal) : (night && nightInk ? _Ink.night(pal) : rest);
-    final btnInk = day ? _Ink.sky(pal) : (sp != null && night && nightInk ? rest.withBtn(const Color(0xFFFFFFFF), const Color(0xFF000000)) : rest);
+    // 轻伴 (0.278.0): its own ink, and outside the season the page waits on the evening sky of the questions; no yellow
+    final cn = isChina;
+    final sp = springOn ? SpringColors(pal.dark) : null, rest = cn ? _cnInk(pal) : (sp != null ? _Ink.paper(sp) : _Ink.plain(pal));
+    final skyInk = cn ? _cnInk(pal, sky: true) : _Ink.sky(pal);
+    // 轻伴's night: the same white ink with a white Back (the yellow link is Bluemoon's)
+    final nInk = cn ? const _Ink(Color(0xFFFFFFFF), Color(0xB8EBEBF5), Color(0x66EBEBF5), Color(0xFFFFFFFF), Color(0xFFFFFFFF), Color(0xFF000000), Color(0x1AFFFFFF), Color(0x24FFFFFF), Color(0x29FFFFFF), true) : _Ink.night(pal);
+    final ink = day ? skyInk : (night && nightInk ? nInk : rest);
+    final btnInk = day ? skyInk : ((sp != null || cn) && night && nightInk ? rest.withBtn(const Color(0xFFFFFFFF), const Color(0xFF000000)) : rest);
     // the moon rests exactly where Today's disc is (measured behind setup), so Open Bluemoon hands it over without a
     // jump; the body starts under the 56 pt header. Before Today has been measured, the usual big slot.
     final to = todayOrb, top = math.max(mq.padding.top, 14) + 56;
@@ -910,7 +921,7 @@ extension _Steps on SetupState {
       const Spacer(),
     ];
     final bg = Stack(fit: StackFit.expand, children: [
-      ColoredBox(color: sp?.paper ?? pal.bg),
+      if (cn && sp == null) _cnBg(pal) else ColoredBox(color: sp?.paper ?? pal.bg),
       AnimatedOpacity(
         opacity: skyOn ? 1 : 0,
         duration: reduce ? Duration.zero : Duration(milliseconds: sp != null ? 1100 : 2200),
@@ -1192,8 +1203,19 @@ class _Btn extends StatelessWidget {
     final child = quiet
         ? ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 44),
-            child: Center(child: Text(label, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: ink.label2))),
+            child: Center(child: Text(label, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: isChina ? ink.label : ink.label2))),
           )
+        : isChina
+            // 轻伴 (0.278.0, Tengbo's sketch): one ink pill 240 wide in the middle of the page, not the full width
+            ? Center(
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 250),
+                  constraints: const BoxConstraints(minWidth: 240, minHeight: 54),
+                  padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+                  decoration: BoxDecoration(color: ink.btn, borderRadius: BorderRadius.circular(999)),
+                  child: Center(widthFactor: 1, heightFactor: 1, child: Text(label, textAlign: TextAlign.center, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: ink.onBtn))),
+                ),
+              )
         : AnimatedContainer(
             duration: const Duration(milliseconds: 250),
             constraints: const BoxConstraints(minHeight: 52),

@@ -36,7 +36,8 @@ package ("所有的都必须要打包设计"): `/mnt/project-files/fasting-app/c
   Tengbo has picked its dates. `lib/state/season.dart` asks the edition and the person's switch (`springDay`,
   `springLook`).
 - **Look:** cream paper and seal red (`lib/ui/spring_look.dart`), and the 窗花 "月与梅" he picked (`CutArt` in
-  `lib/ui/papercut.dart`: cut paper drawn in code, a ring and a middle that can be drawn apart). Setup is on the paper,
+  `lib/ui/papercut.dart`: cut paper drawn in code, a ring and a middle that can be drawn apart). Its middle was cut again in
+  0.278.0 ("月与梅再刻", below under 轻伴's own setup). Setup is on the paper,
   and since 0.211.0 Today is too (`SkyTheme.spring`, below); Days and Friends keep their own skies. Tengbo turned down
   decorations on Today's sky three times ("太丑", "多余", "太满"), a 节气 word in Today's pill ("太满了 真的") and
   lanterns, gold flecks and coloured tiles on Me ("有点cheap"): keep it to paper, red and one 窗花.
@@ -284,6 +285,30 @@ The China server and its sign-in settings (`docs/sign-in.md`), the APP备案 fil
 and its number in App Store Connect, a China privacy policy (it must say that 意见反馈 messages are shared with the team's
 飞书 group, run in mainland China, since 0.192.1), China push, and keeping mainland China unticked in the
 global Bluemoon's availability.
+
+## 轻伴's own setup (0.278.0)
+
+Tengbo, 2026-12-20 (plan B: 轻伴's screens are reworked here if the team's redesign is late; setup first). Pictures of
+every round: `/mnt/project-files/fasting-app/china/onboarding-redo/`. The whole story and what he turned down:
+`docs/design-decisions.md`, "Setup and sign-in". In short:
+
+- **Pages:** 开始, 为什么, 你的天空, 你以前断过食吗, 每天断食多久, 几点, 先了解一下你, and for 减重 生日, 体重, 目标, then the
+  last page (`SetupAnswers.flow()`; Bluemoon keeps its own list). No Import.
+- **Layout** (`mobile/lib/screens/setup_cn.dart`, `_cnFrame`): Back and the moon in a 56 pt header, a centred title
+  of 34 pt (30 on a phone under 700 pt high) broken by hand into two lines, one centred line under it, rows as
+  outlined pills 24 pt from the sides (48 pt high, 64 with a second line), one ink button 240 by 54 in the middle and
+  a 44 pt place under it that is kept when empty. The button is at the same height on every page; the test checks it
+  on five screen sizes in four looks.
+- **Rulers** (`mobile/lib/ui/ruler.dart`): `arcRange` for how long (the open hours only: a first-timer has 10 to 16,
+  18 and 20), `arcSlide` for the time (96 quarter hours, going round), `flat` for a weight. Each step ticks and taps
+  like a wheel; a screen reader gets a slider with its value; with Reduce Motion nothing glides.
+- **Colours:** in 节后轻断季 the paper and ink, seal red only on the moon, the checks and the ruler's mark; every other
+  day Today's evening sky with a black button (white at night). No red or yellow button anywhere in 轻伴's setup.
+- **First page:** in the season 月与梅 whole, as wide as the page allows (`cnCutRadius`), turning and following a
+  finger as before; every other day the sky with the waiting moon to drag.
+- **月与梅 cut again:** the middle of the 窗花 (`CutArt.moonPlum`) is the round-5 drawing "甲": one connected sheet, a
+  toothed crescent, old wood, larger blossoms, clouds on the border. Me's header in the season shows the same cut.
+- Chen reads the new words (the page titles, the two lines under 第一次断食 and 以前断食过, 转一转滚轮, 断食到次日 …).
 
 ## 性别 on the health step (0.276.0)
 

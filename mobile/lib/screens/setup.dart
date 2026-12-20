@@ -21,6 +21,7 @@ import '../ui/l10n.dart';
 import '../ui/orb.dart';
 import '../ui/papercut.dart';
 import '../ui/roll.dart';
+import '../ui/ruler.dart';
 import '../ui/sheet.dart';
 import '../ui/spring_look.dart';
 import '../ui/theme.dart';
@@ -33,6 +34,7 @@ import 'import_sheets.dart';
 import 'today.dart';
 import '../core/now.dart';
 
+part 'setup_cn.dart';
 part 'setup_spring.dart';
 part 'setup_steps.dart';
 
@@ -79,7 +81,12 @@ class SetupAnswers {
 
   /// welcome, why, sky, plan, safety, then the starting point (birthday and weights) only for "Lose weight" (never in Care mode), then for people who
   /// have fasted before their past fasts from another app (the last question, so tired people can skip it), then You're set
-  List<String> flow() => ['welcome', 'why', 'sky', 'plan', 'safety', if (has('lose') && !risky && !skip) 'body', if (before && !isChina) 'import', 'summary'];
+  ///
+  /// 轻伴 asks one thing a page (0.278.0, setup_cn.dart): the plan is 断过食吗, 多久 and 几点, and the starting point is
+  /// 生日, 体重 and 目标.
+  List<String> flow() => isChina
+      ? ['welcome', 'why', 'sky', 'before', 'hours', 'start', 'safety', if (has('lose') && !risky && !skip) ...['bday', 'weight', 'goal'], 'summary']
+      : ['welcome', 'why', 'sky', 'plan', 'safety', if (has('lose') && !risky && !skip) 'body', if (before) 'import', 'summary'];
 
   /// setup has no fasts yet: 23 h for people who have fasted before, 16 h for first-timers, 13 h in Care mode
   int cMax() => customMax(Profile(fastedBefore: before, safety: risky), const []);
@@ -315,9 +322,9 @@ class SetupState extends State<SetupScreen> with TickerProviderStateMixin {
     final k = flow[target ?? step];
     if (springOn && !reduce) _spin = kind == 'wel' ? 520 : 300; // the ring spins up as it leaves, and settles
     _moveMoon(target: target);
-    if (k == 'plan') {
+    if (k == 'plan' || k == 'hours') {
       Future.delayed(const Duration(milliseconds: 380), () {
-        if (mounted && key == 'plan') setState(() => roll++);
+        if (mounted && key == k) setState(() => roll++);
       });
     }
   }

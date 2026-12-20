@@ -15,7 +15,7 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'me_test.dart' show seeded, tapK;
-import 'season_setup_test.dart' show open, toPlan;
+import 'season_setup_test.dart' show open, toPlan, toSafety;
 import 'setup_test.dart' show step, setup, tapCta;
 
 Finder k(String s) => find.byKey(ValueKey(s));
@@ -41,8 +41,7 @@ void main() {
           await step(t, 3500);
           await tapCta(t, '暂时不用');
         }
-        await tapCta(t, '继续');
-        expect(setup(t).flow[setup(t).step], 'safety');
+        await toSafety(t);
         expect(find.text('先了解一下你'), findsOneWidget);
         expect(find.text('性别'), findsOneWidget);
         for (final x in ['sex-f', 'sex-m', 'sex-x']) {
@@ -50,9 +49,9 @@ void main() {
           expect(t.getSize(k(x)).height, greaterThanOrEqualTo(44), reason: 'a tap target');
         }
         expect(find.text('不想说'), findsOneWidget);
-        // the three sit side by side inside the 16 pt margins
-        expect(t.getRect(k('sex-f')).left, closeTo(16, .5));
-        expect(t.getRect(k('sex-x')).right, closeTo(412 - 16, .5));
+        // the three sit side by side inside the page's 24 pt margins (轻伴's own layout, 0.278.0)
+        expect(t.getRect(k('sex-f')).left, closeTo(24, .5));
+        expect(t.getRect(k('sex-x')).right, closeTo(412 - 24, .5));
         expect(t.getRect(k('sex-f')).top, t.getRect(k('sex-x')).top);
 
         await t.tap(k('safe-preg'));
