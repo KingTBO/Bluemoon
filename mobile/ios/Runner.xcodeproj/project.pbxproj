@@ -36,6 +36,10 @@
 		A1B2C3D4E5F6000000000071 /* TakeoutShield.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000000000070 /* TakeoutShield.swift */; };
 		A1B2C3D4E5F6000000000073 /* ShieldConfigurationExtension.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000000000072 /* ShieldConfigurationExtension.swift */; };
 		A1B2C3D4E5F6000000000077 /* TakeoutShield.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000000000076 /* TakeoutShield.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		A1B2C3D4E5F6000000000091 /* ShieldActionExtension.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000000000090 /* ShieldActionExtension.swift */; };
+		A1B2C3D4E5F6000000000095 /* TakeoutShieldAction.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000000000094 /* TakeoutShieldAction.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		A1B2C3D4E5F6000000000083 /* ShieldLogo@2x.png in Resources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000000000084 /* ShieldLogo@2x.png */; };
+		A1B2C3D4E5F6000000000085 /* ShieldLogo@3x.png in Resources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000000000086 /* ShieldLogo@3x.png */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -59,6 +63,13 @@
 			proxyType = 1;
 			remoteGlobalIDString = A1B2C3D4E5F6000000000079;
 			remoteInfo = TakeoutShield;
+		};
+		A1B2C3D4E5F60000000000A0 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 97C146E61CF9000F007C117D /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A1B2C3D4E5F6000000000097;
+			remoteInfo = TakeoutShieldAction;
 		};
 /* End PBXContainerItemProxy section */
 
@@ -129,6 +140,12 @@
 		A1B2C3D4E5F6000000000074 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		A1B2C3D4E5F6000000000075 /* TakeoutShield.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = TakeoutShield.entitlements; sourceTree = "<group>"; };
 		A1B2C3D4E5F6000000000076 /* TakeoutShield.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = TakeoutShield.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		A1B2C3D4E5F6000000000090 /* ShieldActionExtension.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShieldActionExtension.swift; sourceTree = "<group>"; };
+		A1B2C3D4E5F6000000000092 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		A1B2C3D4E5F6000000000093 /* TakeoutShieldAction.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = TakeoutShieldAction.entitlements; sourceTree = "<group>"; };
+		A1B2C3D4E5F6000000000094 /* TakeoutShieldAction.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = TakeoutShieldAction.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		A1B2C3D4E5F6000000000084 /* ShieldLogo@2x.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "ShieldLogo@2x.png"; sourceTree = "<group>"; };
+		A1B2C3D4E5F6000000000086 /* ShieldLogo@3x.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "ShieldLogo@3x.png"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -148,6 +165,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		A1B2C3D4E5F600000000007C /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A1B2C3D4E5F600000000009A /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -205,6 +229,7 @@
 				97C146EF1CF9000F007C117D /* Products */,
 				A1B2C3D4E5F600000000000C /* LightlyLive */,
 				A1B2C3D4E5F6000000000078 /* TakeoutShield */,
+				A1B2C3D4E5F6000000000096 /* TakeoutShieldAction */,
 				331C8082294A63A400263BE5 /* RunnerTests */,
 			);
 			sourceTree = "<group>";
@@ -216,6 +241,7 @@
 				331C8081294A63A400263BE5 /* RunnerTests.xctest */,
 				A1B2C3D4E5F600000000000B /* LightlyLive.appex */,
 				A1B2C3D4E5F6000000000076 /* TakeoutShield.appex */,
+				A1B2C3D4E5F6000000000094 /* TakeoutShieldAction.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -247,8 +273,20 @@
 				A1B2C3D4E5F6000000000072 /* ShieldConfigurationExtension.swift */,
 				A1B2C3D4E5F6000000000074 /* Info.plist */,
 				A1B2C3D4E5F6000000000075 /* TakeoutShield.entitlements */,
+				A1B2C3D4E5F6000000000084 /* ShieldLogo@2x.png */,
+				A1B2C3D4E5F6000000000086 /* ShieldLogo@3x.png */,
 			);
 			path = TakeoutShield;
+			sourceTree = "<group>";
+		};
+		A1B2C3D4E5F6000000000096 /* TakeoutShieldAction */ = {
+			isa = PBXGroup;
+			children = (
+				A1B2C3D4E5F6000000000090 /* ShieldActionExtension.swift */,
+				A1B2C3D4E5F6000000000092 /* Info.plist */,
+				A1B2C3D4E5F6000000000093 /* TakeoutShieldAction.entitlements */,
+			);
+			path = TakeoutShieldAction;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -330,6 +368,22 @@
 			productReference = A1B2C3D4E5F6000000000076 /* TakeoutShield.appex */;
 			productType = "com.apple.product-type.app-extension";
 		};
+		A1B2C3D4E5F6000000000097 /* TakeoutShieldAction */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A1B2C3D4E5F6000000000098 /* Build configuration list for PBXNativeTarget "TakeoutShieldAction" */;
+			buildPhases = (
+				A1B2C3D4E5F6000000000099 /* Sources */,
+				A1B2C3D4E5F600000000009A /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = TakeoutShieldAction;
+			productName = TakeoutShieldAction;
+			productReference = A1B2C3D4E5F6000000000094 /* TakeoutShieldAction.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -344,6 +398,9 @@
 						CreatedOnToolsVersion = 16.0;
 					};
 					A1B2C3D4E5F6000000000079 = {
+						CreatedOnToolsVersion = 16.0;
+					};
+					A1B2C3D4E5F6000000000097 = {
 						CreatedOnToolsVersion = 16.0;
 					};
 					331C8080294A63A400263BE5 = {
@@ -378,6 +435,7 @@
 				331C8080294A63A400263BE5 /* RunnerTests */,
 				A1B2C3D4E5F600000000000D /* LightlyLive */,
 				A1B2C3D4E5F6000000000079 /* TakeoutShield */,
+				A1B2C3D4E5F6000000000097 /* TakeoutShieldAction */,
 			);
 		};
 /* End PBXProject section */
@@ -420,6 +478,8 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A1B2C3D4E5F6000000000083 /* ShieldLogo@2x.png in Resources */,
+				A1B2C3D4E5F6000000000085 /* ShieldLogo@3x.png in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -502,6 +562,14 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A1B2C3D4E5F6000000000099 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A1B2C3D4E5F6000000000091 /* ShieldActionExtension.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -519,6 +587,11 @@
 			isa = PBXTargetDependency;
 			target = A1B2C3D4E5F6000000000079 /* TakeoutShield */;
 			targetProxy = A1B2C3D4E5F6000000000082 /* PBXContainerItemProxy */;
+		};
+		A1B2C3D4E5F600000000009F /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = A1B2C3D4E5F6000000000097 /* TakeoutShieldAction */;
+			targetProxy = A1B2C3D4E5F60000000000A0 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -944,6 +1017,34 @@
 			};
 			name = Debug;
 		};
+		A1B2C3D4E5F600000000009C /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 9740EEB21CF90195004384FC /* Debug.xcconfig */;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CLANG_ENABLE_MODULES = YES;
+				CODE_SIGN_ENTITLEMENTS = TakeoutShieldAction/TakeoutShieldAction.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = "$(FLUTTER_BUILD_NUMBER)";
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = TakeoutShieldAction/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = "$(FLUTTER_BUILD_NAME)";
+				PRODUCT_BUNDLE_IDENTIFIER = app.bluemoon.fasting.TakeoutShieldAction;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
 		A1B2C3D4E5F600000000007F /* Release */ = {
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = 7AFA3C8E1D35360C0083082E /* Release.xcconfig */;
@@ -972,6 +1073,34 @@
 			};
 			name = Release;
 		};
+		A1B2C3D4E5F600000000009D /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 7AFA3C8E1D35360C0083082E /* Release.xcconfig */;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CLANG_ENABLE_MODULES = YES;
+				CODE_SIGN_ENTITLEMENTS = TakeoutShieldAction/TakeoutShieldAction.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = "$(FLUTTER_BUILD_NUMBER)";
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = TakeoutShieldAction/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = "$(FLUTTER_BUILD_NAME)";
+				PRODUCT_BUNDLE_IDENTIFIER = app.bluemoon.fasting.TakeoutShieldAction;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				SWIFT_COMPILATION_MODE = wholemodule;
+			};
+			name = Release;
+		};
 		A1B2C3D4E5F6000000000080 /* Profile */ = {
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = 7AFA3C8E1D35360C0083082E /* Release.xcconfig */;
@@ -991,6 +1120,34 @@
 				);
 				MARKETING_VERSION = "$(FLUTTER_BUILD_NAME)";
 				PRODUCT_BUNDLE_IDENTIFIER = app.bluemoon.fasting.TakeoutShield;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				SWIFT_COMPILATION_MODE = wholemodule;
+			};
+			name = Profile;
+		};
+		A1B2C3D4E5F600000000009E /* Profile */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 7AFA3C8E1D35360C0083082E /* Release.xcconfig */;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CLANG_ENABLE_MODULES = YES;
+				CODE_SIGN_ENTITLEMENTS = TakeoutShieldAction/TakeoutShieldAction.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = "$(FLUTTER_BUILD_NUMBER)";
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = TakeoutShieldAction/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = "$(FLUTTER_BUILD_NAME)";
+				PRODUCT_BUNDLE_IDENTIFIER = app.bluemoon.fasting.TakeoutShieldAction;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -1049,6 +1206,16 @@
 				A1B2C3D4E5F600000000007E /* Debug */,
 				A1B2C3D4E5F600000000007F /* Release */,
 				A1B2C3D4E5F6000000000080 /* Profile */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A1B2C3D4E5F6000000000098 /* Build configuration list for PBXNativeTarget "TakeoutShieldAction" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A1B2C3D4E5F600000000009C /* Debug */,
+				A1B2C3D4E5F600000000009D /* Release */,
+				A1B2C3D4E5F600000000009E /* Profile */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

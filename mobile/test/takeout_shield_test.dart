@@ -1,5 +1,6 @@
 // 轻伴's 断食时挡外卖 (0.275.0; Tengbo, 2026-12-20: free, the whole fast, no limit on how many apps, to open one she ends
 // the fast; the paid time windows come later): the row in Me, its sheet, and that the global Bluemoon carries none of it.
+import 'dart:async';
 import 'dart:io';
 
 import 'package:fasting_app/core/edition.dart';
@@ -61,10 +62,44 @@ void main() {
     expect(t.on, isFalse);
   });
 
+  testWidgets('Apple\'s permission sheet is slow to come: the switch moves at once and says it is asking (Tengbo, 2026-12-20)', (t) async {
+    editionOverride = Edition.china;
+    await open(t);
+    final wait = Completer<void>();
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(ch, (c) async {
+      calls.add(c.method);
+      if (c.method == 'auth') {
+        await wait.future;
+        phone['auth'] = 'approved';
+      }
+      if (c.method == 'setOn') phone['on'] = c.arguments == true;
+      return phone;
+    });
+    phone = {'ok': true, 'auth': 'notDetermined', 'on': false, 'count': 3};
+    TakeoutShield.i.take(Map.of(phone));
+    await step(t, 300);
+    await t.ensureVisible(k('me-takeout'));
+    await t.tap(k('me-takeout'));
+    await step(t, 700);
+    await t.tap(find.descendant(of: k('to-switch'), matching: find.byType(CupertinoSwitch)));
+    await t.pump(const Duration(milliseconds: 50));
+    expect(t.widget<CupertinoSwitch>(find.descendant(of: k('to-switch'), matching: find.byType(CupertinoSwitch))).value, isTrue, reason: 'on at once');
+    expect(find.text('正在请求屏幕使用时间权限…'), findsOneWidget);
+    await t.tap(find.descendant(of: k('to-switch'), matching: find.byType(CupertinoSwitch)));
+    await t.pump(const Duration(milliseconds: 50));
+    expect(calls.where((c) => c == 'auth').length, 1, reason: 'a second tap while waiting asks nothing again');
+    wait.complete();
+    await step(t, 300);
+    expect(calls.last, 'setOn');
+    expect(TakeoutShield.i.on, isTrue);
+    expect(find.text('进食窗口不挡'), findsOneWidget);
+  });
+
   testWidgets('轻伴: the row sits in Me\'s 断食 group and opens the sheet with the switch, the pick and the privacy line', (t) async {
     editionOverride = Edition.china;
     final (s, _) = await open(t);
-    TakeoutShield.i.take({'ok': true, 'auth': 'approved', 'on': true, 'count': 3});
+    phone['on'] = true; // the phone's own answer: the sheet asks it again when it opens
+    TakeoutShield.i.take(Map.of(phone));
     await step(t, 300);
     expect(k('me-takeout'), findsOneWidget);
     expect(find.descendant(of: k('grpFasting'), matching: k('me-takeout')), findsOneWidget);
@@ -113,5 +148,29 @@ void main() {
     expect(brand, contains('A1B2C3D4E5F6000000000077 /* TakeoutShield.appex in Embed Foundation Extensions */'));
     expect(brand, contains('A1B2C3D4E5F6000000000081 /* PBXTargetDependency */'));
     expect(brand, contains('RunnerTests|LightlyLive|TakeoutShield'));
+    // the page reads the fast's goal from an App Group only 轻伴 has (its first try on a phone showed no time)
+    expect(brand, contains('<string>group.\$iosId</string>'));
+    expect(File('ios/TakeoutShield/TakeoutShield.entitlements').readAsStringSync(), contains('group.app.bluemoon.fasting.cn'));
+    expect(File('ios/Runner/Runner.entitlements').readAsStringSync(), isNot(contains('application-groups')));
+    // the page's buttons (前往轻伴, 我再等等) live in a second extension, built into 轻伴 alone like the page
+    expect(pbx, contains('/* TakeoutShieldAction */ = {\n\t\t\tisa = PBXNativeTarget;'));
+    expect(embed, isNot(contains('TakeoutShieldAction.appex')));
+    expect(runner, isNot(contains('A1B2C3D4E5F600000000009F')));
+    expect(brand, contains('A1B2C3D4E5F6000000000095 /* TakeoutShieldAction.appex in Embed Foundation Extensions */'));
+    expect(brand, contains('A1B2C3D4E5F600000000009F /* PBXTargetDependency */'));
+    expect(brand, contains('TakeoutShieldAction|TakeoutShield'));
+    expect(File('ios/TakeoutShieldAction/TakeoutShieldAction.entitlements').readAsStringSync(), contains('family-controls'));
+  });
+
+  test('the shield page: 轻伴 logo, 前往轻伴 and 我再等等, and nothing that lets the app open', () {
+    final page = File('ios/TakeoutShield/ShieldConfigurationExtension.swift').readAsStringSync();
+    expect(page, contains('"ShieldLogo"'));
+    expect(page, contains('text: "前往轻伴"'));
+    expect(page, contains('text: "我再等等"'));
+    expect(page, contains('backgroundBlurStyle: nil'));
+    final act = File('ios/TakeoutShieldAction/ShieldActionExtension.swift').readAsStringSync();
+    expect(act, isNot(contains('.defer')), reason: 'no button lifts or waits out the shield');
+    expect(act, contains('done(.close)'));
+    expect(File('ios/TakeoutShieldAction/Info.plist').readAsStringSync(), contains('com.apple.ManagedSettings.shield-action-service'));
   });
 }

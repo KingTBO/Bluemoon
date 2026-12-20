@@ -55,8 +55,10 @@ enum TakeoutShield {
     let fasting = snap?["start"] != nil && snap?["care"] == nil && snap?["ram"] == nil
     guard on, fasting, AuthorizationCenter.shared.authorizationStatus == .approved, count > 0 else {
       store.clearAllSettings()
+      share(goal: nil)
       return
     }
+    share(goal: snap?["goal"])
     let s = selection
     store.shield.applications = s.applicationTokens.isEmpty ? nil : s.applicationTokens
     store.shield.applicationCategories = s.categoryTokens.isEmpty ? nil : .specific(s.categoryTokens)
@@ -65,6 +67,14 @@ enum TakeoutShield {
   }
 
   static func followStored() { follow(WidgetSnapshot.read()) }
+
+  /// The shield page's own extension can't read the keychain item the widgets share, so the running fast's goal goes to
+  /// the App Group both share ("group." + the app's id; only 轻伴's build has it, tool/apply_brand.dart). Only the goal's
+  /// time, nothing else; removed when no fast runs.
+  static func share(goal: Any?) {
+    guard let id = Bundle.main.bundleIdentifier, let d = UserDefaults(suiteName: "group." + id) else { return }
+    if let g = (goal as? NSNumber)?.doubleValue { d.set(g, forKey: "goal") } else { d.removeObject(forKey: "goal") }
+  }
 }
 
 /// The channel "app.fasting/shield": status, auth (Apple's own sheet with Face ID or the passcode), pick (Apple's own
