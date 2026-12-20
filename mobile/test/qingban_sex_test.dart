@@ -1,5 +1,5 @@
 // 轻伴's 性别 (0.276.0; Tengbo, 2026-12-20: "轻伴 的onboarding上加一条 性别选项 因为现在有 经期这个东西了", picked
-// "甲 放在健康那一步"): three choices, 女 / 男 / 不想说, above the health answers on setup's health step, changed later in
+// "甲 放在健康那一步"): two choices, 女 / 男 (不想说 was taken out the same day), above the health answers on setup's health step, changed later in
 // Me > 健康回答. Only 男 changes anything: no 怀孕或哺乳期 and no period row (Store.periodOk). This phone only, never in
 // the backup. Bluemoon's health step stays as it was.
 import 'dart:convert';
@@ -29,7 +29,7 @@ void main() {
 
   group('setup', () {
     for (final festive in [true, false]) {
-      testWidgets('轻伴 asks 性别 on the health step; Continue waits for it; 男 drops 怀孕或哺乳期 (festive $festive)', (t) async {
+      testWidgets('轻伴 asks 性别 on the health step, 女 or 男 or neither; 男 drops 怀孕或哺乳期 (festive $festive)', (t) async {
         final s = await open(t, festive: festive);
         if (festive) {
           await toPlan(t);
@@ -42,28 +42,32 @@ void main() {
           await tapCta(t, '暂时不用');
         }
         await toSafety(t);
-        expect(find.text('先了解一下你'), findsOneWidget);
-        expect(find.text('性别'), findsOneWidget);
-        for (final x in ['sex-f', 'sex-m', 'sex-x']) {
+        expect(find.text('再多了解你一点'), findsOneWidget);
+        expect(find.text('性别（可不选）'), findsOneWidget);
+        for (final x in ['sex-f', 'sex-m']) {
           expect(k(x), findsOneWidget);
           expect(t.getSize(k(x)).height, greaterThanOrEqualTo(44), reason: 'a tap target');
         }
-        expect(find.text('不想说'), findsOneWidget);
-        // the three sit side by side inside the page's 24 pt margins (轻伴's own layout, 0.278.0)
+        // "去掉不想说" (Tengbo, 2026-12-20): two choices, and not answering is leaving both empty
+        expect(k('sex-x'), findsNothing);
+        expect(find.text('不想说'), findsNothing);
+        // the two sit side by side inside the page's 24 pt margins (轻伴's own layout, 0.278.0)
         expect(t.getRect(k('sex-f')).left, closeTo(24, .5));
-        expect(t.getRect(k('sex-x')).right, closeTo(412 - 24, .5));
-        expect(t.getRect(k('sex-f')).top, t.getRect(k('sex-x')).top);
+        expect(t.getRect(k('sex-m')).right, closeTo(412 - 24, .5));
+        expect(t.getRect(k('sex-f')).top, t.getRect(k('sex-m')).top);
 
         await t.tap(k('safe-preg'));
         await step(t, 300);
         expect(setup(t).ob.safe, ['preg']);
-        await tapCta(t, '继续');
-        expect(setup(t).flow[setup(t).step], 'safety', reason: 'no gender yet');
 
         await t.tap(k('sex-m'));
         await step(t, 300);
         expect(k('safe-preg'), findsNothing);
         expect(setup(t).ob.safe, isEmpty, reason: '男 takes a ticked 怀孕或哺乳期 away with it');
+        await t.tap(k('sex-m'));
+        await step(t, 300);
+        expect(setup(t).ob.sex, isNull, reason: 'a second tap empties the answer');
+        expect(k('safe-preg'), findsOneWidget);
 
         await t.tap(k('sex-f'));
         await step(t, 300);
@@ -113,10 +117,23 @@ void main() {
       await s.load();
       expect(s.sex, isNull);
       expect(s.periodOk, isTrue, reason: 'everyone set up before 0.276.0 still sees it');
-      for (final (v, ok) in [('f', true), ('x', true), ('m', false)]) {
+      for (final (v, ok) in [('f', true), ('m', false)]) {
         s.setSex(v);
+        expect(s.sex, v);
         expect(s.periodOk, ok, reason: v);
       }
+      // 不想说 was a third choice until 0.278.0: it is no answer now, also when a phone kept it from then
+      s.setSex('x');
+      expect(s.sex, isNull);
+      expect(s.periodOk, isTrue);
+      SharedPreferences.setMockInitialValues({Store.sexKey: 'x'});
+      final old = Store();
+      await old.load();
+      expect(old.sex, isNull);
+      expect(old.periodOk, isTrue);
+      SharedPreferences.setMockInitialValues({});
+      await s.load();
+      s.setSex('m');
       final p = await SharedPreferences.getInstance();
       expect(p.getString(Store.sexKey), 'm');
       await s.erase();
@@ -155,9 +172,10 @@ void main() {
       await step(t, 600);
       expect(s.sex, 'm');
       expect(k('care-preg'), findsNothing);
-      await t.tap(find.descendant(of: k('careSex'), matching: find.text('不想说')));
+      expect(find.text('不想说'), findsNothing);
+      await t.tap(find.descendant(of: k('careSex'), matching: find.text('男')));
       await step(t, 600);
-      expect(s.sex, 'x');
+      expect(s.sex, isNull, reason: 'a second tap on the picked one empties the answer');
       expect(k('care-preg'), findsOneWidget);
       final seg = t.getRect(k('careSex'));
       expect(seg.left, closeTo(16, .5));

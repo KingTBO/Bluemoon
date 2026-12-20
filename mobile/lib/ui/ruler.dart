@@ -164,12 +164,15 @@ class RulerState extends State<Ruler> with SingleTickerProviderStateMixin {
     return best;
   }
 
-  /// the value under a finger on the range arc
-  int _rangeAt(double x) {
+  /// where a finger is on the range arc, in steps (a fraction between two values), never past an end
+  double _rangePos(double x) {
     final w = _width, r = radiusOf(w), deg = _rangeDeg(w), mid = (widget.min + widget.max) / 2;
     final a = math.asin(((x - w / 2) / r).clamp(-1.0, 1.0)) * 180 / math.pi;
-    return _nearestAllowed(mid + a / deg);
+    return (mid + a / deg).clamp(widget.min.toDouble(), widget.max.toDouble());
   }
+
+  /// the value under a finger on the range arc
+  int _rangeAt(double x) => _nearestAllowed(_rangePos(x));
 
   /// how many steps one point of sliding is
   double get _perPx => widget.shape == RulerShape.flat ? 1 / widget.gap : (180 / math.pi) / radiusOf(_width) / widget.gap;
@@ -177,9 +180,10 @@ class RulerState extends State<Ruler> with SingleTickerProviderStateMixin {
   void _down(double x) {
     _held = true;
     _c.stop();
-    if (_range) _to(_rangeAt(x));
+    if (_range) _follow(x);
   }
 
+  /// The mark goes to a value and rests there (a tap, a screen reader's step, the finger lifting).
   void _to(int v) {
     if (v != _last) _set(v);
     if (_still) {
@@ -189,8 +193,18 @@ class RulerState extends State<Ruler> with SingleTickerProviderStateMixin {
     }
   }
 
+  /// On the range arc the mark is under the finger while it slides, like the scale of the other shapes, and the
+  /// value is the open one nearest to it. It is set straight, never glided to: a glide started again on every move
+  /// of the finger never got past its first frame, so the mark stood still until the finger stopped (Tengbo's
+  /// phone, 2026-12-20: "这个动画实在是卡到不想用", the number changing while the mark waited at the end).
+  void _follow(double x) {
+    final v = _rangeAt(x);
+    if (v != _last) _set(v);
+    _c.value = _still ? v.toDouble() : _rangePos(x);
+  }
+
   void _drag(DragUpdateDetails d) {
-    if (_range) return _to(_rangeAt(d.localPosition.dx));
+    if (_range) return _follow(d.localPosition.dx);
     var p = _c.value - d.delta.dx * _perPx;
     if (!widget.loop) {
       // past an end it gives a little, then comes back
@@ -203,7 +217,8 @@ class RulerState extends State<Ruler> with SingleTickerProviderStateMixin {
 
   void _up(double vx) {
     _held = false;
-    if (_range) return;
+    // the range arc's mark comes to rest on the value it stands for
+    if (_range) return _to(_last);
     // where the flick would carry it, then the nearest step
     var to = (_c.value - (_still ? 0 : vx * _perPx * .22)).roundToDouble();
     if (!widget.loop) to = to.clamp(widget.min.toDouble(), widget.max.toDouble());

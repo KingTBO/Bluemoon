@@ -47,6 +47,15 @@ Future<Store> open(WidgetTester t,
   addTearDown(t.platformDispatcher.clearAccessibilityFeaturesTestValue);
   final s = Store();
   await s.load();
+  // the phone's size for MediaQuery too (setSurfaceSize alone leaves it at the test's 800 x 600, and every page
+  // would think it is on a short phone). Not yet for a phone under 700 pt high: Today, waiting behind setup,
+  // overflows there by 3.5 pt on a 375 x 667 phone (its own layout, issue 591), and setup's pages read "short" from
+  // the test's 600 all the same.
+  if (size.height >= 700) {
+    t.view.devicePixelRatio = 1;
+    t.view.physicalSize = size;
+    addTearDown(t.view.reset);
+  }
   await t.binding.setSurfaceSize(size);
   await t.pumpWidget(App(store: s));
   await step(t);
@@ -200,7 +209,8 @@ void main() {
       expect(setup(t).springCut.wax, greaterThan(w1 + .1), reason: 'the crescent waxes with every step');
       expect(setup(t).ob.plan, '13', reason: 'a first-timer still starts at 13+11');
       final line = r(t, 'obSpringPlan');
-      expect(line.center.dx, closeTo(412 / 2, .5), reason: 'centred, like everything on the page');
+      // centred by its ink: the line ends in a 。, whose empty right part is not counted (cnHang, 0.278.0)
+      expect(line.center.dx, closeTo(412 / 2 + .58 * 14 / 2, .5), reason: 'centred, like everything on the page');
       expect(line.left, greaterThanOrEqualTo(24));
       expect(line.right, lessThanOrEqualTo(412 - 24));
       await step(t, 1000);

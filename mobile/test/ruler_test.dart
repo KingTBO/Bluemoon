@@ -1,6 +1,8 @@
 // The ruler of 轻伴's setup (lib/ui/ruler.dart, 0.278.0; Tengbo, 2026-12-20: "可以像一个scaler一样 滑动来调整时间"): a scale
 // you slide. Three shapes: the whole range on an arc with the mark moving (how long), the arc sliding under a still
 // mark (what time, which goes round), and a straight scale (a weight).
+import 'dart:math' as math;
+
 import 'package:fasting_app/ui/ruler.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/rendering.dart';
@@ -186,6 +188,44 @@ void main() {
       expect(got, isNot(contains(17)));
       expect(got, isNot(contains(19)));
       expect(got.last, 20);
+    });
+
+    testWidgets('the mark stays under the finger while it slides, and rests on the value when it lifts', (t) async {
+      // Tengbo's phone, 2026-12-20 ("这个动画实在是卡到不想用"): the number changed while the mark waited at the end of
+      // the arc, because its glide was started again on every move of the finger and never got past its first frame
+      final got = await put(t, RulerShape.arcRange, min: 10, max: 20, value: 20, allowed: hours);
+      final r = t.getRect(k('r'));
+      const radius = 336.0;
+      final step = 2 * math.asin((393 / 2 - 30) / radius) / 10; // the whole range between the side margins
+      double under(double x) => (15 + math.asin((x - 393 / 2) / radius) / step).clamp(10.0, 20.0);
+      var x = r.right - 40;
+      final g = await t.startGesture(Offset(x, r.top + 50));
+      for (var i = 0; i < 40; i++) {
+        await g.moveBy(const Offset(-6, 0));
+        x -= 6;
+        await t.pump(const Duration(milliseconds: 8)); // a move of the finger on every frame
+        if (i < 4) continue; // the first points only tell the phone it is a drag
+        expect(pos(t), closeTo(under(x), .02), reason: 'move $i: the mark is under the finger');
+        expect(got.last, hours.reduce((a, b) => (a - under(x)).abs() <= (b - under(x)).abs() ? a : b), reason: 'the open value nearest to it');
+      }
+      expect(pos(t) % 1, isNot(0), reason: 'between two values while the finger is down');
+      await g.up();
+      await settle(t);
+      expect(pos(t), got.last.toDouble(), reason: 'at rest on the value it stands for');
+    });
+
+    testWidgets('with Reduce Motion the mark steps from value to value under the finger', (t) async {
+      final got = await put(t, RulerShape.arcRange, min: 10, max: 20, value: 20, allowed: hours, reduce: true);
+      final r = t.getRect(k('r'));
+      final g = await t.startGesture(Offset(r.right - 40, r.top + 50));
+      for (var i = 0; i < 30; i++) {
+        await g.moveBy(const Offset(-6, 0));
+        await t.pump(const Duration(milliseconds: 8));
+        if (i > 4) expect(pos(t), got.last.toDouble());
+      }
+      await g.up();
+      await t.pump();
+      expect(pos(t), got.last.toDouble());
     });
 
     testWidgets('a screen reader steps through the open values', (t) async {

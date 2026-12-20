@@ -53,7 +53,7 @@ String _ymd(DateTime d) => '${d.year}-${'${d.month}'.padLeft(2, '0')}-${'${d.day
 
 class SetupAnswers {
   String fasted = 'first';
-  String? sex; // 轻伴 only: 'f', 'm' or 'x' (不想说), asked on the health step
+  String? sex; // 轻伴 only: 'f' or 'm', asked on the health step; null when left empty
   List<String> why = [];
   String? whyLast;
   List<String> safe = [];

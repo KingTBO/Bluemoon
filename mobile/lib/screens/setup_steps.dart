@@ -234,7 +234,7 @@ extension _Steps on SetupState {
             lede(l('So Bluemoon fits you.', '让轻伴更适合你。'), mb: 6),
             _Label(l('Gender', '性别'), ink: ink, m: const EdgeInsets.fromLTRB(4, 8, 4, 8)),
             Row(children: [
-              for (final o in const [('f', 'Female', '女'), ('m', 'Male', '男'), ('x', 'Rather not say', '不想说')]) ...[
+              for (final o in const [('f', 'Female', '女'), ('m', 'Male', '男')]) ...[
                 if (o.$1 != 'f') const SizedBox(width: 8),
                 Expanded(
                   child: _Pill(
@@ -289,7 +289,7 @@ extension _Steps on SetupState {
               ink: ink,
             ),
         ];
-        cta = [_Btn(l('Continue', '继续'), ink: ink, onTap: ob.safe.isEmpty || (askSex && ob.sex == null) ? null : next)];
+        cta = [_Btn(l('Continue', '继续'), ink: ink, onTap: ob.safe.isEmpty ? null : next)];
       case 'body':
         body = _bodyBody(ink, zh, l, h1, lede);
         cta = [
@@ -777,7 +777,7 @@ extension _Steps on SetupState {
         final endOp = .35 + .65 * ph(2.15, .6, const Cubic(.16, 1, .3, 1));
         final body = <Widget>[
           if (cn)
-            _cnHead(ink, '轻伴跟着你\n真实的天空走', '计时器白天是太阳，天黑后是月亮，跟着你那里真实的日出日落升起和落下。所以需要你的位置。', minH: 0)
+            _cnHead(ink, '我想跟着你的天空走', '白天的太阳、夜里的月亮，都跟着你那里\n真实的日出日落。所以想借用一下你的位置。', minH: 0)
           else ...[
           Padding(
             padding: const EdgeInsets.only(top: 18, bottom: 8),
@@ -816,7 +816,7 @@ extension _Steps on SetupState {
           const Spacer(flex: 10),
           if (cn) _CnSay(key: const ValueKey('obSkySay'), text: say, ink: ink, near: hereOk && city != null) else _Say(key: const ValueKey('obSkySay'), text: say, ink: ink, m: EdgeInsets.zero, near: hereOk && city != null),
         ];
-        final privacy = Text(l('Only your city is used, and it stays on this phone.', '只用到城市，而且只留在这台手机上。'), textAlign: TextAlign.center, style: TextStyle(fontSize: 13, height: 1.35, color: ink.label2));
+        final privacy = Text(cn ? '我只记到城市，而且只留在这台手机上。' : l('Only your city is used, and it stays on this phone.', '只用到城市，而且只留在这台手机上。'), textAlign: TextAlign.center, style: TextStyle(fontSize: 13, height: 1.35, color: ink.label2));
         final cta = <Widget>[
           if (set || ob.geoBusy)
             _Btn(l('Continue', '继续'), ink: ink, onTap: next)
@@ -901,7 +901,10 @@ extension _Steps on SetupState {
           padding: const EdgeInsets.fromLTRB(8, 18, 8, 0),
           child: first.length == 1
               ? Text(first.single, key: const ValueKey('obFirst'), textAlign: TextAlign.center)
-              : Wrap(key: const ValueKey('obFirst'), alignment: WrapAlignment.center, children: [for (final f in first) Text(f, textAlign: TextAlign.center)]),
+              : Wrap(key: const ValueKey('obFirst'), alignment: WrapAlignment.center, children: [
+                  // 轻伴: a half stays on one line (it broke as 第一轮月亮开始亮起 / 来。 on a 393 pt phone) and shrinks a little to fit
+                  for (final f in first) cn ? FittedBox(fit: BoxFit.scaleDown, child: Text(f, maxLines: 1, softWrap: false)) : Text(f, textAlign: TextAlign.center),
+                ]),
         ),
       ),
       AnimatedDefaultTextStyle(
@@ -1276,7 +1279,7 @@ class _Label extends StatelessWidget {
       );
 }
 
-/// One of three side-by-side choices (轻伴's 女 / 男 / 不想说): the card, filled with the tint when picked.
+/// One of a few side-by-side choices (轻伴's 女 / 男): the card, filled with the tint when picked.
 class _Pill extends StatelessWidget {
   final String label;
   final bool on;

@@ -7,6 +7,7 @@
 import 'package:fasting_app/cloud/cloud.dart';
 import 'package:fasting_app/core/core.dart';
 import 'package:fasting_app/core/edition.dart';
+import 'package:fasting_app/screens/setup.dart' show cnHang;
 import 'package:fasting_app/state/store.dart';
 import 'package:fasting_app/ui/ruler.dart';
 import 'package:fasting_app/ui/wheel.dart';
@@ -95,8 +96,8 @@ void main() {
       await open(t, festive: false);
       await toBefore(t);
       expect(setup(t).ob.fasted, 'first');
-      expect(find.descendant(of: k('fasted-first'), matching: find.text('从温和的 13+11 开始')), findsOneWidget);
-      expect(find.descendant(of: k('fasted-before'), matching: find.text('从经典的 16+8 开始')), findsOneWidget);
+      expect(find.descendant(of: k('fasted-first'), matching: find.text('那就从温和的 13+11 开始')), findsOneWidget);
+      expect(find.descendant(of: k('fasted-before'), matching: find.text('那就从经典的 16+8 开始')), findsOneWidget);
       await on(t, 'hours');
       expect(setup(t).ob.plan, '13');
       expect(find.descendant(of: k('obRatio'), matching: find.text('13+11')), findsOneWidget);
@@ -190,7 +191,7 @@ void main() {
       final s = await open(t, festive: false);
       await toBefore(t);
       await on(t, 'start');
-      expect(find.text('你想几点\n停止进食？'), findsOneWidget, reason: 'she picked 戒掉夜宵');
+      expect(find.text('晚上几点就不吃了？'), findsOneWidget, reason: 'she picked 戒掉夜宵');
       expect(words(t, 'obStart'), '20:00');
       expect(find.descendant(of: k('obUntil'), matching: find.text('断食到次日 09:00')), findsOneWidget);
       expect(words(t, 'obWin'), '进食 09:00 至 20:00。');
@@ -350,13 +351,15 @@ void main() {
           page('before', rows: ['fasted-first', 'fasted-before']);
           await tapCta(t, '继续');
           page('hours', full: 'obHours', number: 'obBigN');
+          // "这个应该写在一行里 这看起来很奇怪" (Tengbo, 2026-12-20): the title is one line on every phone
+          expect(t.getSize(find.text('每天想断多久？')).height, lessThan(50), reason: 'hours: the title is on one line');
           await tapCta(t, '继续');
           page('start', full: 'obStartRuler', number: 'obStart');
           await tapCta(t, '继续');
           await health(t);
           page('safety', rows: ['safe-preg', 'safe-diab', 'safe-ed', 'safe-none']);
           expect(r(t, 'sex-f').left, closeTo(24, .5));
-          expect(r(t, 'sex-x').right, closeTo(w - 24, .5));
+          expect(r(t, 'sex-m').right, closeTo(w - 24, .5));
           expect(r(t, 'sex-f').height, greaterThanOrEqualTo(44));
           await tapCta(t, '继续');
           t.widget<DateWheel>(k('obBdW')).onChanged(DateTime(1996, 5, 18));
@@ -385,6 +388,30 @@ void main() {
       await tapCta(t, '暂时不用');
       expect(r(t, 'fasted-first').top, closeTo(first, .5));
       await step(t, 1000);
+    });
+
+    testWidgets('a title is centred by its ink: the empty half of a last ？ is not counted', (t) async {
+      // "这个你确定是居中吗？你和开 并在一起了" (Tengbo, 2026-12-20): a full-width ？ fills a square but sits in its left, so
+      // a line ending in one is moved right by half of that empty part, and a line without one stays in the middle
+      await open(t, festive: true, size: const Size(393, 852));
+      await toBefore(t, why: const ['lose']);
+      await step(t, 1200); // the page has come to rest
+      const mid = 393 / 2, q = .44 * 34 / 2;
+      expect(t.getCenter(find.text('以前断过食吗？')).dx, closeTo(mid + q, .6));
+      expect(t.getCenter(find.text('没断过也没关系，我陪你慢慢来。')).dx, closeTo(mid + .58 * 15 / 2, .6), reason: 'the line under it too');
+      await on(t, 'safety');
+      await health(t);
+      await tapCta(t, '继续');
+      t.widget<DateWheel>(k('obBdW')).onChanged(DateTime(1996, 5, 18));
+      await step(t, 300);
+      await tapCta(t, '继续');
+      expect(at(t), 'weight');
+      await step(t, 1200);
+      expect(t.getCenter(find.text('方便问一下')).dx, closeTo(mid, .6), reason: 'no mark at its end');
+      expect(t.getCenter(find.text('你的体重吗？')).dx, closeTo(mid + q, .6));
+      expect(cnHang('你的体重吗？'), .44);
+      expect(cnHang('再多了解你一点'), 0);
+      expect(cnHang(''), 0);
     });
 
     testWidgets('colours: ink buttons; red only on the checks and the ruler\'s mark in the season, none every other day', (t) async {

@@ -757,11 +757,12 @@ class _CareState extends State<_Care> {
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 18),
             child: Seg(
               key: const ValueKey('careSex'),
-              labels: [l('Female', '女'), l('Male', '男'), l('Rather not say', '不想说')],
-              selected: s.sex == null ? null : const ['f', 'm', 'x'].indexOf(s.sex!),
+              labels: [l('Female', '女'), l('Male', '男')],
+              selected: s.sex == null ? null : const ['f', 'm'].indexOf(s.sex!),
               onTap: (i) {
                 Haptics.play('select');
-                s.setSex(const ['f', 'm', 'x'][i]);
+                // two choices and no 不想说 (0.278.0): a tap on the picked one empties the answer again
+                s.setSex(s.sex == const ['f', 'm'][i] ? null : const ['f', 'm'][i]);
                 setState(() {});
               },
             ),

@@ -86,7 +86,25 @@ class _CnCk extends StatelessWidget {
   }
 }
 
-/// One of a few side-by-side choices (女 / 男 / 不想说, 斤 / 公斤): an outlined pill, filled with ink when picked.
+/// The share of the font size to put in front of a centred line so that its ink is centred, not its box: the empty
+/// right part of a full-width mark at the line's end, less the little space on the mark's left (PingFang SC and Noto
+/// Sans SC keep these marks in the left of their square). 0 for a line that ends in a character or a digit.
+double cnHang(String line) {
+  if (line.isEmpty) return 0;
+  switch (line[line.length - 1]) {
+    case '？':
+      return .44;
+    case '！' || '）':
+      return .5;
+    case '。':
+      return .58;
+    case '，' || '、' || '；' || '：':
+      return .6;
+  }
+  return 0;
+}
+
+/// One of a few side-by-side choices (女 / 男, 斤 / 公斤): an outlined pill, filled with ink when picked.
 class _CnPill extends StatelessWidget {
   final String label;
   final bool on;
@@ -169,14 +187,35 @@ extension _Cn on SetupState {
   /// above the button without scrolling
   bool get _cnShort => MediaQuery.sizeOf(context).height < 700;
 
-  /// The title block: a large centred title (broken by hand in 中文, two lines at most) and one line under it. It
-  /// keeps [minH] whatever its words, so what follows starts at the same height on every page.
-  Widget _cnHead(_Ink ink, String title, String lede, {double minH = 168}) => ConstrainedBox(
+  /// Centred by what the eye sees. A full-width ？ or 。 takes a whole square but its ink sits in the left of it, so a
+  /// centred line that ends in one reads as pushed to the left, and two lines of the same length read as flush left
+  /// ("这个你确定是居中吗？你和开 并在一起了", Tengbo, 2026-12-20). Each line (broken by hand with \n) is centred by its
+  /// ink: the empty part of its last mark is added in front of it ([cnHang]).
+  Widget _cnMid(String text, TextStyle st, {Key? key, bool fit = false}) {
+    final em = MediaQuery.textScalerOf(context).scale(st.fontSize!);
+    final lines = text.split('\n');
+    // [fit] (the title): a line never breaks inside itself; on a narrow phone or with large text it shrinks to stay whole
+    Widget line(String t, Key? k) => Padding(
+          padding: EdgeInsets.only(left: cnHang(t) * em),
+          child: fit ? FittedBox(fit: BoxFit.scaleDown, child: Text(t, key: k, maxLines: 1, softWrap: false, style: st)) : Text(t, key: k, textAlign: TextAlign.center, style: st),
+        );
+    if (lines.length == 1) return line(text, key);
+    return Column(key: key, mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [for (final t in lines) line(t, null)]);
+  }
+
+  /// The title block: a large centred title (one line where the words allow, "这个应该写在一行里"; two at most, broken by
+  /// hand) and one line under it. It keeps [minH] whatever its words, so what follows starts at the same height on
+  /// the pages of a kind: 124 under a one-line title, 150 under the two lines of the weights.
+  Widget _cnHead(_Ink ink, String title, String lede, {double minH = 124}) => ConstrainedBox(
         constraints: BoxConstraints(minHeight: _cnShort ? math.min(minH, 132) : minH),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           const SizedBox(height: 10),
-          Semantics(header: true, child: Text(title, textAlign: TextAlign.center, style: TextStyle(fontSize: _cnShort ? 30 : 34, fontWeight: FontWeight.w700, height: 1.2, letterSpacing: 0, color: ink.label))),
-          if (lede.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 10), child: Text(lede, textAlign: TextAlign.center, style: TextStyle(fontSize: 15, height: 1.45, color: ink.label2))),
+          Semantics(
+            header: true,
+            label: title.replaceAll('\n', ''),
+            child: ExcludeSemantics(child: _cnMid(title, TextStyle(fontSize: _cnShort ? 30 : 34, fontWeight: FontWeight.w700, height: 1.2, letterSpacing: 0, color: ink.label), fit: true)),
+          ),
+          if (lede.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 10), child: _cnMid(lede, TextStyle(fontSize: 15, height: 1.45, color: ink.label2))),
           const SizedBox(height: 16),
         ]),
       );
@@ -203,7 +242,7 @@ extension _Cn on SetupState {
         constraints: BoxConstraints(minHeight: _cnShort ? 50 : 62),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
-          child: Text(t, key: key, textAlign: TextAlign.center, style: TextStyle(fontSize: 14, height: 1.45, color: strong ? ink.label : ink.label2)),
+          child: _cnMid(t, TextStyle(fontSize: 14, height: 1.45, color: strong ? ink.label : ink.label2), key: key),
         ),
       );
 
@@ -232,7 +271,7 @@ extension _Cn on SetupState {
             }[ob.whyLast] ??
             '';
         body = [
-          _cnHead(ink, '是什么让你\n想断食？', '可多选。'),
+          _cnHead(ink, '你为什么想断食呢？', '可以多选，想到哪个选哪个。'),
           for (final x in w)
             Padding(
               padding: const EdgeInsets.only(bottom: 10),
@@ -260,8 +299,8 @@ extension _Cn on SetupState {
         cta = [go(onTap: ob.why.isEmpty ? null : next)];
       case 'before':
         body = [
-          _cnHead(ink, '你以前\n断过食吗？', '按你的经验来推荐计划。'),
-          for (final o in [('first', _miSprout, '第一次断食', '从温和的 ${ratio(13, 11)} 开始'), ('before', _miMoon, '以前断食过', '从经典的 ${ratio(16, 8)} 开始')])
+          _cnHead(ink, '以前断过食吗？', '没断过也没关系，我陪你慢慢来。'),
+          for (final o in [('first', _miSprout, '这是第一次', '那就从温和的 ${ratio(13, 11)} 开始'), ('before', _miMoon, '以前断过', '那就从经典的 ${ratio(16, 8)} 开始')])
             Padding(
               padding: const EdgeInsets.only(bottom: 10),
               child: _CnOpt(
@@ -291,13 +330,13 @@ extension _Cn on SetupState {
         final opts = [if (ob.sex != 'm') ('preg', '怀孕或哺乳期'), ('diab', '我在服用糖尿病药物'), ('ed', '我有过进食障碍'), ('none', '都不是')];
         Widget lab(String t, double top) => Padding(
               padding: EdgeInsets.only(top: top, bottom: 10),
-              child: Text(t, textAlign: TextAlign.center, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, height: 1.3, color: ink.label2)),
+              child: _cnMid(t, TextStyle(fontSize: 13, fontWeight: FontWeight.w600, height: 1.3, color: ink.label2)),
             );
         body = [
-          _cnHead(ink, '先了解一下你', '让轻伴更适合你。', minH: 112),
-          lab('性别', 0),
+          _cnHead(ink, '再多了解你一点', '这样我才能照顾好你。'),
+          lab('性别（可不选）', 0),
           Row(children: [
-            for (final o in const [('f', '女'), ('m', '男'), ('x', '不想说')]) ...[
+            for (final o in const [('f', '女'), ('m', '男')]) ...[
               if (o.$1 != 'f') const SizedBox(width: 10),
               Expanded(
                 child: _CnPill(
@@ -308,15 +347,17 @@ extension _Cn on SetupState {
                   onTap: () {
                     Haptics.play('select');
                     refresh(() {
-                      ob.sex = o.$1;
-                      if (o.$1 == 'm') ob.safe.remove('preg');
+                      // no third choice ("去掉不想说", Tengbo, 2026-12-20): not answering is leaving both empty, and a
+                      // second tap on the picked one empties it again
+                      ob.sex = ob.sex == o.$1 ? null : o.$1;
+                      if (ob.sex == 'm') ob.safe.remove('preg');
                     });
                   },
                 ),
               ),
             ],
           ]),
-          lab('有符合你的情况吗？可多选。', 22),
+          lab('下面有符合你的情况吗？可以多选。', 22),
           for (final o in opts)
             Padding(
               padding: const EdgeInsets.only(bottom: 10),
@@ -342,12 +383,12 @@ extension _Cn on SetupState {
               child: Text('关怀模式让轻伴更温和：断食更短，没有连续天数，也没有长时间断食。开始前请先咨询医生。', textAlign: TextAlign.center, style: TextStyle(fontSize: 14, height: 1.4, color: ink.label)),
             ),
         ];
-        cta = [go(onTap: ob.safe.isEmpty || ob.sex == null ? null : next)];
+        cta = [go(onTap: ob.safe.isEmpty ? null : next)];
       case 'bday':
         // the birthday gives the age (and makes the day a free day each year). The wheel starts on a made-up date and
         // nothing is set until it has been turned, so 继续 waits for it.
         body = [
-          _cnHead(ink, '你的生日是\n哪一天？', '用来算年龄，只有你能看到。'),
+          _cnHead(ink, '你的生日是哪天？', '只用来算年龄，我不会告诉别人。'),
           Text(ob.bday == null ? '转一转滚轮' : DateWheel.label(ob.bday!, true),
               key: const ValueKey('obBd'), textAlign: TextAlign.center, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600, height: 1.3, color: ob.bday == null ? ink.label2 : ink.label, fontFeatures: const [FontFeature.tabularFigures()])),
           const SizedBox(height: 8),
@@ -447,7 +488,7 @@ extension _Cn on SetupState {
                     ? _cnLine('过年吃得丰盛，先从 ${ratio(13, 11)} 或 ${ratio(16, 8)} 慢慢回到节奏。', ink, key: const ValueKey('obSpringPlan'))
                     : _cnLine(nick, ink, key: const ValueKey('obNick'));
     return [
-      _cnHead(ink, '每天断食\n多久？', '滑动尺子来选。以后随时可以改。', minH: 140),
+      _cnHead(ink, '每天想断多久？', '滑一滑尺子，选个舒服的。以后随时能改。'),
       _cnRead(ink, Roll(key: const ValueKey('obBigN'), text: '$h', play: roll, style: _cnBig(ink)), '小时'),
       Padding(
         padding: const EdgeInsets.only(top: 10),
@@ -483,9 +524,9 @@ extension _Cn on SetupState {
     final p = planById(ob.plan ?? '13', ob.ch(s.customH));
     final a = ob.start.split(':'), mins = int.parse(a[0]) * 60 + int.parse(a[1]), v = (mins / 15).round() % 96;
     final uh = mins / 60, eh = (uh + p.fast) % 24, next = uh + p.fast >= 24;
-    final title = ob.has('snack') ? '你想几点\n停止进食？' : (ob.before ? '你通常几点\n开始断食？' : '你打算几点\n开始断食？');
+    final title = ob.has('snack') ? '晚上几点就不吃了？' : (ob.before ? '平时几点开始断食？' : '打算几点开始断食？');
     return [
-      _cnHead(ink, title, '吃完最后一餐的时间。以后随时可以改。', minH: 140),
+      _cnHead(ink, title, '也就是吃完最后一餐的时间。以后随时能改。'),
       _cnRead(ink, Text(ob.start, key: const ValueKey('obStart'), style: _cnBig(ink)), ''),
       Padding(
         padding: const EdgeInsets.only(top: 10),
@@ -525,7 +566,7 @@ extension _Cn on SetupState {
   List<Widget> _cnWeight(_Ink ink, Palette pal) {
     final w = _cnWt(), units = weightUnits(true);
     return [
-      _cnHead(ink, '你现在的\n体重是多少？', '只有你能看到，随时可以在“我的”里更新。', minH: 150),
+      _cnHead(ink, '方便问一下\n你的体重吗？', '放心，我不会告诉别人，只有你知我知。', minH: 150),
       _cnRead(ink, Text('${w.cur}', key: const ValueKey('obWt'), style: _cnBig(ink)), _cnUnit(ob.unit)),
       const SizedBox(height: 26),
       _Bleed(Ruler(
@@ -565,7 +606,7 @@ extension _Cn on SetupState {
   List<Widget> _cnGoal(_Ink ink, Palette pal) {
     final w = _cnWt(), lo = (w.cur * .8).ceil(), gv = goalVal(), u = _cnUnit(ob.unit);
     return [
-      _cnHead(ink, '你的目标体重\n是多少？', '可以不设。只有你能看到。', minH: 150),
+      _cnHead(ink, '心里有个\n目标体重吗？', '没有也没关系，可以先不设。', minH: 150),
       // the words are smaller than a number; the line keeps the number's height so the ruler below never moves
       SizedBox(height: 80, child: Center(child: _cnRead(ink, Text(gv == null ? '不设' : '$gv', key: const ValueKey('obGoal'), style: _cnBig(ink, size: gv == null ? 60 : 76)), gv == null ? '' : u))),
       Padding(
@@ -614,7 +655,8 @@ extension _Cn on SetupState {
         SizedBox(height: bs == 236 ? 18 : 10),
         Text('轻伴', textAlign: TextAlign.center, style: TextStyle(fontSize: 48, fontWeight: FontWeight.w700, height: 1.2, letterSpacing: 2, color: ink.label)),
         Padding(
-          padding: const EdgeInsets.only(top: 8),
+          // every one of these lines ends in a 。: centred by its ink like the titles (cnHang)
+          padding: EdgeInsets.only(top: 8, left: cnHang('。') * MediaQuery.textScalerOf(context).scale(17)),
           child: _Swap(
             text: ob.filled ? '月亮圆了，就是一次断食完成。' : (reduce ? '跟着天空走的断食。' : '拖一拖月亮。'),
             style: TextStyle(fontSize: 17, height: 1.4, color: ink.label2),
@@ -656,7 +698,7 @@ extension _Cn on SetupState {
       ),
       Padding(
         padding: const EdgeInsets.only(top: 24),
-        child: Text('过年吃得丰盛，慢慢回到节奏。', key: const ValueKey('obSpringLine'), textAlign: TextAlign.center, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, height: 1.35, color: ink.label)),
+        child: _cnMid('过年吃得丰盛，慢慢回到节奏。', TextStyle(fontSize: 20, fontWeight: FontWeight.w700, height: 1.35, color: ink.label), key: const ValueKey('obSpringLine')),
       ),
       const Spacer(flex: 5),
       _InvitePill(store: s, paper: c),

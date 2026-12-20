@@ -292,10 +292,19 @@ Tengbo, 2026-12-20 (plan B: 轻伴's screens are reworked here if the team's red
 every round: `/mnt/project-files/fasting-app/china/onboarding-redo/`. The whole story and what he turned down:
 `docs/design-decisions.md`, "Setup and sign-in". In short:
 
-- **Pages:** 开始, 为什么, 你的天空, 你以前断过食吗, 每天断食多久, 几点, 先了解一下你, and for 减重 生日, 体重, 目标, then the
+- **Pages:** 开始, 为什么, 你的天空, 以前断过食吗, 每天想断多久, 几点, 再多了解你一点, and for 减重 生日, 体重, 目标, then the
   last page (`SetupAnswers.flow()`; Bluemoon keeps its own list). No Import.
+- **Words** (Tengbo, 2026-12-20: "我们的文字和话语可以更人性互动一点 … 方便问一下你的体重 … 你放心 我不会告诉别人
+  只有你知我知"): setup speaks like a friend asking, in the first person (我 is 轻伴), not like a form: 方便问一下你的体重吗？
+  / 放心，我不会告诉别人，只有你知我知。 Keep new lines in that voice: short, one thing each, never a promise the app does
+  not keep ("不会告诉别人" holds because weight and birthday are never shown to anyone), and the safety and plan lines
+  (Care mode, 进阶, under 12 hours) stay word for word. Chen reads them.
+- **Centred by the ink** (`_cnMid`, `cnHang`): a full-width ？ or 。 fills a whole square and sits in its left, so a
+  centred line that ends in one reads as pushed to the left ("这个你确定是居中吗？你和开 并在一起了"). Each centred line
+  gets the empty part of its last mark added in front of it. Use `_cnMid` for a new centred line on these pages.
 - **Layout** (`mobile/lib/screens/setup_cn.dart`, `_cnFrame`): Back and the moon in a 56 pt header, a centred title
-  of 34 pt (30 on a phone under 700 pt high) broken by hand into two lines, one centred line under it, rows as
+  of 34 pt (30 on a phone under 700 pt high) on one line where its words allow ("这个应该写在一行里"; the two weight
+  pages keep two, broken by hand; a long line shrinks, never breaks), one centred line under it, rows as
   outlined pills 24 pt from the sides (48 pt high, 64 with a second line), one ink button 240 by 54 in the middle and
   a 44 pt place under it that is kept when empty. The button is at the same height on every page; the test checks it
   on five screen sizes in four looks.
@@ -313,7 +322,9 @@ every round: `/mnt/project-files/fasting-app/china/onboarding-redo/`. The whole 
 ## 性别 on the health step (0.276.0)
 
 Tengbo, 2026-12-20, picked "甲 放在健康那一步" (`/mnt/project-files/fasting-app/china/gender/gender-options.png`): setup's
-health step asks 性别 (女 / 男 / 不想说) above the health answers, titled 先了解一下你, and Me › 健康回答 can change it.
+health step asks 性别 (女 / 男; 不想说 was a third choice until he took it out the same day, "去掉不想说", 0.278.0: not
+answering is leaving both empty, the label says 可不选, and a second tap on the picked one empties it) above the health
+answers, titled 再多了解你一点, and Me › 健康回答 can change it.
 It exists for the period row: `Store.periodOk` is false only for 男 (and in Bluemoon). 男 also takes 怀孕或哺乳期 away.
 Kept on the phone (`Store.sex`, `qingban:sex`), never in the backup, forgotten on erase. Chen reads the words. Tests:
 `mobile/test/qingban_sex_test.dart`.
