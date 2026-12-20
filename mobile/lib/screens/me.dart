@@ -9,6 +9,7 @@ import '../cloud/cloud.dart';
 import '../core/core.dart';
 import '../core/edition.dart';
 import '../core/friends.dart' show frBase;
+import '../native/takeout_shield.dart';
 import '../native/wallpaper.dart';
 import '../native/haptics.dart';
 import '../native/sounds.dart';
@@ -38,6 +39,7 @@ import 'ram_eid.dart' show ramAfterSheet, ramAfterWord;
 import 'moons.dart';
 import 'prayer_sheet.dart';
 import 'notify_sheet.dart';
+import 'takeout_sheet.dart';
 import 'phone_check.dart';
 import 'phone_sign_in.dart';
 import 'today.dart' show TodayScreen;
@@ -72,6 +74,7 @@ class MeIcon {
   static const person = 'c 12 9 3.6|M5 20a7 7 0 0 1 14 0';
   static const island = 'M6 8.5h12a3.5 3.5 0 0 1 0 7H6a3.5 3.5 0 0 1 0-7ZM8 12h.01';
   static const speaker = 'M4 9.5h3.5L12 6v12l-4.5-3.5H4ZM15.5 9.5a3.5 3.5 0 0 1 0 5M18 7a7 7 0 0 1 0 10';
+  static const bag = 'M6 8.5h12l-1 11.5H7L6 8.5ZM9 8.5V7a3 3 0 0 1 6 0v1.5';
   static const bell = 'M6.5 16.5V11a5.5 5.5 0 0 1 11 0v5.5l1.5 1.8H5ZM10 20.3a2.2 2.2 0 0 0 4 0';
 }
 
@@ -131,7 +134,7 @@ class _MeScreenState extends State<MeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return ListenableBuilder(listenable: Listenable.merge([s, s.cloud, HealthLink.i, Notify.i, Wallpaper.i]), builder: (context, _) => _build(context));
+    return ListenableBuilder(listenable: Listenable.merge([s, s.cloud, HealthLink.i, Notify.i, Wallpaper.i, TakeoutShield.i]), builder: (context, _) => _build(context));
   }
 
   Widget _build(BuildContext context) {
@@ -183,6 +186,9 @@ class _MeScreenState extends State<MeScreen> {
                 _usual(pal, zh, l, kitchen),
                 if (offA == null && !care)
                   _row(pal, 'cheat', MeIcon.cal, 'gold', l('Cheat days', '弹性日'), value: l('${s.flex.bank ?? 0} left', '${s.flex.bank ?? 0} 个可用'), onTap: () => cheatSheet(context, s)),
+                // 轻伴's 断食时挡外卖 (0.275.0, lib/native/takeout_shield.dart): iPhone only, never in Care mode
+                if (TakeoutShield.i.ready && !care)
+                  _row(pal, 'takeout', MeIcon.bag, 'gold', l('Block takeout while fasting', '断食时挡外卖'), value: TakeoutShield.i.value(), onTap: () => takeoutSheet(context)),
               ]),
               _gh(pal, l('App', '应用')),
               _group(pal, key: const ValueKey('grpApp'), [

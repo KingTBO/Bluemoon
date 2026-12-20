@@ -8,7 +8,8 @@
 // Another store listing from the same code (brand.json "editions"), only in CI, never committed:
 //   dart run tool/apply_brand.dart --edition cn   (the China edition 轻伴, app.bluemoon.fasting.cn; .github/workflows/ios-cn.yml)
 //   (with "oneTap": adds the ali_auth package, assets/cn/ and lib/cn/one_tap_ali.dart for 本机号码一键登录;
-//    with "noFirebase": takes Firebase out, Cheers go straight to Apple's push service, lib/native/push_apns.dart)
+//    with "noFirebase": takes Firebase out, Cheers go straight to Apple's push service, lib/native/push_apns.dart;
+//    with "shield": embeds ios/TakeoutShield and adds the Family Controls entitlement for 断食时挡外卖)
 import 'dart:convert';
 import 'dart:io';
 
@@ -146,11 +147,36 @@ void main(List<String> args) {
   pbx.writeAsStringSync(
     pbx
         .readAsStringSync()
-        // the tests and the Live Activity extension (ios/LightlyLive) keep their own suffix after the app's id
-        .replaceAllMapped(RegExp(r'PRODUCT_BUNDLE_IDENTIFIER = [^;]*\.(RunnerTests|LightlyLive);'), (m) => 'PRODUCT_BUNDLE_IDENTIFIER = $iosId.${m[1]};')
-        .replaceAll(RegExp(r'PRODUCT_BUNDLE_IDENTIFIER = (?![^;]*\.(?:RunnerTests|LightlyLive);)[^;]*;'), 'PRODUCT_BUNDLE_IDENTIFIER = $iosId;')
+        // the tests and the extensions (ios/LightlyLive, ios/TakeoutShield) keep their own suffix after the app's id
+        .replaceAllMapped(RegExp(r'PRODUCT_BUNDLE_IDENTIFIER = [^;]*\.(RunnerTests|LightlyLive|TakeoutShield);'), (m) => 'PRODUCT_BUNDLE_IDENTIFIER = $iosId.${m[1]};')
+        .replaceAll(RegExp(r'PRODUCT_BUNDLE_IDENTIFIER = (?![^;]*\.(?:RunnerTests|LightlyLive|TakeoutShield);)[^;]*;'), 'PRODUCT_BUNDLE_IDENTIFIER = $iosId;')
         .replaceFirst(RegExp(r'developmentRegion = [^;]*;'), 'developmentRegion = ${zhOnly ? '"zh-Hans"' : 'en'};'),
   );
+  // 断食时挡外卖 (the China edition, Tengbo 2026-12-20; ios/Runner/TakeoutShield.swift): Apple's Screen Time interface.
+  // The project always holds the extension ios/TakeoutShield as a target of its own, but only this build embeds it in
+  // the app and gives the app the Family Controls entitlement, so the global Bluemoon never carries either.
+  if (brand['shield'] == true) {
+    const embed = 'A1B2C3D4E5F6000000000077 /* TakeoutShield.appex in Embed Foundation Extensions */,';
+    const dep = 'A1B2C3D4E5F6000000000081 /* PBXTargetDependency */,';
+    var x = pbx.readAsStringSync();
+    if (!x.contains('\t\t\t\t$embed')) {
+      x = x
+          .replaceFirst('\t\t\t\tA1B2C3D4E5F6000000000005 /* LightlyLive.appex in Embed Foundation Extensions */,\n',
+              '\t\t\t\tA1B2C3D4E5F6000000000005 /* LightlyLive.appex in Embed Foundation Extensions */,\n\t\t\t\t$embed\n')
+          .replaceFirst('\t\t\t\tA1B2C3D4E5F6000000000013 /* PBXTargetDependency */,\n',
+              '\t\t\t\tA1B2C3D4E5F6000000000013 /* PBXTargetDependency */,\n\t\t\t\t$dep\n');
+      if (!x.contains('\t\t\t\t$embed') || !x.contains('\t\t\t\t$dep')) {
+        stderr.writeln('ios/Runner.xcodeproj/project.pbxproj: could not embed ios/TakeoutShield');
+        exit(1);
+      }
+      pbx.writeAsStringSync(x);
+    }
+    final ent = File('ios/Runner/Runner.entitlements');
+    final e = ent.readAsStringSync();
+    if (!e.contains('com.apple.developer.family-controls')) {
+      ent.writeAsStringSync(e.replaceFirst('<dict>\n', '<dict>\n\t<key>com.apple.developer.family-controls</key>\n\t<true/>\n'));
+    }
+  }
   final launch = File('ios/Runner/Base.lproj/LaunchScreen.storyboard');
   final lc = brand['launchBackground'] as String;
   String ch(int i) => (int.parse(lc.substring(i, i + 2), radix: 16) / 255).toStringAsFixed(3);

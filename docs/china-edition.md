@@ -297,3 +297,13 @@ of use and crashes), the two links, 同意并继续 and 不同意. The answer is
 (`Stats.agreed`); 不同意 lets the person use 轻伴 all the same (its basic function needs no personal information) and
 nothing is counted. The phone sign-in keeps its own tick. Chen reads the words. Tests: `mobile/test/china_edition_test.dart`.
 
+
+## 断食时挡外卖, the takeout shield (0.275.0)
+
+Tengbo, 2026-12-20, after the study of 柠檬轻断食 and 怪兽轻断食 (怪兽 ships a 外卖锁 with a squat unlock): free, no limit on how many apps, shielded for the whole fast, and to open one she ends the fast. The paid part (her own time windows, presets like 宵夜断食 22:00 to 07:00) waits for the membership ("把会员的那部分先去掉 后面再加"). No 15-minute pass at all.
+
+- **How it works.** Apple's Screen Time interface, individual authorization (iOS 16+). `ios/Runner/TakeoutShield.swift` keeps the switch and Apple's opaque pick in UserDefaults and shields with a named `ManagedSettingsStore` ("takeout"). It follows the fast from the widgets' snapshot (`HomeWidgetsBridge` "state", and the widget's own Start and End), so every way a fast starts or ends reaches it: shielded while the snapshot has `start` and no `care` or `ram`, cleared otherwise.
+- **The page.** The extension `ios/TakeoutShield` (ShieldConfiguration) words it from the snapshot's goal: "正在断食 · 还剩 4 小时 12 分，结束于 02:00。想打开，就先在轻伴里结束这次断食。" and past the goal "已经达到目标了（02:00）。…". One button, 好, which closes the app. Apple draws the rest.
+- **Only 轻伴.** The project always has the target, but only `apply_brand --edition cn` (`"shield": true`) embeds it in Runner and adds `com.apple.developer.family-controls` to Runner.entitlements; `takeout_shield_test` checks the committed project stays clean. The App IDs `app.bluemoon.fasting.cn` and `app.bluemoon.fasting.cn.TakeoutShield` need Family Controls (Distribution) ticked in Certificates, Identifiers & Profiles.
+- **Privacy.** The app sees only a count of what she picked, never names, and nothing about use. Nothing leaves the phone.
+- **App Review.** Apple's terms for the entitlement speak of parental controls and personal device management; a self-chosen block during one's own fast is personal device management, and 怪兽 ships the same. If review objects, the row comes out and nothing else changes.
