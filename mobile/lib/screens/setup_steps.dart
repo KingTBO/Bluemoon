@@ -220,12 +220,41 @@ extension _Steps on SetupState {
         body = _planBody(k, ink, zh, l, h1);
         cta = [_Btn(l('Continue', '继续'), ink: ink, onTap: next)];
       case 'safety':
-        const opts = [('preg', 'Pregnant or breastfeeding', '怀孕或哺乳期'), ('diab', 'I take medication for diabetes', '我在服用糖尿病药物'), ('ed', 'I have had an eating disorder', '我有过进食障碍'), ('none', 'None of these', '都不是')];
+        // 轻伴 asks 性别 here too, above the health answers (0.276.0, Tengbo picked "甲 放在健康那一步"): 男 drops 怀孕或哺乳期
+        final askSex = isChina;
+        final opts = [if (ob.sex != 'm') ('preg', 'Pregnant or breastfeeding', '怀孕或哺乳期'), ('diab', 'I take medication for diabetes', '我在服用糖尿病药物'), ('ed', 'I have had an eating disorder', '我有过进食障碍'), ('none', 'None of these', '都不是')];
         body = [
-          h1(l('Is any of this true for you?', '下面有符合你情况的项目吗？')),
-          lede(l('Pick all that apply.', '可多选。')),
+          if (!askSex) ...[
+            h1(l('Is any of this true for you?', '下面有符合你情况的项目吗？')),
+            lede(l('Pick all that apply.', '可多选。')),
+          ] else ...[
+            h1(l('A little about you', '先了解一下你')),
+            lede(l('So Bluemoon fits you.', '让轻伴更适合你。'), mb: 6),
+            _Label(l('Gender', '性别'), ink: ink, m: const EdgeInsets.fromLTRB(4, 8, 4, 8)),
+            Row(children: [
+              for (final o in const [('f', 'Female', '女'), ('m', 'Male', '男'), ('x', 'Rather not say', '不想说')]) ...[
+                if (o.$1 != 'f') const SizedBox(width: 8),
+                Expanded(
+                  child: _Pill(
+                    key: ValueKey('sex-${o.$1}'),
+                    label: zh ? o.$3 : o.$2,
+                    on: ob.sex == o.$1,
+                    ink: ink,
+                    onTap: () {
+                      Haptics.play('select');
+                      refresh(() {
+                        ob.sex = o.$1;
+                        if (o.$1 == 'm') ob.safe.remove('preg');
+                      });
+                    },
+                  ),
+                ),
+              ],
+            ]),
+            _Label(l('Is any of this true for you? Pick all that apply.', '有符合你的情况吗？可多选。'), ink: ink, m: const EdgeInsets.fromLTRB(4, 20, 4, 0)),
+          ],
           Padding(
-            padding: const EdgeInsets.only(top: 12),
+            padding: EdgeInsets.only(top: askSex ? 8 : 12),
             child: Column(children: [
               for (final o in opts)
                 Padding(
@@ -258,7 +287,7 @@ extension _Steps on SetupState {
               ink: ink,
             ),
         ];
-        cta = [_Btn(l('Continue', '继续'), ink: ink, onTap: ob.safe.isEmpty ? null : next)];
+        cta = [_Btn(l('Continue', '继续'), ink: ink, onTap: ob.safe.isEmpty || (askSex && ob.sex == null) ? null : next)];
       case 'body':
         body = _bodyBody(ink, zh, l, h1, lede);
         cta = [
@@ -1210,6 +1239,49 @@ class _Card extends StatelessWidget {
           ),
         ),
       );
+}
+
+/// A small grey heading over a row of choices (轻伴's 性别 and the health answers under it).
+class _Label extends StatelessWidget {
+  final String text;
+  final _Ink ink;
+  final EdgeInsets m;
+  const _Label(this.text, {required this.ink, required this.m});
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: m,
+        child: Text(text, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, height: 1.3, color: ink.label2)),
+      );
+}
+
+/// One of three side-by-side choices (轻伴's 女 / 男 / 不想说): the card, filled with the tint when picked.
+class _Pill extends StatelessWidget {
+  final String label;
+  final bool on;
+  final _Ink ink;
+  final VoidCallback onTap;
+  const _Pill({super.key, required this.label, required this.on, required this.ink, required this.onTap});
+  @override
+  Widget build(BuildContext context) {
+    final pal = Palette.of(context), tint = ink.check ?? pal.tint, onTint = ink.check != null ? const Color(0xFFFFFFFF) : pal.onTint;
+    return Semantics(
+      button: true,
+      selected: on,
+      inMutuallyExclusiveGroup: true,
+      child: Pressable(
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          constraints: const BoxConstraints(minHeight: 48),
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(color: on ? tint : ink.card, borderRadius: BorderRadius.circular(14)),
+          foregroundDecoration: on ? null : _hair(ink),
+          child: Text(label, textAlign: TextAlign.center, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, height: 1.3, color: on ? onTint : ink.label)),
+        ),
+      ),
+    );
+  }
 }
 
 /// The round check: an outlined circle, filled with the tint and a check when on.

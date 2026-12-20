@@ -6,6 +6,11 @@ Categories: **feature**, **fix**, **design**, **copy**, **docs**, **performance*
 
 Bluemoon and the China edition 轻伴 are kept apart for testers (Tengbo, 2026-12-06): a change only to 轻伴 says so in its first sentence (start it with "轻伴 (China edition):" or name the China edition), and Bluemoon's TestFlight "What to Test" leaves it out (`mobile/tool/testflight_external.mjs`). A change to both does not name 轻伴 in its first sentence.
 
+## 0.276.0
+
+- **feature** 轻伴 (China edition): setup's health step now asks 性别 first, 女 / 男 / 不想说, above the health answers (Tengbo: "轻伴 的onboarding上加一条 性别选项 因为现在有 经期这个东西了", picked "甲 放在健康那一步" from pictures, so setup keeps the same number of steps). The step is titled 先了解一下你 · 让轻伴更适合你。; Continue waits for a gender and a health answer. Picking 男 takes 怀孕或哺乳期 away (and a tick on it). The answer can be changed in 我的 › 健康回答, where 男 hides 怀孕或哺乳期 unless it is already ticked. Only 男 changes anything: the coming period row (经期来了？) will show for 女, 不想说 and for everyone who set up before (`Store.periodOk`). The answer stays on the phone, never in the backup, and is forgotten when the data is erased. Bluemoon's health step is unchanged. Chen should read the words.
+- Tested: `qingban_sex_test` (new: the step in the season's paper and the everyday look, Continue waiting, 男 dropping 怀孕或哺乳期, kept on the phone and not in the backup, Me's 健康回答, Bluemoon unchanged, erase), `season_setup_test`, `welcome_sign_in_test`, `setup_test`, `me_test`, `china_edition_test`, `alignment_test`, `version_test`; `flutter analyze`; looked at the step on a 393 pt phone in light, dark and the season's paper.
+
 ## 0.274.1
 
 - **copy** 轻伴 (China edition): Friends is now called 搭子 everywhere 轻伴 shows it (Tengbo picked "搭子" after "断食搭子" was too long: "两个字，年轻人都在用"). The tab, the Friends page, 邀请搭子, the invite code and QR hints, the sign-in lines (只有搭子功能需要账号), Notifications (搭子为你加油时), the Health line, the first-open agreement (登录只用于搭子和备份), the invite text (打开轻伴 › 搭子 › 我有邀请码), the group widget (搭子, "6 位搭子") and the camera and Health permission prompts. A WeChat friend stays 朋友 (到微信选朋友). Bluemoon's 中文 keeps 朋友. One helper, `dz()` in `mobile/lib/core/edition.dart`. Chen should read it before launch.
