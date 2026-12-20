@@ -47,6 +47,10 @@ import WidgetKit
     if let r = engineBridge.pluginRegistry.registrar(forPlugin: "HomeWidgetsBridge") {
       HomeWidgetsBridge.register(with: r)
     }
+    // 轻伴's 断食时挡外卖 (TakeoutShield.swift); answers only in 轻伴
+    if let r = engineBridge.pluginRegistry.registrar(forPlugin: "TakeoutShieldBridge") {
+      TakeoutShieldBridge.register(with: r)
+    }
   }
 }
 
@@ -79,6 +83,8 @@ final class HomeWidgetsBridge: NSObject, FlutterPlugin {
       }
       let ok = HomeWidgetsBridge.save(data)
       WidgetCenter.shared.reloadTimelines(ofKind: "HomeWidget")
+      // 轻伴's takeout shield follows the fast (TakeoutShield.swift): on while one runs, off when it ends
+      if #available(iOS 16.0, *) { TakeoutShield.follow((try? JSONSerialization.jsonObject(with: data)) as? [String: Any]) }
       result(ok)
     case "group":
       // the group's widget (lib/native/group_widget.dart): its own item beside the fast's, "" = nothing to show
@@ -115,6 +121,7 @@ final class HomeWidgetsBridge: NSObject, FlutterPlugin {
       UserDefaults.standard.set(q, forKey: queueKey)
       WidgetSnapshot.patchStored(op, at: at)
       WidgetCenter.shared.reloadTimelines(ofKind: "HomeWidget")
+      if #available(iOS 16.0, *) { TakeoutShield.followStored() }
     }
     // Dart may still be starting (the app was opened in the background for this tap): ask for a few seconds
     for _ in 0..<12 {
