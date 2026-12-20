@@ -225,12 +225,17 @@ void main() {
 
     testWidgets('生日: 继续 waits until the wheel has been turned', (t) async {
       await toBday(t);
-      expect(words(t, 'obBd'), '转一转滚轮');
+      expect(words(t, 'obBdHint'), '转一转滚轮');
+      expect(k('obAge'), findsNothing);
+      final pale = t.widget<Text>(k('obBdY')).style!.color;
       await tapCta(t, '继续');
       expect(at(t), 'bday', reason: 'the wheel stands on a made-up date: nothing is set yet');
       t.widget<DateWheel>(k('obBdW')).onChanged(DateTime(1996, 5, 18));
       await step(t, 300);
-      expect(words(t, 'obBd'), '1996年5月18日');
+      expect([words(t, 'obBdY'), words(t, 'obBdM'), words(t, 'obBdD')], ['1996', '5', '18']);
+      expect(t.widget<Text>(k('obBdY')).style!.color, isNot(pale), reason: 'in full ink once it is hers');
+      expect(k('obBdHint'), findsNothing);
+      expect(find.descendant(of: k('obAge'), matching: find.textContaining('岁')), findsOneWidget);
       await tapCta(t, '继续');
       expect(at(t), 'weight');
       // the wheel is its own 180 pt high, so its band is under the middle row
@@ -241,6 +246,32 @@ void main() {
       expect(band.center.dy, closeTo(box.center.dy, .5));
       await step(t, 1000);
     });
+
+    // Tengbo, 2026-12-21: "你看那个生日 那个 和其他的不是很aligned 因为其他的数据 居中放大 保持一致性"
+    for (final size in const [Size(393, 852), Size(360, 780), Size(430, 932), Size(375, 667)]) {
+      testWidgets('生日 is read like the hours and the weight: large, in the middle, at the same height (${size.width.toInt()}x${size.height.toInt()})', (t) async {
+        await open(t, festive: false, size: size);
+        await toBefore(t, why: ['lose']);
+        await on(t, 'hours');
+        final hour = r(t, 'obBigN').center.dy;
+        await on(t, 'safety');
+        await health(t);
+        await tapCta(t, '继续');
+        t.widget<DateWheel>(k('obBdW')).onChanged(DateTime(1988, 12, 28)); // the widest date
+        await step(t, 300);
+        final d = r(t, 'obBd'), y = t.getRect(k('obBdY'));
+        expect((d.center.dx - size.width / 2).abs(), lessThanOrEqualTo(.5), reason: '$size: in the middle');
+        expect(d.left, greaterThanOrEqualTo(16), reason: '$size: inside the margins');
+        expect(d.right, lessThanOrEqualTo(size.width - 16), reason: '$size');
+        expect(t.widget<Text>(k('obBdY')).style!.fontSize, 56);
+        expect((y.center.dy - hour).abs(), lessThanOrEqualTo(1), reason: '$size: at the height of the hours on 多久');
+        expect(d.bottom, lessThanOrEqualTo(r(t, 'obBdW').top), reason: '$size: above the wheel');
+        expect(r(t, 'obBdW').bottom, lessThanOrEqualTo(r(t, 'obCta').top + .5), reason: '$size: the wheel above the button');
+        await tapCta(t, '继续');
+        expect(at(t), 'weight');
+        expect(t.takeException(), isNull, reason: '$size');
+      });
+    }
 
     testWidgets('体重 in 斤 or 公斤 on a straight ruler; 目标 ends at today\'s weight, which means none', (t) async {
       final s = await toBday(t);
@@ -446,6 +477,63 @@ void main() {
       await on(t, 'start');
       expect(words(t, 'obStart'), '20:00');
       expect(t.takeException(), isNull);
+    });
+  });
+
+  // Tengbo, 2026-12-21: "我有时候在摆弄那个弧尺的时候 很容易就swipe right 到上一步": on a page with a ruler a slide to the
+  // right that begins beside the ruler no longer takes the page back; back there is a swipe from the left edge.
+  group('a swipe back on a page with a ruler', () {
+    Future<void> slide(WidgetTester t, Offset from, double dx) async {
+      final g = await t.startGesture(from);
+      for (var i = 0; i < 10; i++) {
+        await g.moveBy(Offset(dx / 10, 0));
+        await t.pump(const Duration(milliseconds: 16));
+      }
+      await g.up();
+      await step(t, 900);
+    }
+
+    testWidgets('多久: a slide to the right over the number, the line or under the ruler stays on the page', (t) async {
+      await open(t, festive: false, size: const Size(393, 852));
+      await toBefore(t);
+      await on(t, 'hours');
+      final n = r(t, 'obBigN'), ru = r(t, 'obHours');
+      for (final from in [n.center, Offset(120, n.bottom + 40), Offset(150, ru.bottom + 8), Offset(60, n.center.dy)]) {
+        await slide(t, from, 260);
+        expect(at(t), 'hours', reason: 'from $from');
+      }
+      // on the ruler itself the slide moves the mark
+      final was = t.state<RulerState>(k('obHours')).pos;
+      await slide(t, Offset(ru.center.dx - 60, ru.top + 40), 120);
+      expect(at(t), 'hours');
+      expect(t.state<RulerState>(k('obHours')).pos, isNot(was));
+      // from the left edge it is the swipe back it always was
+      await slide(t, Offset(6, n.center.dy), 260);
+      expect(at(t), 'before');
+    });
+
+    testWidgets('几点, 体重 and 目标 the same; a page without a ruler still goes back from anywhere', (t) async {
+      await open(t, festive: false, size: const Size(393, 852));
+      await toBefore(t, why: ['lose']);
+      await slide(t, const Offset(220, 300), 260);
+      expect(at(t), 'sky', reason: '断过食吗 has no ruler');
+      await tapCta(t, '暂时不用');
+      await on(t, 'start');
+      await slide(t, r(t, 'obStart').center, 260);
+      expect(at(t), 'start');
+      await on(t, 'safety');
+      await health(t);
+      await tapCta(t, '继续');
+      t.widget<DateWheel>(k('obBdW')).onChanged(DateTime(1996, 5, 18));
+      await step(t, 300);
+      await tapCta(t, '继续');
+      await slide(t, r(t, 'obWt').center, 260);
+      expect(at(t), 'weight');
+      await tapCta(t, '继续');
+      await slide(t, r(t, 'obGoal').center, 260);
+      expect(at(t), 'goal');
+      await slide(t, Offset(6, r(t, 'obGoal').center.dy), 260);
+      expect(at(t), 'weight');
     });
   });
 

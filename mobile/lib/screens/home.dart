@@ -43,6 +43,11 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, SingleTickerPr
   Timer? _t;
   String _sky = 'night';
   bool _setupUp = false; // setup shows over the app until its sun has landed on Today
+  // Open Bluemoon was tapped: the tab bar goes up under the setup layer, which still covers it for the first 600 ms, so
+  // the bar is there when Today shows through. Before, it was put up only once setup was gone, a second after the tap,
+  // and Apple's own bar (a native view) needs a moment more, so the four tabs arrived after Today (Tengbo, 2026-12-21).
+  bool _setupLeaving = false;
+  bool get _bars => !_setupUp || _setupLeaving;
 
   // The tab bar keeps its full size while a page scrolls, on every phone. It used to shrink to a pill of icons on the way
   // down; Tengbo found that buggy and packed on the iPhone and had it taken out (2026-11-29).
@@ -313,12 +318,15 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, SingleTickerPr
                   ),
                   // iOS 26 and later: Apple's own tab bar in Liquid Glass, with Apple's lens under a finger (lib/ui/native_tab_bar.dart).
                   // It sits at the very foot of the screen and draws its own floating capsule above the home indicator.
-                  if (Device.liquidGlass && !_setupUp)
+                  if (Device.liquidGlass && _bars)
                     Positioned(
                       left: 0,
                       right: 0,
                       bottom: 0,
-                      child: NativeTabBar(
+                      // under the leaving setup layer it is only looked at: no tab changes until setup is gone
+                      child: IgnorePointer(
+                        ignoring: _setupUp,
+                        child: NativeTabBar(
                         tabs: [
                           for (final tb in tabs)
                             (
@@ -352,6 +360,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, SingleTickerPr
                           Haptics.play('select');
                           setState(() => _go(i));
                         },
+                      ),
                       ),
                     ),
                   // Older iPhones: the app's own floating glass bar, 12 above the foot of the screen on the side margins.
@@ -461,7 +470,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, SingleTickerPr
                     ),
                   // Android: the bar is fixed to the foot of the screen, full width and solid (no glass), over the gesture strip.
                   // Icon over name on every tab; the chosen icon sits in a small pill that opens out from its centre.
-                  if (androidLook && !_setupUp)
+                  if (androidLook && _bars)
                     Positioned(
                       left: 0,
                       right: 0,
@@ -486,7 +495,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, SingleTickerPr
                                   child: GestureDetector(
                                     behavior: HitTestBehavior.opaque,
                                     onTap: () {
-                                      if (tab == tb.i && _sw.value == 0) return;
+                                      if (_setupUp || tab == tb.i && _sw.value == 0) return; // under the leaving setup layer it is only looked at
                                       Haptics.play('select');
                                       setState(() => _go(tb.i));
                                     },
@@ -550,11 +559,18 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, SingleTickerPr
                     ),
                   if (_setupUp)
                     Positioned.fill(
+                      // keyed, so the tab bar arriving under it as it leaves does not take its place in the list and
+                      // rebuild setup from its first page
+                      key: const ValueKey('setupLayer'),
                       child: SetupScreen(
                         key: const ValueKey('setup'),
                         store: widget.store,
+                        onLeaving: () => setState(() => _setupLeaving = true),
                         onGone: () {
-                          setState(() => _setupUp = false);
+                          setState(() {
+                            _setupUp = false;
+                            _setupLeaving = false;
+                          });
                           // set up from a friend's invite link: once the sun has landed on Today, Friends opens with the group to join
                           if (_invite) {
                             Timer(const Duration(milliseconds: 900), () {

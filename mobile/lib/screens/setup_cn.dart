@@ -220,11 +220,44 @@ extension _Cn on SetupState {
         ]),
       );
 
+  /// the pages with a ruler, where a swipe back begins only at the left edge
+  static const cnRuled = {'hours', 'start', 'weight', 'goal'};
+
+  /// how far from the left edge a swipe back may begin on those pages (where the drag is told, a finger's slop after
+  /// it touched)
+  static const cnBackEdge = 44.0;
+
   /// The large number over a ruler, with its unit beside it. On a narrow phone with large text it shrinks to fit.
   Widget _cnRead(_Ink ink, Widget number, String unit) => Row(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
         Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: number)),
         if (unit.isNotEmpty) ...[const SizedBox(width: 6), Text(unit, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600, color: ink.label))],
       ]);
+
+  /// The birthday as a large reading: 1996 年 5 月 18 日, the numbers large and the units small, on one line that
+  /// shrinks to fit a narrow phone.
+  Widget _cnDate(_Ink ink, DateTime d, {required bool set}) {
+    final c = set ? ink.label : ink.label2;
+    final big = _cnBig(ink, size: 56).copyWith(color: c), unit = TextStyle(fontSize: 20, fontWeight: FontWeight.w600, color: c);
+    Widget n(String key, int v) => Text('$v', key: ValueKey(key), style: big);
+    Widget u(String t) => Padding(padding: const EdgeInsets.only(left: 4, right: 8), child: Text(t, style: unit));
+    return Semantics(
+      label: DateWheel.label(d, true),
+      child: ExcludeSemantics(
+        child: SizedBox(
+          height: 80, // the same room as the weight's number, so the pages line up
+          child: Center(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Row(key: const ValueKey('obBd'), mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
+                n('obBdY', d.year), u('年'), n('obBdM', d.month), u('月'), n('obBdD', d.day),
+                Padding(padding: const EdgeInsets.only(left: 4), child: Text('日', style: unit)),
+              ]),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 
   TextStyle _cnBig(_Ink ink, {double size = 76}) =>
       TextStyle(fontSize: size, fontWeight: FontWeight.w700, height: 1.05, letterSpacing: -size * .035, color: ink.label, fontFeatures: const [FontFeature.tabularFigures()]);
@@ -389,9 +422,18 @@ extension _Cn on SetupState {
         // nothing is set until it has been turned, so 继续 waits for it.
         body = [
           _cnHead(ink, '你的生日是哪天？', '只用来算年龄，我不会告诉别人。'),
-          Text(ob.bday == null ? '转一转滚轮' : DateWheel.label(ob.bday!, true),
-              key: const ValueKey('obBd'), textAlign: TextAlign.center, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600, height: 1.3, color: ob.bday == null ? ink.label2 : ink.label, fontFeatures: const [FontFeature.tabularFigures()])),
-          const SizedBox(height: 8),
+          // the date large in the middle like the hour, the time and the weight (Tengbo, 2026-12-21: "其他的数据 居中
+          // 放大 保持一致性"): the numbers large, 年 月 日 small beside them as 斤 is; pale until the wheel has been turned
+          _cnDate(ink, ob.bdDraft, set: ob.bday != null),
+          Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+              ob.bday == null
+                  ? ConstrainedBox(constraints: const BoxConstraints(minHeight: 28), child: Center(child: Text('转一转滚轮', key: const ValueKey('obBdHint'), style: TextStyle(fontSize: 14, height: 1.45, color: ink.label2))))
+                  : _cnChip('${ob.ageNow} 岁', ink, key: const ValueKey('obAge')),
+            ]),
+          ),
+          SizedBox(height: _cnShort ? 4 : 14),
           SizedBox(
             height: 180, // the wheel's own height: its band sits in the middle of it
             child: DateWheel(
@@ -735,7 +777,10 @@ extension _Cn on SetupState {
       value: ink.darkBg ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
       child: GestureDetector(
         behavior: HitTestBehavior.translucent,
-        onHorizontalDragStart: i > 0 ? swipeStart : null,
+        // On a page with a ruler a slide to the right is nearly always meant for the ruler, and one that began a
+        // little above or below it took the page back a step (Tengbo, 2026-12-21: "在摆弄那个弧尺的时候 很容易就swipe
+        // right 到上一步"). There, back is a swipe from the left edge, as on iPhone, or the Back button.
+        onHorizontalDragStart: i > 0 ? (d) => cnRuled.contains(k) && d.globalPosition.dx > cnBackEdge ? null : swipeStart(d) : null,
         onHorizontalDragUpdate: i > 0 ? swipeMove : null,
         onHorizontalDragEnd: i > 0 ? swipeEnd : null,
         child: Stack(children: [

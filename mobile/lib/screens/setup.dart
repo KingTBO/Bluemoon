@@ -98,7 +98,11 @@ class SetupScreen extends StatefulWidget {
 
   /// after Open Bluemoon, once the sun has landed on Today
   final VoidCallback onGone;
-  const SetupScreen({super.key, required this.store, required this.onGone});
+
+  /// Open Bluemoon was tapped and this layer starts to leave: the app under it gets the second before [onGone] to put
+  /// its tab bar up, so the bar is there when Today shows through (0.278.0; Apple's own bar takes a moment to arrive)
+  final VoidCallback? onLeaving;
+  const SetupScreen({super.key, required this.store, required this.onGone, this.onLeaving});
   @override
   State<SetupScreen> createState() => SetupState();
 }
@@ -616,6 +620,7 @@ class SetupState extends State<SetupScreen> with TickerProviderStateMixin {
     if (isChina) s.setSex(ob.sex);
     s.finishSetup(why: ob.why, fastedBefore: ob.before, safe: ob.safe, plan: ob.plan, customH: ch, start: ob.start, body: body, bday: ob.bday == null || ob.skip ? null : _ymd(ob.bday!)); // a skipped starting point keeps nothing
     setState(() => leaving = true);
+    widget.onLeaving?.call();
     // the sun flies into the disc on Today, then this layer fades and Today's own disc takes over
     SchedulerBinding.instance.addPostFrameCallback((_) {
       final me = context.findRenderObject() as RenderBox?;

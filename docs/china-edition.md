@@ -303,6 +303,8 @@ every round: `/mnt/project-files/fasting-app/china/onboarding-redo/`. The whole 
   centred line that ends in one reads as pushed to the left ("这个你确定是居中吗？你和开 并在一起了"). Each centred line
   gets the empty part of its last mark added in front of it. Use `_cnMid` for a new centred line on these pages.
 - **The compass of your sky** (`_CnCompass` in `setup_cn.dart`, `sunBearings` in `lib/core/sun.dart`; Tengbo, 2026-12-21:
+- **Back on a page with a ruler** (Tengbo, 2026-12-21: "在摆弄那个弧尺的时候 很容易就swipe right 到上一步"): on 多久, 几点, 体重 and 目标 (`cnRuled` in `setup_cn.dart`) the swipe back begins only at the left edge of the screen (`cnBackEdge`), as on iPhone; a slide that begins anywhere else belongs to the ruler or does nothing. A new page with a ruler joins `cnRuled`.
+- **The birthday is a large reading too** (Tengbo, 2026-12-21: "其他的数据 居中放大 保持一致性"): `_cnDate`, the numbers at 56 pt with 年 月 日 small beside them, at the height of the hours, pale until the wheel has been turned, then the age under it. Every page that asks for a value shows it large in the middle, above its control.
   "那个日出日落的时间线 … 可以更加动态一点 比如这个compass 但是日出和日落 应该是E and W", picked "甲 罗盘，上南左东右西"):
   the location page shows a dial of ticks with 东 南 西 北 and one needle that carries the sun from the bearing where it
   rises in that city to the bearing where it sets, 日出 on the east side and 日落 on the west. The noon sun is on top: the
