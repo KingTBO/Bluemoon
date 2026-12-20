@@ -11,6 +11,7 @@ import 'native/push.dart';
 import 'native/sounds.dart';
 import 'native/group_widget.dart';
 import 'native/home_widgets.dart';
+import 'native/takeout_shield.dart';
 import 'native/wallpaper.dart';
 import 'screens/home.dart';
 import 'state/stats.dart';
@@ -73,6 +74,8 @@ Future<void> main() async {
   // the Home Screen and Lock Screen widgets (轻伴 first; docs/widgets.md): hands them the fast, the sky and the 节气
   HomeWidgets.attach(store);
   GroupWidget.attach(store);
+  // 轻伴's 断食时挡外卖 (iPhone): reads its state for Me; the shield itself follows the widgets' snapshot
+  TakeoutShield.i.attach();
   // the app's sounds (docs/sounds.md), and their notification versions where the system looks for them, before any is planned
   await Sounds.init();
   Notify.i.attach(store);
