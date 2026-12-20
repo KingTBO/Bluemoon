@@ -423,7 +423,7 @@ class _FriendsScreenState extends State<FriendsScreen> with TickerProviderStateM
       },
       child: AnnotatedRegion<SystemUiOverlayStyle>(
         value: pal.dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
-        child: ColoredBox(color: pal.bg, child: Semantics(label: zh ? '朋友' : 'Friends', container: true, child: KeyedSubtree(key: _bodyKey, child: body))),
+        child: ColoredBox(color: pal.bg, child: Semantics(label: zh ? dz('朋友') : 'Friends', container: true, child: KeyedSubtree(key: _bodyKey, child: body))),
       ),
     );
   }
@@ -460,7 +460,7 @@ class _FriendsScreenState extends State<FriendsScreen> with TickerProviderStateM
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 264),
-            child: Text(iv != null ? l('You’re invited to “${iv['group_name'] ?? ''}”', '你受邀加入“${iv['group_name'] ?? ''}”') : signedOut ? l('Fast with friends', '和朋友一起断食') : l('Fast together, when you want company', '想有人陪的时候，就一起断食。'),
+            child: Text(iv != null ? l('You’re invited to “${iv['group_name'] ?? ''}”', '你受邀加入“${iv['group_name'] ?? ''}”') : signedOut ? l('Fast with friends', dz('和朋友一起断食')) : l('Fast together, when you want company', '想有人陪的时候，就一起断食。'),
                 key: const ValueKey('frH'), textAlign: TextAlign.center, style: TextStyle(fontSize: 22, height: 1.25, fontWeight: FontWeight.w700, letterSpacing: zh ? 0 : -.33, color: pal.label)),
           ),
         ),
@@ -473,7 +473,7 @@ class _FriendsScreenState extends State<FriendsScreen> with TickerProviderStateM
               constraints: const BoxConstraints(maxWidth: 270),
               child: Balanced(
                 iv != null
-                    ? l('Sign in to join. Only Friends needs an account.', '登录后即可加入。只有朋友功能需要账号。')
+                    ? l('Sign in to join. Only Friends needs an account.', dz('登录后即可加入。只有朋友功能需要账号。'))
                     : signedOut
                         ? l('A private group, by invite only. See who is fasting today and cheer them on.', '私密小组，仅限邀请。看看今天谁在断食，互相加油。')
                         : l('Start a group and send one link.', '建一个小组，发一个链接。'),
@@ -494,7 +494,7 @@ class _FriendsScreenState extends State<FriendsScreen> with TickerProviderStateM
             if (signedOut && iv == null)
               Padding(
                 padding: const EdgeInsets.fromLTRB(8, 0, 8, 14),
-                child: _Narrow(max: 233, child: Balanced(l('Friends is the only part of Bluemoon that needs an account.', '轻伴里只有朋友功能需要账号。'), style: TextStyle(fontSize: 13, height: 1.4, color: pal.label2, letterSpacing: -.1))),
+                child: _Narrow(max: 233, child: Balanced(l('Friends is the only part of Bluemoon that needs an account.', dz('轻伴里只有朋友功能需要账号。')), style: TextStyle(fontSize: 13, height: 1.4, color: pal.label2, letterSpacing: -.1))),
               ),
             if (signedOut)
               Btn(iv != null ? l('Sign in to join', '登录并加入') : l('Sign in', '登录'), key: const ValueKey('frSignIn'), onTap: () => frSignInSheet(context, s))
@@ -1017,7 +1017,7 @@ class _GroupPageState extends State<_GroupPage> with TickerProviderStateMixin {
                       child: Row(mainAxisSize: MainAxisSize.min, children: [
                         SizedBox(width: 10, height: 17, child: CustomPaint(painter: _BackChev(pal.label2))),
                         const SizedBox(width: 6),
-                        Text(l('Friends', '朋友'), style: TextStyle(fontSize: 17, fontWeight: FontWeight.w500, color: pal.label2)),
+                        Text(l('Friends', dz('朋友')), style: TextStyle(fontSize: 17, fontWeight: FontWeight.w500, color: pal.label2)),
                         const SizedBox(width: 8),
                       ]),
                     ),
@@ -1660,7 +1660,7 @@ class _InviteInline extends StatelessWidget {
               const SizedBox(height: 2),
               FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: code(26, TextAlign.left)),
               const SizedBox(height: 6),
-              Text(l('Friends can scan it to join.', '朋友扫一扫就能加入。'), style: TextStyle(fontSize: 13, height: 1.35, color: pal.label2)),
+              Text(l('Friends can scan it to join.', dz('朋友扫一扫就能加入。')), style: TextStyle(fontSize: 13, height: 1.35, color: pal.label2)),
             ]),
           ),
         ]),

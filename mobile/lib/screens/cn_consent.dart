@@ -82,7 +82,7 @@ class _CnConsentState extends State<CnConsent> with SingleTickerProviderStateMix
                 Text('欢迎使用轻伴', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, height: 1.3, color: pal.label)),
                 const SizedBox(height: 10),
                 Text(
-                  '断食记录只存在这台手机上，不登录也能用；登录只用于朋友和备份。我们会匿名统计使用和崩溃情况，用来改进轻伴。',
+                  '断食记录只存在这台手机上，不登录也能用；登录只用于搭子和备份。我们会匿名统计使用和崩溃情况，用来改进轻伴。',
                   style: TextStyle(fontSize: 15, height: 1.5, color: pal.label2),
                 ),
                 const SizedBox(height: 10),

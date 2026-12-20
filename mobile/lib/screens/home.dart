@@ -243,7 +243,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, SingleTickerPr
         final tabs = [
           (i: 0, icon: moonIcon ? LineIcon.moon : LineIcon.sun, label: l('Today', '今天')),
           (i: 1, icon: LineIcon.days, label: widget.store.ramMode(TodayScreen.clock()) ? l('Moons', '月相') : l('Days', '日子')),
-          if (fr) (i: 2, icon: LineIcon.friends, label: l('Friends', '朋友')),
+          if (fr) (i: 2, icon: LineIcon.friends, label: l('Friends', dz('朋友'))),
           (i: 3, icon: LineIcon.me, label: l('Me', '我的')),
         ];
         _slots = [for (final tb in tabs) tb.i];

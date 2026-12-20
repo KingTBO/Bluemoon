@@ -6,6 +6,11 @@ Categories: **feature**, **fix**, **design**, **copy**, **docs**, **performance*
 
 Bluemoon and the China edition 轻伴 are kept apart for testers (Tengbo, 2026-12-06): a change only to 轻伴 says so in its first sentence (start it with "轻伴 (China edition):" or name the China edition), and Bluemoon's TestFlight "What to Test" leaves it out (`mobile/tool/testflight_external.mjs`). A change to both does not name 轻伴 in its first sentence.
 
+## 0.274.1
+
+- **copy** 轻伴 (China edition): Friends is now called 搭子 everywhere 轻伴 shows it (Tengbo picked "搭子" after "断食搭子" was too long: "两个字，年轻人都在用"). The tab, the Friends page, 邀请搭子, the invite code and QR hints, the sign-in lines (只有搭子功能需要账号), Notifications (搭子为你加油时), the Health line, the first-open agreement (登录只用于搭子和备份), the invite text (打开轻伴 › 搭子 › 我有邀请码), the group widget (搭子, "6 位搭子") and the camera and Health permission prompts. A WeChat friend stays 朋友 (到微信选朋友). Bluemoon's 中文 keeps 朋友. One helper, `dz()` in `mobile/lib/core/edition.dart`. Chen should read it before launch.
+- Tested: `china_edition_test` (new: 轻伴's tab says 搭子, Bluemoon keeps 朋友), `invite_share_test`, `second_recording_test` (Bluemoon's 中文 tab still 朋友), `friends_pat_test`, `group_widget_test`, `version_test`; `flutter analyze`.
+
 ## 0.274.0
 
 - **feature** Friends is now one group of up to 4 people for everyone (Tengbo: "for the free versions, the friends feature were limited to one group with 4 people only"). It was 6 since 0.272.0. New group says "Up to 4 people.", a full group's invite says "This group is full. A group has up to 4 people.", and the sky shows empty seats only up to four. Nobody is removed: a group that already has 5 or 6 people keeps everyone but takes no one new. The app still says nothing about a paid tier. The server keeps the same limit once Tengbo runs `supabase/friends_free_cap.sql` again (new groups hold 4, existing groups set to 4 without removing anyone), on Bluemoon's Supabase and on 轻伴's China server. In Bluemoon and 轻伴.

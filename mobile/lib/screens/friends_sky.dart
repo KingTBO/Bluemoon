@@ -675,7 +675,7 @@ class _Seat extends StatelessWidget {
       ),
     );
     if (onTap == null) return IgnorePointer(child: body);
-    return Semantics(button: true, label: zh ? '邀请朋友' : 'Invite a friend', child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: onTap, child: body));
+    return Semantics(button: true, label: zh ? dz('邀请朋友') : 'Invite a friend', child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: onTap, child: body));
   }
 }
 

@@ -19,6 +19,11 @@ Edition? editionOverride;
 
 bool get isChina => edition == Edition.china;
 
+/// 轻伴 calls Friends 搭子 (Tengbo picked "搭子" on 20 Dec 2026, after "断食搭子" was too long): every 朋友 that names
+/// the feature or the people in a group becomes 搭子 in the China edition. Bluemoon's 中文 keeps 朋友. A WeChat friend
+/// (到微信选朋友) is not a 搭子, so leave those strings unwrapped.
+String dz(String zh) => isChina ? zh.replaceAll('朋友', '搭子') : zh;
+
 /// A mainland China mobile number from whatever was typed: spaces, dashes and a +86 / 86 / 0086 prefix are fine.
 /// Returns it as +86 and 11 digits (what the sign-in server wants), or null when it isn't one: 11 digits starting
 /// 13 to 19. Alibaba's texts reach mainland numbers only, so other countries are not offered.

@@ -1,5 +1,6 @@
 import 'package:flutter/cupertino.dart';
 
+import '../core/edition.dart';
 import '../native/haptics.dart';
 import '../native/health.dart';
 import '../state/store.dart';
@@ -49,7 +50,7 @@ class _HealthSheet extends StatelessWidget {
               name,
               lede: l(
                 'Use what your scale, watch or ring already saves in $name. It stays on this phone and is never shared with friends.',
-                '用体重秤、手表或戒指已经存进「$name」的数据。数据只留在这台手机上，绝不会分享给朋友。',
+                dz('用体重秤、手表或戒指已经存进「$name」的数据。数据只留在这台手机上，绝不会分享给朋友。'),
               ),
             ),
             if (link.status == 'install') ...[
