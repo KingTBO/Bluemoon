@@ -157,6 +157,23 @@ class Store extends ChangeNotifier {
     if (yes) Stats.agreed();
     notifyListeners();
   }
+  /// 轻伴's answer to 性别 on setup's health step and in Me > Health answers (0.276.0; Tengbo, 2026-12-20: "轻伴 的onboarding上加一条
+  /// 性别选项 因为现在有 经期这个东西了", picked "甲 放在健康那一步"): 'f', 'm', 'x' (不想说), or null when never asked
+  /// (everyone set up before 0.276.0, and Bluemoon). Only 'm' changes anything: no 怀孕或哺乳期 answer and no period row.
+  /// This phone only, never in the backup, cleared when the data is erased.
+  String? sex;
+  static const sexKey = 'qingban:sex';
+
+  void setSex(String? v) {
+    sex = const ['f', 'm', 'x'].contains(v) ? v : null;
+    final p = _prefs;
+    if (p != null) sex == null ? p.remove(sexKey) : p.setString(sexKey, sex!);
+    notifyListeners();
+  }
+
+  /// Whether the period row may show: never for someone who answered 男 (女, 不想说 and no answer all see it).
+  bool get periodOk => isChina && sex != 'm';
+
   int? unwell;
   Map<int, int> unlocked = {};
   int? startedAt;
@@ -252,6 +269,7 @@ class Store extends ChangeNotifier {
     springPreview = _prefs!.getString(springPreviewKey);
     festive = _prefs!.getBool(festiveOffKey) != true;
     consent = _prefs!.getString(consentKey);
+    sex = const ['f', 'm', 'x'].contains(_prefs!.getString(sexKey)) ? _prefs!.getString(sexKey) : null;
     visitAt = Now.ms();
     Haptics.enabled = haptics;
     Sounds.enabled = sounds;
@@ -976,6 +994,8 @@ class Store extends ChangeNotifier {
     _prefs?.remove(springPreviewKey);
     _prefs?.remove(festiveOffKey);
     _prefs?.remove(wallHintKey);
+    _prefs?.remove(sexKey);
+    sex = null;
     unwell = null;
     unlocked = {};
     startedAt = Now.ms();

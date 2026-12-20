@@ -70,6 +70,8 @@ Future<void> toPlan(WidgetTester t) async {
 Future<void> toSummary(WidgetTester t) async {
   await toPlan(t);
   await tapCta(t, '继续');
+  await t.tap(k('sex-f')); // 轻伴 asks 性别 on the health step (0.276.0)
+  await step(t, 300);
   await t.tap(k('safe-none'));
   await step(t, 600);
   await tapCta(t, '继续');

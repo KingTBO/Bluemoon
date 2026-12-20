@@ -33,6 +33,7 @@ Future<void> toSummary(WidgetTester t) async {
     final st = setup(t), key = st.flow[st.step];
     if (n > 10) fail('stuck on $key: ${find.descendant(of: k('obCta'), matching: find.byType(Text)).evaluate().map((e) => (e.widget as Text).data ?? (e.widget as Text).textSpan?.toPlainText()).toList()}');
     if (key == 'safety') {
+      if (k('sex-x').evaluate().isNotEmpty) await t.tap(k('sex-x')); // 轻伴 asks 性别 here too (0.276.0)
       await t.tap(k('safe-none'));
       await step(t, 600);
     }
