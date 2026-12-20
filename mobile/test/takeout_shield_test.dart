@@ -1,5 +1,6 @@
 // 轻伴's 断食时挡外卖 (0.275.0; Tengbo, 2026-12-20: free, the whole fast, no limit on how many apps, to open one she ends
 // the fast; the paid time windows come later): the row in Me, its sheet, and that the global Bluemoon carries none of it.
+import 'dart:async';
 import 'dart:io';
 
 import 'package:fasting_app/core/edition.dart';
@@ -61,10 +62,44 @@ void main() {
     expect(t.on, isFalse);
   });
 
+  testWidgets('Apple\'s permission sheet is slow to come: the switch moves at once and says it is asking (Tengbo, 2026-12-20)', (t) async {
+    editionOverride = Edition.china;
+    await open(t);
+    final wait = Completer<void>();
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(ch, (c) async {
+      calls.add(c.method);
+      if (c.method == 'auth') {
+        await wait.future;
+        phone['auth'] = 'approved';
+      }
+      if (c.method == 'setOn') phone['on'] = c.arguments == true;
+      return phone;
+    });
+    phone = {'ok': true, 'auth': 'notDetermined', 'on': false, 'count': 3};
+    TakeoutShield.i.take(Map.of(phone));
+    await step(t, 300);
+    await t.ensureVisible(k('me-takeout'));
+    await t.tap(k('me-takeout'));
+    await step(t, 700);
+    await t.tap(find.descendant(of: k('to-switch'), matching: find.byType(CupertinoSwitch)));
+    await t.pump(const Duration(milliseconds: 50));
+    expect(t.widget<CupertinoSwitch>(find.descendant(of: k('to-switch'), matching: find.byType(CupertinoSwitch))).value, isTrue, reason: 'on at once');
+    expect(find.text('正在请求屏幕使用时间权限…'), findsOneWidget);
+    await t.tap(find.descendant(of: k('to-switch'), matching: find.byType(CupertinoSwitch)));
+    await t.pump(const Duration(milliseconds: 50));
+    expect(calls.where((c) => c == 'auth').length, 1, reason: 'a second tap while waiting asks nothing again');
+    wait.complete();
+    await step(t, 300);
+    expect(calls.last, 'setOn');
+    expect(TakeoutShield.i.on, isTrue);
+    expect(find.text('进食窗口不挡'), findsOneWidget);
+  });
+
   testWidgets('轻伴: the row sits in Me\'s 断食 group and opens the sheet with the switch, the pick and the privacy line', (t) async {
     editionOverride = Edition.china;
     final (s, _) = await open(t);
-    TakeoutShield.i.take({'ok': true, 'auth': 'approved', 'on': true, 'count': 3});
+    phone['on'] = true; // the phone's own answer: the sheet asks it again when it opens
+    TakeoutShield.i.take(Map.of(phone));
     await step(t, 300);
     expect(k('me-takeout'), findsOneWidget);
     expect(find.descendant(of: k('grpFasting'), matching: k('me-takeout')), findsOneWidget);

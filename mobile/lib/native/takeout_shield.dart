@@ -33,6 +33,13 @@ class TakeoutShield extends ChangeNotifier {
   /// How many apps, categories and sites she picked (Apple tells the app only the number).
   int count = 0;
 
+  /// Waiting on Apple: its permission sheet can take several seconds to appear (Tengbo, 2026-12-20: "it will wait like
+  /// 10 seconds to show up"), so the switch moves at once and the sheet says it is asking.
+  bool busy = false;
+
+  /// The switch as the sheet shows it: on at once while turning on is under way.
+  bool get shown => busy || (on && auth == 'approved');
+
   /// Called once when the app opens.
   void attach() {
     if (kIsWeb || !Platform.isIOS || !isChina) return;
@@ -42,26 +49,46 @@ class TakeoutShield extends ChangeNotifier {
 
   /// The switch: turning it on asks Apple's permission the first time, then opens the list if nothing is picked yet.
   Future<void> setOn(bool v) async {
-    if (!ready) return;
-    if (v && auth != 'approved') {
-      await _ask('auth');
-      if (auth != 'approved') return;
+    if (!ready || busy) return;
+    if (!v) return _ask('setOn', false);
+    _busy(true);
+    try {
+      if (auth != 'approved') {
+        await _ask('auth');
+        if (auth != 'approved') return;
+      }
+      if (count == 0) {
+        await _ask('pick');
+        if (count == 0) return;
+      }
+      await _ask('setOn', true);
+    } finally {
+      _busy(false);
     }
-    if (v && count == 0) {
-      await _ask('pick');
-      if (count == 0) return;
-    }
-    await _ask('setOn', v);
+  }
+
+  /// Asks the phone again (when the sheet opens), so Apple's side is awake before she taps.
+  Future<void> refresh() => ready ? _ask('status') : Future.value();
+
+  void _busy(bool v) {
+    if (busy == v) return;
+    busy = v;
+    notifyListeners();
   }
 
   /// Apple's own list of apps, to change the pick.
   Future<void> pick() async {
-    if (!ready) return;
-    if (auth != 'approved') {
-      await _ask('auth');
-      if (auth != 'approved') return;
+    if (!ready || busy) return;
+    _busy(true);
+    try {
+      if (auth != 'approved') {
+        await _ask('auth');
+        if (auth != 'approved') return;
+      }
+      await _ask('pick');
+    } finally {
+      _busy(false);
     }
-    await _ask('pick');
   }
 
   /// Takes what the phone says (also used by tests).
@@ -71,6 +98,7 @@ class TakeoutShield extends ChangeNotifier {
     final a = ok ? '${m!['auth']}' : 'notDetermined';
     final o = ok && m!['on'] == true, n = ok ? (m!['count'] as num?)?.toInt() ?? 0 : 0;
     if (ok == ready && a == auth && o == on && n == count) return;
+    if (!ok) busy = false;
     ready = ok;
     auth = a;
     on = o;
