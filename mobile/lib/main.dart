@@ -27,6 +27,8 @@ Future<void> main() async {
     yield LicenseEntryWithLineBreaks(['Instrument Sans'], await rootBundle.loadString('assets/fonts/OFL.txt'));
     yield LicenseEntryWithLineBreaks(['Ma Shan Zheng'], await rootBundle.loadString('assets/fonts/OFL-MaShanZheng.txt'));
     yield LicenseEntryWithLineBreaks(['Noto Serif SC'], await rootBundle.loadString('assets/fonts/OFL-NotoSerifSC.txt'));
+    // 轻伴's icons are Phosphor's (MIT; lib/ui/ph.dart)
+    yield LicenseEntryWithLineBreaks(['Phosphor Icons'], await rootBundle.loadString('assets/licenses/phosphor.txt'));
   });
   // draw under the status bar and the navigation bar, so the sky reaches the edges (no navy strip at the bottom)
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);

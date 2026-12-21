@@ -14,6 +14,7 @@ import '../state/store.dart';
 import '../state/ram.dart';
 import '../state/season.dart';
 import '../ui/icons.dart';
+import '../ui/ph.dart';
 import '../ui/l10n.dart';
 import '../ui/sky.dart';
 import '../ui/spring_icons.dart';
@@ -241,15 +242,16 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, SingleTickerPr
         String springKind(int i) => switch (i) { 0 => moonIcon ? 'moon' : 'sun', 1 => 'days', 2 => 'friends', _ => 'me' };
         Widget tabIcon(int i, String icon, bool sel, Color color) => paper
             ? SpringTabIcon(springKind(i), key: ValueKey('springIcon$i'), on: sel, color: color)
-            : LineIcon(icon, size: 24, stroke: sel ? 2.1 : 1.7, color: color);
+            // 轻伴's are Phosphor's (lib/ui/ph.dart): the chosen tab's icon is the filled drawing
+            : LineIcon(icon, size: 24, stroke: sel ? 2.1 : 1.7, color: color, fill: sel && icon.startsWith('@'));
         // the Friends tab is not there at all for anyone who answered the eating-disorder question (the web app's F.available)
         final fr = widget.store.friends.enabled;
         if (!fr && tab == 2) tab = 0;
         final tabs = [
-          (i: 0, icon: moonIcon ? LineIcon.moon : LineIcon.sun, label: l('Today', '今天')),
-          (i: 1, icon: LineIcon.days, label: widget.store.ramMode(TodayScreen.clock()) ? l('Moons', '月相') : l('Days', '日子')),
-          if (fr) (i: 2, icon: LineIcon.friends, label: l('Friends', dz('朋友'))),
-          (i: 3, icon: LineIcon.me, label: l('Me', '我的')),
+          (i: 0, icon: moonIcon ? Ph.cn(Ph.moon, LineIcon.moon) : Ph.cn(Ph.sun, LineIcon.sun), label: l('Today', '今天')),
+          (i: 1, icon: Ph.cn(Ph.calendar, LineIcon.days), label: widget.store.ramMode(TodayScreen.clock()) ? l('Moons', '月相') : l('Days', '日子')),
+          if (fr) (i: 2, icon: Ph.cn(Ph.users, LineIcon.friends), label: l('Friends', dz('朋友'))),
+          (i: 3, icon: Ph.cn(Ph.userCircle, LineIcon.me), label: l('Me', '我的')),
         ];
         _slots = [for (final tb in tabs) tb.i];
         final mq = MediaQuery.of(context);
@@ -333,8 +335,11 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, SingleTickerPr
                               id: tb.i,
                               title: tb.label,
                               // in the season, template pictures from the asset catalog (img:, drawn by tool/spring_tab_icons.mjs)
+                              // 轻伴 outside the season: Phosphor's, the same way (tool/ph_tab_icons.mjs)
                               symbol: paper
                                   ? 'img:${SpringTabIcon.asset(springKind(tb.i), on: false)}'
+                                  : isChina
+                                  ? 'img:${Ph.tabAsset(springKind(tb.i), on: false)}'
                                   : switch (tb.i) {
                                       0 => moonIcon ? 'moon' : 'sun.max',
                                       1 => 'calendar',
@@ -343,6 +348,8 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, SingleTickerPr
                                     },
                               selectedSymbol: paper
                                   ? 'img:${SpringTabIcon.asset(springKind(tb.i), on: true)}'
+                                  : isChina
+                                  ? 'img:${Ph.tabAsset(springKind(tb.i), on: true)}'
                                   : switch (tb.i) {
                                       0 => moonIcon ? 'moon.fill' : 'sun.max.fill',
                                       1 => 'calendar',

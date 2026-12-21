@@ -14,7 +14,9 @@ import '../core/jpeg.dart';
 import '../native/haptics.dart';
 import '../state/store.dart';
 import '../ui/avatars.dart';
+import '../core/edition.dart';
 import '../ui/icons.dart';
+import '../ui/ph.dart';
 import '../ui/l10n.dart';
 import '../ui/sheet.dart';
 import '../ui/spring_look.dart';
@@ -63,7 +65,7 @@ class AvatarView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final pal = Palette.of(context);
-    final person = Center(child: LineIcon(_personD, size: size * 40 / 72, stroke: 1.6, color: pal.label2));
+    final person = Center(child: LineIcon(Ph.cn(Ph.user, _personD), size: size * 40 / 72, stroke: 1.6, color: pal.label2));
     Widget bad() => fallback.isEmpty ? person : SkyAvatar(fallback, size: size);
     final Widget child = switch (pick.t) {
       'photo' => Image.memory(_bytesOf(pick.d!), fit: BoxFit.cover, gaplessPlayback: true, errorBuilder: (c, e, st) => bad()),
@@ -118,7 +120,7 @@ class AvatarButton extends StatelessWidget {
                   height: 24,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(color: sl?.cut ?? pal.tint, shape: BoxShape.circle),
-                  child: LineIcon(_cameraD, size: 13, stroke: 2, color: sl == null ? pal.onTint : const Color(0xFFFFFFFF)),
+                  child: LineIcon(Ph.cn(Ph.camera, _cameraD), size: 13, stroke: 2, color: sl == null ? pal.onTint : const Color(0xFFFFFFFF)),
                 ),
               ),
             ),
@@ -197,8 +199,12 @@ class _AvatarSheet extends StatelessWidget {
                     child: SizedBox.square(
                       dimension: 22,
                       child: Stack(children: [
-                        LineIcon(_lockBodyD, size: 22, stroke: 2, fill: true, color: pal.label2),
-                        LineIcon(_lockArcD, size: 22, stroke: 2, color: pal.label2),
+                        if (isChina)
+                          LineIcon(Ph.lock, size: 22, fill: true, color: pal.label2)
+                        else ...[
+                          LineIcon(_lockBodyD, size: 22, stroke: 2, fill: true, color: pal.label2),
+                          LineIcon(_lockArcD, size: 22, stroke: 2, color: pal.label2),
+                        ],
                       ]),
                     ),
                   ),
@@ -266,7 +272,7 @@ class _AvatarSheet extends StatelessWidget {
                 _set(context, {'t': 'google'});
               },
             ),
-          row('avPhotos', LineIcon(_cameraD, size: 22, stroke: 1.7, color: pal.label2), l('Choose from photos', '从相册选择'), end: const Chev(), onTap: () => _photo(context)),
+          row('avPhotos', LineIcon(Ph.cn(Ph.images, _cameraD), size: 22, stroke: 1.7, color: pal.label2), l('Choose from photos', '从相册选择'), end: const Chev(), onTap: () => _photo(context)),
           if (cur.t == 'photo') row('avRemove', const SizedBox(), l('Remove photo', '移除照片'), color: pal.red, onTap: () => _set(context, null)),
         ]),
       ],

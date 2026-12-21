@@ -328,6 +328,20 @@ every round: `/mnt/project-files/fasting-app/china/onboarding-redo/`. The whole 
   toothed crescent, old wood, larger blossoms, clouds on the border. Me's header in the season shows the same cut.
 - Chen reads the new words (the page titles, the two lines under 第一次断食 and 以前断食过, 转一转滚轮, 断食到次日 …).
 
+## 轻伴's icons: Phosphor (0.279.0)
+
+Tengbo, 2026-12-21: "我们需要 好好的设计一下 每个的icon 我觉得现在的icon 还不够严谨和代表性 … 好好audit一下icon 找最全面的素材去放在这个app上". He picked "甲 Phosphor" from four sets (Phosphor, Lucide, Tabler, Remix, counted and shown side by side), then "就按这张图换" on a picture of every icon, now and after. Bluemoon keeps its own drawings.
+
+- **Where they live:** `mobile/lib/ui/ph.dart`, written by `mobile/tool/ph_icons.mjs` from `@phosphor-icons/core` 2.1.1 (MIT; `assets/licenses/phosphor.txt` is registered with the app's licences in `main.dart`). Never edit the Dart file by hand: add a line to the tool's list and run it. Each constant is `@regular;bold` or `@regular;bold;fill`, and `LineIcon` reads it.
+- **One icon for one meaning.** A new row or choice gets its own icon from the set; never reuse one that already stands for something else, and never hand-draw one where Phosphor has the object. `ph_icons_test` checks that no two names share a drawing and that no two rows of 我的 share an icon.
+- **Weights:** regular from 20 points, bold below (the 18 point tiles, the small signs on Today's line), filled for the chosen tab, the place arrow, 旅行中 and 休养中. `LineIcon` picks by its size; a call site never names a weight.
+- **Ours, on Phosphor's grid** (256 box, a 16 line, 24 in bold): the bathroom scale of 年后减重 (Phosphor's `scales` is the balance of justice) and the pill of 灵动岛. They are steps in the tool (`~w path` strokes).
+- **Shared screens** take `Ph.cn(Ph.x, old)`: Phosphor's in 轻伴, the old drawing in Bluemoon. 轻伴's own pages (`setup_cn.dart`) name `Ph.x` directly.
+- **The tab bar:** the bars Flutter draws use the constants; Apple's bar on iOS 26 gets `img:Ph…` template pictures (`ios/Runner/Assets.xcassets/Ph*.imageset`, drawn by `mobile/tool/ph_tab_icons.mjs` from the same drawings; run it after changing a tab's icon). In 节后轻断季 the bar wears 吉祥四物 as before.
+- **Kept as they are:** Today's real Moon and Sun, the coloured flame, 吉祥四物, the brand marks, and the smallest marks of controls (tick, cross, chevrons: the same shapes in Phosphor, with line weights tuned per control).
+- **What stands for what** is in the tool's list (the meaning is written beside each name). The sixteen meanings that changed their picture: 把作息调回来 bed, 戒掉夜宵和零食 cookie, 每天感觉更好 smiley, 这是第一次 footprints, 以前断过 seal-check, 弹性日 calendar-star, 断食时挡外卖 moped, 3D 月亮和太阳 cube, 健康 heartbeat, 休息一下 armchair, 健康回答 clipboard-text, 位置 map-pin, 关于你 person, 邀请朋友 user-plus, 用邀请码加入 key, 从相册选择 images.
+- Tests: `test/ph_icons_test.dart`. Not yet seen on a phone when this was written: Apple's tab bar with the new pictures.
+
 ## 性别 on the health step (0.276.0)
 
 Tengbo, 2026-12-20, picked "甲 放在健康那一步" (`/mnt/project-files/fasting-app/china/gender/gender-options.png`): setup's

@@ -25,6 +25,7 @@ import '../state/store.dart';
 import '../ui/avatars.dart';
 import '../ui/crown.dart';
 import '../ui/icons.dart';
+import '../ui/ph.dart';
 import '../ui/l10n.dart';
 import '../ui/sheet.dart';
 import '../ui/theme.dart';
@@ -567,8 +568,8 @@ class _FriendsScreenState extends State<FriendsScreen> with TickerProviderStateM
       ),
       if (f.groups.length < frMaxGroups)
         Group(children: [
-          _row(context, 'frNewRow', _plusD, 'gold', l('New group', '新建小组'), () => frNewGroup(context, s, open: _openNew)),
-          _row(context, 'frCodeRow', _linkD, 'gold', l('Join with a code', '用邀请码加入'), () => frCodeSheet(context, s, open: _openNew)),
+          _row(context, 'frNewRow', Ph.cn(Ph.plus, _plusD), 'gold', l('New group', '新建小组'), () => frNewGroup(context, s, open: _openNew)),
+          _row(context, 'frCodeRow', Ph.cn(Ph.key, _linkD), 'gold', l('Join with a code', '用邀请码加入'), () => frCodeSheet(context, s, open: _openNew)),
         ]),
       if (f.err.isNotEmpty)
         Padding(

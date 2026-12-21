@@ -20,6 +20,7 @@ import '../ui/body_signs.dart';
 import '../ui/first_hints.dart';
 import '../ui/fmt.dart';
 import '../ui/icons.dart';
+import '../ui/ph.dart';
 import '../ui/l10n.dart';
 import '../ui/moon_closeup.dart';
 import '../ui/orb.dart';
@@ -1105,7 +1106,7 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
                           ),
                         ),
                         const SizedBox(width: 6),
-                        LineIcon(LineIcon.info, size: 16, stroke: 1.8, color: c.ink2),
+                        LineIcon(Ph.cn(Ph.info, LineIcon.info), size: 16, stroke: 1.8, color: c.ink2),
                       ],
                     ),
                     ),
@@ -1408,7 +1409,7 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
                   offset: Offset(right && !edit ? tm.letterSpacing! : 0, 0),
                   child: Text(time, style: tm),
                 ),
-                if (edit) ...[const SizedBox(width: 7), LineIcon(LineIcon.edit, size: 14, stroke: 1.8, color: c.ink2)],
+                if (edit) ...[const SizedBox(width: 7), LineIcon(Ph.cn(Ph.pencil, LineIcon.edit), size: 14, stroke: 1.8, color: c.ink2)],
               ],
             ),
           ],

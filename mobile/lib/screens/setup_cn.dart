@@ -28,6 +28,10 @@ class _Bleed extends StatelessWidget {
   Widget build(BuildContext context) => child;
 }
 
+/// What each answer to "why" is drawn as (Phosphor, lib/ui/ph.dart): one picture for one meaning, so the daily rhythm
+/// is a bed and no longer a clock (the clock is the usual start time), and the late snack a cookie.
+const _cnWhyIcon = {'lose': Ph.scale, 'rhythm': Ph.bed, 'snack': Ph.cookie, 'habit': Ph.plant, 'balance': Ph.smiley};
+
 /// One choice: an outlined pill with a line icon on the left and a round check on the right; filled with ink when picked.
 class _CnOpt extends StatelessWidget {
   final _Ink ink;
@@ -149,7 +153,7 @@ class _CnSay extends StatelessWidget {
           key: ValueKey('$text-$near'),
           liveRegion: true,
           child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-            if (near && text.isNotEmpty) ...[LineIcon(LineIcon.near, key: const ValueKey('obSkyNear'), size: 20, color: ink.label, fill: true), const SizedBox(width: 6)],
+            if (near && text.isNotEmpty) ...[LineIcon(Ph.navArrow, key: const ValueKey('obSkyNear'), size: 20, color: ink.label, fill: true), const SizedBox(width: 6)],
             Flexible(child: Text(text.isEmpty ? ' ' : text, textAlign: TextAlign.center, style: st)),
           ]),
         ),
@@ -294,7 +298,7 @@ extension _Cn on SetupState {
         return _cnWelcome(i, k, pal, mq, id);
       case 'why':
         final sp = springOn;
-        final w = sp ? [for (final x in _springWhy) (x.$1, x.$2, x.$4)] : [('lose', _miScale, '减重'), ('snack', _miFork, '戒掉夜宵'), ('balance', _miHeart, '每天感觉更好')];
+        final w = sp ? [for (final x in _springWhy) (x.$1, _cnWhyIcon[x.$1]!, x.$4)] : [('lose', Ph.scale, '减重'), ('snack', Ph.cookie, '戒掉夜宵'), ('balance', Ph.smiley, '每天感觉更好')];
         final say = {
               'lose': '稍后还有几个小问题，关于你的起点。',
               'balance': '一天一天，稳稳的节奏。',
@@ -333,7 +337,7 @@ extension _Cn on SetupState {
       case 'before':
         body = [
           _cnHead(ink, '以前断过食吗？', '没断过也没关系，我陪你慢慢来。'),
-          for (final o in [('first', _miSprout, '这是第一次', '那就从温和的 ${ratio(13, 11)} 开始'), ('before', _miMoon, '以前断过', '那就从经典的 ${ratio(16, 8)} 开始')])
+          for (final o in [('first', Ph.footprints, '这是第一次', '那就从温和的 ${ratio(13, 11)} 开始'), ('before', Ph.sealCheck, '以前断过', '那就从经典的 ${ratio(16, 8)} 开始')])
             Padding(
               padding: const EdgeInsets.only(bottom: 10),
               child: _CnOpt(

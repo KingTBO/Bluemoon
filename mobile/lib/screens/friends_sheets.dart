@@ -25,6 +25,7 @@ import '../state/store.dart';
 import '../ui/avatars.dart';
 import '../ui/crown.dart';
 import '../ui/icons.dart';
+import '../ui/ph.dart';
 import '../ui/l10n.dart';
 import '../ui/share_glyphs.dart';
 import '../ui/sheet.dart';
@@ -391,7 +392,7 @@ class _NewState extends State<_New> {
     Note(_l(context, 'Up to $frMaxMembers people.', '最多 $frMaxMembers 人。')),
     // the name the group will see, changeable before the group is made (Tengbo, 2026-11-30)
     Group(children: [
-      _Row('frNewName', _personD, 'grey', _l(context, 'Your name', '你的名字'),
+      _Row('frNewName', Ph.cn(Ph.user, _personD), 'grey', _l(context, 'Your name', '你的名字'),
           value: (widget.s.friends.profile?['display_name'] as String?) ?? '',
           onTap: () => _swap(context, (r) => frNameSheet(r, widget.s, next: (r2) => showSheet(r2, (c) => _New(s: widget.s, open: widget.open))))),
     ]),
@@ -627,10 +628,10 @@ class _InviteButtonsState extends State<InviteButtons> {
       alignment: Alignment.center,
       child: LineIcon(d, size: 26, stroke: stroke, color: pal.label, fill: fill),
     );
-    final copy = round('frCopy', done == 'copy' ? (zh ? '已复制' : 'Copied') : (zh ? '复制' : 'Copy'), grey(done == 'copy' ? LineIcon.check : _copyD, stroke: done == 'copy' ? 2.2 : 1.8), () async {
+    final copy = round('frCopy', done == 'copy' ? (zh ? '已复制' : 'Copied') : (zh ? '复制' : 'Copy'), grey(done == 'copy' ? LineIcon.check : Ph.cn(Ph.copy, _copyD), stroke: done == 'copy' ? 2.2 : 1.8), () async {
       if (await _copy(isChina ? cnInviteText(widget.code) : widget.link)) _did('copy');
     });
-    final more = round('frShare', zh ? '更多' : 'More', grey(_moreD, fill: true), () {
+    final more = round('frShare', zh ? '更多' : 'More', grey(Ph.cn(Ph.dots, _moreD), fill: true), () {
       Stats.log('invite_send');
       FrShare.share(isChina ? cnInviteText(widget.code) : msg).catchError((_) {});
     });
@@ -638,7 +639,7 @@ class _InviteButtonsState extends State<InviteButtons> {
     if (isChina) {
       row = [
         round('frWx', done == 'wx' ? '已复制' : '微信', const ShareGlyph(ShareApp.wechat), _wechat),
-        round('frSaveQr', done == 'save' ? '已保存' : '保存二维码', grey(done == 'save' ? LineIcon.check : _saveD, stroke: done == 'save' ? 2.2 : 1.8), _saveQr),
+        round('frSaveQr', done == 'save' ? '已保存' : '保存二维码', grey(done == 'save' ? LineIcon.check : Ph.download, stroke: done == 'save' ? 2.2 : 1.8), _saveQr),
         copy,
         more,
       ];
@@ -657,7 +658,6 @@ class _InviteButtonsState extends State<InviteButtons> {
 
 const _copyD = 'M11.1 8.5H16.9A2.6 2.6 0 0 1 19.5 11.1V16.9A2.6 2.6 0 0 1 16.9 19.5H11.1A2.6 2.6 0 0 1 8.5 16.9V11.1A2.6 2.6 0 0 1 11.1 8.5Z|M15.5 8.5V6.6A2.1 2.1 0 0 0 13.4 4.5H6.6A2.1 2.1 0 0 0 4.5 6.6V13.4A2.1 2.1 0 0 0 6.6 15.5H8.5';
 const _moreD = 'c 5.5 12 1.9|c 12 12 1.9|c 18.5 12 1.9';
-const _saveD = 'M12 4v10.5M7.5 10.5 12 15l4.5-4.5|M4.5 15.5v2.2a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-2.2';
 
 /// 轻伴's 保存二维码: the invite's QR code on white with the code under it, as a PNG for Photos.
 Future<Uint8List> inviteQrPng(String link, String code) async {
@@ -1097,7 +1097,7 @@ class _Who extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.only(top: 20),
           child: Group(children: [
-            _Row('frRemove', _exitD, 'red', zh ? '移出小组' : 'Remove from group', chev: false, red: true, onTap: () => _confirm(context, zh ? '移出${x['display_name']}？' : 'Remove ${x['display_name']}?', zh ? '对方会离开这个小组，只有你再发新的邀请才能重新加入。' : 'They leave this group. They can join again only with a new invite from you.', zh ? '移出' : 'Remove', () async {
+            _Row('frRemove', Ph.cn(Ph.signOut, _exitD), 'red', zh ? '移出小组' : 'Remove from group', chev: false, red: true, onTap: () => _confirm(context, zh ? '移出${x['display_name']}？' : 'Remove ${x['display_name']}?', zh ? '对方会离开这个小组，只有你再发新的邀请才能重新加入。' : 'They leave this group. They can join again only with a new invite from you.', zh ? '移出' : 'Remove', () async {
                 await f.remove(v.id, uid);
                 v.n = v.n > 1 ? v.n - 1 : 1;
                 f.loading = false;
@@ -1295,24 +1295,24 @@ class _SettingsState extends State<_Settings> {
         child: Transform.translate(offset: const Offset(0, -8), child: Text(l('When it’s off, this group sees you as resting.', '关闭后，这个小组会看到你在休息。'), style: TextStyle(fontSize: 13, height: 1.35, color: pal.label2))),
       ),
       Group(children: [
-        _Row('frSetInvite', _plusD, 'gold', l('Invite friends', dz('邀请朋友')), onTap: () => _swap(context, (root) => frInviteSheet(root, s, v.id, v.name))),
-        if (v.role == 'owner') _Row('frRename', _penD, 'grey', l('Rename group', '重命名小组'), onTap: () => _swap(context, (root) => showSheet(root, (c) => _Rename(s: s, v: v)))),
+        _Row('frSetInvite', Ph.cn(Ph.userPlus, _plusD), 'gold', l('Invite friends', dz('邀请朋友')), onTap: () => _swap(context, (root) => frInviteSheet(root, s, v.id, v.name))),
+        if (v.role == 'owner') _Row('frRename', Ph.cn(Ph.pencil, _penD), 'grey', l('Rename group', '重命名小组'), onTap: () => _swap(context, (root) => showSheet(root, (c) => _Rename(s: s, v: v)))),
         // your own name, which every group you are in shows (Tengbo, 2026-11-30: the owner could not change it after creating)
-        _Row('frSetName', _personD, 'grey', l('Your name in groups', '我的名字'), value: (f.profile?['display_name'] as String?) ?? '', onTap: () => _swap(context, (root) => frNameSheet(root, s))),
+        _Row('frSetName', Ph.cn(Ph.user, _personD), 'grey', l('Your name in groups', '我的名字'), value: (f.profile?['display_name'] as String?) ?? '', onTap: () => _swap(context, (root) => frNameSheet(root, s))),
       ]),
       // one group is the free limit (0.272.0): no second one to make or join
       if (f.groups.length == 1 && frMaxGroups > 1)
         Group(children: [
-          _Row('frSetNew', _plusD, 'gold', l('New group', '新建小组'), onTap: () => _swap(context, (root) => frNewGroup(root, s, open: _opener(s)))),
-          _Row('frSetCode', _linkD, 'gold', l('Join with a code', '用邀请码加入'), onTap: () => _swap(context, (root) => frCodeSheet(root, s, open: _opener(s)))),
+          _Row('frSetNew', Ph.cn(Ph.plus, _plusD), 'gold', l('New group', '新建小组'), onTap: () => _swap(context, (root) => frNewGroup(root, s, open: _opener(s)))),
+          _Row('frSetCode', Ph.cn(Ph.key, _linkD), 'gold', l('Join with a code', '用邀请码加入'), onTap: () => _swap(context, (root) => frCodeSheet(root, s, open: _opener(s)))),
         ]),
       // someone's name is not okay: every group can report it (the stores ask for this wherever people choose names)
       if (r.any((m) => m['is_me'] != true))
         Group(children: [
-          _Row('frReport', _flagD, 'grey', l('Report someone', '举报成员'), onTap: () => _swap(context, (root) => showSheet(root, (c) => _ReportPick(s: s, v: v, people: [for (final m in r) if (m['is_me'] != true) m])))),
+          _Row('frReport', Ph.cn(Ph.flag, _flagD), 'grey', l('Report someone', '举报成员'), onTap: () => _swap(context, (root) => showSheet(root, (c) => _ReportPick(s: s, v: v, people: [for (final m in r) if (m['is_me'] != true) m])))),
         ]),
       Group(children: [
-        _Row('frLeave', _exitD, 'red', l('Leave group', '退出小组'), chev: false, red: true, onTap: () {
+        _Row('frLeave', Ph.cn(Ph.signOut, _exitD), 'red', l('Leave group', '退出小组'), chev: false, red: true, onTap: () {
           final many = v.role == 'owner' && v.n > 1;
           _confirm(
             context,
