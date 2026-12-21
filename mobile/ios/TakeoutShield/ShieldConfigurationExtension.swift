@@ -40,17 +40,18 @@ final class ShieldConfigurationExtension: ShieldConfigurationDataSource {
   }
 
   /// "还剩 4 小时 12 分 · 18:42 结束\n真有需要，这周还能放开 15 分钟", and with none left
-  /// "…\n这周的 15 分钟用完了，周一再有\n结束断食后，就能打开"
+  /// "…\n这周的 15 分钟用完了，周一再有\n到了目标，就会放开"
   static func words(_ snap: [String: Any]?, now: Date) -> String {
     let pass = passLeft(now)
-    let out = pass > 0 ? "真有需要，这周还能放开 \(pass) 分钟" : "这周的 \(passWeekMin) 分钟用完了，周一再有\n结束断食后，就能打开"
+    let out = pass > 0 ? "真有需要，这周还能放开 \(pass) 分钟" : "这周的 \(passWeekMin) 分钟用完了，周一再有\n到了目标，就会放开"
     guard let g = shared() ?? (snap?["goal"] as? NSNumber)?.doubleValue else { return out }
     let goal = Date(timeIntervalSince1970: g / 1000)
     let f = DateFormatter()
     f.locale = Locale(identifier: "zh_CN")
     f.dateFormat = "HH:mm"
     let left = Int(goal.timeIntervalSince(now) / 60)
-    if left <= 0 { return "达成于 \(f.string(from: goal))\n\(out)" }
+    // at the goal the shield lets go (0.282.0), so this is only seen for the moment before Apple's timer acts
+    if left <= 0 { return "达成于 \(f.string(from: goal))\n马上放开" }
     let h = left / 60, m = left % 60
     let time = h > 0 ? (m > 0 ? "\(h) 小时 \(m) 分" : "\(h) 小时") : "\(m) 分钟"
     return "还剩 \(time) · \(f.string(from: goal)) 结束\n\(out)"

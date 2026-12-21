@@ -9,25 +9,49 @@ import ManagedSettings
 /// thing: if a fast is still shielded and the pass's time has come, it shields her pick again. It keeps no count and
 /// reads nothing about what she used; the minutes are Dart's (lib/core/takeout_pass.dart).
 ///
-/// Everything it needs is in the App Group the app writes ("group." + the app's id): "fasting", "passUntil" (ms) and
+/// Since 0.282.0 it also lets the shield go at the fast's goal (Tengbo, 2026-12-21: "只要是用户到了goal reached的时间了
+/// 那么app的限制就应该要解除掉"): the app sets a second pair of schedules, "qingban.takeout.goal", that begin at the goal's
+/// minute, and from then on nothing here shields again until the app starts a new fast.
+///
+/// Everything it needs is in the App Group the app writes ("group." + the app's id): "fasting", "goal" and "passUntil" (ms) and
 /// "pick", a copy of Apple's opaque selection. The named store "takeout" is the app's own, which Apple shares with the
 /// app's extensions.
 final class TakeoutMonitorExtension: DeviceActivityMonitor {
   override func intervalDidStart(for activity: DeviceActivityName) {
     super.intervalDidStart(for: activity)
-    Self.back()
+    Self.act(activity)
   }
 
   /// The schedule's end, 16 minutes later: the same again, should the start have come too early or not at all.
   override func intervalDidEnd(for activity: DeviceActivityName) {
     super.intervalDidEnd(for: activity)
-    Self.back()
+    Self.act(activity)
+  }
+
+  static func act(_ activity: DeviceActivityName) {
+    if activity.rawValue.hasPrefix("qingban.takeout.goal") { lift() } else { back() }
+  }
+
+  static var group: UserDefaults? {
+    UserDefaults(suiteName: "group." + (Bundle.main.bundleIdentifier ?? "").replacingOccurrences(of: ".TakeoutMonitor", with: ""))
+  }
+
+  /// The goal's minute: the apps are let go. The fast itself is 轻伴's and runs on.
+  static func lift() {
+    guard let g = group else { return }
+    let goal = g.double(forKey: "goal"), now = Date().timeIntervalSince1970 * 1000
+    // no fast any more, a goal that moved later, or Apple called before the minute
+    guard goal > 0, now >= goal - 2000 else { return }
+    ManagedSettingsStore(named: ManagedSettingsStore.Name("takeout")).clearAllSettings()
+    g.set(false, forKey: "fasting")
   }
 
   static func back() {
-    let app = (Bundle.main.bundleIdentifier ?? "").replacingOccurrences(of: ".TakeoutMonitor", with: "")
-    guard let g = UserDefaults(suiteName: "group." + app) else { return }
+    guard let g = group else { return }
     let until = g.double(forKey: "passUntil"), now = Date().timeIntervalSince1970 * 1000
+    // the goal came while the apps were open: they stay open
+    let goal = g.double(forKey: "goal")
+    if goal > 0, now >= goal { return lift() }
     // no pass (she put the shield back herself, and the app did it), or Apple called before the pass's minute
     guard until > 0, now >= until - 2000 else { return }
     // the fast ended meanwhile: nothing to shield

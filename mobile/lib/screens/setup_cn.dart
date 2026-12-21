@@ -431,7 +431,7 @@ extension _Cn on SetupState {
         // what is true on the phone now (on, allowed and something picked), and what she wants: her tap, or else that
         final cur = sh.on && sh.auth == 'approved' && sh.count > 0, want = ob.takeout ?? cur;
         body = [
-          _cnHead(ink, '要我帮你挡住外卖吗？', '断食一开始就挡住，结束就放开。\n真有需要，每周我给你放开 $passWeekMin 分钟。'),
+          _cnHead(ink, '要我帮你挡住外卖吗？', '断食一开始就挡住，到目标就放开。\n真有需要，每周我给你放开 $passWeekMin 分钟。'),
           for (final o in [(true, Ph.moped, '好，帮我挡住', '下一步选要挡的 App'), (false, Ph.handWaving, '先不用', '以后可以在「我的」里打开')])
             Padding(
               padding: const EdgeInsets.only(bottom: 10),

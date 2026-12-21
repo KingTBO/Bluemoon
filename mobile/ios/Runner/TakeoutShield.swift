@@ -34,6 +34,11 @@ enum TakeoutShield {
   /// whenever the app hears of the fast again, in case Apple's timer is late.
   static var passUntil: Double { group?.double(forKey: "passUntil") ?? 0 }
   static let passActivities = [DeviceActivityName("qingban.takeout.pass"), DeviceActivityName("qingban.takeout.pass2")]
+  /// The goal (0.282.0; Tengbo, 2026-12-21: "只要是用户到了goal reached的时间了 那么app的限制就应该要解除掉 而不是彻底等用户
+  /// 自己结束"): the shield is for the fast she planned, so it lets go at the goal's minute, although the fast and its
+  /// timer run on until she ends it. With 轻伴 closed that is ios/TakeoutMonitor again, woken by these two timers.
+  static let goalActivities = [DeviceActivityName("qingban.takeout.goal"), DeviceActivityName("qingban.takeout.goal2")]
+  static let goalTimerKey = "qingban:takeoutGoalTimer"
   /// The shield's own notification (ios/TakeoutShieldAction, 前往轻伴) and the one two minutes before a pass ends.
   static let noteBack = "qingban.takeout.back"
   static let noteWarn = "qingban.takeout.warn"
@@ -67,22 +72,29 @@ enum TakeoutShield {
     }
   }
 
-  /// Shields the picked apps while a fast runs (a snapshot with "start", not Care mode, not a Ramadan fast), else lets
-  /// them go. Called with each new snapshot, and after the switch or the pick changes.
+  /// Shields the picked apps while a fast runs towards its goal (a snapshot with "start", not Care mode, not a Ramadan
+  /// fast, the goal's time not reached), else lets them go. Called with each new snapshot, and after the switch or the
+  /// pick changes.
   static func follow(_ snap: [String: Any]?) {
     guard edition else { return }
-    let fasting = snap?["start"] != nil && snap?["care"] == nil && snap?["ram"] == nil
+    let now = Date().timeIntervalSince1970 * 1000
+    let goal = (snap?["goal"] as? NSNumber)?.doubleValue ?? 0
+    // past the goal the fast may run on, but the shield has done its work
+    let fasting = snap?["start"] != nil && snap?["care"] == nil && snap?["ram"] == nil && !(goal > 0 && goal <= now)
     guard on, fasting, AuthorizationCenter.shared.authorizationStatus == .approved, count > 0 else {
       store.clearAllSettings()
       share(goal: nil)
       group?.set(false, forKey: "fasting")
-      // the fast ended while the apps were open: nothing is left to put back (Dart gives the unused minutes back)
+      // the fast ended, or reached its goal, while the apps were open: nothing is left to put back (Dart gives the
+      // unused minutes back)
       if passUntil > 0 { stopPassTimers() }
+      stopGoalTimer()
       return
     }
     share(goal: snap?["goal"])
     group?.set(true, forKey: "fasting")
     if let d = UserDefaults.standard.data(forKey: pickKey) { group?.set(d, forKey: "pick") }
+    if goal > 0, goal != UserDefaults.standard.double(forKey: goalTimerKey) { startGoalTimer(goal) }
     // the pass: the apps stay open until its minute
     if passUntil > Date().timeIntervalSince1970 * 1000 {
       store.clearAllSettings()
@@ -145,6 +157,29 @@ enum TakeoutShield {
     c.body = warn
     c.threadIdentifier = noteBack
     notes.add(UNNotificationRequest(identifier: noteWarn, content: c, trigger: UNTimeIntervalNotificationTrigger(timeInterval: (warnAt - now) / 1000, repeats: false)))
+  }
+
+  /// Apple's timer for the goal's minute, like the pass's: a schedule that begins then, and a second one a minute
+  /// later. The goal can be more than a day away (a 36 hour fast), so the schedule names the day too.
+  static func startGoalTimer(_ goal: Double) {
+    let center = DeviceActivityCenter(), cal = Calendar.current
+    center.stopMonitoring(goalActivities)
+    for (i, name) in goalActivities.enumerated() {
+      let start = Date(timeIntervalSince1970: goal / 1000 + Double(i) * 60)
+      let parts: Set<Calendar.Component> = [.year, .month, .day, .hour, .minute, .second]
+      let schedule = DeviceActivitySchedule(
+        intervalStart: cal.dateComponents(parts, from: start),
+        intervalEnd: cal.dateComponents(parts, from: start.addingTimeInterval(16 * 60)),
+        repeats: false)
+      do { try center.startMonitoring(name, during: schedule) } catch { NSLog("takeout goal: \(error.localizedDescription)") }
+    }
+    UserDefaults.standard.set(goal, forKey: goalTimerKey)
+  }
+
+  static func stopGoalTimer() {
+    guard UserDefaults.standard.double(forKey: goalTimerKey) != 0 else { return }
+    DeviceActivityCenter().stopMonitoring(goalActivities)
+    UserDefaults.standard.removeObject(forKey: goalTimerKey)
   }
 
   static func stopPassTimers() {

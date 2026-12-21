@@ -94,7 +94,7 @@ void main() {
     await open(t, festive: false);
     await toQuestion(t);
     expect(find.text('要我帮你挡住外卖吗？'), findsOneWidget);
-    expect(find.text('断食一开始就挡住，结束就放开。'), findsOneWidget);
+    expect(find.text('断食一开始就挡住，到目标就放开。'), findsOneWidget);
     expect(find.text('真有需要，每周我给你放开 15 分钟。'), findsOneWidget);
     expect(find.descendant(of: k('takeout-yes'), matching: find.text('好，帮我挡住')), findsOneWidget);
     expect(find.descendant(of: k('takeout-yes'), matching: find.text('下一步选要挡的 App')), findsOneWidget);

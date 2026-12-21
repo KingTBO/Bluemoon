@@ -142,7 +142,7 @@ void main() {
     await t.ensureVisible(k('me-takeout'));
     await t.tap(k('me-takeout'));
     await step(t, 700);
-    expect(find.text('断食一开始就挡住，结束就放开。真有需要，每周可以放开 15 分钟。'), findsOneWidget);
+    expect(find.text('断食一开始就挡住，到目标就放开。真有需要，每周可以放开 15 分钟。'), findsOneWidget);
     expect(k('to-switch'), findsOneWidget);
     expect(k('to-pick'), findsOneWidget);
     expect(k('to-privacy'), findsOneWidget);
@@ -241,6 +241,63 @@ void main() {
     TakeoutShield.i.stop();
   });
 
+  testWidgets('at the goal the shield lets go by itself, the fast runs on, and an open pass gives its minutes back (Tengbo, 2026-12-21)', (t) async {
+    editionOverride = Edition.china;
+    pinNow(wed, t);
+    phone['on'] = true;
+    final n = wed.millisecondsSinceEpoch;
+    // a 16 hour fast whose goal is five minutes away
+    final (s, _) = await open(t, extra: day(more: {'cur': {'start': n - 16 * H + 5 * M, 'goalH': 16, 'planId': '16'}}));
+    final goal = n + 5 * M;
+    TakeoutShield.i.start(s);
+    await step(t, 300);
+    expect(TakeoutShield.i.reached, isFalse);
+    expect(TakeoutShield.i.canAsk, isTrue);
+    await t.ensureVisible(k('me-takeout'));
+    await t.tap(k('me-takeout'));
+    await step(t, 700);
+    expect(find.text('断食一开始就挡住，到目标就放开。真有需要，每周可以放开 15 分钟。'), findsOneWidget);
+    await t.tap(k('to-left'));
+    await step(t, 700);
+    await t.tap(k('tp-go'));
+    await step(t, 700);
+    expect(passes.last['until'], greaterThan(goal), reason: 'ten minutes, which would run past the goal');
+    expect(k('to-open'), findsOneWidget);
+
+    calls.clear();
+    await t.pump(Duration(milliseconds: goal - Now.ms() + 1000));
+    await t.pump(const Duration(seconds: 20));
+    await step(t, 300);
+    expect(calls, contains('status'), reason: 'at the goal\'s minute 轻伴 has the phone follow the fast again, which lets the shield go');
+    expect(s.cur, isNotNull, reason: 'the fast runs on until she ends it');
+    expect(TakeoutShield.i.reached, isTrue);
+    expect(TakeoutShield.i.open, isFalse);
+    expect(TakeoutShield.i.canAsk, isFalse, reason: 'nothing to ask for: the apps are open');
+    expect(passes.last['until'], 0);
+    expect(passes.last['left'], greaterThanOrEqualTo(9), reason: 'the pass ended at the goal: the minutes after it come back');
+    expect(find.descendant(of: k('to-reached'), matching: find.text('已到目标')), findsOneWidget);
+    expect(find.descendant(of: k('to-reached'), matching: find.text('外卖 App 已经放开')), findsOneWidget);
+    expect(t.getSize(k('to-reached')).height, greaterThanOrEqualTo(44));
+    expect(k('to-open'), findsNothing);
+    expect(k('to-left'), findsNothing);
+    expect(find.text('提前挡上，没用完的分钟留着这周再用。'), findsNothing);
+    TakeoutShield.i.stop();
+  });
+
+  test('the goal on the phone: the app stops shielding at the goal, and Apple\'s timer lets go with 轻伴 closed', () {
+    final app = File('ios/Runner/TakeoutShield.swift').readAsStringSync();
+    expect(app, contains('!(goal > 0 && goal <= now)'), reason: 'past the goal a running fast is not shielded');
+    expect(app, contains('DeviceActivityName("qingban.takeout.goal")'));
+    expect(app, contains('[.year, .month, .day, .hour, .minute, .second]'), reason: 'a goal can be more than a day away');
+    final mon = File('ios/TakeoutMonitor/TakeoutMonitorExtension.swift').readAsStringSync();
+    expect(mon, contains('hasPrefix("qingban.takeout.goal") { lift() } else { back() }'));
+    expect(mon, contains('guard goal > 0, now >= goal - 2000 else { return }'), reason: 'never before the goal, never without a fast');
+    expect('clearAllSettings'.allMatches(mon).length, 1, reason: 'only the goal opens anything; the pass\'s timer only puts the shield back');
+    expect(mon, contains('if goal > 0, now >= goal { return lift() }'), reason: 'a pass that ends after the goal does not shield again');
+    final page = File('ios/TakeoutShield/ShieldConfigurationExtension.swift').readAsStringSync();
+    expect(page, contains('到了目标，就会放开'));
+  });
+
   testWidgets('the minutes run out by themselves: the shield is back, then one choice, then nothing more to ask this week', (t) async {
     editionOverride = Edition.china;
     pinNow(wed, t);
@@ -285,7 +342,10 @@ void main() {
     await t.pump(Duration(milliseconds: DateTime(2026, 12, 28, 0, 0, 1).millisecondsSinceEpoch - Now.ms()));
     await t.pump(const Duration(seconds: 20));
     expect(sh.left, 15);
-    expect(find.descendant(of: k('to-left'), matching: find.text('15 分钟')), findsOneWidget);
+    // the fast of Wednesday is long past its goal by then: the row says the apps are open (0.282.0), and the minutes
+    // show again with the next fast
+    expect(k('to-reached'), findsOneWidget);
+    expect(k('to-left'), findsNothing);
     sh.stop();
   });
 
@@ -449,11 +509,10 @@ void main() {
     final mon = File('ios/TakeoutMonitor/TakeoutMonitorExtension.swift').readAsStringSync();
     expect(mon, contains('DeviceActivityMonitor'));
     expect(mon, contains('store.shield.applications ='));
-    expect(mon, isNot(contains('clearAllSettings')), reason: 'the timer never opens anything');
     expect(mon, isNot(contains('eventDidReachThreshold')), reason: 'by the clock, not by Apple\'s usage meter');
     final page = File('ios/TakeoutShield/ShieldConfigurationExtension.swift').readAsStringSync();
     expect(page, contains('真有需要，这周还能放开 \\(pass) 分钟'));
-    expect(page, contains('这周的 \\(passWeekMin) 分钟用完了，周一再有\\n结束断食后，就能打开'));
+    expect(page, contains('这周的 \\(passWeekMin) 分钟用完了，周一再有\\n到了目标，就会放开'));
     expect(page, contains('static let passWeekMin = $passWeekMin'), reason: 'the page and the rules count the same week');
     // the page's own buttons still open nothing: the minutes are asked for in 轻伴
     final act = File('ios/TakeoutShieldAction/ShieldActionExtension.swift').readAsStringSync();

@@ -52,7 +52,7 @@ class TakeoutShield extends ChangeNotifier {
   static const passKey = 'qingban:takeoutPass';
   TakeoutPass pass = const TakeoutPass();
   Store? _s;
-  Timer? _end;
+  Timer? _end, _goal;
 
   /// She came from the shield's own notification (前往轻伴) and Today was not there yet to ask: Today asks once it is.
   bool wants = false;
@@ -88,6 +88,8 @@ class TakeoutShield extends ChangeNotifier {
     _s = null;
     _end?.cancel();
     _end = null;
+    _goal?.cancel();
+    _goal = null;
     pass = const TakeoutPass();
     wants = false;
     _ch.setMethodCallHandler(null);
@@ -102,11 +104,24 @@ class TakeoutShield extends ChangeNotifier {
   /// Minutes the open pass still runs, rounded up.
   int get openMin => passOpenMin(pass, Now.ms());
 
-  /// The question can be asked: a fast runs with the shield up, minutes are left and no pass is open. Never in Care
-  /// mode (the feature is not there) and never for a Ramadan fast (the shield leaves those alone).
+  /// When the running fast reaches its goal (ms), or null with no fast.
+  int? get _goalMs {
+    final c = _s?.cur;
+    return c == null ? null : c.start + (c.goalH * 3600000).round();
+  }
+
+  /// The running fast is at or past its goal: the shield has let go, although the fast runs on until she ends it
+  /// (0.282.0; Tengbo, 2026-12-21: "只要是用户到了goal reached的时间了 那么app的限制就应该要解除掉 而不是彻底等用户自己结束").
+  bool get reached {
+    final g = _goalMs;
+    return g != null && Now.ms() >= g;
+  }
+
+  /// The question can be asked: a fast runs towards its goal with the shield up, minutes are left and no pass is open.
+  /// Never in Care mode (the feature is not there) and never for a Ramadan fast (the shield leaves those alone).
   bool get canAsk {
     final s = _s;
-    return ready && on && auth == 'approved' && count > 0 && s != null && s.cur != null && !s.care && !const {'ramadan', 'sunna'}.contains(s.cur!.planId) && !open && left > 0;
+    return ready && on && auth == 'approved' && count > 0 && s != null && s.cur != null && !reached && !s.care && !const {'ramadan', 'sunna'}.contains(s.cur!.planId) && !open && left > 0;
   }
 
   /// Opens the apps for [minutes]: the fast keeps running, and the phone puts the shield back by itself.
@@ -132,9 +147,22 @@ class TakeoutShield extends ChangeNotifier {
     final now = Now.ms(), last = s.lastFast?.end ?? 0;
     // no fast runs: it ended when the last kept fast did, or, when that one is older than the pass (a fast of under ten
     // minutes is not kept), as far as anyone knows now
-    final ended = s.cur != null ? null : last >= pass.from ? last : now;
+    // a fast that reached its goal let the shield go at that minute: an open pass ends there too
+    final goal = _goalMs;
+    final ended = s.cur != null ? (goal != null && goal <= now ? goal : null) : last >= pass.from ? last : now;
     final next = passSettle(pass, now, fastEnd: ended);
     if (next != pass || tell) _keep(next);
+    // while the app is open it lets the shield go itself at the goal's minute (every status follows the fast again)
+    _goal?.cancel();
+    _goal = null;
+    if (ready && goal != null && goal > now) {
+      _goal = Timer(Duration(milliseconds: goal - now + 500), () {
+        _ask('status').then((_) {
+          settle();
+          notifyListeners();
+        });
+      });
+    }
   }
 
   Future<void> _keep(TakeoutPass next) async {

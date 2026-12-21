@@ -54,14 +54,17 @@ class _TakeoutSheetState extends State<TakeoutSheet> {
       builder: (c, _) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const SheetHead('断食时挡外卖', lede: '断食一开始就挡住，结束就放开。真有需要，每周可以放开 $passWeekMin 分钟。'),
+          const SheetHead('断食时挡外卖', lede: '断食一开始就挡住，到目标就放开。真有需要，每周可以放开 $passWeekMin 分钟。'),
           Group(children: [
             // Apple's permission sheet can take seconds to come up: the switch moves at once and the line says what is happening
             SwitchRow(key: const ValueKey('to-switch'), title: '断食时挡外卖', sub: t.busy ? '正在请求屏幕使用时间权限…' : '进食窗口不挡', on: t.shown, onChanged: (v) => t.setOn(v)),
             ValueRow('要挡的 App', key: const ValueKey('to-pick'), value: t.count == 0 ? '还没选' : '已选 ${t.count} 个', trailing: const Padding(padding: EdgeInsets.only(left: 8), child: Chev()), onTap: t.pick),
             // her 15 minutes a week: what is left (a tap asks, while a fast runs), or, with the apps open, how long still
             // and the way to put the shield back early
-            if (t.shown && t.open)
+            // at the goal the shield has let go, although the fast runs on (0.282.0): say so, and offer nothing
+            if (t.shown && t.reached)
+              const _TwoLine(key: ValueKey('to-reached'), title: '已到目标', sub: '外卖 App 已经放开', end: SizedBox.shrink())
+            else if (t.shown && t.open)
               _TwoLine(
                 key: const ValueKey('to-open'),
                 title: '外卖 App 开着',
@@ -97,7 +100,7 @@ class _TakeoutSheetState extends State<TakeoutSheet> {
                 ]),
               ),
           ]),
-          if (t.shown && t.open) const Note('提前挡上，没用完的分钟留着这周再用。', size: 13, key: ValueKey('to-early')),
+          if (t.shown && t.open && !t.reached) const Note('提前挡上，没用完的分钟留着这周再用。', size: 13, key: ValueKey('to-early')),
           if (t.auth == 'denied') ...[
             const Note('屏幕使用时间的权限没有打开，所以现在挡不住。可以在 iOS 设置里打开。', key: ValueKey('to-denied')),
             Btn('打开设置', sec: true, onTap: () => launchUrl(Uri.parse('app-settings:'))),
