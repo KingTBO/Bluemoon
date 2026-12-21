@@ -195,10 +195,14 @@ class SetupState extends State<SetupScreen> with TickerProviderStateMixin {
     final fin = kind == 'fin' || kind == 'fly', since = _t - _finAt, n = flow.length;
     _inner = to(_inner, kind == 'wel' ? 1 : 0, 9);
     // the header's moon is the 窗花's own crescent on the first question and nearly whole on the last
-    _wax = to(_wax, fin ? 1 : ((p * (n - 1) - 1) / math.max(1, n - 2)).clamp(0.0, 1.0) * .78, fin ? 6 : 5);
+    _wax = to(_wax, ((p * (n - 1) - 1) / math.max(1, n - 2)).clamp(0.0, 1.0) * .78, 5);
     _ringA = to(_ringA, fin ? 0 : 1, 10);
-    _orbA = to(_orbA, fin && (still || since > .33 || kind == 'fly') ? 1 : 0, 5);
-    _paperA = to(_paperA, fin && (still || since > .52 || kind == 'fly') ? 0 : 1, 6);
+    // The last step: the red paper moon leaves first, at once and as the small crescent it is, and Today's disc comes
+    // in after it. Until 0.285.0 it filled to a whole red disc, grew to Today's size and only then gave way, so the
+    // moon went red before it went white (Tengbo, 2026-12-21: "那个月亮会先变红 再变白 有没有可能把这个变红的 先fade掉
+    // 或者不要了").
+    _paperA = to(_paperA, fin ? 0 : 1, fin ? 12 : 6);
+    _orbA = to(_orbA, fin && (still || since > .2 || kind == 'fly') ? 1 : 0, 5);
     return true;
   }
 
