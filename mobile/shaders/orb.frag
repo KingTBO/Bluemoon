@@ -32,6 +32,7 @@ uniform float uK;
 uniform vec3 uL;
 uniform float uSk;
 uniform float uInk;
+uniform float uSoft;
 uniform sampler2D uAlb;
 uniform sampler2D uRel;
 uniform sampler2D uSun;
@@ -52,9 +53,24 @@ void main(){
  vec2 uv=vec2(fc.x/uRes.x*2.-1.,1.-fc.y/uRes.y*2.);
  float R=84./118.;vec2 q=uv/R;float r=length(q);float px=2./(uRes.x*R);
  float edge=1.-smoothstep(1.-px*1.5,1.,r);
- float fall=exp(-max(r-1.,0.)*5.2)*smoothstep(1.43,1.02,r);
+ float fall=exp(-max(r-1.,0.)*mix(5.2,3.4,uSoft*(1.-uK)))*smoothstep(1.43,1.02,r);
+ // the wedge of light, from 12 o'clock to where the fast has come
+ float ca=fract(1.-atan(uv.x,uv.y)/6.2831853);float ax=uW>0.?ca:1.-ca;float lit=clamp((uP*1.07-ax)/.07,0.,1.);lit=lit*lit*(3.-2.*lit);
+ // With uSoft (轻伴's Today, 0.287.0: "这个月亮上有个fades 很漂亮的fades") the light has no hard edge at all: it falls off over a
+ // wide stretch where the fast is now and comes up softly from 12 o'clock too, both wider toward the rim (Tengbo tried the
+ // line at 12 o'clock back, with a shadow, and took it away again: "还是把线给取消吧"). Outside the ball a halo stands all
+ // round, as in the draft, stronger on the lit side (gl).
+ float sf=uSoft*(1.-uK),gl=lit;
+ if(sf>0.){
+  float full=smoothstep(.93,1.,uP),born=smoothstep(0.,.05,uP);
+  // the distance to the lit sector's nearer edge (its middle line lies at half the fast), signed, inside the sector positive
+  float ph=(fract(ax-uP*.5+.5)-.5)*6.2831853,dl=uP*3.14159265-abs(ph);
+  float w=mix(.05+.22*r,.06+.40*r,.5+.5*sin(ph));
+  float sec=mix(smoothstep(-w,w,sign(dl)*r*sin(min(abs(dl),1.5708)))*born,1.,full);
+  lit=mix(lit,sec,sf);gl=mix(gl,sec,sf);
+ }
  // against the close-up's dark the sun's glow is a deeper orange: Today's pale gold would turn to khaki over night blue
- vec3 gc=mix(mix(vec3(1.,.74,.30),vec3(1.,.55,.13),uK),vec3(.86,.90,1.),uMoon);float ga=mix(uGlow*.5,uHalo*.42,uMoon)*fall*(1.-edge);
+ vec3 gc=mix(mix(vec3(1.,.74,.30),vec3(1.,.55,.13),uK),vec3(.86,.90,1.),uMoon);float ga=mix(mix(uGlow,max(uGlow,.5),sf)*.5,mix(uHalo,max(uHalo,.8),sf)*.42,uMoon)*fall*(1.-edge)*mix(1.,(.5+.7*gl)*mix(1.4,1.,smoothstep(.9,1.,uP)),sf);
  float ink=uInk*(1.-uK);
  // on paper the glow is faint: a warm gold breath round the sun, a soft cream halo round the moon
  gc=mix(gc,mix(vec3(.96,.74,.30),vec3(.96,.92,.86),uMoon),ink);ga*=1.-.45*ink;
@@ -62,7 +78,6 @@ void main(){
  float z=sqrt(max(1.-r*r,0.));vec3 n=vec3(q,z);
  float aa=fract(atan(q.x,q.y)/6.2831853+1.);if(uSw<0.)aa=1.-aa;float ws=clamp(((1.-uMoon)*1.22-aa)/.22,0.,1.);ws=ws*ws*(3.-2.*ws);float mm=uSw==0.?uMoon:1.-ws;
  vec3 L=normalize(vec3(.3,.25,.9));
- float ca=fract(1.-atan(q.x,q.y)/6.2831853);float ax=uW>0.?ca:1.-ca;float lit=clamp((uP*1.07-ax)/.07,0.,1.);lit=lit*lit*(3.-2.*lit);
  mat3 M=rX(uTilt.y)*rY(uTilt.x);vec3 o=M*n,Lo=M*L;
  float lon=atan(o.x,o.z)+uLib.x,lat=asin(clamp(o.y,-1.,1.))+uLib.y;vec2 tc=vec2(lon/6.2831853+.5,lat/3.14159265+.5);
  vec2 st=vec2(fract(tc.x),clamp(tc.y,0.,1.));

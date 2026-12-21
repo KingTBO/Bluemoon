@@ -50,14 +50,10 @@ Future<Store> open(WidgetTester t,
   final s = Store();
   await s.load();
   // the phone's size for MediaQuery too (setSurfaceSize alone leaves it at the test's 800 x 600, and every page
-  // would think it is on a short phone). Not yet for a phone under 700 pt high: Today, waiting behind setup,
-  // overflows there by 3.5 pt on a 375 x 667 phone (its own layout, issue 591), and setup's pages read "short" from
-  // the test's 600 all the same.
-  if (size.height >= 700) {
-    t.view.devicePixelRatio = 1;
-    t.view.physicalSize = size;
-    addTearDown(t.view.reset);
-  }
+  // would think it is on a short phone), also under 700 pt since 轻伴's Today fits a 375 x 667 phone (0.287.0, issue 591)
+  t.view.devicePixelRatio = 1;
+  t.view.physicalSize = size;
+  addTearDown(t.view.reset);
   await t.binding.setSurfaceSize(size);
   await t.pumpWidget(App(store: s));
   await step(t);
