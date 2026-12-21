@@ -26,6 +26,7 @@ import '../ui/ph.dart';
 import '../ui/roll.dart';
 import '../ui/ruler.dart';
 import '../ui/sheet.dart';
+import '../ui/sky.dart' show SkyTheme;
 import '../ui/spring_look.dart';
 import '../ui/theme.dart';
 import '../ui/wheel.dart';
@@ -334,7 +335,9 @@ class SetupState extends State<SetupScreen> with TickerProviderStateMixin {
     final k = flow[target ?? step];
     if (springOn && !reduce) _spin = kind == 'wel' ? 520 : 300; // the ring spins up as it leaves, and settles
     _moveMoon(target: target);
-    if (k == 'plan' || k == 'hours') {
+    // Bluemoon's plan page only: 轻伴's hours page shows its number at once (Tengbo, 2026-12-21: "已经写了16小时 但是 他
+    // 还是会滚动一下 我觉得没必要了 直接就放在16就行")
+    if (k == 'plan') {
       Future.delayed(const Duration(milliseconds: 380), () {
         if (mounted && key == k) setState(() => roll++);
       });

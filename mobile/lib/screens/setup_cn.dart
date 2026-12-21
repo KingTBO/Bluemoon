@@ -204,7 +204,8 @@ extension _Cn on SetupState {
     // [fit] (the title): a line never breaks inside itself; on a narrow phone or with large text it shrinks to stay whole
     Widget line(String t, Key? k) => Padding(
           padding: EdgeInsets.only(left: cnHang(t) * em),
-          child: fit ? FittedBox(fit: BoxFit.scaleDown, child: Text(t, key: k, maxLines: 1, softWrap: false, style: st)) : Text(t, key: k, textAlign: TextAlign.center, style: st),
+          // a line that shrinks keeps its full height, so what is under a long title starts where it does under a short one
+          child: fit ? SizedBox(height: em * (st.height ?? 1.2), child: FittedBox(fit: BoxFit.scaleDown, child: Text(t, key: k, maxLines: 1, softWrap: false, style: st))) : Text(t, key: k, textAlign: TextAlign.center, style: st),
         );
     if (lines.length == 1) return line(text, key);
     return Column(key: key, mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [for (final t in lines) line(t, null)]);
@@ -212,9 +213,11 @@ extension _Cn on SetupState {
 
   /// The title block: a large centred title (one line where the words allow, "这个应该写在一行里"; two at most, broken by
   /// hand) and one line under it. It keeps [minH] whatever its words, so what follows starts at the same height on
-  /// the pages of a kind: 124 under a one-line title, 150 under the two lines of the weights.
+  /// the pages of a kind: 124 under a one-line title, 150 under the two lines of the weights. A second line under the
+  /// title adds its own height ([cnLedeLine]), so the space between the words and what follows is the same as on the
+  /// other pages (Tengbo, 2026-12-21, on the takeout page: "它的布局及其的紧凑 每段之间的间隙和其他的布局都不一样").
   Widget _cnHead(_Ink ink, String title, String lede, {double minH = 124}) => ConstrainedBox(
-        constraints: BoxConstraints(minHeight: _cnShort ? math.min(minH, 132) : minH),
+        constraints: BoxConstraints(minHeight: (_cnShort ? math.min(minH, 132) : minH) + ('\n'.allMatches(lede).length) * cnLedeLine),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           const SizedBox(height: 10),
           Semantics(
@@ -226,6 +229,9 @@ extension _Cn on SetupState {
           const SizedBox(height: 16),
         ]),
       );
+
+  /// the height of one line under a title: 15 pt at 1.45
+  static const cnLedeLine = 15 * 1.45;
 
   /// the pages with a ruler, where a swipe back begins only at the left edge
   static const cnRuled = {'hours', 'start', 'weight', 'goal'};
@@ -600,7 +606,7 @@ extension _Cn on SetupState {
                     : _cnLine(nick, ink, key: const ValueKey('obNick'));
     return [
       _cnHead(ink, '每天想断多久？', '滑一滑尺子，选个舒服的。以后随时能改。'),
-      _cnRead(ink, Roll(key: const ValueKey('obBigN'), text: '$h', play: roll, style: _cnBig(ink)), '小时'),
+      _cnRead(ink, Text('$h', key: const ValueKey('obBigN'), style: _cnBig(ink)), '小时'),
       Padding(
         padding: const EdgeInsets.only(top: 10),
         child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [

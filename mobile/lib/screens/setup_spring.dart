@@ -220,7 +220,7 @@ extension _Spring on SetupState {
                   onPointerCancel: (_) => _dragA = null,
                 ),
               ),
-            // the real moon (the sun by day) the paper disc turns into, where Today's disc is
+            // Today's own disc in the season (the ink-wash moon, the gold sun by day) the paper disc turns into, where Today's is
             if (_orbA > .001)
               Positioned(
                 left: r.left,
@@ -229,14 +229,17 @@ extension _Spring on SetupState {
                 height: 236,
                 child: IgnorePointer(
                   child: AnimatedOpacity(
-                    opacity: fade,
+                    // this.fade: a bare `fade` here is core/sun.dart's constant (1/3), which drew this disc at a third
+                    // of its strength until 0.284.0
+                    opacity: this.fade,
+                    key: const ValueKey('obSpringOrb'),
                     duration: const Duration(milliseconds: 350),
                     child: Opacity(
                       opacity: _orbA.clamp(0.0, 1.0),
                       child: Transform.scale(
                         scale: r.width / 236,
                         alignment: Alignment.topLeft,
-                        child: Orb(size: 236, direct: true, p: 1, wane: false, moon: moonV, night: true, full: false, boost: boost, label: L(context, 'The moon.', '月亮。')),
+                        child: Orb(size: 236, direct: true, p: 1, wane: false, moon: moonV, night: !finSun, full: false, boost: boost, label: L(context, 'The moon.', '月亮。'), ink: true),
                       ),
                     ),
                   ),

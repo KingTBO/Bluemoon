@@ -493,6 +493,27 @@ void main() {
       await step(t, 900);
     }
 
+    testWidgets('多久: the number stands at its hours when the page arrives, and never rolls', (t) async {
+      // "已经写了16小时 但是 他还是会滚动一下 我觉得没必要了 直接就放在16就行" (Tengbo, 2026-12-21)
+      await open(t, festive: false, size: const Size(393, 852));
+      await tapCta(t, '开始');
+      await t.tap(k('why-snack'));
+      await step(t, 300);
+      await tapCta(t, '继续');
+      await step(t, 3500);
+      await tapCta(t, '暂时不用');
+      await t.tap(k('fasted-before'));
+      await step(t, 300);
+      await t.tap(find.text('继续'));
+      for (var ms = 0; ms <= 1600; ms += 50) {
+        await t.pump(const Duration(milliseconds: 50));
+        if (at(t) != 'hours') continue;
+        expect(t.widget(k('obBigN')), isA<Text>().having((x) => x.data, 'the number', '16'), reason: 'at $ms ms');
+        expect(find.byType(ShaderMask), findsNothing, reason: 'no rolling digits at $ms ms');
+      }
+      expect(at(t), 'hours');
+    });
+
     testWidgets('多久: a slide to the right over the number, the line or under the ruler stays on the page', (t) async {
       await open(t, festive: false, size: const Size(393, 852));
       await toBefore(t);
