@@ -140,11 +140,22 @@ void main() {
     expect(stages(t).map((g) => g.id), isNot(contains('fat')), reason: 'fat begins at 18 h, past this plan');
   });
 
+  for (final scale in [1.35, 2.0]) {
+    testWidgets('larger text ($scale) on a 360 pt phone: the body\'s lines and the row of times stay inside their heights', (t) async {
+      t.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+      await openFast(t, size: const Size(360, 780));
+      expect(t.takeException(), isNull);
+      expect(t.getSize(k('qbBody')).height, QbToday.bodyH);
+    });
+  }
+
   testWidgets('a tap on the body opens "Your body now"', (t) async {
     await openFast(t);
     await t.tap(k('qbBody'));
     await step(t, 800);
-    expect(find.text('这次断食的阶段'), findsOneWidget);
+    expect(k('cnPage3'), findsOneWidget, reason: '轻伴\'s own sheet (0.288.0), on the stage now');
+    expect(find.text('身体在做什么'), findsOneWidget);
   });
 
   testWidgets('the stage now floats where the light has come, and the stages paint at every moment of a fast', (t) async {

@@ -12,8 +12,14 @@ import 'theme.dart';
 
 /// A sheet from the bottom, like the web app's .sheet: system background, 34 pt corners, a grab handle,
 /// a title with a close button, and a soft blurred scrim behind it.
-Future<T?> showSheet<T>(BuildContext context, WidgetBuilder builder) =>
-    Navigator.of(context, rootNavigator: true).push<T>(SheetRoute<T>(builder: (c) => _SheetFrame(child: Builder(builder: builder))));
+///
+/// [look] gives the sheet its own paper, ink and handle colour instead of the system's (轻伴's "身体此刻" on the season's
+/// paper, 0.288.0); every other sheet leaves it out.
+Future<T?> showSheet<T>(BuildContext context, WidgetBuilder builder, {SheetLook? look}) =>
+    Navigator.of(context, rootNavigator: true).push<T>(SheetRoute<T>(builder: (c) => _SheetFrame(look: look, child: Builder(builder: builder))));
+
+/// A sheet's own colours: its background, the colour of its words and of the handle on top.
+typedef SheetLook = ({Color bg, Color ink, Color grab});
 
 /// A sheet that a finger pulls up from the bottom (Today's swipe up): it rises as far as the finger has gone, and when
 /// the finger lets go it carries on at the finger's speed, or falls back if it was let go early.
@@ -22,9 +28,10 @@ Future<T?> showSheet<T>(BuildContext context, WidgetBuilder builder) =>
 /// every finger off the screen (Flutter's Navigator cancels them), which would end the pull as it began. When the
 /// finger lets go, the same sheet, in the same place, becomes an ordinary [SheetRoute] and finishes opening as one.
 class SheetPull {
-  SheetPull._(this._nav, this._builder) : _f = AnimationController.unbounded(vsync: _nav, value: 0);
+  SheetPull._(this._nav, this._builder, this._look) : _f = AnimationController.unbounded(vsync: _nav, value: 0);
   final NavigatorState _nav;
   final WidgetBuilder _builder;
+  final SheetLook? _look;
   final AnimationController _f; // how far up, 0 to 1
   final _frame = GlobalKey();
   OverlayEntry? _entry;
@@ -35,16 +42,16 @@ class SheetPull {
   static const _spring = SpringDescription(mass: 1, stiffness: 522.35, damping: 45.7099552);
   static const _scrim = Color(0x3D000000);
 
-  static SheetPull? start(BuildContext context, WidgetBuilder builder) {
+  static SheetPull? start(BuildContext context, WidgetBuilder builder, {SheetLook? look}) {
     final nav = Navigator.of(context, rootNavigator: true), over = nav.overlay;
     if (over == null) return null;
-    final p = SheetPull._(nav, builder);
+    final p = SheetPull._(nav, builder, look);
     p._entry = OverlayEntry(builder: p._build);
     over.insert(p._entry!);
     return p;
   }
 
-  Widget _sheet() => _SheetFrame(key: _frame, child: Builder(builder: _builder));
+  Widget _sheet() => _SheetFrame(key: _frame, look: _look, child: Builder(builder: _builder));
 
   // the route's own picture: its scrim darkening and blurring with the sheet, and the sheet rising from the bottom
   Widget _build(BuildContext context) => AnimatedBuilder(
@@ -192,7 +199,8 @@ Future<T?> showFloat<T>(BuildContext context, WidgetBuilder builder) => showGene
 /// pages inside the sheet still wins its own drags, and a sheet scrolled down scrolls back to its top first.
 class _SheetFrame extends StatefulWidget {
   final Widget child;
-  const _SheetFrame({super.key, required this.child});
+  final SheetLook? look;
+  const _SheetFrame({super.key, required this.child, this.look});
   @override
   State<_SheetFrame> createState() => _SheetFrameState();
 }
@@ -307,9 +315,9 @@ class _SheetFrameState extends State<_SheetFrame> {
         child: Container(
           key: const ValueKey('sheetFrame'),
           width: double.infinity,
-          decoration: BoxDecoration(color: p.bg, borderRadius: const BorderRadius.vertical(top: Radius.circular(34))),
+          decoration: BoxDecoration(color: widget.look?.bg ?? p.bg, borderRadius: const BorderRadius.vertical(top: Radius.circular(34))),
           child: DefaultTextStyle(
-            style: TextStyle(fontFamily: kFont, fontSize: 17, height: 1.3, color: p.label, letterSpacing: -.2),
+            style: TextStyle(fontFamily: kFont, fontSize: 17, height: 1.3, color: widget.look?.ink ?? p.label, letterSpacing: -.2),
             child: Listener(
               onPointerDown: _down,
               onPointerMove: (e) {
@@ -332,7 +340,7 @@ class _SheetFrameState extends State<_SheetFrame> {
                           width: 36,
                           height: 5,
                           margin: const EdgeInsets.only(bottom: 12),
-                          decoration: BoxDecoration(color: p.label3, borderRadius: BorderRadius.circular(3)),
+                          decoration: BoxDecoration(color: widget.look?.grab ?? p.label3, borderRadius: BorderRadius.circular(3)),
                         ),
                       ),
                       widget.child,

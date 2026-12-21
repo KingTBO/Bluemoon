@@ -26,6 +26,7 @@ Future<ValueNotifier<MoonInfo?>> moon(
   double amt = 1,
   SkyTheme sky = SkyTheme.night,
   bool ink = false,
+  double text = 1,
 }) async {
   MoonCloseUp.reset();
   Orb.flat = false;
@@ -41,7 +42,7 @@ Future<ValueNotifier<MoonInfo?>> moon(
     Lang(
       zh: zh,
       child: MediaQuery(
-        data: MediaQueryData(size: size, padding: const EdgeInsets.only(top: 59, bottom: 34), disableAnimations: reduce),
+        data: MediaQueryData(size: size, padding: const EdgeInsets.only(top: 59, bottom: 34), disableAnimations: reduce, textScaler: TextScaler.linear(text)),
         child: CupertinoApp(
           home: SkyScope(
             c: sky,

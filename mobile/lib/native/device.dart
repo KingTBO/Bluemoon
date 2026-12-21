@@ -73,6 +73,35 @@ class Device {
     };
   }
 
+  /// 轻伴's moon clock (0.288.0): keep the screen on while the close-up stands there as a screensaver, and let it go
+  /// again. The phone's own setting comes back the moment [on] is false; nothing is asked of the person.
+  @visibleForTesting
+  static bool awakeNow = false;
+  static Future<void> awake(bool on) async {
+    if (awakeNow == on) return;
+    awakeNow = on;
+    try {
+      await _ch.invokeMethod<void>('awake', {'on': on});
+    } on MissingPluginException {
+      // tests and the web build
+    } on PlatformException {
+      // the screen dims as the phone is set to
+    }
+  }
+
+  /// Whether the phone is on a charger (or full on one). False where it can't say.
+  static Future<bool> charging() async {
+    try {
+      return await _ch.invokeMethod<bool>('charging').timeout(const Duration(seconds: 2)) ?? false;
+    } on MissingPluginException {
+      return false;
+    } on PlatformException {
+      return false;
+    } on TimeoutException {
+      return false;
+    }
+  }
+
   /// Reads the zone into [deviceZoneName]; keeps the old value when the phone can't say (tests, the web build).
   static Future<void> loadZone() async {
     try {

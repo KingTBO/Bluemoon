@@ -24,6 +24,7 @@ import '../ui/icons.dart';
 import '../ui/ph.dart';
 import '../ui/l10n.dart';
 import '../ui/moon_closeup.dart';
+import '../ui/moon_still.dart';
 import '../ui/orb.dart';
 import '../ui/sheet.dart';
 import '../ui/sky.dart';
@@ -726,6 +727,40 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
     if (s.springLanternNight(t, moonNow)) {
       mi = MoonInfo(pill: mi.pill.replaceFirst(skyName, '元宵'), cap: mi.cap, time: mi.time, spoken: mi.spoken, lantern: true, greet: '元宵快乐，月亮圆满。');
     }
+    // 轻伴's moon clock (0.288.0; Tengbo, 2026-12-21, picked "丙 月亮钟" after "如果这个说明清楚了 就不需要剩余时间了"): the
+    // pill says the fast in two plain lines with a ring, in hours, and the lower half is the time of day, the 农历 date and
+    // one line with the stage and when the fast is complete. No countdown there (lib/ui/moon_still.dart).
+    if (isChina) {
+      final lu = lunarOf(dayKey(t)), nowD = DateTime.fromMillisecondsSinceEpoch(t);
+      final date = '${lu != null ? '${lu.name} · ' : ''}周${const ['一', '二', '三', '四', '五', '六', '日'][nowD.weekday - 1]}';
+      final sky1 = mi.lantern ? '元宵' : skyName, minute = nowD.hour * 60 + nowD.minute;
+      MoonStill st;
+      if (mode == 'fast' && !brk && !chd && bigText == null) {
+        final done = el >= goal, fin = clockMs(cur!.start + (goal * H).round());
+        final goalTxt = goal == goal.roundToDouble() ? '${goal.round()}' : goal.toStringAsFixed(1);
+        final id = showNow && !done ? body[bodyStage(math.max(el, 0))].id : '';
+        st = MoonStill(
+          top: '$sky1 · 已断食 ${el < 1 ? '${(el * 60).floor()} 分钟' : '${el.floor()} 小时'}',
+          sub: done ? '目标 $goalTxt 小时 · 已达成' : '目标 $goalTxt 小时 · 已完成 ${(el / goal * 100).floor()}%',
+          ring: done ? 1 : (el / goal).clamp(0.0, 1.0),
+          clock: clockMs(t),
+          date: date,
+          stage: id,
+          line: done ? '达成于 $fin' : (id.isEmpty ? '$fin 完成' : '${nowTx[id]!.n[1]} · $fin 完成'),
+          // the sheet's own first sentence about the stage
+          note: id.isEmpty ? '' : '${nowTx[id]!.t[1].split('。').first}。',
+          minute: minute,
+        );
+      } else if (mode == 'eat' && !brk && !chd && bigText == null && clock != null) {
+        // the eating window: no ring and no countdown, the next fast as a clock time
+        st = MoonStill(top: '$sky1 · 进食中', sub: '下次断食 $clock', clock: clockMs(t), date: date, minute: minute);
+      } else {
+        // no fast: Today's own words in one quiet line, never a call to start
+        final own = bigText != null ? '$k · $bigText' : (clock != null ? '$k $clock' : (alt.isEmpty ? k : '$k · $alt'));
+        st = MoonStill(top: sky1, clock: clockMs(t), date: date, line: own, minute: minute);
+      }
+      mi = MoonInfo(pill: mi.pill, cap: mi.cap, time: mi.time, spoken: mi.spoken, lantern: mi.lantern, greet: mi.greet, still: st);
+    }
     if (_moonInfo.value != mi) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _moonInfo.value = mi;
@@ -818,14 +853,15 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
                       if (offBar) _offBar(c, offA, chd, t),
                       const Spacer(flex: 4),
                       Padding(
-                        padding: EdgeInsets.only(top: 6 + (qb ? QbToday.pad : 0), bottom: qb ? QbToday.pad : 0),
+                        // 轻伴's dial: the stack is the disc and the room its stages take, so each seal can take a tap
+                        padding: const EdgeInsets.only(top: 6),
                         child: Stack(
                           clipBehavior: Clip.none,
                           children: [
                             if (qb)
                               Positioned(
-                                left: -QbToday.pad,
-                                top: -QbToday.pad,
+                                left: 0,
+                                top: 0,
                                 width: discSize + 2 * QbToday.pad,
                                 height: discSize + 2 * QbToday.pad,
                                 child: IgnorePointer(
@@ -834,7 +870,9 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
                                   ),
                                 ),
                               ),
-                            KeyedSubtree(
+                            Padding(
+                              padding: EdgeInsets.all(qb ? QbToday.pad : 0),
+                              child: KeyedSubtree(
                               key: TodayScreen.orbSpot,
                               child: Orb(
                                 key: const ValueKey('orb'),
@@ -852,10 +890,27 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
                                 ink: c.paper,
                                 soft: qb,
                               ),
+                              ),
                             ),
                             // 轻伴's 节后轻断季: a small seal with the 农历 date at the disc's right, like a painter's mark
                             if (c.paper && lunarOf(dayKey(t)) != null)
-                              Positioned(left: qb ? discSize / 2 + w / 2 - 16 - 26 : discSize + 10, top: qb ? -QbToday.pad : 2, child: SpringSeal(lunarOf(dayKey(t))!.name)),
+                              Positioned(left: qb ? QbToday.pad + discSize / 2 + w / 2 - 16 - 26 : discSize + 10, top: qb ? 0 : 2, child: SpringSeal(lunarOf(dayKey(t))!.name)),
+                            // each stage's seal opens its own page of 身体此刻 (0.288.0; Tengbo, 2026-12-21: "点那个印记的时候
+                            // 弹窗可以看到完整信息"): 44 pt round the seal, above the moon's own tap
+                            if (qb && showNow)
+                              for (final sp in QbToday.spots(discSize, QbToday.stages(el, goal), el < goal ? (el / goal).clamp(0.0, 1.0) : null))
+                                Positioned(
+                                  left: QbToday.pad + discSize / 2 + sp.at.dx - 22,
+                                  top: QbToday.pad + discSize / 2 + sp.at.dy - 22,
+                                  width: 44,
+                                  height: 44,
+                                  child: Semantics(
+                                    button: true,
+                                    label: '${nowTx[sp.id]!.n[1]}，${sp.state == 2 ? '现在' : (sp.state == 1 ? '已过' : '还没到')}，看这一段',
+                                    excludeSemantics: true,
+                                    child: GestureDetector(key: ValueKey('qbSeal_${sp.id}'), behavior: HitTestBehavior.opaque, onTap: () => nowSheet(context, s, at: sp.id)),
+                                  ),
+                                ),
                           ],
                         ),
                       ),
