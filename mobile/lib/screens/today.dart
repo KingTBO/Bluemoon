@@ -33,6 +33,8 @@ import 'friends_sky_cn.dart' show cnSong;
 import '../ui/theme.dart';
 import '../ui/today_parts.dart';
 import '../ui/toast.dart';
+import '../ui/today_dial.dart';
+import '../core/edition.dart';
 import 'last_fast_sheet.dart';
 import 'me_sheets.dart';
 import 'ram_eid.dart';
@@ -430,7 +432,8 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
     final moonNow = sk.moon >= .5;
     final skyName = zh ? sk.sky.zh : sk.sky.en;
     // in Ramadan the pill names the sky's next turn as a clock time: the countdown on Today is iftar's
-    final turnAt = moonNow ? sun.rise : sun.set, countDown = (mode == 'fast' || mode == 'eat') && !rmd && !ramF;
+    final turnAt = moonNow ? sun.rise : sun.set, countDown = (mode == 'fast' || mode == 'eat') && !rmd && !ramF && !isChina;
+    // 轻伴 (0.287.0): the pill names the sky's next turn as a clock time; the moon, not the pill, says how far the fast has come
     final left = math.max(1, ((((turnAt - hp) % 24 + 24) % 24) * 60).round());
     final evEn = moonNow ? 'Sunrise' : 'Sunset', evZh = moonNow ? '日出' : '日落';
     final skyTxt = countDown ? (zh ? '${hmTxt(left, zh)}后$evZh' : '$evEn in ${hmTxt(left, zh)}') : (zh ? '$evZh ' : '$evEn ') + clockH(turnAt);
@@ -729,6 +732,13 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
       });
     }
     final offBar = offA != null || chd;
+    // 轻伴's Today (0.287.0, Tengbo picked "甲 月亮表盘" after its draft in Figma): while a fast runs the stages float round
+    // the moon, the body leads under it and the time is one row; the season's card and the cheat days wait until it ends
+    // (lib/ui/today_dial.dart). With no fast there is nothing to count down, so the curve goes and the last fast's line
+    // always shows.
+    final qb = isChina && mode == 'fast' && !brk && !chd && !rmd && !ramF && !sunF;
+    final qbRest = isChina && !qb && !brk && !chd && !rmd && !ramF;
+    if (qbRest && lastLine != null) tip = (txt: '', quiet: true);
 
     // first-time hints: one at a time, each until it is done, the next on the next visit (Tengbo picked A, 2026-12-04)
     final hint = _hintNow(mode, brk || chd || offBar || rmd || ramF, showNow);
@@ -764,9 +774,14 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
           builder: (context, box) {
             final top = math.max(mq.padding.top, 14.0), bottom = tabBarRoom(mq) + 12;
             final trackW = w - 32, trackH = 64 * trackW / 342;
-            final fixed = top + 48 + (offBar ? 52 : 0) + 6 + 4 + 20 + bigSize + 6 + 48 + 12 + trackH + 48 + (streakOn ? (streakOpen ? 70 : 60) : 0) + (spN != null ? 74 : 0) + 14 + (hint == 'body' || words ? 48 : 0) + 54 + (sun0 != null ? 62 : 0) + (late != null ? 52 : 0) + bottom;
-            final ds = ((box.maxHeight - fixed) / 236).clamp(.4, 1.0);
-            final discSize = 236 * ds;
+            final fixed0 = top + 48 + (offBar ? 52 : 0) + 6 + 4 + 20 + bigSize + 6 + 48 + 12 + trackH + 48 + (streakOn ? (streakOpen ? 70 : 60) : 0) + (spN != null ? 74 : 0) + 14 + (hint == 'body' || words ? 48 : 0) + 54 + (sun0 != null ? 62 : 0) + (late != null ? 52 : 0) + bottom;
+            // 轻伴 while fasting: the disc, its stages round it, the body's lines and the times row (no big number, no curve, no card)
+            final fixed = qb
+                ? top + 48 + (offBar ? 52 : 0) + 6 + 2 * QbToday.pad + 4 + QbToday.bodyH + QbToday.timesH + 14 + (hint == 'body' || words ? 48 : 0) + 54 + bottom
+                : (qbRest ? fixed0 - 12 - trackH - 48 + 8 : fixed0);
+            final dMax = qb ? QbToday.discMax : 236.0;
+            final ds = ((box.maxHeight - fixed) / dMax).clamp(.4, 1.0);
+            final discSize = dMax * ds;
             final discTop = top + 48 + (offBar ? 52 : 0) + 6;
             return GestureDetector(
               key: const ValueKey('todayPull'),
@@ -803,10 +818,22 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
                       if (offBar) _offBar(c, offA, chd, t),
                       const Spacer(flex: 4),
                       Padding(
-                        padding: const EdgeInsets.only(top: 6),
+                        padding: EdgeInsets.only(top: 6 + (qb ? QbToday.pad : 0), bottom: qb ? QbToday.pad : 0),
                         child: Stack(
                           clipBehavior: Clip.none,
                           children: [
+                            if (qb)
+                              Positioned(
+                                left: -QbToday.pad,
+                                top: -QbToday.pad,
+                                width: discSize + 2 * QbToday.pad,
+                                height: discSize + 2 * QbToday.pad,
+                                child: IgnorePointer(
+                                  child: ExcludeSemantics(
+                                    child: CustomPaint(key: const ValueKey('qbDial'), painter: QbDial(c: c, box: discSize, stages: showNow ? QbToday.stages(el, goal) : const [])),
+                                  ),
+                                ),
+                              ),
                             KeyedSubtree(
                               key: TodayScreen.orbSpot,
                               child: Orb(
@@ -827,13 +854,47 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
                             ),
                             // 轻伴's 节后轻断季: a small seal with the 农历 date at the disc's right, like a painter's mark
                             if (c.paper && lunarOf(dayKey(t)) != null)
-                              Positioned(left: discSize + 10, top: 2, child: SpringSeal(lunarOf(dayKey(t))!.name)),
+                              Positioned(left: qb ? discSize / 2 + w / 2 - 16 - 26 : discSize + 10, top: 2, child: SpringSeal(lunarOf(dayKey(t))!.name)),
                           ],
                         ),
                       ),
                       const Spacer(flex: 2),
-                      _read(c, k, alt, bigText, bigSec, set, greet, bigSize, tip, showNow && tip.quiet, el, cur, last: tip.quiet ? lastLine : null, clock: clock),
-                      _track(
+                      if (qb) ...[
+                        Padding(
+                          padding: const EdgeInsets.only(top: 4),
+                          child: QbBody(
+                            c: c,
+                            el: el,
+                            goal: goal,
+                            start: cur!.start,
+                            stages: showNow,
+                            note: tip.quiet || el >= goal ? null : tip.txt,
+                            flame: showNow && flameAt(el, goal) != null
+                                ? AnimatedBuilder(animation: _kindle, builder: (context, _) => Flame(key: const ValueKey('bodyFlame'), size: 26, box: 30, scale: _kScale(_kv), glow: _kGlow(_kv)))
+                                : null,
+                            onTap: showNow ? () => nowSheet(context, s) : null,
+                          ),
+                        ),
+                        QbTimes(
+                          c: c,
+                          a: clockMs(a0),
+                          b: clockMs(a1),
+                          gA: gA,
+                          gB: gB,
+                          midCap: el >= goal ? '已超出' : (s.showElapsed ? '已断食' : '还剩'),
+                          mid: el >= goal ? hmTxt(((el - goal) * 60).floor(), true) : hmTxt(s.showElapsed ? (el * 60).floor() : ((goal - el) * 60).ceil(), true),
+                          onEdit: () => startEdit(context, s, this),
+                          onMid: el >= goal
+                              ? null
+                              : () {
+                                  s.toggleElapsed();
+                                  Haptics.play('light');
+                                  setState(() {});
+                                },
+                        ),
+                      ] else
+                        _read(c, k, alt, bigText, bigSec, set, greet, bigSize, tip, showNow && tip.quiet, el, cur, last: tip.quiet ? lastLine : null, clock: clock),
+                      if (!qb && !qbRest) _track(
                         c,
                         n,
                         tt,
@@ -853,8 +914,8 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
                         prays: prays,
                         prNext: prNext,
                       ),
-                      if (spN != null && spSe != null) _spring(spN, spSe, sf, st, dots, offA == null, sf.isEmpty),
-                      if (streakOn) _streak(c, st, cm, dots, offA != null, sf.isEmpty),
+                      if (!qb && spN != null && spSe != null) _spring(spN, spSe, sf, st, dots, offA == null, sf.isEmpty),
+                      if (!qb && streakOn) _streak(c, st, cm, dots, offA != null, sf.isEmpty),
                       const Spacer(flex: 6),
                       ConstrainedBox(constraints: const BoxConstraints(minHeight: 14)),
                       // step 2: "See how your body is doing", in room of its own above the button (the disc gives way on small phones)
