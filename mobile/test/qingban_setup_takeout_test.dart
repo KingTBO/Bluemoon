@@ -215,6 +215,8 @@ void main() {
           await open(t, size: size, festive: festive, dark: dark);
           final w = size.width;
           await toBefore(t);
+          // the space under the title's words on a page with one line there
+          final gap1 = r(t, 'fasted-first').top - t.getRect(find.text('没断过也没关系，我陪你慢慢来。')).bottom;
           await on(t, 'safety');
           await health(t);
           final before = t.getRect(find.descendant(of: k('obCta'), matching: find.byType(DecoratedBox)).first);
@@ -234,6 +236,10 @@ void main() {
           final h1 = t.getRect(find.descendant(of: k('scroll-takeout'), matching: find.byWidgetPredicate((x) => x is Semantics && x.properties.header == true)).first);
           expect(h1.center.dx, closeTo(w / 2, .5), reason: 'the title is centred');
           expect(t.getSize(find.text('要我帮你挡住外卖吗？')).height, lessThan(50), reason: 'the title is on one line');
+          // "它的布局及其的紧凑 每段之间的间隙和其他的布局都不一样" (Tengbo, 2026-12-21): two lines under the title here,
+          // and the same space between them and the choices as on the other pages
+          expect(r(t, 'takeout-yes').top - t.getRect(find.text('真有需要，每周我给你放开 15 分钟。')).bottom, closeTo(gap1, .5), reason: 'the space under the words is the same as on the page 以前断过食吗');
+          expect(r(t, 'takeout-no').top - r(t, 'takeout-yes').bottom, closeTo(10, .5), reason: 'the choices are 10 apart, as everywhere');
           final note = r(t, 'obToNote');
           expect(note.center.dx, closeTo(w / 2, .5), reason: 'the privacy line is centred');
           expect(note.left, greaterThanOrEqualTo(24 - .5));
