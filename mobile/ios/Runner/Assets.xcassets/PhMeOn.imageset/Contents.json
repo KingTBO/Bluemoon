@@ -1,0 +1,22 @@
+{
+  "images": [
+    {
+      "idiom": "universal",
+      "filename": "PhMeOn@2x.png",
+      "scale": "2x"
+    },
+    {
+      "idiom": "universal",
+      "filename": "PhMeOn@3x.png",
+      "scale": "3x"
+    }
+  ],
+  "info": {
+    "version": 1,
+    "author": "tool/ph_tab_icons.mjs"
+  },
+  "properties": {
+    "template-rendering-intent": "template",
+    "preserves-vector-representation": false
+  }
+}

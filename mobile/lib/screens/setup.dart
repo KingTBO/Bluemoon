@@ -10,8 +10,10 @@ import '../core/core.dart';
 import '../core/edition.dart';
 import '../core/ramadan.dart' show ramadanOn;
 import '../core/season.dart';
+import '../core/takeout_pass.dart' show passWeekMin;
 import '../native/haptics.dart';
 import '../native/location.dart';
+import '../native/takeout_shield.dart';
 import '../state/friends.dart';
 import '../state/season.dart';
 import '../state/store.dart';
@@ -20,7 +22,9 @@ import '../ui/icons.dart';
 import '../ui/l10n.dart';
 import '../ui/orb.dart';
 import '../ui/papercut.dart';
+import '../ui/ph.dart';
 import '../ui/roll.dart';
+import '../ui/ruler.dart';
 import '../ui/sheet.dart';
 import '../ui/spring_look.dart';
 import '../ui/theme.dart';
@@ -33,6 +37,7 @@ import 'import_sheets.dart';
 import 'today.dart';
 import '../core/now.dart';
 
+part 'setup_cn.dart';
 part 'setup_spring.dart';
 part 'setup_steps.dart';
 
@@ -51,7 +56,8 @@ String _ymd(DateTime d) => '${d.year}-${'${d.month}'.padLeft(2, '0')}-${'${d.day
 
 class SetupAnswers {
   String fasted = 'first';
-  String? sex; // 轻伴 only: 'f', 'm' or 'x' (不想说), asked on the health step
+  String? sex; // 轻伴 only: 'f' or 'm', asked on the health step; null when left empty
+  bool? takeout; // 轻伴 only: her tap on the takeout question (好，帮我挡住 / 先不用); null until she taps, which reads as the shield's own state, off on a new phone
   List<String> why = [];
   String? whyLast;
   List<String> safe = [];
@@ -79,7 +85,15 @@ class SetupAnswers {
 
   /// welcome, why, sky, plan, safety, then the starting point (birthday and weights) only for "Lose weight" (never in Care mode), then for people who
   /// have fasted before their past fasts from another app (the last question, so tired people can skip it), then You're set
-  List<String> flow() => ['welcome', 'why', 'sky', 'plan', 'safety', if (has('lose') && !risky && !skip) 'body', if (before && !isChina) 'import', 'summary'];
+  ///
+  /// 轻伴 asks one thing a page (0.278.0, setup_cn.dart): the plan is 断过食吗, 多久 and 几点, and the starting point is
+  /// 生日, 体重 and 目标.
+  ///
+  /// 轻伴 on an iPhone that can shield apps asks once, after the health answers, whether to block takeout apps while
+  /// fasting (0.281.0, Tengbo picked "甲 单独问一页"); never in Care mode, where the feature does not exist.
+  List<String> flow() => isChina
+      ? ['welcome', 'why', 'sky', 'before', 'hours', 'start', 'safety', if (TakeoutShield.i.ready && !risky) 'takeout', if (has('lose') && !risky && !skip) ...['bday', 'weight', 'goal'], 'summary']
+      : ['welcome', 'why', 'sky', 'plan', 'safety', if (has('lose') && !risky && !skip) 'body', if (before) 'import', 'summary'];
 
   /// setup has no fasts yet: 23 h for people who have fasted before, 16 h for first-timers, 13 h in Care mode
   int cMax() => customMax(Profile(fastedBefore: before, safety: risky), const []);
@@ -91,7 +105,11 @@ class SetupScreen extends StatefulWidget {
 
   /// after Open Bluemoon, once the sun has landed on Today
   final VoidCallback onGone;
-  const SetupScreen({super.key, required this.store, required this.onGone});
+
+  /// Open Bluemoon was tapped and this layer starts to leave: the app under it gets the second before [onGone] to put
+  /// its tab bar up, so the bar is there when Today shows through (0.278.0; Apple's own bar takes a moment to arrive)
+  final VoidCallback? onLeaving;
+  const SetupScreen({super.key, required this.store, required this.onGone, this.onLeaving});
   @override
   State<SetupScreen> createState() => SetupState();
 }
@@ -116,6 +134,7 @@ class SetupState extends State<SetupScreen> with TickerProviderStateMixin {
   int arrival = 0; // a new arrival plays the step's entrance once
   final _arrivalOf = <String, int>{'welcome': 0};
   bool stagger = true;
+  bool _toBusy = false; // 轻伴's takeout question is waiting on Apple's permission and list
   final _pageKeys = <String, GlobalKey>{};
   final _slotKeys = <String, GlobalKey>{};
   GlobalKey pageKey(String k) => _pageKeys[k] ??= GlobalKey(debugLabel: 'page-$k');
@@ -315,9 +334,9 @@ class SetupState extends State<SetupScreen> with TickerProviderStateMixin {
     final k = flow[target ?? step];
     if (springOn && !reduce) _spin = kind == 'wel' ? 520 : 300; // the ring spins up as it leaves, and settles
     _moveMoon(target: target);
-    if (k == 'plan') {
+    if (k == 'plan' || k == 'hours') {
       Future.delayed(const Duration(milliseconds: 380), () {
-        if (mounted && key == 'plan') setState(() => roll++);
+        if (mounted && key == k) setState(() => roll++);
       });
     }
   }
@@ -607,8 +626,11 @@ class SetupState extends State<SetupScreen> with TickerProviderStateMixin {
     final from = _now();
     leaving = true; // before the store says setup is done, so the welcome's sign-in path doesn't take it for a backup
     if (isChina) s.setSex(ob.sex);
+    // she said 好 to the takeout question and then gave a health answer that means Care mode: the shield is not there
+    if (isChina && risky && TakeoutShield.i.on) TakeoutShield.i.setOn(false);
     s.finishSetup(why: ob.why, fastedBefore: ob.before, safe: ob.safe, plan: ob.plan, customH: ch, start: ob.start, body: body, bday: ob.bday == null || ob.skip ? null : _ymd(ob.bday!)); // a skipped starting point keeps nothing
     setState(() => leaving = true);
+    widget.onLeaving?.call();
     // the sun flies into the disc on Today, then this layer fades and Today's own disc takes over
     SchedulerBinding.instance.addPostFrameCallback((_) {
       final me = context.findRenderObject() as RenderBox?;
@@ -707,7 +729,7 @@ class SetupState extends State<SetupScreen> with TickerProviderStateMixin {
           // A solid floor under the pages while setup is up, so nothing behind setup shows between or through them.
           return Stack(children: [
             if (pages.isNotEmpty)
-              Positioned.fill(child: ColoredBox(key: const ValueKey('setupFloor'), color: springOn ? SpringColors(Palette.of(context).dark).paper : Palette.of(context).bg)),
+              Positioned.fill(child: ColoredBox(key: const ValueKey('setupFloor'), color: springOn ? SpringColors.setup(Palette.of(context).dark).paper : Palette.of(context).bg)),
             ...pages,
             _moonLayer(),
             // 轻伴, the first welcome on this phone: the agreement card (0.271.0, lib/screens/cn_consent.dart)

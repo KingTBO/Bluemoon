@@ -12,6 +12,7 @@ import '../core/import.dart' as imp;
 import '../native/haptics.dart';
 import '../state/store.dart';
 import '../ui/l10n.dart';
+import '../ui/ph.dart';
 import '../ui/sheet.dart';
 import '../ui/theme.dart';
 import '../ui/toast.dart';
@@ -627,7 +628,7 @@ class _FileRow extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
       child: Row(
         children: [
-          const MiTile(expD, 'grey'),
+          MiTile(Ph.cn(Ph.export, expD), 'grey'),
           const SizedBox(width: 12),
           Expanded(
             child: Column(

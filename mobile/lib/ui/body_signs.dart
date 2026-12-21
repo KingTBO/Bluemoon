@@ -1,5 +1,8 @@
 import 'package:flutter/widgets.dart';
 
+import '../core/edition.dart';
+import 'icons.dart';
+import 'ph.dart';
 import 'svg_path.dart';
 
 /// A small line sign for each stage of a fast ("Your body now"), in a 24 x 24 box like [LineIcon]:
@@ -28,10 +31,20 @@ const stageSigns = <String, ({String d, String soft})>{
   ),
 };
 
+/// 轻伴's signs are Phosphor's (lib/ui/ph.dart, 0.279.0): a fork and knife, waves, a hexagon and the fire.
+const _phSigns = {'digest': Ph.forkKnife, 'settle': Ph.waves, 'sugar': Ph.hexagon, 'switch': Ph.fire, 'fat': Ph.fire, 'long': Ph.fire};
+
 /// Draws a stage's sign centred on [c], [size] across.
 void paintStageSign(Canvas canvas, String id, Offset c, double size, Color color, {double stroke = 1.8}) {
   final sg = stageSigns[id];
   if (sg == null) return;
+  if (isChina) {
+    canvas.save();
+    canvas.translate(c.dx - size / 2, c.dy - size / 2);
+    paintLineIcon(canvas, _phSigns[id]!, size, color);
+    canvas.restore();
+    return;
+  }
   canvas.save();
   canvas.translate(c.dx - size / 2, c.dy - size / 2);
   canvas.scale(size / 24);

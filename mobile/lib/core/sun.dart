@@ -142,6 +142,21 @@ Sun solar(PlaceInfo pi, int? at, [double zenith = 90.833]) {
   return Sun(_jsMod((720 - 4 * (pi.lon + ha) - eq) / 60 + pi.off + 48, 24), _jsMod((720 - 4 * (pi.lon - ha) - eq) / 60 + pi.off + 48, 24), polar);
 }
 
+/// Where on the horizon the sun rises and sets on the place's day: compass bearings in degrees clockwise from north
+/// (90 is due east, 270 due west). The same NOAA day angle as [solar]. null in the polar night or day.
+({double rise, double set})? sunBearings(PlaceInfo pi, [int? at]) {
+  final ms = (at ?? Now.ms()) + pi.off * H;
+  final d = DateTime.fromMillisecondsSinceEpoch(ms.floor(), isUtc: true);
+  final n = ((ms - DateTime.utc(d.year, 1, 0).millisecondsSinceEpoch) / D).floor();
+  final g = 2 * math.pi / 365 * (n - 1);
+  final dec = 0.006918 - 0.399912 * math.cos(g) + 0.070257 * math.sin(g) - 0.006758 * math.cos(2 * g) + 0.000907 * math.sin(2 * g) - 0.002697 * math.cos(3 * g) + 0.00148 * math.sin(3 * g);
+  final la = pi.lat * math.pi / 180, z = 90.833 * math.pi / 180;
+  if (solar(pi, at).polar != null) return null;
+  final c = (math.sin(dec) - math.sin(la) * math.cos(z)) / (math.cos(la) * math.sin(z));
+  final az = math.acos(c.clamp(-1.0, 1.0)) * 180 / math.pi;
+  return (rise: az, set: 360 - az);
+}
+
 Sun sunTimes(PlaceInfo pi, [int? at]) {
   final s = solar(pi, at, 90.833);
   if (s.polar == 'night') return const Sun(12, 12, 'night');

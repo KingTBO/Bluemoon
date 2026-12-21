@@ -7,7 +7,8 @@ import UIKit
 /// Tengbo, 2026-12-20, picked the free version: shielded the whole fast, and to open the app she ends the fast). Apple
 /// draws the page and fixes its layout; we choose only the icon, the colours, the words and the two buttons' words. The
 /// buttons (../TakeoutShieldAction): 前往轻伴 closes the app and leaves a notification that opens 轻伴, 我再等等 closes it.
-/// There is no "open anyway" and no timer, and the words never scold. Past the goal it says so kindly.
+/// There is no "open anyway" on the page, and the words never scold. Past the goal it says so kindly. Since 0.280.0
+/// the second line says how many of her 15 minutes a week are left (lib/core/takeout_pass.dart; she uses them in 轻伴).
 ///
 /// The time left comes from the App Group the app shares the running fast's goal through (TakeoutShield.share), or else
 /// the widgets' snapshot. Without either, the words just leave the time out.
@@ -38,19 +39,42 @@ final class ShieldConfigurationExtension: ShieldConfigurationDataSource {
     )
   }
 
-  /// "还剩 4 小时 12 分 · 18:42 结束\n结束断食后，就能打开"
+  /// "还剩 4 小时 12 分 · 18:42 结束\n真有需要，这周还能放开 15 分钟", and with none left
+  /// "…\n这周的 15 分钟用完了，周一再有\n到了目标，就会放开"
   static func words(_ snap: [String: Any]?, now: Date) -> String {
-    let out = "结束断食后，就能打开"
+    let pass = passLeft(now)
+    let out = pass > 0 ? "真有需要，这周还能放开 \(pass) 分钟" : "这周的 \(passWeekMin) 分钟用完了，周一再有\n到了目标，就会放开"
     guard let g = shared() ?? (snap?["goal"] as? NSNumber)?.doubleValue else { return out }
     let goal = Date(timeIntervalSince1970: g / 1000)
     let f = DateFormatter()
     f.locale = Locale(identifier: "zh_CN")
     f.dateFormat = "HH:mm"
     let left = Int(goal.timeIntervalSince(now) / 60)
-    if left <= 0 { return "达成于 \(f.string(from: goal))\n\(out)" }
+    // at the goal the shield lets go (0.282.0), so this is only seen for the moment before Apple's timer acts
+    if left <= 0 { return "达成于 \(f.string(from: goal))\n马上放开" }
     let h = left / 60, m = left % 60
     let time = h > 0 ? (m > 0 ? "\(h) 小时 \(m) 分" : "\(h) 小时") : "\(m) 分钟"
     return "还剩 \(time) · \(f.string(from: goal)) 结束\n\(out)"
+  }
+
+  /// Her minutes for this week, as the app last wrote them to the App Group (TakeoutShield.setPass): all 15 again once
+  /// the week they were counted in is over, or when the app has not written any yet. The week is its Monday as
+  /// "2026-12-21", by the phone's time, like `passWeekKey` in Dart.
+  static let passWeekMin = 15
+
+  static func passLeft(_ now: Date) -> Int {
+    let app = (Bundle.main.bundleIdentifier ?? "").replacingOccurrences(of: ".TakeoutShield", with: "")
+    guard let g = UserDefaults(suiteName: "group." + app), g.object(forKey: "passLeft") != nil, g.string(forKey: "passWeek") == monday(now) else { return passWeekMin }
+    return max(0, min(passWeekMin, g.integer(forKey: "passLeft")))
+  }
+
+  static func monday(_ now: Date) -> String {
+    var cal = Calendar(identifier: .gregorian)
+    cal.timeZone = .current
+    let back = (cal.component(.weekday, from: now) + 5) % 7 // Monday 0 ... Sunday 6
+    let day = cal.date(byAdding: .day, value: -back, to: cal.startOfDay(for: now)) ?? now
+    let c = cal.dateComponents([.year, .month, .day], from: day)
+    return String(format: "%04d-%02d-%02d", c.year ?? 0, c.month ?? 0, c.day ?? 0)
   }
 
   /// The running fast's goal (ms) from the App Group the app shares with this extension (TakeoutShield.share): a shield

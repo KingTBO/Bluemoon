@@ -3,6 +3,10 @@ import 'package:flutter/widgets.dart';
 import 'svg_path.dart';
 
 /// The web app's line icons (index.html, js/app.js), drawn from the same SVG paths in a 24 x 24 box.
+///
+/// 轻伴's icons are Phosphor's (lib/ui/ph.dart, 0.279.0): a [d] that starts with `@` holds finished drawings in a 256
+/// box, `@regular;bold` or `@regular;bold;fill`. They are filled shapes, so [stroke] and [box] are not read: the bold
+/// drawing is taken under 20 points, the regular one from 20, and the filled one when [fill] is asked for and there is one.
 class LineIcon extends StatelessWidget {
   final String d; // SVG path data; circles as 'c cx cy r' entries separated by '|'
   final double size, stroke, box;
@@ -31,6 +35,9 @@ class LineIcon extends StatelessWidget {
   static const wallpaper = 'M9.5 2.5H14.5A3 3 0 0 1 17.5 5.5V18.5A3 3 0 0 1 14.5 21.5H9.5A3 3 0 0 1 6.5 18.5V5.5A3 3 0 0 1 9.5 2.5Z|M6.6 16.4a7.6 7.6 0 0 1 10.8 0';
   static const wallpaperOn = 'M6.6 16.4a7.6 7.6 0 0 1 10.8 0v2.1a3 3 0 0 1-3 3h-4.8a3 3 0 0 1-3-3z';
 
+  /// The shapes a Phosphor drawing is made of at [size] points (for the tests: which of its drawings is taken).
+  static List<Path> phPaths(String d, double size, {bool fill = false}) => [for (final st in _P._phSteps(d, size, fill)) st.path];
+
   @override
   Widget build(BuildContext context) => CustomPaint(size: Size.square(size), painter: _P(d, stroke, color, box, fill));
 }
@@ -56,8 +63,43 @@ class _P extends CustomPainter {
         return p;
       }();
 
+  // A Phosphor drawing: steps separated by '|'. `~w path` strokes a path w wide (our own two, drawn on Phosphor's grid),
+  // `c cx cy r` fills a circle, anything else fills a path.
+  static final _ph = <String, List<({Path path, double stroke})>>{};
+  static List<({Path path, double stroke})> _phSteps(String d, double size, bool fill) {
+    final key = '${fill ? 2 : (size < 20 ? 1 : 0)}$d';
+    return _ph[key] ??= () {
+      final all = d.substring(1).split(';');
+      final one = fill && all.length > 2 ? all[2] : all[size < 20 ? 1 : 0];
+      return [
+        for (final st in one.split('|'))
+          if (st.startsWith('~'))
+            (path: svgPath(st.substring(st.indexOf(' ') + 1)), stroke: double.parse(st.substring(1, st.indexOf(' '))))
+          else if (st.startsWith('c '))
+            (path: _path(st), stroke: 0.0)
+          else
+            (path: svgPath(st), stroke: 0.0),
+      ];
+    }();
+  }
+
   @override
   void paint(Canvas canvas, Size size) {
+    if (d.startsWith('@')) {
+      canvas.scale(size.width / 256);
+      for (final st in _phSteps(d, size.width, fill)) {
+        canvas.drawPath(
+          st.path,
+          Paint()
+            ..color = color
+            ..style = st.stroke > 0 ? PaintingStyle.stroke : PaintingStyle.fill
+            ..strokeWidth = st.stroke
+            ..strokeCap = StrokeCap.round
+            ..strokeJoin = StrokeJoin.round,
+        );
+      }
+      return;
+    }
     final k = size.width / box;
     canvas.scale(k);
     canvas.drawPath(
@@ -73,7 +115,15 @@ class _P extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_P o) => o.d != d || o.color != color || o.stroke != stroke;
+  bool shouldRepaint(_P o) => o.d != d || o.color != color || o.stroke != stroke || o.fill != fill;
+}
+
+/// Draws a Phosphor drawing ([LineIcon]'s `@` form) [size] across with its corner at the canvas's origin, for painters
+/// that place an icon themselves.
+void paintLineIcon(Canvas canvas, String d, double size, Color color, {bool fill = false}) {
+  canvas.save();
+  _P(d, 0, color, 256, fill).paint(canvas, Size.square(size));
+  canvas.restore();
 }
 
 /// The small moon or sun beside the stage name and the start and finish times, drawn with the disc's own gradients.

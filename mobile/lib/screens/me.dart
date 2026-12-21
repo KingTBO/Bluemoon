@@ -20,6 +20,7 @@ import '../state/ram.dart';
 import '../state/season.dart';
 import '../state/store.dart';
 import '../ui/icons.dart';
+import '../ui/ph.dart';
 import '../ui/l10n.dart';
 import '../ui/orb.dart';
 import '../ui/papercut.dart';
@@ -185,22 +186,22 @@ class _MeScreenState extends State<MeScreen> {
               _group(pal, key: const ValueKey('grpFasting'), [
                 _usual(pal, zh, l, kitchen),
                 if (offA == null && !care)
-                  _row(pal, 'cheat', MeIcon.cal, 'gold', l('Cheat days', '弹性日'), value: l('${s.flex.bank ?? 0} left', '${s.flex.bank ?? 0} 个可用'), onTap: () => cheatSheet(context, s)),
+                  _row(pal, 'cheat', Ph.cn(Ph.calendarStar, MeIcon.cal), 'gold', l('Cheat days', '弹性日'), value: l('${s.flex.bank ?? 0} left', '${s.flex.bank ?? 0} 个可用'), onTap: () => cheatSheet(context, s)),
                 // 轻伴's 断食时挡外卖 (0.275.0, lib/native/takeout_shield.dart): iPhone only, never in Care mode
                 if (TakeoutShield.i.ready && !care)
-                  _row(pal, 'takeout', MeIcon.bag, 'gold', l('Block takeout while fasting', '断食时挡外卖'), value: TakeoutShield.i.value(), onTap: () => takeoutSheet(context)),
+                  _row(pal, 'takeout', Ph.cn(Ph.moped, MeIcon.bag), 'gold', l('Block takeout while fasting', '断食时挡外卖'), value: TakeoutShield.i.value(), onTap: () => takeoutSheet(context)),
               ]),
               _gh(pal, l('App', '应用')),
               _group(pal, key: const ValueKey('grpApp'), [
                 // the China edition is 中文 only, so it has no Language row
                 if (!isChina) _row(pal, 'lang', MeIcon.globe, 'navy', l('Language', '语言'), value: s.lang == null ? l('Same as phone', '跟随手机') : (zh ? '中文' : 'English'), onTap: () => choiceSheet(context, s, 'lang')),
-                _row(pal, 'theme', MeIcon.half, 'navy', l('Appearance', '外观'), value: themeLabel(s.theme, zh), onTap: () => choiceSheet(context, s, 'theme')),
-                _sw(pal, 'haptics', MeIcon.vib, 'navy', l('Vibration', '振动'), s.haptics, (v) {
+                _row(pal, 'theme', Ph.cn(Ph.palette, MeIcon.half), 'navy', l('Appearance', '外观'), value: themeLabel(s.theme, zh), onTap: () => choiceSheet(context, s, 'theme')),
+                _sw(pal, 'haptics', Ph.cn(Ph.vibrate, MeIcon.vib), 'navy', l('Vibration', '振动'), s.haptics, (v) {
                   s.setHaptics(v);
                   Haptics.play('light');
                 }),
                 // the app's own sounds (0.165.0, docs/sounds.md); turned on, it plays its first note so you hear what it is
-                _sw(pal, 'sounds', MeIcon.speaker, 'navy', l('Sounds', '声音'), s.sounds, (v) {
+                _sw(pal, 'sounds', Ph.cn(Ph.speaker, MeIcon.speaker), 'navy', l('Sounds', '声音'), s.sounds, (v) {
                   s.setSounds(v);
                   if (v) Sounds.play('start');
                 }),
@@ -210,7 +211,7 @@ class _MeScreenState extends State<MeScreen> {
                 _sw(
                   pal,
                   'live',
-                  MeIcon.island,
+                  Ph.cn(Ph.island, MeIcon.island),
                   'navy',
                   androidLook
                       ? l('Live update', '实时通知')
@@ -230,45 +231,45 @@ class _MeScreenState extends State<MeScreen> {
                 // Notifications (0.152.0): one row that opens a switch per kind (notify_sheet.dart); replaces the single
                 // "Cheers from friends" switch. Only on phones where notifications can be set up
                 if (Notify.i.ready || Push.i.ready)
-                  _row(pal, 'notify', MeIcon.bell, 'navy', l('Notifications', '通知'), value: notifyValue(s, zh), onTap: () => notifySheet(context, s)),
-                _sw(pal, 'd3', MeIcon.moon, 'navy', l('3D moon and sun', '3D 月亮和太阳'), s.d3 && _orbOk != false, _orbOk == false ? null : (v) => s.set(() => s.d3 = v)),
+                  _row(pal, 'notify', Ph.cn(Ph.bell, MeIcon.bell), 'navy', l('Notifications', '通知'), value: notifyValue(s, zh), onTap: () => notifySheet(context, s)),
+                _sw(pal, 'd3', Ph.cn(Ph.sphere, MeIcon.moon), 'navy', l('3D moon and sun', '3D 月亮和太阳'), s.d3 && _orbOk != false, _orbOk == false ? null : (v) => s.set(() => s.d3 = v)),
                 // Apple Health / Health Connect (lib/native/health.dart): hidden on phones without it (mainland China Android...)
                 if (HealthLink.i.status != 'none')
-                  _row(pal, 'health', MeIcon.heart, 'red', healthName(zh), value: s.health.values.any((v) => v) ? l('On', '已开启') : l('Off', '关闭'), onTap: () => healthSheet(context, s)),
+                  _row(pal, 'health', Ph.cn(Ph.heartbeat, MeIcon.heart), 'red', healthName(zh), value: s.health.values.any((v) => v) ? l('On', '已开启') : l('Off', '关闭'), onTap: () => healthSheet(context, s)),
               ]),
               _gh(pal, l('Care', '关怀')),
               _group(pal, key: const ValueKey('grpCare'), [
                 _row(
                   pal,
                   'timeoff',
-                  MeIcon.heart,
+                  Ph.cn(Ph.armchair, MeIcon.heart),
                   'gold',
                   l('Time off', '休息一下'),
                   value: offA == null ? null : (offA.kind == 'travel' ? l('Travelling', '旅行中') : l('Resting', '休养中')),
                   onTap: () => timeOffSheet(context, s),
                 ),
-                _row(pal, 'care', MeIcon.shield, 'gold', l('Health answers', '健康回答'), value: care ? l('Care mode on', '关怀模式已开启') : l('None', '无'), onTap: () => careSheet(context, s)),
+                _row(pal, 'care', Ph.cn(Ph.clipboard, MeIcon.shield), 'gold', l('Health answers', '健康回答'), value: care ? l('Care mode on', '关怀模式已开启') : l('None', '无'), onTap: () => careSheet(context, s)),
               ], bottom: care ? 8 : 16),
               if (care) _gf(pal, l('Care mode keeps Bluemoon gentle: shorter fasts, no streaks, no long fasts.', '关怀模式让轻伴更温和：断食更短，没有连续天数，也没有长时间断食。')),
               _gh(pal, l('Your data', '你的数据')),
               _group(pal, key: const ValueKey('grpData'), [
                 // Location (Tengbo, 2026-12-01): the place the sun and moon follow is about you, not about fasting
-                _row(pal, 'place', MeIcon.sun, 'grey', l('Location', '位置'), value: placeName(s.place, zh), onTap: () => placeSheet(context, s)),
+                _row(pal, 'place', Ph.cn(Ph.mapPin, MeIcon.sun), 'grey', l('Location', '位置'), value: placeName(s.place, zh), onTap: () => placeSheet(context, s)),
                 // About you: the starting point, and the birthday for anyone who skipped it in setup (given once, then left alone).
                 // Always shown (0.261.0): the weight step only comes with "Lose weight", so anyone else adds a weight here later
-                _row(pal, 'bodyinfo', MeIcon.lock, 'grey', l('About you', '关于你'), value: aboutYouValue(s, zh), onTap: () => bodySheet(context, s)),
+                _row(pal, 'bodyinfo', Ph.cn(Ph.person, MeIcon.lock), 'grey', l('About you', '关于你'), value: aboutYouValue(s, zh), onTap: () => bodySheet(context, s)),
                 // no Import in the China edition: no app sold in mainland China exports its fasts
                 if (!isChina) _row(pal, 'import', impD, 'grey', l('Import from another app', '从其他应用导入'), onTap: () => importSheet(context, s)),
-                _row(pal, 'export', expD, 'grey', l('Export my fasts', '导出我的记录'), onTap: () => exportSheet(context, s)),
-                _row(pal, 'erase', MeIcon.trash, 'red', l('Erase everything', '清除所有数据'), red: true, chev: false, onTap: () => eraseSheet(context, s)),
-                if (s.cloud.signedIn) _row(pal, 'delacct', userxD, 'red', l('Delete account', '删除账号'), red: true, chev: false, onTap: () => deleteAccountSheet(context, s)),
+                _row(pal, 'export', Ph.cn(Ph.export, expD), 'grey', l('Export my fasts', '导出我的记录'), onTap: () => exportSheet(context, s)),
+                _row(pal, 'erase', Ph.cn(Ph.trash, MeIcon.trash), 'red', l('Erase everything', '清除所有数据'), red: true, chev: false, onTap: () => eraseSheet(context, s)),
+                if (s.cloud.signedIn) _row(pal, 'delacct', Ph.cn(Ph.userMinus, userxD), 'red', l('Delete account', '删除账号'), red: true, chev: false, onTap: () => deleteAccountSheet(context, s)),
               ]),
               _gh(pal, l('About', '关于')),
               _group(pal, key: const ValueKey('grpAbout'), [
                 // Send feedback (0.182.0): needs a server to send to, so it waits for the China server in 轻伴's test builds
-                if (CloudCfg.ready) _row(pal, 'feedback', feedbackD, 'grey', l('Send feedback', '意见反馈'), onTap: () => feedbackSheet(context, s)),
-                _row(pal, 'privacy', MeIcon.lock, 'grey', l('Privacy Policy', '隐私政策'), onTap: () => openPage('privacy', zh)),
-                _row(pal, 'terms', MeIcon.doc, 'grey', l('Terms of Use', '使用条款'), onTap: () => openPage('terms', zh)),
+                if (CloudCfg.ready) _row(pal, 'feedback', Ph.cn(Ph.chat, feedbackD), 'grey', l('Send feedback', '意见反馈'), onTap: () => feedbackSheet(context, s)),
+                _row(pal, 'privacy', Ph.cn(Ph.lock, MeIcon.lock), 'grey', l('Privacy Policy', '隐私政策'), onTap: () => openPage('privacy', zh)),
+                _row(pal, 'terms', Ph.cn(Ph.fileText, MeIcon.doc), 'grey', l('Terms of Use', '使用条款'), onTap: () => openPage('terms', zh)),
               ]),
               // signed in only: a plain button at the very end
               if (s.cloud.signedIn)
@@ -499,13 +500,13 @@ class _MeScreenState extends State<MeScreen> {
   // ---------- Usual start time: a row with the time in a pill; a tap opens the wheel under it ----------
   Widget _usual(Palette pal, bool zh, String Function(String, String) l, bool kitchen) {
     final label = kitchen ? l('Stop eating at', '停止进食时间') : l('Usual start time', '通常开始时间');
-    final icon = MiTile(kitchen ? MeIcon.fork : MeIcon.clock, kitchen ? 'orange' : 'gold', key: const ValueKey('mi-usual'));
+    final icon = MiTile(kitchen ? Ph.cn(Ph.forkKnife, MeIcon.fork) : Ph.cn(Ph.clock, MeIcon.clock), kitchen ? 'orange' : 'gold', key: const ValueKey('mi-usual'));
     final v = s.usualStart;
     if (v == null) {
       return _row(
         pal,
         'usual',
-        MeIcon.clock,
+        Ph.cn(Ph.clock, MeIcon.clock),
         'gold',
         l('Usual start time', '通常开始时间'),
         value: l('Not set', '未设置'),

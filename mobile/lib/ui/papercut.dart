@@ -11,6 +11,12 @@ import 'svg_path.dart';
 // either paper (kept) or a cut (removed), painted in order inside one layer. The two classic cuts are used
 // throughout: 锯齿纹 (rows of fine teeth) and 月牙纹 (crescents).
 //
+// 月与梅's middle was cut again in 0.278.0 (Tengbo, 2026-12-20: "月与梅的窗花挺好看的 现在这个样式还是有点奇怪",
+// then picked "甲 月与梅再刻，整朵放大" from /mnt/project-files/fasting-app/china/onboarding-redo/round5/, whose
+// src/cut2.js `cutMei` this is a port of): the same moon, plum branch and clouds, as one connected sheet. The
+// crescent's inner edge is toothed, the old wood thickens toward the border it grows from, the blossoms are larger
+// and the clouds sit on the border's teeth, so nothing floats. The outer ring is unchanged.
+//
 // Everything is drawn on a circle of radius 1 and scaled when painted.
 
 class _Op {
@@ -68,6 +74,41 @@ List<Path> _plumCut(double x, double y, double r, [double deg = 0]) => [
     _tf(p, x: x, y: y, deg: deg),
 ];
 
+/// 月与梅's blossom cuts (0.278.0): in each petal a diamond and a 月牙 at its rim, five stamens between the petals.
+List<Path> _plumCut2(double x, double y, double r, [double deg = 0]) => [
+  for (final p in [
+    ..._ringOf(5, (_) => svgPath('M0 ${_f(-r * .2)} L${_f(r * .075)} ${_f(-r * .5)} L0 ${_f(-r * .64)} L${_f(-r * .075)} ${_f(-r * .5)} Z')),
+    ..._ringOf(5, (_) => _moonCut(r * .9, 36, r * .075, 1)),
+    ..._ringOf(5, (_) => svgPath('M0 ${_f(-r * .12)} L${_f(r * .03)} ${_f(-r * .4)} L${_f(-r * .03)} ${_f(-r * .4)} Z'), 36),
+    _circle(0, 0, r * .13),
+  ])
+    _tf(p, x: x, y: y, deg: deg),
+];
+
+/// Old wood: a stroke through [pts] (a Catmull-Rom curve) that thins from [w0] wide to [w1], with a round end.
+List<Path> _limb(List<(double, double)> pts, double w0, double w1, [int per = 12]) {
+  final c = <Offset>[];
+  for (var i = 0; i < pts.length - 1; i++) {
+    final p0 = pts[math.max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[math.min(pts.length - 1, i + 2)];
+    for (var j = 0; j < per; j++) {
+      final t = j / per, t2 = t * t, t3 = t2 * t;
+      double at(double a, double b, double c, double d) => .5 * (2 * b + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t2 + (-a + 3 * b - 3 * c + d) * t3);
+      c.add(Offset(at(p0.$1, p1.$1, p2.$1, p3.$1), at(p0.$2, p1.$2, p2.$2, p3.$2)));
+    }
+  }
+  c.add(Offset(pts.last.$1, pts.last.$2));
+  final n = c.length, left = <Offset>[], right = <Offset>[];
+  for (var i = 0; i < n; i++) {
+    final a = c[math.max(0, i - 1)], b = c[math.min(n - 1, i + 1)];
+    var d = b - a;
+    d = d.distance == 0 ? const Offset(1, 0) : d / d.distance;
+    final w = (w0 + (w1 - w0) * i / (n - 1)) / 2, side = Offset(-d.dy, d.dx) * w;
+    left.add(c[i] + side);
+    right.add(c[i] - side);
+  }
+  return [Path()..addPolygon([...left, ...right.reversed], true), _circle(c.last.dx, c.last.dy, w1 / 2)];
+}
+
 /// A lotus petal pointing up, from radius r0 to r1, half-width w.
 Path _petal(double r0, double r1, double w, [double k = 1.05]) {
   final l = r1 - r0;
@@ -114,7 +155,7 @@ class CutArt {
     ..._keep([_teeth(.86, .795, 84, .7)]),
   ]);
 
-  /// 月与梅's middle: a crescent moon, a branch of plum blossom and two clouds.
+  /// 月与梅's middle: a toothed crescent moon, a branch of plum blossom on old wood and two clouds (cut again in 0.278.0).
   static final CutArt moonPlum = CutArt._(_moonPlum());
 
   /// The whole 月与梅 (Tengbo's pick "B"): the season's main 窗花.
@@ -147,11 +188,11 @@ class CutArt {
   /// 月与梅's crescent alone, as plain paper, on a circle of radius [r] around [c]: the paper moon setup carries in
   /// its header. [wax] 0 is the crescent of the 窗花, 1 a whole disc; [at] 1 puts it where the 窗花 has it, 0 in the
   /// middle. [disc] sets the radius of the whole disc (as a share of [r]) when it grows into the real moon.
-  static void paintMoon(Canvas canvas, Offset c, double r, Color color, {double wax = 0, double at = 0, double opacity = 1, double disc = .56}) {
+  static void paintMoon(Canvas canvas, Offset c, double r, Color color, {double wax = 0, double at = 0, double opacity = 1, double disc = moonDisc}) {
     if (opacity <= 0) return;
-    final m = c + Offset(-.2, -.08) * (r * at), d = (.2012 + wax * (1.1 - .2012)) * r * disc / .56;
+    final k = disc / moonDisc, m = c + _moonAt * (r * at), d = (_biteOff.distance + wax * (1.1 - _biteOff.distance)) * r * k;
     final moon = Path()..addOval(Rect.fromCircle(center: m, radius: disc * r));
-    final bite = Path()..addOval(Rect.fromCircle(center: m + Offset(.894, -.447) * d, radius: disc * r * .5 / .56));
+    final bite = Path()..addOval(Rect.fromCircle(center: m + _biteOff / _biteOff.distance * d, radius: _biteR * r * k));
     canvas.drawPath(
       wax >= 1 ? moon : Path.combine(PathOperation.difference, moon, bite),
       Paint()
@@ -160,42 +201,53 @@ class CutArt {
     );
   }
 
+  /// the crescent of 月与梅: a disc of radius [moonDisc] at [_moonAt], with a disc of [_biteR] at [_moonAt] + [_biteOff] cut out
+  static const double moonDisc = .585;
+  static const Offset _moonAt = Offset(-.2, -.08), _biteOff = Offset(.2, -.09);
+  static const double _biteR = .5;
+
   static List<_Op> _moonPlum() {
-    const flowers = [(.36, .20, .115, 10.0), (.10, -.02, .1, 40.0), (.50, -.18, .105, 25.0), (.30, -.44, .095, 0.0), (.62, .44, .095, 50.0), (-.02, .36, .085, 20.0)];
-    const buds = [(.40, -.64, .035), (.66, -.36, .032), (.16, -.26, .03), (.70, .10, .032), (-.18, .26, .028)];
-    _Op br(String d, double w) => _Op(svgPath(d), true, w);
+    const flowers = [(.36, .2, .17, 10.0), (.08, -.04, .15, 40.0), (.52, -.2, .16, 25.0), (.3, -.5, .145, 0.0), (.6, .46, .135, 50.0), (-.02, .36, .135, 20.0), (.68, .1, .12, 5.0)];
+    const buds = [(.42, -.68, .045), (.7, -.4, .042), (.17, -.28, .04), (-.2, .27, .038), (.48, .02, .036)];
+    // 如意云: three lobes on a foot, with scroll cuts
     List<_Op> cloud(double x, double y, double s, double deg) => [
       ..._keep([
-        for (final p in [_circle(0, 0, .1), _circle(.15, .035, .075), _circle(-.14, .04, .065), svgPath('M-.3 .1 Q0 .02 .34 .1 Q0 .17 -.3 .1 Z')]) _tf(p, x: x, y: y, deg: deg, s: s),
+        for (final p in [_circle(0, 0, .105), _circle(.16, .03, .08), _circle(-.15, .035, .072), svgPath('M-.34 .11 Q0 0 .38 .11 Q0 .2 -.34 .11 Z')]) _tf(p, x: x, y: y, deg: deg, s: s),
       ]),
       for (final d in const [
-        'M.05 .03 a.05 .05 0 1 0 -.07 .02 a.025 .025 0 1 0 .035 -.01',
-        'M.19 .055 a.03 .03 0 1 0 -.045 .01',
-        'M-.11 .06 a.026 .026 0 1 1 -.04 -.005',
+        'M.055 .03 a.055 .055 0 1 0 -.08 .025 a.028 .028 0 1 0 .04 -.012',
+        'M.2 .055 a.033 .033 0 1 0 -.05 .012',
+        'M-.115 .06 a.03 .03 0 1 1 -.045 -.005',
       ])
-        _Op(_tf(svgPath(d), x: x, y: y, deg: deg, s: s), false, .014 * s),
+        _Op(_tf(svgPath(d), x: x, y: y, deg: deg, s: s), false, .016 * s),
     ];
-    const moonAt = [196.0, 214.0, 232.0, 250.0, 268.0, 286.0, 304.0, 322.0];
+    final bite = _moonAt + _biteOff;
     return [
-      // the crescent
-      ..._keep([_circle(-.2, -.08, .56)]),
-      ..._cut([_circle(-.02, -.17, .5)]),
+      // the crescent, its inner edge toothed, 月牙 and dots along its belly
+      ..._keep([_circle(_moonAt.dx, _moonAt.dy, moonDisc)]),
+      ..._cut([_circle(bite.dx, bite.dy, _biteR)]),
+      ..._keep([for (var a = 205.0; a <= 322; a += 9) _tf(svgPath('M-.028 -.505 L0 -.445 L.028 -.505 Z'), x: bite.dx, y: bite.dy, deg: a)]),
       ..._cut([
-        for (var i = 0; i < moonAt.length; i++) _tf(_moonCut(.515, 9, .02 * (1 - (i - 3.5).abs() * .13), 1), x: -.2, y: -.08, deg: moonAt[i]),
-        for (final a in const [205.0, 223.0, 241.0, 259.0, 277.0, 295.0, 313.0]) _tf(_circle(0, -.455, .011), x: -.2, y: -.08, deg: a),
+        for (var i = 0; i < 9; i++) _tf(_moonCut(.54, 8.5, .02 * (1 - (i - 4).abs() * .1), 1), x: _moonAt.dx, y: _moonAt.dy, deg: 200.0 + 16 * i),
+        for (var i = 0; i < 8; i++) _tf(_circle(0, -.478, .012), x: _moonAt.dx, y: _moonAt.dy, deg: 208.0 + 16 * i),
       ]),
-      // the branch, from the ring at the lower right up through the middle
-      br('M.74 .62 C.5 .5 .4 .3 .3 .08 C.24 -.1 .3 -.3 .38 -.6', .05),
-      br('M.36 .2 C.24 .12 .16 .04 .1 -.02 L.16 -.24', .034),
-      br('M.3 -.1 C.4 -.14 .46 -.16 .5 -.18 L.66 -.34', .032),
-      br('M.48 .46 C.56 .36 .64 .26 .7 .12', .03),
-      br('M.52 .5 L.62 .44', .03),
-      br('M.3 .1 C.16 .2 .06 .3 -.02 .36 L-.18 .28', .03),
+      // old wood from the border at the lower right, young shoots off it
+      ..._keep([
+        ..._limb(const [(.66, .5), (.52, .42), (.4, .26), (.33, .06), (.31, -.2), (.37, -.5), (.42, -.68)], .1, .03),
+        ..._limb(const [(.4, .26), (.26, .16), (.14, .04), (.08, -.04), (.17, -.28)], .05, .026),
+        ..._limb(const [(.32, -.12), (.42, -.16), (.52, -.2), (.7, -.4)], .045, .026),
+        ..._limb(const [(.54, .44), (.62, .34), (.68, .22), (.68, .1)], .05, .026),
+        ..._limb(const [(.34, .12), (.2, .24), (.06, .33), (-.02, .36), (-.2, .27)], .045, .024),
+        ..._limb(const [(.52, -.2), (.48, .02)], .03, .022),
+        ..._limb(const [(.62, .5), (.6, .46)], .05, .04),
+      ]),
       ..._keep([for (final b in buds) _circle(b.$1, b.$2, b.$3)]),
+      ..._cut([for (final b in buds) _circle(b.$1, b.$2, b.$3 * .36)]),
       for (final f in flowers) ..._keep(_plum(f.$1, f.$2, f.$3, f.$4)),
-      for (final f in flowers) ..._cut(_plumCut(f.$1, f.$2, f.$3, f.$4)),
-      ...cloud(-.34, .56, 1, -8),
-      ...cloud(.08, .68, .72, 6),
+      for (final f in flowers) ..._cut(_plumCut2(f.$1, f.$2, f.$3, f.$4)),
+      // clouds along the bottom, each sitting on the border's teeth
+      ...cloud(-.27, .59, .92, -6),
+      ...cloud(.13, .68, .8, 5),
     ];
   }
 

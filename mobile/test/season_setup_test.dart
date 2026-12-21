@@ -1,7 +1,10 @@
 // 轻伴's 「节后轻断季」 in setup (Tengbo, 2026-12-10): the questions on cream paper, the opening page with the 窗花
 // "月与梅" that turns and follows a finger, the season's four reasons, the one line on the plan step, and the hand-over
 // from the paper moon to the real moon. Only in 轻伴, only while the season's look is on; in dark mode the page is the
-// everyday black with the 窗花 in the colour of cream paper ("乙 夜里的白窗花").
+// warm ink paper with the 窗花 in a warm seal red (0.283.0; before, the everyday black with a cream 窗花).
+// Since 0.278.0 the questions follow 轻伴's own layout (test/qingban_setup_test.dart): the plan is three pages
+// (断过食吗, 多久, 几点), the 窗花 on the first page is whole and as wide as the page allows, there is no 角花 on the
+// question pages, and the button is an ink pill 240 wide (red stays on the moon, the checks and the ruler's mark).
 import 'dart:convert';
 
 import 'package:fasting_app/cloud/cloud.dart';
@@ -44,6 +47,15 @@ Future<Store> open(WidgetTester t,
   addTearDown(t.platformDispatcher.clearAccessibilityFeaturesTestValue);
   final s = Store();
   await s.load();
+  // the phone's size for MediaQuery too (setSurfaceSize alone leaves it at the test's 800 x 600, and every page
+  // would think it is on a short phone). Not yet for a phone under 700 pt high: Today, waiting behind setup,
+  // overflows there by 3.5 pt on a 375 x 667 phone (its own layout, issue 591), and setup's pages read "short" from
+  // the test's 600 all the same.
+  if (size.height >= 700) {
+    t.view.devicePixelRatio = 1;
+    t.view.physicalSize = size;
+    addTearDown(t.view.reset);
+  }
   await t.binding.setSurfaceSize(size);
   await t.pumpWidget(App(store: s));
   await step(t);
@@ -53,7 +65,7 @@ Future<Store> open(WidgetTester t,
 Color cutColor(WidgetTester t) => (t.widget<CustomPaint>(k('obCut')).painter as dynamic).color as Color;
 Color floor(WidgetTester t) => t.widget<ColoredBox>(k('setupFloor')).color;
 
-/// From the opening page to the plan step, answering 把作息调回来 and 新的一年，养个好习惯.
+/// From the opening page to the first of the plan's pages (断过食吗), answering 把作息调回来 and 新的一年，养个好习惯.
 Future<void> toPlan(WidgetTester t) async {
   await tapCta(t, '开始');
   await t.tap(k('why-rhythm'));
@@ -64,12 +76,21 @@ Future<void> toPlan(WidgetTester t) async {
   expect(setup(t).flow[setup(t).step], 'sky');
   await step(t, 3500);
   await tapCta(t, '暂时不用');
-  expect(setup(t).flow[setup(t).step], 'plan');
+  expect(setup(t).flow[setup(t).step], 'before');
+}
+
+/// On through 断过食吗, 多久 and 几点 (each as it stands) to the health step.
+Future<void> toSafety(WidgetTester t) async {
+  for (final at in const ['before', 'hours', 'start']) {
+    expect(setup(t).flow[setup(t).step], at);
+    await tapCta(t, '继续');
+  }
+  expect(setup(t).flow[setup(t).step], 'safety');
 }
 
 Future<void> toSummary(WidgetTester t) async {
   await toPlan(t);
-  await tapCta(t, '继续');
+  await toSafety(t);
   await t.tap(k('sex-f')); // 轻伴 asks 性别 on the health step (0.276.0)
   await step(t, 300);
   await t.tap(k('safe-none'));
@@ -160,7 +181,7 @@ void main() {
       expect(setup(t).flow[setup(t).step], 'why');
       expect(setup(t).springCut.inner, lessThan(.02), reason: 'only the paper moon and its ring are left');
       expect(setup(t).moonRect.width, closeTo(56, .5));
-      expect(k('obCorner'), findsWidgets, reason: 'the 角花 at the top right');
+      expect(k('obCorner'), findsNothing, reason: 'no 角花 on the question pages (0.278.0): the paper, the ink and the moon');
       for (final (key, words) in const [('lose', '年后减重'), ('rhythm', '把作息调回来'), ('snack', '戒掉夜宵和零食'), ('habit', '新的一年，养个好习惯')]) {
         expect(find.descendant(of: k('why-$key'), matching: find.text(words)), findsOneWidget);
       }
@@ -182,13 +203,16 @@ void main() {
       await tapCta(t, '继续');
       await step(t, 3500);
       await tapCta(t, '暂时不用');
-      expect(setup(t).flow[setup(t).step], 'plan');
-      expect(find.descendant(of: k('obSpringPlan'), matching: find.text('过年吃得丰盛，先从 13+11 或 16+8 慢慢回到节奏。')), findsOneWidget);
+      await tapCta(t, '继续'); // 第一次断食, as it stands
+      expect(setup(t).flow[setup(t).step], 'hours');
+      expect(t.widget<Text>(k('obSpringPlan')).data, '过年吃得丰盛，先从 13+11 或 16+8 慢慢回到节奏。');
       expect(setup(t).springCut.wax, greaterThan(w1 + .1), reason: 'the crescent waxes with every step');
       expect(setup(t).ob.plan, '13', reason: 'a first-timer still starts at 13+11');
       final line = r(t, 'obSpringPlan');
-      expect(line.left, closeTo(16, .5));
-      expect(line.right, closeTo(412 - 16, .5));
+      // centred by its ink: the line ends in a 。, whose empty right part is not counted (cnHang, 0.278.0)
+      expect(line.center.dx, closeTo(412 / 2 + .58 * 14 / 2, .5), reason: 'centred, like everything on the page');
+      expect(line.left, greaterThanOrEqualTo(24));
+      expect(line.right, lessThanOrEqualTo(412 - 24));
       await step(t, 1000);
     });
 
@@ -229,17 +253,28 @@ void main() {
     });
   });
 
-  group('dark mode ("乙 夜里的白窗花")', () {
-    testWidgets('the everyday black page, the 窗花 in the colour of cream paper, the button still seal red', (t) async {
+  // Setup at night keeps the day's colour roles (Tengbo, 2026-12-21, 0.283.0): warm ink paper, the 窗花 and the
+  // season's name in a warm seal red, one cream for the words and the button. The other tabs keep "乙 夜里的白窗花".
+  group('dark mode (setup keeps the day\'s colour roles)', () {
+    testWidgets('warm ink paper, the 窗花 and the season\'s name in the night\'s seal red', (t) async {
       await open(t, dark: true);
-      expect(floor(t), const Color(0xFF000000));
-      expect(cutColor(t), const Color(0xFFD8CFBE));
-      expect(t.widget<Text>(k('obSpringTitle')).style!.color, const Color(0xFFE6DCCB));
+      expect(floor(t), SpringColors.nightPaper);
+      expect(cutColor(t), SpringColors.nightSeal);
+      expect(t.widget<Text>(k('obSpringTitle')).style!.color, SpringColors.nightSeal);
       await tapCta(t, '开始');
       await step(t, 1200);
-      expect(cutColor(t), const Color(0xFFD8CFBE));
+      expect(cutColor(t), SpringColors.nightSeal);
       expect(t.takeException(), isNull);
       await step(t, 1000);
+    });
+
+    test('by day nothing changed, and outside setup the night keeps the black page and the cream 窗花', () {
+      expect(const SpringColors.setup(false).paper, const SpringColors(false).paper);
+      expect(const SpringColors.setup(false).window, SpringColors.seal);
+      expect(const SpringColors.setup(false).cut, SpringColors.seal);
+      expect(const SpringColors(true).paper, const Color(0xFF000000));
+      expect(const SpringColors(true).window, const Color(0xFFD8CFBE));
+      expect(const SpringColors(true).cut, SpringColors.seal);
     });
   });
 
@@ -287,18 +322,24 @@ void main() {
           expect(title.right, lessThanOrEqualTo(w - 16 + .5));
           expect(title.top, greaterThanOrEqualTo(cutBox.bottom - 1), reason: 'the title is clear of the 窗花');
           expect(r(t, 'obSpringLine').bottom, lessThanOrEqualTo(btn.top), reason: 'the sentence is above the button');
-          expect(btn.left, closeTo(16, .5));
-          expect(btn.right, closeTo(w - 16, .5));
-          expect(btn.bottom, lessThanOrEqualTo(size.height - 20 + .5));
+          expect(cutBox.top, greaterThanOrEqualTo(0), reason: 'the whole 窗花 is on the page ("整朵放大"): nothing cut by the top');
+          expect(cutBox.right, lessThanOrEqualTo(w - 16));
+          expect(btn.left, closeTo(24, .5));
+          expect(btn.right, closeTo(w - 24, .5));
+          final pill = t.getRect(find.ancestor(of: cta('开始'), matching: find.byType(DecoratedBox)).first);
+          expect(pill.width, closeTo(240, .5), reason: 'one ink pill 240 wide');
+          expect(pill.center.dx, closeTo(w / 2, .5));
+          expect(pill.height, greaterThanOrEqualTo(54));
+          expect(btn.bottom, lessThanOrEqualTo(size.height - 12 + .5));
           expect(t.takeException(), isNull);
           await toPlan(t);
           await step(t, 1200);
           final hm = setup(t).moonRect;
           expect(hm.center.dx, closeTo(w / 2, .5));
           expect(hm.width, closeTo(56, .5));
-          for (final key in ['plan-13', 'plan-16']) {
-            expect(r(t, key).left, greaterThanOrEqualTo(16 - .5));
-            expect(r(t, key).right, lessThanOrEqualTo(w - 16 + .5));
+          for (final key in ['fasted-first', 'fasted-before']) {
+            expect(r(t, key).left, closeTo(24, .5));
+            expect(r(t, key).right, closeTo(w - 24, .5));
           }
           expect(t.takeException(), isNull);
         });

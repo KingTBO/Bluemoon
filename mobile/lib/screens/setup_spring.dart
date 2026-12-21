@@ -80,7 +80,7 @@ class _SpringHero extends CustomPainter {
     CutArt.ring.paint(canvas, ringAt.center, radius(ringAt.width, inner), color, turns: ang / 360, opacity: ringA);
     if (inner > .01) CutArt.moonPlum.paint(canvas, hero.center, r, color, opacity: inner * paperA);
     // on the last step the paper disc grows to the size of the real moon's disc (84 of the orb's 236)
-    if (inner < .99) CutArt.paintMoon(canvas, hero.center, r, color, wax: wax, at: inner, opacity: (1 - inner) * paperA, disc: .56 + (.877 - .56) * grow);
+    if (inner < .99) CutArt.paintMoon(canvas, hero.center, r, color, wax: wax, at: inner, opacity: (1 - inner) * paperA, disc: CutArt.moonDisc + (.877 - CutArt.moonDisc) * grow);
   }
 
   @override
@@ -89,7 +89,7 @@ class _SpringHero extends CustomPainter {
 }
 
 extension _Spring on SetupState {
-  SpringColors get sc => SpringColors(Palette.of(context).dark);
+  SpringColors get sc => SpringColors.setup(Palette.of(context).dark);
 
   /// how large the 窗花 is on the opening page (the picture has it 300 of 393 wide)
   double _springSlot(Size z) => z.height < 600 ? 180 : (z.height < 720 ? 236 : math.min(318.0, z.width - 64));

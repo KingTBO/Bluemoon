@@ -14,6 +14,7 @@ import '../state/store.dart';
 import '../state/ram.dart';
 import '../state/season.dart';
 import '../ui/icons.dart';
+import '../ui/ph.dart';
 import '../ui/l10n.dart';
 import '../ui/sky.dart';
 import '../ui/spring_icons.dart';
@@ -43,6 +44,11 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, SingleTickerPr
   Timer? _t;
   String _sky = 'night';
   bool _setupUp = false; // setup shows over the app until its sun has landed on Today
+  // Open Bluemoon was tapped: the tab bar goes up under the setup layer, which still covers it for the first 600 ms, so
+  // the bar is there when Today shows through. Before, it was put up only once setup was gone, a second after the tap,
+  // and Apple's own bar (a native view) needs a moment more, so the four tabs arrived after Today (Tengbo, 2026-12-21).
+  bool _setupLeaving = false;
+  bool get _bars => !_setupUp || _setupLeaving;
 
   // The tab bar keeps its full size while a page scrolls, on every phone. It used to shrink to a pill of icons on the way
   // down; Tengbo found that buggy and packed on the iPhone and had it taken out (2026-11-29).
@@ -236,15 +242,16 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, SingleTickerPr
         String springKind(int i) => switch (i) { 0 => moonIcon ? 'moon' : 'sun', 1 => 'days', 2 => 'friends', _ => 'me' };
         Widget tabIcon(int i, String icon, bool sel, Color color) => paper
             ? SpringTabIcon(springKind(i), key: ValueKey('springIcon$i'), on: sel, color: color)
-            : LineIcon(icon, size: 24, stroke: sel ? 2.1 : 1.7, color: color);
+            // 轻伴's are Phosphor's (lib/ui/ph.dart): the chosen tab's icon is the filled drawing
+            : LineIcon(icon, size: 24, stroke: sel ? 2.1 : 1.7, color: color, fill: sel && icon.startsWith('@'));
         // the Friends tab is not there at all for anyone who answered the eating-disorder question (the web app's F.available)
         final fr = widget.store.friends.enabled;
         if (!fr && tab == 2) tab = 0;
         final tabs = [
-          (i: 0, icon: moonIcon ? LineIcon.moon : LineIcon.sun, label: l('Today', '今天')),
-          (i: 1, icon: LineIcon.days, label: widget.store.ramMode(TodayScreen.clock()) ? l('Moons', '月相') : l('Days', '日子')),
-          if (fr) (i: 2, icon: LineIcon.friends, label: l('Friends', dz('朋友'))),
-          (i: 3, icon: LineIcon.me, label: l('Me', '我的')),
+          (i: 0, icon: moonIcon ? Ph.cn(Ph.moon, LineIcon.moon) : Ph.cn(Ph.sun, LineIcon.sun), label: l('Today', '今天')),
+          (i: 1, icon: Ph.cn(Ph.calendar, LineIcon.days), label: widget.store.ramMode(TodayScreen.clock()) ? l('Moons', '月相') : l('Days', '日子')),
+          if (fr) (i: 2, icon: Ph.cn(Ph.users, LineIcon.friends), label: l('Friends', dz('朋友'))),
+          (i: 3, icon: Ph.cn(Ph.userCircle, LineIcon.me), label: l('Me', '我的')),
         ];
         _slots = [for (final tb in tabs) tb.i];
         final mq = MediaQuery.of(context);
@@ -313,20 +320,26 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, SingleTickerPr
                   ),
                   // iOS 26 and later: Apple's own tab bar in Liquid Glass, with Apple's lens under a finger (lib/ui/native_tab_bar.dart).
                   // It sits at the very foot of the screen and draws its own floating capsule above the home indicator.
-                  if (Device.liquidGlass && !_setupUp)
+                  if (Device.liquidGlass && _bars)
                     Positioned(
                       left: 0,
                       right: 0,
                       bottom: 0,
-                      child: NativeTabBar(
+                      // under the leaving setup layer it is only looked at: no tab changes until setup is gone
+                      child: IgnorePointer(
+                        ignoring: _setupUp,
+                        child: NativeTabBar(
                         tabs: [
                           for (final tb in tabs)
                             (
                               id: tb.i,
                               title: tb.label,
                               // in the season, template pictures from the asset catalog (img:, drawn by tool/spring_tab_icons.mjs)
+                              // 轻伴 outside the season: Phosphor's, the same way (tool/ph_tab_icons.mjs)
                               symbol: paper
                                   ? 'img:${SpringTabIcon.asset(springKind(tb.i), on: false)}'
+                                  : isChina
+                                  ? 'img:${Ph.tabAsset(springKind(tb.i), on: false)}'
                                   : switch (tb.i) {
                                       0 => moonIcon ? 'moon' : 'sun.max',
                                       1 => 'calendar',
@@ -335,6 +348,8 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, SingleTickerPr
                                     },
                               selectedSymbol: paper
                                   ? 'img:${SpringTabIcon.asset(springKind(tb.i), on: true)}'
+                                  : isChina
+                                  ? 'img:${Ph.tabAsset(springKind(tb.i), on: true)}'
                                   : switch (tb.i) {
                                       0 => moonIcon ? 'moon.fill' : 'sun.max.fill',
                                       1 => 'calendar',
@@ -352,6 +367,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, SingleTickerPr
                           Haptics.play('select');
                           setState(() => _go(i));
                         },
+                      ),
                       ),
                     ),
                   // Older iPhones: the app's own floating glass bar, 12 above the foot of the screen on the side margins.
@@ -461,7 +477,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, SingleTickerPr
                     ),
                   // Android: the bar is fixed to the foot of the screen, full width and solid (no glass), over the gesture strip.
                   // Icon over name on every tab; the chosen icon sits in a small pill that opens out from its centre.
-                  if (androidLook && !_setupUp)
+                  if (androidLook && _bars)
                     Positioned(
                       left: 0,
                       right: 0,
@@ -486,7 +502,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, SingleTickerPr
                                   child: GestureDetector(
                                     behavior: HitTestBehavior.opaque,
                                     onTap: () {
-                                      if (tab == tb.i && _sw.value == 0) return;
+                                      if (_setupUp || tab == tb.i && _sw.value == 0) return; // under the leaving setup layer it is only looked at
                                       Haptics.play('select');
                                       setState(() => _go(tb.i));
                                     },
@@ -550,11 +566,18 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, SingleTickerPr
                     ),
                   if (_setupUp)
                     Positioned.fill(
+                      // keyed, so the tab bar arriving under it as it leaves does not take its place in the list and
+                      // rebuild setup from its first page
+                      key: const ValueKey('setupLayer'),
                       child: SetupScreen(
                         key: const ValueKey('setup'),
                         store: widget.store,
+                        onLeaving: () => setState(() => _setupLeaving = true),
                         onGone: () {
-                          setState(() => _setupUp = false);
+                          setState(() {
+                            _setupUp = false;
+                            _setupLeaving = false;
+                          });
                           // set up from a friend's invite link: once the sun has landed on Today, Friends opens with the group to join
                           if (_invite) {
                             Timer(const Duration(milliseconds: 900), () {

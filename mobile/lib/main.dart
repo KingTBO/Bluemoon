@@ -27,6 +27,8 @@ Future<void> main() async {
     yield LicenseEntryWithLineBreaks(['Instrument Sans'], await rootBundle.loadString('assets/fonts/OFL.txt'));
     yield LicenseEntryWithLineBreaks(['Ma Shan Zheng'], await rootBundle.loadString('assets/fonts/OFL-MaShanZheng.txt'));
     yield LicenseEntryWithLineBreaks(['Noto Serif SC'], await rootBundle.loadString('assets/fonts/OFL-NotoSerifSC.txt'));
+    // 轻伴's icons are Phosphor's (MIT; lib/ui/ph.dart)
+    yield LicenseEntryWithLineBreaks(['Phosphor Icons'], await rootBundle.loadString('assets/licenses/phosphor.txt'));
   });
   // draw under the status bar and the navigation bar, so the sky reaches the edges (no navy strip at the bottom)
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
@@ -74,8 +76,9 @@ Future<void> main() async {
   // the Home Screen and Lock Screen widgets (轻伴 first; docs/widgets.md): hands them the fast, the sky and the 节气
   HomeWidgets.attach(store);
   GroupWidget.attach(store);
-  // 轻伴's 断食时挡外卖 (iPhone): reads its state for Me; the shield itself follows the widgets' snapshot
-  TakeoutShield.i.attach();
+  // 轻伴's 断食时挡外卖 (iPhone): reads its state for Me and keeps her 15 minutes a week; the shield itself follows the
+  // widgets' snapshot
+  TakeoutShield.i.attach(store);
   // the app's sounds (docs/sounds.md), and their notification versions where the system looks for them, before any is planned
   await Sounds.init();
   Notify.i.attach(store);

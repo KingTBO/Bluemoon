@@ -36,7 +36,8 @@ package ("所有的都必须要打包设计"): `/mnt/project-files/fasting-app/c
   Tengbo has picked its dates. `lib/state/season.dart` asks the edition and the person's switch (`springDay`,
   `springLook`).
 - **Look:** cream paper and seal red (`lib/ui/spring_look.dart`), and the 窗花 "月与梅" he picked (`CutArt` in
-  `lib/ui/papercut.dart`: cut paper drawn in code, a ring and a middle that can be drawn apart). Setup is on the paper,
+  `lib/ui/papercut.dart`: cut paper drawn in code, a ring and a middle that can be drawn apart). Its middle was cut again in
+  0.278.0 ("月与梅再刻", below under 轻伴's own setup). Setup is on the paper,
   and since 0.211.0 Today is too (`SkyTheme.spring`, below); Days and Friends keep their own skies. Tengbo turned down
   decorations on Today's sky three times ("太丑", "多余", "太满"), a 节气 word in Today's pill ("太满了 真的") and
   lanterns, gold flecks and coloured tiles on Me ("有点cheap"): keep it to paper, red and one 窗花.
@@ -44,6 +45,13 @@ package ("所有的都必须要打包设计"): `/mnt/project-files/fasting-app/c
   bright red 窗花 "奇怪"): the page and cards stay the everyday black and grey, the large 窗花 is the colour of cream
   paper (`SpringColors.window`), line icons are cream, and red stays only on small things (a switch that is on, the
   plum mark). Don't tint the dark page or light the red up, and show the dark form of a screen before building it.
+- **Setup at night** (0.283.0, Tengbo, 2026-12-21) is the exception: the black setup was "过黑" and "太过单一", and
+  his rule is that the night keeps the day's colour roles ("light mode的时候 按键和副标题的颜色是保持一致的 … dark
+  mode上也应该要求是这个样子"). So setup's night is warm ink paper ("甲 暖墨", `SpringColors.nightPaper`), one cream
+  for the titles, the bold words and the button (`nightInk`), and the seal's jobs in a warm red ("甲 朱砂",
+  `nightSeal`; a deeper red read as "血腥感"), with the check and 推荐 drawn in the paper's ink on it. Setup asks for
+  `SpringColors.setup(dark)`; every other screen keeps `SpringColors(dark)` and the rule above. A new dark screen
+  starts from the light one's roles, in pictures, before it is built.
 - **Me** (0.197.0, "甲 窗花纸页"): the page on paper with the 窗花 at the top right, and the group 节后轻断季 with the
   switch 节日外观 (`Store.festive`, this phone only). Off, every screen is the everyday one; the dates go on.
 - **Words:** no guilt (never 减掉年肥 or 赎罪), no long fasts, nothing about weight between people, and nothing the
@@ -285,10 +293,69 @@ and its number in App Store Connect, a China privacy policy (it must say that �
 飞书 group, run in mainland China, since 0.192.1), China push, and keeping mainland China unticked in the
 global Bluemoon's availability.
 
+## 轻伴's own setup (0.278.0)
+
+Tengbo, 2026-12-20 (plan B: 轻伴's screens are reworked here if the team's redesign is late; setup first). Pictures of
+every round: `/mnt/project-files/fasting-app/china/onboarding-redo/`. The whole story and what he turned down:
+`docs/design-decisions.md`, "Setup and sign-in". In short:
+
+- **Pages:** 开始, 为什么, 你的天空, 以前断过食吗, 每天想断多久, 几点, 再多了解你一点, 要我帮你挡住外卖吗 (0.281.0; iPhone with iOS 16 or
+  newer, never after a health answer that means Care mode), and for 减重 生日, 体重, 目标, then the
+  last page (`SetupAnswers.flow()`; Bluemoon keeps its own list). No Import.
+- **Words** (Tengbo, 2026-12-20: "我们的文字和话语可以更人性互动一点 … 方便问一下你的体重 … 你放心 我不会告诉别人
+  只有你知我知"): setup speaks like a friend asking, in the first person (我 is 轻伴), not like a form: 方便问一下你的体重吗？
+  / 放心，我不会告诉别人，只有你知我知。 Keep new lines in that voice: short, one thing each, never a promise the app does
+  not keep ("不会告诉别人" holds because weight and birthday are never shown to anyone), and the safety and plan lines
+  (Care mode, 进阶, under 12 hours) stay word for word. Chen reads them.
+- **Centred by the ink** (`_cnMid`, `cnHang`): a full-width ？ or 。 fills a whole square and sits in its left, so a
+  centred line that ends in one reads as pushed to the left ("这个你确定是居中吗？你和开 并在一起了"). Each centred line
+  gets the empty part of its last mark added in front of it. Use `_cnMid` for a new centred line on these pages.
+- **The compass of your sky** (`_CnCompass` in `setup_cn.dart`, `sunBearings` in `lib/core/sun.dart`; Tengbo, 2026-12-21:
+- **Back on a page with a ruler** (Tengbo, 2026-12-21: "在摆弄那个弧尺的时候 很容易就swipe right 到上一步"): on 多久, 几点, 体重 and 目标 (`cnRuled` in `setup_cn.dart`) the swipe back begins only at the left edge of the screen (`cnBackEdge`), as on iPhone; a slide that begins anywhere else belongs to the ruler or does nothing. A new page with a ruler joins `cnRuled`.
+- **The birthday is a large reading too** (Tengbo, 2026-12-21: "其他的数据 居中放大 保持一致性"): `_cnDate`, the numbers at 56 pt with 年 月 日 small beside them, at the height of the hours, pale until the wheel has been turned, then the age under it. Every page that asks for a value shows it large in the middle, above its control.
+  "那个日出日落的时间线 … 可以更加动态一点 比如这个compass 但是日出和日落 应该是E and W", picked "甲 罗盘，上南左东右西"):
+  the location page shows a dial of ticks with 东 南 西 北 and one needle that carries the sun from the bearing where it
+  rises in that city to the bearing where it sets, 日出 on the east side and 日落 on the west. The noon sun is on top: the
+  south north of the equator (east on the left, the sun going left to right), the north south of it. It is a picture of
+  the day and never turns with the phone; don't wire it to a sensor. No map on this page or anywhere in 轻伴 without
+  Chen or a lawyer first: a dotted globe was drawn and left out because a map there may need review under China's map rules (not confirmed).
+- **Layout** (`mobile/lib/screens/setup_cn.dart`, `_cnFrame`): Back and the moon in a 56 pt header, a centred title
+  of 34 pt (30 on a phone under 700 pt high) on one line where its words allow ("这个应该写在一行里"; the two weight
+  pages keep two, broken by hand; a long line shrinks, never breaks), one centred line under it, rows as
+  outlined pills 24 pt from the sides (48 pt high, 64 with a second line), one ink button 240 by 54 in the middle and
+  a 44 pt place under it that is kept when empty. The button is at the same height on every page; the test checks it
+  on five screen sizes in four looks.
+- **Rulers** (`mobile/lib/ui/ruler.dart`): `arcRange` for how long (the open hours only: a first-timer has 10 to 16,
+  18 and 20), `arcSlide` for the time (96 quarter hours, going round), `flat` for a weight. Each step ticks and taps
+  like a wheel; a screen reader gets a slider with its value; with Reduce Motion nothing glides.
+- **Colours:** in 节后轻断季 the paper and ink, seal red only on the moon, the checks and the ruler's mark; every other
+  day Today's evening sky with a black button (white at night). No red or yellow button anywhere in 轻伴's setup.
+- **First page:** in the season 月与梅 whole, as wide as the page allows (`cnCutRadius`), turning and following a
+  finger as before; every other day the sky with the waiting moon to drag.
+- **月与梅 cut again:** the middle of the 窗花 (`CutArt.moonPlum`) is the round-5 drawing "甲": one connected sheet, a
+  toothed crescent, old wood, larger blossoms, clouds on the border. Me's header in the season shows the same cut.
+- Chen reads the new words (the page titles, the two lines under 第一次断食 and 以前断食过, 转一转滚轮, 断食到次日 …).
+
+## 轻伴's icons: Phosphor (0.279.0)
+
+Tengbo, 2026-12-21: "我们需要 好好的设计一下 每个的icon 我觉得现在的icon 还不够严谨和代表性 … 好好audit一下icon 找最全面的素材去放在这个app上". He picked "甲 Phosphor" from four sets (Phosphor, Lucide, Tabler, Remix, counted and shown side by side), then "就按这张图换" on a picture of every icon, now and after. Bluemoon keeps its own drawings.
+
+- **Where they live:** `mobile/lib/ui/ph.dart`, written by `mobile/tool/ph_icons.mjs` from `@phosphor-icons/core` 2.1.1 (MIT; `assets/licenses/phosphor.txt` is registered with the app's licences in `main.dart`). Never edit the Dart file by hand: add a line to the tool's list and run it. Each constant is `@regular;bold` or `@regular;bold;fill`, and `LineIcon` reads it.
+- **One icon for one meaning.** A new row or choice gets its own icon from the set; never reuse one that already stands for something else, and never hand-draw one where Phosphor has the object. `ph_icons_test` checks that no two names share a drawing and that no two rows of 我的 share an icon.
+- **Weights:** regular from 20 points, bold below (the 18 point tiles, the small signs on Today's line), filled for the chosen tab, the place arrow, 旅行中 and 休养中. `LineIcon` picks by its size; a call site never names a weight.
+- **Ours, on Phosphor's grid** (256 box, a 16 line, 24 in bold): the bathroom scale of 年后减重 (Phosphor's `scales` is the balance of justice) and the pill of 灵动岛. They are steps in the tool (`~w path` strokes).
+- **Shared screens** take `Ph.cn(Ph.x, old)`: Phosphor's in 轻伴, the old drawing in Bluemoon. 轻伴's own pages (`setup_cn.dart`) name `Ph.x` directly.
+- **The tab bar:** the bars Flutter draws use the constants; Apple's bar on iOS 26 gets `img:Ph…` template pictures (`ios/Runner/Assets.xcassets/Ph*.imageset`, drawn by `mobile/tool/ph_tab_icons.mjs` from the same drawings; run it after changing a tab's icon). In 节后轻断季 the bar wears 吉祥四物 as before.
+- **Kept as they are:** Today's real Moon and Sun, the coloured flame, 吉祥四物, the brand marks, and the smallest marks of controls (tick, cross, chevrons: the same shapes in Phosphor, with line weights tuned per control).
+- **What stands for what** is in the tool's list (the meaning is written beside each name). The seventeen meanings that changed their picture: 把作息调回来 bed, 戒掉夜宵和零食 cookie, 每天感觉更好 smiley, 这是第一次 footprints, 以前断过 seal-check, 弹性日 calendar-star, 断食时挡外卖 moped, 3D 月亮和太阳 sphere, 外观 palette (Tengbo, 2026-12-21, after seeing the first build: "3D月亮和太阳的icon还需要再换一下 不太合理 外观的那个也不太好", picked "甲 球体" and "甲 调色板" from pictures; the first build had a cube and a half-filled circle), 健康 heartbeat, 休息一下 armchair, 健康回答 clipboard-text, 位置 map-pin, 关于你 person, 邀请朋友 user-plus, 用邀请码加入 key, 从相册选择 images.
+- Tests: `test/ph_icons_test.dart`. Not yet seen on a phone when this was written: Apple's tab bar with the new pictures.
+
 ## 性别 on the health step (0.276.0)
 
 Tengbo, 2026-12-20, picked "甲 放在健康那一步" (`/mnt/project-files/fasting-app/china/gender/gender-options.png`): setup's
-health step asks 性别 (女 / 男 / 不想说) above the health answers, titled 先了解一下你, and Me › 健康回答 can change it.
+health step asks 性别 (女 / 男; 不想说 was a third choice until he took it out the same day, "去掉不想说", 0.278.0: not
+answering is leaving both empty, the label says 可不选, and a second tap on the picked one empties it) above the health
+answers, titled 再多了解你一点, and Me › 健康回答 can change it.
 It exists for the period row: `Store.periodOk` is false only for 男 (and in Bluemoon). 男 also takes 怀孕或哺乳期 away.
 Kept on the phone (`Store.sex`, `qingban:sex`), never in the backup, forgotten on erase. Chen reads the words. Tests:
 `mobile/test/qingban_sex_test.dart`.
@@ -306,13 +373,23 @@ of use and crashes), the two links, 同意并继续 and 不同意. The answer is
 nothing is counted. The phone sign-in keeps its own tick. Chen reads the words. Tests: `mobile/test/china_edition_test.dart`.
 
 
-## 断食时挡外卖, the takeout shield (0.275.0)
+## 断食时挡外卖, the takeout shield (0.275.0, with 15 minutes a week since 0.280.0)
 
-Tengbo, 2026-12-20, after the study of 柠檬轻断食 and 怪兽轻断食 (怪兽 ships a 外卖锁 with a squat unlock): free, no limit on how many apps, shielded for the whole fast, and to open one she ends the fast. The paid part (her own time windows, presets like 宵夜断食 22:00 to 07:00) waits for the membership ("把会员的那部分先去掉 后面再加"). No 15-minute pass at all.
+Tengbo, 2026-12-20, after the study of 柠檬轻断食 and 怪兽轻断食 (怪兽 ships a 外卖锁 with a squat unlock): free, no limit on how many apps, shielded for the whole fast, and to open one she ends the fast. The paid part (her own time windows, presets like 宵夜断食 22:00 to 07:00) waits for the membership ("把会员的那部分先去掉 后面再加"). There was no pass at all until 0.280.0 (below).
 
 - **How it works.** Apple's Screen Time interface, individual authorization (iOS 16+). `ios/Runner/TakeoutShield.swift` keeps the switch and Apple's opaque pick in UserDefaults and shields with a named `ManagedSettingsStore` ("takeout"). It follows the fast from the widgets' snapshot (`HomeWidgetsBridge` "state", and the widget's own Start and End), so every way a fast starts or ends reaches it: shielded while the snapshot has `start` and no `care` or `ram`, cleared otherwise.
 - **The page.** The extension `ios/TakeoutShield` (ShieldConfiguration) draws it in 甲 · 月白 (0.277.0, Tengbo: "直接用我们的logo … 前往轻伴 … 高大上一点"): solid cream #F2F1EA, the logo (`ShieldLogo`), 断食中, then "还剩 4 小时 12 分 · 18:42 结束" over "结束断食后，就能打开" (past the goal "达成于 18:42"). The goal time comes from the App Group `group.app.bluemoon.fasting.cn` (`TakeoutShield.share`; the keychain was not readable there on a phone). Apple fixes the layout.
-- **The buttons.** The extension `ios/TakeoutShieldAction` (ShieldActionDelegate). Apple lets a button only close the app or wait, never open another app, so 前往轻伴 closes it and posts one local notification "点这里回到轻伴，想吃就先结束这次断食。" (id `qingban.takeout.back`, replaces itself) that opens 轻伴; 我再等等 (Tengbo: "下面的改成我再等等") only closes. Neither lifts the shield.
-- **Only 轻伴.** The project always has the target, but only `apply_brand --edition cn` (`"shield": true`) embeds both extensions in Runner and adds `com.apple.developer.family-controls` and the App Group to Runner.entitlements; `takeout_shield_test` checks the committed project stays clean. The App IDs `app.bluemoon.fasting.cn`, `app.bluemoon.fasting.cn.TakeoutShield` and `app.bluemoon.fasting.cn.TakeoutShieldAction` need Family Controls (Development and Distribution) ticked in Certificates, Identifiers & Profiles, and the first two the App Group `group.app.bluemoon.fasting.cn`.
+- **The buttons.** The extension `ios/TakeoutShieldAction` (ShieldActionDelegate). Apple lets a button only close the app or wait, never open another app, so 前往轻伴 closes it and posts one local notification "点这里回到轻伴。" (id `qingban.takeout.back`, replaces itself; until 0.280.0 it added "想吃就先结束这次断食", which is no longer the only way) that opens 轻伴, where a tap on it brings the question about her minutes; 我再等等 (Tengbo: "下面的改成我再等等") only closes. Neither lifts the shield.
+- **Only 轻伴.** The project always has the targets, but only `apply_brand --edition cn` (`"shield": true`) embeds the three extensions in Runner and adds `com.apple.developer.family-controls` and the App Group to Runner.entitlements; `takeout_shield_test` checks the committed project stays clean. The App IDs `app.bluemoon.fasting.cn`, `app.bluemoon.fasting.cn.TakeoutShield`, `app.bluemoon.fasting.cn.TakeoutShieldAction` and `app.bluemoon.fasting.cn.TakeoutMonitor` need Family Controls (Development and Distribution) ticked in Certificates, Identifiers & Profiles, and all but the Action one the App Group `group.app.bluemoon.fasting.cn` (on a new App ID the App Groups "Configure" button appears only after the ID is registered; Tengbo made the Monitor one on 2026-12-21).
 - **Privacy.** The app sees only a count of what she picked, never names, and nothing about use. Nothing leaves the phone.
+- **Let go at the goal (0.282.0).** Tengbo, 2026-12-21: "只要是用户到了goal reached的时间了 那么app的限制就应该要解除掉 而不是彻底等用户自己结束". Until then a fast that ran past its goal stayed shielded until she ended it, which pushed her to end or to keep going hungry. Now `TakeoutShield.follow` treats a fast at or past its goal as not shielded, and for 轻伴 closed it sets two more DeviceActivity schedules, `qingban.takeout.goal` and `goal2`, that begin at the goal's minute (with the day in their date, since a goal can be more than a day away); `ios/TakeoutMonitor` then clears the store, and from then on never shields again for that fast. While 轻伴 is open, Dart asks the phone's status at that minute, which does the same. The fast, the moon and the timer are untouched. A pass that is open at the goal ends there and the minutes after it come back; nothing can be asked for past the goal (`TakeoutShield.reached`). Me's sheet then shows 已到目标 · 外卖 App 已经放开 in place of the minutes. The words say 到目标就放开 (the sheet, the setup page) and on the shield page 到了目标，就会放开. Not seen on a phone when written: Apple's timer firing at the goal with 轻伴 closed.
+- **Asked once in setup (0.281.0).** Tengbo, 2026-12-21: "我在想要不要设置 让他们选择要不要打开就是外卖锁这个东西 在onboarding里". Three ways were drawn over real screenshots (its own page; a switch on the last page; not in setup) and he picked "甲 单独问一页", then asked "后面需要跳转页面吗 还是说 可以直接在这个页面 弹窗一个几乎全屏的页面来进行后续的操作？": nothing navigates. The page 要我帮你挡住外卖吗？ (`case 'takeout'` in `setup_cn.dart`) comes after the health answers, so someone in Care mode never sees it, and only where the phone can shield (`TakeoutShield.i.ready`: 轻伴 on iPhone, iOS 16+). Two rows, 好，帮我挡住 · 下一步选要挡的 App and 先不用 · 以后可以在「我的」里打开; 先不用 is where it starts, so 继续 alone asks the phone nothing. With 好, 继续 runs `TakeoutShield.setOn(true)`: Apple's own permission alert, then Apple's list as a sheet over the page; the line above the button says 正在请求屏幕使用时间权限… meanwhile (the alert can take ten seconds to come) and the button waits. Then the next page, whatever she did: a no, or an empty list, leaves the shield off and nothing asks again. If she later gives a health answer that means Care mode, 打开轻伴 turns the shield off. 先不用 has its own icon (Phosphor's `hand-waving`). `mobile/test/qingban_setup_takeout_test.dart`.
+- **15 minutes a week (0.280.0).** Testers wrote that ending the fast to open a takeout app was too harsh (Tengbo, 2026-12-21: "I get quite some messages about this free version ... which is too harsh"). A pass on every fast was turned down ("that will completely break the purpose of this feature"), and so were "one pass, the next 7 days later", "two a month" and "one per five finished fasts", for his own idea: "max 15 mins in total when you actually need to use those apps within that week ... day 1 you use 3 mins then you still have 12 mins left". He saw six screens (`takeout-shield/pass/takeout-pass-15-minutes-a-week.png`) and picked "Build it as drawn".
+  - **The rules** are `mobile/lib/core/takeout_pass.dart`, pure and tested on fixed days (`takeout_pass_test.dart`): 15 minutes a week (`passWeekMin`, one number), the question offers 10 minutes or all that is left (one choice at 10 or fewer), never two passes at once, 现在挡上 or the fast's end gives the whole minutes not used back (a started minute is used), the week is its Monday by the phone's time, nothing carries over, and a pass opened on Sunday night runs on into Monday and counts in the week it was taken. The state (`week`, `used`, `from`, `until`) is one SharedPreferences item, `qingban:takeoutPass`: on this phone only, never in the backup.
+  - **By the clock, not by use.** Apple's usage meter (a DeviceActivity event threshold) was reported firing at once on iOS 26.2 (developer forum thread 811305; not seen fixed when this was built), and counting by the clock also keeps the promise that the app learns nothing about what she does in the apps.
+  - **Asking.** 要我放开一会儿吗？ (`TakeoutPassSheet`) opens only after her own tap: on the shield's notification (前往轻伴; `TakeoutShieldBridge` hears the tap and tells Dart "want", or the next "status" carries it when 轻伴 was closed), which brings Today and the question over it, or from the row 这周还能放开 in Me › 断食时挡外卖. It is never opened by the app itself (no popups on Today), and not at all without a running, shielded fast, in Care mode, for a Ramadan fast, or with no minutes left. 还是算了 takes nothing. While the apps are open the row reads 外卖 App 开着 · 还剩 N 分钟 with 现在挡上.
+  - **On the phone.** Dart tells `TakeoutShield.setPass` when the pass ends; until then `follow` leaves the store clear although a fast runs. A shield action cannot lift a shield reliably (forum thread 807934: it worked in debug and not on TestFlight), which is why the minutes are asked for in 轻伴 and not on the shield page. Putting the shield back with 轻伴 closed is the third extension, `ios/TakeoutMonitor` (a DeviceActivityMonitor): a schedule must last at least 15 minutes, so the app sets one that begins at the pass's last minute and the extension shields again as it begins (and a second one a minute later, and again at their ends, in case a call is missed; forum thread 783153). It reads the App Group only: `fasting`, `passUntil`, `pick` (a copy of Apple's opaque selection). It never opens anything. 轻伴 itself does the same whenever it is opened or hears of the fast. The shield page reads `passLeft` and `passWeek` from the same group for its line (真有需要，这周还能放开 N 分钟, or 这周的 15 分钟用完了，周一再有 over 结束断食后，就能打开).
+  - **The warning** is one local notification two minutes before the end (还有 2 分钟，到点我再帮你挡上。), only when the pass is longer than that, removed when the shield goes back early. Like every notification it does not pop up while 轻伴 is open.
+  - **Not proven without a phone:** that Apple's timer wakes the extension on time with 轻伴 closed, the tap route from the notification, and the shared named store. Try all three on TestFlight before calling it done.
+  - **Words** are drafts until Chen has read them.
 - **App Review.** Apple's terms for the entitlement speak of parental controls and personal device management; a self-chosen block during one's own fast is personal device management, and 怪兽 ships the same. If review objects, the row comes out and nothing else changes.

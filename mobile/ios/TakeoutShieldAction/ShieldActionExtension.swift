@@ -25,7 +25,9 @@ final class ShieldActionExtension: ShieldActionDelegate {
     guard action == .primaryButtonPressed else { done(.close); return }
     let c = UNMutableNotificationContent()
     c.title = "轻伴"
-    c.body = "点这里回到轻伴，想吃就先结束这次断食。"
+    // since 0.280.0 the tap leads to her minutes when she has some, so the words no longer say "end the fast first"
+    // (this extension has no App Group and cannot know how many are left; the shield page says it)
+    c.body = "点这里回到轻伴。"
     c.threadIdentifier = noteId
     // one at a time: a second tap replaces the first instead of stacking
     let center = UNUserNotificationCenter.current()

@@ -1,7 +1,7 @@
 // 轻伴's 「节后轻断季」 tab bar icons (0.213.0, Tengbo picked "甲 吉祥四物", 2026-12-11): in the season the four tabs are the
 // sun 日 by day and the moon 月 by night ("今天 我觉得还是要以日月区分开来"), a 黄历 page, a 灯笼 and a 中国结, on Android's bar,
 // the older iPhones' glass bar and, as template pictures, Apple's own bar. Everyday icons with 节日外观 off, outside the season
-// and in Bluemoon.
+// and in Bluemoon (轻伴's everyday icons are Phosphor's since 0.279.0, Bluemoon's its own).
 import 'dart:ui' as ui;
 
 import 'package:fasting_app/core/now.dart';
@@ -11,6 +11,7 @@ import 'package:fasting_app/screens/home.dart' show Home;
 import 'package:fasting_app/screens/today.dart' show SkyNow, TodayScreen;
 import 'package:fasting_app/ui/icons.dart';
 import 'package:fasting_app/ui/native_tab_bar.dart';
+import 'package:fasting_app/ui/ph.dart';
 import 'package:fasting_app/ui/spring_icons.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
@@ -102,7 +103,9 @@ void main() {
     await openToday(t, day: null, festive: false);
     await step(t, 1400);
     expect(find.byType(SpringTabIcon), findsNothing);
-    expect(find.byType(LineIcon).evaluate().where((e) => (e.widget as LineIcon).d == LineIcon.days), isNotEmpty);
+    // 轻伴's everyday icons are Phosphor's since 0.279.0 (test/ph_icons_test.dart); Bluemoon keeps its own
+    expect(find.byType(LineIcon).evaluate().where((e) => (e.widget as LineIcon).d == Ph.calendar), isNotEmpty);
+    expect(find.byType(LineIcon).evaluate().where((e) => (e.widget as LineIcon).d == LineIcon.days), isEmpty);
     await t.pumpWidget(const SizedBox());
     pinNow(DateTime(2027, 3, 8, 12), t); // the whole app, the bar included, sees this day
     await openToday(t, day: null);
@@ -114,6 +117,7 @@ void main() {
     await openToday(t, china: false, day: 7);
     await step(t, 1400);
     expect(find.byType(SpringTabIcon), findsNothing, reason: 'never in Bluemoon');
+    expect(find.byType(LineIcon).evaluate().where((e) => (e.widget as LineIcon).d == LineIcon.days), isNotEmpty, reason: 'Bluemoon\'s own Days icon');
     debugDefaultTargetPlatformOverride = null;
   });
 }

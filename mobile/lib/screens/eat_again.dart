@@ -11,6 +11,7 @@ import 'package:flutter/cupertino.dart';
 import '../core/core.dart';
 import '../state/store.dart';
 import '../ui/icons.dart';
+import '../ui/ph.dart';
 import '../ui/l10n.dart';
 import '../ui/theme.dart';
 
@@ -58,7 +59,7 @@ class EatAgainCard extends StatelessWidget {
                   height: 28,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(color: pal.dark ? pal.tint.withValues(alpha: .16) : const Color(0xFFFFF7D1), shape: BoxShape.circle),
-                  child: LineIcon(LineIcon.bowl, size: 18, stroke: 1.8, color: ink),
+                  child: LineIcon(Ph.cn(Ph.bowl, LineIcon.bowl), size: 18, stroke: 1.8, color: ink),
                 ),
                 const SizedBox(width: 10),
                 Expanded(

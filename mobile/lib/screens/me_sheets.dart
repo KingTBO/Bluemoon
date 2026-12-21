@@ -12,6 +12,7 @@ import '../native/lock.dart';
 import '../state/store.dart';
 import '../ui/fmt.dart';
 import '../ui/icons.dart';
+import '../ui/ph.dart';
 import '../ui/l10n.dart';
 import '../ui/sheet.dart';
 import '../ui/theme.dart';
@@ -579,7 +580,10 @@ class _OffOpt extends StatelessWidget {
                 height: 48,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(color: pal.tint.withValues(alpha: .3), borderRadius: BorderRadius.circular(14)),
-                child: kind == 'travel'
+                // 轻伴: Phosphor's plane (already tilted) and heart, filled, at one size
+                child: isChina
+                    ? LineIcon(kind == 'travel' ? Ph.airplane : Ph.heart, size: 28, fill: true, color: pal.label)
+                    : kind == 'travel'
                     ? Transform.rotate(angle: .785398, child: LineIcon(_plane, size: 26, fill: true, color: pal.label))
                     : LineIcon(_heartFill, size: 30, fill: true, color: pal.label),
               ),
@@ -757,11 +761,12 @@ class _CareState extends State<_Care> {
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 18),
             child: Seg(
               key: const ValueKey('careSex'),
-              labels: [l('Female', '女'), l('Male', '男'), l('Rather not say', '不想说')],
-              selected: s.sex == null ? null : const ['f', 'm', 'x'].indexOf(s.sex!),
+              labels: [l('Female', '女'), l('Male', '男')],
+              selected: s.sex == null ? null : const ['f', 'm'].indexOf(s.sex!),
               onTap: (i) {
                 Haptics.play('select');
-                s.setSex(const ['f', 'm', 'x'][i]);
+                // two choices and no 不想说 (0.278.0): a tap on the picked one empties the answer again
+                s.setSex(s.sex == const ['f', 'm'][i] ? null : const ['f', 'm'][i]);
                 setState(() {});
               },
             ),
