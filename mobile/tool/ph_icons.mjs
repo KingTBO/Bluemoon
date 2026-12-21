@@ -32,6 +32,7 @@ const ICONS = [
   ['smiley', 'smiley', '', '每天感觉更好'],
   ['footprints', 'footprints', '', '这是第一次'],
   ['sealCheck', 'seal-check', '', '以前断过'],
+  ['handWaving', 'hand-waving', '', '先不用 (the takeout question)'],
   ['navArrow', 'navigation-arrow', 'f', '当前位置'],
   // Me
   ['calendarStar', 'calendar-star', '', '弹性日'],

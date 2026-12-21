@@ -421,6 +421,68 @@ extension _Cn on SetupState {
             ),
         ];
         cta = [go(onTap: ob.safe.isEmpty ? null : next)];
+      case 'takeout':
+        // 要我帮你挡住外卖吗？ (0.281.0; Tengbo, 2026-12-21: "我在想要不要设置 让他们选择要不要打开就是外卖锁这个东西 在
+        // onboarding里", picked "甲 单独问一页"). 先不用 is where it starts, so 继续 alone changes nothing. With 好, 继续
+        // brings Apple's own two steps over this page (its permission, then its list of apps as a sheet: "可以直接在这个
+        // 页面 弹窗一个几乎全屏的页面来进行后续的操作"), and then the next page whatever she did there: a no, or an empty
+        // list, leaves the shield off and is not asked again.
+        final sh = TakeoutShield.i;
+        // what is true on the phone now (on, allowed and something picked), and what she wants: her tap, or else that
+        final cur = sh.on && sh.auth == 'approved' && sh.count > 0, want = ob.takeout ?? cur;
+        body = [
+          _cnHead(ink, '要我帮你挡住外卖吗？', '断食一开始就挡住，结束就放开。\n真有需要，每周我给你放开 $passWeekMin 分钟。'),
+          for (final o in [(true, Ph.moped, '好，帮我挡住', '下一步选要挡的 App'), (false, Ph.handWaving, '先不用', '以后可以在「我的」里打开')])
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: _CnOpt(
+                key: ValueKey(o.$1 ? 'takeout-yes' : 'takeout-no'),
+                ink: ink,
+                on: want == o.$1,
+                radio: true,
+                icon: o.$2,
+                label: o.$3,
+                sub: o.$4,
+                onTap: () {
+                  if (_toBusy) return;
+                  Haptics.play('select');
+                  refresh(() => ob.takeout = o.$1);
+                },
+              ),
+            ),
+        ];
+        // Apple's permission can take seconds to come up (Tengbo, 2026-12-20: "it will wait like 10 seconds to show
+        // up"), so the line says what is happening and the button waits
+        note = ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 24),
+          child: Center(
+            child: Text(
+              _toBusy ? '正在请求屏幕使用时间权限…' : '我看不到你选了哪些 App，也看不到你在里面做什么。',
+              key: const ValueKey('obToNote'),
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 13, height: 1.4, color: _toBusy ? ink.label : ink.label2),
+            ),
+          ),
+        );
+        cta = [
+          go(
+            key: const ValueKey('obToNext'),
+            onTap: _toBusy
+                ? null
+                : () async {
+                    if (want == cur) return next();
+                    refresh(() => _toBusy = true);
+                    await sh.setOn(want);
+                    if (!mounted) return;
+                    // the rows now show what came of it: 先不用 again after a no or an empty list
+                    refresh(() {
+                      _toBusy = false;
+                      ob.takeout = null;
+                    });
+                    next();
+                  },
+          ),
+        ];
       case 'bday':
         // the birthday gives the age (and makes the day a free day each year). The wheel starts on a made-up date and
         // nothing is set until it has been turned, so 继续 waits for it.
