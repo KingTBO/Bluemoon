@@ -114,7 +114,7 @@ extension _Steps on SetupState {
     // 轻伴 has its own pages (setup_cn.dart); your sky and You're set below are shared and wear its look
     if (isChina && k != 'sky' && k != 'summary') return _cnStep(i);
     String l(String en, String z) => zh ? z : en;
-    final sp = springOn ? SpringColors(pal.dark) : null; // 节后轻断季: every step on paper (setup_spring.dart)
+    final sp = springOn ? SpringColors.setup(pal.dark) : null; // 节后轻断季: every step on paper (setup_spring.dart)
     var ink = sp != null ? _Ink.paper(sp) : _Ink.plain(pal);
     Widget bg = sp != null ? _paper(sp, mq) : ColoredBox(color: pal.bg);
     var body = <Widget>[];
@@ -748,7 +748,7 @@ extension _Steps on SetupState {
   // ---------- your sky: why we ask for the location ----------
   Widget _skyStep(int i, String k, Palette pal, bool zh, MediaQueryData mq, int id) {
     String l(String en, String z) => zh ? z : en;
-    final sp = springOn ? SpringColors(pal.dark) : null; // 节后轻断季: the sun's walk is drawn on the paper
+    final sp = springOn ? SpringColors.setup(pal.dark) : null; // 节后轻断季: the sun's walk is drawn on the paper
     final cn = isChina; // 轻伴: the centred title, ink buttons, and the privacy line over the button (setup_cn.dart)
     final ink = cn ? _cnInk(pal) : (sp != null ? _Ink.paper(sp) : _Ink.sky(pal));
     final p = s.place, hereOk = p.key == 'here' && !hereStale(p), picked = p.key != 'here' && p.key != 'zone', set = hereOk || picked;
@@ -808,7 +808,7 @@ extension _Steps on SetupState {
                 southUp: pi.lat >= 0,
                 rise: pol ? '–' : clockH(sun.rise),
                 set: pol ? '–' : clockH(sun.set),
-                mark: sp != null ? SpringColors.seal : ink.label,
+                mark: sp != null ? sp.cut : ink.label,
               ),
             )
           else ...[
@@ -897,7 +897,7 @@ extension _Steps on SetupState {
     // 节后轻断季: the page is paper until the sky arrives, and the night's button is white (no yellow on this page)
     // 轻伴 (0.278.0): its own ink, and outside the season the page waits on the evening sky of the questions; no yellow
     final cn = isChina;
-    final sp = springOn ? SpringColors(pal.dark) : null, rest = cn ? _cnInk(pal) : (sp != null ? _Ink.paper(sp) : _Ink.plain(pal));
+    final sp = springOn ? SpringColors.setup(pal.dark) : null, rest = cn ? _cnInk(pal) : (sp != null ? _Ink.paper(sp) : _Ink.plain(pal));
     final skyInk = cn ? _cnInk(pal, sky: true) : _Ink.sky(pal);
     // 轻伴's night: the same white ink with a white Back (the yellow link is Bluemoon's)
     final nInk = cn ? const _Ink(Color(0xFFFFFFFF), Color(0xB8EBEBF5), Color(0x66EBEBF5), Color(0xFFFFFFFF), Color(0xFFFFFFFF), Color(0xFF000000), Color(0x1AFFFFFF), Color(0x24FFFFFF), Color(0x29FFFFFF), true) : _Ink.night(pal);

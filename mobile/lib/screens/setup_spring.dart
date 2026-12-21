@@ -89,7 +89,7 @@ class _SpringHero extends CustomPainter {
 }
 
 extension _Spring on SetupState {
-  SpringColors get sc => SpringColors(Palette.of(context).dark);
+  SpringColors get sc => SpringColors.setup(Palette.of(context).dark);
 
   /// how large the 窗花 is on the opening page (the picture has it 300 of 393 wide)
   double _springSlot(Size z) => z.height < 600 ? 180 : (z.height < 720 ? 236 : math.min(318.0, z.width - 64));

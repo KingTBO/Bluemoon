@@ -729,7 +729,7 @@ class SetupState extends State<SetupScreen> with TickerProviderStateMixin {
           // A solid floor under the pages while setup is up, so nothing behind setup shows between or through them.
           return Stack(children: [
             if (pages.isNotEmpty)
-              Positioned.fill(child: ColoredBox(key: const ValueKey('setupFloor'), color: springOn ? SpringColors(Palette.of(context).dark).paper : Palette.of(context).bg)),
+              Positioned.fill(child: ColoredBox(key: const ValueKey('setupFloor'), color: springOn ? SpringColors.setup(Palette.of(context).dark).paper : Palette.of(context).bg)),
             ...pages,
             _moonLayer(),
             // 轻伴, the first welcome on this phone: the agreement card (0.271.0, lib/screens/cn_consent.dart)

@@ -45,6 +45,13 @@ package ("所有的都必须要打包设计"): `/mnt/project-files/fasting-app/c
   bright red 窗花 "奇怪"): the page and cards stay the everyday black and grey, the large 窗花 is the colour of cream
   paper (`SpringColors.window`), line icons are cream, and red stays only on small things (a switch that is on, the
   plum mark). Don't tint the dark page or light the red up, and show the dark form of a screen before building it.
+- **Setup at night** (0.283.0, Tengbo, 2026-12-21) is the exception: the black setup was "过黑" and "太过单一", and
+  his rule is that the night keeps the day's colour roles ("light mode的时候 按键和副标题的颜色是保持一致的 … dark
+  mode上也应该要求是这个样子"). So setup's night is warm ink paper ("甲 暖墨", `SpringColors.nightPaper`), one cream
+  for the titles, the bold words and the button (`nightInk`), and the seal's jobs in a warm red ("甲 朱砂",
+  `nightSeal`; a deeper red read as "血腥感"), with the check and 推荐 drawn in the paper's ink on it. Setup asks for
+  `SpringColors.setup(dark)`; every other screen keeps `SpringColors(dark)` and the rule above. A new dark screen
+  starts from the light one's roles, in pictures, before it is built.
 - **Me** (0.197.0, "甲 窗花纸页"): the page on paper with the 窗花 at the top right, and the group 节后轻断季 with the
   switch 节日外观 (`Store.festive`, this phone only). Off, every screen is the everyday one; the dates go on.
 - **Words:** no guilt (never 减掉年肥 or 赎罪), no long fasts, nothing about weight between people, and nothing the

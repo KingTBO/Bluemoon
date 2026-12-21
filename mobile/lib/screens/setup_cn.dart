@@ -78,7 +78,7 @@ class _CnCk extends StatelessWidget {
   const _CnCk({required this.on, required this.ink});
   @override
   Widget build(BuildContext context) {
-    final fill = ink.check ?? ink.onBtn, mark = ink.check != null ? const Color(0xFFFFFFFF) : ink.btn;
+    final fill = ink.check ?? ink.onBtn, mark = ink.check != null ? _cnOnMark(ink) : ink.btn;
     return AnimatedContainer(
       duration: const Duration(milliseconds: 200),
       width: 20,
@@ -162,15 +162,18 @@ class _CnSay extends StatelessWidget {
   }
 }
 
+/// What is drawn on the seal's red: white by day, the night's paper on the lighter red of the night (white is too pale there).
+Color _cnOnMark(_Ink ink) => ink.darkBg ? ink.onBtn : const Color(0xFFFFFFFF);
+
 extension _Cn on SetupState {
   /// The ink of 轻伴's steps: on the season's paper, or ([sky], and every day outside the season) on the evening sky.
   _Ink _cnInk(Palette pal, {bool sky = false}) {
     if (springOn && !sky) {
-      final c = SpringColors(pal.dark);
-      final label = c.dark ? const Color(0xFFFFFFFF) : const Color(0xFF2E2D2A);
-      // at night ("乙 夜里的白窗花") the button is the cream of the 窗花; red stays on small things only
-      return _Ink(label, c.dark ? const Color(0x99EBEBF5) : const Color(0xFF6D6658), c.dark ? const Color(0x4DEBEBF5) : const Color(0x806D6658), label,
-          c.dark ? const Color(0xFFF3EBDD) : const Color(0xFF2E2D2A), c.dark ? const Color(0xFF000000) : c.paper, const Color(0x00000000), c.tile, c.line, c.dark,
+      final c = SpringColors.setup(pal.dark);
+      // one ink for the titles, the bold words and the button, by day and at night (SpringColors, "Setup at night")
+      final label = c.dark ? SpringColors.nightInk : const Color(0xFF2E2D2A);
+      return _Ink(label, c.dark ? c.label2 : const Color(0xFF6D6658), c.dark ? const Color(0x80A69C8C) : const Color(0x806D6658), label, label, c.paper,
+          const Color(0x00000000), c.tile, c.line, c.dark,
           check: c.cut);
     }
     return pal.dark
@@ -181,7 +184,7 @@ extension _Cn on SetupState {
   }
 
   /// What 轻伴's steps are on: the paper (no corner 窗花), or the evening sky.
-  Widget _cnBg(Palette pal) => springOn ? ColoredBox(color: SpringColors(pal.dark).paper) : _grad(_skyGrad('sunset', pal.dark));
+  Widget _cnBg(Palette pal) => springOn ? ColoredBox(color: SpringColors.setup(pal.dark).paper) : _grad(_skyGrad('sunset', pal.dark));
 
   /// the thin ticks ahead of the ruler's mark, and the mark itself
   Color _cnAhead(Palette pal) => springOn ? (pal.dark ? const Color(0x73EBEBF5) : const Color(0xFFB9A27A)) : (pal.dark ? const Color(0x80FFFFFF) : const Color(0x731C1C1E));
@@ -602,7 +605,7 @@ extension _Cn on SetupState {
         padding: const EdgeInsets.only(top: 10),
         child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
           _cnChip(ratio(h, 24 - h), ink, key: const ValueKey('obRatio')),
-          if (ob.plan == sug) ...[const SizedBox(width: 8), _cnChip('推荐', ink, key: const ValueKey('obTag'), fill: _cnMark(ink), on: ink.check != null ? const Color(0xFFFFFFFF) : ink.onBtn)],
+          if (ob.plan == sug) ...[const SizedBox(width: 8), _cnChip('推荐', ink, key: const ValueKey('obTag'), fill: _cnMark(ink), on: ink.check != null ? _cnOnMark(ink) : ink.onBtn)],
           if (soft) ...[const SizedBox(width: 8), _cnChip('进阶', ink, key: const ValueKey('obTag'), fill: ink.btn, on: ink.onBtn)],
         ]),
       ),
@@ -776,7 +779,7 @@ extension _Cn on SetupState {
       ], cta, id, mq, grow: true);
     }
     // 整朵放大: 月与梅 whole and as wide as the page allows, under the status bar; the season's name below it
-    final c = SpringColors(pal.dark), d = 2 * cnCutRadius(mq.size) * 1.06;
+    final c = SpringColors.setup(pal.dark), d = 2 * cnCutRadius(mq.size) * 1.06;
     return _cnFrame(i, k, ink, _cnBg(pal), [
       SizedBox(height: math.max(mq.padding.top, 14) + 12),
       _Slot(slotKey(k), d),

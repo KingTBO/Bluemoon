@@ -1,7 +1,7 @@
 // 轻伴's 「节后轻断季」 in setup (Tengbo, 2026-12-10): the questions on cream paper, the opening page with the 窗花
 // "月与梅" that turns and follows a finger, the season's four reasons, the one line on the plan step, and the hand-over
 // from the paper moon to the real moon. Only in 轻伴, only while the season's look is on; in dark mode the page is the
-// everyday black with the 窗花 in the colour of cream paper ("乙 夜里的白窗花").
+// warm ink paper with the 窗花 in a warm seal red (0.283.0; before, the everyday black with a cream 窗花).
 // Since 0.278.0 the questions follow 轻伴's own layout (test/qingban_setup_test.dart): the plan is three pages
 // (断过食吗, 多久, 几点), the 窗花 on the first page is whole and as wide as the page allows, there is no 角花 on the
 // question pages, and the button is an ink pill 240 wide (red stays on the moon, the checks and the ruler's mark).
@@ -253,17 +253,28 @@ void main() {
     });
   });
 
-  group('dark mode ("乙 夜里的白窗花")', () {
-    testWidgets('the everyday black page, the 窗花 in the colour of cream paper', (t) async {
+  // Setup at night keeps the day's colour roles (Tengbo, 2026-12-21, 0.283.0): warm ink paper, the 窗花 and the
+  // season's name in a warm seal red, one cream for the words and the button. The other tabs keep "乙 夜里的白窗花".
+  group('dark mode (setup keeps the day\'s colour roles)', () {
+    testWidgets('warm ink paper, the 窗花 and the season\'s name in the night\'s seal red', (t) async {
       await open(t, dark: true);
-      expect(floor(t), const Color(0xFF000000));
-      expect(cutColor(t), const Color(0xFFD8CFBE));
-      expect(t.widget<Text>(k('obSpringTitle')).style!.color, const Color(0xFFE6DCCB));
+      expect(floor(t), SpringColors.nightPaper);
+      expect(cutColor(t), SpringColors.nightSeal);
+      expect(t.widget<Text>(k('obSpringTitle')).style!.color, SpringColors.nightSeal);
       await tapCta(t, '开始');
       await step(t, 1200);
-      expect(cutColor(t), const Color(0xFFD8CFBE));
+      expect(cutColor(t), SpringColors.nightSeal);
       expect(t.takeException(), isNull);
       await step(t, 1000);
+    });
+
+    test('by day nothing changed, and outside setup the night keeps the black page and the cream 窗花', () {
+      expect(const SpringColors.setup(false).paper, const SpringColors(false).paper);
+      expect(const SpringColors.setup(false).window, SpringColors.seal);
+      expect(const SpringColors.setup(false).cut, SpringColors.seal);
+      expect(const SpringColors(true).paper, const Color(0xFF000000));
+      expect(const SpringColors(true).window, const Color(0xFFD8CFBE));
+      expect(const SpringColors(true).cut, SpringColors.seal);
     });
   });
 
