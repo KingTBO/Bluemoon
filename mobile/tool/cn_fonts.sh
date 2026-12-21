@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Cuts Ma Shan Zheng and Noto Serif SC down to the characters 轻伴's solar-term sky uses (lib/core/solar_terms.dart,
-# lib/screens/friends_sky_cn.dart), into assets/fonts/QingbanBrush.ttf and QingbanSong-400/700.ttf. Run from mobile/ after
+# lib/screens/friends_sky_cn.dart) and the other words 轻伴 sets in them (listed below; test/qingban_song_test.dart checks
+# the stage names), into assets/fonts/QingbanBrush.ttf and QingbanSong-400/700.ttf. Run from mobile/ after
 # changing any of those words. Needs fonttools (pip install fonttools) and the full fonts (SIL OFL 1.1, Google Fonts):
 #   tool/cn_fonts.sh MaShanZheng-Regular.ttf NotoSerifSC-Regular.ttf NotoSerifSC-Bold.ttf
 set -euo pipefail
@@ -12,6 +13,9 @@ s = set(c for c in src if '　' <= c <= '鿿' or '＀' <= c <= '￯') | set('節
 s |= set('同辉')  # the lit sky's seal 同辉 (0.259.0, lib/screens/friends_sky.dart)
 s |= set('0123456789:初正冬腊闰')  # 节后轻断季 on Today (0.211.0): the Song digits of the timer and the seal's 农历 date (lib/core/lunar.dart)
 s |= set('消化平稳用糖燃脂生酮达成进食休息')  # the body's state on 轻伴's widget seal (0.267.0, HomeWidgets.seal in lib/native/home_widgets.dart)
+# the body's stage under the moon on 轻伴's Today in the season (0.287.0, QbBody in lib/ui/today_dial.dart): every stage's
+# name, and the hours Care mode shows there. 0.287.0 went out without them, so 肪, 烧 and 加 fell back to the phone's font.
+s |= set(''.join(re.findall(r"n: \['[^']*', '([^']*)'\]", open('lib/screens/body_sheet.dart').read()))) | set('小时分钟')
 print(''.join(sorted(s)))
 PY
 python3 - <<'PY' > /tmp/qb_brush.txt
