@@ -92,8 +92,8 @@ class Orb extends StatefulWidget {
   final ValueListenable<MoonInfo?>? closeUp;
   /// 轻伴's 节后轻断季 on Today (0.211.0): a gold 金乌 sun (0.232.0; 朱砂 red read as a 血月) and an ink-wash moon on paper (shaders/orb.frag, uInk).
   final bool ink;
-  /// 轻伴's Today while a fast runs (0.287.0): the light comes up softly from 12 o'clock, its edge falls off wider and the
-  /// glow follows the light round (shaders/orb.frag, uSoft).
+  /// 轻伴's Today while a fast runs (0.287.0): the light's edge falls off wide and soft, the line at 12 o'clock has a shadow
+  /// and a highlight, and a halo stands round the ball, stronger on the lit side (shaders/orb.frag, uSoft).
   final bool soft;
 
   /// Me, 3D moon and sun off: the flat disc everywhere.

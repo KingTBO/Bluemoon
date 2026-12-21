@@ -53,26 +53,32 @@ void main(){
  vec2 uv=vec2(fc.x/uRes.x*2.-1.,1.-fc.y/uRes.y*2.);
  float R=84./118.;vec2 q=uv/R;float r=length(q);float px=2./(uRes.x*R);
  float edge=1.-smoothstep(1.-px*1.5,1.,r);
- float fall=exp(-max(r-1.,0.)*5.2)*smoothstep(1.43,1.02,r);
+ float fall=exp(-max(r-1.,0.)*mix(5.2,3.4,uSoft*(1.-uK)))*smoothstep(1.43,1.02,r);
  // the wedge of light, from 12 o'clock to where the fast has come
  float ca=fract(1.-atan(uv.x,uv.y)/6.2831853);float ax=uW>0.?ca:1.-ca;float lit=clamp((uP*1.07-ax)/.07,0.,1.);lit=lit*lit*(3.-2.*lit);
- // With uSoft (轻伴's Today, 0.287.0: "这个月亮上有个fades 很漂亮的fades") the light keeps its straight start at 12 o'clock (Tengbo
- // saw both edges soft: "还是把12点那条直线加上去吧 不然看着太奇怪了") and falls off over a wide stretch where the fast is now, wider
- // toward the rim. The glow outside the ball (gl) follows the light round, soft at both ends, instead of standing all
- // round it, and the moon has one while the fast runs.
- float sf=uSoft*(1.-uK),gl=lit;
+ // With uSoft (轻伴's Today, 0.287.0: "这个月亮上有个fades 很漂亮的fades") the light falls off over a wide stretch where the
+ // fast is now, wider toward the rim. Its start at 12 o'clock stays a line (Tengbo saw it faded: "还是把12点那条直线加上去吧
+ // 不然看着太奇怪了"), but a line with a body: a fine soft edge, the lit side a little brighter along it and the dark side in
+ // its shadow ("最好也能带一些影子和光影 现在的一条直线还是太奇怪了"). Outside the ball a halo stands all round, as in the
+ // draft, stronger on the lit side (gl).
+ float sf=uSoft*(1.-uK),gl=lit,sh0=0.,hl0=0.;
  if(sf>0.){
   float full=smoothstep(.93,1.,uP),born=smoothstep(0.,.05,uP);
-  // on the ball: the distance to the light's edge alone; at 12 o'clock the angle itself starts over, which is the line
+  // d1: the distance to the light's edge; d0: to the line at 12 o'clock, positive on the lit side
   float w1=.02+.43*r,d1=r*sin(clamp((uP-ax)*6.2831853,-1.5708,1.5708));
-  lit=mix(lit,mix(smoothstep(-w1,w1,d1)*born,1.,full),sf);
+  // (the line's own fade is on its lit side; clockwise of 12 the light's edge has already left the ball dark)
+  float a12=(ax<.5?ax:ax-1.)*6.2831853,d0=r*sin(clamp(a12,-1.5708,1.5708)),w0=.004+.02*r;
+  lit=mix(lit,mix(smoothstep(-w1,w1,d1)*(ax<.5?smoothstep(-w0,w0,d0):1.)*born,1.,full),sf);
+  float on=sf*born*(1.-full)*smoothstep(.0,.08,uP);
+  sh0=ax<.5?0.:on*exp(d0/.06);
+  hl0=ax<.5?on*exp(-d0/.03):0.;
   // outside it: the distance to the lit sector's nearer edge (its middle line lies at half the fast)
   float ph=(fract(ax-uP*.5+.5)-.5)*6.2831853,dl=uP*3.14159265-abs(ph);
   float w=mix(.05+.22*r,.06+.40*r,.5+.5*sin(ph));
   gl=mix(gl,mix(smoothstep(-w,w,sign(dl)*r*sin(min(abs(dl),1.5708)))*born,1.,full),sf);
  }
  // against the close-up's dark the sun's glow is a deeper orange: Today's pale gold would turn to khaki over night blue
- vec3 gc=mix(mix(vec3(1.,.74,.30),vec3(1.,.55,.13),uK),vec3(.86,.90,1.),uMoon);float ga=mix(uGlow*.5,mix(uHalo,max(uHalo,.45),sf)*.42,uMoon)*fall*(1.-edge)*mix(1.,(.1+.9*gl)*mix(1.6,1.,smoothstep(.9,1.,uP)),sf);
+ vec3 gc=mix(mix(vec3(1.,.74,.30),vec3(1.,.55,.13),uK),vec3(.86,.90,1.),uMoon);float ga=mix(mix(uGlow,max(uGlow,.5),sf)*.5,mix(uHalo,max(uHalo,.8),sf)*.42,uMoon)*fall*(1.-edge)*mix(1.,(.5+.7*gl)*mix(1.4,1.,smoothstep(.9,1.,uP)),sf);
  float ink=uInk*(1.-uK);
  // on paper the glow is faint: a warm gold breath round the sun, a soft cream halo round the moon
  gc=mix(gc,mix(vec3(.96,.74,.30),vec3(.96,.92,.86),uMoon),ink);ga*=1.-.45*ink;
@@ -138,6 +144,9 @@ void main(){
  float ua=mix(.07,.11,uNight)*(.6+.4*mm)+pow(1.-z,3.)*mix(.2,.3,uNight);
  // on paper the unlit part is a thin wash of the ink (cream ink at night), as a brush would leave it
  un=mix(un,mix(vec3(.165,.133,.11),vec3(.95,.92,.86),uNight),ink);ua=mix(ua,mix(.09,.12,uNight)+pow(1.-z,3.)*.12,ink);
+ ball*=1.+.1*hl0;
  vec3 col=mix(un,ball,lit);float a=mix(ua,1.,lit)*edge*uAlpha;
+ // the line's shadow on the dark side: a little ink over whatever is there
+ float ks=.5*sh0*edge*uAlpha;col=mix(col,vec3(0.),ks/max(a+ks*(1.-a),.001)*ks);a=a+ks*(1.-a);
  fragColor=vec4(clamp(col,0.,1.)*a+gc*ga*(1.-a),a+ga*(1.-a));
 }
