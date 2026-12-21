@@ -55,7 +55,8 @@ void main() {
     await openFast(t);
     for (final id in ['digest', 'settle', 'sugar', 'switch']) {
       final r = t.getRect(k('qbSeal_$id'));
-      expect(r.size, const Size(44, 44), reason: '$id: a 44 pt target');
+      expect(r.width, closeTo(44, 1e-6), reason: '$id: a 44 pt target');
+      expect(r.height, closeTo(44, 1e-6), reason: '$id: a 44 pt target');
       expect(r.left >= 0 && r.right <= 393, isTrue, reason: '$id inside the screen');
     }
     expect(t.getSemantics(k('qbSeal_sugar')).label, '动用储存的糖，已过，看这一段');

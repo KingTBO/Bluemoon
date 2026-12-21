@@ -812,9 +812,10 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
             final fixed0 = top + 48 + (offBar ? 52 : 0) + 6 + 4 + 20 + bigSize + 6 + 48 + 12 + trackH + 48 + (streakOn ? (streakOpen ? 70 : 60) : 0) + (spN != null ? 74 : 0) + 14 + (hint == 'body' || words ? 48 : 0) + 54 + (sun0 != null ? 62 : 0) + (late != null ? 52 : 0) + bottom;
             // 轻伴 while fasting: the disc, its stages round it, the body's lines and the times row (no big number, no curve, no card)
             final fixed = qb
-                ? top + 48 + (offBar ? 52 : 0) + 6 + 2 * QbToday.pad + 4 + QbToday.bodyH + QbToday.timesH + 14 + (hint == 'body' || words ? 48 : 0) + 54 + bottom
+                ? top + 48 + (offBar ? 52 : 0) + 6 + 2 * QbToday.pad + QbToday.air + 4 + QbToday.bodyH + QbToday.timesH + QbToday.cardPad + 14 + (hint == 'body' || words ? 48 : 0) + 54 + bottom
                 : (qbRest ? fixed0 - 12 - trackH - 48 + 8 : fixed0);
-            final dMax = qb ? QbToday.discMax : 236.0;
+            // 轻伴's moon grows with the phone, as far as its stages still fit beside it
+            final dMax = qb ? math.min(QbToday.discMax, w - 2 * QbToday.pad - 12) : 236.0;
             final ds = ((box.maxHeight - fixed) / dMax).clamp(.4, 1.0);
             final discSize = dMax * ds;
             final discTop = top + 48 + (offBar ? 52 : 0) + 6;
@@ -851,7 +852,9 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
                     children: [
                       _nav(c, moonNow, skyName, skyTxt, chip, zh, plan: !rmd && !ramF),
                       if (offBar) _offBar(c, offA, chd, t),
-                      const Spacer(flex: 4),
+                      // 轻伴 while fasting (0.288.0): what room is left goes evenly above and below the moon, and the card
+                      // sits on the button
+                      Spacer(flex: qb ? 1 : 4),
                       Padding(
                         // 轻伴's dial: the stack is the disc and the room its stages take, so each seal can take a tap
                         padding: const EdgeInsets.only(top: 6),
@@ -914,8 +917,21 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
                           ],
                         ),
                       ),
-                      const Spacer(flex: 2),
-                      if (qb) ...[
+                      Spacer(flex: qb ? 1 : 2),
+                      // 轻伴 (0.288.0, Tengbo: "太空了"): the body's lines and the row of times share one card, so the page is
+                      // two things, the moon and what it means
+                      if (qb)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          child: Container(
+                          key: const ValueKey('qbCard'),
+                          padding: const EdgeInsets.only(top: 14, bottom: 12),
+                          decoration: BoxDecoration(
+                            color: c.dark ? const Color(0x12FFFFFF) : const Color(0xB3FFFFFF),
+                            borderRadius: BorderRadius.circular(26),
+                            border: Border.all(color: c.ink.withValues(alpha: .08), width: .5),
+                          ),
+                          child: Column(mainAxisSize: MainAxisSize.min, children: [
                         Padding(
                           padding: const EdgeInsets.only(top: 4),
                           child: QbBody(
@@ -931,6 +947,7 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
                             onTap: showNow ? () => nowSheet(context, s) : null,
                           ),
                         ),
+                        Container(height: .5, margin: const EdgeInsets.fromLTRB(16, 12, 16, 0), color: c.ink.withValues(alpha: .12)),
                         QbTimes(
                           c: c,
                           a: clockMs(a0),
@@ -948,7 +965,9 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
                                   setState(() {});
                                 },
                         ),
-                      ] else
+                          ]),
+                        ))
+                      else
                         _read(c, k, alt, bigText, bigSec, set, greet, bigSize, tip, showNow && tip.quiet, el, cur, last: tip.quiet ? lastLine : null, clock: clock),
                       if (!qb && !qbRest) _track(
                         c,
@@ -972,7 +991,7 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
                       ),
                       if (!qb && spN != null && spSe != null) _spring(spN, spSe, sf, st, dots, offA == null, sf.isEmpty),
                       if (!qb && streakOn) _streak(c, st, cm, dots, offA != null, sf.isEmpty),
-                      const Spacer(flex: 6),
+                      if (!qb) const Spacer(flex: 6),
                       ConstrainedBox(constraints: const BoxConstraints(minHeight: 14)),
                       // step 2: "See how your body is doing", in room of its own above the button (the disc gives way on small phones)
                       // the first open: what Start fast is for, while the ring flashes (Tengbo, 2026-12-05)

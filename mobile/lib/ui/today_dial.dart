@@ -29,8 +29,20 @@ class QbToday {
   /// The room round the disc's box the stages may take on each side (the stage now, with its ring, reaches furthest).
   static const pad = 16.0;
 
-  /// The largest disc box (the disc itself is 168/236 of it, as for every Orb).
-  static const discMax = 300.0;
+  /// The largest disc box (the disc itself is 168/236 of it, as for every Orb). 350 since 0.288.0 (it was 300): on a
+  /// tall phone the moon takes the room that stood empty between the times and the button (Tengbo, 2026-12-21, on a
+  /// 440 x 956 phone: "他好像太空了 … 开始结束 和 那个键的空隙 我的妈呀 太大了").
+  static const discMax = 350.0;
+
+  /// The box the stages' own sizes were drawn for: past it the moon grows and its seals keep their size.
+  static const signBox = 300.0;
+
+  /// The card under the moon that holds the body's lines and the row of times: its padding above and below and the
+  /// hairline between the two, and its own half-point border twice (0.288.0).
+  static const cardPad = 14.0 + 12.0 + 12.5 + 1.0;
+
+  /// The least room left above the moon and between the moon and the card, so nothing touches on a phone the moon fills.
+  static const air = 20.0;
 
   /// The height of the body's lines under the disc.
   static const bodyH = 92.0;
@@ -39,7 +51,7 @@ class QbToday {
   static const timesH = 14.0 + 52.0;
 
   /// The stages' sizes follow the disc: 1 at the largest box.
-  static double k(double box) => (box / discMax).clamp(.6, 1.0);
+  static double k(double box) => (box / signBox).clamp(.6, 1.0);
 
   /// How far from the disc's rim each stage floats: not one ring but near and far, so they don't stand in a square
   /// ("看着好像太方方正正了 … 太死板了").
@@ -351,7 +363,7 @@ class QbTimes extends StatelessWidget {
   Widget build(BuildContext context) => MediaQuery.withClampedTextScaling(maxScaleFactor: 1.2, child: _row());
 
   Widget _row() => Padding(
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+        padding: const EdgeInsets.fromLTRB(18, 14, 18, 0),
         child: SizedBox(
           height: 52,
           child: Stack(alignment: Alignment.topCenter, children: [
