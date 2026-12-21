@@ -218,6 +218,36 @@ void main() {
       await step(t, 1000);
     });
 
+    testWidgets('the last step: the red paper moon leaves first and never fills to a whole red disc', (t) async {
+      // "那个月亮会先变红 再变白 有没有可能把这个变红的 先fade掉或者不要了" (Tengbo, 2026-12-21)
+      await open(t);
+      await toPlan(t);
+      await toSafety(t);
+      await t.tap(k('sex-f'));
+      await step(t, 300);
+      await t.tap(k('safe-none'));
+      await step(t, 600);
+      String next() => setup(t).flow[setup(t).step + 1];
+      while (next() != 'summary') {
+        await tapCta(t, find.text('跳过').evaluate().isNotEmpty ? '跳过' : '继续');
+      }
+      final wax0 = setup(t).springCut.wax;
+      expect(wax0, lessThan(.8), reason: 'a crescent in the header');
+      await t.tap(find.text(find.text('跳过').evaluate().isNotEmpty ? '跳过' : '继续').last);
+      var seen = false;
+      for (var ms = 0; ms < 2400; ms += 16) {
+        await t.pump(const Duration(milliseconds: 16));
+        if (setup(t).flow[setup(t).step] != 'summary') continue;
+        seen = true;
+        final c = setup(t).springCut;
+        expect(c.wax, lessThan(.8), reason: 'never a whole red disc ($ms ms)');
+        if (c.orb > .1) expect(c.paper, lessThan(.12), reason: 'the red is gone when Today\'s disc comes ($ms ms)');
+      }
+      expect(seen, isTrue);
+      expect(setup(t).springCut.orb, greaterThan(.98));
+      await step(t, 2000);
+    });
+
     testWidgets('the last step: the ring stays behind and fades, the middle becomes the disc of Today on the paper of Today, then Today', (t) async {
       final s = await open(t);
       await toSummary(t);

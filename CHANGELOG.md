@@ -6,6 +6,11 @@ Categories: **feature**, **fix**, **design**, **copy**, **docs**, **performance*
 
 Bluemoon and the China edition 轻伴 are kept apart for testers (Tengbo, 2026-12-06): a change only to 轻伴 says so in its first sentence (start it with "轻伴 (China edition):" or name the China edition), and Bluemoon's TestFlight "What to Test" leaves it out (`mobile/tool/testflight_external.mjs`). A change to both does not name 轻伴 in its first sentence.
 
+## 0.285.0
+
+- **design** 轻伴 (China edition): on setup's last page in 节后轻断季 the moon no longer turns red before it turns into Today's disc. Tengbo: "在转变的同时 那个月亮会先变红 再变白 有没有可能把这个变红的 先fade掉或者不要了". The small red paper crescent of the header used to fill to a whole red disc, grow to Today's size and only then give way to the ink-wash moon or the gold sun. Now the red crescent fades out at once, as the small crescent it is, and Today's disc comes in after it, so no large red disc shows on the way.
+- Tested: `season_setup_test` (22 tests, one new: frame by frame through the last step the paper moon never fills to a whole disc and is gone by the time Today's disc shows), `qingban_setup_test`, `setup_tabs_test`, `version_test`; `flutter analyze` clean. In the web preview the earliest frames of the change could not be caught, the first one caught (page still fading in) shows Today's disc with no red. Not seen on a phone.
+
 ## 0.284.1
 
 - **fix** 轻伴 (China edition): the hours on 每天想断多久？ stand still when the page arrives. Tengbo: "每次跳到 断食多少小时的时候 已经写了16小时 但是 他还是会滚动一下 我觉得没必要了 直接就放在16就行". The large number used to roll like a counter a moment after the page came in, although it already showed the right hours; now it is simply there. Bluemoon's plan page keeps its roll.
