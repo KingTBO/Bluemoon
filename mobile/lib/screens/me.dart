@@ -195,7 +195,7 @@ class _MeScreenState extends State<MeScreen> {
               _group(pal, key: const ValueKey('grpApp'), [
                 // the China edition is 中文 only, so it has no Language row
                 if (!isChina) _row(pal, 'lang', MeIcon.globe, 'navy', l('Language', '语言'), value: s.lang == null ? l('Same as phone', '跟随手机') : (zh ? '中文' : 'English'), onTap: () => choiceSheet(context, s, 'lang')),
-                _row(pal, 'theme', Ph.cn(Ph.circleHalf, MeIcon.half), 'navy', l('Appearance', '外观'), value: themeLabel(s.theme, zh), onTap: () => choiceSheet(context, s, 'theme')),
+                _row(pal, 'theme', Ph.cn(Ph.palette, MeIcon.half), 'navy', l('Appearance', '外观'), value: themeLabel(s.theme, zh), onTap: () => choiceSheet(context, s, 'theme')),
                 _sw(pal, 'haptics', Ph.cn(Ph.vibrate, MeIcon.vib), 'navy', l('Vibration', '振动'), s.haptics, (v) {
                   s.setHaptics(v);
                   Haptics.play('light');
@@ -232,7 +232,7 @@ class _MeScreenState extends State<MeScreen> {
                 // "Cheers from friends" switch. Only on phones where notifications can be set up
                 if (Notify.i.ready || Push.i.ready)
                   _row(pal, 'notify', Ph.cn(Ph.bell, MeIcon.bell), 'navy', l('Notifications', '通知'), value: notifyValue(s, zh), onTap: () => notifySheet(context, s)),
-                _sw(pal, 'd3', Ph.cn(Ph.cube, MeIcon.moon), 'navy', l('3D moon and sun', '3D 月亮和太阳'), s.d3 && _orbOk != false, _orbOk == false ? null : (v) => s.set(() => s.d3 = v)),
+                _sw(pal, 'd3', Ph.cn(Ph.sphere, MeIcon.moon), 'navy', l('3D moon and sun', '3D 月亮和太阳'), s.d3 && _orbOk != false, _orbOk == false ? null : (v) => s.set(() => s.d3 = v)),
                 // Apple Health / Health Connect (lib/native/health.dart): hidden on phones without it (mainland China Android...)
                 if (HealthLink.i.status != 'none')
                   _row(pal, 'health', Ph.cn(Ph.heartbeat, MeIcon.heart), 'red', healthName(zh), value: s.health.values.any((v) => v) ? l('On', '已开启') : l('Off', '关闭'), onTap: () => healthSheet(context, s)),

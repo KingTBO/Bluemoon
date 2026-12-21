@@ -176,7 +176,7 @@ void main() {
     expect(set.every((d) => d.startsWith('@')), isTrue, reason: 'no row keeps an old drawing');
     // the pairs that shared a picture before: 休息一下 and 健康, 关于你 and 隐私政策, 3D and the moon, 位置 and the sunrise
     final all = allPh(), names = {for (final e in all.entries) e.value: e.key};
-    expect(set.map((d) => names[d]), containsAll(['armchair', 'clipboard', 'mapPin', 'person', 'lock', 'cube', 'calendarStar', 'circleHalf', 'trash', 'fileText']));
+    expect(set.map((d) => names[d]), containsAll(['armchair', 'clipboard', 'mapPin', 'person', 'lock', 'sphere', 'calendarStar', 'palette', 'trash', 'fileText']));
     // one row, one icon: the number of different icons is the number of rows with a tile
     final rows = <String, String>{};
     await t.drag(find.byType(Scrollable).last, const Offset(0, 5000));
