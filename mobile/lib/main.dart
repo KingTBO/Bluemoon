@@ -76,8 +76,9 @@ Future<void> main() async {
   // the Home Screen and Lock Screen widgets (轻伴 first; docs/widgets.md): hands them the fast, the sky and the 节气
   HomeWidgets.attach(store);
   GroupWidget.attach(store);
-  // 轻伴's 断食时挡外卖 (iPhone): reads its state for Me; the shield itself follows the widgets' snapshot
-  TakeoutShield.i.attach();
+  // 轻伴's 断食时挡外卖 (iPhone): reads its state for Me and keeps her 15 minutes a week; the shield itself follows the
+  // widgets' snapshot
+  TakeoutShield.i.attach(store);
   // the app's sounds (docs/sounds.md), and their notification versions where the system looks for them, before any is planned
   await Sounds.init();
   Notify.i.attach(store);

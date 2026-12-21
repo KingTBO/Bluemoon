@@ -9,6 +9,7 @@ import '../core/core.dart';
 import '../core/ramadan.dart';
 import '../native/haptics.dart';
 import '../native/sounds.dart';
+import '../native/takeout_shield.dart';
 import '../core/lunar.dart';
 import '../core/season.dart';
 import '../state/ram.dart';
@@ -35,6 +36,7 @@ import '../ui/toast.dart';
 import 'last_fast_sheet.dart';
 import 'me_sheets.dart';
 import 'ram_eid.dart';
+import 'takeout_sheet.dart' show takeoutPassSheet;
 import 'today_sheets.dart';
 import '../ui/platform_look.dart';
 import '../core/now.dart';
@@ -132,6 +134,18 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
         if (mounted) nowSheet(context, s);
       });
     };
+    // 轻伴's takeout pass (0.280.0): 前往轻伴 on the shield brought her here, and she is asked about her minutes. Only
+    // ever after that tap of hers, never by itself (no popups on Today)
+    s.showPass = () {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) takeoutPassSheet(context);
+      });
+      WidgetsBinding.instance.ensureVisualUpdate();
+    };
+    if (TakeoutShield.i.wants) {
+      TakeoutShield.i.wants = false;
+      s.showPass!();
+    }
   }
 
   @override
@@ -142,6 +156,7 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
     _moonInfo.dispose();
     MoonCloseUp.onOpen = null;
     if (s.showBody != null) s.showBody = null;
+    if (s.showPass != null) s.showPass = null;
     _upTimer?.cancel();
     super.dispose();
   }

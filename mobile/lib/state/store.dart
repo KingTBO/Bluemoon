@@ -243,6 +243,7 @@ class Store extends ChangeNotifier {
   Object? impTip; // the Days line "Used another app?": null (not shown yet), when it first showed (ms), or 'off'
   void Function(int tab)? goTab; // set by Home: an import's "See in Days" moves to that tab
   void Function()? showBody; // set by Today: the stage line on a widget or the Live Activity opens "Your body now" (0.247.0)
+  void Function()? showPass; // set by Today: 前往轻伴 on 轻伴's takeout shield asks about her minutes over Today (0.280.0)
 
   /// The person's plan. For one fast it is the plan of the group they joined to fast together (0.260.0, same plan):
   /// only the everyday plans, never in Care mode or Ramadan mode, and their own plan is not changed by it.

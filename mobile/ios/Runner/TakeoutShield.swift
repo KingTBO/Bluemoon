@@ -1,14 +1,17 @@
+import DeviceActivity
 import FamilyControls
 import Flutter
 import ManagedSettings
 import SwiftUI
 import UIKit
+import UserNotifications
 
 /// 轻伴's 断食时挡外卖 (lib/native/takeout_shield.dart; Tengbo, 2026-12-20: "免费 全断食期 限制外卖app 如果想打开 则需要
 /// 取消断食", then "把会员的那部分先去掉 后面再加"): the takeout apps she picked are shielded for the whole fast and let go
-/// when it ends. The shield has no "open" button: the one way out is ending the fast in 轻伴. Apple's Screen Time
-/// interface (Family Controls, individual authorization, iOS 16+) does the shielding: the app only ever holds opaque
-/// tokens for what she picked, never the apps' names, and learns nothing about how long anything was used.
+/// when it ends. The shield has no "open" button: the ways out are ending the fast in 轻伴 or, since 0.280.0, some of
+/// her 15 minutes a week (below, "The pass"). Apple's Screen Time interface (Family Controls, individual authorization,
+/// iOS 16+) does the shielding: the app only ever holds opaque tokens for what she picked, never the apps' names, and
+/// learns nothing about what she does in them.
 ///
 /// The fast's state comes from the widgets' snapshot (HomeWidgetsBridge in AppDelegate.swift), which Dart sends on every
 /// change in both editions, and which a Start or End tapped on the widget changes at once: so every way a fast starts or
@@ -19,6 +22,22 @@ enum TakeoutShield {
   static let onKey = "qingban:takeoutOn"
   static let pickKey = "qingban:takeoutPick"
   static let store = ManagedSettingsStore(named: ManagedSettingsStore.Name("takeout"))
+
+  /// The App Group the app shares with the shield page and the pass's timer ("group." + the app's id; only 轻伴's build
+  /// has it, tool/apply_brand.dart): the running fast's goal, whether a fast is shielded now, a copy of her pick, and
+  /// the pass (when it ends, the minutes left this week and that week's Monday).
+  static var group: UserDefaults? { Bundle.main.bundleIdentifier.flatMap { UserDefaults(suiteName: "group." + $0) } }
+
+  /// The pass (lib/core/takeout_pass.dart keeps the rules and the count; Tengbo, 2026-12-21: 15 minutes a week, used in
+  /// pieces, the fast keeps running): until `passUntil` (ms) the shield is down although a fast runs. Putting it back
+  /// with 轻伴 closed is the work of ios/TakeoutMonitor, which Apple wakes at that minute; `follow` does the same
+  /// whenever the app hears of the fast again, in case Apple's timer is late.
+  static var passUntil: Double { group?.double(forKey: "passUntil") ?? 0 }
+  static let passActivities = [DeviceActivityName("qingban.takeout.pass"), DeviceActivityName("qingban.takeout.pass2")]
+  /// The shield's own notification (ios/TakeoutShieldAction, 前往轻伴) and the one two minutes before a pass ends.
+  static let noteBack = "qingban.takeout.back"
+  static let noteWarn = "qingban.takeout.warn"
+  static let wantKey = "qingban:takeoutWant"
 
   static var edition: Bool { Bundle.main.bundleIdentifier?.hasSuffix(".cn") == true }
 
@@ -56,9 +75,19 @@ enum TakeoutShield {
     guard on, fasting, AuthorizationCenter.shared.authorizationStatus == .approved, count > 0 else {
       store.clearAllSettings()
       share(goal: nil)
+      group?.set(false, forKey: "fasting")
+      // the fast ended while the apps were open: nothing is left to put back (Dart gives the unused minutes back)
+      if passUntil > 0 { stopPassTimers() }
       return
     }
     share(goal: snap?["goal"])
+    group?.set(true, forKey: "fasting")
+    if let d = UserDefaults.standard.data(forKey: pickKey) { group?.set(d, forKey: "pick") }
+    // the pass: the apps stay open until its minute
+    if passUntil > Date().timeIntervalSince1970 * 1000 {
+      store.clearAllSettings()
+      return
+    }
     let s = selection
     store.shield.applications = s.applicationTokens.isEmpty ? nil : s.applicationTokens
     store.shield.applicationCategories = s.categoryTokens.isEmpty ? nil : .specific(s.categoryTokens)
@@ -72,17 +101,86 @@ enum TakeoutShield {
   /// the App Group both share ("group." + the app's id; only 轻伴's build has it, tool/apply_brand.dart). Only the goal's
   /// time, nothing else; removed when no fast runs.
   static func share(goal: Any?) {
-    guard let id = Bundle.main.bundleIdentifier, let d = UserDefaults(suiteName: "group." + id) else { return }
+    guard let d = group else { return }
     if let g = (goal as? NSNumber)?.doubleValue { d.set(g, forKey: "goal") } else { d.removeObject(forKey: "goal") }
+  }
+
+  /// What Dart says about the pass: when the open one ends (ms, 0 = none), the minutes left this week and that week's
+  /// Monday (the shield page's line), and the two-minute notification's time and words. A new end time lifts the
+  /// shield and sets Apple's timers; none, or one that is over, puts the shield back.
+  static func setPass(until: Double, left: Int, week: String, warnAt: Double, warn: String) {
+    let was = passUntil, now = Date().timeIntervalSince1970 * 1000
+    group?.set(left, forKey: "passLeft")
+    group?.set(week, forKey: "passWeek")
+    group?.set(until, forKey: "passUntil")
+    if until > now {
+      if until != was { startPassTimers(until: until, warnAt: warnAt, warn: warn) }
+    } else {
+      stopPassTimers()
+    }
+    followStored()
+  }
+
+  /// Apple's timer for the minute the shield returns (DeviceActivity wakes ios/TakeoutMonitor even with 轻伴 closed).
+  /// A schedule must last 15 minutes or more, so it is one that begins at that minute, and the extension acts as it
+  /// begins; a second one a minute later is the same again, in case the first call is missed. And one quiet
+  /// notification two minutes before, so nobody is cut off while paying.
+  static func startPassTimers(until: Double, warnAt: Double, warn: String) {
+    let center = DeviceActivityCenter(), cal = Calendar.current
+    center.stopMonitoring(passActivities)
+    for (i, name) in passActivities.enumerated() {
+      let start = Date(timeIntervalSince1970: until / 1000 + Double(i) * 60)
+      let parts: Set<Calendar.Component> = [.hour, .minute, .second]
+      let schedule = DeviceActivitySchedule(
+        intervalStart: cal.dateComponents(parts, from: start),
+        intervalEnd: cal.dateComponents(parts, from: start.addingTimeInterval(16 * 60)),
+        repeats: false)
+      do { try center.startMonitoring(name, during: schedule) } catch { NSLog("takeout pass: \(error.localizedDescription)") }
+    }
+    let notes = UNUserNotificationCenter.current(), now = Date().timeIntervalSince1970 * 1000
+    notes.removePendingNotificationRequests(withIdentifiers: [noteWarn])
+    guard warnAt > now + 1000 else { return }
+    let c = UNMutableNotificationContent()
+    c.title = "轻伴"
+    c.body = warn
+    c.threadIdentifier = noteBack
+    notes.add(UNNotificationRequest(identifier: noteWarn, content: c, trigger: UNTimeIntervalNotificationTrigger(timeInterval: (warnAt - now) / 1000, repeats: false)))
+  }
+
+  static func stopPassTimers() {
+    DeviceActivityCenter().stopMonitoring(passActivities)
+    UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [noteWarn])
+  }
+
+  /// She tapped the shield's notification within the last two minutes; read once.
+  static func takeWant() -> Bool {
+    let at = UserDefaults.standard.double(forKey: wantKey)
+    guard at > 0 else { return false }
+    UserDefaults.standard.removeObject(forKey: wantKey)
+    return Date().timeIntervalSince1970 - at < 120
   }
 }
 
 /// The channel "app.fasting/shield": status, auth (Apple's own sheet with Face ID or the passcode), pick (Apple's own
-/// app list) and setOn.
+/// app list), setOn and pass. A tap on the shield's notification (前往轻伴) reaches Dart as "want", or with the next
+/// status when Dart was not up yet, so 轻伴 can ask about her minutes.
 final class TakeoutShieldBridge: NSObject, FlutterPlugin {
+  static var channel: FlutterMethodChannel?
+
   static func register(with registrar: FlutterPluginRegistrar) {
     let ch = FlutterMethodChannel(name: "app.fasting/shield", binaryMessenger: registrar.messenger())
-    registrar.addMethodCallDelegate(TakeoutShieldBridge(), channel: ch)
+    let me = TakeoutShieldBridge()
+    channel = ch
+    registrar.addMethodCallDelegate(me, channel: ch)
+    registrar.addApplicationDelegate(me)
+  }
+
+  func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
+                              withCompletionHandler completionHandler: @escaping () -> Void) {
+    guard #available(iOS 16.0, *), TakeoutShield.edition, response.notification.request.identifier == TakeoutShield.noteBack else { return }
+    UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: TakeoutShield.wantKey)
+    TakeoutShieldBridge.channel?.invokeMethod("want", arguments: nil)
+    completionHandler()
   }
 
   func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
@@ -105,6 +203,15 @@ final class TakeoutShieldBridge: NSObject, FlutterPlugin {
       UserDefaults.standard.set(call.arguments as? Bool == true, forKey: TakeoutShield.onKey)
       TakeoutShield.followStored()
       result(status())
+    case "pass":
+      let a = call.arguments as? [String: Any]
+      TakeoutShield.setPass(
+        until: (a?["until"] as? NSNumber)?.doubleValue ?? 0,
+        left: (a?["left"] as? NSNumber)?.intValue ?? 0,
+        week: a?["week"] as? String ?? "",
+        warnAt: (a?["warnAt"] as? NSNumber)?.doubleValue ?? 0,
+        warn: a?["warn"] as? String ?? "")
+      result(status())
     default:
       result(FlutterMethodNotImplemented)
     }
@@ -112,7 +219,9 @@ final class TakeoutShieldBridge: NSObject, FlutterPlugin {
 
   @available(iOS 16.0, *)
   private func status() -> [String: Any] {
-    ["ok": true, "auth": TakeoutShield.auth, "on": TakeoutShield.on, "count": TakeoutShield.count]
+    // every look is also a chance to put the shield back after a pass, should Apple's timer be late
+    TakeoutShield.followStored()
+    return ["ok": true, "auth": TakeoutShield.auth, "on": TakeoutShield.on, "count": TakeoutShield.count, "want": TakeoutShield.takeWant()]
   }
 
   /// Apple's own list of apps, in a sheet; Done keeps the pick, Cancel keeps the old one.
