@@ -140,11 +140,22 @@ void main() {
     expect(stages(t).map((g) => g.id), isNot(contains('fat')), reason: 'fat begins at 18 h, past this plan');
   });
 
+  for (final scale in [1.35, 2.0]) {
+    testWidgets('larger text ($scale) on a 360 pt phone: the body\'s lines and the row of times stay inside their heights', (t) async {
+      t.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+      await openFast(t, size: const Size(360, 780));
+      expect(t.takeException(), isNull);
+      expect(t.getSize(k('qbBody')).height, QbToday.bodyH);
+    });
+  }
+
   testWidgets('a tap on the body opens "Your body now"', (t) async {
     await openFast(t);
     await t.tap(k('qbBody'));
     await step(t, 800);
-    expect(find.text('这次断食的阶段'), findsOneWidget);
+    expect(k('cnPage3'), findsOneWidget, reason: '轻伴\'s own sheet (0.288.0), on the stage now');
+    expect(find.text('身体在做什么'), findsOneWidget);
   });
 
   testWidgets('the stage now floats where the light has come, and the stages paint at every moment of a fast', (t) async {
@@ -229,7 +240,8 @@ void main() {
           expect(dial.center.dx + r, lessThanOrEqualTo(size.width - 8));
           expect(dial.center.dy - r, greaterThanOrEqualTo(dial.top - .01), reason: 'and inside the room kept for them');
           for (var i = 0; i < 6; i++) {
-            expect(QbToday.laneR(disc.width, i) + 12, lessThanOrEqualTo(r), reason: 'a resting stage never reaches further than the one now');
+            // a resting bead is at most 10.5 points across the middle at full size, and shrinks with the dial
+            expect(QbToday.laneR(disc.width, i) + 12 * QbToday.k(disc.width), lessThanOrEqualTo(r), reason: 'a resting stage never reaches further than the one now');
             expect(QbToday.laneR(disc.width, i) - 11, greaterThan(disc.width * 84 / 236), reason: 'nor touches the disc');
           }
           if (season) {
@@ -242,8 +254,15 @@ void main() {
             }
           }
           final st = t.getRect(k('qbStart')), en = t.getRect(k('qbEnd'));
-          expect(st.left, closeTo(16, .5));
-          expect(en.right, closeTo(size.width - 16, .5));
+          // the body's lines and the times share one card with the page's 16 pt margins, its own words 18 pt in (0.288.0)
+          final card = t.getRect(k('qbCard'));
+          expect(card.left, closeTo(16, .01));
+          expect(card.right, closeTo(size.width - 16, .01));
+          expect(st.left, closeTo(card.left + 18.5, .5));
+          expect(en.right, closeTo(card.right - 18.5, .5));
+          expect(t.getRect(k('qbBody')).top, greaterThan(card.top));
+          expect(st.bottom, lessThanOrEqualTo(card.bottom - 8), reason: 'the times inside the card');
+          expect(card.bottom, lessThanOrEqualTo(t.getRect(k('act')).top - 12), reason: 'the card above the button');
           expect(t.getRect(k('qbBody')).top, greaterThanOrEqualTo(dial.center.dy + r), reason: 'the body\'s lines start under the lowest stage');
           expect(st.bottom, lessThanOrEqualTo(t.getRect(k('act')).top - 8), reason: 'the times above the button');
           expect(t.getSize(k('qbMid')).height, greaterThanOrEqualTo(44));
@@ -252,4 +271,31 @@ void main() {
       }
     }
   }
+  // Tengbo, 2026-12-21, with a screenshot from a 440 x 956 phone: "他好像太空了 … 开始结束 和 那个键的空隙 我的妈呀 太大了".
+  // The moon was capped at a 300 pt box and half of the spare height fell between the times and the button.
+  for (final size in const [Size(440, 956), Size(430, 932), Size(393, 852), Size(375, 667)]) {
+    testWidgets('no empty stretch on ${size.width.toInt()}x${size.height.toInt()}: the card sits on the button and the moon takes the room', (t) async {
+      await openFast(t, size: size, inH: 1.7);
+      expect(t.takeException(), isNull);
+      final card = t.getRect(k('qbCard')), act = t.getRect(k('act')), dial = t.getRect(k('qbDial')), disc = t.getRect(k('orb'));
+      expect(act.top - card.bottom, inInclusiveRange(12, 16), reason: 'the card $card right above the button $act');
+      expect(disc.width, lessThanOrEqualTo(QbToday.discMax));
+      // what is left over lies evenly above and under the moon, never in one stretch
+      final below = card.top - dial.bottom;
+      expect(below, greaterThanOrEqualTo(QbToday.air / 2 - .01), reason: 'the moon\'s stages clear of the card');
+      expect(below, lessThanOrEqualTo(90), reason: 'no empty stretch between the moon and the card: $below');
+      if (size.height >= 932) expect(disc.width, greaterThan(300), reason: 'on a tall phone the moon is larger than it was');
+    });
+  }
+
+  testWidgets('a short wide-status phone (360 x 800, small bars): the moon grows only as far as its stages fit the width', (t) async {
+    await openFast(t, size: const Size(360, 800));
+    expect(t.takeException(), isNull);
+    final dial = t.getRect(k('qbDial')), disc = t.getRect(k('orb'));
+    final r = QbToday.reach(disc.width);
+    expect(dial.left, greaterThanOrEqualTo(0));
+    expect(dial.right, lessThanOrEqualTo(360));
+    expect(dial.center.dx - r, greaterThanOrEqualTo(4));
+    expect(dial.center.dx + r, lessThanOrEqualTo(356));
+  });
 }

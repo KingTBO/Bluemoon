@@ -308,6 +308,15 @@ final class LightlyNative: NSObject, FlutterPlugin {
     case "memory":
       // how much room the phone has (0.241.1): an iPhone with under 2.5 GB opens the close-up's maps at half the points
       result(["lowRam": false, "small": ProcessInfo.processInfo.physicalMemory < 2_500_000_000])
+    case "awake":
+      // 轻伴's moon clock (0.288.0, lib/native/device.dart): the screen stays on while the close-up is a screensaver
+      let on = (call.arguments as? [String: Any])?["on"] as? Bool ?? false
+      DispatchQueue.main.async { UIApplication.shared.isIdleTimerDisabled = on }
+      result(nil)
+    case "charging":
+      UIDevice.current.isBatteryMonitoringEnabled = true
+      let st = UIDevice.current.batteryState
+      result(st == .charging || st == .full)
     case "model":
       // the hardware name ("iPhone17,1") and the system, for a feedback message (lib/native/device.dart)
       var u = utsname()

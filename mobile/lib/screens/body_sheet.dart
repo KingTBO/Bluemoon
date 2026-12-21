@@ -10,6 +10,7 @@ import 'dart:math' as math;
 import 'package:flutter/cupertino.dart';
 
 import '../core/core.dart';
+import '../core/edition.dart';
 import '../state/store.dart';
 import '../ui/body_signs.dart';
 import '../ui/fmt.dart';
@@ -18,6 +19,7 @@ import '../ui/l10n.dart';
 import '../ui/sheet.dart';
 import '../ui/theme.dart';
 import '../core/now.dart';
+import 'body_cn.dart';
 
 int _now() => Now.ms();
 
@@ -68,10 +70,14 @@ const nowTx = <String, ({List<String> n, List<String> s, List<String> t, List<St
   ),
 };
 
-void nowSheet(BuildContext context, Store s) {
+///
+/// 轻伴 has its own (body_cn.dart, 0.288.0): one page per stage, opened on the stage [at] when a seal round Today's moon
+/// was tapped.
+void nowSheet(BuildContext context, Store s, {String? at}) {
   final cur = s.cur;
   if (cur == null || s.care) return;
   s.hintDo('body');
+  if (isChina) return cnNowSheet(context, s, at: at);
   showSheet(context, (c) => _NowSheet(s: s));
 }
 
@@ -79,6 +85,7 @@ void nowSheet(BuildContext context, Store s) {
 SheetPull? pullNowSheet(BuildContext context, Store s) {
   if (s.cur == null || s.care) return null;
   s.hintDo('body');
+  if (isChina) return cnPullNowSheet(context, s);
   return SheetPull.start(context, (c) => _NowSheet(s: s));
 }
 

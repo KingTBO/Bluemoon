@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
@@ -7,11 +8,13 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
+import '../native/device.dart';
 import '../native/haptics.dart';
 import '../native/wallpaper.dart';
 import 'first_hints.dart';
 import 'icons.dart';
 import 'l10n.dart';
+import 'moon_still.dart';
 import 'orb.dart';
 import 'sky_lanterns.dart';
 import 'sky.dart';
@@ -29,12 +32,16 @@ class MoonInfo {
   /// lanterns rise past it, and [greet] stands above the time.
   final bool lantern;
   final String greet;
-  const MoonInfo({required this.pill, required this.cap, required this.time, required this.spoken, this.lantern = false, this.greet = ''});
+
+  /// 轻伴's moon clock (0.288.0, lib/ui/moon_still.dart): the pill explains itself in two lines and the lower half is a
+  /// clock, in place of [pill], [cap] and [time]. Null in Bluemoon, whose close-up is as it was.
+  final MoonStill? still;
+  const MoonInfo({required this.pill, required this.cap, required this.time, required this.spoken, this.lantern = false, this.greet = '', this.still});
   @override
   bool operator ==(Object other) =>
-      other is MoonInfo && other.pill == pill && other.cap == cap && other.time == time && other.spoken == spoken && other.lantern == lantern && other.greet == greet;
+      other is MoonInfo && other.pill == pill && other.cap == cap && other.time == time && other.spoken == spoken && other.lantern == lantern && other.greet == greet && other.still == still;
   @override
-  int get hashCode => Object.hash(pill, cap, time, spoken, lantern, greet);
+  int get hashCode => Object.hash(pill, cap, time, spoken, lantern, greet, still);
 }
 
 /// Where the moon's disc is, [z] of the way from its place on Today ([c0], radius [r0]) to the close-up.
@@ -119,6 +126,16 @@ class MoonCloseUp extends StatefulWidget {
   @visibleForTesting
   static double lastInk = 0;
 
+  /// 轻伴's moon clock: with no touch for this long the buttons and the hint step back and the pill and the clock stay;
+  /// a tap brings them back.
+  static const quietAfter = Duration(seconds: 6);
+
+  /// And the screen stays on for this long after the last touch, longer only on a charger.
+  static const awakeFor = Duration(minutes: 30);
+
+  /// How long a new stage's sentence stands under the clock.
+  static const riseFor = Duration(seconds: 6);
+
   /// The hint goes once someone has turned the moon, until the app starts again.
   static bool _turned = false;
   @visibleForTesting
@@ -175,6 +192,11 @@ class _MoonCloseUpState extends State<MoonCloseUp> with TickerProviderStateMixin
   late final AnimationController _ax = AnimationController.unbounded(vsync: this), _ay = AnimationController.unbounded(vsync: this);
   // Reduce Motion: no growing; the close-up fades in where it is
   late final AnimationController _fade = AnimationController(vsync: this, duration: const Duration(milliseconds: 220));
+  // 轻伴's moon clock: the moment a new stage begins (0 at rest, 1 while its sentence stands under the clock)
+  late final AnimationController _rise = AnimationController(vsync: this, duration: const Duration(milliseconds: 520), reverseDuration: const Duration(milliseconds: 700));
+  Timer? _quietT, _awakeT, _riseT;
+  // the buttons and the hint have stepped back; and whether they had when the finger now on the screen came down
+  bool _quiet = false, _downQuiet = false;
   static final _open = SpringDescription.withDampingRatio(mass: 1, stiffness: 170, ratio: 1);
   static final _shut = SpringDescription.withDampingRatio(mass: 1, stiffness: 230, ratio: 1);
   static final _turn = SpringDescription.withDampingRatio(mass: 1, stiffness: 120, ratio: 1);
@@ -203,6 +225,39 @@ class _MoonCloseUpState extends State<MoonCloseUp> with TickerProviderStateMixin
     _shader = widget.orb.assets?.program.fragmentShader();
     widget.info.addListener(_onInfo);
     MoonCloseUp._live = this;
+    if (_info.still != null) _touched();
+  }
+
+  /// 轻伴's moon clock, at every touch and when it opens: the buttons are there, the screen stays on, and both clocks
+  /// start again.
+  void _touched() {
+    _quietT?.cancel();
+    _awakeT?.cancel();
+    if (_gone || _to == 0) return;
+    if (_quiet && mounted) setState(() => _quiet = false);
+    _quietT = Timer(MoonCloseUp.quietAfter, () {
+      if (mounted && !_gone && _info.still != null) setState(() => _quiet = true);
+    });
+    Device.awake(true);
+    _awakeT = Timer(MoonCloseUp.awakeFor, _sleepy);
+  }
+
+  // half an hour with no touch: on a charger the clock stays, otherwise the phone may dim as it is set to
+  Future<void> _sleepy() async {
+    final on = await Device.charging();
+    if (!mounted || _gone) return;
+    if (on) {
+      _awakeT = Timer(MoonCloseUp.awakeFor, _sleepy);
+    } else {
+      Device.awake(false);
+    }
+  }
+
+  void _untouched() {
+    _quietT?.cancel();
+    _awakeT?.cancel();
+    _riseT?.cancel();
+    Device.awake(false);
   }
 
   /// The Moon's fine maps, only when the Moon shows (0.215.1): by day the close-up is the Sun, which never reads them,
@@ -284,6 +339,16 @@ class _MoonCloseUpState extends State<MoonCloseUp> with TickerProviderStateMixin
     if (v == null) {
       _go(0);
     } else if (mounted) {
+      final was = _info.still, now = v.still;
+      // the fast came to a new stage while the clock stood there: its sign grows and one sentence says what it is,
+      // silently, then both settle back (Reduce Motion: the line just changes)
+      if (was != null && now != null && was.stage.isNotEmpty && now.stage.isNotEmpty && was.stage != now.stage && !_reduce && _to == 1) {
+        _rise.forward(from: 0);
+        _riseT?.cancel();
+        _riseT = Timer(MoonCloseUp.riseFor, () {
+          if (mounted) _rise.reverse();
+        });
+      }
       setState(() => _info = v);
     }
   }
@@ -358,6 +423,7 @@ class _MoonCloseUpState extends State<MoonCloseUp> with TickerProviderStateMixin
     _to = to;
     _pulling = false;
     if (to == 1) _page();
+    if (_info.still != null) to == 0 ? _untouched() : _touched();
     if (to == 0) {
       _unpage();
       _dragging = false;
@@ -505,6 +571,8 @@ class _MoonCloseUpState extends State<MoonCloseUp> with TickerProviderStateMixin
   void dispose() {
     widget.info.removeListener(_onInfo);
     if (MoonCloseUp._live == this) MoonCloseUp._live = null;
+    _untouched();
+    _rise.dispose();
     if (!_gone) {
       MoonCloseUp._up = false;
       // the route was taken away from outside: give Today its moon back
@@ -543,6 +611,19 @@ class _MoonCloseUpState extends State<MoonCloseUp> with TickerProviderStateMixin
     // at first light and at dusk Today is a light screen with dark words; the close-up is always the dark, so its words
     // and glass are the night's whatever the sky
     final ink = c.dark ? c.ink : SkyTheme.first.ink, ink2 = c.dark ? c.ink2 : SkyTheme.first.ink2, glass = c.dark ? c.glass : SkyTheme.first.glass;
+    // 轻伴's moon clock: its words, where they stand this minute, and whether the buttons have stepped back
+    final still = _info.still, drift = still?.drift ?? Offset.zero, quiet = still != null && _quiet;
+    final hintLine = AnimatedOpacity(
+      // gone, it is not read out either
+      opacity: MoonCloseUp._turned || quiet ? 0 : 1,
+      duration: Duration(milliseconds: _reduce ? 1 : 300),
+      child: Text(
+        sunny ? (zh ? '拖动太阳，转着看' : 'Drag to turn the Sun') : (zh ? '拖动月亮，转着看' : 'Drag to turn the Moon'),
+        key: const ValueKey('moonHint'),
+        textAlign: TextAlign.center,
+        style: TextStyle(fontSize: 13, color: ink2, height: 1.3, letterSpacing: -.08),
+      ),
+    );
     // the words come in once the moon is most of the way there, and are the first to go
     final words = AnimatedBuilder(
       animation: _z,
@@ -560,16 +641,14 @@ class _MoonCloseUpState extends State<MoonCloseUp> with TickerProviderStateMixin
             left: 0,
             right: 0,
             bottom: 0,
-            height: bottom + 190,
-            child: const IgnorePointer(
+            // 轻伴's moon clock stands taller than the time did, and by day it stands on the Sun: a taller, earlier veil
+            height: bottom + (still != null ? 340 : 190),
+            child: IgnorePointer(
               child: DecoratedBox(
                 decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [Color(0x00060918), Color(0xB3060918), Color(0xD9060918)],
-                    stops: [0, .55, 1],
-                  ),
+                  gradient: still != null
+                      ? const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0x00060918), Color(0xA6060918), Color(0xE0060918)], stops: [0, .42, 1])
+                      : const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0x00060918), Color(0xB3060918), Color(0xD9060918)], stops: [0, .55, 1]),
                 ),
               ),
             ),
@@ -584,29 +663,30 @@ class _MoonCloseUpState extends State<MoonCloseUp> with TickerProviderStateMixin
                 Flexible(
                   child: Semantics(
                     container: true,
-                    child: Glass(
-                      key: const ValueKey('moonPill'),
-                      color: glass,
-                      radius: BorderRadius.circular(999),
-                      child: Container(
-                        constraints: const BoxConstraints(minHeight: 44),
-                        padding: const EdgeInsets.symmetric(horizontal: 14),
-                        // as wide as its words, like Today's own pills
-                        child: Align(
-                          widthFactor: 1,
-                          heightFactor: 1,
-                          child: Text(
-                            _info.pill,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w500,
-                              color: ink,
-                              height: 1.2,
-                              letterSpacing: -.1,
-                              fontFeatures: const [FontFeature.tabularFigures()],
-                            ),
+                    child: Transform.translate(
+                      offset: drift,
+                      child: Glass(
+                        key: const ValueKey('moonPill'),
+                        color: glass,
+                        radius: BorderRadius.circular(999),
+                        child: Container(
+                          constraints: BoxConstraints(minHeight: still != null && still.sub.isNotEmpty ? 52 : 44),
+                          padding: EdgeInsets.fromLTRB(still?.ring != null ? 12 : 14, 0, still != null ? 16 : 14, 0),
+                          // as wide as its words, like Today's own pills
+                          child: Align(
+                            widthFactor: 1,
+                            heightFactor: 1,
+                            child: still != null
+                                ? MediaQuery.withClampedTextScaling(
+                                    maxScaleFactor: 1.3,
+                                    child: StillPill(still, ink: ink, ink2: ink2),
+                                  )
+                                : Text(
+                                    _info.pill,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: ink, height: 1.2, letterSpacing: -.1, fontFeatures: const [FontFeature.tabularFigures()]),
+                                  ),
                           ),
                         ),
                       ),
@@ -614,76 +694,84 @@ class _MoonCloseUpState extends State<MoonCloseUp> with TickerProviderStateMixin
                   ),
                 ),
                 const SizedBox(width: 12),
-                // the buttons stay together at the right edge
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    // Android: make this the phone's wallpaper (Tengbo, 2026-12-11: "when we pull down the sun or moon, they
-                    // have an option to choose if they want to make it as a live wallpaper ... on the top right corner").
-                    // It opens Android's own preview, which has the Set wallpaper button; filled once it is the wallpaper
-                    if (Wallpaper.i.ready) ...[
-                      ListenableBuilder(
-                        listenable: Wallpaper.i,
-                        builder: (context, _) => Semantics(
-                          container: true,
-                          button: true,
-                          label: Wallpaper.i.on ? (zh ? '月亮壁纸，已开启' : 'Moon wallpaper, on') : (zh ? '设为月亮壁纸' : 'Set as Moon wallpaper'),
-                          excludeSemantics: true,
-                          child: GestureDetector(
-                            key: const ValueKey('moonWall'),
-                            behavior: HitTestBehavior.opaque,
-                            onTap: _wall,
-                            // the hint: a ring that flashes twice round the button, with the tip under it
-                            child: HintGlow(
-                              on: Wallpaper.i.hintOn,
-                              ink: ink,
-                              calm: _reduce,
-                              out: 5,
-                              child: Glass(
-                                color: glass,
-                                radius: BorderRadius.circular(999),
-                                child: SizedBox(
-                                  width: 44,
-                                  height: 44,
-                                  child: Stack(
-                                    alignment: Alignment.center,
-                                    children: [
-                                      LineIcon(LineIcon.wallpaper, size: 22, stroke: 1.9, color: ink),
-                                      if (Wallpaper.i.on) LineIcon(LineIcon.wallpaperOn, key: const ValueKey('moonWallOn'), size: 22, stroke: 1.9, color: ink, fill: true),
-                                    ],
+                // the buttons stay together at the right edge; on 轻伴's moon clock they step back when left alone
+                IgnorePointer(
+                  ignoring: quiet,
+                  child: AnimatedOpacity(
+                    key: const ValueKey('moonButtons'),
+                    opacity: quiet ? 0 : 1,
+                    duration: Duration(milliseconds: _reduce ? 1 : 420),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        // Android: make this the phone's wallpaper (Tengbo, 2026-12-11: "when we pull down the sun or moon, they
+                        // have an option to choose if they want to make it as a live wallpaper ... on the top right corner").
+                        // It opens Android's own preview, which has the Set wallpaper button; filled once it is the wallpaper
+                        if (Wallpaper.i.ready) ...[
+                          ListenableBuilder(
+                            listenable: Wallpaper.i,
+                            builder: (context, _) => Semantics(
+                              container: true,
+                              button: true,
+                              label: Wallpaper.i.on ? (zh ? '月亮壁纸，已开启' : 'Moon wallpaper, on') : (zh ? '设为月亮壁纸' : 'Set as Moon wallpaper'),
+                              excludeSemantics: true,
+                              child: GestureDetector(
+                                key: const ValueKey('moonWall'),
+                                behavior: HitTestBehavior.opaque,
+                                onTap: _wall,
+                                // the hint: a ring that flashes twice round the button, with the tip under it
+                                child: HintGlow(
+                                  on: Wallpaper.i.hintOn,
+                                  ink: ink,
+                                  calm: _reduce,
+                                  out: 5,
+                                  child: Glass(
+                                    color: glass,
+                                    radius: BorderRadius.circular(999),
+                                    child: SizedBox(
+                                      width: 44,
+                                      height: 44,
+                                      child: Stack(
+                                        alignment: Alignment.center,
+                                        children: [
+                                          LineIcon(LineIcon.wallpaper, size: 22, stroke: 1.9, color: ink),
+                                          if (Wallpaper.i.on) LineIcon(LineIcon.wallpaperOn, key: const ValueKey('moonWallOn'), size: 22, stroke: 1.9, color: ink, fill: true),
+                                        ],
+                                      ),
+                                    ),
                                   ),
                                 ),
                               ),
                             ),
                           ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                    ],
-                    Semantics(
-                      container: true,
-                      button: true,
-                      label: zh ? '关闭' : 'Close',
-                      excludeSemantics: true,
-                      child: GestureDetector(
-                        key: const ValueKey('moonClose'),
-                        behavior: HitTestBehavior.opaque,
-                        onTap: () {
-                          Haptics.play('light');
-                          _go(0);
-                        },
-                        child: Glass(
-                          color: glass,
-                          radius: BorderRadius.circular(999),
-                          child: SizedBox(
-                            width: 44,
-                            height: 44,
-                            child: Center(child: LineIcon(LineIcon.close, size: 22, stroke: 2, color: ink)),
+                          const SizedBox(width: 8),
+                        ],
+                        Semantics(
+                          container: true,
+                          button: true,
+                          label: zh ? '关闭' : 'Close',
+                          excludeSemantics: true,
+                          child: GestureDetector(
+                            key: const ValueKey('moonClose'),
+                            behavior: HitTestBehavior.opaque,
+                            onTap: () {
+                              Haptics.play('light');
+                              _go(0);
+                            },
+                            child: Glass(
+                              color: glass,
+                              radius: BorderRadius.circular(999),
+                              child: SizedBox(
+                                width: 44,
+                                height: 44,
+                                child: Center(child: LineIcon(LineIcon.close, size: 22, stroke: 2, color: ink)),
+                              ),
+                            ),
                           ),
                         ),
-                      ),
+                      ],
                     ),
-                  ],
+                  ),
                 ),
               ],
             ),
@@ -694,7 +782,7 @@ class _MoonCloseUpState extends State<MoonCloseUp> with TickerProviderStateMixin
             ListenableBuilder(
               listenable: Wallpaper.i,
               builder: (context, _) {
-                if (!Wallpaper.i.hintOn) return const SizedBox.shrink();
+                if (!Wallpaper.i.hintOn || quiet) return const SizedBox.shrink();
                 final tipW = math.min(264.0, mq.size.width - 32);
                 return Positioned(
                   right: 16,
@@ -732,54 +820,56 @@ class _MoonCloseUpState extends State<MoonCloseUp> with TickerProviderStateMixin
                         _info.greet,
                         key: const ValueKey('moonGreet'),
                         textAlign: TextAlign.center,
-                        style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w600, height: 1.3, color: Color(0xFFFFD27A), shadows: [Shadow(color: Color(0xFF0E1430), blurRadius: 12)]),
+                        style: const TextStyle(
+                          fontSize: 22,
+                          fontWeight: FontWeight.w600,
+                          height: 1.3,
+                          color: Color(0xFFFFD27A),
+                          shadows: [Shadow(color: Color(0xFF0E1430), blurRadius: 12)],
+                        ),
                       ),
                     ),
-                  Semantics(
-                    container: true,
-                    label: '${_info.cap}, ${_info.spoken}',
-                    excludeSemantics: true,
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          _info.cap,
-                          key: const ValueKey('moonCap'),
-                          textAlign: TextAlign.center,
-                          style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: ink2, height: 1.3, letterSpacing: .15),
+                  if (still != null)
+                    Transform.translate(
+                      offset: drift,
+                      child: MediaQuery.withClampedTextScaling(
+                        maxScaleFactor: 1.3,
+                        child: AnimatedBuilder(
+                          animation: _rise,
+                          builder: (context, _) => StillClock(still, ink: ink, ink2: ink2, rise: Curves.easeOutCubic.transform(_rise.value), hint: hintLine),
                         ),
-                        const SizedBox(height: 4),
-                        FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Text(
-                            _info.time,
-                            key: const ValueKey('moonTime'),
-                            maxLines: 1,
-                            style: TextStyle(
-                              fontSize: 44,
-                              fontWeight: FontWeight.w300,
-                              color: ink,
-                              height: 1,
-                              letterSpacing: -1.4,
-                              fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    )
+                  else ...[
+                    Semantics(
+                      container: true,
+                      label: '${_info.cap}, ${_info.spoken}',
+                      excludeSemantics: true,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            _info.cap,
+                            key: const ValueKey('moonCap'),
+                            textAlign: TextAlign.center,
+                            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: ink2, height: 1.3, letterSpacing: .15),
+                          ),
+                          const SizedBox(height: 4),
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              _info.time,
+                              key: const ValueKey('moonTime'),
+                              maxLines: 1,
+                              style: TextStyle(fontSize: 44, fontWeight: FontWeight.w300, color: ink, height: 1, letterSpacing: -1.4, fontFeatures: const [FontFeature.tabularFigures()]),
                             ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 12),
-                  AnimatedOpacity(
-                    // gone, it is not read out either
-                    opacity: MoonCloseUp._turned ? 0 : 1,
-                    duration: Duration(milliseconds: _reduce ? 1 : 300),
-                    child: Text(
-                      sunny ? (zh ? '拖动太阳，转着看' : 'Drag to turn the Sun') : (zh ? '拖动月亮，转着看' : 'Drag to turn the Moon'),
-                      key: const ValueKey('moonHint'),
-                      textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 13, color: ink2, height: 1.3, letterSpacing: -.08),
-                    ),
-                  ),
+                    const SizedBox(height: 12),
+                    hintLine,
+                  ],
                 ],
               ),
             ),
@@ -813,13 +903,20 @@ class _MoonCloseUpState extends State<MoonCloseUp> with TickerProviderStateMixin
             child: IgnorePointer(
               ignoring: _to == 0,
               child: Listener(
-                onPointerDown: (e) => _down = e.position,
+                onPointerDown: (e) {
+                  _down = e.position;
+                  // 轻伴's moon clock: any touch brings the buttons back and keeps the screen on
+                  _downQuiet = quiet;
+                  if (still != null) _touched();
+                },
                 child: GestureDetector(
                   key: const ValueKey('moonCloseUp'),
                   behavior: HitTestBehavior.opaque,
                   // a screen reader closes with the Close button or its own back gesture, not by tapping the picture
                   excludeFromSemantics: true,
                   onTap: () {
+                    // the tap that brought the buttons back does not also close the clock
+                    if (_downQuiet) return;
                     Haptics.play('light');
                     _go(_to == 0 ? 1 : 0);
                   },

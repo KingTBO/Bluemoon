@@ -29,8 +29,20 @@ class QbToday {
   /// The room round the disc's box the stages may take on each side (the stage now, with its ring, reaches furthest).
   static const pad = 16.0;
 
-  /// The largest disc box (the disc itself is 168/236 of it, as for every Orb).
-  static const discMax = 300.0;
+  /// The largest disc box (the disc itself is 168/236 of it, as for every Orb). 350 since 0.288.0 (it was 300): on a
+  /// tall phone the moon takes the room that stood empty between the times and the button (Tengbo, 2026-12-21, on a
+  /// 440 x 956 phone: "他好像太空了 … 开始结束 和 那个键的空隙 我的妈呀 太大了").
+  static const discMax = 350.0;
+
+  /// The box the stages' own sizes were drawn for: past it the moon grows and its seals keep their size.
+  static const signBox = 300.0;
+
+  /// The card under the moon that holds the body's lines and the row of times: its padding above and below and the
+  /// hairline between the two, and its own half-point border twice (0.288.0).
+  static const cardPad = 14.0 + 12.0 + 12.5 + 1.0;
+
+  /// The least room left above the moon and between the moon and the card, so nothing touches on a phone the moon fills.
+  static const air = 20.0;
 
   /// The height of the body's lines under the disc.
   static const bodyH = 92.0;
@@ -39,7 +51,7 @@ class QbToday {
   static const timesH = 14.0 + 52.0;
 
   /// The stages' sizes follow the disc: 1 at the largest box.
-  static double k(double box) => (box / discMax).clamp(.6, 1.0);
+  static double k(double box) => (box / signBox).clamp(.6, 1.0);
 
   /// How far from the disc's rim each stage floats: not one ring but near and far, so they don't stand in a square
   /// ("看着好像太方方正正了 … 太死板了").
@@ -73,6 +85,28 @@ class QbToday {
       for (var i = 0; i < body.length; i++)
         if (body[i].from < goalH) (id: body[i].id, t: body[i].from / goalH, state: i == now ? 2 : (i < now ? 1 : 0)),
     ];
+  }
+
+  /// Where each stage's seal stands, measured from the disc's centre, for the tap that opens its page (0.288.0; Tengbo,
+  /// 2026-12-21: "点那个印记的时候 弹窗可以看到完整信息"). The same places [QbDial] draws them; one that has stepped back
+  /// behind the stage now is left out, so the two never share a spot.
+  static List<({String id, Offset at, int state})> spots(double box, List<({String id, double t, int state})> stages, double? edge) {
+    final kk = k(box), nowIx = stages.indexWhere((g) => g.state == 2), out = <({String id, Offset at, int state})>[];
+    for (var i = 0; i < stages.length; i++) {
+      final g = stages[i];
+      if (g.state == 2) continue;
+      final t = restT(g.t, i);
+      if (edge != null && nowIx >= 0) {
+        final d = ((t - edge + .5) % 1 - .5).abs();
+        if ((d * 2 * math.pi * nowR(box) - 30 * kk) / (18 * kk) < .5) continue;
+      }
+      out.add((id: g.id, at: at(Offset.zero, laneR(box, i), t), state: g.state));
+    }
+    if (nowIx >= 0) {
+      final g = stages[nowIx];
+      out.add((id: g.id, at: at(Offset.zero, nowR(box), edge != null ? edge.clamp(g.t, 1.0) : restT(g.t, nowIx)), state: 2));
+    }
+    return out;
   }
 }
 
@@ -228,8 +262,12 @@ class QbBody extends StatelessWidget {
     return next == null ? '这次断食的最后一段' : '下一段：${nowTx[next.id]!.n[1]} · ${clockMs(start + next.from * H)}';
   }
 
+  // Its three lines stand in a fixed height on Today, so larger text grows only as far as that height holds
+  // (0.288.0: at 135% the lines ran 18 pt past it).
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => MediaQuery.withClampedTextScaling(maxScaleFactor: 1.1, child: Builder(builder: _build));
+
+  Widget _build(BuildContext context) {
     final small = TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: c.ink2, letterSpacing: .4, height: 1.3);
     final big = TextStyle(fontFamily: c.paper ? cnSong : null, fontSize: 30, fontWeight: c.paper ? FontWeight.w700 : FontWeight.w600, height: 1.25, letterSpacing: c.paper ? 1.5 : -.3, color: c.ink);
     final line = TextStyle(fontSize: 15, color: c.ink2, height: 1.35, fontFeatures: _tab);
@@ -320,9 +358,12 @@ class QbTimes extends StatelessWidget {
   final VoidCallback onEdit;
   final VoidCallback? onMid;
   const QbTimes({super.key, required this.c, required this.a, required this.b, required this.gA, required this.gB, required this.midCap, required this.mid, required this.onEdit, this.onMid});
+  // one row in a fixed height: larger text grows as far as the row holds (0.288.0)
   @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+  Widget build(BuildContext context) => MediaQuery.withClampedTextScaling(maxScaleFactor: 1.2, child: _row());
+
+  Widget _row() => Padding(
+        padding: const EdgeInsets.fromLTRB(18, 14, 18, 0),
         child: SizedBox(
           height: 52,
           child: Stack(alignment: Alignment.topCenter, children: [

@@ -40,6 +40,16 @@ class MainActivity : FlutterFragmentActivity() {
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "app.fasting/device").setMethodCallHandler { call, result ->
             when (call.method) {
                 "zone" -> result.success(TimeZone.getDefault().id)
+                // the moon clock (0.288.0, lib/native/device.dart): the screen stays on while the close-up is a screensaver
+                "awake" -> {
+                    val on = call.argument<Boolean>("on") == true
+                    runOnUiThread {
+                        if (on) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                        else window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                    }
+                    result.success(null)
+                }
+                "charging" -> result.success((getSystemService(BATTERY_SERVICE) as? android.os.BatteryManager)?.isCharging ?: false)
                 // the maker and model ("Google Pixel 9") and the system, for a feedback message (lib/native/device.dart)
                 "model" -> result.success("${Build.MANUFACTURER.replaceFirstChar { it.uppercase() }} ${Build.MODEL} · Android ${Build.VERSION.RELEASE}")
                 // how much room the phone has (0.241.1): a low-RAM phone gets the flat moon at first, a small one the
