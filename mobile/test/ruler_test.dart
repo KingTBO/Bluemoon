@@ -153,6 +153,42 @@ void main() {
     });
   });
 
+  group('the sliding arc with ends and closed values (how long, 0.286.0)', () {
+    // Tengbo, 2026-12-21: "那个选择 断食多少小时滑动那个弧尺的动画 最好和几点不吃饭一样 保持一致性"
+    const open = [10, 11, 12, 13, 14, 15, 16, 18, 20];
+
+    testWidgets('it slides under the still mark like the clock time, an hour 9.6° apart, and rests on an open value', (t) async {
+      final got = await put(t, RulerShape.arcSlide, min: 10, max: 20, value: 13, allowed: open, gap: 9.6);
+      final from = await slide(t, -112.6); // 19.2° of the circle: two hours
+      await settle(t);
+      expect(got.last, (from + 2).round(), reason: 'two hours further');
+      expect(got.last, greaterThan(13));
+      expect(pos(t), got.last, reason: 'it rests on the value');
+      expect(t.getRect(k('r')).height, 150);
+    });
+
+    testWidgets('it passes over the hours that are not open, and never reports them', (t) async {
+      final got = await put(t, RulerShape.arcSlide, min: 10, max: 20, value: 16, allowed: open, gap: 9.6);
+      await slide(t, -260);
+      await settle(t);
+      expect(got, isNot(contains(17)));
+      expect(got, isNot(contains(19)));
+      expect(got.last, 20, reason: 'it stops at its end');
+      expect(pos(t), 20);
+    });
+
+    testWidgets('a screen reader steps through the open values', (t) async {
+      final got = await put(t, RulerShape.arcSlide, min: 10, max: 20, value: 16, allowed: open, gap: 9.6);
+      final sem = t.ensureSemantics();
+      final n = t.getSemantics(k('r'));
+      n.owner!.performAction(n.id, SemanticsAction.increase);
+      await settle(t);
+      expect(got, [18]);
+      expect(pos(t), 18);
+      sem.dispose();
+    });
+  });
+
   group('the range arc (how long)', () {
     const hours = [10, 11, 12, 13, 14, 15, 16, 18, 20];
 

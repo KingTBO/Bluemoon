@@ -6,6 +6,11 @@ Categories: **feature**, **fix**, **design**, **copy**, **docs**, **performance*
 
 Bluemoon and the China edition 轻伴 are kept apart for testers (Tengbo, 2026-12-06): a change only to 轻伴 says so in its first sentence (start it with "轻伴 (China edition):" or name the China edition), and Bluemoon's TestFlight "What to Test" leaves it out (`mobile/tool/testflight_external.mjs`). A change to both does not name 轻伴 in its first sentence.
 
+## 0.286.0
+
+- **design** 轻伴 (China edition): the ruler of 每天想断多久？ moves like the one of 几点开始断食？. Tengbo: "那个选择 断食多少小时滑动那个弧尺的动画 最好和几点不吃饭一样 保持一致性". The hours used to lie on the arc with the mark travelling along it; now the mark stays at the top and the hours slide under the finger, an hour as far apart as on the time ruler, a flick carries them on and they settle on the nearest hour. Hours that are not open yet (17 and 19, or past 16 for a first-timer) are fine ticks with no number and are passed over, as before; the scale stops at its ends. The small 最短 / 最长 words under the ends are gone with the travelling mark.
+- Tested: `ruler_test` (16 tests, 3 new: the hours slide under the still mark two hours for 19.2° of the circle and rest on one, a long slide never reports 17 or 19 and stops at 20, a screen reader steps through the open hours), `qingban_setup_test`, `season_setup_test`, `qingban_setup_takeout_test`, `version_test`; `flutter analyze` clean. Looked at the real page in the web preview at 13, 15 and 18 hours beside the time page, light and dark. Not felt on a phone.
+
 ## 0.285.0
 
 - **design** 轻伴 (China edition): on setup's last page in 节后轻断季 the moon no longer turns red before it turns into Today's disc. Tengbo: "在转变的同时 那个月亮会先变红 再变白 有没有可能把这个变红的 先fade掉或者不要了". The small red paper crescent of the header used to fill to a whole red disc, grow to Today's size and only then give way to the ink-wash moon or the gold sun. Now the red crescent fades out at once, as the small crescent it is, and Today's disc comes in after it, so no large red disc shows on the way.

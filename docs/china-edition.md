@@ -331,8 +331,12 @@ every round: `/mnt/project-files/fasting-app/china/onboarding-redo/`. The whole 
   outlined pills 24 pt from the sides (48 pt high, 64 with a second line), one ink button 240 by 54 in the middle and
   a 44 pt place under it that is kept when empty. The button is at the same height on every page; the test checks it
   on five screen sizes in four looks.
-- **Rulers** (`mobile/lib/ui/ruler.dart`): `arcRange` for how long (the open hours only: a first-timer has 10 to 16,
-  18 and 20), `arcSlide` for the time (96 quarter hours, going round), `flat` for a weight. Each step ticks and taps
+- **Rulers** (`mobile/lib/ui/ruler.dart`): `arcSlide` for how long and for the time, so the two arcs move the same way
+  (0.286.0, Tengbo, 2026-12-21: "那个选择 断食多少小时滑动那个弧尺的动画 最好和几点不吃饭一样 保持一致性"): the mark stays
+  at the top and the scale slides under it, an hour 9.6° apart on both. How long has ends and rests only on the open
+  hours (a first-timer has 10 to 16, 18 and 20; the others are fine ticks with no number, passed over); the time has
+  96 quarter hours and goes round. `arcRange` (the whole range with the mark moving, used until 0.285.0) is kept in
+  the widget. `flat` for a weight. Each step ticks and taps
   like a wheel; a screen reader gets a slider with its value; with Reduce Motion nothing glides.
 - **Colours:** in 节后轻断季 the paper and ink, seal red only on the moon, the checks and the ruler's mark; every other
   day Today's evening sky with a black button (white at night). No red or yellow button anywhere in 轻伴's setup.

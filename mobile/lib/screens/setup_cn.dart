@@ -555,7 +555,7 @@ extension _Cn on SetupState {
         _arrived();
       });
 
-  // ---------- 多久: the arc of Today, the whole range on it ----------
+  // ---------- 多久: the arc of Today, the hours sliding under the mark as on 几点 ----------
   /// The hours someone may pick in setup: Custom's range, and the plans that are open (18 and 20 as 进阶 for someone new).
   List<int> cnHours() {
     final prof = Profile(fastedBefore: ob.before, safety: ob.risky);
@@ -618,14 +618,17 @@ extension _Cn on SetupState {
       line,
       _Bleed(Ruler(
         key: const ValueKey('obHours'),
-        shape: RulerShape.arcRange,
+        // the same arc and the same slide as 几点 (0.286.0; Tengbo, 2026-12-21: "那个选择 断食多少小时滑动那个弧尺的动画
+        // 最好和几点不吃饭一样 保持一致性"): the mark stays at the top and the hours slide under it, an hour 9.6° apart as
+        // there, a flick carries it on, and an hour that is not open has no number and is passed over
+        shape: RulerShape.arcSlide,
         min: hours.first,
         max: hours.last,
         value: h,
         allowed: hours,
         sub: 4,
-        label: (v) => v == h || const [13, 16, 18, 20].contains(v) && hours.contains(v) && (v - h).abs() > 1 ? '$v' : null,
-        ends: const ('最短', '最长'),
+        gap: 9.6,
+        label: (v) => hours.contains(v) ? '$v' : null,
         ink: ink.label,
         ahead: _cnAhead(pal),
         mark: _cnMark(ink),
