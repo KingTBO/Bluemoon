@@ -4,6 +4,8 @@
 // one row, and the season's card and the cheat days wait until the fast ends. With no fast the curve goes. Bluemoon's
 // Today is untouched.
 import 'dart:convert';
+import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:fasting_app/cloud/cloud.dart';
 import 'package:fasting_app/core/core.dart';
@@ -11,6 +13,8 @@ import 'package:fasting_app/core/edition.dart';
 import 'package:fasting_app/core/now.dart';
 import 'package:fasting_app/main.dart';
 import 'package:fasting_app/state/store.dart';
+import 'package:fasting_app/ui/sky.dart';
+import 'package:fasting_app/ui/spring_card.dart';
 import 'package:fasting_app/ui/today_dial.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -143,6 +147,41 @@ void main() {
     expect(find.text('这次断食的阶段'), findsOneWidget);
   });
 
+  testWidgets('the stage now floats where the light has come, and the stages paint at every moment of a fast', (t) async {
+    await openFast(t);
+    final d = t.widget<CustomPaint>(k('qbDial')).painter as QbDial;
+    expect(d.edge, closeTo(13.2 / 16, .002), reason: 'the light\'s edge at 13.2 of 16 hours');
+    // every moment, light and dark, a large and a small disc: nothing throws (a stage fading as the one now passes it included)
+    for (final c in [SkyTheme.spring('day'), SkyTheme.spring('night')]) {
+      for (final box in [150.0, 300.0]) {
+        for (var h = 0.0; h <= 20; h += .25) {
+          for (final pop in [0.0, .4, 1.0]) {
+            final rec = ui.PictureRecorder();
+            QbDial(c: c, box: box, stages: QbToday.stages(h, 16), edge: h < 16 ? h / 16 : null, pop: pop).paint(Canvas(rec), Size.square(box + 2 * QbToday.pad));
+            rec.endRecording().dispose();
+          }
+        }
+      }
+    }
+  });
+
+  for (final reduce in [false, true]) {
+    testWidgets('a new stage grows up when the fast comes to it${reduce ? ', and is simply there with Reduce Motion' : ''}', (t) async {
+      QbDial d() => t.widget<CustomPaint>(k('qbDial')).painter as QbDial;
+      Future<void> at(double h) => t.pumpWidget(MediaQuery(
+            data: MediaQueryData(disableAnimations: reduce),
+            child: Directionality(textDirection: TextDirection.ltr, child: Center(child: SizedBox(width: 332, height: 332, child: QbDialView(c: SkyTheme.spring('night'), box: 300, stages: QbToday.stages(h, 16), edge: h / 16)))),
+          ));
+      await at(7.99);
+      expect(d().pop, 1, reason: 'nothing moves when the page opens');
+      await at(8.01);
+      await t.pump(const Duration(milliseconds: 100));
+      expect(d().pop, reduce ? 1 : lessThan(.5));
+      await t.pump(const Duration(milliseconds: 700));
+      expect(d().pop, 1);
+    });
+  }
+
   testWidgets('Care mode: no stages, only how long it has run', (t) async {
     await openFast(t, care: true);
     expect(stages(t), isEmpty);
@@ -184,14 +223,28 @@ void main() {
           await openFast(t, size: size, dark: dark, season: season);
           expect(t.takeException(), isNull, reason: 'no overflow');
           final dial = t.getRect(k('qbDial')), disc = t.getRect(k('orb'));
-          final r = QbToday.ringR(disc.width);
-          // the farthest a stage reaches: the ring plus the now-sign's halo
-          expect(dial.center.dx - r - 19, greaterThanOrEqualTo(8), reason: 'stages clear of the left edge');
-          expect(dial.center.dx + r + 19, lessThanOrEqualTo(size.width - 8));
+          // the farthest a stage reaches: the stage now, with its ring and halo
+          final r = QbToday.reach(disc.width);
+          expect(dial.center.dx - r, greaterThanOrEqualTo(8), reason: 'stages clear of the left edge');
+          expect(dial.center.dx + r, lessThanOrEqualTo(size.width - 8));
+          expect(dial.center.dy - r, greaterThanOrEqualTo(dial.top - .01), reason: 'and inside the room kept for them');
+          for (var i = 0; i < 6; i++) {
+            expect(QbToday.laneR(disc.width, i) + 12, lessThanOrEqualTo(r), reason: 'a resting stage never reaches further than the one now');
+            expect(QbToday.laneR(disc.width, i) - 11, greaterThan(disc.width * 84 / 236), reason: 'nor touches the disc');
+          }
+          if (season) {
+            // the 农历 seal stands clear of the stage now wherever on its way round it is
+            final seal = t.getRect(find.byType(SpringSeal)), lane = QbToday.nowR(disc.width), halo = 27 * QbToday.k(disc.width);
+            for (var e = 0.0; e <= 1; e += .005) {
+              final q = QbToday.at(dial.center, lane, e);
+              final dx = (q.dx - q.dx.clamp(seal.left, seal.right)).abs(), dy = (q.dy - q.dy.clamp(seal.top, seal.bottom)).abs();
+              expect(math.sqrt(dx * dx + dy * dy), greaterThanOrEqualTo(halo), reason: 'at $e of the fast');
+            }
+          }
           final st = t.getRect(k('qbStart')), en = t.getRect(k('qbEnd'));
           expect(st.left, closeTo(16, .5));
           expect(en.right, closeTo(size.width - 16, .5));
-          expect(t.getRect(k('qbBody')).top, greaterThanOrEqualTo(dial.center.dy + r + 19 - 4), reason: 'the body\'s lines start under the lowest stage');
+          expect(t.getRect(k('qbBody')).top, greaterThanOrEqualTo(dial.center.dy + r), reason: 'the body\'s lines start under the lowest stage');
           expect(st.bottom, lessThanOrEqualTo(t.getRect(k('act')).top - 8), reason: 'the times above the button');
           expect(t.getSize(k('qbMid')).height, greaterThanOrEqualTo(44));
           expect(st.height, greaterThanOrEqualTo(44));

@@ -92,6 +92,9 @@ class Orb extends StatefulWidget {
   final ValueListenable<MoonInfo?>? closeUp;
   /// 轻伴's 节后轻断季 on Today (0.211.0): a gold 金乌 sun (0.232.0; 朱砂 red read as a 血月) and an ink-wash moon on paper (shaders/orb.frag, uInk).
   final bool ink;
+  /// 轻伴's Today while a fast runs (0.287.0): the light comes up softly from 12 o'clock, its edge falls off wider and the
+  /// glow follows the light round (shaders/orb.frag, uSoft).
+  final bool soft;
 
   /// Me, 3D moon and sun off: the flat disc everywhere.
   static bool flat = false;
@@ -109,6 +112,7 @@ class Orb extends StatefulWidget {
     this.real = false,
     this.closeUp,
     this.ink = false,
+    this.soft = false,
   });
   @override
   State<Orb> createState() => OrbState();
@@ -141,6 +145,7 @@ void paintOrb(
   ui.Image? sun,
   double sk = 0,
   double ink = 0,
+  double soft = 0,
 }) {
   // the close-up's light: a real phase. None of the ball is lit at p = 0 and all of it at 1; a growing moon is lit from
   // the right, as it is seen from the north, and the light is taken away to the left
@@ -157,6 +162,7 @@ void paintOrb(
     x, y, z, // uL
     sun == null ? 0 : sk, // uSk
     ink, // uInk
+    soft, // uSoft
   ];
   for (var i = 0; i < v.length; i++) {
     sh.setFloat(i, v[i]);
@@ -254,7 +260,7 @@ class OrbState extends State<Orb> with SingleTickerProviderStateMixin {
       boost = 1;
     }
     final o = oldWidget, w = widget;
-    if ((o.p - w.p).abs() > .0004 || o.moon != w.moon || o.night != w.night || o.full != w.full || o.wane != w.wane || o.real != w.real || o.ink != w.ink || o.direct != w.direct || boost > 0) {
+    if ((o.p - w.p).abs() > .0004 || o.moon != w.moon || o.night != w.night || o.full != w.full || o.wane != w.wane || o.real != w.real || o.ink != w.ink || o.soft != w.soft || o.direct != w.direct || boost > 0) {
       _wake();
     }
   }
@@ -427,6 +433,7 @@ class _OrbPainter extends CustomPainter {
       sun: a.sun,
       sk: 1,
       ink: w.ink ? 1 : 0,
+      soft: w.soft ? 1 : 0,
     );
   }
 

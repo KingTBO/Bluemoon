@@ -1,10 +1,11 @@
 // 轻伴's Today while a fast runs (0.287.0; Tengbo, 2026-12-21: "一张图片里面有三个标识来表达时间的 有月亮 有时间 还有
 // 时间线 三个东西其实都在说一样东西 … 必须保留的是 月亮 以及开始的时间 和 结束的时间 还有就是 身体的这个过程 我甚至觉得
 // 这个过程比时间更重要"; picked "甲 月亮表盘", then asked for it to follow the earlier Figma draft "Today · fasting by day,
-// fat burning"). The moon carries the progress alone: the stages of the fast float round it, each where the light's edge
-// will be when it begins (the light grows counter-clockwise from 12 o'clock), lit once reached, the one now on a disc
-// with a ring. Under the moon the body leads: the stage now in large type, and when the next one begins. The time is one
-// row: 开始 (tap to edit), 还剩 or 已超出 (tap for 已断食), 完成. No seconds on Today: they stay in the pull-down close-up.
+// fat burning"). The moon carries the progress alone: the stage now floats large at the light's edge and travels with it,
+// the ones behind it stay smaller near where they began, the ones ahead are bare signs, none of them on one ring or at a
+// square angle ("看着好像太方方正正了 … 太死板了"). Under the moon the body leads: the stage now in large type, and when the
+// next one begins. The time is one row: 开始 (tap to edit), 还剩 or 已超出 (tap for 已断食), 完成. No seconds on Today: they
+// stay in the pull-down close-up.
 //
 // Information, never a score: no stage beyond the plan is shown, nothing past the goal lights, no stage in Care mode.
 // Bluemoon's Today is untouched.
@@ -25,8 +26,8 @@ import 'spring_look.dart';
 const _tab = [FontFeature.tabularFigures()];
 
 class QbToday {
-  /// The room round the disc's box the stages may take on each side.
-  static const pad = 6.0;
+  /// The room round the disc's box the stages may take on each side (the stage now, with its ring, reaches furthest).
+  static const pad = 16.0;
 
   /// The largest disc box (the disc itself is 168/236 of it, as for every Orb).
   static const discMax = 300.0;
@@ -37,14 +38,29 @@ class QbToday {
   /// The height of the times row and the gap above it.
   static const timesH = 14.0 + 52.0;
 
-  /// Where the stages sit from the disc's centre: the disc's own radius and a little air.
-  static double ringR(double box) => box * 84 / 236 + 24;
+  /// The stages' sizes follow the disc: 1 at the largest box.
+  static double k(double box) => (box / discMax).clamp(.6, 1.0);
+
+  /// How far from the disc's rim each stage floats: not one ring but near and far, so they don't stand in a square
+  /// ("看着好像太方方正正了 … 太死板了").
+  static const _lane = [4.0, 17.0, 8.0, 19.0, 11.0, 15.0];
+  static double laneR(double box, int i) => box * 84 / 236 + (22 + _lane[i % _lane.length]) * k(box);
+
+  /// And a few degrees off their hour, for the same reason (as a share of the turn; the first stays on the lit side).
+  static const _off = [7 / 360, -9 / 360, 10 / 360, -8 / 360, 9 / 360, -7 / 360];
+  static double restT(double t, int i) => t + _off[i % _off.length];
+
+  /// Where the stage now floats: a little further out, with room for its ring.
+  static double nowR(double box) => box * 84 / 236 + 30 * k(box);
+
+  /// The farthest from the disc's centre anything of a stage reaches (the stage now, with its halo).
+  static double reach(double box) => nowR(box) + 27 * k(box);
 
   /// The lit stages: seal red on the season's paper, the body sheet's warm orange otherwise.
   static Color lit(SkyTheme c) => c.paper ? SpringColors.seal : (c.dark ? const Color(0xFFFF9F0A) : const Color(0xFFF28A1B));
   static Color onLit(SkyTheme c) => c.paper ? const Color(0xFFFBF6EC) : const Color(0xFF1C1C1E);
 
-  /// The point on the ring for a share [t] of the fast: 12 o'clock, then counter-clockwise, as the light grows.
+  /// The point at [r] from [o] for a share [t] of the fast: 12 o'clock, then counter-clockwise, as the light grows.
   static Offset at(Offset o, double r, double t) {
     final a = -math.pi / 2 - t * 2 * math.pi;
     return o + Offset(math.cos(a), math.sin(a)) * r;
@@ -60,45 +76,90 @@ class QbToday {
   }
 }
 
-/// The stages round the moon, drawn in a square [box] + 2 × [QbToday.pad] wide, centred on the disc.
+/// The stages round the moon, drawn in a square [box] + 2 × [QbToday.pad] wide, centred on the disc. [edge] is how far
+/// the light has come (0..1): the stage now floats there, large, and the ones behind it stay small where they began.
 class QbDial extends CustomPainter {
   final SkyTheme c;
   final double box;
   final List<({String id, double t, int state})> stages;
-  QbDial({required this.c, required this.box, required this.stages});
+  final double? edge;
 
-  @override
-  void paint(Canvas canvas, Size size) {
-    final o = size.center(Offset.zero), r = QbToday.ringR(box);
-    final lit = QbToday.lit(c), on = QbToday.onLit(c);
-    for (final g in stages) {
-      final q = QbToday.at(o, r, g.t);
-      switch (g.state) {
-        case 2:
-          // now: a full disc, a gap of sky, and a ring round it
-          canvas.drawCircle(q, 19, Paint()..color = lit.withValues(alpha: .16));
-          canvas.drawCircle(
-            q,
-            17.5,
-            Paint()
-              ..color = lit
-              ..style = PaintingStyle.stroke
-              ..strokeWidth = 2.4,
-          );
-          canvas.drawCircle(q, 13, Paint()..color = lit);
-          paintStageSign(canvas, g.id, q, 16, on, stroke: 2);
-        case 1:
-          canvas.drawCircle(q, 10.5, Paint()..color = lit);
-          paintStageSign(canvas, g.id, q, 13.5, on, stroke: 1.8);
-        default:
-          // ahead: the sign alone, quiet
-          paintStageSign(canvas, g.id, q, 19, c.ink.withValues(alpha: .42));
-      }
-    }
+  /// The moment a new stage begins (0..1, 1 at rest): it grows up to its size while the one before settles behind it.
+  final double pop;
+  QbDial({required this.c, required this.box, required this.stages, this.edge, this.pop = 1});
+
+  void _bead(Canvas canvas, Offset q, double r, Color lit, double k) {
+    // a little body: a soft shadow under it (a glow at night) and the light from the upper left, as on the moon
+    canvas.drawCircle(
+      q.translate(0, c.dark ? 0 : 2.5 * k),
+      r,
+      Paint()
+        ..color = c.dark ? lit.withValues(alpha: .34) : const Color(0xFF3A2A1C).withValues(alpha: .26)
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, (c.dark ? 7 : 4.5) * k),
+    );
+    final rect = Rect.fromCircle(center: q, radius: r);
+    canvas.drawCircle(
+      q,
+      r,
+      Paint()
+        ..shader = RadialGradient(
+          center: const Alignment(-.38, -.46),
+          radius: 1.15,
+          colors: [Color.lerp(lit, const Color(0xFFFFFFFF), .2)!, lit, Color.lerp(lit, const Color(0xFF000000), .14)!],
+          stops: const [0, .55, 1],
+        ).createShader(rect),
+    );
   }
 
   @override
-  bool shouldRepaint(QbDial o) => o.c != c || o.box != box || !_same(o.stages, stages);
+  void paint(Canvas canvas, Size size) {
+    final o = size.center(Offset.zero), k = QbToday.k(box);
+    final lit = QbToday.lit(c), on = QbToday.onLit(c);
+    final nowIx = stages.indexWhere((g) => g.state == 2), e = edge;
+    final ahead = nowIx < 0 ? stages.length : nowIx;
+    for (var i = 0; i < stages.length; i++) {
+      final g = stages[i];
+      if (g.state == 2) continue;
+      final t = QbToday.restT(g.t, i), q = QbToday.at(o, QbToday.laneR(box, i), t);
+      // a stage steps back while the stage now floats past it, so the two never lie on each other
+      var near = 1.0;
+      if (e != null && nowIx >= 0) {
+        final d = ((t - e + .5) % 1 - .5).abs();
+        near = ((d * 2 * math.pi * QbToday.nowR(box) - 30 * k) / (18 * k)).clamp(0.0, 1.0);
+      }
+      if (near < .01) continue;
+      if (g.state == 1) {
+        // passed: smaller the longer ago, as if further away
+        final r = (11.5 - (ahead - i)).clamp(8.5, 10.5) * k * (i == ahead - 1 ? Curves.easeOut.transform(pop) : 1);
+        if (r < .5) continue;
+        if (near < 1) canvas.saveLayer(Rect.fromCircle(center: q, radius: r + 12 * k), Paint()..color = Color.fromRGBO(0, 0, 0, near));
+        _bead(canvas, q, r, lit, k);
+        paintStageSign(canvas, g.id, q, r * 1.3, on, stroke: 1.8);
+        if (near < 1) canvas.restore();
+      } else {
+        // ahead: the sign alone, quiet
+        paintStageSign(canvas, g.id, q, 19 * k, c.ink.withValues(alpha: .42 * near));
+      }
+    }
+    if (nowIx < 0) return;
+    // now: large and near, with a ring round it, where the light has come
+    final g = stages[nowIx], z = k * (.5 + .5 * Curves.easeOutBack.transform(pop));
+    final q = QbToday.at(o, QbToday.nowR(box), e != null ? e.clamp(g.t, 1.0) : QbToday.restT(g.t, nowIx));
+    canvas.drawCircle(q, 27 * z, Paint()..color = lit.withValues(alpha: .13));
+    canvas.drawCircle(
+      q,
+      22.5 * z,
+      Paint()
+        ..color = lit
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.4 * z,
+    );
+    _bead(canvas, q, 17 * z, lit, z);
+    paintStageSign(canvas, g.id, q, 21 * z, on, stroke: 2);
+  }
+
+  @override
+  bool shouldRepaint(QbDial o) => o.c != c || o.box != box || o.edge != edge || o.pop != pop || !_same(o.stages, stages);
 
   static bool _same(List<({String id, double t, int state})> a, List<({String id, double t, int state})> b) {
     if (a.length != b.length) return false;
@@ -107,6 +168,43 @@ class QbDial extends CustomPainter {
     }
     return true;
   }
+}
+
+/// The dial with its one movement: when the fast comes to a new stage, that stage's sign grows up out of the light's edge
+/// (Tengbo, 2026-12-21: "每次我们走到一个stage的时候 那个图片 应该被放大"). Not on opening the page, and not with Reduce Motion.
+class QbDialView extends StatefulWidget {
+  final SkyTheme c;
+  final double box;
+  final List<({String id, double t, int state})> stages;
+  final double? edge;
+  const QbDialView({super.key, required this.c, required this.box, required this.stages, this.edge});
+  @override
+  State<QbDialView> createState() => _QbDialViewState();
+}
+
+class _QbDialViewState extends State<QbDialView> with SingleTickerProviderStateMixin {
+  late final AnimationController _pop = AnimationController(vsync: this, duration: const Duration(milliseconds: 620), value: 1);
+
+  static int _now(QbDialView w) => w.stages.indexWhere((g) => g.state == 2);
+
+  @override
+  void didUpdateWidget(QbDialView old) {
+    super.didUpdateWidget(old);
+    final a = _now(old), b = _now(widget);
+    if (a >= 0 && b == a + 1 && !(MediaQuery.maybeDisableAnimationsOf(context) ?? false)) _pop.forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    _pop.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+        animation: _pop,
+        builder: (_, _) => CustomPaint(key: const ValueKey('qbDial'), painter: QbDial(c: widget.c, box: widget.box, stages: widget.stages, edge: widget.edge, pop: _pop.value)),
+      );
 }
 
 /// Under the moon: 身体此刻, the stage now in large type, and one line under it (when the next stage begins, the goal

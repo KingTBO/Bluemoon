@@ -830,7 +830,7 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
                                 height: discSize + 2 * QbToday.pad,
                                 child: IgnorePointer(
                                   child: ExcludeSemantics(
-                                    child: CustomPaint(key: const ValueKey('qbDial'), painter: QbDial(c: c, box: discSize, stages: showNow ? QbToday.stages(el, goal) : const [])),
+                                    child: QbDialView(c: c, box: discSize, stages: showNow ? QbToday.stages(el, goal) : const [], edge: el < goal ? (el / goal).clamp(0.0, 1.0) : null),
                                   ),
                                 ),
                               ),
@@ -850,11 +850,12 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
                                 label: orbLabel,
                                 closeUp: _moonInfo,
                                 ink: c.paper,
+                                soft: qb,
                               ),
                             ),
                             // 轻伴's 节后轻断季: a small seal with the 农历 date at the disc's right, like a painter's mark
                             if (c.paper && lunarOf(dayKey(t)) != null)
-                              Positioned(left: qb ? discSize / 2 + w / 2 - 16 - 26 : discSize + 10, top: 2, child: SpringSeal(lunarOf(dayKey(t))!.name)),
+                              Positioned(left: qb ? discSize / 2 + w / 2 - 16 - 26 : discSize + 10, top: qb ? -QbToday.pad : 2, child: SpringSeal(lunarOf(dayKey(t))!.name)),
                           ],
                         ),
                       ),

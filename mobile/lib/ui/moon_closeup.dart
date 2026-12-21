@@ -918,6 +918,8 @@ class _MoonPainter extends CustomPainter {
       // real Moon and Sun while they grow (the shader fades the ink out with uK, so the light and the surface turn
       // together), and back into the painting on the way down
       ink: w.ink ? 1 : 0,
+      // 轻伴's soft wedge stays soft while the ball grows (the shader fades it out with uK too)
+      soft: w.soft ? 1 : 0,
     );
   }
 
