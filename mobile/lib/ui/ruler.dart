@@ -33,7 +33,8 @@ class Ruler extends StatefulWidget {
   /// [RulerShape.arcSlide] only: the scale has no ends ([min] follows [max], as 23:45 is followed by 00:00).
   final bool loop;
 
-  /// [RulerShape.arcRange] only: the values the mark may rest on (others are passed over). Null: every step.
+  /// The values the mark may rest on (others are passed over), on the range arc and on a sliding arc with ends. Null:
+  /// every step.
   final List<int>? allowed;
 
   /// A longer tick every [major] steps, and [sub] fine ticks drawn inside each step (only for looks).
@@ -91,6 +92,9 @@ class RulerState extends State<Ruler> with SingleTickerProviderStateMixin {
   int get _span => widget.max - widget.min + 1;
   bool get _range => widget.shape == RulerShape.arcRange;
 
+  /// a sliding scale with ends whose owner names the values it may rest on (how long to fast: some hours are not open)
+  bool get _gapped => !_range && !widget.loop && widget.allowed != null;
+
   /// For the tests: where the scale is now, in steps.
   @visibleForTesting
   double get pos => _c.value;
@@ -133,7 +137,7 @@ class RulerState extends State<Ruler> with SingleTickerProviderStateMixin {
 
   void _moved() {
     if (_range) return; // the mark only follows there; the value is set by the finger
-    final v = _wrap(_c.value.round());
+    final v = _gapped ? _nearestAllowed(_c.value) : _wrap(_c.value.round());
     if (v != _last) _set(v);
   }
 
@@ -222,6 +226,7 @@ class RulerState extends State<Ruler> with SingleTickerProviderStateMixin {
     // where the flick would carry it, then the nearest step
     var to = (_c.value - (_still ? 0 : vx * _perPx * .22)).roundToDouble();
     if (!widget.loop) to = to.clamp(widget.min.toDouble(), widget.max.toDouble());
+    if (_gapped) to = _nearestAllowed(to).toDouble();
     if (_still) {
       _c.value = to;
       return;
@@ -232,7 +237,7 @@ class RulerState extends State<Ruler> with SingleTickerProviderStateMixin {
 
   /// the value one step up or down from where it is (the same value at an end)
   int _beside(int by) {
-    if (_range) {
+    if (_range || _gapped) {
       final a = widget.allowed ?? [for (var v = widget.min; v <= widget.max; v++) v], i = a.indexOf(_last) + by;
       return i >= 0 && i < a.length ? a[i] : _last;
     }
@@ -360,7 +365,9 @@ class _RulerPainter extends CustomPainter {
       final a = ang(v);
       if (a.abs() > edge + .02) continue;
       final whole = i % sub == 0, step = whole ? i ~/ sub : 0;
-      final big = whole && (sub > 1 || step % w.major == 0);
+      // an hour that is not open is drawn as a fine tick, with no number: the scale passes over it
+      final open = range || !whole || w.allowed == null || w.allowed!.contains(step);
+      final big = whole && open && (sub > 1 || step % w.major == 0);
       // toward the sides the sliding scale fades, as a dial does
       final fade = range ? 1.0 : (1 - (a.abs() / edge).clamp(0.0, 1.0) * .78);
       final passed = range && v <= pos + .001;
