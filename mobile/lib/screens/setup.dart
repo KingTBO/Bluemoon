@@ -26,6 +26,7 @@ import '../ui/ph.dart';
 import '../ui/roll.dart';
 import '../ui/ruler.dart';
 import '../ui/sheet.dart';
+import '../ui/sky.dart' show SkyTheme;
 import '../ui/spring_look.dart';
 import '../ui/theme.dart';
 import '../ui/wheel.dart';

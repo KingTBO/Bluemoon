@@ -898,11 +898,16 @@ extension _Steps on SetupState {
     // 轻伴 (0.278.0): its own ink, and outside the season the page waits on the evening sky of the questions; no yellow
     final cn = isChina;
     final sp = springOn ? SpringColors.setup(pal.dark) : null, rest = cn ? _cnInk(pal) : (sp != null ? _Ink.paper(sp) : _Ink.plain(pal));
-    final skyInk = cn ? _cnInk(pal, sky: true) : _Ink.sky(pal);
+    // 节后轻断季 (0.284.0): the page turns into Today's own paper for the hour (cream by day, the ink night after dark)
+    // with Today's disc on it, never into the real sky: Today is on paper in the season, and paper, sky, paper was
+    // too hard a cut (Tengbo, 2026-12-21: "这个背景的反差 差的有点太多了").
+    final tp = sp != null ? SkyTheme.spring(finSky) : null;
+    final tInk = tp == null ? null : _Ink(tp.ink, tp.ink2, tp.ink2.withValues(alpha: .5), tp.ink, tp.ink, tp.sky, const Color(0x00000000), tp.unlit, tp.rim, tp.dark);
+    final skyInk = tInk ?? (cn ? _cnInk(pal, sky: true) : _Ink.sky(pal));
     // 轻伴's night: the same white ink with a white Back (the yellow link is Bluemoon's)
-    final nInk = cn ? const _Ink(Color(0xFFFFFFFF), Color(0xB8EBEBF5), Color(0x66EBEBF5), Color(0xFFFFFFFF), Color(0xFFFFFFFF), Color(0xFF000000), Color(0x1AFFFFFF), Color(0x24FFFFFF), Color(0x29FFFFFF), true) : _Ink.night(pal);
+    final nInk = tInk ?? (cn ? const _Ink(Color(0xFFFFFFFF), Color(0xB8EBEBF5), Color(0x66EBEBF5), Color(0xFFFFFFFF), Color(0xFFFFFFFF), Color(0xFF000000), Color(0x1AFFFFFF), Color(0x24FFFFFF), Color(0x29FFFFFF), true) : _Ink.night(pal));
     final ink = day ? skyInk : (night && nightInk ? nInk : rest);
-    final btnInk = day ? skyInk : ((sp != null || cn) && night && nightInk ? rest.withBtn(const Color(0xFFFFFFFF), const Color(0xFF000000)) : rest);
+    final btnInk = day ? skyInk : (night && nightInk && tInk != null ? tInk : ((sp != null || cn) && night && nightInk ? rest.withBtn(const Color(0xFFFFFFFF), const Color(0xFF000000)) : rest));
     // the moon rests exactly where Today's disc is (measured behind setup), so Open Bluemoon hands it over without a
     // jump; the body starts under the 56 pt header. Before Today has been measured, the usual big slot.
     final to = todayOrb, top = math.max(mq.padding.top, 14) + 56;
@@ -947,8 +952,8 @@ extension _Steps on SetupState {
         duration: reduce ? Duration.zero : Duration(milliseconds: sp != null ? 1100 : 2200),
         curve: Curves.ease,
         child: Stack(fit: StackFit.expand, children: [
-          _grad(_skyGrad(finSky, pal.dark)),
-          if (finSky == 'night') _ObStars(on: true),
+          _grad(tp != null ? [tp.sky, tp.sky2] : _skyGrad(finSky, pal.dark)),
+          if (finSky == 'night') Opacity(opacity: tp?.stars ?? 1, child: const _ObStars(on: true)),
         ]),
       ),
     ]);

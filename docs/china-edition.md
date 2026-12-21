@@ -52,6 +52,10 @@ package ("所有的都必须要打包设计"): `/mnt/project-files/fasting-app/c
   `nightSeal`; a deeper red read as "血腥感"), with the check and 推荐 drawn in the paper's ink on it. Setup asks for
   `SpringColors.setup(dark)`; every other screen keeps `SpringColors(dark)` and the rule above. A new dark screen
   starts from the light one's roles, in pictures, before it is built.
+- **Setup's last page** (0.284.0, Tengbo, 2026-12-21, picked "甲 最后一页留在纸上"): in the season it turns into
+  Today's own paper for the hour (`SkyTheme.spring`, cream by day, the ink night after dark) with Today's paper disc
+  on it, never into the real sky: Today is on paper in the season, and paper, sky, paper was too hard a cut ("这个背景
+  的反差 差的有点太多了"). Whatever Today's season background becomes, this page follows it.
 - **Me** (0.197.0, "甲 窗花纸页"): the page on paper with the 窗花 at the top right, and the group 节后轻断季 with the
   switch 节日外观 (`Store.festive`, this phone only). Off, every screen is the everyday one; the dates go on.
 - **Words:** no guilt (never 减掉年肥 or 赎罪), no long fasts, nothing about weight between people, and nothing the

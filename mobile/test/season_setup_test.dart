@@ -14,6 +14,8 @@ import 'package:fasting_app/main.dart';
 import 'package:fasting_app/screens/setup.dart';
 import 'package:fasting_app/screens/today.dart' show TodayScreen;
 import 'package:fasting_app/state/store.dart';
+import 'package:fasting_app/ui/orb.dart';
+import 'package:fasting_app/ui/sky.dart';
 import 'package:fasting_app/ui/spring_look.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -216,7 +218,7 @@ void main() {
       await step(t, 1000);
     });
 
-    testWidgets('the last step: the ring stays behind and fades, the middle becomes the real moon on a plain sky, then Today', (t) async {
+    testWidgets('the last step: the ring stays behind and fades, the middle becomes the disc of Today on the paper of Today, then Today', (t) async {
       final s = await open(t);
       await toSummary(t);
       final c = setup(t).springCut;
@@ -224,6 +226,13 @@ void main() {
       expect(c.paper, lessThan(.02), reason: 'the red paper is gone');
       expect(c.orb, greaterThan(.98), reason: 'the real moon or sun');
       expect(setup(t).skyOn, isTrue);
+      // 0.284.0: the page turns into Today's own paper for the hour, with Today's paper disc at full strength, never
+      // into the real sky (Tengbo: "这个背景的反差 差的有点太多了")
+      final th = SkyTheme.spring(setup(t).finSky);
+      bool paper(Widget w) => w is DecoratedBox && w.decoration is BoxDecoration && ((w.decoration as BoxDecoration).gradient as LinearGradient?)?.colors.toString() == [th.sky, th.sky2].toString();
+      expect(find.descendant(of: find.byType(SetupScreen), matching: find.byWidgetPredicate(paper)), findsOneWidget, reason: "Today's paper, not the sky");
+      expect(t.widget<AnimatedOpacity>(k('obSpringOrb')).opacity, 1, reason: 'the disc is whole (it was drawn at a third)');
+      expect(t.widget<Orb>(find.descendant(of: k('obSpringOrb'), matching: find.byType(Orb))).ink, isTrue, reason: "Today's ink-wash moon or gold sun");
       expect(find.descendant(of: find.byType(SetupScreen), matching: find.textContaining('节后轻断')), findsNothing, reason: 'no banner on the last screen (Today behind it has its card)');
       final m = setup(t).moonRect;
       final disc = TodayScreen.orbSpot.currentContext!.findRenderObject() as RenderBox;
