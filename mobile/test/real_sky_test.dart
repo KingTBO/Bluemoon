@@ -151,7 +151,7 @@ void main() {
     }
   });
 
-  // 0.292.0 (Tengbo, 2026-12-22, picked "乙 墨色实心"): Start fast is solid in the sky's ink
+  // 0.293.0 (Tengbo, 2026-12-22, picked "乙 墨色实心"): Start fast is solid in the sky's ink
   test('a button in the sky\'s ink stands out from every sky, and its words read on it', () {
     var low = 99.0;
     for (final dim in [false, true]) {

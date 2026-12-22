@@ -42,6 +42,7 @@ import 'ram_eid.dart';
 import 'takeout_sheet.dart' show takeoutPassSheet;
 import 'today_sheets.dart';
 import '../ui/platform_look.dart';
+import '../ui/qb_stars.dart';
 import '../core/now.dart';
 
 /// The sky right now for the person's place: the stage, sunrise and sunset, moon or sun (the web app's refreshSun and skyAt).
@@ -841,6 +842,11 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
             final ds = ((box.maxHeight - fixed) / dMax).clamp(.4, 1.0);
             final discSize = dMax * ds;
             final discTop = top + 48 + (offBar ? 52 : 0) + 6;
+            // where the stars leave room for the disc, and whether the sky is 轻伴's own
+            final starAt = qbL
+                ? Offset(w / 2, discTop + ((box.maxHeight - fixed - discSize).clamp(0, 1e9) + QbToday.air) / 2 + QbToday.pad + discSize / 2)
+                : Offset(w / 2, discTop + (box.maxHeight - fixed - discSize).clamp(0, 1e9) * 2 / 9 + discSize / 2);
+            final qbSky = isChina && QbSky.real;
             return GestureDetector(
               key: const ValueKey('todayPull'),
               behavior: HitTestBehavior.translucent,
@@ -865,19 +871,23 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
                   left: 0,
                   right: 0,
                   top: 0,
-                  height: 420,
+                  // 轻伴's own sky reaches down to the card, Bluemoon's stars keep to the top of the screen
+                  height: qbSky ? box.maxHeight : 420,
                   // 轻伴's moon stands lower and is larger than the disc these stars were set round (0.287.0), so a few
                   // showed on its dark side: the stars leave room for the moon where it stands
                   // and they lie far behind it: as the phone leans they go the other way, a few points (0.290.0)
                   child: AnimatedBuilder(
                     animation: _qbMotion,
                     builder: (_, child) => Transform.translate(offset: qb ? _qbMotion.lean * -4 : Offset.zero, child: child),
-                    child: CustomPaint(
-                      key: const ValueKey('stars'),
-                      painter: qbL
-                          ? StarsPainter(c.stars, Offset(w / 2, discTop + ((box.maxHeight - fixed - discSize).clamp(0, 1e9) + QbToday.air) / 2 + QbToday.pad + discSize / 2), discSize * 95 / 236)
-                          : StarsPainter(c.stars, Offset(w / 2, discTop + (box.maxHeight - fixed - discSize).clamp(0, 1e9) * 2 / 9 + discSize / 2), 95 * ds),
-                    ),
+                    // 轻伴 at night (0.294.0; Tengbo picked "丙 头顶真实的星"): the real stars over her city, twinkling
+                    // (lib/ui/qb_stars.dart). They end where the dial does; on a page laid out the old way (a break, a
+                    // cheat day) where the old stars ended, 322 points down, clear of the words under the disc
+                    child: qbSky
+                        ? QbStars(opacity: QbSky.show(c.stars, c.paper), disc: starAt, discR: qbL ? discSize * 95 / 236 : 95 * ds, floor: qbL ? starAt.dy + discSize / 2 + QbToday.pad : 322, lat: sk.pi.lat, lon: sk.pi.lon, ms: t, warm: c.paper)
+                        : CustomPaint(
+                            key: const ValueKey('stars'),
+                            painter: StarsPainter(c.stars, starAt, qbL ? discSize * 95 / 236 : 95 * ds),
+                          ),
                   ),
                 ),
                 Padding(
