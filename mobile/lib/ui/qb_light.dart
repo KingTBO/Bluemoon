@@ -14,6 +14,9 @@
 //
 // All of it stands still: nothing here moves, twinkles or follows the phone. The card stays 浮白, a plain lift of white
 // with no colour of its own. With Increase Contrast the page is as it was. Bluemoon has none of it.
+//
+// By day one part of the light does move since 0.298.0, in a layer of its own: the sun's glow breathes, and the
+// season's paper has gold in it (qb_day.dart). What is drawn here stands still as before.
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
@@ -58,7 +61,7 @@ class QbLight {
         gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: glass ? const [Color(0x1AFFFFFF), Color(0x00FFFFFF), Color(0x14000000)] : const [Color(0x33FFFFFF), Color(0x00FFFFFF), Color(0x2B000000)],
+          colors: glass ? const [Color(0x08FFFFFF), Color(0x00FFFFFF), Color(0x06000000)] : const [Color(0x0FFFFFFF), Color(0x00FFFFFF), Color(0x0D000000)],
           stops: const [0, .5, 1],
         ),
       );
@@ -109,14 +112,15 @@ class QbShadowPainter extends CustomPainter {
     const k = Color(0xFF000000);
     return switch (kind) {
       QbLiftKind.card => c.dark
-          ? [(const Color(0x80000000), 40, const Offset(0, 20))]
-          : [(s.withValues(alpha: .17), 34, const Offset(0, 16)), (s.withValues(alpha: .12), 4, const Offset(0, 1.5))],
+          ? [(const Color(0x5A000000), 40, const Offset(0, 20))]
+          : [(s.withValues(alpha: .12), 34, const Offset(0, 16)), (s.withValues(alpha: .085), 4, const Offset(0, 1.5))],
       QbLiftKind.pill => c.dark
-          ? [(const Color(0x59000000), 20, const Offset(0, 8))]
-          : [(s.withValues(alpha: .13), 18, const Offset(0, 8)), (s.withValues(alpha: .10), 3, const Offset(0, 1))],
-      QbLiftKind.button => [((tone ?? k).withValues(alpha: .35), 26, const Offset(0, 12)), (k.withValues(alpha: .18), 3, const Offset(0, 1))],
+          ? [(const Color(0x3E000000), 20, const Offset(0, 8))]
+          : [(s.withValues(alpha: .09), 18, const Offset(0, 8)), (s.withValues(alpha: .07), 3, const Offset(0, 1))],
+      // a quarter of what 0.295.0 had: in the button's own colour it read as a glow under it, not as a shadow
+      QbLiftKind.button => [((tone ?? k).withValues(alpha: .0875), 26, const Offset(0, 12)), (k.withValues(alpha: .045), 3, const Offset(0, 1))],
       // a glass button's shadow stays under it: with a fall it would show through the glass
-      QbLiftKind.glassButton => [(k.withValues(alpha: c.dark ? .35 : .10), 26, Offset.zero)],
+      QbLiftKind.glassButton => [(k.withValues(alpha: c.dark ? .0875 : .025), 26, Offset.zero)],
     };
   }
 
@@ -181,6 +185,14 @@ class QbEdgePainter extends CustomPainter {
   bool shouldRepaint(QbEdgePainter o) => o.c != c || o.kind != kind || o.radius != radius;
 }
 
+/// Where the disc really stands in the layer keyed [self]: the centre of the box keyed [spot], or [fallback] (the
+/// page's own sum, which is some points off on a squeezed page) while either is not laid out yet.
+Offset qbDiscAt(GlobalKey? spot, GlobalKey? self, Offset fallback) {
+  final a = spot?.currentContext?.findRenderObject(), b = self?.currentContext?.findRenderObject();
+  if (a is! RenderBox || b is! RenderBox || !a.hasSize || !a.attached || !b.attached) return fallback;
+  return b.globalToLocal(a.localToGlobal(a.size.center(Offset.zero)));
+}
+
 /// What the moon does to the sky round it: its light on a dark sky, the sun's light on a blue one, and on the season's
 /// paper by day the shadow the disc casts. Then the corners, a little darker. Nothing of it is drawn inside the disc,
 /// whose unlit part is see-through. [r]: the disc's radius. [lit]: how much of it is lit, 0 to 1.
@@ -196,11 +208,7 @@ class QbGlowPainter extends CustomPainter {
   final GlobalKey? spot, self;
   QbGlowPainter(this.c, this.disc, this.r, this.lit, {this.sun = false, this.spot, this.self});
 
-  Offset get at {
-    final a = spot?.currentContext?.findRenderObject(), b = self?.currentContext?.findRenderObject();
-    if (a is! RenderBox || b is! RenderBox || !a.hasSize || !a.attached || !b.attached) return disc;
-    return b.globalToLocal(a.localToGlobal(a.size.center(Offset.zero)));
-  }
+  Offset get at => qbDiscAt(spot, self, disc);
 
   /// The light is never out: a moon that has only begun still stands in a faint glow.
   static double strength(double lit) => .3 + .7 * lit.clamp(0.0, 1.0);
@@ -222,19 +230,19 @@ class QbGlowPainter extends CustomPainter {
         disc + Offset(0, r * .22),
         r * .95,
         Paint()
-          ..color = QbLight.warm.withValues(alpha: .30)
+          ..color = QbLight.warm.withValues(alpha: .12)
           ..maskFilter = MaskFilter.blur(BlurStyle.normal, r * .17),
       );
       canvas.drawCircle(
         disc + Offset(0, r * .05),
         r * .99,
         Paint()
-          ..color = QbLight.warm.withValues(alpha: .26)
+          ..color = QbLight.warm.withValues(alpha: .104)
           ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5),
       );
     } else {
       // a light sky is bright already: the sun's light shows less on it than the moon's on the night
-      final k = strength(lit) * (c.dark ? 1 : .7);
+      final k = strength(lit) * (c.dark ? .4 : .28);
       final t = c.dark ? QbLight.tint(c, sun) : const Color(0xFFFFFFFF);
       final big = r * 3.7;
       canvas.drawCircle(disc, big, Paint()..shader = ui.Gradient.radial(disc, big, [for (final a in const [.30, .13, .04, .0]) t.withValues(alpha: a * k)], const [0, .3, .62, 1]));

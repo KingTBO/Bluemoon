@@ -200,23 +200,18 @@ class QbStarsPainter extends StarsPainter {
   bool shouldRepaint(StarsPainter o) => o is! QbStarsPainter || o.opacity != opacity || o.disc != disc || o.discR != discR || o.ms ~/ 1000 != ms ~/ 1000 || o.lat != lat || o.lon != lon || o.floor != floor || o.warm != warm || o.t != t;
 }
 
-/// The night sky itself: the painter, and the clock its stars twinkle by. The clock runs only while the stars show,
-/// the page is the one in front, the app is open, and nothing asks for stillness.
-class QbStars extends StatefulWidget {
-  final double opacity, discR, floor, lat, lon;
-  final Offset disc;
-  final int ms;
-  final bool warm;
-  const QbStars({super.key, required this.opacity, required this.disc, required this.discR, required this.floor, required this.lat, required this.lon, required this.ms, required this.warm});
-
-  @override
-  State<QbStars> createState() => _QbStarsState();
-}
-
-class _QbStarsState extends State<QbStars> with WidgetsBindingObserver {
-  final _t = ValueNotifier<double>(0), _view = QbSkyView();
+/// The clock a sky of 轻伴 lives by: a timer and not the screen's own clock, so the phone draws [step]'s few pictures a
+/// second for it and not sixty or more. It runs only while the sky asks for it, the page is the one in front, the app
+/// is open, the phone is not in Low Power Mode and nothing asks for stillness (Reduce Motion). The night's stars and
+/// the day's light (qb_day.dart) each keep one.
+mixin QbSkyClock<T extends StatefulWidget> on State<T>, WidgetsBindingObserver {
+  /// Seconds the clock has run.
+  final clock = ValueNotifier<double>(0);
   Timer? _timer;
   bool _saving = false, _front = true;
+
+  /// How long between two pictures.
+  Duration get step;
 
   @override
   void initState() {
@@ -242,31 +237,54 @@ class _QbStarsState extends State<QbStars> with WidgetsBindingObserver {
     if (front != _front) setState(() => _front = front);
   }
 
-  void _run(bool on) {
+  /// Called from build: runs the clock if the sky [wants] it and nothing forbids it, stops it otherwise, and says
+  /// which.
+  bool keep(BuildContext context, bool wants) {
+    final on = wants && _front && !_saving && TickerMode.valuesOf(context).enabled && !MediaQuery.of(context).disableAnimations;
     if (on && _timer == null) {
-      _timer = Timer.periodic(QbSky.step, (_) => _t.value += QbSky.step.inMilliseconds / 1000);
+      _timer = Timer.periodic(step, (_) => clock.value += step.inMilliseconds / 1000);
     } else if (!on && _timer != null) {
       _timer!.cancel();
       _timer = null;
     }
+    return on;
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _timer?.cancel();
-    _t.dispose();
+    clock.dispose();
     super.dispose();
   }
+}
+
+/// The night sky itself: the painter, and the clock its stars twinkle by. The clock runs only while the stars show,
+/// the page is the one in front, the app is open, and nothing asks for stillness.
+class QbStars extends StatefulWidget {
+  final double opacity, discR, floor, lat, lon;
+  final Offset disc;
+  final int ms;
+  final bool warm;
+  const QbStars({super.key, required this.opacity, required this.disc, required this.discR, required this.floor, required this.lat, required this.lon, required this.ms, required this.warm});
+
+  @override
+  State<QbStars> createState() => _QbStarsState();
+}
+
+class _QbStarsState extends State<QbStars> with WidgetsBindingObserver, QbSkyClock<QbStars> {
+  final _view = QbSkyView();
+
+  @override
+  Duration get step => QbSky.step;
 
   @override
   Widget build(BuildContext context) {
-    final on = QbSky.twinkle && widget.opacity > .01 && _front && !_saving && TickerMode.valuesOf(context).enabled && !MediaQuery.of(context).disableAnimations;
-    _run(on);
+    final on = keep(context, QbSky.twinkle && widget.opacity > .01);
     return RepaintBoundary(
       child: CustomPaint(
         key: const ValueKey('stars'),
-        painter: QbStarsPainter(widget.opacity, widget.disc, widget.discR, lat: widget.lat, lon: widget.lon, ms: widget.ms, floor: widget.floor, warm: widget.warm, view: _view, t: on ? _t : null),
+        painter: QbStarsPainter(widget.opacity, widget.disc, widget.discR, lat: widget.lat, lon: widget.lon, ms: widget.ms, floor: widget.floor, warm: widget.warm, view: _view, t: on ? clock : null),
         child: const SizedBox.expand(),
       ),
     );

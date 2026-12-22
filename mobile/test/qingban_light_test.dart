@@ -178,7 +178,9 @@ void main() {
         expect(at(full, disc + Offset(r * f, 0)).a, 0, reason: 'the unlit part of the disc is see-through: no light behind it ($f)');
       }
       final rim = at(full, disc + const Offset(r * 1.04, 0)), far = at(full, disc + const Offset(r * 1.5, 0));
-      expect(rim.a, greaterThan(60));
+      // the strengths below are those of "轻两档" (0.298.0; Tengbo found 0.295.0's glow and shadows too much): four
+      // tenths of the first glow, a quarter of the button's shadow. Each check still asks that the light or shadow is there.
+      expect(rim.a, inExclusiveRange(25, 70));
       expect(far.a, lessThan(rim.a));
       expect(far.a, greaterThan(0));
       expect(rim.r, greaterThan(rim.b), reason: 'warm on the season\'s paper');
@@ -198,8 +200,8 @@ void main() {
       final under = at(s, disc + const Offset(0, r * 1.08)), over = at(s, disc - const Offset(0, r * 1.15));
       expect(under.a, greaterThan(30));
       expect(under.r, greaterThan(under.b), reason: 'warm');
-      expect(under.r, lessThan(200), reason: 'a shadow, darker than the paper');
       expect(over.r, greaterThan(240), reason: 'light above the disc, no shadow there');
+      expect(under.r, lessThan(over.r - 25), reason: 'a shadow, darker than the paper');
     });
 
     testWidgets('on a blue sky by day the sun has its light and casts no shadow', (t) async {
@@ -207,7 +209,7 @@ void main() {
       expect(at(s, disc).a, 0);
       for (final o in [const Offset(0, r * 1.06), const Offset(0, -r * 1.06), const Offset(r * 1.06, 0)]) {
         final p = at(s, disc + o);
-        expect(p.a, greaterThan(40));
+        expect(p.a, inExclusiveRange(18, 45));
         expect(p.r, greaterThan(240));
         expect(p.b, greaterThan(240));
       }
@@ -231,7 +233,7 @@ void main() {
       // a solid button's shadow has the button's own colour
       final red = await shot(t, QbShadowPainter(SkyTheme.paperDay, QbLiftKind.button, 999, 1, const Color(0xFFB8322A)), btn, room: 40);
       final p = at(red, const Offset(180, 64));
-      expect(p.a, greaterThan(20));
+      expect(p.a, inExclusiveRange(6, 20), reason: 'there, and too faint to read as a glow under the button');
       expect(p.r, greaterThan(p.g + 40));
     });
 
