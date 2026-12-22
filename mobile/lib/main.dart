@@ -32,6 +32,9 @@ Future<void> main() async {
     // the stars of the night sky, the figures' lines and the Milky Way (轻伴 and Bluemoon) come from d3-celestial (BSD 3-Clause;
     // lib/core/star_cat.g.dart, lib/core/sky_figures.g.dart)
     yield LicenseEntryWithLineBreaks(['d3-celestial star catalogue'], await rootBundle.loadString('assets/licenses/d3-celestial.txt'));
+    // where China's cities and counties lie, to name the city a shared location is in (轻伴 and Bluemoon), is from GeoNames
+    // (CC BY 4.0, which asks for this credit; lib/core/cn_cities.g.dart)
+    yield LicenseEntryWithLineBreaks(['GeoNames'], await rootBundle.loadString('assets/licenses/geonames.txt'));
   });
   // draw under the status bar and the navigation bar, so the sky reaches the edges (no navy strip at the bottom)
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
