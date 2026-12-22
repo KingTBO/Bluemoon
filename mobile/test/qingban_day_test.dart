@@ -78,7 +78,8 @@ void main() {
         expect(p.leaf, 1);
         expect(p.floor, lessThanOrEqualTo(card.top + 1));
         final f = gold(t);
-        expect(f.length, inInclusiveRange(40, 160));
+        // the gold was thinned to six tenths (Tengbo, 2026-12-22, picked "轻两档"): 37 flakes on the smallest phone
+        expect(f.length, inInclusiveRange(25, 110));
         for (final x in f) {
           expect((x.at - orb.center).distance, greaterThan(orb.width * 95 / 236), reason: 'no gold on the sun, nor right at its edge');
           expect(x.at.dy, lessThan(card.top));
@@ -316,8 +317,8 @@ void main() {
         expect(a[i].at, b[i].at);
         expect(a[i].period, inInclusiveRange(7, 18));
       }
-      // 77 since the gold was thinned by a fifth (Tengbo, 2026-12-22, picked "轻一档"); it was 96
-      expect(a.length, inInclusiveRange(65, 90));
+      // 57 since the gold was thinned to six tenths (Tengbo, 2026-12-22, picked "轻两档"); it was 96
+      expect(a.length, inInclusiveRange(48, 68));
       expect(qbFlakes(const Size(440, 956), 520, const Offset(220, 330), 130).length, greaterThan(a.length));
     });
   });
