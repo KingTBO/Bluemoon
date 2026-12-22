@@ -127,9 +127,9 @@ for _ in $(seq 120); do [ "$(adb shell getprop sys.boot_completed 2>/dev/null | 
 sleep 10
 adb shell input keyevent 82; adb shell wm dismiss-keyguard; sleep 2
 # Android hands BOOT_COMPLETED to the apps one after another once the phone is up, so ours can be half a minute behind
-# "boot completed" on a runner's slow emulator: with a wait of 15 seconds the card was back in three runs of six on
-# 2026-12-22 and missing in the other three, all about a minute after the restart (0.294.1). Wait for it for up to
-# three minutes and say how long it took; a card that never comes back still fails.
+# "boot completed" on a runner's slow emulator: with a wait of 15 seconds the card was back in three runs of seven on
+# 2026-12-22 and missing in the other four (0.295.1; the first run with this wait found it after 10 seconds). Wait for
+# it for up to three minutes and say how long it took; a card that never comes back still fails.
 t0=$(date +%s)
 for _ in $(seq 60); do [ "$(there)" -ge 1 ] 2>/dev/null && break; sleep 3; done
 n=$(there); echo "cards after a restart: $n (after $(($(date +%s) - t0)) s)"

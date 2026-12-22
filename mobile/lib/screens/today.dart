@@ -42,6 +42,7 @@ import 'ram_eid.dart';
 import 'takeout_sheet.dart' show takeoutPassSheet;
 import 'today_sheets.dart';
 import '../ui/platform_look.dart';
+import '../ui/qb_light.dart';
 import '../ui/qb_stars.dart';
 import '../core/now.dart';
 
@@ -793,6 +794,8 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
     // fast runs and one card stands where the fasting card stands, with the season's days or the week inside it
     // (QbRest in lib/ui/today_dial.dart). [qbL]: the page is laid out the same with a fast and without one.
     final qbCard = qbRest && mode != 'fast', qbL = qb || qbCard;
+    // 轻伴's light and depth (0.295.0, lib/ui/qb_light.dart); not with Increase Contrast
+    final lux = QbLight.on(context);
     final bandOn = (spN != null && spSe != null) || streakOn;
 
     // first-time hints: one at a time, each until it is done, the next on the next visit (Tengbo picked A, 2026-12-04)
@@ -867,6 +870,9 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
                     ),
                   ),
                 ),
+                // 轻伴 (0.295.0; Tengbo picked "甲 月光（淡）"): the moon lights the sky round it, and the sky has a fine
+                // grain (lib/ui/qb_light.dart). Over the sky's colours, under the stars; as strong as the disc is lit
+                if (lux) ...qbSkyLight(context, c, starAt, discSize * 84 / 236, tgtP, sun: !moonNow, spot: TodayScreen.orbSpot),
                 Positioned(
                   left: 0,
                   right: 0,
@@ -969,10 +975,10 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
                       if (qb)
                         Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 16),
-                          child: Container(
+                          child: QbLift(c: c, kind: QbLiftKind.card, radius: 26, child: Container(
                           key: const ValueKey('qbCard'),
                           padding: const EdgeInsets.only(top: 14, bottom: 12),
-                          decoration: QbToday.card(c),
+                          decoration: QbToday.card(c, lit: lux && QbLight.lift),
                           child: Column(mainAxisSize: MainAxisSize.min, children: [
                         Padding(
                           padding: const EdgeInsets.only(top: 4),
@@ -1010,7 +1016,7 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
                                 },
                         ),
                           ]),
-                        ))
+                        )))
                       else if (qbCard)
                         QbRest(
                           c: c,
@@ -1275,7 +1281,7 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
               excludeSemantics: true,
               child: GestureDetector(
                 onTap: () => skySheet(context, s),
-                child: Glass(
+                child: QbLift(c: c, kind: QbLiftKind.pill, child: Glass(
                   key: const ValueKey('navSky'),
                   color: c.glass,
                   radius: BorderRadius.circular(999),
@@ -1320,7 +1326,7 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
                     ),
                     ),
                   ),
-                ),
+                )),
               ),
             ),
           ),
@@ -1339,7 +1345,7 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
                   : null,
               child: KeyedSubtree(
                 key: _planKey,
-                child: Glass(
+                child: QbLift(c: c, kind: QbLiftKind.pill, child: Glass(
                 key: const ValueKey('navPlan'),
                 color: c.glass,
                 radius: BorderRadius.circular(999),
@@ -1360,7 +1366,7 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
                     ],
                   ),
                 ),
-              ),
+              )),
               ),
             ),
           ),
@@ -1385,7 +1391,7 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
       child: GestureDetector(
         onTap: () => offA != null ? timeOffSheet(context, s) : cheatSheet(context, s, this),
-        child: Glass(
+        child: QbLift(c: c, kind: QbLiftKind.pill, child: Glass(
           color: c.glass,
           radius: BorderRadius.circular(999),
           child: Container(
@@ -1406,7 +1412,7 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
               ],
             ),
           ),
-        ),
+        )),
       ),
     );
   }
@@ -1896,7 +1902,7 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
       builder: (context, _) => TweenAnimationBuilder<double>(
         tween: Tween(end: _holding ? .97 : 1.0),
         duration: const Duration(milliseconds: 100),
-        builder: (context, press, _) => Glass(
+        builder: (context, press, _) => QbLift(c: c, kind: glass ? QbLiftKind.glassButton : QbLiftKind.button, scale: press, tone: bg, child: Glass(
           key: const ValueKey('act'),
           color: bg,
           blur: glass ? 24 : 0,
@@ -1912,6 +1918,8 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
               borderRadius: BorderRadius.circular(999),
               child: Stack(
                 children: [
+                  // 轻伴: the button is a little round, lighter above and darker at its foot
+                  if (QbLight.lift && QbLight.on(context)) Positioned.fill(child: DecoratedBox(decoration: QbLight.sheen(glass))),
                   Positioned.fill(
                     child: FractionallySizedBox(
                       alignment: Alignment.centerLeft,
@@ -1929,7 +1937,7 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
               ),
             ),
           ),
-        ),
+        )),
       ),
     );
     return Padding(
