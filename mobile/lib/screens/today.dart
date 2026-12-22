@@ -42,6 +42,7 @@ import 'ram_eid.dart';
 import 'takeout_sheet.dart' show takeoutPassSheet;
 import 'today_sheets.dart';
 import '../ui/platform_look.dart';
+import '../ui/qb_day.dart';
 import '../ui/qb_light.dart';
 import '../ui/qb_stars.dart';
 import '../core/now.dart';
@@ -873,6 +874,13 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
                 // 轻伴 (0.295.0; Tengbo picked "甲 月光（淡）"): the moon lights the sky round it, and the sky has a fine
                 // grain (lib/ui/qb_light.dart). Over the sky's colours, under the stars; as strong as the disc is lit
                 if (lux) ...qbSkyLight(context, c, starAt, discSize * 84 / 236, tgtP, sun: !moonNow, spot: TodayScreen.orbSpot),
+                // 轻伴 by day (0.296.0; Tengbo picked "平日用甲，过年纸面加洒金"): the sun's light breathes, and the season's
+                // paper is flecked with gold leaf that now and then catches the light (lib/ui/qb_day.dart). The gold ends
+                // where the stars do
+                if (lux && (QbDay.breath || QbDay.leaf))
+                  Positioned.fill(
+                    child: QbDaySky(c: c, disc: starAt, r: discSize * 84 / 236, lit: tgtP, floor: qbL ? starAt.dy + discSize / 2 + QbToday.pad : 322, sun: !moonNow, spot: TodayScreen.orbSpot),
+                  ),
                 Positioned(
                   left: 0,
                   right: 0,

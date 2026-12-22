@@ -14,6 +14,9 @@
 //
 // All of it stands still: nothing here moves, twinkles or follows the phone. The card stays 浮白, a plain lift of white
 // with no colour of its own. With Increase Contrast the page is as it was. Bluemoon has none of it.
+//
+// By day one part of the light does move since 0.296.0, in a layer of its own: the sun's glow breathes, and the
+// season's paper has gold in it (qb_day.dart). What is drawn here stands still as before.
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
@@ -181,6 +184,14 @@ class QbEdgePainter extends CustomPainter {
   bool shouldRepaint(QbEdgePainter o) => o.c != c || o.kind != kind || o.radius != radius;
 }
 
+/// Where the disc really stands in the layer keyed [self]: the centre of the box keyed [spot], or [fallback] (the
+/// page's own sum, which is some points off on a squeezed page) while either is not laid out yet.
+Offset qbDiscAt(GlobalKey? spot, GlobalKey? self, Offset fallback) {
+  final a = spot?.currentContext?.findRenderObject(), b = self?.currentContext?.findRenderObject();
+  if (a is! RenderBox || b is! RenderBox || !a.hasSize || !a.attached || !b.attached) return fallback;
+  return b.globalToLocal(a.localToGlobal(a.size.center(Offset.zero)));
+}
+
 /// What the moon does to the sky round it: its light on a dark sky, the sun's light on a blue one, and on the season's
 /// paper by day the shadow the disc casts. Then the corners, a little darker. Nothing of it is drawn inside the disc,
 /// whose unlit part is see-through. [r]: the disc's radius. [lit]: how much of it is lit, 0 to 1.
@@ -196,11 +207,7 @@ class QbGlowPainter extends CustomPainter {
   final GlobalKey? spot, self;
   QbGlowPainter(this.c, this.disc, this.r, this.lit, {this.sun = false, this.spot, this.self});
 
-  Offset get at {
-    final a = spot?.currentContext?.findRenderObject(), b = self?.currentContext?.findRenderObject();
-    if (a is! RenderBox || b is! RenderBox || !a.hasSize || !a.attached || !b.attached) return disc;
-    return b.globalToLocal(a.localToGlobal(a.size.center(Offset.zero)));
-  }
+  Offset get at => qbDiscAt(spot, self, disc);
 
   /// The light is never out: a moon that has only begun still stands in a faint glow.
   static double strength(double lit) => .3 + .7 * lit.clamp(0.0, 1.0);
