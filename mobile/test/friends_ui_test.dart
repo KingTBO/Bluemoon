@@ -313,7 +313,8 @@ void main() {
     expect(find.text('Morning crew'), findsOneWidget);
     expect(find.text('6 people · 3 fasting now'), findsOneWidget);
     expect(find.text('Today · 2 fasting · 1 reached goal · 1 fasted · 1 resting'), findsOneWidget);
-    expect(find.text('Sagittarius'), findsOneWidget, reason: 'the sky of ${s.friends.today()}');
+    // the sign of the day the test runs on (it said Sagittarius, and failed from 22 December, the first day of Capricorn)
+    expect(find.text(signAt(s.friends.today()).en), findsOneWidget, reason: 'the sky of ${s.friends.today()}');
     expect(find.text('Fasting · 16h · 2 cheers'), findsOneWidget);
     expect(fake.to('group_board').length, greaterThanOrEqualTo(7), reason: 'all seven days are read when the group opens');
     // the one-time tip, closed with its x, never comes back
@@ -772,7 +773,7 @@ void main() {
     final s = await openFriends(t, fake: fake);
     expect(k('frCard-g1'), findsOneWidget);
     expect(k('frCard-g2'), findsOneWidget);
-    expect(find.text('Sagittarius sky'), findsNWidgets(2));
+    expect(find.text('${signAt(s.friends.today()).en} sky'), findsNWidgets(2), reason: 'the sign of the day the test runs on');
     expect(k('frNewRow'), findsNothing, reason: 'one group is the free limit (0.272.0); people in two keep them');
     await tapK(t, 'frCard-g2', 1500);
     expect(s.friends.view?.id, 'g2');

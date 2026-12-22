@@ -459,6 +459,7 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
     var act = _l('Start fast', '开始断食');
     var showNow = false;
     String? lastLine; // the eating window's "Last fast" line, where "Your body now" sits during a fast
+    String? restLine; // 轻伴's card with no fast (0.289.0): Today's sentence where it has a shorter one for a single line
     // a birthday is a free day (it keeps the streak, like a break day); Today only greets, quietly, when no fast is running
     final bday = s.birthday(t);
     bdayTip() => _tip(s.care ? _l('Enjoy your day.', '好好享受这一天。') : _l('Today is a free day. Your streak is safe.', '今天是自由日，连续记录不会断。'), always: true);
@@ -539,10 +540,12 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
               _l('Start now and you finish at ${clockMs(t + (p.fast * H).round())}.', '现在开始，${clockMs(t + (p.fast * H).round())} 结束。'),
           always: true,
         );
+        restLine = '现在开始，${clockMs(t + (p.fast * H).round())} 结束';
       }
       if (bday) {
         k = _l('Happy birthday', '生日快乐');
         tip = bdayTip();
+        restLine = null;
       }
     } else if (mode == 'fast') {
       if (el < goal) {
@@ -774,6 +777,11 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
     final qb = isChina && mode == 'fast' && !brk && !chd && !rmd && !ramF && !sunF;
     final qbRest = isChina && !qb && !brk && !chd && !rmd && !ramF;
     if (qbRest && lastLine != null) tip = (txt: '', quiet: true);
+    // 轻伴 with no fast (0.289.0; Tengbo, 2026-12-22, picked "丙 一张卡，圆点在卡里"): the moon is as large as while a
+    // fast runs and one card stands where the fasting card stands, with the season's days or the week inside it
+    // (QbRest in lib/ui/today_dial.dart). [qbL]: the page is laid out the same with a fast and without one.
+    final qbCard = qbRest && mode != 'fast', qbL = qb || qbCard;
+    final bandOn = (spN != null && spSe != null) || streakOn;
 
     // first-time hints: one at a time, each until it is done, the next on the next visit (Tengbo picked A, 2026-12-04)
     final hint = _hintNow(mode, brk || chd || offBar || rmd || ramF, showNow);
@@ -813,9 +821,12 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
             // 轻伴 while fasting: the disc, its stages round it, the body's lines and the times row (no big number, no curve, no card)
             final fixed = qb
                 ? top + 48 + (offBar ? 52 : 0) + 6 + 2 * QbToday.pad + QbToday.air + 4 + QbToday.bodyH + QbToday.timesH + QbToday.cardPad + 14 + (hint == 'body' || words ? 48 : 0) + 54 + bottom
-                : (qbRest ? fixed0 - 12 - trackH - 48 + 8 : fixed0);
+                : (qbCard
+                    // 轻伴 with no fast: the same sum, the card as tall as the fasting one (shorter where it has no lower row)
+                    ? top + 48 + (offBar ? 52 : 0) + 6 + 2 * QbToday.pad + QbToday.air + 4 + QbToday.bodyH + (bandOn ? QbToday.timesH + QbToday.cardPad : QbToday.cardBare) + 14 + (hint == 'body' || words ? 48 : 0) + 54 + (sun0 != null ? 62 : 0) + (late != null ? 52 : 0) + bottom
+                    : (qbRest ? fixed0 - 12 - trackH - 48 + 8 : fixed0));
             // 轻伴's moon grows with the phone, as far as its stages still fit beside it
-            final dMax = qb ? math.min(QbToday.discMax, w - 2 * QbToday.pad - 12) : 236.0;
+            final dMax = qbL ? math.min(QbToday.discMax, w - 2 * QbToday.pad - 12) : 236.0;
             final ds = ((box.maxHeight - fixed) / dMax).clamp(.4, 1.0);
             final discSize = dMax * ds;
             final discTop = top + 48 + (offBar ? 52 : 0) + 6;
@@ -844,11 +855,11 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
                   right: 0,
                   top: 0,
                   height: 420,
-                  // 轻伴's fasting moon stands lower and is larger than the disc these stars were set round (0.287.0), so a few
+                  // 轻伴's moon stands lower and is larger than the disc these stars were set round (0.287.0), so a few
                   // showed on its dark side: the stars leave room for the moon where it stands
                   child: CustomPaint(
                     key: const ValueKey('stars'),
-                    painter: qb
+                    painter: qbL
                         ? StarsPainter(c.stars, Offset(w / 2, discTop + ((box.maxHeight - fixed - discSize).clamp(0, 1e9) + QbToday.air) / 2 + QbToday.pad + discSize / 2), discSize * 95 / 236)
                         : StarsPainter(c.stars, Offset(w / 2, discTop + (box.maxHeight - fixed - discSize).clamp(0, 1e9) * 2 / 9 + discSize / 2), 95 * ds),
                   ),
@@ -859,9 +870,9 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
                     children: [
                       _nav(c, moonNow, skyName, skyTxt, chip, zh, plan: !rmd && !ramF),
                       if (offBar) _offBar(c, offA, chd, t),
-                      // 轻伴 while fasting (0.288.0): what room is left goes evenly above and below the moon, and the card
-                      // sits on the button
-                      Spacer(flex: qb ? 1 : 4),
+                      // 轻伴 (0.288.0, and with no fast since 0.289.0): what room is left goes evenly above and below the
+                      // moon, and the card sits on the button
+                      Spacer(flex: qbL ? 1 : 4),
                       Padding(
                         // 轻伴's dial: the stack is the disc and the room its stages take, so each seal can take a tap
                         padding: const EdgeInsets.only(top: 6),
@@ -881,7 +892,7 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
                                 ),
                               ),
                             Padding(
-                              padding: EdgeInsets.all(qb ? QbToday.pad : 0),
+                              padding: EdgeInsets.all(qbL ? QbToday.pad : 0),
                               child: KeyedSubtree(
                               key: TodayScreen.orbSpot,
                               child: Orb(
@@ -904,7 +915,7 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
                             ),
                             // 轻伴's 节后轻断季: a small seal with the 农历 date at the disc's right, like a painter's mark
                             if (c.paper && lunarOf(dayKey(t)) != null)
-                              Positioned(left: qb ? QbToday.pad + discSize / 2 + w / 2 - 16 - 26 : discSize + 10, top: qb ? 0 : 2, child: SpringSeal(lunarOf(dayKey(t))!.name)),
+                              Positioned(left: qbL ? QbToday.pad + discSize / 2 + w / 2 - 16 - 26 : discSize + 10, top: qbL ? 0 : 2, child: SpringSeal(lunarOf(dayKey(t))!.name)),
                             // each stage's seal opens its own page of 身体此刻 (0.288.0; Tengbo, 2026-12-21: "点那个印记的时候
                             // 弹窗可以看到完整信息"): 44 pt round the seal, above the moon's own tap
                             if (qb && showNow)
@@ -924,7 +935,7 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
                           ],
                         ),
                       ),
-                      Spacer(flex: qb ? 1 : 2),
+                      Spacer(flex: qbL ? 1 : 2),
                       // 轻伴 (0.288.0, Tengbo: "太空了"): the body's lines and the row of times share one card, so the page is
                       // two things, the moon and what it means
                       if (qb)
@@ -933,11 +944,7 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
                           child: Container(
                           key: const ValueKey('qbCard'),
                           padding: const EdgeInsets.only(top: 14, bottom: 12),
-                          decoration: BoxDecoration(
-                            color: c.dark ? const Color(0x12FFFFFF) : const Color(0xB3FFFFFF),
-                            borderRadius: BorderRadius.circular(26),
-                            border: Border.all(color: c.ink.withValues(alpha: .08), width: .5),
-                          ),
+                          decoration: QbToday.card(c),
                           child: Column(mainAxisSize: MainAxisSize.min, children: [
                         Padding(
                           padding: const EdgeInsets.only(top: 4),
@@ -974,6 +981,20 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
                         ),
                           ]),
                         ))
+                      else if (qbCard)
+                        QbRest(
+                          c: c,
+                          // the eating window: how long until the next fast sits small beside the words, never seconds
+                          label: mode == 'eat' && alt.isNotEmpty ? '$k · $alt' : k,
+                          big: clock ?? '${p.fast}',
+                          unit: clock == null ? '小时' : null,
+                          line: restLine ?? (tip.txt.endsWith('。') ? tip.txt.substring(0, tip.txt.length - 1) : tip.txt),
+                          last: lastLine,
+                          onLast: () => lastFastSheet(context, s),
+                          band: spN != null && spSe != null
+                              ? _spring(spN, spSe, sf, st, dots, offA == null, sf.isEmpty, bare: true)
+                              : (streakOn ? _streak(c, st, cm, dots, offA != null, sf.isEmpty, bare: true) : null),
+                        )
                       else
                         _read(c, k, alt, bigText, bigSec, set, greet, bigSize, tip, showNow && tip.quiet, el, cur, last: tip.quiet ? lastLine : null, clock: clock),
                       if (!qb && !qbRest) _track(
@@ -996,9 +1017,9 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
                         prays: prays,
                         prNext: prNext,
                       ),
-                      if (!qb && spN != null && spSe != null) _spring(spN, spSe, sf, st, dots, offA == null, sf.isEmpty),
-                      if (!qb && streakOn) _streak(c, st, cm, dots, offA != null, sf.isEmpty),
-                      if (!qb) const Spacer(flex: 6),
+                      if (!qbL && spN != null && spSe != null) _spring(spN, spSe, sf, st, dots, offA == null, sf.isEmpty),
+                      if (!qbL && streakOn) _streak(c, st, cm, dots, offA != null, sf.isEmpty),
+                      if (!qbL) const Spacer(flex: 6),
                       ConstrainedBox(constraints: const BoxConstraints(minHeight: 14)),
                       // step 2: "See how your body is doing", in room of its own above the button (the disc gives way on small phones)
                       // the first open: what Start fast is for, while the ring flashes (Tengbo, 2026-12-05)
@@ -1642,7 +1663,8 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
   }
 
   /// 轻伴's 节后轻断季 on Today: 「节后轻断 · 第 N 天」 and the season's days as dots (lib/ui/spring_card.dart).
-  Widget _spring(int n, SpringSeason se, List<Fast> sf, int st, List<({String status, bool today})> dots, bool open, bool none) {
+  /// [bare]: the same words and dots as a row inside 轻伴's card with no fast (0.289.0).
+  Widget _spring(int n, SpringSeason se, List<Fast> sf, int st, List<({String status, bool today})> dots, bool open, bool none, {bool bare = false}) {
     final fd = fastDays(sf);
     final lit = {for (var i = 1; i <= se.days; i++) if (fd.containsKey(addDays(se.first, i - 1))) i};
     final lantern = lanternDays.contains(dayKey(now)) || (s.springPreview != null && n == 7);
@@ -1651,7 +1673,7 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
     // 还有一个弹性日"); on 元宵 the night comes first
     final cheat = _cheatLine();
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+      padding: bare ? EdgeInsets.zero : const EdgeInsets.fromLTRB(16, 12, 16, 0),
       child: SpringCard(
         key: const ValueKey('springCard'),
         day: n,
@@ -1659,6 +1681,7 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
         lit: lit,
         note: lantern ? '今晚元宵 · $cheat' : cheat,
         onTap: open ? () => streakSheet(context, s, head, dots) : null,
+        bare: bare,
       ),
     );
   }
@@ -1675,7 +1698,8 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
         : _l('$b cheat ${b == 1 ? 'day' : 'days'} left', '还有 $b 个弹性日');
   }
 
-  Widget _streak(SkyTheme c, int st, bool cm, List<({String status, bool today})> dots, bool offOn, bool none) {
+  /// [bare]: the same row without its glass, inside 轻伴's card with no fast (0.289.0).
+  Widget _streak(SkyTheme c, int st, bool cm, List<({String status, bool today})> dots, bool offOn, bool none, {bool bare = false}) {
     final txt = cm
         ? _l('This week', '这一周')
         : st > 0
@@ -1684,6 +1708,52 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
         ? _l('No streak yet', '还没有连续记录')
         : _l('No streak running', '目前没有连续记录');
     final open = !offOn && !cm, sub = _cheatLine();
+    final row = Row(
+      children: [
+        Expanded(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                txt,
+                maxLines: bare ? 1 : null,
+                overflow: bare ? TextOverflow.ellipsis : null,
+                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: c.ink, height: 1.25),
+              ),
+              if (open)
+                Text(
+                  sub,
+                  key: const ValueKey('streakSub'),
+                  maxLines: bare ? 1 : null,
+                  overflow: bare ? TextOverflow.ellipsis : null,
+                  style: TextStyle(fontSize: 13, color: c.ink2, height: 1.3),
+                ),
+            ],
+          ),
+        ),
+        for (var i = 0; i < dots.length; i++) ...[
+          if (i > 0) const SizedBox(width: 6),
+          _Dot(c: c, done: dots[i].status == 'done' || (cm && dots[i].status == 'early'), flex: !cm && (dots[i].status == 'flex' || dots[i].status == 'off'), today: dots[i].today),
+        ],
+        if (open) ...[
+          const SizedBox(width: 12),
+          SizedBox(key: const ValueKey('streakChev'), width: 8, height: 14, child: LineIcon(LineIcon.chev, size: 8, box: 8, stroke: 2, color: c.ink2)),
+        ],
+      ],
+    );
+    if (bare) {
+      return Semantics(
+        button: open,
+        child: GestureDetector(
+          key: const ValueKey('streak'),
+          behavior: HitTestBehavior.opaque,
+          onTap: open ? () => streakSheet(context, s, txt, dots) : null,
+          // the today dot's ring reaches a point past its box
+          child: Padding(padding: const EdgeInsets.only(right: 1), child: SizedBox(height: 52, child: row)),
+        ),
+      );
+    }
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
       child: Semantics(
@@ -1698,36 +1768,7 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
             child: Container(
               constraints: const BoxConstraints(minHeight: 48),
               padding: EdgeInsets.fromLTRB(16, open ? 10 : 0, open ? 14 : 16, open ? 10 : 0),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          txt,
-                          style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: c.ink, height: 1.25),
-                        ),
-                        if (open)
-                          Text(
-                            sub,
-                            key: const ValueKey('streakSub'),
-                            style: TextStyle(fontSize: 13, color: c.ink2, height: 1.3),
-                          ),
-                      ],
-                    ),
-                  ),
-                  for (var i = 0; i < dots.length; i++) ...[
-                    if (i > 0) const SizedBox(width: 6),
-                    _Dot(c: c, done: dots[i].status == 'done' || (cm && dots[i].status == 'early'), flex: !cm && (dots[i].status == 'flex' || dots[i].status == 'off'), today: dots[i].today),
-                  ],
-                  if (open) ...[
-                    const SizedBox(width: 12),
-                    SizedBox(key: const ValueKey('streakChev'), width: 8, height: 14, child: LineIcon(LineIcon.chev, size: 8, box: 8, stroke: 2, color: c.ink2)),
-                  ],
-                ],
-              ),
+              child: row,
             ),
           ),
         ),
