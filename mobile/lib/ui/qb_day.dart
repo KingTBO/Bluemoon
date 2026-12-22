@@ -1,4 +1,4 @@
-// 轻伴's day sky on Today (0.296.0): the sun's light breathes, and the season's paper is flecked with gold.
+// 轻伴's day sky on Today (0.298.0): the sun's light breathes, and the season's paper is flecked with gold.
 //
 // Tengbo, 2026-12-22, once the night had its real stars: "如果我们在月亮后面加了星星 那么早上的太阳我们加什么呢". The answer
 // he picked from a page that moves, "平日用甲，过年纸面加洒金": by day nothing is put into the sky, because nothing is

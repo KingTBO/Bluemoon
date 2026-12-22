@@ -15,7 +15,7 @@
 // All of it stands still: nothing here moves, twinkles or follows the phone. The card stays 浮白, a plain lift of white
 // with no colour of its own. With Increase Contrast the page is as it was. Bluemoon has none of it.
 //
-// By day one part of the light does move since 0.296.0, in a layer of its own: the sun's glow breathes, and the
+// By day one part of the light does move since 0.298.0, in a layer of its own: the sun's glow breathes, and the
 // season's paper has gold in it (qb_day.dart). What is drawn here stands still as before.
 import 'dart:math' as math;
 import 'dart:ui' as ui;

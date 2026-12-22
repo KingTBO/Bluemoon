@@ -1,4 +1,4 @@
-// 轻伴's day sky on Today (0.296.0; Tengbo, 2026-12-22, once the night had its real stars: "如果我们在月亮后面加了星星 那么
+// 轻伴's day sky on Today (0.298.0; Tengbo, 2026-12-22, once the night had its real stars: "如果我们在月亮后面加了星星 那么
 // 早上的太阳我们加什么呢", and picked "平日用甲，过年纸面加洒金" from a page that moves). By day the sun's light breathes;
 // on the season's paper the sun warms the paper round it and the paper is flecked with gold leaf that now and then
 // catches the light. Nothing crosses the sky, nothing takes room on the page, and with Reduce Motion, in Low Power

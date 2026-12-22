@@ -178,7 +178,7 @@ void main() {
         expect(at(full, disc + Offset(r * f, 0)).a, 0, reason: 'the unlit part of the disc is see-through: no light behind it ($f)');
       }
       final rim = at(full, disc + const Offset(r * 1.04, 0)), far = at(full, disc + const Offset(r * 1.5, 0));
-      // the strengths below are those of "轻两档" (0.296.0; Tengbo found 0.295.0's glow and shadows too much): four
+      // the strengths below are those of "轻两档" (0.298.0; Tengbo found 0.295.0's glow and shadows too much): four
       // tenths of the first glow, a quarter of the button's shadow. Each check still asks that the light or shadow is there.
       expect(rim.a, inExclusiveRange(25, 70));
       expect(far.a, lessThan(rim.a));

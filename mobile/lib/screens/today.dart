@@ -850,7 +850,9 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
             final starAt = qbL
                 ? Offset(w / 2, discTop + ((box.maxHeight - fixed - discSize).clamp(0, 1e9) + QbToday.air) / 2 + QbToday.pad + discSize / 2)
                 : Offset(w / 2, discTop + (box.maxHeight - fixed - discSize).clamp(0, 1e9) * 2 / 9 + discSize / 2);
-            final qbSky = isChina && QbSky.real;
+            // the real stars (0.294.0 in 轻伴; Bluemoon too since 0.297.0, Tengbo 2026-12-22: "在轻伴上我们更新了月亮后面的星空
+            // 我想把这个星空也更新到bluemoon 上")
+            final qbSky = QbSky.real;
             return GestureDetector(
               key: const ValueKey('todayPull'),
               behavior: HitTestBehavior.translucent,
@@ -874,7 +876,7 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
                 // 轻伴 (0.295.0; Tengbo picked "甲 月光（淡）"): the moon lights the sky round it, and the sky has a fine
                 // grain (lib/ui/qb_light.dart). Over the sky's colours, under the stars; as strong as the disc is lit
                 if (lux) ...qbSkyLight(context, c, starAt, discSize * 84 / 236, tgtP, sun: !moonNow, spot: TodayScreen.orbSpot),
-                // 轻伴 by day (0.296.0; Tengbo picked "平日用甲，过年纸面加洒金"): the sun's light breathes, and the season's
+                // 轻伴 by day (0.298.0; Tengbo picked "平日用甲，过年纸面加洒金"): the sun's light breathes, and the season's
                 // paper is flecked with gold leaf that now and then catches the light (lib/ui/qb_day.dart). The gold ends
                 // where the stars do
                 if (lux && (QbDay.breath || QbDay.leaf))
@@ -886,7 +888,7 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
                   right: 0,
                   top: 0,
                   // 轻伴's own sky reaches down to the card, Bluemoon's stars keep to the top of the screen
-                  height: qbSky ? box.maxHeight : 420,
+                  height: qbSky && isChina ? box.maxHeight : 420,
                   // 轻伴's moon stands lower and is larger than the disc these stars were set round (0.287.0), so a few
                   // showed on its dark side: the stars leave room for the moon where it stands
                   // and they lie far behind it: as the phone leans they go the other way, a few points (0.290.0)
