@@ -16,6 +16,7 @@ import 'package:fasting_app/state/store.dart';
 import 'package:fasting_app/ui/sky.dart';
 import 'package:fasting_app/ui/spring_card.dart';
 import 'package:fasting_app/ui/today_dial.dart';
+import 'package:fasting_app/ui/today_parts.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -34,9 +35,9 @@ Future<void> step(WidgetTester t, [int ms = 1200]) async {
 }
 
 /// Today at 09:10 on 10 January 2027 (Oslo), [inH] hours into a fast of [goal] hours (null: no fast; [lastH] hours
-/// after the last one ended), with three fasts before it. [season]: the 节后轻断季 preview on its day 5.
+/// after the last one ended), with [fasts] fasts before it (three). [season]: the 节后轻断季 preview on its day 5.
 Future<Store> openFast(WidgetTester t,
-    {double? inH = 13.2, int goal = 16, double? lastH, bool china = true, bool season = true, bool care = false, bool dark = false, Size size = const Size(393, 852)}) async {
+    {double? inH = 13.2, int goal = 16, double? lastH, bool china = true, bool season = true, bool care = false, bool dark = false, int fasts = 3, Size size = const Size(393, 852)}) async {
   pinNow(DateTime(2027, 1, 10, 9, 10), t);
   final now = Now.ms();
   if (china) {
@@ -55,7 +56,7 @@ Future<Store> openFast(WidgetTester t,
       'place': {'key': 'here', 'lat': 59.9, 'lon': 10.8, 'zone': 'Europe/Oslo'},
       'cur': inH == null ? null : {'start': now - (inH * H).round(), 'goalH': goal, 'planId': '$goal', 'reached': inH >= goal, 'lit': inH >= 12},
       'fasts': [
-        for (var i = 0; i < 3; i++) {'id': 'f$i', 'start': last - i * D - (goal * H).round() - 10 * 60000, 'end': last - i * D, 'goalH': goal, 'plan': '$goal'},
+        for (var i = 0; i < fasts; i++) {'id': 'f$i', 'start': last - i * D - (goal * H).round() - 10 * 60000, 'end': last - i * D, 'goalH': goal, 'plan': '$goal'},
       ],
       'startedAt': now - 40 * D,
       'flex': {'bank': 1, 'used': <String>[]},
@@ -201,7 +202,8 @@ void main() {
     expect(k('bodyFlame'), findsNothing);
   });
 
-  testWidgets('with no fast: no curve; the eating window keeps its clock time, the last fast\'s line and the season\'s card', (t) async {
+  // the page with no fast has its own file since 0.289.0: test/qingban_rest_test.dart
+  testWidgets('with no fast: no curve; the eating window keeps its clock time, the last fast\'s line and the season\'s days', (t) async {
     await openFast(t, inH: null, lastH: 3);
     expect(k('qbDial'), findsNothing);
     expect(k('trackStart'), findsNothing);
@@ -285,6 +287,18 @@ void main() {
       expect(below, greaterThanOrEqualTo(QbToday.air / 2 - .01), reason: 'the moon\'s stages clear of the card');
       expect(below, lessThanOrEqualTo(90), reason: 'no empty stretch between the moon and the card: $below');
       if (size.height >= 932) expect(disc.width, greaterThan(300), reason: 'on a tall phone the moon is larger than it was');
+    });
+  }
+
+  // 0.287.0 moved the fasting moon down and made it larger, and the stars kept the clearing of the old disc: at night a
+  // few showed on the moon's dark side.
+  for (final size in const [Size(440, 956), Size(393, 852), Size(375, 667), Size(360, 800)]) {
+    testWidgets('the stars leave room for the fasting moon where it stands (${size.width.toInt()}x${size.height.toInt()})', (t) async {
+      await openFast(t, size: size, inH: 1.7);
+      final stars = t.widget<CustomPaint>(k('stars')).painter! as StarsPainter;
+      final at = t.getTopLeft(k('stars')), disc = t.getRect(k('orb'));
+      expect(((at + stars.disc) - disc.center).distance, lessThan(1), reason: 'the clearing ${at + stars.disc} is centred on the moon ${disc.center}');
+      expect(stars.discR, greaterThanOrEqualTo(disc.width * 84 / 236 + 6), reason: 'and is wider than the moon');
     });
   }
 

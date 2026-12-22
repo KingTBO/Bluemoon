@@ -48,6 +48,9 @@ Future<Store> openToday(WidgetTester t,
   final s = Store();
   await s.load();
   await t.binding.setSurfaceSize(size);
+  // the phone's own size, as MediaQuery gives it: Today places the 农历 seal by the screen's width
+  t.view.physicalSize = size * t.view.devicePixelRatio;
+  addTearDown(t.view.resetPhysicalSize);
   await t.pumpWidget(App(store: s));
   await step(t, 800);
   return s;
@@ -132,18 +135,21 @@ void main() {
     expect(k('streak'), findsOneWidget);
   });
 
+  // since 0.289.0 the season's days are a row inside Today's own card (Tengbo, 2026-12-22, picked "丙 一张卡，圆点在卡里")
   testWidgets('alignment on three phones, light and dark: 16 pt margins, the dots inside the card, above the button', (t) async {
     for (final size in const [Size(360, 780), Size(412, 915), Size(430, 932)]) {
       for (final dark in [false, true]) {
         await openToday(t, size: size, dark: dark);
-        final c = r(t, 'springCard'), dots = r(t, 'springDots'), act = r(t, 'act');
+        final c = r(t, 'qbRest'), row = r(t, 'springCard'), dots = r(t, 'springDots'), act = r(t, 'act');
         expect(c.left, closeTo(16, .5), reason: '$size');
         expect(c.right, closeTo(size.width - 16, .5), reason: '$size');
-        expect(c.height, greaterThanOrEqualTo(62 - 1e-9), reason: 'at least 62 pt (its edges can carry float noise)');
-        expect(dots.left, greaterThanOrEqualTo(c.left + 14 - .5));
-        expect(dots.right, lessThanOrEqualTo(c.right - 14 + .5));
+        expect(row.top, greaterThan(c.top), reason: 'the season\'s row is inside the card');
+        expect(row.bottom, lessThanOrEqualTo(c.bottom - 8), reason: '$size');
+        expect(dots.left, greaterThanOrEqualTo(c.left + 18 - .5));
+        expect(dots.right, lessThanOrEqualTo(c.right - 18 + .5));
         expect(c.bottom, lessThanOrEqualTo(act.top - 8), reason: 'clear of the button at $size');
-        expect(r(t, 'springCardNote').right, lessThanOrEqualTo(c.right - 14 + .5));
+        expect(r(t, 'springCardNote').right, lessThanOrEqualTo(c.right - 18 + .5));
+        expect(r(t, 'springCardDay').left, greaterThanOrEqualTo(c.left + 18 - .5));
         expect(t.takeException(), isNull);
         await t.pumpWidget(const SizedBox());
       }
@@ -183,10 +189,13 @@ void main() {
       for (final size in const [Size(360, 780), Size(412, 915), Size(430, 932)]) {
         await openToday(t, day: null, size: size);
         await step(t, 1400);
+        // since 0.289.0 the moon is as large with no fast as while one runs, and the seal stands at the page's right
+        // margin, level with the top of the room the moon has: clear of the disc itself (84/236 of its box)
         final o = r(t, 'orb'), seal = r(t, 'springSeal');
-        expect(seal.left, greaterThanOrEqualTo(o.right + 8), reason: '$size');
+        expect(seal.left, greaterThanOrEqualTo(o.center.dx + o.width * 84 / 236 + 8), reason: '$size');
         expect(seal.right, lessThanOrEqualTo(size.width - 8), reason: 'inside the screen at $size');
-        expect(seal.top, closeTo(o.top + 2, 1));
+        expect(seal.right, greaterThanOrEqualTo(size.width - 16 - 2), reason: 'at the right margin at $size');
+        expect(seal.top, closeTo(o.top - 16, 1));
         expect(seal.width, lessThan(40));
         expect(t.takeException(), isNull);
         await t.pumpWidget(const SizedBox());

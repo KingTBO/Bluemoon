@@ -22,6 +22,7 @@ import 'icons.dart';
 import 'ph.dart';
 import 'sky.dart';
 import 'spring_look.dart';
+import 'theme.dart';
 
 const _tab = [FontFeature.tabularFigures()];
 
@@ -40,6 +41,17 @@ class QbToday {
   /// The card under the moon that holds the body's lines and the row of times: its padding above and below and the
   /// hairline between the two, and its own half-point border twice (0.288.0).
   static const cardPad = 14.0 + 12.0 + 12.5 + 1.0;
+
+  /// The card without its lower row (轻伴's Today with no fast, where Care mode has nothing to put there): its padding
+  /// above and below and its border.
+  static const cardBare = 14.0 + 12.0 + 1.0;
+
+  /// The card's own look, the same with a fast and without one: a plain lift of white (Tengbo picked "甲 浮白").
+  static BoxDecoration card(SkyTheme c) => BoxDecoration(
+        color: c.dark ? const Color(0x12FFFFFF) : const Color(0xB3FFFFFF),
+        borderRadius: BorderRadius.circular(26),
+        border: Border.all(color: c.ink.withValues(alpha: .08), width: .5),
+      );
 
   /// The least room left above the moon and between the moon and the card, so nothing touches on a phone the moon fills.
   static const air = 20.0;
@@ -390,4 +402,110 @@ class QbTimes extends StatelessWidget {
           ]),
         ),
       );
+}
+
+/// 轻伴's Today with no fast running (0.289.0; Tengbo, 2026-12-22, picked "丙 一张卡，圆点在卡里" after the page was
+/// found a generation behind the fasting one: a small sun, an empty stretch over the button, seconds before a first
+/// fast). The card stands where the fasting card stands and is as tall, so at Start the moon and the card stay where
+/// they are and only the words change. Above the hairline: what comes next in small words, then one large line, a
+/// clock time (the next fast, or the planned start that has passed) or the plan's hours before a fast ("16 小时",
+/// never seconds), then one quiet line: the last fast, which opens its summary, or Today's own sentence. Under the
+/// hairline [band]: the season's days, or the week and the cheat days.
+///
+/// The eating window keeps its rule: a clock time that stands still, the hours and minutes small beside the words,
+/// nothing that counts down or runs out.
+class QbRest extends StatelessWidget {
+  final SkyTheme c;
+
+  /// The small words on top: 下次断食 · 6 小时后, 计划开始, 准备好了, 首次断食.
+  final String label;
+
+  /// The large line: a clock time, or the plan's hours with [unit] beside them.
+  final String big;
+  final String? unit;
+
+  /// The quiet line under it, when there is no last fast to show.
+  final String line;
+
+  /// How long the last fast ran; with it the upper half opens that fast's summary.
+  final String? last;
+  final VoidCallback? onLast;
+
+  /// The lower row; without one (Care mode before a first fast) the card ends at the quiet line.
+  final Widget? band;
+  const QbRest({super.key, required this.c, required this.label, required this.big, this.unit, this.line = '', this.last, this.onLast, this.band});
+
+  @override
+  Widget build(BuildContext context) {
+    final small = TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: c.ink2, letterSpacing: .4, height: 1.3);
+    // on the season's paper the digits are Song type, as a calendar prints them
+    final dg = TextStyle(fontFamily: c.paper ? cnSong : kFont, fontSize: 38, fontWeight: FontWeight.w400, height: 1.0, letterSpacing: c.paper ? -.4 : -1.2, color: c.ink, fontFeatures: _tab);
+    final un = TextStyle(fontFamily: c.paper ? cnSong : null, fontSize: 24, fontWeight: c.paper ? FontWeight.w700 : FontWeight.w600, height: 1.0, letterSpacing: 1, color: c.ink);
+    final ln = TextStyle(fontSize: 15, color: c.ink2, height: 1.35, fontFeatures: _tab);
+    final said = unit == null ? big : '$big $unit';
+    final head = Semantics(
+      button: last != null,
+      label: last != null ? '$label，$said。上次断食：$last，看这次断食' : '$label，$said。$line',
+      excludeSemantics: true,
+      child: GestureDetector(
+        key: last != null ? const ValueKey('lastLine') : null,
+        onTap: last != null ? onLast : null,
+        behavior: HitTestBehavior.opaque,
+        child: SizedBox(
+          height: QbToday.bodyH,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 24),
+            child: Column(children: [
+              Text(label, key: const ValueKey('readK'), maxLines: 1, overflow: TextOverflow.ellipsis, style: small),
+              // the large line takes the room between the two small ones (8 pt above and below it), and gives way
+              // first when larger text makes them taller
+              Expanded(
+                child: Center(
+                  child: FittedBox(
+                    key: const ValueKey('digits'),
+                    fit: BoxFit.scaleDown,
+                    child: Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
+                      Text(big, key: const ValueKey('qbRestBig'), style: dg),
+                      if (unit != null) ...[const SizedBox(width: 6), Text(unit!, style: un)],
+                    ]),
+                  ),
+                ),
+              ),
+              if (last != null)
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    Text('上次断食：', style: ln),
+                    Text(last!, key: const ValueKey('qbRestLast'), style: ln.copyWith(fontWeight: FontWeight.w600, color: c.ink)),
+                    const SizedBox(width: 5),
+                    LineIcon(LineIcon.chevUp, key: const ValueKey('lastUp'), size: 11, box: 13, stroke: 2, color: c.ink2),
+                  ]),
+                )
+              else
+                FittedBox(fit: BoxFit.scaleDown, child: Text(line, key: const ValueKey('tip'), maxLines: 1, style: ln)),
+            ]),
+          ),
+        ),
+      ),
+    );
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Container(
+        key: const ValueKey('qbRest'),
+        padding: const EdgeInsets.only(top: 14, bottom: 12),
+        decoration: QbToday.card(c),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          // its lines stand in a fixed height, as the body's do while a fast runs: larger text grows as far as that holds
+          Padding(padding: const EdgeInsets.only(top: 4), child: MediaQuery.withClampedTextScaling(maxScaleFactor: 1.1, child: head)),
+          if (band != null) ...[
+            Container(key: const ValueKey('qbRestLine'), height: .5, margin: const EdgeInsets.fromLTRB(16, 12, 16, 0), color: c.ink.withValues(alpha: .12)),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(18, 14, 18, 0),
+              child: SizedBox(height: 52, child: MediaQuery.withClampedTextScaling(maxScaleFactor: 1.2, child: Center(child: band!))),
+            ),
+          ],
+        ]),
+      ),
+    );
+  }
 }

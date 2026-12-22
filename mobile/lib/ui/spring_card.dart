@@ -19,7 +19,11 @@ class SpringCard extends StatelessWidget {
   /// 就是还有一个弹性日"), with 「今晚元宵」 first on that night.
   final String note;
   final VoidCallback? onTap;
-  const SpringCard({super.key, required this.day, required this.days, required this.lit, required this.note, this.onTap});
+
+  /// Without its own paper and edge: the same words and dots as a row inside Today's card (0.289.0; Tengbo, 2026-12-22,
+  /// picked "丙 一张卡，圆点在卡里").
+  final bool bare;
+  const SpringCard({super.key, required this.day, required this.days, required this.lit, required this.note, this.onTap, this.bare = false});
 
   static const paper = Color(0xFFFBF6EC), ink = Color(0xFF2E2D2A), ink2 = Color(0xFF6D6658);
 
@@ -29,7 +33,7 @@ class SpringCard extends StatelessWidget {
     final sky = SkyScope.of(context), pn = sky.paper && sky.dark, pd = sky.paper && !sky.dark;
     final bg = pn ? const Color(0x14FFFFFF) : (pd ? const Color(0xA6FFFFFF) : paper);
     final edge = pn ? const Color(0x26F6ECDD) : (pd ? SpringColors.seal.withValues(alpha: .16) : null);
-    final title = pn ? const Color(0xFFF08C7E) : SpringColors.seal, noteC = pn ? const Color(0xFFCFC3B3) : ink2;
+    final title = pn ? const Color(0xFFF08C7E) : SpringColors.seal, noteC = pn ? const Color(0xFFCFC3B3) : (bare ? sky.ink2 : ink2);
     final dots = pn ? const (pale: Color(0xFF5A3A34), fut: Color(0xFF3A332E), ring: Color(0xFFF6ECDD)) : (pale: SpringColors.seal.withValues(alpha: .18), fut: SpringColors.seal.withValues(alpha: .18), ring: ink);
     return Semantics(
       container: true,
@@ -40,10 +44,11 @@ class SpringCard extends StatelessWidget {
           onTap: onTap,
           behavior: HitTestBehavior.opaque,
           child: Container(
-            constraints: const BoxConstraints(minHeight: 62),
-            padding: const EdgeInsets.fromLTRB(14, 10, 14, 11),
-            decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(16), border: edge == null ? null : Border.all(color: edge, width: .5)),
-            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            // as a bare row it is the whole lower row of Today's card, 52 pt to tap
+            constraints: BoxConstraints(minHeight: bare ? 52 : 62),
+            padding: bare ? EdgeInsets.zero : const EdgeInsets.fromLTRB(14, 10, 14, 11),
+            decoration: bare ? null : BoxDecoration(color: bg, borderRadius: BorderRadius.circular(16), border: edge == null ? null : Border.all(color: edge, width: .5)),
+            child: Column(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Row(children: [
                 Expanded(
                   child: Text('节后轻断 · 第 $day 天',
