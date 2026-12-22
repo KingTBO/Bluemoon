@@ -1,8 +1,9 @@
 // 轻伴's "身体此刻" (0.288.0; Tengbo, 2026-12-21: the stages were "还不够清晰", and "点那个印记的时候 弹窗可以看到完整信息 …
 // 我们需要更多的information来back up"; picked "甲 一段一页"): a tap on any seal round Today's moon opens that stage's own
 // page, with the hours it usually takes, when this fast comes to it, what the body does, what she may notice, what she
-// can do and the sources. A swipe sideways turns the page. Never a stage beyond the plan, none in Care mode, and
-// Bluemoon keeps its own sheet.
+// can do. A swipe sideways turns the page. Never a stage beyond the plan, none in Care mode, and Bluemoon keeps its
+// own sheet. Since 0.290.1 no page shows a source (Tengbo, 2026-12-22: "那个出处 都去掉 … 总结 一句话"): one sentence
+// at the foot says it is general knowledge, and the studies wait behind 参考资料.
 import 'package:fasting_app/cloud/cloud.dart';
 import 'package:fasting_app/core/core.dart';
 import 'package:fasting_app/core/edition.dart';
@@ -27,7 +28,7 @@ void main() {
     Cloud.client = http.Client.new;
   });
 
-  testWidgets('a tap under the moon opens the stage now: its hours, this fast\'s own clock, the three parts and the sources', (t) async {
+  testWidgets('a tap under the moon opens the stage now: its hours, this fast\'s own clock, the three parts and no source on the page', (t) async {
     await openFast(t); // 13.2 hours into 16, started 19:58 the evening before
     await t.tap(k('qbBody'));
     await step(t, 800);
@@ -41,7 +42,11 @@ void main() {
     for (final h in ['身体在做什么', '你可能会感觉到', '可以怎么做']) {
       expect(find.text(h), findsOneWidget);
     }
-    expect(words(t, 'cnSrc'), startsWith('出处：Anton 等，2018'));
+    // no source on the page (0.290.1): one sentence at the sheet's foot, and the studies only when she asks
+    expect(k('cnSrc'), findsNothing);
+    expect(find.textContaining('出处'), findsNothing);
+    expect(words(t, 'cnNote'), '以上仅为一般知识，不涉及医疗建议。断食的阶段因人而异，请依据自己的身体状况来看。');
+    expect(find.textContaining('Cahill'), findsNothing);
     // the row of seals: the four stages inside the plan, never one beyond it
     for (var i = 0; i < 4; i++) {
       expect(k('cnStep$i'), findsOneWidget);
@@ -199,6 +204,50 @@ void main() {
     await t.pump();
     expect(k('cnPage1'), findsOneWidget);
     expect(k('cnPage3'), findsNothing);
+  });
+
+  testWidgets('the studies wait behind 参考资料 at the foot: a 44 pt row that unfolds the list and folds it again', (t) async {
+    await openFast(t);
+    await t.tap(k('qbBody'));
+    await step(t, 800);
+    expect(k('cnRefList'), findsNothing, reason: 'folded until she asks');
+    await t.ensureVisible(k('cnRefs'));
+    await step(t, 300);
+    final r = t.getRect(k('cnRefs'));
+    expect(r.height, greaterThanOrEqualTo(44));
+    expect(r.width, greaterThanOrEqualTo(44));
+    expect(r.left, closeTo(t.getRect(k('cnNote')).left - 16, .5), reason: 'the word 参考资料 starts where the sentence above it does');
+    expect(t.getRect(k('cnNote')).bottom, lessThanOrEqualTo(r.top + 16.5), reason: 'under the sentence, not over it');
+    await t.tap(k('cnRefs'));
+    await step(t, 300);
+    expect(words(t, 'cnRefList'), cnBodyRefs);
+    for (final name in ['Anton', 'Cahill', 'Browning', 'Klein', 'Natalucci', 'Anderson', 'Finnell']) {
+      expect(cnBodyRefs, contains(name), reason: '$name is still named');
+    }
+    await t.ensureVisible(k('cnRefs'));
+    await step(t, 300);
+    await t.tap(k('cnRefs'));
+    await step(t, 300);
+    expect(k('cnRefList'), findsNothing);
+    // the pages themselves carry no source, whichever one is open
+    await t.ensureVisible(k('cnStep0'));
+    await step(t, 300);
+    await t.tap(k('cnStep0'));
+    await step(t, 600);
+    expect(k('cnPage0'), findsOneWidget);
+    expect(find.textContaining('出处'), findsNothing);
+    expect(t.takeException(), isNull);
+  });
+
+  test('every page still rests on a named study, kept with its words though the page no longer shows it', () {
+    for (final e in cnStage.entries) {
+      expect(e.value.src, isNotEmpty, reason: e.key);
+      for (final part in e.value.src.split('；')) {
+        final who = part.split(RegExp('[ ，]')).first;
+        expect(cnBodyRefs, contains(who), reason: '${e.key}: $who is in the list behind 参考资料');
+      }
+    }
+    expect(cnBodyNote, isNot(contains('出处')));
   });
 
   test('every stage has its page; the words keep the body rules', () {
