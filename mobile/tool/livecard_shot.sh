@@ -126,9 +126,19 @@ for _ in $(seq 120); do [ "$(adb shell getprop sys.boot_completed 2>/dev/null | 
 [ -n "$up" ] || { echo "::error::The emulator did not start again after a restart."; MISSING=1; }
 sleep 10
 adb shell input keyevent 82; adb shell wm dismiss-keyguard; sleep 2
-for _ in 1 2 3 4 5; do [ "$(there)" -ge 1 ] 2>/dev/null && break; sleep 3; done
-n=$(there); echo "cards after a restart: $n"
-if [ "${n:-0}" -ge 1 ]; then shade shade-after-restart; else echo "::error::The card was gone after the phone restarted and did not come back."; MISSING=1; fi
+# Android hands BOOT_COMPLETED to the apps one after another once the phone is up, so ours can be half a minute behind
+# "boot completed" on a runner's slow emulator: with a wait of 15 seconds the card was back in three runs of seven on
+# 2026-12-22 and missing in the other four (0.295.1; the first run with this wait found it after 10 seconds). Wait for
+# it for up to three minutes and say how long it took; a card that never comes back still fails.
+t0=$(date +%s)
+for _ in $(seq 60); do [ "$(there)" -ge 1 ] 2>/dev/null && break; sleep 3; done
+n=$(there); echo "cards after a restart: $n (after $(($(date +%s) - t0)) s)"
+if [ "${n:-0}" -ge 1 ]; then shade shade-after-restart; else
+  echo "::error::The card was gone after the phone restarted and did not come back."; MISSING=1
+  # what the next reader needs: was the app stopped, and did Android hand it the restart at all
+  adb shell dumpsys package "$PKG" | grep -m3 -E "stopped=|firstInstallTime|lastUpdateTime" | tr -d '\r' || true
+  adb logcat -d -t 400 2>/dev/null | grep -E "BOOT_COMPLETED|$PKG" | tail -25 | tr -d '\r' || true
+fi
 adb shell dumpsys notification --noredact | grep -A12 "pkg=$PKG.*id=7301" | head -20 | tr -d '\r' || true
 
 python3 -m pip install --quiet pillow 2>/dev/null || python3 -m pip install --quiet --break-system-packages pillow 2>/dev/null
