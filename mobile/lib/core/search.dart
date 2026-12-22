@@ -2,6 +2,7 @@
 // Same answers as the web app (test/core_parity_test.dart, goldens "search" and "zones").
 import 'dart:math' as math;
 
+import 'cn_cities.g.dart';
 import 'places.g.dart';
 import 'sun.dart';
 
@@ -33,7 +34,10 @@ class _Entry {
   final String id, en, zh, zone;
   final String? cc;
   final double lat, lon;
-  const _Entry(this.id, this.en, this.zh, this.lat, this.lon, this.zone, this.cc);
+
+  /// A county town or the like (cn_cities.g.dart): it names only the spots right by it, see [nearCity].
+  final bool minor;
+  const _Entry(this.id, this.en, this.zh, this.lat, this.lon, this.zone, this.cc, {this.minor = false});
 }
 
 List<_Entry>? _idx;
@@ -62,6 +66,27 @@ List<_Entry> _cityIndex() {
   return _idx = out;
 }
 
+List<_Entry>? _all;
+
+/// The web app's list and, after it, the cities and counties of mainland China (cn_cities.g.dart, 0.300.1; Tengbo,
+/// 2026-12-22: "她在商丘，她的地点没有写是商丘，她地点写的是当前位置": the web app's list has some 35 Chinese cities).
+/// The web app's entries stay first and keep their ids. A city both have is told by its Chinese name, since two
+/// cities may share the Latin one (苏州 and 宿州 are both Suzhou).
+List<_Entry> _fullIndex() {
+  if (_all != null) return _all!;
+  final out = [..._cityIndex()], zh = {for (final o in out) o.zh};
+  void add(String rows, bool minor) {
+    for (final e in rows.split(';')) {
+      final x = e.split('|');
+      if (zh.add(x[1])) out.add(_Entry('c:${x[1]}', x[0], x[1], double.parse(x[2]), double.parse(x[3]), 'Asia/Shanghai', 'CN', minor: minor));
+    }
+  }
+
+  add(CN_MAJOR, false);
+  add(CN_MINOR, true);
+  return _all = out;
+}
+
 /// A city found by search: its name and country in the app's language, and the place to keep.
 class CityHit {
   final String id, name, sub;
@@ -72,11 +97,12 @@ class CityHit {
 final _nonAscii = RegExp(r'[^\x00-\x7f]');
 
 /// "os" finds Oslo, Osaka, Osh; "norway" or 挪威 finds Oslo and Bergen; 成都 finds Chengdu. Best matches first, up to 8.
-List<CityHit> searchCities(String q, bool zh) {
+/// [web] searches the web app's list alone, which is what the goldens of test/core_parity_test.dart were made from.
+List<CityHit> searchCities(String q, bool zh, {bool web = false}) {
   q = fold(q).trim();
   if (q.isEmpty) return const [];
   final wide = _nonAscii.hasMatch(q), hits = <(int, int, _Entry)>[];
-  final idx = _cityIndex();
+  final idx = web ? _cityIndex() : _fullIndex();
   for (var i = 0; i < idx.length; i++) {
     final c = idx[i], en = fold(c.en), z = wide ? c.zh : '', cn = '${fold(country(c.cc, false))} ${country(c.cc, true)}';
     var r = -1;
@@ -105,20 +131,25 @@ List<CityHit> searchCities(String q, bool zh) {
   ];
 }
 
+/// How near a county town must be to give its name. Not every county is listed, so a town names only the spots
+/// right by it: further out it would as easily be the neighbouring county that is not in the list.
+const double nearTown = 20;
+
 /// The listed city a spot is in or next to (within [within] km), the way a weather app names where you are; null when
 /// none is that near. App only (the web app says "your location"). Nothing is looked up online: these are the
-/// cities bundled for the search, so the location still never leaves the phone.
+/// cities bundled for the search, so the location still never leaves the phone. A county town counts only within
+/// [nearTown] km; the nearer of the two wins, so someone in 夏邑 is in 夏邑 and someone between towns is in 商丘.
 ({String en, String zh, double km})? nearCity(double lat, double lon, {double within = 50}) {
   const rad = math.pi / 180;
   _Entry? best;
   var bd = double.infinity;
-  final cl = math.cos(lat * rad);
-  for (final c in _cityIndex()) {
+  final cl = math.cos(lat * rad), town = math.min(nearTown, within);
+  for (final c in _fullIndex()) {
     // flat-earth distance is plenty at this range; the longitude difference wraps at the date line
     var dl = (c.lon - lon).abs();
     if (dl > 180) dl = 360 - dl;
     final dy = (c.lat - lat) * 111.19, dx = dl * 111.19 * cl, d = dx * dx + dy * dy;
-    if (d < bd) {
+    if (d < bd && !(c.minor && d > town * town)) {
       bd = d;
       best = c;
     }

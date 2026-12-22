@@ -139,7 +139,7 @@ void main() {
   test('city search and time zone names (${(g['search'] as List).length} searches)', () {
     for (final c in g['search'] as List) {
       final got = [
-        for (final h in searchCities(c['q'] as String, c['lang'] == 'zh')) {'id': h.id, 'name': h.name, 'sub': h.sub, 'place': h.place.toJson()},
+        for (final h in searchCities(c['q'] as String, c['lang'] == 'zh', web: true)) {'id': h.id, 'name': h.name, 'sub': h.sub, 'place': h.place.toJson()},
       ];
       same(got, c['out'], 'searchCities "${c['q']}" ${c['lang']}');
     }

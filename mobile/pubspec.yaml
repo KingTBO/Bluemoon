@@ -2,7 +2,7 @@ name: fasting_app
 description: "The Bluemoon (轻伴) app for Android and iPhone, written in Flutter. The name lives in design/brand.json."
 publish_to: 'none'
 # Same number as the web app (js/version.js): 0.MINOR.PATCH+build, build = MINOR*1000 + PATCH. test/version_test.dart checks it.
-version: 0.300.0+300000
+version: 0.300.1+300001
 
 environment:
   sdk: ^3.13.7
@@ -86,6 +86,8 @@ flutter:
     # Phosphor Icons' licence (MIT): 轻伴's icons are copied from it (lib/ui/ph.dart, tool/ph_icons.mjs)
     - assets/licenses/phosphor.txt
     - assets/licenses/d3-celestial.txt
+    # GeoNames (CC BY 4.0): where China's cities and counties lie (lib/core/cn_cities.g.dart, tool/cn_cities.mjs)
+    - assets/licenses/geonames.txt
   # the app's typeface, Instrument Sans (SIL Open Font License 1.1, assets/fonts/OFL.txt; Tengbo, 5 Dec 2026)
   fonts:
     - family: Instrument Sans
