@@ -30,6 +30,7 @@ import 'body_signs.dart';
 import 'fmt.dart';
 import 'icons.dart';
 import 'ph.dart';
+import 'qb_light.dart';
 import 'sky.dart';
 import 'spring_look.dart';
 import 'theme.dart';
@@ -57,11 +58,15 @@ class QbToday {
   static const cardBare = 14.0 + 12.0 + 1.0;
 
   /// The card's own look, the same with a fast and without one: a plain lift of white (Tengbo picked "甲 浮白").
-  static BoxDecoration card(SkyTheme c) => BoxDecoration(
-        color: c.dark ? const Color(0x12FFFFFF) : const Color(0xB3FFFFFF),
-        borderRadius: BorderRadius.circular(26),
-        border: Border.all(color: c.ink.withValues(alpha: .08), width: .5),
-      );
+  /// [lit]: the page has its light (0.295.0, lib/ui/qb_light.dart), so the card is a little whiter at the top and its
+  /// edge is drawn by [QbLift]; still white and nothing else.
+  static BoxDecoration card(SkyTheme c, {bool lit = false}) => lit
+      ? QbLight.card(c)
+      : BoxDecoration(
+          color: c.dark ? const Color(0x12FFFFFF) : const Color(0xB3FFFFFF),
+          borderRadius: BorderRadius.circular(26),
+          border: Border.all(color: c.ink.withValues(alpha: .08), width: .5),
+        );
 
   /// The least room left above the moon and between the moon and the card, so nothing touches on a phone the moon fills.
   static const air = 20.0;
@@ -908,10 +913,10 @@ class QbRest extends StatelessWidget {
     );
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: Container(
+      child: QbLift(c: c, kind: QbLiftKind.card, radius: 26, child: Container(
         key: const ValueKey('qbRest'),
         padding: const EdgeInsets.only(top: 14, bottom: 12),
-        decoration: QbToday.card(c),
+        decoration: QbToday.card(c, lit: QbLight.lift && QbLight.on(context)),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           // its lines stand in a fixed height, as the body's do while a fast runs: larger text grows as far as that holds
           Padding(padding: const EdgeInsets.only(top: 4), child: MediaQuery.withClampedTextScaling(maxScaleFactor: 1.1, child: head)),
@@ -923,7 +928,7 @@ class QbRest extends StatelessWidget {
             ),
           ],
         ]),
-      ),
+      )),
     );
   }
 }
