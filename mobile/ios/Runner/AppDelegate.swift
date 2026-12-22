@@ -31,6 +31,8 @@ import WidgetKit
       LightlyNative.register(with: r)
       // the compass and gyroscope for the Qibla in Ramadan mode (lib/native/compass.dart)
       CompassBridge.register(with: r)
+      // how the phone leans, for the depth round 轻伴's fasting moon (lib/native/tilt.dart); nobody listens in Bluemoon
+      TiltBridge.register(with: r)
       // the app's own sounds (lib/native/sounds.dart, docs/sounds.md)
       SoundPlayer.register(with: r)
       // Apple's own Liquid Glass material (kept for any glass surface the app may still want)
@@ -343,6 +345,59 @@ final class LightlyNative: NSObject, FlutterPlugin {
       DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) { self.light.impactOccurred() }
     default: light.impactOccurred()
     }
+  }
+}
+
+/// The iPhone side of lib/native/tilt.dart (0.290.0, 轻伴's Today while a fast runs): how the phone leans, as gravity
+/// in the screen (x and y, -1..1), about thirty times a second, for a few points of depth round the moon. Core
+/// Motion's device motion asks no permission. Silent in Low Power Mode (an empty event says "rest"). Nothing is stored
+/// and nothing leaves the phone. Its own motion manager: the compass below is Bluemoon's Qibla and this is 轻伴's
+/// Today, so the two never run in one app.
+final class TiltBridge: NSObject, FlutterStreamHandler {
+  private static let shared = TiltBridge()
+  private let motion = CMMotionManager()
+  private var sink: FlutterEventSink?
+
+  static func register(with registrar: FlutterPluginRegistrar) {
+    FlutterEventChannel(name: "app.fasting/tilt", binaryMessenger: registrar.messenger()).setStreamHandler(shared)
+  }
+
+  func onListen(withArguments arguments: Any?, eventSink events: @escaping FlutterEventSink) -> FlutterError? {
+    sink = events
+    NotificationCenter.default.addObserver(self, selector: #selector(power), name: .NSProcessInfoPowerStateDidChange, object: nil)
+    start()
+    return nil
+  }
+
+  func onCancel(withArguments arguments: Any?) -> FlutterError? {
+    NotificationCenter.default.removeObserver(self, name: .NSProcessInfoPowerStateDidChange, object: nil)
+    stop()
+    sink = nil
+    return nil
+  }
+
+  @objc private func power() {
+    DispatchQueue.main.async {
+      if ProcessInfo.processInfo.isLowPowerModeEnabled {
+        self.stop()
+        self.sink?([Double]())
+      } else {
+        self.start()
+      }
+    }
+  }
+
+  private func start() {
+    guard sink != nil, motion.isDeviceMotionAvailable, !motion.isDeviceMotionActive, !ProcessInfo.processInfo.isLowPowerModeEnabled else { return }
+    motion.deviceMotionUpdateInterval = 1.0 / 30
+    motion.startDeviceMotionUpdates(to: .main) { [weak self] m, _ in
+      guard let m = m else { return }
+      self?.sink?([m.gravity.x, m.gravity.y])
+    }
+  }
+
+  private func stop() {
+    if motion.isDeviceMotionActive { motion.stopDeviceMotionUpdates() }
   }
 }
 

@@ -68,6 +68,20 @@ const cnStage = <String, ({String what, String feel, List<String> todo, String s
 };
 
 /// "通常在断食的第 12 到 18 小时": the hours a stage usually takes, the same for everyone.
+/// One stage's own line for this fast, by her clock: when she came to it, passed it, or will come to it. The stage's
+/// page says it, and so does Today's card while its seal is held (0.290.0).
+String cnStageOwn(int i, {required int start, required double elH, required int t}) {
+  final b = body[i], now = bodyStage(elH);
+  int at(int j) => start + body[j].from * H;
+  String when(int ms) => dayKey(ms) == dayKey(t) ? clockMs(ms) : nearTxt(ms, t, true);
+  // a stage's hour is never exact: "约 06:58 " today, "昨晚 22:58 前后" on another day
+  String near(int ms, String about) => dayKey(ms) == dayKey(t) ? '$about ${clockMs(ms)} ' : '${nearTxt(ms, t, true)} 前后';
+  if (i == now) return i == 0 ? '${when(at(0))} 开始断食，已经 ${durTxt(elH, true)}' : '${near(at(i), '约')}进入这一段，已经 ${durTxt(elH - b.from, true)}';
+  // the day is named once when both ends are on it ("昨晚 19:58 到 23:58")
+  if (i < now) return '${when(at(i))} 到 ${dayKey(at(i + 1)) == dayKey(at(i)) ? clockMs(at(i + 1)) : when(at(i + 1))} 前后，这一段已经走过';
+  return '${near(at(i), '大约')}到这一段，还有 ${durTxt(b.from - elH, true)}';
+}
+
 String cnStageHours(BodyStage b) => b.to == null ? '通常在断食的第 ${b.from} 小时以后' : '通常在断食的第 ${b.from} 到 ${b.to} 小时';
 
 /// The sheet's colours: the season's paper when Today is on paper (cream by day, warm ink at night, the light page's
@@ -208,8 +222,6 @@ class _CnNowSheetState extends State<CnNowSheet> with SingleTickerProviderStateM
     final sel = (_sel ?? now).clamp(0, n - 1);
     int at(int i) => cur.start + body[i].from * H;
     String when(int ms) => dayKey(ms) == dayKey(t) ? clockMs(ms) : nearTxt(ms, t, true);
-    // a stage's hour is never exact: "约 06:58 " today, "昨晚 22:58 前后" on another day
-    String near(int ms, String about) => dayKey(ms) == dayKey(t) ? '$about ${clockMs(ms)} ' : '${nearTxt(ms, t, true)} 前后';
     final goalMs = cur.start + (cur.goalH * H).round();
     void go(int i) {
       if (i < 0 || i >= n || i == sel) return;
@@ -291,15 +303,7 @@ class _CnNowSheetState extends State<CnNowSheet> with SingleTickerProviderStateM
       final b = body[i], tx = cnStage[b.id]!, isNow = i == now, done = i < now;
       final endH = math.min(b.to?.toDouble() ?? double.infinity, cur.goalH), bar = isNow && elH < endH && endH > b.from;
       final endMs = cur.start + (endH * H).round(), toGoal = endH == cur.goalH;
-      final String own;
-      if (isNow) {
-        own = i == 0 ? '${when(at(0))} 开始断食，已经 ${durTxt(elH, true)}' : '${near(at(i), '约')}进入这一段，已经 ${durTxt(elH - b.from, true)}';
-      } else if (done) {
-        // the day is named once when both ends are on it ("昨晚 19:58 到 23:58")
-        own = '${when(at(i))} 到 ${dayKey(at(i + 1)) == dayKey(at(i)) ? clockMs(at(i + 1)) : when(at(i + 1))} 前后，这一段已经走过';
-      } else {
-        own = '${near(at(i), '大约')}到这一段，还有 ${durTxt(b.from - elH, true)}';
-      }
+      final own = cnStageOwn(i, start: cur.start, elH: elH, t: t);
       final secHead = TextStyle(fontSize: 13, height: 1.3, fontWeight: FontWeight.w600, color: k.ink2);
       final secBody = TextStyle(fontSize: 15, height: 1.5, color: k.ink);
       Widget sec(String title, Widget child, {bool first = false}) => Padding(
