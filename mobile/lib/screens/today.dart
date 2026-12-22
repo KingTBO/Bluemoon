@@ -849,7 +849,9 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
             final starAt = qbL
                 ? Offset(w / 2, discTop + ((box.maxHeight - fixed - discSize).clamp(0, 1e9) + QbToday.air) / 2 + QbToday.pad + discSize / 2)
                 : Offset(w / 2, discTop + (box.maxHeight - fixed - discSize).clamp(0, 1e9) * 2 / 9 + discSize / 2);
-            final qbSky = isChina && QbSky.real;
+            // the real stars (0.294.0 in 轻伴; Bluemoon too since 0.297.0, Tengbo 2026-12-22: "在轻伴上我们更新了月亮后面的星空
+            // 我想把这个星空也更新到bluemoon 上")
+            final qbSky = QbSky.real;
             return GestureDetector(
               key: const ValueKey('todayPull'),
               behavior: HitTestBehavior.translucent,
@@ -878,7 +880,7 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
                   right: 0,
                   top: 0,
                   // 轻伴's own sky reaches down to the card, Bluemoon's stars keep to the top of the screen
-                  height: qbSky ? box.maxHeight : 420,
+                  height: qbSky && isChina ? box.maxHeight : 420,
                   // 轻伴's moon stands lower and is larger than the disc these stars were set round (0.287.0), so a few
                   // showed on its dark side: the stars leave room for the moon where it stands
                   // and they lie far behind it: as the phone leans they go the other way, a few points (0.290.0)

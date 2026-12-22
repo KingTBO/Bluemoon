@@ -6,6 +6,11 @@ Categories: **feature**, **fix**, **design**, **copy**, **docs**, **performance*
 
 Bluemoon and the China edition 轻伴 are kept apart for testers (Tengbo, 2026-12-06): a change only to 轻伴 says so in its first sentence (start it with "轻伴 (China edition):" or name the China edition), and Bluemoon's TestFlight "What to Test" leaves it out (`mobile/tool/testflight_external.mjs`). A change to both does not name 轻伴 in its first sentence.
 
+## 0.297.0
+
+- **design** Today's night sky is the real one in Bluemoon too: the stars the eye can see from a dark place, where they stand over your city just now, as large as they are bright and in their own colour, each twinkling on its own slow rhythm, and now and then one flaring for a second. Tengbo, after seeing it in 轻伴: "在轻伴上我们更新了月亮后面的星空 我想把这个星空也更新到bluemoon 上 … 仅更新这个先", so only the stars came over, nothing else of 轻伴's Today. They keep to the top of the screen as the old dots did, stay off the moon, and nothing crosses the sky; with Reduce Motion, in Low Power Mode, on another tab or in the background they stand still. The sums run on the phone from the city it already has; nothing is sent.
+- Tested: `test/qingban_stars_test.dart` (Bluemoon now has the real stars in its own 420-point box, never the paper tint, and the switch still brings the old dots back), `test/today_test.dart`, `test/version_test.dart`, `flutter analyze`; pictures of Bluemoon's night Today before and after, at 393 points, at 22:10 and 02:30.
+
 ## 0.295.1
 
 - **chore** the check that photographs the fast's card on Android waits longer for the card after the emulator restarts. Nothing changes in the app. The check "livecard" failed on four of the seven builds of 2026-12-22 with "The card was gone after the phone restarted and did not come back", after changes that do not touch the card, and passed on the other three; each time it had given the card 15 seconds after the restart. Android hands the restart to the apps one after another, and on the runner's emulator ours is sometimes later than that. Now the check waits up to three minutes, says how many seconds the card took, and when it never comes back it prints whether the app was stopped and what Android logged about the restart. A card that does not come back still fails the check.

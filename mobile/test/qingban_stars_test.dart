@@ -2,7 +2,7 @@
 // 对我看来只是点 没有这种blingbling的感觉", and picked "丙 头顶真实的星" from a page that moves): the stars the eye can
 // see, where they stand over her city just now, as large as they are bright and in their own colour, twinkling. Nothing
 // crosses the sky, they stand still with Reduce Motion, in Low Power Mode and while the page is not in front, and
-// Bluemoon keeps its own stars.
+// Bluemoon has them too since 0.297.0, in its own sky box.
 import 'dart:math' as math;
 
 import 'package:fasting_app/cloud/cloud.dart';
@@ -350,11 +350,15 @@ void main() {
       expect(t.widget<CustomPaint>(k('stars')).painter.runtimeType, StarsPainter);
     });
 
-    testWidgets('Bluemoon keeps its own stars', (t) async {
+    testWidgets('Bluemoon has the same real stars, in its own sky box (Tengbo, 2026-12-22)', (t) async {
       await openFast(t, at: night, china: false, season: false);
+      expect(find.byType(QbStars), findsOneWidget);
+      expect(sky(t).marks(skySize(t)).length, greaterThan(20));
+      expect(sky(t).warm, isFalse, reason: 'the everyday blue night, never the paper');
+      expect(t.getSize(k('stars')).height, 420, reason: 'they keep to the top of the screen, clear of the words under the disc');
+      QbSky.real = false;
+      await t.pump(const Duration(seconds: 1));
       expect(t.widget<CustomPaint>(k('stars')).painter.runtimeType, StarsPainter);
-      expect(find.byType(QbStars), findsNothing);
-      expect(t.getSize(k('stars')).height, 420);
     });
   });
 }
