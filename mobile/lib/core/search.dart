@@ -166,6 +166,18 @@ String? hereCity(Place p, bool zh) {
   return n == null ? null : (zh ? n.zh : n.en);
 }
 
+/// The place as one word beside a time, for 轻伴's pill on Today (0.301.0): the city the sky comes from, or nothing where
+/// a shared location has no listed city near it ("Your location" names no place, and the time beside it says enough).
+/// The same where the place is only the phone's time zone and that zone is no city ("UTC", "Etc/GMT-8").
+String placeWord(Place p, bool zh) {
+  if (p.key == 'here' && !hereStale(p)) return hereCity(p, zh) ?? '';
+  if (p.key != 'pick' && CITIES[p.key] == null) {
+    final z = deviceZone();
+    if (!z.contains('/') || z.startsWith('Etc/')) return '';
+  }
+  return placeName(p, zh);
+}
+
 /// The name of where the sky comes from: the city you are in (Tengbo, 2026-12-02: "just give the city, like the
 /// weather app", not "your location"), a picked city, a listed city, or the phone's time zone.
 String placeName(Place p, bool zh) {
