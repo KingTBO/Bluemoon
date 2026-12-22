@@ -79,9 +79,11 @@ class SkyTheme {
 
   // ---- the real sky (0.291.0) ----
 
-  /// The six skies: top, middle (55% down) and horizon, by day on a light phone and dimmed on one in dark mode.
+  /// The skies: top, middle (55% down) and horizon, by day on a light phone and dimmed on one in dark mode. Midnight is
+  /// the frame "Gradients/Night" of the team's Figma file (Tengbo, 2026-12-22: "its missing like a midnight which is 00:00").
   static final _stops = {
     for (final e in const {
+      'midnight': [0xFF181C1D, 0xFF181C1D, 0xFF1E2125],
       'night': [0xFF0B1029, 0xFF111A3F, 0xFF1C2654],
       'dawn': [0xFF1E2A5A, 0xFF3C4886, 0xFF8E77A6],
       'sunrise': [0xFF6E93CB, 0xFFAFB7DA, 0xFFF5B58C],
@@ -159,9 +161,10 @@ class SkyTheme {
   /// colours, mixed in OKLCH by how high the sun is (0.291.0; Tengbo, 2026-12-22, picked "Yes, plus the dimmed dark-mode
   /// sky"). Round noon and midnight the morning's sky turns into the evening's over about three hours, so a day whose
   /// sun stays low (Oslo in December) has no jump in it. [dim]: the phone is in dark mode, the day skies are deeper and
-  /// the words stay white.
-  factory SkyTheme.real(double alt, double hour, {bool dim = false}) {
-    final sky3 = _mix(_at(_up, alt, dim), _at(_down, alt, dim), _ease(.5 + .5 * math.sin(hour * math.pi / 180) / math.sin(22.5 * math.pi / 180)));
+  /// the words stay white. [midnight]: how near it is to 00:00 there (core/sun.dart midnightAmt).
+  factory SkyTheme.real(double alt, double hour, {bool dim = false, double midnight = 0}) {
+    final sun3 = _mix(_at(_up, alt, dim), _at(_down, alt, dim), _ease(.5 + .5 * math.sin(hour * math.pi / 180) / math.sin(22.5 * math.pi / 180)));
+    final sky3 = midnight <= 0 ? sun3 : _mix(sun3, _stops['midnight']!, midnight);
     final bands = [for (final p in bandStops) (p <= .55 ? Oklch.lerp(sky3[0], sky3[1], p / .55) : Oklch.lerp(sky3[1], sky3[2], (p - .55) / .45)).color];
     final dark = _reads(_w, bands) >= _reads(_k, bands);
     final full = dark ? _w : _k;

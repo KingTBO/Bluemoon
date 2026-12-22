@@ -387,10 +387,10 @@ void main() {
     });
   }
 
-  // Since 0.291.0 the page wears Today's own sky by day, light and dark, so Open Bluemoon hands it over without a change of colour.
-  for (final dark in [false, true]) {
-    testWidgets('You\'re set wears Today\'s sky by day (${dark ? 'dark' : 'light'})', (t) async {
-      pinNow(DateTime(2026, 6, 10, 13), t);
+  // Since 0.291.0 the page wears Today's own sky, light and dark, at noon and at midnight, so Open Bluemoon hands it over without a change of colour.
+  for (final (dark, at) in [(false, DateTime(2026, 6, 10, 13)), (true, DateTime(2026, 6, 10, 13)), (false, DateTime(2026, 12, 10, 0, 5))]) {
+    testWidgets('You\'re set wears Today\'s sky at ${at.hour}:00 (${dark ? 'dark' : 'light'})', (t) async {
+      pinNow(at, t);
       t.platformDispatcher.platformBrightnessTestValue = dark ? Brightness.dark : Brightness.light;
       addTearDown(t.platformDispatcher.clearPlatformBrightnessTestValue);
       final s = await fresh(t);
@@ -411,7 +411,7 @@ void main() {
       final box = t.widget<DecoratedBox>(find.byKey(const ValueKey('finSky')));
       final want = SkyNow.look(s, setup(t).finAt, dim: dark);
       expect((box.decoration as BoxDecoration).gradient, want.gradient);
-      expect(want.dark, dark, reason: 'the page\'s ink is white on a dark phone and dark on a light one, and so is the sky\'s');
+      expect(want.dark, dark || at.hour == 0, reason: 'the page\'s ink is white on a dark phone and at night, dark on a light one by day, and so is the sky\'s');
     });
   }
 }

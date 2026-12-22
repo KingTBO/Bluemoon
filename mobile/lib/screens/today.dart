@@ -58,8 +58,8 @@ class SkyNow {
 
   /// Today's colours for the sun's height there right now (0.291.0). [dim]: the phone is in dark mode.
   static SkyTheme look(Store s, int now, {required bool dim}) {
-    final h = sunHeight(placeInfo(s.place, now), now);
-    return SkyTheme.real(h.alt, h.hour, dim: dim);
+    final pi = placeInfo(s.place, now), h = sunHeight(pi, now);
+    return SkyTheme.real(h.alt, h.hour, dim: dim, midnight: midnightAmt(placeHour(pi, now), h.alt));
   }
 }
 

@@ -186,6 +186,11 @@ double smooth(double x) {
   return x * x * (3 - 2 * x);
 }
 
+/// How near it is to midnight on a clock there: 0 until 21:00, 1 at 00:00, 0 again from 03:00 (0.291.0). Only as far as
+/// the night is really dark: nothing before the sun is 12 degrees down, all of it from 18, so a light northern summer
+/// night has none. [hp]: the hour there ([placeHour]); [alt]: the sun's height ([sunHeight]).
+double midnightAmt(double hp, double alt) => smooth(1 - math.min(hp, 24 - hp) / 3) * smooth((-alt - 12) / 6);
+
 const double fade = 1 / 3;
 double dist(double a, double b) {
   var d = a - b;

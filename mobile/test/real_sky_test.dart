@@ -36,7 +36,7 @@ double reads(Color ink, SkyTheme s) => [for (final b in s.bands.sublist(6, 11)) 
 
 SkyTheme skyIn(PlaceInfo p, int at, {bool dim = false}) {
   final h = sunHeight(p, at);
-  return SkyTheme.real(h.alt, h.hour, dim: dim);
+  return SkyTheme.real(h.alt, h.hour, dim: dim, midnight: midnightAmt(placeHour(p, at), h.alt));
 }
 
 void main() {
@@ -92,6 +92,27 @@ void main() {
     }
   });
 
+  test('midnight is the Figma frame at 00:00, comes from 21:00 and is gone by 03:00', () {
+    for (final (name, off) in [('Oslo', 1), ('Shanghai', 8)]) {
+      int at(int h, [int m = 0]) => DateTime.utc(2026, 12, 21, h, m).millisecondsSinceEpoch - off * H;
+      final p = cities[name]!;
+      for (final dim in [false, true]) {
+        final s = skyIn(p, at(24), dim: dim);
+        for (final (c, want) in [(s.sky, 0xFF181C1D), (s.bands[7], 0xFF181C1D), (s.sky2, 0xFF1E2125)]) {
+          expect(c.toARGB32(), want, reason: '$name $dim');
+        }
+        expect(s.stars, 1);
+        for (final (h, m) in [(20, 59), (27, 1)]) {
+          expect(midnightAmt(placeHour(p, at(h, m)), -40), 0);
+          expect(SkyTheme.gap(s, skyIn(p, at(h, m), dim: dim)), greaterThan(30), reason: 'the blue night at $h:$m');
+        }
+      }
+    }
+    // a light summer night in Oslo has none, a polar noon has none
+    expect(midnightAmt(0, -6.6), 0);
+    expect(midnightAmt(12, -40), 0);
+  });
+
   test('the words read on every sky', () {
     for (final dim in [false, true]) {
       for (final hour in [-90.0, -30.0, -8.0, 0.0, 8.0, 30.0, 90.0]) {
@@ -112,6 +133,18 @@ void main() {
               expect(contrast(Color.alphaBlend(q, b), b), greaterThan(i == 13 ? 4 : 4.4), reason: '$at band $i');
             }
           }
+        }
+      }
+    }
+  });
+
+  test('the words read all through the night', () {
+    for (var m = 0.0; m <= 1; m += .05) {
+      for (final alt in [-60.0, -30.0, -18.0, -14.0]) {
+        final s = SkyTheme.real(alt, 170, midnight: m);
+        expect(s.dark, isTrue);
+        for (final ink in [s.ink, s.ink2]) {
+          expect(reads(ink, s), greaterThan(7), reason: 'midnight $m sun $alt');
         }
       }
     }

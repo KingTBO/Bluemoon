@@ -55,6 +55,7 @@ class Oklch {
 
   /// [a] to [b], the hue going the short way round. A colour that is almost grey has no hue of its own and takes the other's.
   static Oklch lerp(Oklch a, Oklch b, double t) {
+    if (t >= 1) return b;
     final ha = a.c < .02 ? b.h : a.h, hb = b.c < .02 ? ha : b.h;
     var d = (hb - ha) % (2 * math.pi); // 0..2pi
     if (d > math.pi) d -= 2 * math.pi;

@@ -902,9 +902,10 @@ extension _Steps on SetupState {
     // too hard a cut (Tengbo, 2026-12-21: "这个背景的反差 差的有点太多了").
     final tp = sp != null ? SkyTheme.spring(finSky) : null;
     final tInk = tp == null ? null : _Ink(tp.ink, tp.ink2, tp.ink2.withValues(alpha: .5), tp.ink, tp.ink, tp.sky, const Color(0x00000000), tp.unlit, tp.rim, tp.dark);
-    // by day Today's own sky for this minute (0.291.0), so Open Bluemoon hands the page over without a change of colour
-    final look = tp == null && finSun ? SkyNow.look(s, finAt, dim: pal.dark) : null;
-    final skyInk = tInk ?? (look == null ? rest : (cn ? _cnInk(pal, sky: true) : _Ink.sky(pal)).on(look));
+    // Today's own sky for this minute (0.291.0), so Open Bluemoon hands the page over without a change of colour; after
+    // sunset only once it is dark, for the page's words are white then
+    final sky = tp == null && finSky.isNotEmpty ? SkyNow.look(s, finAt, dim: pal.dark) : null, look = finSun || (sky?.dark ?? false) ? sky : null;
+    final skyInk = tInk ?? (look == null || !finSun ? rest : (cn ? _cnInk(pal, sky: true) : _Ink.sky(pal)).on(look));
     // 轻伴's night: the same white ink with a white Back (the yellow link is Bluemoon's)
     final nInk = tInk ?? (cn ? const _Ink(Color(0xFFFFFFFF), Color(0xB8EBEBF5), Color(0x66EBEBF5), Color(0xFFFFFFFF), Color(0xFFFFFFFF), Color(0xFF000000), Color(0x1AFFFFFF), Color(0x24FFFFFF), Color(0x29FFFFFF), true) : _Ink.night(pal));
     final ink = day ? skyInk : (night && nightInk ? nInk : rest);
@@ -957,7 +958,7 @@ extension _Steps on SetupState {
             RepaintBoundary(child: DecoratedBox(key: const ValueKey('finSky'), decoration: BoxDecoration(gradient: look.gradient)))
           else
             _grad(tp != null ? [tp.sky, tp.sky2] : _skyGrad(finSky, pal.dark)),
-          if (finSky == 'night') Opacity(opacity: tp?.stars ?? 1, child: const _ObStars(on: true)),
+          if (finSky == 'night') Opacity(opacity: tp?.stars ?? look?.stars ?? 1, child: const _ObStars(on: true)),
         ]),
       ),
     ]);
