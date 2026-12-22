@@ -169,7 +169,30 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, SingleTickerPr
 
   void _check() {
     final k = SkyNow.of(widget.store, Now.ms()).sky.id;
-    if (k != _sky && mounted) setState(() => _sky = k);
+    if (!mounted) return;
+    // the sky follows the sun's height: a new look only once it is a step the eye could begin to see
+    if (k != _sky || !_look.paper && SkyTheme.gap(_look, SkyNow.look(widget.store, Now.ms(), dim: _dim)) >= 3) setState(() => _sky = k);
+  }
+
+  /// Today's sky as it is shown, and whether it is the dimmed one of a phone in dark mode.
+  late SkyTheme _look;
+  bool _dim = false, _looked = false;
+  Duration _fade = Duration.zero;
+
+  /// The sky for this moment. While the sun climbs or sinks it changes by steps too small to see, with no animation; a
+  /// step that could be seen (the quick minutes round dawn and dusk, opened after hours, another city, light and dark,
+  /// the words turning from white to dark, 轻伴's paper) cross-fades.
+  SkyTheme _lookNow(int now, bool dim, bool paper) {
+    _dim = dim;
+    final next = paper ? SkyTheme.spring(_sky) : SkyNow.look(widget.store, now, dim: dim);
+    if (!_looked) {
+      _looked = true;
+      return _look = next;
+    }
+    final g = SkyTheme.gap(_look, next);
+    if (g < 3) return _look;
+    _fade = Duration(milliseconds: g > 5 ? 1200 : 0);
+    return _look = next;
   }
 
   // The iPhone's status bar (time, signal, battery). Tengbo found on 2026-11-29 that in dark mode, coming back to the app
@@ -229,8 +252,8 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, SingleTickerPr
       move: _swipeMove,
       end: _swipeEnd,
       child: TweenAnimationBuilder<SkyTheme>(
-      tween: SkyTween(end: paper ? SkyTheme.spring(_sky) : SkyTheme.of(_sky)),
-      duration: const Duration(milliseconds: 1200),
+      tween: SkyTween(end: _lookNow(nowMs, pal.dark, paper)),
+      duration: _fade,
       curve: Curves.ease,
       builder: (context, sky, _) {
         // the bar's colours over the sky (Today) and over the system's background (the other tabs)
@@ -303,7 +326,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, SingleTickerPr
             // system's background)
             child: DecoratedBox(
               decoration: onToday
-                  ? BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [sky.sky, sky.sky, sky.sky2], stops: const [0, .14, 1]))
+                  ? BoxDecoration(gradient: sky.gradient)
                   : BoxDecoration(color: pal.bg),
               child: Stack(
                 children: [

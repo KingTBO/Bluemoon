@@ -164,10 +164,32 @@ Sun sunTimes(PlaceInfo pi, [int? at]) {
   return s;
 }
 
+/// How high the sun stands (degrees above the horizon, below it when negative) and its hour angle in degrees (0 at noon,
+/// under 0 in the morning, over 0 in the afternoon, 180 at midnight). The same NOAA sums as [solar], taken at the very
+/// moment instead of once a day, so the sky can follow it without a step (0.291.0).
+({double alt, double hour}) sunHeight(PlaceInfo pi, [int? at]) {
+  final ms = (at ?? Now.ms()) + pi.off * H;
+  final d = DateTime.fromMillisecondsSinceEpoch(ms.floor(), isUtc: true);
+  final n = (ms - DateTime.utc(d.year, 1, 0).millisecondsSinceEpoch) / D;
+  final g = 2 * math.pi / 365 * (n - 1.5);
+  final eq = 229.18 * (0.000075 + 0.001868 * math.cos(g) - 0.032077 * math.sin(g) - 0.014615 * math.cos(2 * g) - 0.040849 * math.sin(2 * g));
+  final dec = 0.006918 - 0.399912 * math.cos(g) + 0.070257 * math.sin(g) - 0.006758 * math.cos(2 * g) + 0.000907 * math.sin(2 * g) - 0.002697 * math.cos(3 * g) + 0.00148 * math.sin(3 * g);
+  final mins = (ms / D - (ms / D).floorToDouble()) * 1440;
+  final hour = ((mins + eq + 4 * pi.lon - 60 * pi.off) / 4) % 360 - 180;
+  final la = pi.lat * math.pi / 180;
+  final up = math.sin(la) * math.sin(dec) + math.cos(la) * math.cos(dec) * math.cos(hour * math.pi / 180);
+  return (alt: math.asin(up.clamp(-1.0, 1.0)) * 180 / math.pi, hour: hour);
+}
+
 double smooth(double x) {
   x = x.clamp(0.0, 1.0);
   return x * x * (3 - 2 * x);
 }
+
+/// How near it is to midnight on a clock there: 0 until 21:00, 1 at 00:00, 0 again from 03:00 (0.291.0). Only as far as
+/// the night is really dark: nothing before the sun is 12 degrees down, all of it from 18, so a light northern summer
+/// night has none. [hp]: the hour there ([placeHour]); [alt]: the sun's height ([sunHeight]).
+double midnightAmt(double hp, double alt) => smooth(1 - math.min(hp, 24 - hp) / 3) * smooth((-alt - 12) / 6);
 
 const double fade = 1 / 3;
 double dist(double a, double b) {

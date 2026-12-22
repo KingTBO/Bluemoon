@@ -56,6 +56,12 @@ class SkyNow {
     final pi = placeInfo(s.place, now), sun = sunTimes(pi, now), hp = placeHour(pi, now);
     return SkyNow(pi, sun, hp, moonAmt(hp, sun), skyAt(hp, sun));
   }
+
+  /// Today's colours for the sun's height there right now (0.291.0). [dim]: the phone is in dark mode.
+  static SkyTheme look(Store s, int now, {required bool dim}) {
+    final pi = placeInfo(s.place, now), h = sunHeight(pi, now);
+    return SkyTheme.real(h.alt, h.hour, dim: dim, midnight: midnightAmt(placeHour(pi, now), h.alt));
+  }
 }
 
 /// Today, built to match the web app's Today screen (js/app.js updateToday) before the creative team's design arrives:
@@ -853,11 +859,11 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
               child: Stack(
               key: _stackKey,
               children: [
-                // the sky: the top colour, fading into the bottom colour from 14% down
+                // the sky, top to horizon (lib/ui/sky.dart)
                 Positioned.fill(
                   child: DecoratedBox(
                     decoration: BoxDecoration(
-                      gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [c.sky, c.sky, c.sky2], stops: const [0, .14, 1]),
+                      gradient: c.gradient,
                     ),
                   ),
                 ),
