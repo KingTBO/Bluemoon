@@ -1,4 +1,4 @@
-// The real stars over a place at a moment, for 轻伴's Today at night (0.292.0; Tengbo, 2026-12-22, on the 70 white dots
+// The real stars over a place at a moment, for 轻伴's Today at night (0.294.0; Tengbo, 2026-12-22, on the 70 white dots
 // Today had: "它完全现在没有这个星空的感觉 对我看来只是点", then picked "丙 头顶真实的星"). Sums only, on the phone: the
 // catalogue (star_cat.g.dart), the place the sky already comes from (a city's coordinates, never more) and the clock.
 import 'dart:math' as math;

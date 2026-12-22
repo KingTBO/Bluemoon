@@ -879,7 +879,7 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
                   child: AnimatedBuilder(
                     animation: _qbMotion,
                     builder: (_, child) => Transform.translate(offset: qb ? _qbMotion.lean * -4 : Offset.zero, child: child),
-                    // 轻伴 at night (0.292.0; Tengbo picked "丙 头顶真实的星"): the real stars over her city, twinkling
+                    // 轻伴 at night (0.294.0; Tengbo picked "丙 头顶真实的星"): the real stars over her city, twinkling
                     // (lib/ui/qb_stars.dart). They end where the dial does; on a page laid out the old way (a break, a
                     // cheat day) where the old stars ended, 322 points down, clear of the words under the disc
                     child: qbSky
@@ -1883,10 +1883,12 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
   /// [dim]: a cheat day is on, so Start looks closed; a tap still says how to open it (Tengbo, 2026-12-17: "开始断食的这个键
   /// 就应该不能被按了 … 如果说用户要去按 那这个键就会去提醒").
   Widget _actButton(SkyTheme c, String label, bool ending, bool rest, {VoidCallback? tap, bool quiet = false, bool dim = false}) {
-    final p = Palette.of(context);
     final glass = ending || quiet;
-    // on the season's paper Start is seal red with cream words, as setup's buttons are, and the glass has an ink hairline
-    final bg = glass ? c.glass : (c.paper ? SpringColors.seal : p.tint), fg = glass ? c.ink : (c.paper ? const Color(0xFFFBF6EC) : p.onTint);
+    // Start is solid in the sky's own ink, white at night and near black by day, so it belongs to every sky and is still
+    // the one solid thing on the page (Tengbo, 2026-12-22, of the yellow one on the real sky: "why the start fast button
+    // here is not aligned with the background color", picked "乙 墨色实心"); on the season's paper it is seal red with
+    // cream words, as setup's buttons are, and the glass has an ink hairline
+    final bg = glass ? c.glass : (c.paper ? SpringColors.seal : c.ink), fg = glass ? c.ink : (c.paper ? const Color(0xFFFBF6EC) : c.onInk);
     final fill = ending ? c.ink.withValues(alpha: .16) : const Color(0x29000000);
     final btn = AnimatedBuilder(
       animation: _hold,

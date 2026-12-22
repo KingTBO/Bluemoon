@@ -1,4 +1,4 @@
-// 轻伴's night sky on Today is the real one (0.292.0; Tengbo, 2026-12-22: "月亮背景后的星空 … 它完全现在没有这个星空的感觉
+// 轻伴's night sky on Today is the real one (0.294.0; Tengbo, 2026-12-22: "月亮背景后的星空 … 它完全现在没有这个星空的感觉
 // 对我看来只是点 没有这种blingbling的感觉", and picked "丙 头顶真实的星" from a page that moves): the stars the eye can
 // see, where they stand over her city just now, as large as they are bright and in their own colour, twinkling. Nothing
 // crosses the sky, they stand still with Reduce Motion, in Low Power Mode and while the page is not in front, and

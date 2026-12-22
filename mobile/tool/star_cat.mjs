@@ -1,4 +1,4 @@
-// Writes lib/core/star_cat.g.dart: the stars 轻伴's Today draws at night (0.292.0; Tengbo picked "丙 头顶真实的星",
+// Writes lib/core/star_cat.g.dart: the stars 轻伴's Today draws at night (0.294.0; Tengbo picked "丙 头顶真实的星",
 // 2026-12-22). Every star down to magnitude 5.0, about what a dark sky shows the eye: where it is (right ascension and
 // declination, J2000), how bright (visual magnitude) and what colour (B−V).
 //

@@ -11,6 +11,7 @@ import 'package:fasting_app/screens/today.dart' show SkyNow;
 import 'package:fasting_app/state/store.dart';
 import 'package:fasting_app/ui/oklch.dart';
 import 'package:fasting_app/ui/sky.dart';
+import 'package:fasting_app/ui/today_parts.dart' show Glass;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -146,6 +147,59 @@ void main() {
         for (final ink in [s.ink, s.ink2]) {
           expect(reads(ink, s), greaterThan(7), reason: 'midnight $m sun $alt');
         }
+      }
+    }
+  });
+
+  // 0.293.0 (Tengbo, 2026-12-22, picked "乙 墨色实心"): Start fast is solid in the sky's ink
+  test('a button in the sky\'s ink stands out from every sky, and its words read on it', () {
+    var low = 99.0;
+    for (final dim in [false, true]) {
+      for (final c in cities.entries) {
+        for (final mo in [3, 6, 9, 12]) {
+          final day = DateTime.utc(2026, mo, 21).millisecondsSinceEpoch;
+          for (var m = 0; m < 1440; m++) {
+            final s = skyIn(c.value, day + m * minute, dim: dim);
+            expect(contrast(s.onInk, s.ink), greaterThan(15), reason: '${c.key} $mo $m');
+            // where the button stands, from 77% to 93% down the page
+            for (final b in s.bands.sublist(10, 13)) {
+              low = math.min(low, contrast(s.ink, b));
+            }
+          }
+        }
+      }
+    }
+    printOnFailure('lowest $low');
+    expect(low, greaterThanOrEqualTo(3), reason: 'the edge of a control wants 3:1');
+  });
+
+  testWidgets('Start fast is solid in the sky\'s ink, day and night, light and dark', (t) async {
+    deviceZoneName = 'Europe/Oslo';
+    const size = Size(412, 915);
+    await t.binding.setSurfaceSize(size);
+    t.view.physicalSize = size * t.view.devicePixelRatio;
+    addTearDown(t.view.resetPhysicalSize);
+    var n = 0;
+    for (final dark in [false, true]) {
+      for (final at in [DateTime(2026, 6, 21, 12), DateTime(2026, 12, 22, 0, 0), DateTime(2026, 12, 22, 15, 50)]) {
+        pinNow(at, t);
+        SharedPreferences.setMockInitialValues({'lightly:v1': seeded(extra: {'theme': dark ? 'dark' : 'light', 'ramOn': false})});
+        final s = Store();
+        await s.load();
+        expect(s.cur, isNull);
+        await t.pumpWidget(App(key: ValueKey(n++), store: s));
+        await step(t, 1500);
+        final sky = SkyScope.of(t.element(find.byKey(const ValueKey('orb'))));
+        final act = t.widget<Glass>(find.byKey(const ValueKey('act')));
+        final words = t.widget<Text>(find.descendant(of: find.byKey(const ValueKey('act')), matching: find.byType(Text)));
+        expect(sky.paper, isFalse);
+        expect(act.color, sky.ink, reason: '$dark $at');
+        expect(act.color.a, 1, reason: 'solid, not glass');
+        expect(act.blur, 0);
+        expect(words.style!.color, sky.onInk);
+        expect(contrast(words.style!.color!, act.color), greaterThan(15));
+        expect(sky.ink, dark || at.hour != 12 ? const Color(0xFFFFFFFF) : const Color(0xFF1C1C1E), reason: 'white on a dark sky, near black on a light one');
+        await t.pumpWidget(const SizedBox());
       }
     }
   });

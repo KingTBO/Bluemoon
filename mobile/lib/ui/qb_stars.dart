@@ -1,4 +1,4 @@
-// 轻伴's night sky on Today (0.292.0): the real stars over her city, glowing and twinkling.
+// 轻伴's night sky on Today (0.294.0): the real stars over her city, glowing and twinkling.
 //
 // Tengbo, 2026-12-22, on the 70 white dots Today had: "月亮背景后的星空 … 我一直都不是很满意 它完全现在没有这个星空的感觉
 // 对我看来只是点 没有这种blingbling的感觉", and from a page that moves (会闪的星, 加一条银河, 头顶真实的星) picked
