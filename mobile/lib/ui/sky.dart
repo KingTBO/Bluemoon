@@ -45,6 +45,10 @@ class SkyTheme {
   /// The sky's colour behind Today's curve (about 70% down), for the gaps cut round its dots.
   Color get behindTrack => band == null ? sky : band![9];
 
+  /// The words on a solid button in the sky's ink (Today's Start fast, 0.292.0): dark on the white ink of a dark sky, white on
+  /// the dark ink of a light one, and whichever reads while one sky fades into the other.
+  Color get onInk => ink.computeLuminance() > .4 ? _k : _w;
+
   LinearGradient get gradient => LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: bands, stops: bandStops);
 
   static const _w = Color(0xFFFFFFFF), _wi2 = Color(0xCCEBEBF5), _k = Color(0xFF1C1C1E);

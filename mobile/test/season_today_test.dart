@@ -18,6 +18,8 @@ import 'package:fasting_app/core/lunar.dart';
 import 'package:fasting_app/ui/orb.dart';
 import 'package:fasting_app/ui/sky.dart';
 import 'package:fasting_app/ui/spring_card.dart';
+import 'package:fasting_app/ui/spring_look.dart';
+import 'package:fasting_app/ui/today_parts.dart' show Glass;
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -179,6 +181,8 @@ void main() {
           expect(find.descendant(of: k('springSeal'), matching: find.text(ch)), findsWidgets, reason: '$seal has $ch');
         }
         expect(find.textContaining('雨水'), findsNothing, reason: 'no 节气 on Today: "太满了"');
+        // 0.292.0 put Start in the sky's ink on the everyday skies; the paper keeps its seal red
+        expect(t.widget<Glass>(k('act')).color, SpringColors.seal, reason: 'seal-red Start at $h');
         expect(t.takeException(), isNull);
         await t.pumpWidget(const SizedBox());
       }
