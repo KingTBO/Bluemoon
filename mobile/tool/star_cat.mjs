@@ -1,6 +1,7 @@
 // Writes lib/core/star_cat.g.dart: the stars 轻伴's Today draws at night (0.294.0; Tengbo picked "丙 头顶真实的星",
-// 2026-12-22). Every star down to magnitude 5.0, about what a dark sky shows the eye: where it is (right ascension and
-// declination, J2000), how bright (visual magnitude) and what colour (B−V).
+// 2026-12-22). Every star down to magnitude 6.0, the faintest a dark sky shows the eye (to 5.0 until 0.300.0, when he
+// could not tell the sky was a real one: the many faint stars are what make the few bright ones stand out): where it
+// is (right ascension and declination, J2000), how bright (visual magnitude) and what colour (B−V).
 //
 // The numbers are d3-celestial's stars.6.json (https://github.com/ofrohn/d3-celestial, data/stars.6.json; BSD 3-Clause,
 // © 2015 Olaf Frohn, assets/licenses/d3-celestial.txt), which takes them from XHIP: An Extended Hipparcos Compilation
@@ -19,7 +20,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const src = process.argv[2];
 if (!src) throw new Error('usage: node tool/star_cat.mjs <path to stars.6.json>');
 const SHA = '0297b8fa3adfbce1dc26566f61c4abcc1df4f29c6a28729ca06b56d1c6d25602';
-const LIMIT = 5.0;
+const LIMIT = 6.0;
 
 const raw = readFileSync(src);
 const sha = createHash('sha256').update(raw).digest('hex');

@@ -114,6 +114,8 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
 
   // 轻伴's seals round the fasting moon (0.290.0): how they are turned and lean, and the stage a held seal says in the card
   final _qbMotion = QbMotion();
+  // a finger rests on the open sky: the figures' lines and names show for as long (0.300.0, lib/ui/qb_stars.dart)
+  final _skyHeld = ValueNotifier<bool>(false);
   String? _qbPeek;
 
   // First-time hints (ui/first_hints.dart): whether step 2 still waits for Start's toast to go, and where
@@ -171,6 +173,7 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
     _kindle.dispose();
     _moonInfo.dispose();
     _qbMotion.dispose();
+    _skyHeld.dispose();
     MoonCloseUp.onOpen = null;
     if (s.showBody != null) s.showBody = null;
     if (s.showPass != null) s.showPass = null;
@@ -853,6 +856,23 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
             // the real stars (0.294.0 in 轻伴; Bluemoon too since 0.297.0, Tengbo 2026-12-22: "在轻伴上我们更新了月亮后面的星空
             // 我想把这个星空也更新到bluemoon 上")
             final qbSky = QbSky.real;
+            // where the sky ends, and the open sky a finger may rest on for the figures' lines (0.300.0): under the bar,
+            // above the card, off the moon. A seal takes its own touch first, and a tap anywhere is what it was
+            final skyFloor = qbL ? starAt.dy + discSize / 2 + QbToday.pad : 322.0, skyDiscR = qbL ? discSize * 95 / 236 : 95 * ds;
+            // the season's seal with the lunar date stands in the sky on 轻伴's paper
+            final skySeal = [if (qbL && c.paper && lunarOf(dayKey(t)) != null) Rect.fromLTWH(w - 46, starAt.dy - discSize / 2 - QbToday.pad - 2, 34, 84)];
+            // 轻伴's seals round the moon, where they rest
+            final skySpots = [
+              if (qb && showNow)
+                for (final g in QbToday.spots(discSize, QbToday.stages(el, goal), el < goal ? (el / goal).clamp(0.0, 1.0) : null)) Rect.fromCircle(center: starAt + g.at, radius: g.state == 2 ? 24 : 14),
+            ];
+            bool openSky(Offset global) {
+              final box = _stackKey.currentContext?.findRenderObject();
+              if (!qbSky || !QbSky.lines || box is! RenderBox || QbSky.show(c.stars, c.paper) <= .01) return false;
+              final p = box.globalToLocal(global);
+              return p.dy > navBottom + 4 && p.dy < skyFloor && (p - starAt).distance > skyDiscR + 6;
+            }
+
             return GestureDetector(
               key: const ValueKey('todayPull'),
               behavior: HitTestBehavior.translucent,
@@ -862,6 +882,18 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
               onVerticalDragUpdate: _vMove,
               onVerticalDragEnd: (d) => _vEnd(d.primaryVelocity ?? 0),
               onVerticalDragCancel: () => _vEnd(0),
+              child: RawGestureDetector(
+              behavior: HitTestBehavior.translucent,
+              excludeFromSemantics: true,
+              gestures: {
+                SkyHoldRecognizer: GestureRecognizerFactoryWithHandlers<SkyHoldRecognizer>(() => SkyHoldRecognizer(allow: openSky), (r) {
+                  r
+                    ..allow = openSky
+                    ..onLongPressStart = ((_) => _skyHeld.value = true)
+                    ..onLongPressEnd = ((_) => _skyHeld.value = false)
+                    ..onLongPressCancel = (() => _skyHeld.value = false);
+                }),
+              },
               child: Stack(
               key: _stackKey,
               children: [
@@ -899,7 +931,25 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
                     // (lib/ui/qb_stars.dart). They end where the dial does; on a page laid out the old way (a break, a
                     // cheat day) where the old stars ended, 322 points down, clear of the words under the disc
                     child: qbSky
-                        ? QbStars(opacity: QbSky.show(c.stars, c.paper), disc: starAt, discR: qbL ? discSize * 95 / 236 : 95 * ds, floor: qbL ? starAt.dy + discSize / 2 + QbToday.pad : 322, lat: sk.pi.lat, lon: sk.pi.lon, ms: t, warm: c.paper)
+                        ? QbStars(
+                            opacity: QbSky.show(c.stars, c.paper),
+                            disc: starAt,
+                            discR: skyDiscR,
+                            floor: skyFloor,
+                            lat: sk.pi.lat,
+                            lon: sk.pi.lon,
+                            ms: t,
+                            warm: c.paper,
+                            zh: zh,
+                            held: _skyHeld,
+                            // no name on the bar, on the season's seal, or among 轻伴's seals round the moon, and no line through a seal
+                            keep: [Rect.fromLTRB(0, 0, w, navBottom + 4), ...skySeal, ...skySpots],
+                            gaps: [
+                              for (final r in skySeal) RRect.fromRectAndRadius(r, const Radius.circular(6)),
+                              for (final r in skySpots) RRect.fromRectAndRadius(r, Radius.circular(r.width / 2)),
+                            ],
+                            nameR: qb ? discSize / 2 + QbToday.pad + 4 : null,
+                          )
                         : CustomPaint(
                             key: const ValueKey('stars'),
                             painter: StarsPainter(c.stars, starAt, qbL ? discSize * 95 / 236 : 95 * ds),
@@ -1173,6 +1223,7 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
                     ),
                   ),
               ],
+              ),
               ),
             );
           },
