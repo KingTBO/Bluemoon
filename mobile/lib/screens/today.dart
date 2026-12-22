@@ -844,7 +844,14 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
                   right: 0,
                   top: 0,
                   height: 420,
-                  child: CustomPaint(painter: StarsPainter(c.stars, Offset(w / 2, discTop + (box.maxHeight - fixed - discSize).clamp(0, 1e9) * 2 / 9 + discSize / 2), 95 * ds)),
+                  // 轻伴's fasting moon stands lower and is larger than the disc these stars were set round (0.287.0), so a few
+                  // showed on its dark side: the stars leave room for the moon where it stands
+                  child: CustomPaint(
+                    key: const ValueKey('stars'),
+                    painter: qb
+                        ? StarsPainter(c.stars, Offset(w / 2, discTop + ((box.maxHeight - fixed - discSize).clamp(0, 1e9) + QbToday.air) / 2 + QbToday.pad + discSize / 2), discSize * 95 / 236)
+                        : StarsPainter(c.stars, Offset(w / 2, discTop + (box.maxHeight - fixed - discSize).clamp(0, 1e9) * 2 / 9 + discSize / 2), 95 * ds),
+                  ),
                 ),
                 Padding(
                   padding: EdgeInsets.only(top: top, bottom: bottom),

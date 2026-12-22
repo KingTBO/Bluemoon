@@ -45,7 +45,7 @@ class StarsPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(StarsPainter o) => o.opacity != opacity || o.disc != disc;
+  bool shouldRepaint(StarsPainter o) => o.opacity != opacity || o.disc != disc || o.discR != discR;
 }
 
 /// The timeline under the timer: a gentle arc from start to finish (viewBox 342 x 64, M8 52 Q171 4 334 52),

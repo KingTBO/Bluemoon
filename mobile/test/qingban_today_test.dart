@@ -16,6 +16,7 @@ import 'package:fasting_app/state/store.dart';
 import 'package:fasting_app/ui/sky.dart';
 import 'package:fasting_app/ui/spring_card.dart';
 import 'package:fasting_app/ui/today_dial.dart';
+import 'package:fasting_app/ui/today_parts.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -285,6 +286,18 @@ void main() {
       expect(below, greaterThanOrEqualTo(QbToday.air / 2 - .01), reason: 'the moon\'s stages clear of the card');
       expect(below, lessThanOrEqualTo(90), reason: 'no empty stretch between the moon and the card: $below');
       if (size.height >= 932) expect(disc.width, greaterThan(300), reason: 'on a tall phone the moon is larger than it was');
+    });
+  }
+
+  // 0.287.0 moved the fasting moon down and made it larger, and the stars kept the clearing of the old disc: at night a
+  // few showed on the moon's dark side.
+  for (final size in const [Size(440, 956), Size(393, 852), Size(375, 667), Size(360, 800)]) {
+    testWidgets('the stars leave room for the fasting moon where it stands (${size.width.toInt()}x${size.height.toInt()})', (t) async {
+      await openFast(t, size: size, inH: 1.7);
+      final stars = t.widget<CustomPaint>(k('stars')).painter! as StarsPainter;
+      final at = t.getTopLeft(k('stars')), disc = t.getRect(k('orb'));
+      expect(((at + stars.disc) - disc.center).distance, lessThan(1), reason: 'the clearing ${at + stars.disc} is centred on the moon ${disc.center}');
+      expect(stars.discR, greaterThanOrEqualTo(disc.width * 84 / 236 + 6), reason: 'and is wider than the moon');
     });
   }
 
