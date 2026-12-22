@@ -103,6 +103,10 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
   // what the moon's close-up says; null when a tap on the moon opens nothing (no fast or eating window, a break, the sun)
   final _moonInfo = ValueNotifier<MoonInfo?>(null);
 
+  // 轻伴's seals round the fasting moon (0.290.0): how they are turned and lean, and the stage a held seal says in the card
+  final _qbMotion = QbMotion();
+  String? _qbPeek;
+
   // First-time hints (ui/first_hints.dart): whether step 2 still waits for Start's toast to go, and where
   // the things they point at were drawn on the last frame, in Today's own coordinates.
   bool _upWait = false, _orbOpens = false;
@@ -157,6 +161,7 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
     _hold.dispose();
     _kindle.dispose();
     _moonInfo.dispose();
+    _qbMotion.dispose();
     MoonCloseUp.onOpen = null;
     if (s.showBody != null) s.showBody = null;
     if (s.showPass != null) s.showPass = null;
@@ -857,11 +862,16 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
                   height: 420,
                   // 轻伴's moon stands lower and is larger than the disc these stars were set round (0.287.0), so a few
                   // showed on its dark side: the stars leave room for the moon where it stands
-                  child: CustomPaint(
-                    key: const ValueKey('stars'),
-                    painter: qbL
-                        ? StarsPainter(c.stars, Offset(w / 2, discTop + ((box.maxHeight - fixed - discSize).clamp(0, 1e9) + QbToday.air) / 2 + QbToday.pad + discSize / 2), discSize * 95 / 236)
-                        : StarsPainter(c.stars, Offset(w / 2, discTop + (box.maxHeight - fixed - discSize).clamp(0, 1e9) * 2 / 9 + discSize / 2), 95 * ds),
+                  // and they lie far behind it: as the phone leans they go the other way, a few points (0.290.0)
+                  child: AnimatedBuilder(
+                    animation: _qbMotion,
+                    builder: (_, child) => Transform.translate(offset: qb ? _qbMotion.lean * -4 : Offset.zero, child: child),
+                    child: CustomPaint(
+                      key: const ValueKey('stars'),
+                      painter: qbL
+                          ? StarsPainter(c.stars, Offset(w / 2, discTop + ((box.maxHeight - fixed - discSize).clamp(0, 1e9) + QbToday.air) / 2 + QbToday.pad + discSize / 2), discSize * 95 / 236)
+                          : StarsPainter(c.stars, Offset(w / 2, discTop + (box.maxHeight - fixed - discSize).clamp(0, 1e9) * 2 / 9 + discSize / 2), 95 * ds),
+                    ),
                   ),
                 ),
                 Padding(
@@ -887,7 +897,7 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
                                 height: discSize + 2 * QbToday.pad,
                                 child: IgnorePointer(
                                   child: ExcludeSemantics(
-                                    child: QbDialView(c: c, box: discSize, stages: showNow ? QbToday.stages(el, goal) : const [], edge: el < goal ? (el / goal).clamp(0.0, 1.0) : null),
+                                    child: QbDialView(c: c, box: discSize, stages: showNow ? QbToday.stages(el, goal) : const [], edge: el < goal ? (el / goal).clamp(0.0, 1.0) : null, motion: _qbMotion),
                                   ),
                                 ),
                               ),
@@ -917,21 +927,23 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
                             if (c.paper && lunarOf(dayKey(t)) != null)
                               Positioned(left: qbL ? QbToday.pad + discSize / 2 + w / 2 - 16 - 26 : discSize + 10, top: qbL ? 0 : 2, child: SpringSeal(lunarOf(dayKey(t))!.name)),
                             // each stage's seal opens its own page of 身体此刻 (0.288.0; Tengbo, 2026-12-21: "点那个印记的时候
-                            // 弹窗可以看到完整信息"): 44 pt round the seal, above the moon's own tap
+                            // 弹窗可以看到完整信息"): 44 pt round the seal, above the moon's own tap. Since 0.290.0 a seal can
+                            // also be held, to read its stage in the card, and dragged round the moon
                             if (qb && showNow)
-                              for (final sp in QbToday.spots(discSize, QbToday.stages(el, goal), el < goal ? (el / goal).clamp(0.0, 1.0) : null))
-                                Positioned(
-                                  left: QbToday.pad + discSize / 2 + sp.at.dx - 22,
-                                  top: QbToday.pad + discSize / 2 + sp.at.dy - 22,
-                                  width: 44,
-                                  height: 44,
-                                  child: Semantics(
-                                    button: true,
-                                    label: '${nowTx[sp.id]!.n[1]}，${sp.state == 2 ? '现在' : (sp.state == 1 ? '已过' : '还没到')}，看这一段',
-                                    excludeSemantics: true,
-                                    child: GestureDetector(key: ValueKey('qbSeal_${sp.id}'), behavior: HitTestBehavior.opaque, onTap: () => nowSheet(context, s, at: sp.id)),
-                                  ),
+                              Positioned(
+                                left: 0,
+                                top: 0,
+                                width: discSize + 2 * QbToday.pad,
+                                height: discSize + 2 * QbToday.pad,
+                                child: QbSeals(
+                                  box: discSize,
+                                  stages: QbToday.stages(el, goal),
+                                  edge: el < goal ? (el / goal).clamp(0.0, 1.0) : null,
+                                  motion: _qbMotion,
+                                  onOpen: (id) => nowSheet(context, s, at: id),
+                                  onPeek: (id) => setState(() => _qbPeek = id),
                                 ),
+                              ),
                           ],
                         ),
                       ),
@@ -959,6 +971,8 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
                                 ? AnimatedBuilder(animation: _kindle, builder: (context, _) => Flame(key: const ValueKey('bodyFlame'), size: 26, box: 30, scale: _kScale(_kv), glow: _kGlow(_kv)))
                                 : null,
                             onTap: showNow ? () => nowSheet(context, s) : null,
+                            peek: showNow ? _qbPeek : null,
+                            at: t,
                           ),
                         ),
                         Container(height: .5, margin: const EdgeInsets.fromLTRB(16, 12, 16, 0), color: c.ink.withValues(alpha: .12)),
