@@ -4,7 +4,10 @@
 // 对我看来只是点 没有这种blingbling的感觉", and from a page that moves (会闪的星, 加一条银河, 头顶真实的星) picked
 // "丙 头顶真实的星". The stars are the ones the eye can see from a dark place (core/stars.dart), where they stand just
 // now over the place the sky already comes from, as large as they are bright and in their own colour, each breathing
-// on its own slow rhythm, and now and then one flares for a second.
+// on its own rhythm, and now and then one flares for a second. Since 0.299.0 they twinkle at "活一档": the slow breath
+// of the first build read as a still picture ("它不闪的时候像一张壁纸，像是个假的星空一样 … 需要更加的活跃一点"), so the
+// breath is about twice as fast, the brighter stars carry a quick shimmer and one flares about every 1.4 seconds;
+// he picked it over "活两档", where every star shimmers.
 //
 // What stays out, so Today stays calm: nothing crosses the sky (no shooting star; the stars themselves turn with the
 // Earth, a point or two a minute), no sound and no buzz, and with Reduce Motion, in Low Power Mode or with the switch
@@ -50,8 +53,16 @@ class QbSky {
   /// The stars fade out over the last points above the foot of the sky, and from the moon's clearing outwards.
   static const fade = 56.0, rim = 20.0;
 
-  /// A star flares about once in this many seconds, for [flareFor] seconds.
-  static const flareEvery = 2.7, flareFor = 1.1;
+  /// How a star twinkles. Its breath: one in [breath].$1 seconds and up to [breath].$2 more, under a slower swell
+  /// ([swellT], the same way), from full down by its own depth and [deeper]. Over that, on the stars brighter than
+  /// magnitude [shimmerMag], a quick shimmer that takes up to [shimmer] of the light away, two fine waves ([quickA],
+  /// [quickB], seconds) that never fall in step, as the air does to a real star.
+  static const breathT = (1.4, 2.2), swellT = (3.0, 4.0), deeper = .1;
+  static const shimmer = .24, shimmerMag = 3.6, quickA = (.42, .5), quickB = (.67, .6);
+
+  /// A star flares about once in this many seconds, for [flareFor] seconds, [flareGain] brighter at its height; and
+  /// [flares] of them go their own ways at once.
+  static const flareEvery = 1.4, flareFor = .9, flareGain = 1.0, flares = 1;
 
   /// How large a star is drawn (its core's radius is .62 of this) and how strong, by its magnitude.
   static double size(double mag) => math.max(.45, 2.35 - .42 * mag);
@@ -78,22 +89,26 @@ class QbSky {
     return v - v.floorToDouble();
   }
 
-  /// How bright star [i] of magnitude [mag] is at [t] seconds, as a share of its own strength (about .6 to 1): two slow
-  /// waves of its own, never in step with its neighbours. Standing still it is .8.
+  /// How bright star [i] of magnitude [mag] is at [t] seconds, as a share of its own strength (about .4 to 1): its
+  /// breath and, on the brighter ones, the quick shimmer, never in step with its neighbours. Standing still it is .8.
   static double breath(int i, double mag, double? t) {
     if (t == null) return .8;
     final f = _h(i, 12.9898, 43758.5453), f2 = _h(i, 78.233, 12543.21);
-    final amp = mag < 1.2 ? .34 : (mag < 3 ? .4 : .3);
-    return 1 - amp + amp * (.5 + .5 * math.sin(2 * math.pi * t / (2.6 + f * 4.2) + f * 6.28)) * (.7 + .3 * math.sin(2 * math.pi * t / (5 + f2 * 7) + f2 * 6.28));
+    final amp = (mag < 1.2 ? .34 : (mag < 3 ? .4 : .3)) + deeper;
+    final slow = 1 - amp + amp * (.5 + .5 * math.sin(2 * math.pi * t / (breathT.$1 + f * breathT.$2) + f * 6.28)) * (.7 + .3 * math.sin(2 * math.pi * t / (swellT.$1 + f2 * swellT.$2) + f2 * 6.28));
+    if (shimmer <= 0 || mag >= shimmerMag) return slow;
+    final f3 = _h(i, 39.3467, 9173.11), f4 = _h(i, 57.113, 26651.7);
+    return slow * (1 - shimmer * (.5 + .27 * math.sin(2 * math.pi * t / (quickA.$1 + f3 * quickA.$2) + f3 * 6.28) + .23 * math.sin(2 * math.pi * t / (quickB.$1 + f4 * quickB.$2) + f4 * 6.28)));
   }
 
   /// Which of [n] stars flares at [t] seconds and how far the flare has come (0 to 1 and back), or null when none does.
-  static ({int k, double v})? flare(double? t, int n) {
+  /// [way] is which of the [flares] it is: each keeps its own time and picks its own stars.
+  static ({int k, double v})? flare(double? t, int n, [int way = 0]) {
     if (t == null || n <= 0) return null;
-    final slot = (t / flareEvery).floor();
-    final q = (t - slot * flareEvery - _h(slot + 1, 3.7717, 9631.17) * (flareEvery - flareFor)) / flareFor;
+    final at = t + way * flareEvery * .47, slot = (at / flareEvery).floor();
+    final q = (at - slot * flareEvery - _h(slot + 1 + way * 17, 3.7717, 9631.17) * (flareEvery - flareFor)) / flareFor;
     if (q <= 0 || q >= 1) return null;
-    return (k: (_h(slot + 1, 91.3458, 47453.5453) * n).floor().clamp(0, n - 1), v: math.sin(math.pi * q));
+    return (k: (_h(slot + 1 + way * 31, 91.3458, 47453.5453) * n).floor().clamp(0, n - 1), v: math.sin(math.pi * q));
   }
 }
 
@@ -152,14 +167,19 @@ class QbStarsPainter extends StarsPainter {
       for (final s in stars)
         if (QbSky.size(s.mag) > .9 && QbSky.mask(Offset(s.x, s.y), disc, discR, floor) > .5) s.i,
     ];
-    final fl = QbSky.flare(time, bright.length);
+    // which stars flare just now, and how far each has come
+    final fl = <int, double>{};
+    for (var way = 0; way < QbSky.flares; way++) {
+      final f = QbSky.flare(time, bright.length, way);
+      if (f != null) fl[bright[f.k]] = math.max(fl[bright[f.k]] ?? 0, f.v);
+    }
     final out = <({Offset at, double r, double a, int tint, double ray, double rayA})>[];
     // faintest first, so the brightest lie on top
     for (final s in stars.reversed) {
       final p = Offset(s.x, s.y), m = QbSky.mask(p, disc, discR, floor);
       if (m <= 0) continue;
-      final tw = QbSky.breath(s.i, s.mag, time), f = fl != null && bright[fl.k] == s.i ? fl.v : 0.0;
-      final r0 = QbSky.size(s.mag), a = math.min(1.0, QbSky.strength(s.mag) * tw * (1 + f * .9)) * m * opacity;
+      final tw = QbSky.breath(s.i, s.mag, time), f = fl[s.i] ?? 0.0;
+      final r0 = QbSky.size(s.mag), a = math.min(1.0, QbSky.strength(s.mag) * tw * (1 + f * QbSky.flareGain)) * m * opacity;
       if (a <= .004) continue;
       // the brightest carry a small cross of light, and a flaring star grows one for its second
       final big = s.mag < 1.9, gl = (big ? .35 + .65 * tw : 0.0) + f;

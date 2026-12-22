@@ -194,24 +194,46 @@ void main() {
       expect(QbSky.mask(const Offset(30, 450 - 28), disc, 118, 450), closeTo(.5, .01));
     });
 
-    test('each star breathes on its own rhythm, gently, and stands at four fifths when still', () {
+    test('each star twinkles on its own rhythm, lively and never a blink, and stands at four fifths when still', () {
       expect(QbSky.breath(3, 2, null), .8);
-      var lo = 9.0, hi = 0.0;
+      var lo = 9.0, hi = 0.0, step = 0.0;
       for (var t = 0.0; t < 120; t += .05) {
         final v = QbSky.breath(3, 2, t);
         lo = math.min(lo, v);
         hi = math.max(hi, v);
-        // twenty steps a second are small ones: nothing blinks
-        expect((QbSky.breath(3, 2, t + .05) - v).abs(), lessThan(.03));
+        step = math.max(step, (QbSky.breath(3, 2, t + .05) - v).abs());
       }
-      expect(lo, inInclusiveRange(.58, .7));
-      expect(hi, inInclusiveRange(.95, 1.0));
+      // "活一档", Tengbo's pick (0.299.0): between two of the twenty pictures a second a star changes enough to be
+      // seen to twinkle (at first the most was three hundredths, which read as a still picture, "像一张壁纸"), and
+      // never so much that it blinks. Don't make it busier or calmer without asking.
+      expect(step, inExclusiveRange(.04, .09));
+      expect(lo, inInclusiveRange(.34, .45));
+      expect(hi, inInclusiveRange(.93, 1.0));
       // not in step with one another
       final same = [for (var i = 0; i < 40; i++) QbSky.breath(i, 2, 7.3)];
       expect(same.toSet().length, greaterThan(35));
     });
 
-    test('now and then one star flares for about a second, never two at once, and never when the sky stands still', () {
+    test('the quick shimmer is on the brighter stars; a faint one keeps to its breath, and none ever goes out', () {
+      var faint = 0.0, most = 0.0, lo = 9.0;
+      for (var t = 0.0; t < 60; t += .05) {
+        faint = math.max(faint, (QbSky.breath(700, 4.5, t + .05) - QbSky.breath(700, 4.5, t)).abs());
+      }
+      expect(faint, lessThan(.03));
+      for (var i = 0; i < 200; i++) {
+        for (final mag in const [.5, 2.0, 3.3, 4.5]) {
+          for (var t = 0.0; t < 60; t += .05) {
+            final v = QbSky.breath(i, mag, t);
+            most = math.max(most, (QbSky.breath(i, mag, t + .05) - v).abs());
+            lo = math.min(lo, v);
+          }
+        }
+      }
+      expect(most, lessThan(.13), reason: 'no star blinks');
+      expect(lo, greaterThan(.3));
+    });
+
+    test('every second or two one star flares for about a second, never two at once, and never when the sky stands still', () {
       expect(QbSky.flare(null, 30), isNull);
       expect(QbSky.flare(12, 0), isNull);
       var flares = 0, on = false;
@@ -226,7 +248,8 @@ void main() {
         if (f != null && !on) flares++;
         on = f != null;
       }
-      expect(flares, inInclusiveRange(90, 101), reason: 'one in about 2.7 seconds over four and a half minutes');
+      expect(QbSky.flares, 1);
+      expect(flares, inInclusiveRange(185, 200), reason: 'one in about 1.4 seconds over four and a half minutes');
       expect(who.length, greaterThan(15), reason: 'not the same star again and again');
     });
   });
