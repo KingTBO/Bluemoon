@@ -1,6 +1,8 @@
-d3-celestial (star positions, brightness and colour)
+d3-celestial (star positions, brightness and colour; the constellations' lines; the Milky Way's outline)
 https://github.com/ofrohn/d3-celestial
 Star data from XHIP: An Extended Hipparcos Compilation (Anderson E., Francis C., 2012).
+Constellation lines after the International Astronomical Union's constellation pages, with changes by Olaf Frohn.
+Milky Way outlines from the Milky Way Outline Catalog, Jose R. Vieira.
 
 BSD 3-Clause License
 

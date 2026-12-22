@@ -29,7 +29,8 @@ Future<void> main() async {
     yield LicenseEntryWithLineBreaks(['Noto Serif SC'], await rootBundle.loadString('assets/fonts/OFL-NotoSerifSC.txt'));
     // 轻伴's icons are Phosphor's (MIT; lib/ui/ph.dart)
     yield LicenseEntryWithLineBreaks(['Phosphor Icons'], await rootBundle.loadString('assets/licenses/phosphor.txt'));
-    // the stars of the night sky (轻伴 and Bluemoon) come from d3-celestial's catalogue (BSD 3-Clause; lib/core/star_cat.g.dart)
+    // the stars of the night sky, the figures' lines and the Milky Way (轻伴 and Bluemoon) come from d3-celestial (BSD 3-Clause;
+    // lib/core/star_cat.g.dart, lib/core/sky_figures.g.dart)
     yield LicenseEntryWithLineBreaks(['d3-celestial star catalogue'], await rootBundle.loadString('assets/licenses/d3-celestial.txt'));
   });
   // draw under the status bar and the navigation bar, so the sky reaches the edges (no navy strip at the bottom)
