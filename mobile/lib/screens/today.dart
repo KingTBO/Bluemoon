@@ -455,6 +455,10 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
     final left = math.max(1, ((((turnAt - hp) % 24 + 24) % 24) * 60).round());
     final evEn = moonNow ? 'Sunrise' : 'Sunset', evZh = moonNow ? '日出' : '日落';
     final skyTxt = countDown ? (zh ? '${hmTxt(left, zh)}后$evZh' : '$evEn in ${hmTxt(left, zh)}') : (zh ? '$evZh ' : '$evEn ') + clockH(turnAt);
+    // 轻伴 (0.301.0; Tengbo, 2026-12-22, of 「深夜 · 日出 06:36」: "有点多余 … 阐明的过多了。我们有多样的东西去阐明一件事情",
+    // picked "乙 地点加日出"): the sky and the disc already say that it is night, so the pill names where this sky is
+    // instead, 「商丘 · 日出 06:53」, and has no info sign; a tap opens the same sheet. Bluemoon's pill is as it was
+    final navPlace = isChina ? placeWord(s.place, zh) : null;
     final sunF = cur?.planId == 'sunna'; // a sunset fast after Ramadan (0.196.0)
     final chip = rmd || ramF ? _ramChip(t, rp) : (sunF ? _l('Sunset', '日落') : '${cur != null ? planById(cur.planId, cur.goalH).fast : p.fast}${_l('h', '小时')}');
 
@@ -960,7 +964,7 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
                   padding: EdgeInsets.only(top: top, bottom: bottom),
                   child: Column(
                     children: [
-                      _nav(c, moonNow, skyName, skyTxt, chip, zh, plan: !rmd && !ramF),
+                      _nav(c, moonNow, skyName, skyTxt, chip, zh, plan: !rmd && !ramF, place: navPlace),
                       if (offBar) _offBar(c, offA, chd, t),
                       // 轻伴 (0.288.0, and with no fast since 0.289.0): what room is left goes evenly above and below the
                       // moon, and the card sits on the button
@@ -1329,7 +1333,10 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
     });
   }
 
-  Widget _nav(SkyTheme c, bool moonNow, String skyName, String skyTxt, String chip, bool zh, {bool plan = true}) {
+  /// The bar over the sky: what the sky is and its next turn on the left, the plan on the right. With [place] (轻伴) the
+  /// left pill names the place instead of the sky, or the turn alone where the place has no name, and shows no info sign.
+  Widget _nav(SkyTheme c, bool moonNow, String skyName, String skyTxt, String chip, bool zh, {bool plan = true, String? place}) {
+    final name = place ?? skyName;
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
       child: Row(
@@ -1338,7 +1345,7 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
           Flexible(
             child: Semantics(
               button: true,
-              label: '$skyName, $skyTxt. ${_l('Opens an explanation.', '打开说明。')}',
+              label: '${name.isEmpty ? '' : '$name, '}$skyTxt. ${_l('Opens an explanation.', '打开说明。')}',
               excludeSemantics: true,
               child: GestureDetector(
                 onTap: () => skySheet(context, s),
@@ -1348,41 +1355,48 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
                   radius: BorderRadius.circular(999),
                   child: Container(
                     constraints: const BoxConstraints(minHeight: 44),
-                    padding: const EdgeInsets.fromLTRB(11, 0, 12, 0),
+                    padding: EdgeInsets.fromLTRB(11, 0, place == null ? 12 : 14, 0),
                     child: LayoutBuilder(
                       builder: (context, box) => Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         SkyGlyph(moon: moonNow, rim: c.rim, glow: true),
                         const SizedBox(width: 8),
-                        // the stage name never takes the room the times need (a second Flexible would split the space in half),
+                        // the name never takes the room the times need (a second Flexible would split the space in half),
                         // and on a narrow phone it gives way too: 71 pt is the glyph, the dot, the info icon and the gaps
-                        ConstrainedBox(
-                          constraints: BoxConstraints(maxWidth: math.max(0, math.min(120, box.maxWidth - 71))),
-                          child: Text(
-                            skyName,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: c.ink, height: 1.2),
+                        // (49 without the icon)
+                        if (name.isNotEmpty) ...[
+                          ConstrainedBox(
+                            constraints: BoxConstraints(maxWidth: math.max(0, math.min(120, box.maxWidth - (place == null ? 71 : 49)))),
+                            child: Text(
+                              name,
+                              key: const ValueKey('navName'),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: c.ink, height: 1.2),
+                            ),
                           ),
-                        ),
-                        const SizedBox(width: 8),
-                        Container(
-                          width: 3,
-                          height: 3,
-                          decoration: BoxDecoration(color: c.ink2, shape: BoxShape.circle),
-                        ),
-                        const SizedBox(width: 8),
+                          const SizedBox(width: 8),
+                          Container(
+                            width: 3,
+                            height: 3,
+                            decoration: BoxDecoration(color: c.ink2, shape: BoxShape.circle),
+                          ),
+                          const SizedBox(width: 8),
+                        ],
                         Flexible(
                           child: Text(
                             skyTxt,
+                            key: const ValueKey('navTurn'),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(fontSize: 13, color: c.ink2, height: 1.2, letterSpacing: -.1),
                           ),
                         ),
-                        const SizedBox(width: 6),
-                        LineIcon(Ph.cn(Ph.info, LineIcon.info), size: 16, stroke: 1.8, color: c.ink2),
+                        if (place == null) ...[
+                          const SizedBox(width: 6),
+                          LineIcon(Ph.cn(Ph.info, LineIcon.info), key: const ValueKey('navInfo'), size: 16, stroke: 1.8, color: c.ink2),
+                        ],
                       ],
                     ),
                     ),

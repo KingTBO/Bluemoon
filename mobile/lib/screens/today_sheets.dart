@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/cupertino.dart';
 
 import '../core/core.dart';
+import '../core/edition.dart';
 import '../native/haptics.dart';
 import '../state/store.dart';
 import '../ui/fmt.dart';
@@ -514,8 +515,13 @@ void skySheet(BuildContext context, Store s) {
   showSheet(context, (c) {
     final zh = Lang.of(c), now = _now(), sk = SkyNow.of(s, now), pol = sk.sun.polar != null;
     String l(String en, String z) => zh ? z : en;
+    // 轻伴's pill names the place and the clock time of the sky's next turn (0.301.0), so the line says that
+    final at = isChina ? placeWord(s.place, zh) : '';
+    final lede = isChina
+        ? '顶部写的是$at下一次日出或日落的时间，不是你的断食时间。'
+        : l('The pill counts to the next sunrise or sunset. It’s not your fast.', '顶部的小标签显示的是距离下一次日出或日落的时间，不是你的断食时间。');
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      SheetHead(l('Moon and sun', '月亮和太阳'), lede: l('The pill counts to the next sunrise or sunset. It’s not your fast.', '顶部的小标签显示的是距离下一次日出或日落的时间，不是你的断食时间。')),
+      SheetHead(l('Moon and sun', '月亮和太阳'), lede: lede),
       Group(children: [
         ValueRow(l('Sunrise', '日出'), value: pol ? '–' : clockH(sk.sun.rise)),
         ValueRow(l('Sunset', '日落'), value: pol ? '–' : clockH(sk.sun.set)),
