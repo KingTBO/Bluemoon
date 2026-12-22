@@ -61,7 +61,7 @@ class QbLight {
         gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: glass ? const [Color(0x1AFFFFFF), Color(0x00FFFFFF), Color(0x14000000)] : const [Color(0x33FFFFFF), Color(0x00FFFFFF), Color(0x2B000000)],
+          colors: glass ? const [Color(0x0FFFFFFF), Color(0x00FFFFFF), Color(0x0C000000)] : const [Color(0x1FFFFFFF), Color(0x00FFFFFF), Color(0x1A000000)],
           stops: const [0, .5, 1],
         ),
       );
@@ -112,14 +112,15 @@ class QbShadowPainter extends CustomPainter {
     const k = Color(0xFF000000);
     return switch (kind) {
       QbLiftKind.card => c.dark
-          ? [(const Color(0x80000000), 40, const Offset(0, 20))]
-          : [(s.withValues(alpha: .17), 34, const Offset(0, 16)), (s.withValues(alpha: .12), 4, const Offset(0, 1.5))],
+          ? [(const Color(0x6D000000), 40, const Offset(0, 20))]
+          : [(s.withValues(alpha: .145), 34, const Offset(0, 16)), (s.withValues(alpha: .10), 4, const Offset(0, 1.5))],
       QbLiftKind.pill => c.dark
-          ? [(const Color(0x59000000), 20, const Offset(0, 8))]
-          : [(s.withValues(alpha: .13), 18, const Offset(0, 8)), (s.withValues(alpha: .10), 3, const Offset(0, 1))],
-      QbLiftKind.button => [((tone ?? k).withValues(alpha: .35), 26, const Offset(0, 12)), (k.withValues(alpha: .18), 3, const Offset(0, 1))],
+          ? [(const Color(0x4C000000), 20, const Offset(0, 8))]
+          : [(s.withValues(alpha: .11), 18, const Offset(0, 8)), (s.withValues(alpha: .085), 3, const Offset(0, 1))],
+      // half of what 0.295.0 had: in the button's own colour it read as a glow under it, not as a shadow
+      QbLiftKind.button => [((tone ?? k).withValues(alpha: .175), 26, const Offset(0, 12)), (k.withValues(alpha: .09), 3, const Offset(0, 1))],
       // a glass button's shadow stays under it: with a fall it would show through the glass
-      QbLiftKind.glassButton => [(k.withValues(alpha: c.dark ? .35 : .10), 26, Offset.zero)],
+      QbLiftKind.glassButton => [(k.withValues(alpha: c.dark ? .175 : .05), 26, Offset.zero)],
     };
   }
 
@@ -229,19 +230,19 @@ class QbGlowPainter extends CustomPainter {
         disc + Offset(0, r * .22),
         r * .95,
         Paint()
-          ..color = QbLight.warm.withValues(alpha: .30)
+          ..color = QbLight.warm.withValues(alpha: .195)
           ..maskFilter = MaskFilter.blur(BlurStyle.normal, r * .17),
       );
       canvas.drawCircle(
         disc + Offset(0, r * .05),
         r * .99,
         Paint()
-          ..color = QbLight.warm.withValues(alpha: .26)
+          ..color = QbLight.warm.withValues(alpha: .17)
           ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5),
       );
     } else {
       // a light sky is bright already: the sun's light shows less on it than the moon's on the night
-      final k = strength(lit) * (c.dark ? 1 : .7);
+      final k = strength(lit) * (c.dark ? .65 : .455);
       final t = c.dark ? QbLight.tint(c, sun) : const Color(0xFFFFFFFF);
       final big = r * 3.7;
       canvas.drawCircle(disc, big, Paint()..shader = ui.Gradient.radial(disc, big, [for (final a in const [.30, .13, .04, .0]) t.withValues(alpha: a * k)], const [0, .3, .62, 1]));

@@ -43,8 +43,8 @@ class QbDay {
   /// none on the ink night or on any other sky.
   static double leafOn(SkyTheme c) => !c.paper || c.dark ? 0 : (1 - c.stars * 4).clamp(0.0, 1.0);
 
-  /// A flake to about every 1,870 square points of sky: 96 over a phone 393 wide.
-  static const per = 1870.0;
+  /// A flake to about every 2,340 square points of sky: 77 over a phone 393 wide.
+  static const per = 2340.0;
 
   /// The flakes keep this far from the disc and fade out over the last points above the card.
   static const rim = 8.0, rimFade = 18.0, foot = 52.0;
@@ -77,7 +77,7 @@ List<QbFlake> qbFlakes(Size size, double floor, Offset disc, double r) {
       final th = j / k * 2 * math.pi + rnd.nextDouble() * .9 + rot, rr = s * (.55 + rnd.nextDouble() * .6);
       pts.add(Offset(x + math.cos(th) * rr, y + math.sin(th) * rr * (.6 + rnd.nextDouble() * .5)));
     }
-    final alpha = .42 + rnd.nextDouble() * .34, period = 7 + rnd.nextDouble() * 11, phase = rnd.nextDouble() * 2 * math.pi;
+    final alpha = .36 + rnd.nextDouble() * .29, period = 7 + rnd.nextDouble() * 11, phase = rnd.nextDouble() * 2 * math.pi;
     final color = QbDay.gold[rnd.nextBool() ? 0 : 1];
     // every flake takes the same numbers from the seed, wherever the disc stands, so the sheet is the same sheet
     final d = (Offset(x, y) - disc).distance - r - QbDay.rim;
@@ -126,7 +126,7 @@ class QbDayPainter extends CustomPainter {
         ..addOval(Rect.fromCircle(center: disc, radius: r * .992)));
       if (c.paper && !c.dark) {
         // light cannot be added to cream paper: the sun warms the paper round it
-        final k = (.5 + .5 * b) * m, big = r * 2.5;
+        final k = (.5 + .5 * b) * m * .65, big = r * 2.5;
         canvas.drawCircle(
           disc,
           big,
@@ -139,8 +139,9 @@ class QbDayPainter extends CustomPainter {
             ),
         );
       } else {
-        // a bright sky swallows light laid over it, a dimmed one (the phone in dark mode) shows every bit of it
-        final tint = c.dark ? QbLight.tint(c, true) : const Color(0xFFFFF8EA), gain = c.dark ? .6 : 1.6;
+        // a bright sky swallows light laid over it, a dimmed one (the phone in dark mode) shows every bit of it;
+        // both about two thirds of what was first built (1.6 and .6), which Tengbo found too much
+        final tint = c.dark ? QbLight.tint(c, true) : const Color(0xFFFFF8EA), gain = c.dark ? .39 : 1.04;
         final k = (.55 + .45 * b) * m * gain, k2 = (.4 + .6 * b) * m * gain, big = r * 3.3, near = r * 1.5;
         double a(double x) => math.min(.9, x);
         canvas.drawCircle(disc, big, Paint()..shader = ui.Gradient.radial(disc, big, [for (final x in const [.34, .17, .05, .0]) tint.withValues(alpha: a(x * k))], const [.29, .445, .68, 1]));

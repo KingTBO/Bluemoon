@@ -316,7 +316,8 @@ void main() {
         expect(a[i].at, b[i].at);
         expect(a[i].period, inInclusiveRange(7, 18));
       }
-      expect(a.length, inInclusiveRange(80, 100));
+      // 77 since the gold was thinned by a fifth (Tengbo, 2026-12-22, picked "轻一档"); it was 96
+      expect(a.length, inInclusiveRange(65, 90));
       expect(qbFlakes(const Size(440, 956), 520, const Offset(220, 330), 130).length, greaterThan(a.length));
     });
   });
