@@ -15,7 +15,7 @@ class StarsPainter extends CustomPainter {
   final double opacity;
   final Offset disc; // centre of the disc, in this painter's coordinates
   final double discR;
-  StarsPainter(this.opacity, this.disc, this.discR);
+  StarsPainter(this.opacity, this.disc, this.discR, {super.repaint});
 
   static final List<List<double>> _stars = () {
     var s = 7;

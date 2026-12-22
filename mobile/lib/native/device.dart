@@ -89,6 +89,21 @@ class Device {
     }
   }
 
+  /// Whether the phone is saving its battery (Low Power Mode on an iPhone, Battery Saver on Android): 轻伴's stars stand
+  /// still then (0.292.0). False where it can't say. A test may say it itself.
+  @visibleForTesting
+  static bool? lowPowerIs;
+  static Future<bool> lowPower() async {
+    if (lowPowerIs != null) return lowPowerIs!;
+    try {
+      return await _ch.invokeMethod<bool>('lowPower') ?? false;
+    } on MissingPluginException {
+      return false;
+    } on PlatformException {
+      return false;
+    }
+  }
+
   /// Whether the phone is on a charger (or full on one). False where it can't say.
   static Future<bool> charging() async {
     try {
