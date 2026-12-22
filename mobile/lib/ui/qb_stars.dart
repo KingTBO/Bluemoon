@@ -8,7 +8,8 @@
 //
 // What stays out, so Today stays calm: nothing crosses the sky (no shooting star; the stars themselves turn with the
 // Earth, a point or two a minute), no sound and no buzz, and with Reduce Motion, in Low Power Mode or with the switch
-// off they stand still. Bluemoon keeps its own stars (StarsPainter).
+// off they stand still. Bluemoon has them too since 0.297.0 (Tengbo, 2026-12-22: "我想把这个星空也更新到bluemoon 上"),
+// in its own sky box at the top of the screen.
 import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
