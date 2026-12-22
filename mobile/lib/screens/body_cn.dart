@@ -26,8 +26,10 @@ import '../ui/theme.dart';
 import 'body_sheet.dart';
 import 'friends_sky_cn.dart' show cnSong;
 
-/// What a stage's page says under its name: what the body does, what a person may notice, what she can do, and the
-/// sources (their full names stand at the sheet's foot). Chen reads these before they change.
+/// What a stage's page says under its name: what the body does, what a person may notice and what she can do. `src`
+/// names the studies each page rests on; it is not shown on the page since 0.290.1 (Tengbo: "那个出处 都去掉 …
+/// 总结 一句话") and stays here so every claim keeps its source for whoever reviews the words. The sheet's foot says
+/// once that this is general knowledge, with the studies' full names behind 参考资料. Chen reads these before they change.
 const cnStage = <String, ({String what, String feel, List<String> todo, String src})>{
   'digest': (
     what: '胃和肠正在消化上一餐。血糖升高，胰岛素跟着升高，把糖送进细胞，用不完的先存进肝脏和肌肉。这一段身体在“存”，还没有开始“用”。',
@@ -66,6 +68,13 @@ const cnStage = <String, ({String what, String feel, List<String> todo, String s
     src: 'Cahill，2006；Finnell 等，2018',
   ),
 };
+
+/// The one line at the sheet's foot, in place of a source on every page (Tengbo, 2026-12-22: "以上仅为一般知识
+/// 不涉及医疗建议 断食阶段因人而异 就是要依据自己的身体条件来看").
+const cnBodyNote = '以上仅为一般知识，不涉及医疗建议。断食的阶段因人而异，请依据自己的身体状况来看。';
+
+/// The studies behind the pages, shown under 参考资料 when it is opened.
+const cnBodyRefs = 'Anton et al., Obesity, 2018；Cahill, Annu. Rev. Nutr., 2006；Bagherniya et al., Ageing Res. Rev., 2018；Browning et al., J. Lipid Res., 2012；Klein et al., Am. J. Physiol., 1993；Natalucci et al., Eur. J. Endocrinol., 2005；Anderson, Obesity, 2015；Finnell et al., BMC Complement. Altern. Med., 2018。';
 
 /// "通常在断食的第 12 到 18 小时": the hours a stage usually takes, the same for everyone.
 /// One stage's own line for this fast, by her clock: when she came to it, passed it, or will come to it. The stage's
@@ -179,6 +188,7 @@ class _CnNowSheetState extends State<CnNowSheet> with SingleTickerProviderStateM
   double _dx = 0;
   late final AnimationController _draw = AnimationController(vsync: this, duration: const Duration(milliseconds: 700));
   bool _started = false;
+  bool _refs = false; // the studies' names at the foot, shown only when she asks for them
   Timer? _tick;
 
   @override
@@ -376,8 +386,6 @@ class _CnNowSheetState extends State<CnNowSheet> with SingleTickerProviderStateM
                     ]),
                 ]),
               ),
-              Container(margin: const EdgeInsets.only(top: 14, bottom: 10), height: .5, color: k.hair),
-              Text('出处：${tx.src}', key: const ValueKey('cnSrc'), style: TextStyle(fontSize: 12.5, height: 1.4, color: k.ink2)),
             ]),
           ),
         ]),
@@ -427,9 +435,9 @@ class _CnNowSheetState extends State<CnNowSheet> with SingleTickerProviderStateM
       ]),
     );
 
-    Widget note(String s) => Padding(
+    Widget note(String s, {Key? key}) => Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-          child: Text(s, style: TextStyle(fontSize: 13, height: 1.4, color: k.ink2)),
+          child: Text(s, key: key, style: TextStyle(fontSize: 13, height: 1.4, color: k.ink2)),
         );
 
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -492,7 +500,41 @@ class _CnNowSheetState extends State<CnNowSheet> with SingleTickerProviderStateM
       ),
       fuel,
       note('你可能听说过细胞自噬会在某个小时开始。那个说法来自动物研究，在人体中还没有测出具体时间，所以这里没有列出。'),
-      note('仅为一般知识，不是医疗建议，因人而异。来源：Anton et al., Obesity, 2018；Cahill, Annu. Rev. Nutr., 2006；Bagherniya et al., Ageing Res. Rev., 2018；Browning et al., J. Lipid Res., 2012；Klein et al., Am. J. Physiol., 1993；Natalucci et al., Eur. J. Endocrinol., 2005；Anderson, Obesity, 2015；Finnell et al., BMC Complement. Altern. Med., 2018。'),
+      note(cnBodyNote, key: const ValueKey('cnNote')),
+      // the studies, for whoever wants them: one quiet row that unfolds, never on the pages themselves
+      Align(
+        alignment: Alignment.centerLeft,
+        child: Semantics(
+          button: true,
+          expanded: _refs,
+          label: '参考资料',
+          excludeSemantics: true,
+          child: GestureDetector(
+            key: const ValueKey('cnRefs'),
+            behavior: HitTestBehavior.opaque,
+            onTap: () => setState(() => _refs = !_refs),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 44, minWidth: 44),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  Text('参考资料', style: TextStyle(fontSize: 13, height: 1.4, color: k.ink2)),
+                  const SizedBox(width: 6),
+                  SizedBox(
+                    width: 12,
+                    child: Center(
+                      child: _refs
+                          ? LineIcon(LineIcon.chevUp, size: 12, box: 14, stroke: 2, color: k.ink2)
+                          : LineIcon(LineIcon.chevDown, size: 9, box: 12, stroke: 2.2, color: k.ink2),
+                    ),
+                  ),
+                ]),
+              ),
+            ),
+          ),
+        ),
+      ),
+      if (_refs) note(cnBodyRefs, key: const ValueKey('cnRefList')),
     ]);
   }
 }
