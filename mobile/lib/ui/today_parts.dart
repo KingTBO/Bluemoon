@@ -146,7 +146,7 @@ class TrackPainter extends CustomPainter {
       if (pr.past) {
         canvas.drawCircle(q, r, Paint()..color = c.ink);
       } else {
-        canvas.drawCircle(q, r, Paint()..color = c.sky);
+        canvas.drawCircle(q, r, Paint()..color = c.behindTrack);
         canvas.drawCircle(q, r - .75, stroke(c.ink2, 1.5));
       }
       final tp = TextPainter(
@@ -170,7 +170,7 @@ class TrackPainter extends CustomPainter {
     if (lineOn) {
       final q = pt(t);
       canvas.drawCircle(q, 9, Paint()..color = c.ink);
-      canvas.drawCircle(q, 9, stroke(c.sky, 3));
+      canvas.drawCircle(q, 9, stroke(c.behindTrack, 3));
     }
   }
 

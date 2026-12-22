@@ -13,6 +13,8 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/clock.dart';
+
 /// Three fasts from another app, a week back.
 final csv3 = () {
   String f(DateTime d) => '${d.year}-${'${d.month}'.padLeft(2, '0')}-${'${d.day}'.padLeft(2, '0')} ${'${d.hour}'.padLeft(2, '0')}:00';
@@ -382,6 +384,34 @@ void main() {
       near(m.top, d.top, '$sz moon top');
       near(m.width, d.width, '$sz moon size');
       audit(t, sz, '$sz');
+    });
+  }
+
+  // Since 0.291.0 the page wears Today's own sky, light and dark, at noon and at midnight, so Open Bluemoon hands it over without a change of colour.
+  for (final (dark, at) in [(false, DateTime(2026, 6, 10, 13)), (true, DateTime(2026, 6, 10, 13)), (false, DateTime(2026, 12, 10, 0, 5))]) {
+    testWidgets('You\'re set wears Today\'s sky at ${at.hour}:00 (${dark ? 'dark' : 'light'})', (t) async {
+      pinNow(at, t);
+      t.platformDispatcher.platformBrightnessTestValue = dark ? Brightness.dark : Brightness.light;
+      addTearDown(t.platformDispatcher.clearPlatformBrightnessTestValue);
+      final s = await fresh(t);
+      await tapCta(t, 'Get started');
+      await t.tap(find.byKey(const ValueKey('why-lose')));
+      await step(t, 600);
+      await tapCta(t, 'Continue');
+      await step(t, 3500);
+      await tapCta(t, 'Not now');
+      await tapCta(t, 'Continue');
+      await t.tap(find.byKey(const ValueKey('safe-none')));
+      await step(t, 600);
+      await tapCta(t, 'Continue');
+      while (setup(t).flow[setup(t).step] != 'summary') {
+        await tapCta(t, 'Skip');
+      }
+      await step(t, 4000);
+      final box = t.widget<DecoratedBox>(find.byKey(const ValueKey('finSky')));
+      final want = SkyNow.look(s, setup(t).finAt, dim: dark);
+      expect((box.decoration as BoxDecoration).gradient, want.gradient);
+      expect(want.dark, dark || at.hour == 0, reason: 'the page\'s ink is white on a dark phone and at night, dark on a light one by day, and so is the sky\'s');
     });
   }
 }
