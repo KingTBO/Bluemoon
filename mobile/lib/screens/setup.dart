@@ -165,6 +165,7 @@ class SetupState extends State<SetupScreen> with TickerProviderStateMixin {
   double _t = 0, _last = 0;
   // You're set: the sky arrives (dawn by day, the night sky after dark)
   String finSky = '';
+  int finAt = 0; // when the sky arrived: the day's colours are Today's for that moment
   bool finSun = false, skyOn = false, nightInk = false;
   bool leaving = false;
   double fade = 1;
@@ -469,6 +470,7 @@ class SetupState extends State<SetupScreen> with TickerProviderStateMixin {
     final nw = _skyNow();
     setState(() {
       finSky = nw.sky;
+      finAt = Now.ms();
       finSun = nw.sun;
       skyOn = false;
       nightInk = false;

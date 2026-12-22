@@ -27,6 +27,9 @@ class _Ink {
 
   /// The same ink with another main button (the season's You're set at night: a white button on the night sky).
   _Ink withBtn(Color b, Color on) => _Ink(label, label2, label3, link, b, on, card, fill, sep, darkBg, hair: hair, check: check);
+
+  /// The same ink with words that read on Today's real sky (You're set by day).
+  _Ink on(SkyTheme look) => _Ink(label, SkyTheme.quiet(look.bands, dark: look.dark, to: 13), label3, darkBg ? link : label, btn, onBtn, card, fill, sep, darkBg, hair: hair, check: check);
   factory _Ink.plain(Palette p) => _Ink(p.label, p.label2, p.label3, p.link, p.tint, p.onTint, p.card, p.fill, p.separator, p.dark);
   factory _Ink.night(Palette p) => _Ink(const Color(0xFFFFFFFF), const Color(0xB8EBEBF5), const Color(0x66EBEBF5), const Color(0xFFFFCC00), p.tint, p.onTint,
       const Color(0x1AFFFFFF), const Color(0x24FFFFFF), const Color(0x29FFFFFF), true);
@@ -37,14 +40,10 @@ class _Ink {
           Color(0x1F787880), Color(0x291C1C1E), false);
 }
 
-/// The sky colours of You're set and your sky (the web app's --sk-*), light and dark.
+/// The sky colours of the welcome and your sky (the web app's --sk-*), light and dark; You're set has Today's own by day.
 List<Color> _skyGrad(String k, bool dark) => switch ((k, dark)) {
-      ('dawn', false) => const [Color(0xFFD98A7B), Color(0xFFF0B48C), Color(0xFFF7D2A6)],
-      ('morning', false) => const [Color(0xFF8FC3EA), Color(0xFFCDE6F6)],
       ('day', false) => const [Color(0xFFA9D6F2), Color(0xFFE1F0FA)],
       ('sunset', false) => const [Color(0xFF9DB4D8), Color(0xFFF3B07C)],
-      ('dawn', true) => const [Color(0xFF241B4A), Color(0xFF5E3B66), Color(0xFF9A5C58)],
-      ('morning', true) => const [Color(0xFF142A52), Color(0xFF2F5F94)],
       ('day', true) => const [Color(0xFF112F5A), Color(0xFF2B6AA6)],
       ('sunset', true) => const [Color(0xFF201C48), Color(0xFF5B3A6E), Color(0xFFA25A45)],
       _ => const [_navy, _navy],
@@ -903,7 +902,9 @@ extension _Steps on SetupState {
     // too hard a cut (Tengbo, 2026-12-21: "这个背景的反差 差的有点太多了").
     final tp = sp != null ? SkyTheme.spring(finSky) : null;
     final tInk = tp == null ? null : _Ink(tp.ink, tp.ink2, tp.ink2.withValues(alpha: .5), tp.ink, tp.ink, tp.sky, const Color(0x00000000), tp.unlit, tp.rim, tp.dark);
-    final skyInk = tInk ?? (cn ? _cnInk(pal, sky: true) : _Ink.sky(pal));
+    // by day Today's own sky for this minute (0.291.0), so Open Bluemoon hands the page over without a change of colour
+    final look = tp == null && finSun ? SkyNow.look(s, finAt, dim: pal.dark) : null;
+    final skyInk = tInk ?? (look == null ? rest : (cn ? _cnInk(pal, sky: true) : _Ink.sky(pal)).on(look));
     // 轻伴's night: the same white ink with a white Back (the yellow link is Bluemoon's)
     final nInk = tInk ?? (cn ? const _Ink(Color(0xFFFFFFFF), Color(0xB8EBEBF5), Color(0x66EBEBF5), Color(0xFFFFFFFF), Color(0xFFFFFFFF), Color(0xFF000000), Color(0x1AFFFFFF), Color(0x24FFFFFF), Color(0x29FFFFFF), true) : _Ink.night(pal));
     final ink = day ? skyInk : (night && nightInk ? nInk : rest);
@@ -952,7 +953,10 @@ extension _Steps on SetupState {
         duration: reduce ? Duration.zero : Duration(milliseconds: sp != null ? 1100 : 2200),
         curve: Curves.ease,
         child: Stack(fit: StackFit.expand, children: [
-          _grad(tp != null ? [tp.sky, tp.sky2] : _skyGrad(finSky, pal.dark)),
+          if (look != null)
+            RepaintBoundary(child: DecoratedBox(key: const ValueKey('finSky'), decoration: BoxDecoration(gradient: look.gradient)))
+          else
+            _grad(tp != null ? [tp.sky, tp.sky2] : _skyGrad(finSky, pal.dark)),
           if (finSky == 'night') Opacity(opacity: tp?.stars ?? 1, child: const _ObStars(on: true)),
         ]),
       ),
