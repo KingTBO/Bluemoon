@@ -112,7 +112,7 @@ package ("所有的都必须要打包设计"): `/mnt/project-files/fasting-app/c
   - `QbLight.glow`, `lift` and `grain` switch each part off alone. Bluemoon is untouched.
 - **The day's light and the gold** (0.298.0, Tengbo, 2026-12-22, once the night had its real stars: "如果我们在月亮后面加了星星 那么早上的太阳我们加什么呢"; from a page that moves he picked "平日用甲，过年纸面加洒金"). By day nothing is put into the sky: the light itself lives (`mobile/lib/ui/qb_day.dart`, `mobile/test/qingban_day_test.dart`).
   - **The breath.** Over the still glow of 0.295.0 lies a second, wider one round the sun (to 3.3 radii, strongest at the disc's edge) whose strength follows `QbDay.breathAt`: one breath in 9 seconds and a slower swell of 23 under it, so no two breaths are alike. A fuller sun stands in a little more light (`QbDay.strength`), a bright sky takes 0.72 times the light and a dimmed one 0.27 (the phone in dark mode; 1.6 and 0.6 as first built, lowered with the rest, see "Quieter" under "Light and depth"), and nothing is drawn inside the disc. On the season's paper light cannot be added to cream: there the sun warms the paper round it, a gold wash to 2.5 radii that breathes the same way, over the shadow the disc already casts.
-  - **洒金.** On the season's paper by day flakes of gold leaf lie in the sky, as in 洒金宣: about one to every 3,120 square points (57 on a phone 393 wide; 96 as first built), three to five corners each, 1 to 4 points across, scattered by a fixed seed so the sheet is the same sheet every time (`qbFlakes`). They keep off the disc, fade out over the last 52 points above the card and are pale (in the paper, not on it). Each catches the light on its own rhythm of 7 to 18 seconds, for a second or so; the larger ones with a small halo. As the evening's stars come the gold fades and it is gone before the paper turns to ink (`QbDay.leafOn`); the ink night has none.
+  - **洒金 (off since 0.302.0).** Tengbo, 2026-12-23, with the gold moon and the red sun in front of him: "现在的节后轻断季 的太阳时候 会有这个小的金箔 把它取消掉吧 没什么必要我觉得 不好看 反而看着很碍眼". `QbDay.leaf` is false, so the season's paper by day is plain cream; what follows describes the code that stays behind the switch, and it is not turned back on without asking. On the season's paper by day flakes of gold leaf lie in the sky, as in 洒金宣: about one to every 3,120 square points (57 on a phone 393 wide; 96 as first built), three to five corners each, 1 to 4 points across, scattered by a fixed seed so the sheet is the same sheet every time (`qbFlakes`). They keep off the disc, fade out over the last 52 points above the card and are pale (in the paper, not on it). Each catches the light on its own rhythm of 7 to 18 seconds, for a second or so; the larger ones with a small halo. As the evening's stars come the gold fades and it is gone before the paper turns to ink (`QbDay.leafOn`); the ink night has none.
   - **What it costs and when it stops.** One layer of its own, drawn ten times a second by a timer and not by the screen's clock (`QbSkyClock` in `qb_stars.dart`, the clock the stars run by, at twenty). The clock runs only by day, while Today is the tab in front and the app is open; with Reduce Motion or in Low Power Mode it stands, the light rests at its middle and no flake glints. At sunset the layer fades out in under a second and the moon's still light is alone again. With Increase Contrast it is not there (`QbLight.on`), and Bluemoon has none of it.
   - **Not picked, so don't add without asking:** "光尘", specks of light in an everyday blue sky (drawn on the same page; it read like stars by day), and the two together. Clouds and birds were not offered: her weather is not known, so a cloud would be made up, and nothing may cross the day sky. Switches: `QbDay.breath`, `QbDay.leaf`.
   - **Not seen yet:** a phone's screen (how strong the breath is in sunlight, the gold on OLED) and the battery; a break or a cheat day, whose smaller disc the light was not tuned for.
@@ -124,12 +124,82 @@ package ("所有的都必须要打包设计"): `/mnt/project-files/fasting-app/c
   (0.227.0, Tengbo: "banner 最好也能加上，就是还有一个弹性日"); none in Care mode. Since 0.211.0 ("甲 水墨宣纸", Tengbo 2026-12-11, after finding a
   first round "只是改背景": "要体现出差异化 … 今天的月亮和太阳要不太一样") the page itself is paper for the season:
   `SkyTheme.spring(id)` in `lib/ui/sky.dart` (`paperDay`, `paperNight`, `paper: true`; `home.dart` picks it while
-  `springLook` holds, through the usual cross-fade), the moon washed in light ink and the sun 金乌 gold and ochre (0.232.0; it was 朱砂 red, which testers read as a
-  血月: "非常像血月 … 不合理还有不吉利", Tengbo 2026-12-12, who picked "甲 金乌" over a pale gold with a 朱砂 rim and the
-  everyday real Sun; no red sun disc again) (`Orb.ink`,
+  `springLook` holds, through the usual cross-fade), the moon a gold wash with ochre seas and the sun 朱砂 red (0.302.0,
+  below; from 0.211.0 the moon was washed in light ink, and from 0.232.0 the sun was 金乌 gold and ochre, because testers
+  read the first red one as a 血月: "非常像血月 … 不合理还有不吉利", Tengbo 2026-12-12, who then picked "甲 金乌" over a
+  pale gold with a 朱砂 rim and the everyday real Sun) (`Orb.ink`,
   `uInk` in `shaders/orb.frag`), Song digits (`cnSong`, digits added to the Song subset in `tool/cn_fonts.sh`), a small
   seal with the 农历 date beside the disc (`SpringSeal`, `lunarOf`), the flame disc and 开始断食 seal red, the card white
   on the paper. Nothing else goes on the sky, and no 节气 word in the pill ("上面就不用加这个节气这个东西 太满了 真的").
+- **The red envelope, the fireworks and the gold leaf** (0.303.0, Tengbo, 2026-12-23). What the season adds that
+  moves; his own exception to "nothing crosses the sky", for the season only. All of it only in 轻伴, only with
+  `springLook`, none with Reduce Motion, none that loops, none with a sound or a buzz of its own. Two things move:
+  the fireworks and the gold at the goal. The envelope stands still.
+  - **The red envelope** (`lib/screens/spring_end.dart`, `endSheet` in `lib/screens/today_sheets.dart`). Asked what
+    else he would add, a red envelope with a blessing for each day was drawn; he answered "太多了 … 我们其实可以把它这个
+    小节做成就是一个红包的形态就可以了". Of three ways on real pages he turned the card in the middle of the screen down
+    ("我很不喜欢这个甲的弹窗 我还是喜欢从下往上的弹窗"), asked for a sheet that rises closed and opens by itself, saw it,
+    and took the plain one: "算了 还是 乙 升上来已经拆开吧 不过要写 节后轻断 第几天". So: the sheet that ends a fast that
+    reached its goal is the same summary under a red flap (the sheet's `crown`, `lib/ui/sheet.dart`) with
+    「节后轻断 · 第 N 天」 in pale gold Song and a gold 「福」 seal on its tip; cream paper, the main button seal red.
+    The first build let the seal swell once and gold leaf fly up from it when the sheet stood
+    (`SpringSprayPainter`). With the real pages in front of him he took it out before it shipped: "有这个太阳的金箔
+    特效了 后面结束断食 再加这个红包的金箔特效 是不是有点太多余了" (by day the sun has just had its gold, and the two
+    could play seconds apart). `SpringMoment.spray` is false; the code and its tests stay; not turned on without
+    asking. A phone in dark mode keeps the
+    everyday dark sheet with a deeper red flap and a warmer red button (the season never tints a dark page).
+    An early end keeps the plain sheet: ending early is never red. Nothing to tap or open, no prize, no count.
+  - **Her line on four days** (`springWishes`, `springWish` in `lib/core/season.dart`): the first day, the day the
+    season is half done (the 11th of 21), the second-to-last and the last ("可以给第一天 … 50% … 倒数第2天和最后一天，
+    我觉得就可以了"). They praise the day, never the hours, and ask for nothing. `SpringWish` keeps a line on one line where it fits
+    and breaks it after its first sentence where it does not. Drafts; Chen reads them. They are set
+    in Song, so `tool/cn_fonts.sh` reads them from that file and `test/qingban_song_test.dart` holds that every
+    character is in the subset: change a line, rebuild the fonts.
+  - **Fireworks at a Start under the moon** (`SpringMoment.fire`, `lib/ui/spring_moment.dart`). First planned for the
+    goal at night. He asked who would see them; the answer from the code was few (the goal's moment only plays when
+    Today is open at that second, and a fast begun after dinner reaches its goal by day). His turn: "不如我们逆向思维
+    在晚上 她们开始断食的时候 如果在月亮的时候 我们开始断食 然后 放烟火". Three shells beside and above the moon, gold,
+    朱砂 and pale gold, .35 s apart, each about two seconds, under three in all (it plays every evening of the season,
+    so it is short), with the start sound. Only a Start made on Today (`beginFast`); none by day.
+  - **Gold leaf at a goal under the sun** (`SpringMoment.burst`). "白天放金箔 但是金箔太少了 我觉得要很多 然后要一下子的
+    那种感觉 哗啦一下"; from behind the sun, not from the top of the page ("选甲吧"). 420 flakes, all out within a sixth
+    of a second, about three seconds. At the goal's second with Today open; otherwise once, without a sound, a moment
+    after Today first shows past the goal (his pick on the card: "到点或之后第一次打开时"). Once per fast (the fast's
+    own `reached` mark). Nothing at a goal under the moon. One asked for while Today is not in front waits until it is.
+  - Both are drawn in one layer over the sky and the stars and under the disc (`SpringMomentLayer` in Today's stack):
+    never on the disc, never on a seal, not below the card's top.
+  - Not built: the rabbit lantern for 元宵 (he liked the direction, "兔子灯 我觉得挺好的 就是 那个线最好从脖子那里
+    延展出来 而不是脸上"; the drawing is not final). Don't add fireworks at a goal, a second gold moment, an envelope
+    for an early end, or a line on more days without asking.
+- **The gold moon and the red sun** (0.302.0, Tengbo, 2026-12-23). Once the everyday Today was redone he found the
+  season's page the weaker one ("我反而觉得巨难看 … 原皮比这个节后轻断季要好看得多") and asked for it to be clearly
+  a festival skin: "我们之前用的是水墨月亮 我觉得过白了 … 之前的朱砂红的太阳 我觉得还是可以用的 总之要换 要改".
+  Three rounds of pictures on real pages: the everyday sky with small accents (not different enough); three colour
+  worlds for the background, a warm ink paper, a wine night and a page in 春联 red ("我觉得改的不是背景 是月亮和太阳的
+  样式 … 你这个背景的色调真的太丑了 … 还有这个春联红 感觉真的很不专业"); then the moon and the sun alone, where he said
+  "金月和红日 我比较喜欢". Asked which background they stand on, he picked "现在的纸" over the everyday sky. So the paper
+  and the ink night stay as they were and only this changes:
+  - the moon is a gold wash, ochre seas (8E7446) to pale gold (FFE7B4), with a soft gold halo; the sun is 朱砂, from
+    E04A28 to FF7A4A, with a warm red breath (`shaders/orb.frag`; the same colours in the painted fallback in
+    `lib/ui/orb.dart` and in the small discs of the pill and the times, `SkyGlyph.ink`). The red was the season's first
+    sun and went gold when testers read its part in shadow as a 血月; he was told and took it back, brighter and more
+    orange. Change neither disc without asking.
+  - under the 农历 date seal a solid seal 「福」, as wide as the date seal, the character in the paper's cream
+    (`SpringFu`). He agreed to 「福」 over the year's 「羊」 (a lone 羊 reads like a label; the sheep may come as a drawing
+    elsewhere). An ornament: silent to a screen reader, no tap. 福 is in the Song subset (`tool/cn_fonts.sh`).
+  - the hairline in Today's card is a 回纹 in gold, old gold on the paper and pale gold at night (`cardLine`,
+    `SpringKey`): whole keys only, centred, in the hairline's own place, so the card is as high as before.
+  - on the ink night the stage seals are `SpringColors.nightSeal` (the 朱砂 he picked for setup at night) and the date
+    seal, 「福」 and the season row's title `nightMark`, a step lighter for their thin strokes; the dark seal red sank
+    there. By day every red is the paper's seal red as before.
+  - what he turned down or put off, so it is not proposed again unasked: a pair of couplet lines beside the moon ("会
+    很满"), a line figure of the 玉兔 in the moon ("没人会懂 还不如用兔子的图标"), a seal-red Start on the everyday sky
+    ("太多红色了 没必要 还是按照原来的吧"; on the paper Start is seal red as it always was), a season timbre of the goal
+    sound ("先不加 再议"), and 集福 on Days ("虽然好看管用 但是我们给不了什么东西 … 除非我们有实质的奖励机制").
+  - the gold flakes in the paper by day went with it: "现在的节后轻断季 的太阳时候 会有这个小的金箔 把它取消掉吧 没什么必要我觉得 不好看 反而看着很碍眼" (`QbDay.leaf` off; "The day's light and the gold" above).
+  - still to come, picked but not built: at the goal, once, fireworks behind the moon at night and a burst of gold
+    leaf by day ("夜里就放烟花 白天放金箔 … 要很多 然后要一下子的那种感觉 哗啦一下"), and a rabbit on 元宵. The widgets
+    still show the ink moon and the gold sun (their pictures are baked; `docs/widgets.md`).
   The pull-down and the close-up stay the real Moon and Sun; the painting turns into them as the disc grows and back as
   it shrinks (0.214.0, Tengbo picked "甲 下拉时画变成真月" over leaving the small disc real or painting the close-up too):
   the close-up passes `ink` to `paintOrb` and the shader fades it out with `uK`. Don't paint the close-up in ink.

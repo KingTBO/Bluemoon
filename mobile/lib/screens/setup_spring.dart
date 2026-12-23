@@ -220,7 +220,7 @@ extension _Spring on SetupState {
                   onPointerCancel: (_) => _dragA = null,
                 ),
               ),
-            // Today's own disc in the season (the ink-wash moon, the gold sun by day) the paper disc turns into, where Today's is
+            // Today's own disc in the season (the gold moon, the 朱砂 red sun by day) the paper disc turns into, where Today's is
             if (_orbA > .001)
               Positioned(
                 left: r.left,

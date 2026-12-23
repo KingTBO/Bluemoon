@@ -46,3 +46,24 @@ SpringSeason? springSeasonOf(String k, {String? preview}) {
   }
   return null;
 }
+
+/// A few words of her own in the envelope that ends a fast that reached its goal (0.303.0; Tengbo, 2026-12-23, of a
+/// line for every one of the 21 days: "太多了 … 可以给第一天 … 中间你已经达到了50% … 倒数第2天和最后一天，我觉得就
+/// 可以了"): on the season's first day, the day it is half done, its second-to-last and its last, and on no other.
+/// They praise the day, never the hours, and ask for nothing. Set in Song (tool/cn_fonts.sh reads them from here).
+const springWishes = {
+  'first': '节后轻断季，第一天。开了个好头。',
+  'half': '节后轻断季，过半了。慢慢来，就很好。',
+  'eve': '明天是最后一天。走到这里，不容易。',
+  'last': '节后轻断季，今天收尾。算是给自己的压岁钱。',
+};
+
+/// Which of [springWishes] day [day] of a season of [days] days has, or null: most days have none.
+String? springWish(int day, int days) {
+  if (day < 1 || day > days) return null;
+  if (day == days) return 'last';
+  if (day == days - 1) return 'eve';
+  if (day == 1) return 'first';
+  // the first day on which more than half the season's days have come: the 11th of 21
+  return day == days ~/ 2 + 1 ? 'half' : null;
+}

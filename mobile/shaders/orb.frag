@@ -7,8 +7,8 @@
 // picture could not be read: the sun is then drawn here, from nothing. uSun is grey, the Sun's brightness; its gold is
 // given here.
 // uInk is 1 for 轻伴's 节后轻断季 on Today (Tengbo picked "甲 水墨宣纸", 2026-12-11): the same real surfaces, but the sun
-// is a 金乌 disc in gold and ochre (藤黄 and 赭石; 0.232.0, it was 朱砂 red until testers read it as a 血月) and the moon an
-// ink wash, pale with grey seas, on paper. The ink goes out with uK, so in the
+// is a 朱砂 red disc and the moon a warm gold wash with ochre seas, on paper (0.302.0; Tengbo, 2026-12-23: "金月和红日
+// 我比较喜欢"; the moon was an ink wash he found "过白了", the sun a gold 金乌 from 0.232.0). The ink goes out with uK, so in the
 // close-up the painting turns into the real Moon or Sun as it grows, and back on the way down (0.214.0).
 #version 460 core
 #include <flutter/runtime_effect.glsl>
@@ -72,8 +72,8 @@ void main(){
  // against the close-up's dark the sun's glow is a deeper orange: Today's pale gold would turn to khaki over night blue
  vec3 gc=mix(mix(vec3(1.,.74,.30),vec3(1.,.55,.13),uK),vec3(.86,.90,1.),uMoon);float ga=mix(mix(uGlow,max(uGlow,.5),sf)*.5,mix(uHalo,max(uHalo,.8),sf)*.42,uMoon)*fall*(1.-edge)*mix(1.,(.5+.7*gl)*mix(1.4,1.,smoothstep(.9,1.,uP)),sf);
  float ink=uInk*(1.-uK);
- // on paper the glow is faint: a warm gold breath round the sun, a soft cream halo round the moon
- gc=mix(gc,mix(vec3(.96,.74,.30),vec3(.96,.92,.86),uMoon),ink);ga*=1.-.45*ink;
+ // on paper the glow is faint: a warm red breath round the sun, a soft gold halo round the moon
+ gc=mix(gc,mix(vec3(1.,.541,.353),vec3(1.,.886,.659),uMoon),ink);ga*=1.-.45*ink;
  if(edge<=0.){fragColor=vec4(gc*ga,ga);return;}
  float z=sqrt(max(1.-r*r,0.));vec3 n=vec3(q,z);
  float aa=fract(atan(q.x,q.y)/6.2831853+1.);if(uSw<0.)aa=1.-aa;float ws=clamp(((1.-uMoon)*1.22-aa)/.22,0.,1.);ws=ws*ws*(3.-2.*ws);float mm=uSw==0.?uMoon:1.-ws;
@@ -91,9 +91,9 @@ void main(){
  vec3 moon=mix(c,vec3(1.),.22)*1.08*shade*1.12*vec3(1.,.985,.955);
  moon*=1.-.18*pow(1.-z,2.5);
  if(ink>0.){
-  // the ink moon: the map's brightness becomes a wash from grey seas to pale paper, with little of the ball's shading
+  // the season's moon: the map's brightness becomes a wash from ochre seas to pale gold, with little of the ball's shading
   float lum=clamp((dot(c,vec3(.3333))-.06)/.5,0.,1.);lum=pow(lum,.8);
-  vec3 wash=mix(vec3(.56,.54,.51),vec3(.98,.95,.89),lum)*(.86+.14*clamp(shade,0.,1.));
+  vec3 wash=mix(vec3(.557,.455,.275),vec3(1.,.906,.706),lum)*(.86+.14*clamp(shade,0.,1.));
   moon=mix(moon,wash,ink);
  }
  if(uK>0.){
@@ -124,10 +124,12 @@ void main(){
    float lb=pow(z,.45);sun=mix(sun,sn*(.64+.36*lb)+vec3(.10,.02,0.)*(1.-lb),uSk);
   }
   if(ink>0.){
-   // the 金乌 sun: the Sun's own grain, from deep ochre to a bright gold. Never a red disc again: with a part of it
-   // in shadow it read as a 血月, "不合理还有不吉利" (Tengbo's testers, 2026-12-12; he picked "甲 金乌")
+   // the season's sun: the Sun's own grain in 朱砂, from a deep red to a bright orange red. It was this red once before
+   // and went gold in 0.232.0, when testers read the part in shadow as a 血月 ("不合理还有不吉利", 2026-12-12); Tengbo
+   // took the red back on 2026-12-23 knowing that ("之前的朱砂红的太阳 我觉得还是可以用的"), brighter and more orange
+   // than the first one. Ask him before changing it either way.
    float sbb=mix(.5+.1*gr,sb,uSk);
-   vec3 zs=mix(vec3(.78,.50,.12),vec3(.99,.82,.40),sbb)*(.88+.12*pow(z,.45));
+   vec3 zs=mix(vec3(.878,.290,.157),vec3(1.,.478,.290),sbb)*(.88+.12*pow(z,.45));
    sun=mix(sun,zs,ink);
   }
  }

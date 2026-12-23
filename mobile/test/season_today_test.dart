@@ -3,6 +3,9 @@
 // 2026-12-11) the whole page is paper for the season: a 宣纸 sky by day and 黛 paper at night, an ink-wash moon and a
 // 金乌 sun (gold; 朱砂 red until 0.232.0), Song digits, a small seal with the 农历 date beside the disc, a seal-red Start. Nothing else is added to the
 // sky ("上面就不用加这个节气这个东西 太满了"). Not in Care mode, not with 节日外观 off, never in Bluemoon.
+// Since 0.302.0 (Tengbo, 2026-12-23: "金月和红日 我比较喜欢", and of the paper, picked "现在的纸") the paper stays and
+// the moon is a gold wash, the sun 朱砂 red again, with a solid 「福」 seal under the date and a gold 回纹 for the card's
+// hairline; at night the seals take a warmer red.
 import 'dart:convert';
 
 import 'package:fasting_app/core/now.dart';
@@ -15,10 +18,12 @@ import 'package:fasting_app/screens/today.dart' show TodayScreen, SkyNow;
 import 'package:fasting_app/state/store.dart';
 import 'package:fasting_app/state/season.dart';
 import 'package:fasting_app/core/lunar.dart';
+import 'package:fasting_app/ui/icons.dart' show SkyGlyph;
 import 'package:fasting_app/ui/orb.dart';
 import 'package:fasting_app/ui/sky.dart';
 import 'package:fasting_app/ui/spring_card.dart';
 import 'package:fasting_app/ui/spring_look.dart';
+import 'package:fasting_app/ui/today_dial.dart' show QbToday;
 import 'package:fasting_app/ui/today_parts.dart' show Glass;
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -181,6 +186,28 @@ void main() {
           expect(find.descendant(of: k('springSeal'), matching: find.text(ch)), findsWidgets, reason: '$seal has $ch');
         }
         expect(find.textContaining('雨水'), findsNothing, reason: 'no 节气 on Today: "太满了"');
+        // 0.302.0: a solid 「福」 seal under the date seal, as wide, in the same red; an ornament, silent to a screen reader
+        final sr = r(t, 'springSeal'), fu = r(t, 'springFu');
+        expect(find.descendant(of: k('springFu'), matching: find.text('福')), findsOneWidget);
+        expect(fu.top - sr.bottom, inInclusiveRange(4, 6), reason: 'under the date seal at $h');
+        expect(fu.center.dx, closeTo(sr.center.dx, .5));
+        expect(fu.width, closeTo(sr.width, .5));
+        // (the paper is dark by the phone's own clock, see above, so the colours are asked of the theme, not of the hour)
+        final red = c.dark ? SpringColors.nightMark : SpringColors.seal;
+        expect(SpringSeal.red(c), red, reason: 'the date seal and 福 at $h');
+        expect((t.widget<Container>(k('springFu')).decoration! as BoxDecoration).color, red);
+        expect(find.bySemanticsLabel('福'), findsNothing);
+        // the stage seals: the paper's seal red by day, the warmer night red on the ink night
+        expect(QbToday.lit(c), c.dark ? SpringColors.nightSeal : SpringColors.seal);
+        // the small discs in the pill and beside the times are the large disc's gold moon and red sun
+        final glyphs = t.widgetList<SkyGlyph>(find.byType(SkyGlyph));
+        expect(glyphs, isNotEmpty);
+        expect(glyphs.every((g) => g.ink), isTrue, reason: 'small discs at $h');
+        // the card's hairline is the 回纹, in the hairline's own place
+        final line = find.descendant(of: k('qbRestLine'), matching: find.byWidgetPredicate((w) => w is CustomPaint && w.painter is SpringKey));
+        expect(line, findsOneWidget, reason: '回纹 at $h');
+        expect((t.widget<CustomPaint>(line).painter! as SpringKey).color, c.dark ? SpringColors.keyNight : SpringColors.keyDay);
+        expect(r(t, 'qbRestLine').height, closeTo(12.5, .01), reason: 'the hairline\'s own box, 12 above and half a point: the card does not move');
         // 0.293.0 put Start in the sky's ink on the everyday skies; the paper keeps its seal red
         expect(t.widget<Glass>(k('act')).color, SpringColors.seal, reason: 'seal-red Start at $h');
         expect(t.takeException(), isNull);
@@ -201,6 +228,10 @@ void main() {
         expect(seal.right, greaterThanOrEqualTo(size.width - 16 - 2), reason: 'at the right margin at $size');
         expect(seal.top, closeTo(o.top - 16, 1));
         expect(seal.width, lessThan(40));
+        // the 「福」 seal under it stays inside the screen and above the card
+        final fu = r(t, 'springFu');
+        expect(fu.right, lessThanOrEqualTo(size.width - 8), reason: '福 inside the screen at $size');
+        expect(fu.bottom, lessThan(r(t, 'qbRest').top - 8), reason: '福 above the card at $size');
         expect(t.takeException(), isNull);
         await t.pumpWidget(const SizedBox());
       }
@@ -213,6 +244,9 @@ void main() {
       expect(sky(t).paper, isFalse);
       expect(t.widget<Orb>(k('orb')).ink, isFalse);
       expect(k('springSeal'), findsNothing);
+      expect(k('springFu'), findsNothing);
+      expect(t.widgetList<SkyGlyph>(find.byType(SkyGlyph)).any((g) => g.ink), isFalse);
+      expect(find.byWidgetPredicate((w) => w is CustomPaint && w.painter is SpringKey), findsNothing, reason: 'the plain hairline');
       await t.pumpWidget(const SizedBox());
       TodayScreen.clock = () => DateTime(2027, 3, 8, 12).millisecondsSinceEpoch;
       await openToday(t, day: null);
@@ -227,6 +261,25 @@ void main() {
       await step(t, 1400);
       expect(sky(t).paper, isFalse, reason: 'never in Bluemoon');
       expect(k('springSeal'), findsNothing);
+      expect(k('springFu'), findsNothing);
+      expect(t.widgetList<SkyGlyph>(find.byType(SkyGlyph)).any((g) => g.ink), isFalse);
+      expect(find.byWidgetPredicate((w) => w is CustomPaint && w.painter is SpringKey), findsNothing);
+    });
+
+    test('each red where it belongs: seal red on the paper, the warmer reds on the ink night', () {
+      final day = SkyTheme.spring('day'), night = SkyTheme.spring('night');
+      expect(SpringSeal.red(day), SpringColors.seal);
+      expect(SpringSeal.red(night), SpringColors.nightMark);
+      expect(QbToday.lit(day), SpringColors.seal);
+      expect(QbToday.lit(night), SpringColors.nightSeal);
+      expect(SpringSeal.red(SkyTheme.night), SpringColors.seal, reason: 'only the paper night changes it');
+    });
+
+    test('the 回纹 is whole keys only', () {
+      expect(SpringKey.keys(7.9), 0);
+      expect(SpringKey.keys(8), 1);
+      expect(SpringKey.keys(348), 43);
+      expect(SpringKey.keys(349.9), 43, reason: 'never half a key');
     });
 
     test('the paper themes carry paper through the cross-fade and the seal red is the season\'s', () {

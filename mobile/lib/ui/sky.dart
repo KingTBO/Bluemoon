@@ -17,7 +17,8 @@ class SkyTheme {
   final List<Color>? band;
 
   /// 轻伴's 「节后轻断季」 (0.211.0, Tengbo picked "甲 水墨宣纸" from pictures, 2026-12-11): Today is a sheet of paper, cream
-  /// by day and 黛 ink at night, with a gold 金乌 sun and an ink-wash moon, Song digits and a small seal with the 农历 date.
+  /// by day and 黛 ink at night, with a 朱砂 red sun and a gold moon (0.302.0; an ink-wash moon and a gold 金乌 sun before),
+  /// Song digits and a small seal with the 农历 date.
   /// Parts of Today that have a paper form ask for it here.
   final bool paper;
   const SkyTheme({

@@ -30,6 +30,7 @@ import '../ui/sheet.dart';
 import '../ui/sky.dart';
 import '../ui/spring_card.dart';
 import '../ui/spring_look.dart';
+import '../ui/spring_moment.dart';
 import 'friends_sky_cn.dart' show cnSong;
 import '../ui/theme.dart';
 import '../ui/today_parts.dart';
@@ -98,6 +99,10 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
   int? _late;
   String _tipTxt = '';
   int _tipUntil = 0, _tipHr = -1, _lastHour = -1, _boost = 0;
+  // 轻伴's 节后轻断季 (0.303.0): each step asks the sky for a moment once, the fireworks at a Start under the moon and
+  // the gold leaf at a goal under the sun (lib/ui/spring_moment.dart); the goal was passed before Today showed
+  int _spFire = 0, _spBurst = 0;
+  bool _spLate = false;
   ({double p, int until})? _endHold;
   bool _firstTick = true;
 
@@ -258,6 +263,8 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
     s.start(p, at);
     Haptics.play('medium');
     Sounds.play('start');
+    // 轻伴's 节后轻断季: a fast begun while the moon is up begins with fireworks behind it (Tengbo, 2026-12-23)
+    if (isChina && s.springLook(t) && SkyNow.of(s, t).moon >= .5) _spFire++;
     _lastHour = -1;
     Toast.show(
       context,
@@ -699,6 +706,12 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
           Sounds.play('goal');
           _boost++;
         }
+        // 轻伴's 节后轻断季: under the sun the goal throws gold leaf from behind it, once per fast: at this second, or
+        // without a sound the first time Today shows after it (Tengbo picked "到点或之后第一次打开时", 2026-12-23)
+        if (isChina && s.springLook(t) && !moonNow) {
+          _spBurst++;
+          _spLate = el - goal >= .02;
+        }
       }
       // the flame lights: once per fast, when fat burning speeds up (12 hours), never on a plan that does not reach it,
       // and never past the goal (a fast first opened after its goal only marks it, quietly)
@@ -913,7 +926,7 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
                 // grain (lib/ui/qb_light.dart). Over the sky's colours, under the stars; as strong as the disc is lit
                 if (lux) ...qbSkyLight(context, c, starAt, discSize * 84 / 236, tgtP, sun: !moonNow, spot: TodayScreen.orbSpot),
                 // 轻伴 by day (0.298.0; Tengbo picked "平日用甲，过年纸面加洒金"): the sun's light breathes, and the season's
-                // paper is flecked with gold leaf that now and then catches the light (lib/ui/qb_day.dart). The gold ends
+                // paper was flecked with gold leaf (switched off in 0.302.0, QbDay.leaf; lib/ui/qb_day.dart). The gold ends
                 // where the stars do
                 if (lux && (QbDay.breath || QbDay.leaf))
                   Positioned.fill(
@@ -960,6 +973,12 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
                           ),
                   ),
                 ),
+                // 轻伴's 节后轻断季 (0.303.0): the fireworks of a Start under the moon and the gold leaf of a goal under
+                // the sun, behind the disc and the seals and above the card (lib/ui/spring_moment.dart)
+                if (isChina && c.paper)
+                  Positioned.fill(
+                    child: SpringMomentLayer(fire: _spFire, burst: _spBurst, late: _spLate, disc: starAt, r: discSize * 84 / 236, floor: skyFloor, gaps: [...skySeal, ...skySpots]),
+                  ),
                 Padding(
                   padding: EdgeInsets.only(top: top, bottom: bottom),
                   child: Column(
@@ -1009,9 +1028,14 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
                               ),
                               ),
                             ),
-                            // 轻伴's 节后轻断季: a small seal with the 农历 date at the disc's right, like a painter's mark
+                            // 轻伴's 节后轻断季: a small seal with the 农历 date at the disc's right, like a painter's mark, and
+                            // under it a solid 「福」 seal (0.302.0)
                             if (c.paper && lunarOf(dayKey(t)) != null)
-                              Positioned(left: qbL ? QbToday.pad + discSize / 2 + w / 2 - 16 - 26 : discSize + 10, top: qbL ? 0 : 2, child: SpringSeal(lunarOf(dayKey(t))!.name)),
+                              Positioned(
+                                left: qbL ? QbToday.pad + discSize / 2 + w / 2 - 16 - 26 : discSize + 10,
+                                top: qbL ? 0 : 2,
+                                child: Column(mainAxisSize: MainAxisSize.min, children: [SpringSeal(lunarOf(dayKey(t))!.name), const SizedBox(height: 5), const SpringFu()]),
+                              ),
                             // each stage's seal opens its own page of 身体此刻 (0.288.0; Tengbo, 2026-12-21: "点那个印记的时候
                             // 弹窗可以看到完整信息"): 44 pt round the seal, above the moon's own tap. Since 0.290.0 a seal can
                             // also be held, to read its stage in the card, and dragged round the moon
@@ -1061,7 +1085,7 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
                             at: t,
                           ),
                         ),
-                        Container(height: .5, margin: const EdgeInsets.fromLTRB(16, 12, 16, 0), color: c.ink.withValues(alpha: .12)),
+                        cardLine(c),
                         QbTimes(
                           c: c,
                           a: clockMs(a0),
@@ -1360,7 +1384,7 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
                       builder: (context, box) => Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        SkyGlyph(moon: moonNow, rim: c.rim, glow: true),
+                        SkyGlyph(moon: moonNow, rim: c.rim, glow: true, ink: c.paper),
                         const SizedBox(width: 8),
                         // the name never takes the room the times need (a second Flexible would split the space in half),
                         // and on a narrow phone it gives way too: 71 pt is the glyph, the dot, the info icon and the gaps
@@ -1693,7 +1717,7 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
             Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                SkyGlyph(moon: g, rim: c.rim, size: 14),
+                SkyGlyph(moon: g, rim: c.rim, size: 14, ink: c.paper),
                 const SizedBox(width: 7),
                 Transform.translate(
                   offset: Offset(right && !edit ? tm.letterSpacing! : 0, 0),

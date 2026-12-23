@@ -132,26 +132,29 @@ class SkyGlyph extends StatelessWidget {
   final double size;
   final Color rim;
   final bool glow;
-  const SkyGlyph({super.key, required this.moon, required this.rim, this.size = 22, this.glow = false});
+
+  /// 轻伴's 节后轻断季 on Today: the gold moon and the 朱砂 red sun of the large disc there (0.302.0, `Orb.ink`).
+  final bool ink;
+  const SkyGlyph({super.key, required this.moon, required this.rim, this.size = 22, this.glow = false, this.ink = false});
   @override
-  Widget build(BuildContext context) => CustomPaint(size: Size.square(size), painter: _G(moon, rim, glow));
+  Widget build(BuildContext context) => CustomPaint(size: Size.square(size), painter: _G(moon, rim, glow, ink));
 }
 
 class _G extends CustomPainter {
-  final bool moon, glow;
+  final bool moon, glow, ink;
   final Color rim;
-  _G(this.moon, this.rim, this.glow);
+  _G(this.moon, this.rim, this.glow, this.ink);
   @override
   void paint(Canvas canvas, Size size) {
     canvas.scale(size.width / 24);
     const c = Offset(12, 12);
     final rect = Rect.fromCircle(center: c, radius: 10.5);
     final g = moon
-        ? const RadialGradient(center: Alignment(-.24, -.32), radius: .78, colors: [Color(0xFFFFFFFF), Color(0xFFEEE8D9), Color(0xFFCFC7B2)], stops: [0, .55, 1])
-        : const RadialGradient(center: Alignment(-.2, -.28), radius: .78, colors: [Color(0xFFFFF6C2), Color(0xFFFFD21F), Color(0xFFF5A800)], stops: [0, .5, 1]);
+        ? RadialGradient(center: const Alignment(-.24, -.32), radius: .78, colors: ink ? const [Color(0xFFFFE7B4), Color(0xFFD7BF8E), Color(0xFFB09767)] : const [Color(0xFFFFFFFF), Color(0xFFEEE8D9), Color(0xFFCFC7B2)], stops: const [0, .55, 1])
+        : RadialGradient(center: const Alignment(-.2, -.28), radius: .78, colors: ink ? const [Color(0xFFFF7A4A), Color(0xFFEF6239), Color(0xFFE04A28)] : const [Color(0xFFFFF6C2), Color(0xFFFFD21F), Color(0xFFF5A800)], stops: const [0, .5, 1]);
     if (glow && !moon) {
       canvas.drawCircle(c, 10.5, Paint()
-        ..color = const Color(0x73FFBE00)
+        ..color = ink ? const Color(0x73E04A28) : const Color(0x73FFBE00)
         ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2.5));
     }
     canvas.drawCircle(c, 10.5, Paint()..shader = g.createShader(rect));
@@ -167,5 +170,5 @@ class _G extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_G o) => o.moon != moon || o.rim != rim;
+  bool shouldRepaint(_G o) => o.moon != moon || o.rim != rim || o.ink != ink;
 }

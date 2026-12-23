@@ -16,6 +16,10 @@ s |= set('消化平稳用糖燃脂生酮达成进食休息')  # the body's state
 # the body's stage under the moon on 轻伴's Today in the season (0.287.0, QbBody in lib/ui/today_dial.dart): every stage's
 # name, and the hours Care mode shows there. 0.287.0 went out without them, so 肪, 烧 and 加 fell back to the phone's font.
 s |= set(''.join(re.findall(r"n: \['[^']*', '([^']*)'\]", open('lib/screens/body_sheet.dart').read()))) | set('小时分钟')
+s |= set('福')  # 节后轻断季's 「福」 seal under the date on Today (0.302.0, SpringFu in lib/ui/spring_card.dart)
+# 节后轻断季's red envelope at the end of a fast (0.303.0, lib/screens/spring_end.dart): 「节后轻断 · 第 N 天」 on its flap
+# and her line on four of the season's days (springWishes in lib/core/season.dart), in 「」
+s |= set('节后轻断·第天「」') | set(''.join(re.findall(r"^  '\w+': '([^']*)',$", open('lib/core/season.dart').read(), re.M)))
 print(''.join(sorted(s)))
 PY
 python3 - <<'PY' > /tmp/qb_brush.txt

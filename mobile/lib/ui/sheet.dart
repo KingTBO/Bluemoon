@@ -15,8 +15,11 @@ import 'theme.dart';
 ///
 /// [look] gives the sheet its own paper, ink and handle colour instead of the system's (轻伴's "身体此刻" on the season's
 /// paper, 0.288.0); every other sheet leaves it out.
-Future<T?> showSheet<T>(BuildContext context, WidgetBuilder builder, {SheetLook? look}) =>
-    Navigator.of(context, rootNavigator: true).push<T>(SheetRoute<T>(builder: (c) => _SheetFrame(look: look, child: Builder(builder: builder))));
+///
+/// [crown] is drawn at the sheet's top, edge to edge, behind the handle and the first of what is in the sheet, and
+/// scrolls with it (the red flap of 轻伴's season envelope, 0.303.0); what is in the sheet leaves it room itself.
+Future<T?> showSheet<T>(BuildContext context, WidgetBuilder builder, {SheetLook? look, Widget? crown}) =>
+    Navigator.of(context, rootNavigator: true).push<T>(SheetRoute<T>(builder: (c) => _SheetFrame(look: look, crown: crown, child: Builder(builder: builder))));
 
 /// A sheet's own colours: its background, the colour of its words and of the handle on top.
 typedef SheetLook = ({Color bg, Color ink, Color grab});
@@ -200,7 +203,8 @@ Future<T?> showFloat<T>(BuildContext context, WidgetBuilder builder) => showGene
 class _SheetFrame extends StatefulWidget {
   final Widget child;
   final SheetLook? look;
-  const _SheetFrame({super.key, required this.child, this.look});
+  final Widget? crown;
+  const _SheetFrame({super.key, required this.child, this.look, this.crown});
   @override
   State<_SheetFrame> createState() => _SheetFrameState();
 }
@@ -307,7 +311,22 @@ class _SheetFrameState extends State<_SheetFrame> {
 
   @override
   Widget build(BuildContext context) {
-    final p = Palette.of(context), mq = MediaQuery.of(context);
+    final p = Palette.of(context), mq = MediaQuery.of(context), crown = widget.crown;
+    final column = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Center(
+          child: Container(
+            width: 36,
+            height: 5,
+            margin: const EdgeInsets.only(bottom: 12),
+            decoration: BoxDecoration(color: widget.look?.grab ?? p.label3, borderRadius: BorderRadius.circular(3)),
+          ),
+        ),
+        widget.child,
+      ],
+    );
     return Padding(
       padding: EdgeInsets.only(bottom: mq.viewInsets.bottom),
       child: ConstrainedBox(
@@ -315,6 +334,8 @@ class _SheetFrameState extends State<_SheetFrame> {
         child: Container(
           key: const ValueKey('sheetFrame'),
           width: double.infinity,
+          // a crown reaches the sheet's round corners, so the sheet cuts it there
+          clipBehavior: crown == null ? Clip.none : Clip.antiAlias,
           decoration: BoxDecoration(color: widget.look?.bg ?? p.bg, borderRadius: const BorderRadius.vertical(top: Radius.circular(34))),
           child: DefaultTextStyle(
             style: TextStyle(fontFamily: kFont, fontSize: 17, height: 1.3, color: widget.look?.ink ?? p.label, letterSpacing: -.2),
@@ -330,22 +351,15 @@ class _SheetFrameState extends State<_SheetFrame> {
                 child: SingleChildScrollView(
                   controller: _sc,
                   physics: const _SheetPhysics(),
-                  padding: EdgeInsets.fromLTRB(0, 8, 0, 24 + mq.padding.bottom),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Center(
-                        child: Container(
-                          width: 36,
-                          height: 5,
-                          margin: const EdgeInsets.only(bottom: 12),
-                          decoration: BoxDecoration(color: widget.look?.grab ?? p.label3, borderRadius: BorderRadius.circular(3)),
+                  padding: EdgeInsets.fromLTRB(0, crown == null ? 8 : 0, 0, 24 + mq.padding.bottom),
+                  child: crown == null
+                      ? column
+                      : Stack(
+                          children: [
+                            Positioned(left: 0, right: 0, top: 0, child: crown),
+                            Padding(padding: const EdgeInsets.only(top: 8), child: column),
+                          ],
                         ),
-                      ),
-                      widget.child,
-                    ],
-                  ),
                 ),
               ),
             ),
@@ -525,7 +539,8 @@ class Btn extends StatelessWidget {
   final bool sec;
   final bool quiet; // the web app's .btn.quiet: no fill, grey, 44 pt (a side way out, like "Export my fasts first")
   final bool danger; // the web app's .btn.red.solid: white on red, for a step like Leave group
-  const Btn(this.label, {super.key, this.onTap, this.sec = false, this.quiet = false, this.danger = false});
+  final Color? fill, ink; // a main button in a colour of its own (the season envelope's seal red, 0.303.0)
+  const Btn(this.label, {super.key, this.onTap, this.sec = false, this.quiet = false, this.danger = false, this.fill, this.ink});
   @override
   Widget build(BuildContext context) {
     final p = Palette.of(context);
@@ -553,11 +568,11 @@ class Btn extends StatelessWidget {
           child: Container(
             constraints: const BoxConstraints(minHeight: 52),
             alignment: Alignment.center,
-            decoration: BoxDecoration(color: danger ? const Color(0xFFC70012) : sec ? p.fill : p.tint, borderRadius: BorderRadius.circular(999)),
+            decoration: BoxDecoration(color: danger ? const Color(0xFFC70012) : sec ? p.fill : fill ?? p.tint, borderRadius: BorderRadius.circular(999)),
             child: Text(
               label,
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 17, fontWeight: sec ? FontWeight.w500 : FontWeight.w600, color: danger ? const Color(0xFFFFFFFF) : sec ? p.label : p.onTint),
+              style: TextStyle(fontSize: 17, fontWeight: sec ? FontWeight.w500 : FontWeight.w600, color: danger ? const Color(0xFFFFFFFF) : sec ? p.label : ink ?? p.onTint),
             ),
           ),
         ),
