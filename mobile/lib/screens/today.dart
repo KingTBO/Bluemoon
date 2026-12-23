@@ -30,6 +30,7 @@ import '../ui/sheet.dart';
 import '../ui/sky.dart';
 import '../ui/spring_card.dart';
 import '../ui/spring_look.dart';
+import '../ui/spring_moment.dart';
 import 'friends_sky_cn.dart' show cnSong;
 import '../ui/theme.dart';
 import '../ui/today_parts.dart';
@@ -98,6 +99,10 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
   int? _late;
   String _tipTxt = '';
   int _tipUntil = 0, _tipHr = -1, _lastHour = -1, _boost = 0;
+  // 轻伴's 节后轻断季 (0.303.0): each step asks the sky for a moment once, the fireworks at a Start under the moon and
+  // the gold leaf at a goal under the sun (lib/ui/spring_moment.dart); the goal was passed before Today showed
+  int _spFire = 0, _spBurst = 0;
+  bool _spLate = false;
   ({double p, int until})? _endHold;
   bool _firstTick = true;
 
@@ -258,6 +263,8 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
     s.start(p, at);
     Haptics.play('medium');
     Sounds.play('start');
+    // 轻伴's 节后轻断季: a fast begun while the moon is up begins with fireworks behind it (Tengbo, 2026-12-23)
+    if (isChina && s.springLook(t) && SkyNow.of(s, t).moon >= .5) _spFire++;
     _lastHour = -1;
     Toast.show(
       context,
@@ -699,6 +706,12 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
           Sounds.play('goal');
           _boost++;
         }
+        // 轻伴's 节后轻断季: under the sun the goal throws gold leaf from behind it, once per fast: at this second, or
+        // without a sound the first time Today shows after it (Tengbo picked "到点或之后第一次打开时", 2026-12-23)
+        if (isChina && s.springLook(t) && !moonNow) {
+          _spBurst++;
+          _spLate = el - goal >= .02;
+        }
       }
       // the flame lights: once per fast, when fat burning speeds up (12 hours), never on a plan that does not reach it,
       // and never past the goal (a fast first opened after its goal only marks it, quietly)
@@ -960,6 +973,12 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
                           ),
                   ),
                 ),
+                // 轻伴's 节后轻断季 (0.303.0): the fireworks of a Start under the moon and the gold leaf of a goal under
+                // the sun, behind the disc and the seals and above the card (lib/ui/spring_moment.dart)
+                if (isChina && c.paper)
+                  Positioned.fill(
+                    child: SpringMomentLayer(fire: _spFire, burst: _spBurst, late: _spLate, disc: starAt, r: discSize * 84 / 236, floor: skyFloor, gaps: [...skySeal, ...skySpots]),
+                  ),
                 Padding(
                   padding: EdgeInsets.only(top: top, bottom: bottom),
                   child: Column(

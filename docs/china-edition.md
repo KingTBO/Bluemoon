@@ -131,6 +131,42 @@ package ("所有的都必须要打包设计"): `/mnt/project-files/fasting-app/c
   `uInk` in `shaders/orb.frag`), Song digits (`cnSong`, digits added to the Song subset in `tool/cn_fonts.sh`), a small
   seal with the 农历 date beside the disc (`SpringSeal`, `lunarOf`), the flame disc and 开始断食 seal red, the card white
   on the paper. Nothing else goes on the sky, and no 节气 word in the pill ("上面就不用加这个节气这个东西 太满了 真的").
+- **The red envelope, the fireworks and the gold leaf** (0.303.0, Tengbo, 2026-12-23). What the season adds that
+  moves; his own exception to "nothing crosses the sky", for the season only. All of it only in 轻伴, only with
+  `springLook`, none with Reduce Motion, none that loops, none with a sound or a buzz of its own.
+  - **The red envelope** (`lib/screens/spring_end.dart`, `endSheet` in `lib/screens/today_sheets.dart`). Asked what
+    else he would add, a red envelope with a blessing for each day was drawn; he answered "太多了 … 我们其实可以把它这个
+    小节做成就是一个红包的形态就可以了". Of three ways on real pages he turned the card in the middle of the screen down
+    ("我很不喜欢这个甲的弹窗 我还是喜欢从下往上的弹窗"), asked for a sheet that rises closed and opens by itself, saw it,
+    and took the plain one: "算了 还是 乙 升上来已经拆开吧 不过要写 节后轻断 第几天". So: the sheet that ends a fast that
+    reached its goal is the same summary under a red flap (the sheet's `crown`, `lib/ui/sheet.dart`) with
+    「节后轻断 · 第 N 天」 in pale gold Song and a gold 「福」 seal on its tip; cream paper, the main button seal red.
+    When the sheet stands, the seal swells once and gold leaf flies up from it for under three seconds
+    (`SpringSprayPainter`, over the whole screen, gone when the sheet closes). A phone in dark mode keeps the
+    everyday dark sheet with a deeper red flap and a warmer red button (the season never tints a dark page).
+    An early end keeps the plain sheet: ending early is never red. Nothing to tap or open, no prize, no count.
+  - **Her line on four days** (`springWishes`, `springWish` in `lib/core/season.dart`): the first day, the day the
+    season is half done (the 11th of 21), the second-to-last and the last ("可以给第一天 … 50% … 倒数第2天和最后一天，
+    我觉得就可以了"). They praise the day, never the hours, and ask for nothing. `SpringWish` keeps a line on one line where it fits
+    and breaks it after its first sentence where it does not. Drafts; Chen reads them. They are set
+    in Song, so `tool/cn_fonts.sh` reads them from that file and `test/qingban_song_test.dart` holds that every
+    character is in the subset: change a line, rebuild the fonts.
+  - **Fireworks at a Start under the moon** (`SpringMoment.fire`, `lib/ui/spring_moment.dart`). First planned for the
+    goal at night. He asked who would see them; the answer from the code was few (the goal's moment only plays when
+    Today is open at that second, and a fast begun after dinner reaches its goal by day). His turn: "不如我们逆向思维
+    在晚上 她们开始断食的时候 如果在月亮的时候 我们开始断食 然后 放烟火". Three shells beside and above the moon, gold,
+    朱砂 and pale gold, .35 s apart, each about two seconds, under three in all (it plays every evening of the season,
+    so it is short), with the start sound. Only a Start made on Today (`beginFast`); none by day.
+  - **Gold leaf at a goal under the sun** (`SpringMoment.burst`). "白天放金箔 但是金箔太少了 我觉得要很多 然后要一下子的
+    那种感觉 哗啦一下"; from behind the sun, not from the top of the page ("选甲吧"). 420 flakes, all out within a sixth
+    of a second, about three seconds. At the goal's second with Today open; otherwise once, without a sound, a moment
+    after Today first shows past the goal (his pick on the card: "到点或之后第一次打开时"). Once per fast (the fast's
+    own `reached` mark). Nothing at a goal under the moon. One asked for while Today is not in front waits until it is.
+  - Both are drawn in one layer over the sky and the stars and under the disc (`SpringMomentLayer` in Today's stack):
+    never on the disc, never on a seal, not below the card's top.
+  - Not built: the rabbit lantern for 元宵 (he liked the direction, "兔子灯 我觉得挺好的 就是 那个线最好从脖子那里
+    延展出来 而不是脸上"; the drawing is not final). Don't add fireworks at a goal, a second gold moment, an envelope
+    for an early end, or a line on more days without asking.
 - **The gold moon and the red sun** (0.302.0, Tengbo, 2026-12-23). Once the everyday Today was redone he found the
   season's page the weaker one ("我反而觉得巨难看 … 原皮比这个节后轻断季要好看得多") and asked for it to be clearly
   a festival skin: "我们之前用的是水墨月亮 我觉得过白了 … 之前的朱砂红的太阳 我觉得还是可以用的 总之要换 要改".

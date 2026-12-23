@@ -8,6 +8,8 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fasting_app/core/core.dart';
 import 'package:fasting_app/screens/body_sheet.dart';
+import 'package:fasting_app/core/season.dart';
+import 'package:fasting_app/screens/spring_end.dart';
 import 'package:fasting_app/ui/fmt.dart';
 
 /// The characters a TrueType file has a drawing for (its cmap table, formats 4 and 12).
@@ -59,6 +61,13 @@ void main() {
       }
       // the season's 「福」 seal under the date on Today (0.302.0, SpringFu)
       expect(missing('福'), '');
+      // the season's red envelope at the end of a fast (0.303.0): the day on its flap, and her line on four days
+      for (var d = 1; d <= 21; d++) {
+        expect(missing(SpringEnvelope.dayLine(d)), '', reason: 'day $d');
+      }
+      for (final w in springWishes.values) {
+        expect(missing('「$w」'), '', reason: w);
+      }
       // Care mode has no stages: the hours stand there instead
       for (final m in [0, 7, 60, 792, 1439, 4320]) {
         expect(missing(hmTxt(m, true)), '', reason: hmTxt(m, true));

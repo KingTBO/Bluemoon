@@ -4,17 +4,21 @@ import 'package:flutter/cupertino.dart';
 
 import '../core/core.dart';
 import '../core/edition.dart';
+import '../core/season.dart';
 import '../native/haptics.dart';
+import '../state/season.dart';
 import '../state/store.dart';
 import '../ui/fmt.dart';
 import '../ui/icons.dart';
 import '../ui/l10n.dart';
 import '../ui/sheet.dart';
+import '../ui/spring_card.dart';
 import '../ui/theme.dart';
 import '../ui/toast.dart';
 import '../ui/wheel.dart';
 import 'eat_again.dart';
 import 'save_card.dart';
+import 'spring_end.dart';
 import 'today.dart';
 import '../core/now.dart';
 
@@ -974,6 +978,14 @@ class _FastSheetState extends State<_FastSheet> {
 // ---------- the end of a fast ----------
 /// [cheatBack]: this fast reached its goal on a cheat day, so the cheat day went back to the bank.
 void endSheet(BuildContext context, Store s, Fast f, List<String> news, {bool cheatBack = false}) {
+  // 轻伴's 节后轻断季 (0.303.0; Tengbo picked "乙 升上来已经拆开"): a fast that reached its goal ends in a red envelope,
+  // the same sheet under a red flap (lib/screens/spring_end.dart). An early end keeps the plain sheet: it is never red
+  final t = _now(), day = isChina && isDone(f) && s.springLook(t) ? s.springDay(t) : null;
+  if (day != null) {
+    final dark = Palette.of(context).dark, days = s.springSeason(t)?.days ?? 0;
+    showSheet(context, (c) => _EndSheet(s: s, f: f, news: news, cheatBack: cheatBack, wish: springWishes[springWish(day, days)], envelope: true), look: SpringEnvelope.look(dark), crown: SpringEnvelopeTop(day: day));
+    return;
+  }
   showSheet(context, (c) => _EndSheet(s: s, f: f, news: news, cheatBack: cheatBack));
 }
 
@@ -982,7 +994,11 @@ class _EndSheet extends StatefulWidget {
   final Fast f;
   final List<String> news;
   final bool cheatBack;
-  const _EndSheet({required this.s, required this.f, required this.news, this.cheatBack = false});
+
+  /// The season's envelope: the sheet stands under its red flap, and on four of the season's days has a line of her own.
+  final bool envelope;
+  final String? wish;
+  const _EndSheet({required this.s, required this.f, required this.news, this.cheatBack = false, this.envelope = false, this.wish});
   @override
   State<_EndSheet> createState() => _EndSheetState();
 }
@@ -1023,7 +1039,10 @@ class _EndSheetState extends State<_EndSheet> {
 
     const feels = ['easy', 'ok', 'hard'];
     final feelLbl = [l('Easy', '轻松'), l('Okay', '还行'), l('Hard', '有点难')];
+    final env = widget.envelope, wish = widget.wish;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      // the envelope's flap and seal stand above: the words begin under them
+      if (env) const SizedBox(height: SpringEnvelope.under),
       Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: Text(done ? l('Fast saved', '断食已保存') : l('Ended early', '提前结束'), style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: pal.label2))),
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 2, 16, 14),
@@ -1039,6 +1058,11 @@ class _EndSheetState extends State<_EndSheet> {
         child: Text(done ? l('Your $goal goal, reached', '你的 ${goal.replaceAll(' 小时', '小时')}目标，达成了') : l('of your $goal goal', '目标是 ${goal.replaceAll(' 小时', '小时')}'),
             style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: pal.label2)),
       ),
+      if (wish != null)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+          child: SpringWish(wish, dark: pal.dark),
+        ),
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
         child: Row(children: [
@@ -1081,7 +1105,8 @@ class _EndSheetState extends State<_EndSheet> {
           ]), style: TextStyle(fontSize: 15, height: 1.4, color: pal.label)),
         ),
       if (ask) SaveCard(s: s, again: again),
-      Btn(l('Start eating window', '开始进食窗口'), onTap: () => Navigator.of(context).pop()),
+      // in the envelope the button is the envelope's red: the everyday yellow fights it
+      Btn(l('Start eating window', '开始进食窗口'), fill: env ? SpringEnvelope.ink(pal.dark) : null, ink: env ? (pal.dark ? const Color(0xFF2A1410) : SpringCard.paper) : null, onTap: () => Navigator.of(context).pop()),
       Btn(l('Edit times', '修改时间'), sec: true, onTap: () {
         final ctx = Navigator.of(context).context;
         Navigator.of(context).pop();
