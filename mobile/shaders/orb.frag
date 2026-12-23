@@ -91,9 +91,12 @@ void main(){
  vec3 moon=mix(c,vec3(1.),.22)*1.08*shade*1.12*vec3(1.,.985,.955);
  moon*=1.-.18*pow(1.-z,2.5);
  if(ink>0.){
-  // the season's moon: the map's brightness becomes a wash from ochre seas to pale gold, with little of the ball's shading
+  // the season's moon: the map's brightness becomes a wash from ochre seas to pale gold, with little of the ball's shading.
+  // A flat wash has no dark side, so a full one was about 1.6 times as bright as the everyday moon; it is a tenth darker
+  // since 0.305.0 (Tengbo, 2026-12-23, with it on his phone: "比之前要亮一倍", picked "暗一档"). test/season_today_test.dart
+  // holds the pale gold between a floor and a ceiling; Orb.goldMoon is the same gold for the disc drawn without the shader
   float lum=clamp((dot(c,vec3(.3333))-.06)/.5,0.,1.);lum=pow(lum,.8);
-  vec3 wash=mix(vec3(.557,.455,.275),vec3(1.,.906,.706),lum)*(.86+.14*clamp(shade,0.,1.));
+  vec3 wash=mix(vec3(.501,.410,.248),vec3(.9,.815,.635),lum)*(.86+.14*clamp(shade,0.,1.));
   moon=mix(moon,wash,ink);
  }
  if(uK>0.){

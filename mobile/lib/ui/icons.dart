@@ -150,7 +150,7 @@ class _G extends CustomPainter {
     const c = Offset(12, 12);
     final rect = Rect.fromCircle(center: c, radius: 10.5);
     final g = moon
-        ? RadialGradient(center: const Alignment(-.24, -.32), radius: .78, colors: ink ? const [Color(0xFFFFE7B4), Color(0xFFD7BF8E), Color(0xFFB09767)] : const [Color(0xFFFFFFFF), Color(0xFFEEE8D9), Color(0xFFCFC7B2)], stops: const [0, .55, 1])
+        ? RadialGradient(center: const Alignment(-.24, -.32), radius: .78, colors: ink ? const [Color(0xFFE6D0A2), Color(0xFFC2AC80), Color(0xFF9E885D)] : const [Color(0xFFFFFFFF), Color(0xFFEEE8D9), Color(0xFFCFC7B2)], stops: const [0, .55, 1])
         : RadialGradient(center: const Alignment(-.2, -.28), radius: .78, colors: ink ? const [Color(0xFFFF7A4A), Color(0xFFEF6239), Color(0xFFE04A28)] : const [Color(0xFFFFF6C2), Color(0xFFFFD21F), Color(0xFFF5A800)], stops: const [0, .5, 1]);
     if (glow && !moon) {
       canvas.drawCircle(c, 10.5, Paint()

@@ -184,11 +184,21 @@ package ("所有的都必须要打包设计"): `/mnt/project-files/fasting-app/c
   样式 … 你这个背景的色调真的太丑了 … 还有这个春联红 感觉真的很不专业"); then the moon and the sun alone, where he said
   "金月和红日 我比较喜欢". Asked which background they stand on, he picked "现在的纸" over the everyday sky. So the paper
   and the ink night stay as they were and only this changes:
-  - the moon is a gold wash, ochre seas (8E7446) to pale gold (FFE7B4), with a soft gold halo; the sun is 朱砂, from
+  - the moon is a gold wash, ochre seas to pale gold (8E7446 to FFE7B4 at first, a tenth darker since 0.305.0, below),
+    with a soft gold halo; the sun is 朱砂, from
     E04A28 to FF7A4A, with a warm red breath (`shaders/orb.frag`; the same colours in the painted fallback in
     `lib/ui/orb.dart` and in the small discs of the pill and the times, `SkyGlyph.ink`). The red was the season's first
     sun and went gold when testers read its part in shadow as a 血月; he was told and took it back, brighter and more
     orange. Change neither disc without asking.
+  - the gold moon's face is a tenth darker since 0.305.0: ochre seas 80693F to pale gold E6D0A2 (`Orb.goldMoon`). With
+    the first build on his phone, a full moon at night: "金月的这个 我感觉比之前要亮一倍 我们之前已经减轻了两倍的亮度
+    对吧？要不要就金月这个再减一倍？". Measured on his screenshot, the face sent out about 1.6 times the light of the
+    everyday moon: a flat wash has no dark side, where the everyday moon is shaded like a ball. The light round the moon
+    (the "轻两档" of 0.298.0) had not changed and is a little fainter than the everyday one, so only the face was
+    lowered. From three strengths on real pages (as it was, a tenth darker, two tenths darker) he picked "暗一档"; two
+    tenths is as bright as the everyday moon and the gold begins to turn khaki. The sun, the close-up's real Moon and
+    the everyday moon are as they were. `test/season_today_test.dart` reads the wash in the shader and holds it between
+    a floor and a ceiling; don't make it brighter or darker without asking.
   - under the 农历 date seal a solid seal 「福」, as wide as the date seal, the character in the paper's cream
     (`SpringFu`). He agreed to 「福」 over the year's 「羊」 (a lone 羊 reads like a label; the sheep may come as a drawing
     elsewhere). An ornament: silent to a screen reader, no tap. 福 is in the Song subset (`tool/cn_fonts.sh`).
