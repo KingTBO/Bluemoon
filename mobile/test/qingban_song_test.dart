@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:fasting_app/core/core.dart';
 import 'package:fasting_app/screens/body_sheet.dart';
 import 'package:fasting_app/core/season.dart';
+import 'package:fasting_app/core/still_words.dart';
 import 'package:fasting_app/screens/spring_end.dart';
 import 'package:fasting_app/ui/fmt.dart';
 
@@ -67,6 +68,10 @@ void main() {
       }
       for (final w in springWishes.values) {
         expect(missing('「$w」'), '', reason: w);
+      }
+      // the sentence under the moon on the pull-down page (0.304.0, StillSay): every sentence it can say
+      for (final w in stillAll) {
+        expect(missing(w), '', reason: w);
       }
       // Care mode has no stages: the hours stand there instead
       for (final m in [0, 7, 60, 792, 1439, 4320]) {

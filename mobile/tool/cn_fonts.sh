@@ -20,6 +20,9 @@ s |= set('福')  # 节后轻断季's 「福」 seal under the date on Today (0.3
 # 节后轻断季's red envelope at the end of a fast (0.303.0, lib/screens/spring_end.dart): 「节后轻断 · 第 N 天」 on its flap
 # and her line on four of the season's days (springWishes in lib/core/season.dart), in 「」
 s |= set('节后轻断·第天「」') | set(''.join(re.findall(r"^  '\w+': '([^']*)',$", open('lib/core/season.dart').read(), re.M)))
+# the sentence under the moon on 轻伴's pull-down page (0.304.0, StillSay in lib/ui/moon_still.dart): every sentence of
+# lib/core/still_words.dart
+s |= set(''.join(re.findall(r"'([^']*[，。][^']*)'", open('lib/core/still_words.dart').read().split('const stillWords')[1])))
 print(''.join(sorted(s)))
 PY
 python3 - <<'PY' > /tmp/qb_brush.txt
