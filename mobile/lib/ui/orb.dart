@@ -92,6 +92,12 @@ class Orb extends StatefulWidget {
   final ValueListenable<MoonInfo?>? closeUp;
   /// 轻伴's 节后轻断季 on Today (0.211.0): a 朱砂 red sun and a gold moon on paper (0.302.0; Tengbo, 2026-12-23: "金月和红日 我比较喜欢"; shaders/orb.frag, uInk).
   final bool ink;
+
+  /// The season's gold moon where the disc is drawn without the shader: its pale gold, then toward the rim. The first is
+  /// the shader's own pale gold, a tenth darker since 0.305.0 (Tengbo, 2026-12-23, of the full gold moon on his phone:
+  /// "我感觉比之前要亮一倍", picked "暗一档" over "暗两档"); test/season_today_test.dart holds the two together and the
+  /// gold between a floor and a ceiling, so don't make it brighter or darker without asking.
+  static const goldMoon = [Color(0xFFE6D0A2), Color(0xFFBDA67A), Color(0xFF957D53)];
   /// 轻伴's Today while a fast runs (0.287.0): the light has no hard edge, it falls off wide and soft where the fast is now
   /// and comes up softly from 12 o'clock, and a halo stands round the ball, stronger on the lit side (shaders/orb.frag, uSoft).
   final bool soft;
@@ -460,7 +466,7 @@ class _FlatPainter extends CustomPainter {
     final rect = Rect.fromCircle(center: ctr, radius: r);
     Shader grad(List<Color> cs, Alignment at) => RadialGradient(center: at, radius: .78, colors: cs, stops: const [0, .55, 1]).createShader(rect);
     // the season's paper (w.ink): a gold moon and a 朱砂 red sun, in the shader's own colours
-    final moon = Paint()..shader = grad(w.ink ? const [Color(0xFFFFE7B4), Color(0xFFD2B988), Color(0xFFA58B5C)] : const [Color(0xFFFFFFFF), Color(0xFFEEE8D9), Color(0xFFCFC7B2)], const Alignment(-.24, -.32));
+    final moon = Paint()..shader = grad(w.ink ? Orb.goldMoon : const [Color(0xFFFFFFFF), Color(0xFFEEE8D9), Color(0xFFCFC7B2)], const Alignment(-.24, -.32));
     final sun = Paint()..shader = grad(w.ink ? const [Color(0xFFFF7A4A), Color(0xFFEF6239), Color(0xFFE04A28)] : const [Color(0xFFFFF6C2), Color(0xFFFFD21F), Color(0xFFF5A800)], const Alignment(-.2, -.28));
     final path = Path();
     if (p >= .999) {

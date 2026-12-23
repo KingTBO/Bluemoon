@@ -5,8 +5,10 @@
 // sky ("上面就不用加这个节气这个东西 太满了"). Not in Care mode, not with 节日外观 off, never in Bluemoon.
 // Since 0.302.0 (Tengbo, 2026-12-23: "金月和红日 我比较喜欢", and of the paper, picked "现在的纸") the paper stays and
 // the moon is a gold wash, the sun 朱砂 red again, with a solid 「福」 seal under the date and a gold 回纹 for the card's
-// hairline; at night the seals take a warmer red.
+// hairline; at night the seals take a warmer red. Since 0.305.0 the gold moon's face is a tenth darker ("暗一档").
 import 'dart:convert';
+import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:fasting_app/core/now.dart';
 import 'package:fasting_app/cloud/cloud.dart';
@@ -264,6 +266,26 @@ void main() {
       expect(k('springFu'), findsNothing);
       expect(t.widgetList<SkyGlyph>(find.byType(SkyGlyph)).any((g) => g.ink), isFalse);
       expect(find.byWidgetPredicate((w) => w is CustomPaint && w.painter is SpringKey), findsNothing);
+    });
+
+    test('the gold moon is a tenth darker than the first one, and no darker (0.305.0)', () {
+      // Tengbo, 2026-12-23, with the full gold moon on his phone: "我感觉比之前要亮一倍", and from three strengths on real
+      // pages picked "暗一档" over "暗两档". The wash's colours live in the shader, so the test reads them there
+      final src = File('shaders/orb.frag').readAsStringSync();
+      final m = RegExp(r'vec3 wash=mix\(vec3\(([\d.]+),([\d.]+),([\d.]+)\),vec3\(([\d.]+),([\d.]+),([\d.]+)\),lum\)').allMatches(src).toList();
+      expect(m, hasLength(1), reason: 'the season moon has one wash');
+      final v = [for (var i = 1; i <= 6; i++) double.parse(m.single.group(i)!)];
+      double lin(double c) => c <= .04045 ? c / 12.92 : math.pow((c + .055) / 1.055, 2.4).toDouble();
+      double light(double r, double g, double b) => .2126 * lin(r) + .7152 * lin(g) + .0722 * lin(b);
+      final pale = light(v[3], v[4], v[5]), seas = light(v[0], v[1], v[2]);
+      // the first gold moon's pale gold was .82 of white's light and read as too bright; two steps down (.49) the gold
+      // turns khaki
+      expect(pale, inInclusiveRange(.58, .70), reason: 'the pale gold');
+      expect(seas, inInclusiveRange(.12, .17), reason: 'the ochre seas');
+      expect(v[3] > v[4] && v[4] > v[5], isTrue, reason: 'still gold: red over green over blue');
+      // the disc drawn without the shader is the same gold
+      final g = Orb.goldMoon.first;
+      expect((g.r - v[3]).abs() < .012 && (g.g - v[4]).abs() < .012 && (g.b - v[5]).abs() < .012, isTrue, reason: 'Orb.goldMoon follows the shader');
     });
 
     test('each red where it belongs: seal red on the paper, the warmer reds on the ink night', () {
