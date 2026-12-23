@@ -53,7 +53,8 @@ void main() {
     editionOverride = null;
     CloudCfg.cnForTests = null;
     Cloud.client = http.Client.new;
-    SpringMoment.fire = SpringMoment.burst = SpringMoment.spray = true;
+    SpringMoment.fire = SpringMoment.burst = true;
+    SpringMoment.spray = false;
   });
 
   group('the sums', () {
@@ -302,7 +303,24 @@ void main() {
       await rest(t);
     });
 
-    testWidgets('the gold leaves the seal once the sheet stands, and the button closes it', (t) async {
+    testWidgets('the app ships without the gold from the seal: the envelope rises and stands still', (t) async {
+      expect(SpringMoment.spray, isFalse, reason: 'Tengbo took it out, 2026-12-23: the sun has had its gold');
+      await openFast(t, inH: 16.2, at: noon);
+      today(t).endFast();
+      for (var i = 0; i < 8; i++) {
+        await step(t, 400);
+        expect(find.byWidgetPredicate((w) => w is CustomPaint && w.painter is SpringSprayPainter), findsNothing);
+        final top = find.byType(SpringEnvelopeTop);
+        if (top.evaluate().isNotEmpty) expect(t.state<SpringEnvelopeTopState>(top).flying, isFalse);
+      }
+      expect(find.byType(SpringEnvelopeTop), findsOneWidget);
+      expect(t.getSize(k('envSeal')), const Size.square(SpringEnvelope.seal), reason: 'the seal does not swell either');
+      expect(t.takeException(), isNull);
+      await rest(t);
+    });
+
+    testWidgets('with its switch on, the gold leaves the seal once the sheet stands, and the button closes it', (t) async {
+      SpringMoment.spray = true;
       await openFast(t, inH: 16.2, at: noon);
       today(t).endFast();
       await step(t, 1500);
@@ -317,7 +335,8 @@ void main() {
       await rest(t);
     });
 
-    testWidgets('closed while the gold is in the air: nothing is left behind', (t) async {
+    testWidgets('with its switch on, closed while the gold is in the air: nothing is left behind', (t) async {
+      SpringMoment.spray = true;
       await openFast(t, inH: 16.2, at: noon);
       today(t).endFast();
       await step(t, 1500);
@@ -330,7 +349,8 @@ void main() {
       await rest(t);
     });
 
-    testWidgets('with Reduce Motion it is there and nothing flies', (t) async {
+    testWidgets('with Reduce Motion it is there and nothing flies, switch on or off', (t) async {
+      SpringMoment.spray = true;
       reduce(t);
       await openFast(t, inH: 16.2, at: noon);
       await end(t);

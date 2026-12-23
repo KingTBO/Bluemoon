@@ -133,7 +133,8 @@ package ("所有的都必须要打包设计"): `/mnt/project-files/fasting-app/c
   on the paper. Nothing else goes on the sky, and no 节气 word in the pill ("上面就不用加这个节气这个东西 太满了 真的").
 - **The red envelope, the fireworks and the gold leaf** (0.303.0, Tengbo, 2026-12-23). What the season adds that
   moves; his own exception to "nothing crosses the sky", for the season only. All of it only in 轻伴, only with
-  `springLook`, none with Reduce Motion, none that loops, none with a sound or a buzz of its own.
+  `springLook`, none with Reduce Motion, none that loops, none with a sound or a buzz of its own. Two things move:
+  the fireworks and the gold at the goal. The envelope stands still.
   - **The red envelope** (`lib/screens/spring_end.dart`, `endSheet` in `lib/screens/today_sheets.dart`). Asked what
     else he would add, a red envelope with a blessing for each day was drawn; he answered "太多了 … 我们其实可以把它这个
     小节做成就是一个红包的形态就可以了". Of three ways on real pages he turned the card in the middle of the screen down
@@ -141,8 +142,11 @@ package ("所有的都必须要打包设计"): `/mnt/project-files/fasting-app/c
     and took the plain one: "算了 还是 乙 升上来已经拆开吧 不过要写 节后轻断 第几天". So: the sheet that ends a fast that
     reached its goal is the same summary under a red flap (the sheet's `crown`, `lib/ui/sheet.dart`) with
     「节后轻断 · 第 N 天」 in pale gold Song and a gold 「福」 seal on its tip; cream paper, the main button seal red.
-    When the sheet stands, the seal swells once and gold leaf flies up from it for under three seconds
-    (`SpringSprayPainter`, over the whole screen, gone when the sheet closes). A phone in dark mode keeps the
+    The first build let the seal swell once and gold leaf fly up from it when the sheet stood
+    (`SpringSprayPainter`). With the real pages in front of him he took it out before it shipped: "有这个太阳的金箔
+    特效了 后面结束断食 再加这个红包的金箔特效 是不是有点太多余了" (by day the sun has just had its gold, and the two
+    could play seconds apart). `SpringMoment.spray` is false; the code and its tests stay; not turned on without
+    asking. A phone in dark mode keeps the
     everyday dark sheet with a deeper red flap and a warmer red button (the season never tints a dark page).
     An early end keeps the plain sheet: ending early is never red. Nothing to tap or open, no prize, no count.
   - **Her line on four days** (`springWishes`, `springWish` in `lib/core/season.dart`): the first day, the day the

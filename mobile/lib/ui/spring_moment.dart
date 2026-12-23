@@ -28,7 +28,11 @@ class SpringMoment {
   SpringMoment._();
 
   /// The switches: the fireworks at a night Start, the gold leaf at a day goal, the gold leaf from the envelope's seal.
-  static bool fire = true, burst = true, spray = true;
+  ///
+  /// The envelope's gold is off (Tengbo, 2026-12-23, with the real pages in front of him: "有这个太阳的金箔特效了 后面
+  /// 结束断食 再加这个红包的金箔特效 是不是有点太多余了"): a fast that reached its goal by day has had its gold from the
+  /// sun, often seconds before the sheet. The code and its tests stay; don't turn it on without asking.
+  static bool fire = true, burst = true, spray = false;
 
   /// How long each lasts, in seconds, and how long a burst that was first seen later waits for the page to stand.
   static const fireFor = 2.8, burstFor = 3.1, sprayFor = 2.9, lead = .35;
