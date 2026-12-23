@@ -12,6 +12,7 @@ import '../native/sounds.dart';
 import '../native/takeout_shield.dart';
 import '../core/lunar.dart';
 import '../core/season.dart';
+import '../core/still_words.dart';
 import '../state/ram.dart';
 import '../state/season.dart';
 import 'moons.dart';
@@ -764,37 +765,48 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
     if (s.springLanternNight(t, moonNow)) {
       mi = MoonInfo(pill: mi.pill.replaceFirst(skyName, '元宵'), cap: mi.cap, time: mi.time, spoken: mi.spoken, lantern: true, greet: '元宵快乐，月亮圆满。');
     }
-    // 轻伴's moon clock (0.288.0; Tengbo, 2026-12-21, picked "丙 月亮钟" after "如果这个说明清楚了 就不需要剩余时间了"): the
-    // pill says the fast in two plain lines with a ring, in hours, and the lower half is the time of day, the 农历 date and
-    // one line with the stage and when the fast is complete. No countdown there (lib/ui/moon_still.dart).
+    // 轻伴's moon page (0.288.0; Tengbo, 2026-12-21: "如果这个说明清楚了 就不需要剩余时间了"): the pill says the fast in two
+    // plain lines with a ring, in hours. Under the moon, since 0.304.0, one sentence for where the fast is, over the
+    // 农历 date (Tengbo, 2026-12-23: "可以把时钟去掉 然后换一些 比较激励人的话语", picked "乙 留农历日期"). No clock and no
+    // countdown there (lib/ui/moon_still.dart, lib/core/still_words.dart).
     if (isChina) {
       final lu = lunarOf(dayKey(t)), nowD = DateTime.fromMillisecondsSinceEpoch(t);
       final date = '${lu != null ? '${lu.name} · ' : ''}周${const ['一', '二', '三', '四', '五', '六', '日'][nowD.weekday - 1]}';
       final sky1 = mi.lantern ? '元宵' : skyName, minute = nowD.hour * 60 + nowD.minute;
+      // a count of days that goes up by one at each midnight of the phone
+      int dayNo(int ms) {
+        final d = DateTime.fromMillisecondsSinceEpoch(ms);
+        return DateTime.utc(d.year, d.month, d.day).millisecondsSinceEpoch ~/ 86400000;
+      }
+
       MoonStill st;
       if (mode == 'fast' && !brk && !chd && bigText == null) {
-        final done = el >= goal, fin = clockMs(cur!.start + (goal * H).round());
+        final done = el >= goal, began = DateTime.fromMillisecondsSinceEpoch(cur!.start);
         final goalTxt = goal == goal.roundToDouble() ? '${goal.round()}' : goal.toStringAsFixed(1);
-        final id = showNow && !done ? body[bodyStage(math.max(el, 0))].id : '';
+        final scene = stillScene(fasting: true, el: math.max(el, 0), goal: goal, hour: nowD.hour, care: s.care);
         st = MoonStill(
           top: '$sky1 · 已断食 ${el < 1 ? '${(el * 60).floor()} 分钟' : '${el.floor()} 小时'}',
           sub: done ? '目标 $goalTxt 小时 · 已达成' : '目标 $goalTxt 小时 · 已完成 ${(el / goal * 100).floor()}%',
           ring: done ? 1 : (el / goal).clamp(0.0, 1.0),
-          clock: clockMs(t),
+          // the day the fast began, so its sentence does not change at midnight
+          say: stillSay(
+            scene,
+            dayNo(cur.start),
+            morning: began.hour >= 5 && began.hour < 11,
+            // never for a long fast: nothing praises going longer
+            first: goal < stillLongH && !s.fasts.any((f) => f.ended && isDone(f) && f.goalH + 1e-6 >= goal),
+          ),
           date: date,
-          stage: id,
-          line: done ? '达成于 $fin' : (id.isEmpty ? '$fin 完成' : '${nowTx[id]!.n[1]} · $fin 完成'),
-          // the sheet's own first sentence about the stage
-          note: id.isEmpty ? '' : '${nowTx[id]!.t[1].split('。').first}。',
           minute: minute,
         );
       } else if (mode == 'eat' && !brk && !chd && bigText == null && clock != null) {
         // the eating window: no ring and no countdown, the next fast as a clock time
-        st = MoonStill(top: '$sky1 · 进食中', sub: '下次断食 $clock', clock: clockMs(t), date: date, minute: minute);
+        final scene = stillScene(fasting: false, eating: true, lastDone: le == null || isDone(le), care: s.care);
+        st = MoonStill(top: '$sky1 · 进食中', sub: '下次断食 $clock', say: stillSay(scene, dayNo(le?.end ?? t)), date: date, minute: minute);
       } else {
-        // no fast: Today's own words in one quiet line, never a call to start
+        // no fast: Today's own words in the pill's second line, never a call to start
         final own = bigText != null ? '$k · $bigText' : (clock != null ? '$k $clock' : (alt.isEmpty ? k : '$k · $alt'));
-        st = MoonStill(top: sky1, clock: clockMs(t), date: date, line: own, minute: minute);
+        st = MoonStill(top: sky1, sub: own, say: stillSay(StillScene.rest, dayNo(t)), date: date, minute: minute);
       }
       mi = MoonInfo(pill: mi.pill, cap: mi.cap, time: mi.time, spoken: mi.spoken, lantern: mi.lantern, greet: mi.greet, still: st);
     }

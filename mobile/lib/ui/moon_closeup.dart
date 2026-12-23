@@ -33,8 +33,8 @@ class MoonInfo {
   final bool lantern;
   final String greet;
 
-  /// 轻伴's moon clock (0.288.0, lib/ui/moon_still.dart): the pill explains itself in two lines and the lower half is a
-  /// clock, in place of [pill], [cap] and [time]. Null in Bluemoon, whose close-up is as it was.
+  /// 轻伴's moon page (0.288.0, lib/ui/moon_still.dart): the pill explains itself in two lines and the lower half is a
+  /// sentence over the 农历 date (0.304.0), in place of [pill], [cap] and [time]. Null in Bluemoon, whose close-up is as it was.
   final MoonStill? still;
   const MoonInfo({required this.pill, required this.cap, required this.time, required this.spoken, this.lantern = false, this.greet = '', this.still});
   @override
@@ -126,15 +126,12 @@ class MoonCloseUp extends StatefulWidget {
   @visibleForTesting
   static double lastInk = 0;
 
-  /// 轻伴's moon clock: with no touch for this long the buttons and the hint step back and the pill and the clock stay;
+  /// 轻伴's moon clock: with no touch for this long the buttons and the hint step back and the pill and the sentence stay;
   /// a tap brings them back.
   static const quietAfter = Duration(seconds: 6);
 
   /// And the screen stays on for this long after the last touch, longer only on a charger.
   static const awakeFor = Duration(minutes: 30);
-
-  /// How long a new stage's sentence stands under the clock.
-  static const riseFor = Duration(seconds: 6);
 
   /// The hint goes once someone has turned the moon, until the app starts again.
   static bool _turned = false;
@@ -192,9 +189,7 @@ class _MoonCloseUpState extends State<MoonCloseUp> with TickerProviderStateMixin
   late final AnimationController _ax = AnimationController.unbounded(vsync: this), _ay = AnimationController.unbounded(vsync: this);
   // Reduce Motion: no growing; the close-up fades in where it is
   late final AnimationController _fade = AnimationController(vsync: this, duration: const Duration(milliseconds: 220));
-  // 轻伴's moon clock: the moment a new stage begins (0 at rest, 1 while its sentence stands under the clock)
-  late final AnimationController _rise = AnimationController(vsync: this, duration: const Duration(milliseconds: 520), reverseDuration: const Duration(milliseconds: 700));
-  Timer? _quietT, _awakeT, _riseT;
+  Timer? _quietT, _awakeT;
   // the buttons and the hint have stepped back; and whether they had when the finger now on the screen came down
   bool _quiet = false, _downQuiet = false;
   static final _open = SpringDescription.withDampingRatio(mass: 1, stiffness: 170, ratio: 1);
@@ -256,7 +251,6 @@ class _MoonCloseUpState extends State<MoonCloseUp> with TickerProviderStateMixin
   void _untouched() {
     _quietT?.cancel();
     _awakeT?.cancel();
-    _riseT?.cancel();
     Device.awake(false);
   }
 
@@ -339,16 +333,6 @@ class _MoonCloseUpState extends State<MoonCloseUp> with TickerProviderStateMixin
     if (v == null) {
       _go(0);
     } else if (mounted) {
-      final was = _info.still, now = v.still;
-      // the fast came to a new stage while the clock stood there: its sign grows and one sentence says what it is,
-      // silently, then both settle back (Reduce Motion: the line just changes)
-      if (was != null && now != null && was.stage.isNotEmpty && now.stage.isNotEmpty && was.stage != now.stage && !_reduce && _to == 1) {
-        _rise.forward(from: 0);
-        _riseT?.cancel();
-        _riseT = Timer(MoonCloseUp.riseFor, () {
-          if (mounted) _rise.reverse();
-        });
-      }
       setState(() => _info = v);
     }
   }
@@ -572,7 +556,6 @@ class _MoonCloseUpState extends State<MoonCloseUp> with TickerProviderStateMixin
     widget.info.removeListener(_onInfo);
     if (MoonCloseUp._live == this) MoonCloseUp._live = null;
     _untouched();
-    _rise.dispose();
     if (!_gone) {
       MoonCloseUp._up = false;
       // the route was taken away from outside: give Today its moon back
@@ -834,10 +817,7 @@ class _MoonCloseUpState extends State<MoonCloseUp> with TickerProviderStateMixin
                       offset: drift,
                       child: MediaQuery.withClampedTextScaling(
                         maxScaleFactor: 1.3,
-                        child: AnimatedBuilder(
-                          animation: _rise,
-                          builder: (context, _) => StillClock(still, ink: ink, ink2: ink2, rise: Curves.easeOutCubic.transform(_rise.value), hint: hintLine),
-                        ),
+                        child: StillSay(still, ink: ink, ink2: ink2, hint: hintLine),
                       ),
                     )
                   else ...[
