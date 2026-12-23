@@ -913,7 +913,7 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
                 // grain (lib/ui/qb_light.dart). Over the sky's colours, under the stars; as strong as the disc is lit
                 if (lux) ...qbSkyLight(context, c, starAt, discSize * 84 / 236, tgtP, sun: !moonNow, spot: TodayScreen.orbSpot),
                 // 轻伴 by day (0.298.0; Tengbo picked "平日用甲，过年纸面加洒金"): the sun's light breathes, and the season's
-                // paper is flecked with gold leaf that now and then catches the light (lib/ui/qb_day.dart). The gold ends
+                // paper was flecked with gold leaf (switched off in 0.302.0, QbDay.leaf; lib/ui/qb_day.dart). The gold ends
                 // where the stars do
                 if (lux && (QbDay.breath || QbDay.leaf))
                   Positioned.fill(

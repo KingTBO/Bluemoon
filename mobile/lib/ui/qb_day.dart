@@ -12,6 +12,9 @@
 // background the light stands still at its middle and no flake glints. An everyday blue sky gets no specks of its own
 // (the "光尘" of the same page read like stars by day and was not picked). The moon's light at night does not breathe.
 // Bluemoon has none of it, and with Increase Contrast 轻伴 has none either.
+//
+// 0.302.0: the 洒金 is switched off (`QbDay.leaf`). Tengbo, 2026-12-23: "现在的节后轻断季 的太阳时候 会有这个小的金箔 把它取消掉吧 没什么必要我觉得 不好看 反而看着很碍眼".
+// The season's paper by day is plain cream again, with the sun's warmth round the red sun.
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
@@ -24,8 +27,10 @@ import 'sky.dart';
 
 /// The switches and the numbers of 轻伴's day sky.
 class QbDay {
-  /// The sun's breathing light, and the gold leaf in the season's paper.
-  static bool breath = true, leaf = true;
+  /// The sun's breathing light, and the gold leaf in the season's paper. The gold is off since 0.302.0 (Tengbo,
+  /// 2026-12-23, with the gold moon and the red sun in front of him: "现在的节后轻断季 的太阳时候 会有这个小的金箔 把它取消掉吧 没什么必要我觉得 不好看 反而看着很碍眼"); the code and its tests stay behind the switch,
+  /// which the tests turn on. Don't turn it back on without asking.
+  static bool breath = true, leaf = false;
 
   /// Ten pictures a second are enough for a light that takes nine seconds to breathe once.
   static const step = Duration(milliseconds: 100);

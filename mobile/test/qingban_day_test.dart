@@ -39,14 +39,20 @@ List<QbFlake> gold(WidgetTester t) {
 }
 
 void main() {
-  setUp(() => Device.lowPowerIs = false);
+  // the 洒金 is switched off since 0.302.0 (Tengbo, 2026-12-23: "把它取消掉吧 … 反而看着很碍眼"); these tests turn it on, so
+  // the gold stays right for the day he asks for it back, and one test below holds the app as it ships
+  final leafShips = QbDay.leaf;
+  setUp(() {
+    Device.lowPowerIs = false;
+    QbDay.leaf = true;
+  });
   tearDown(() {
     editionOverride = null;
     CloudCfg.cnForTests = null;
     Cloud.client = http.Client.new;
     Device.lowPowerIs = null;
     QbDay.breath = true;
-    QbDay.leaf = true;
+    QbDay.leaf = leafShips;
   });
 
   group('the page', () {
@@ -204,6 +210,15 @@ void main() {
       addTearDown(t.platformDispatcher.clearAccessibilityFeaturesTestValue);
       await openFast(t, at: noon);
       expect(painted<QbDayPainter>(), findsNothing);
+    });
+
+    testWidgets('as the app ships, the season\'s paper has no gold in it and the sun\'s warmth still breathes', (t) async {
+      expect(leafShips, isFalse, reason: 'Tengbo took the 洒金 out, 2026-12-23');
+      QbDay.leaf = leafShips;
+      await openFast(t, at: noon);
+      expect(day(t).leaf, 0);
+      expect(day(t).t, isNotNull, reason: 'the light still breathes');
+      expect(day(t).c.paper, isTrue);
     });
 
     testWidgets('each switch by itself', (t) async {
