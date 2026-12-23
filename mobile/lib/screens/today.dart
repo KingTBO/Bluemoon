@@ -1009,9 +1009,14 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
                               ),
                               ),
                             ),
-                            // 轻伴's 节后轻断季: a small seal with the 农历 date at the disc's right, like a painter's mark
+                            // 轻伴's 节后轻断季: a small seal with the 农历 date at the disc's right, like a painter's mark, and
+                            // under it a solid 「福」 seal (0.302.0)
                             if (c.paper && lunarOf(dayKey(t)) != null)
-                              Positioned(left: qbL ? QbToday.pad + discSize / 2 + w / 2 - 16 - 26 : discSize + 10, top: qbL ? 0 : 2, child: SpringSeal(lunarOf(dayKey(t))!.name)),
+                              Positioned(
+                                left: qbL ? QbToday.pad + discSize / 2 + w / 2 - 16 - 26 : discSize + 10,
+                                top: qbL ? 0 : 2,
+                                child: Column(mainAxisSize: MainAxisSize.min, children: [SpringSeal(lunarOf(dayKey(t))!.name), const SizedBox(height: 5), const SpringFu()]),
+                              ),
                             // each stage's seal opens its own page of 身体此刻 (0.288.0; Tengbo, 2026-12-21: "点那个印记的时候
                             // 弹窗可以看到完整信息"): 44 pt round the seal, above the moon's own tap. Since 0.290.0 a seal can
                             // also be held, to read its stage in the card, and dragged round the moon
@@ -1061,7 +1066,7 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
                             at: t,
                           ),
                         ),
-                        Container(height: .5, margin: const EdgeInsets.fromLTRB(16, 12, 16, 0), color: c.ink.withValues(alpha: .12)),
+                        cardLine(c),
                         QbTimes(
                           c: c,
                           a: clockMs(a0),
@@ -1360,7 +1365,7 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
                       builder: (context, box) => Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        SkyGlyph(moon: moonNow, rim: c.rim, glow: true),
+                        SkyGlyph(moon: moonNow, rim: c.rim, glow: true, ink: c.paper),
                         const SizedBox(width: 8),
                         // the name never takes the room the times need (a second Flexible would split the space in half),
                         // and on a narrow phone it gives way too: 71 pt is the glyph, the dot, the info icon and the gaps
@@ -1693,7 +1698,7 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
             Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                SkyGlyph(moon: g, rim: c.rim, size: 14),
+                SkyGlyph(moon: g, rim: c.rim, size: 14, ink: c.paper),
                 const SizedBox(width: 7),
                 Transform.translate(
                   offset: Offset(right && !edit ? tm.letterSpacing! : 0, 0),

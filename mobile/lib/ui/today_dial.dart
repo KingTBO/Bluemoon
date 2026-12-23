@@ -32,6 +32,7 @@ import 'icons.dart';
 import 'ph.dart';
 import 'qb_light.dart';
 import 'sky.dart';
+import 'spring_card.dart' show cardLine;
 import 'spring_look.dart';
 import 'theme.dart';
 
@@ -109,7 +110,7 @@ class QbToday {
   static double reach(double box) => nowR(box) + 27 * k(box);
 
   /// The lit stages: seal red on the season's paper, the body sheet's warm orange otherwise.
-  static Color lit(SkyTheme c) => c.paper ? SpringColors.seal : (c.dark ? const Color(0xFFFF9F0A) : const Color(0xFFF28A1B));
+  static Color lit(SkyTheme c) => c.paper ? (c.dark ? SpringColors.nightSeal : SpringColors.seal) : (c.dark ? const Color(0xFFFF9F0A) : const Color(0xFFF28A1B));
   static Color onLit(SkyTheme c) => c.paper ? const Color(0xFFFBF6EC) : const Color(0xFF1C1C1E);
 
   /// The point at [r] from [o] for a share [t] of the fast: 12 o'clock, then counter-clockwise, as the light grows.
@@ -775,7 +776,7 @@ class _End extends StatelessWidget {
           Text(cap, style: capS),
           const SizedBox(height: 3),
           Row(mainAxisSize: MainAxisSize.min, children: [
-            if (moon != null) ...[SkyGlyph(moon: moon!, rim: c.rim, size: 14), const SizedBox(width: 7)],
+            if (moon != null) ...[SkyGlyph(moon: moon!, rim: c.rim, size: 14, ink: c.paper), const SizedBox(width: 7)],
             Text(time, style: tm),
             if (edit) ...[const SizedBox(width: 7), LineIcon(Ph.pencil, size: 14, stroke: 1.8, color: c.ink2)],
           ]),
@@ -921,7 +922,7 @@ class QbRest extends StatelessWidget {
           // its lines stand in a fixed height, as the body's do while a fast runs: larger text grows as far as that holds
           Padding(padding: const EdgeInsets.only(top: 4), child: MediaQuery.withClampedTextScaling(maxScaleFactor: 1.1, child: head)),
           if (band != null) ...[
-            Container(key: const ValueKey('qbRestLine'), height: .5, margin: const EdgeInsets.fromLTRB(16, 12, 16, 0), color: c.ink.withValues(alpha: .12)),
+            cardLine(c, key: const ValueKey('qbRestLine')),
             Padding(
               padding: const EdgeInsets.fromLTRB(18, 14, 18, 0),
               child: SizedBox(height: 52, child: MediaQuery.withClampedTextScaling(maxScaleFactor: 1.2, child: Center(child: band!))),

@@ -124,12 +124,41 @@ package ("所有的都必须要打包设计"): `/mnt/project-files/fasting-app/c
   (0.227.0, Tengbo: "banner 最好也能加上，就是还有一个弹性日"); none in Care mode. Since 0.211.0 ("甲 水墨宣纸", Tengbo 2026-12-11, after finding a
   first round "只是改背景": "要体现出差异化 … 今天的月亮和太阳要不太一样") the page itself is paper for the season:
   `SkyTheme.spring(id)` in `lib/ui/sky.dart` (`paperDay`, `paperNight`, `paper: true`; `home.dart` picks it while
-  `springLook` holds, through the usual cross-fade), the moon washed in light ink and the sun 金乌 gold and ochre (0.232.0; it was 朱砂 red, which testers read as a
-  血月: "非常像血月 … 不合理还有不吉利", Tengbo 2026-12-12, who picked "甲 金乌" over a pale gold with a 朱砂 rim and the
-  everyday real Sun; no red sun disc again) (`Orb.ink`,
+  `springLook` holds, through the usual cross-fade), the moon a gold wash with ochre seas and the sun 朱砂 red (0.302.0,
+  below; from 0.211.0 the moon was washed in light ink, and from 0.232.0 the sun was 金乌 gold and ochre, because testers
+  read the first red one as a 血月: "非常像血月 … 不合理还有不吉利", Tengbo 2026-12-12, who then picked "甲 金乌" over a
+  pale gold with a 朱砂 rim and the everyday real Sun) (`Orb.ink`,
   `uInk` in `shaders/orb.frag`), Song digits (`cnSong`, digits added to the Song subset in `tool/cn_fonts.sh`), a small
   seal with the 农历 date beside the disc (`SpringSeal`, `lunarOf`), the flame disc and 开始断食 seal red, the card white
   on the paper. Nothing else goes on the sky, and no 节气 word in the pill ("上面就不用加这个节气这个东西 太满了 真的").
+- **The gold moon and the red sun** (0.302.0, Tengbo, 2026-12-23). Once the everyday Today was redone he found the
+  season's page the weaker one ("我反而觉得巨难看 … 原皮比这个节后轻断季要好看得多") and asked for it to be clearly
+  a festival skin: "我们之前用的是水墨月亮 我觉得过白了 … 之前的朱砂红的太阳 我觉得还是可以用的 总之要换 要改".
+  Three rounds of pictures on real pages: the everyday sky with small accents (not different enough); three colour
+  worlds for the background, a warm ink paper, a wine night and a page in 春联 red ("我觉得改的不是背景 是月亮和太阳的
+  样式 … 你这个背景的色调真的太丑了 … 还有这个春联红 感觉真的很不专业"); then the moon and the sun alone, where he said
+  "金月和红日 我比较喜欢". Asked which background they stand on, he picked "现在的纸" over the everyday sky. So the paper
+  and the ink night stay as they were and only this changes:
+  - the moon is a gold wash, ochre seas (8E7446) to pale gold (FFE7B4), with a soft gold halo; the sun is 朱砂, from
+    E04A28 to FF7A4A, with a warm red breath (`shaders/orb.frag`; the same colours in the painted fallback in
+    `lib/ui/orb.dart` and in the small discs of the pill and the times, `SkyGlyph.ink`). The red was the season's first
+    sun and went gold when testers read its part in shadow as a 血月; he was told and took it back, brighter and more
+    orange. Change neither disc without asking.
+  - under the 农历 date seal a solid seal 「福」, as wide as the date seal, the character in the paper's cream
+    (`SpringFu`). He agreed to 「福」 over the year's 「羊」 (a lone 羊 reads like a label; the sheep may come as a drawing
+    elsewhere). An ornament: silent to a screen reader, no tap. 福 is in the Song subset (`tool/cn_fonts.sh`).
+  - the hairline in Today's card is a 回纹 in gold, old gold on the paper and pale gold at night (`cardLine`,
+    `SpringKey`): whole keys only, centred, in the hairline's own place, so the card is as high as before.
+  - on the ink night the stage seals are `SpringColors.nightSeal` (the 朱砂 he picked for setup at night) and the date
+    seal, 「福」 and the season row's title `nightMark`, a step lighter for their thin strokes; the dark seal red sank
+    there. By day every red is the paper's seal red as before.
+  - what he turned down or put off, so it is not proposed again unasked: a pair of couplet lines beside the moon ("会
+    很满"), a line figure of the 玉兔 in the moon ("没人会懂 还不如用兔子的图标"), a seal-red Start on the everyday sky
+    ("太多红色了 没必要 还是按照原来的吧"; on the paper Start is seal red as it always was), a season timbre of the goal
+    sound ("先不加 再议"), and 集福 on Days ("虽然好看管用 但是我们给不了什么东西 … 除非我们有实质的奖励机制").
+  - still to come, picked but not built: at the goal, once, fireworks behind the moon at night and a burst of gold
+    leaf by day ("夜里就放烟花 白天放金箔 … 要很多 然后要一下子的那种感觉 哗啦一下"), and a rabbit on 元宵. The widgets
+    still show the ink moon and the gold sun (their pictures are baked; `docs/widgets.md`).
   The pull-down and the close-up stay the real Moon and Sun; the painting turns into them as the disc grows and back as
   it shrinks (0.214.0, Tengbo picked "甲 下拉时画变成真月" over leaving the small disc real or painting the close-up too):
   the close-up passes `ink` to `paintOrb` and the shader fades it out with `uK`. Don't paint the close-up in ink.

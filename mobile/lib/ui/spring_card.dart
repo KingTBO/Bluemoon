@@ -33,7 +33,7 @@ class SpringCard extends StatelessWidget {
     final sky = SkyScope.of(context), pn = sky.paper && sky.dark, pd = sky.paper && !sky.dark;
     final bg = pn ? const Color(0x14FFFFFF) : (pd ? const Color(0xA6FFFFFF) : paper);
     final edge = pn ? const Color(0x26F6ECDD) : (pd ? SpringColors.seal.withValues(alpha: .16) : null);
-    final title = pn ? const Color(0xFFF08C7E) : SpringColors.seal, noteC = pn ? const Color(0xFFCFC3B3) : (bare ? sky.ink2 : ink2);
+    final title = pn ? SpringColors.nightMark : SpringColors.seal, noteC = pn ? const Color(0xFFCFC3B3) : (bare ? sky.ink2 : ink2);
     final dots = pn ? const (pale: Color(0xFF5A3A34), fut: Color(0xFF3A332E), ring: Color(0xFFF6ECDD)) : (pale: SpringColors.seal.withValues(alpha: .18), fut: SpringColors.seal.withValues(alpha: .18), ring: ink);
     return Semantics(
       container: true,
@@ -74,21 +74,91 @@ class SpringCard extends StatelessWidget {
 class SpringSeal extends StatelessWidget {
   final String text;
   const SpringSeal(this.text, {super.key});
+  /// The seal's red: the paper's seal red by day, a warmer and lighter one on the ink night, where the dark red sank.
+  static Color red(SkyTheme c) => c.paper && c.dark ? SpringColors.nightMark : SpringColors.seal;
+
   @override
-  Widget build(BuildContext context) => Semantics(
-        label: '农历$text',
-        child: ExcludeSemantics(
-          child: Container(
-            key: const ValueKey('springSeal'),
-            padding: const EdgeInsets.fromLTRB(5, 5, 5, 4),
-            decoration: BoxDecoration(border: Border.all(color: SpringColors.seal.withValues(alpha: .9), width: 1.4), borderRadius: BorderRadius.circular(4)),
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              for (final ch in text.split(''))
-                Text(ch, textScaler: TextScaler.noScaling, style: const TextStyle(fontFamily: 'QingbanSong', fontSize: 12.5, fontWeight: FontWeight.w700, height: 1.2, color: SpringColors.seal)),
-            ]),
-          ),
+  Widget build(BuildContext context) {
+    final red = SpringSeal.red(SkyScope.of(context));
+    return Semantics(
+      label: '农历$text',
+      child: ExcludeSemantics(
+        child: Container(
+          key: const ValueKey('springSeal'),
+          padding: const EdgeInsets.fromLTRB(5, 5, 5, 4),
+          decoration: BoxDecoration(border: Border.all(color: red.withValues(alpha: .9), width: 1.4), borderRadius: BorderRadius.circular(4)),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            for (final ch in text.split(''))
+              Text(ch, textScaler: TextScaler.noScaling, style: TextStyle(fontFamily: 'QingbanSong', fontSize: 12.5, fontWeight: FontWeight.w700, height: 1.2, color: red)),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+/// The 「福」 seal under the date seal on the season's Today (0.302.0; Tengbo, 2026-12-23, picked 「福」 over the year's
+/// 「羊」: "我同意"): a solid seal as wide as the date seal, the character in the paper's cream. An ornament: it says
+/// nothing to a screen reader, cannot be tapped and counts nothing.
+class SpringFu extends StatelessWidget {
+  const SpringFu({super.key});
+  static const width = 25.4;
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+        child: Container(
+          key: const ValueKey('springFu'),
+          width: width,
+          alignment: Alignment.center,
+          padding: const EdgeInsets.symmetric(vertical: 3.2),
+          decoration: BoxDecoration(color: SpringSeal.red(SkyScope.of(context)), borderRadius: BorderRadius.circular(4)),
+          child: const Text('福', textScaler: TextScaler.noScaling, style: TextStyle(fontFamily: 'QingbanSong', fontSize: 15, fontWeight: FontWeight.w700, height: 1.2, color: SpringCard.paper)),
         ),
       );
+}
+
+/// The hairline inside Today's card: on the season's paper a 回纹, the old key pattern, in gold (0.302.0); anywhere else
+/// the plain hairline it always was. It takes the hairline's own place and height, so nothing in the card moves: the
+/// pattern is drawn about that line, 6 points high, in whole keys only and centred.
+Widget cardLine(SkyTheme c, {Key? key}) => Container(
+      key: key,
+      width: double.infinity,
+      height: .5,
+      margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+      color: c.paper ? null : c.ink.withValues(alpha: .12),
+      child: c.paper ? CustomPaint(painter: SpringKey(c.dark ? SpringColors.keyNight : SpringColors.keyDay)) : null,
+    );
+
+/// One row of the 回纹: a line that turns in on itself, key after key.
+class SpringKey extends CustomPainter {
+  final Color color;
+  const SpringKey(this.color);
+
+  /// A key is 4 squares wide and 3 high, a square 2 points.
+  static const g = 2.0;
+  static const _key = [(0, 0), (3, 0), (3, 2), (2, 2), (2, 1), (1, 1), (1, 3), (4, 3)];
+
+  /// How many whole keys fit in [width].
+  static int keys(double width) => (width / (4 * g)).floor();
+  @override
+  void paint(Canvas canvas, Size size) {
+    final n = keys(size.width);
+    if (n < 1) return;
+    final x0 = (size.width - n * 4 * g) / 2, y0 = size.height / 2 - 1.5 * g;
+    final path = Path()..moveTo(x0, y0 + 3 * g);
+    for (var i = 0; i < n; i++) {
+      for (final q in _key) {
+        if (i == n - 1 && q.$1 == 4) break; // the last key ends on its own turn, not on the start of a next one
+        path.lineTo(x0 + (i * 4 + q.$1) * g, y0 + q.$2 * g);
+      }
+    }
+    canvas.drawPath(path, Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = .7);
+  }
+
+  @override
+  bool shouldRepaint(SpringKey o) => o.color != color;
 }
 
 /// The season's days as dots, spread over the card's width: seal red with a fast, pale without, a ring on today.

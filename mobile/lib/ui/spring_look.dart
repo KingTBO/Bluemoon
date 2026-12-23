@@ -25,6 +25,13 @@ class SpringColors {
   static const nightPaper = Color(0xFF262019);
   static const nightInk = Color(0xFFF3EBDD);
   static const nightSeal = Color(0xFFE05A3A);
+
+  /// Today's small marks on the ink night (0.302.0): the date seal, the 「福」 seal and the season row's title. A step
+  /// lighter than [nightSeal], because their strokes are thin.
+  static const nightMark = Color(0xFFE86A4A);
+
+  /// The card's 回纹 hairline on Today (0.302.0): old gold on the paper, pale gold on the ink night.
+  static const keyDay = Color(0xD0B8892E), keyNight = Color(0xC8E6C27A);
   bool get _night => dark && setup;
 
   /// The page: cream paper; in dark mode the everyday black (DarkColors.bg).

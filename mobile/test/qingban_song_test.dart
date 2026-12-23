@@ -57,6 +57,8 @@ void main() {
       for (final b in body) {
         expect(missing(nowTx[b.id]!.n[1]), '', reason: 'the name of stage ${b.id}');
       }
+      // the season's 「福」 seal under the date on Today (0.302.0, SpringFu)
+      expect(missing('福'), '');
       // Care mode has no stages: the hours stand there instead
       for (final m in [0, 7, 60, 792, 1439, 4320]) {
         expect(missing(hmTxt(m, true)), '', reason: hmTxt(m, true));
