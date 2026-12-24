@@ -28,11 +28,16 @@ SKIP_DL=${SKIP_DL:-}      # tests: the programs are already in $OPT/bin
 NO_SYSTEMD=${NO_SYSTEMD:-} # tests: start the services by hand
 say() { printf '\n== %s\n' "$*"; }
 
-fetch() { # url file: GitHub can be slow or blocked from mainland China, so try two mirrors after it
+fetch() { # url file: GitHub can be slow or blocked from mainland China, so mirrors come first
   # Mirrors first (github.com often crawls from China); a download slower than 20 KB/s for 30 s is dropped.
-  for pre in "https://ghfast.top/" "https://gh-proxy.com/" ""; do
-    if curl -fL --retry 1 --connect-timeout 15 --speed-limit 20000 --speed-time 30 --max-time 600 -o "$2" "$pre$1"; then return 0; fi
-    echo "  (could not download from ${pre:-github.com}, trying another way)"
+  # ghfast.top stopped answering on 2026-12-24. jsDelivr needs a commit in place of a branch name with a / in it: BRANCH=<commit>.
+  local urls="https://gh-proxy.com/$1 https://ghfast.top/$1" u
+  if [[ "$1" =~ ^https://raw.githubusercontent.com/([^/]+/[^/]+)/([0-9a-f]{40})/(.+)$ ]]; then
+    urls="$urls https://cdn.jsdelivr.net/gh/${BASH_REMATCH[1]}@${BASH_REMATCH[2]}/${BASH_REMATCH[3]} https://fastly.jsdelivr.net/gh/${BASH_REMATCH[1]}@${BASH_REMATCH[2]}/${BASH_REMATCH[3]}"
+  fi
+  for u in $urls "$1"; do
+    if curl -fL --retry 1 --connect-timeout 15 --speed-limit 20000 --speed-time 30 --max-time 600 -o "$2" "$u"; then return 0; fi
+    echo "  (could not download from $(echo "$u" | cut -d/ -f3), trying another way)"
   done
   echo "Download failed: $1"; exit 1
 }

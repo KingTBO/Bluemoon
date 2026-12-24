@@ -205,6 +205,37 @@ void main() {
       debugDefaultTargetPlatformOverride = null;
     });
 
+    test('轻伴 opens its own 隐私政策 and 用户协议 on qingbanapp.com; Bluemoon keeps its pages', () {
+      expect(legalUrl('privacy', true), 'https://qingbanapp.com/privacy/');
+      expect(legalUrl('terms', false), 'https://qingbanapp.com/terms/');
+      editionOverride = null;
+      expect(legalUrl('privacy', true), 'https://bluemoonfast.com/privacy/?lang=zh');
+      expect(legalUrl('terms', false), 'https://bluemoonfast.com/terms/?lang=en');
+    });
+
+    test("the filing number is the app's own, not the website's", () => expect(cnFiling, matches(r'^沪ICP备\d+号-\d+A$')));
+
+    testWidgets('Me ends with the APP备案号 and the address to look it up, in 轻伴 only and only once there is one', (t) async {
+      addTearDown(() => cnFilingForTests = null);
+      cnFilingForTests = '';
+      await open(t);
+      expect(k('meFiling'), findsNothing);
+      await t.pumpWidget(const SizedBox());
+
+      cnFilingForTests = '沪ICP备1234567890号-9A';
+      await open(t);
+      await t.ensureVisible(k('meFiling'));
+      await t.pump();
+      expect(find.text('APP备案号：沪ICP备1234567890号-9A\nbeian.miit.gov.cn'), findsOneWidget);
+      expect(t.getRect(k('meFiling')).height, greaterThanOrEqualTo(44));
+      expect(t.getRect(k('meFiling')).top, greaterThanOrEqualTo(t.getRect(k('meVersion')).bottom));
+      await t.pumpWidget(const SizedBox());
+
+      editionOverride = null;
+      await open(t);
+      expect(k('meFiling'), findsNothing, reason: 'Bluemoon has no 备案');
+    });
+
     // Tengbo, 2026-12-06: "the Chinese one no need to include the English language"
     testWidgets('the China edition is 中文 only: no Language row, and English can never be chosen', (t) async {
       final lang = find.byKey(const ValueKey('me-lang'), skipOffstage: false);
@@ -544,8 +575,8 @@ void main() {
       expect(ft.look!.lede, '你的断食记录和设置会从备份中恢复。');
       expect(ft.look!.dark, isFalse); // tests run in the light look
       expect(ft.look!.mustAgree, '请阅读并同意协议');
-      expect(ft.look!.termsUrl, endsWith('terms/?lang=zh'));
-      expect(ft.look!.privacyUrl, endsWith('privacy/?lang=zh'));
+      expect(ft.look!.termsUrl, 'https://qingbanapp.com/terms/');
+      expect(ft.look!.privacyUrl, 'https://qingbanapp.com/privacy/');
       expect(jsonDecode(fake.to('/functions/v1/one-tap').single.body), {'token': 'carrier-token'});
       expect(fake.to('/auth/v1/otp'), isEmpty, reason: 'no text was sent');
       expect(s.cloud.signedIn, isTrue);

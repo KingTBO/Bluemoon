@@ -1,4 +1,4 @@
-// 轻伴's two sheets behind Today's pills (0.307.0; Tengbo, 2026-12-24, with 你的计划 and 月亮和太阳 on his phone: "内容都很好
+// 轻伴's two sheets behind Today's pills (0.309.0; Tengbo, 2026-12-24, with 你的计划 and 月亮和太阳 on his phone: "内容都很好
 // 但你觉得还有什么提升的必要或者点吗？优化一下？"; from three ways on real pages he picked the one that changes the colours
 // and says each thing once). They stood in the phone's grey-white with yellow over the season's paper. Now they wear the
 // page's colours as 身体此刻 does; a plan's row says its name, when it is done and its two numbers, once, the chosen row

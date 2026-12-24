@@ -19,6 +19,19 @@ Edition? editionOverride;
 
 bool get isChina => edition == Edition.china;
 
+/// The public Privacy Policy ('privacy') or Terms of Use ('terms') page. 轻伴 has its own, in 中文 only, on its server in
+/// Hangzhou (supabase/china/site/); Bluemoon's are on bluemoonfast.com, in the app's language.
+String legalUrl(String page, bool zh) => isChina ? 'https://qingbanapp.com/$page/' : 'https://bluemoonfast.com/$page/?lang=${zh ? 'zh' : 'en'}';
+
+/// 轻伴's APP备案号 (it ends in A). The app must show it in a visible place with the ministry's address under it (工信部,
+/// 2023 notice on APP备案, item 8): Me, under the version line. Empty shows nothing. The website's number ends in -1.
+const _cnFiling = '沪ICP备2026072439号-2A';
+String get cnFiling => cnFilingForTests ?? _cnFiling;
+
+/// Tests only.
+String? cnFilingForTests;
+const cnFilingSite = 'https://beian.miit.gov.cn/';
+
 /// 轻伴 calls Friends 搭子 (Tengbo picked "搭子" on 20 Dec 2026, after "断食搭子" was too long): every 朋友 that names
 /// the feature or the people in a group becomes 搭子 in the China edition. Bluemoon's 中文 keeps 朋友. A WeChat friend
 /// (到微信选朋友) is not a 搭子, so leave those strings unwrapped.

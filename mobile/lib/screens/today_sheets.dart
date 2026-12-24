@@ -52,7 +52,7 @@ void planSheet(BuildContext context, Store s, TodayState today) {
   showSheet(context, (c) => _cnWear(cn, _PlanSheet(s: s, today: today, cn: cn)), look: _cnFrame(cn));
 }
 
-/// 轻伴's two sheets behind Today's pills wear the page's own colours (0.307.0; Tengbo, 2026-12-24, of 你的计划 and
+/// 轻伴's two sheets behind Today's pills wear the page's own colours (0.309.0; Tengbo, 2026-12-24, of 你的计划 and
 /// 月亮和太阳: "内容都很好 但你觉得还有什么提升的必要或者点吗？优化一下？"; from three ways on real pages he picked the one
 /// that changes the colours and says each thing once): on the season's paper the paper's, as 身体此刻 has them, and on
 /// an everyday page the phone's own sheet with ink where the yellow was. Null in Bluemoon, whose sheets are as they were.
@@ -575,7 +575,7 @@ void skySheet(BuildContext context, Store s) {
 }
 
 /// 轻伴's sheet behind the place pill, whose pill names the place and the clock time of the sky's next turn (0.301.0),
-/// so the line says that. Since 0.307.0 the same line, and in place of two rows of clock times a picture of
+/// so the line says that. Since 0.309.0 the same line, and in place of two rows of clock times a picture of
 /// the day ([DayArc]) with the two times at its feet and how long the day is. Where the sun does not rise or set
 /// (the polar night or day) there is no arc to draw, and the two rows stand as before.
 class _CnSky extends StatelessWidget {

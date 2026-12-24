@@ -7,7 +7,6 @@ import 'package:flutter/services.dart';
 import '../cloud/cloud.dart';
 import '../cn/one_tap.dart';
 import '../core/edition.dart';
-import '../core/friends.dart' show frBase;
 import '../native/haptics.dart';
 import '../state/store.dart';
 import '../ui/icons.dart';
@@ -40,9 +39,9 @@ Future<void> phoneSignInSheet(BuildContext context, Store s, {required Say lede}
       other: zh ? '其他手机号登录' : 'Use another number',
       agreeBefore: zh ? '我已阅读并同意' : 'I have read and agree to ',
       terms: zh ? '《用户协议》' : 'Terms',
-      termsUrl: '${frBase}terms/?lang=${zh ? 'zh' : 'en'}',
+      termsUrl: legalUrl('terms', zh),
       privacy: zh ? '《隐私政策》' : 'Privacy Policy',
-      privacyUrl: '${frBase}privacy/?lang=${zh ? 'zh' : 'en'}',
+      privacyUrl: legalUrl('privacy', zh),
       mustAgree: zh ? '请阅读并同意协议' : 'Please read and agree',
       agreeLead: zh ? '登录即表示同意' : 'By signing in you agree to ',
       agreeGo: zh ? '同意并登录' : 'Agree and sign in',

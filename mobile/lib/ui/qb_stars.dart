@@ -370,7 +370,7 @@ class QbSkyView {
 
   /// The lowest the view looks on a sky [w] wide whose foot is at [floor], in degrees: at this height the ground
   /// ([skyGround], under which no star is drawn) meets the foot of the sky in the middle of the page, so the stars
-  /// reach the card (0.307.0; Tengbo, 2026-12-24, with the sky on his phone: "它好像只占了上半部分 下半部分有点稍微的空
+  /// reach the card (0.309.0; Tengbo, 2026-12-24, with the sky on his phone: "它好像只占了上半部分 下半部分有点稍微的空
   /// 用月亮来举例的话 好像就占了月亮的一半左右"; the view kept to 40 degrees whatever the page, and on 轻伴's deep sky the
   /// ground then crossed the page half way down the moon, with nothing under it). Never under [skyAimLow]: Bluemoon's
   /// sky box is shallow, so there the height stays 40 on a phone 380 points wide or more and is under 42 on a narrower

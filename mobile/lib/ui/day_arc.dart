@@ -1,4 +1,4 @@
-// 轻伴's picture of the day in the sheet behind Today's place pill (0.307.0; Tengbo, 2026-12-24, of 月亮和太阳 and
+// 轻伴's picture of the day in the sheet behind Today's place pill (0.309.0; Tengbo, 2026-12-24, of 月亮和太阳 and
 // 你的计划: "内容都很好 但你觉得还有什么提升的必要或者点吗？优化一下？", and of three ways on real pages picked the one with
 // the arc): the sun's way over the horizon, sunrise on the left and sunset on the right (as on setup's compass: south
 // on top, east to the left), a dot where the sun is now, and under the horizon by night its way back in dots.

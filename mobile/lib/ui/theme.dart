@@ -11,7 +11,7 @@ const kFont = 'Instrument Sans';
 
 /// Gives what is under it colours of its own in place of the phone's light or dark ones, so that the shared parts of
 /// a sheet (its head, its groups, its buttons) can be worn in another look: 轻伴's sheets on the season's paper
-/// (0.307.0). Nothing in Bluemoon places one.
+/// (0.309.0). Nothing in Bluemoon places one.
 class PaletteScope extends InheritedWidget {
   final Palette palette;
   const PaletteScope({super.key, required this.palette, required super.child});

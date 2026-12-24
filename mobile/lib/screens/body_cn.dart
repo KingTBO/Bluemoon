@@ -140,7 +140,7 @@ class CnBodyLook {
   SheetLook get sheet => (bg: bg, ink: ink, grab: paper ? ahead : hair);
 
   /// A sheet built from the shared parts (its head, groups and buttons) in these colours: on the season's paper they
-  /// take the paper's, and on an everyday page the sheet is the phone's own, as this one is (0.307.0: 你的计划 and
+  /// take the paper's, and on an everyday page the sheet is the phone's own, as this one is (0.309.0: 你的计划 and
   /// 月亮和太阳, which stood grey-white and yellow over the paper).
   Widget wrap(Widget child) => paper ? PaletteScope(palette: _PaperPalette(this), child: child) : child;
 }

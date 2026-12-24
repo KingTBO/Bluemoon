@@ -798,11 +798,11 @@ void main() {
       expect(t.takeException(), isNull);
     });
   });
-  // 0.307.0 (Tengbo, 2026-12-24, with the sky on his phone: "它好像只占了上半部分 下半部分有点稍微的空 用月亮来举例的话 好像就占
+  // 0.309.0 (Tengbo, 2026-12-24, with the sky on his phone: "它好像只占了上半部分 下半部分有点稍微的空 用月亮来举例的话 好像就占
   // 了月亮的一半左右"): the view kept to 40 degrees whatever the page, and on 轻伴's deep sky the ground (no star is drawn
   // under 3 degrees) then crossed the page half way down the moon. Now the view looks no lower than where the ground
   // meets the foot of the sky on that page.
-  group('the stars reach the card (0.307.0)', () {
+  group('the stars reach the card (0.309.0)', () {
     // 轻伴's page: in these tests, the same phone under an iPhone's insets (59 above, 34 below: measured from the page), and
     // a narrower and a taller page
     const pages = [(qbW, qbFloor, qbDisc), (393.0, 462.5, Offset(196.5, 292.8)), (360.0, 451.0, Offset(180, 300)), (430.0, 560.0, Offset(215, 380))];
