@@ -1,4 +1,4 @@
-# Lightly 轻伴
+# Bluemoon 轻伴
 
 A fasting timer that follows the sky. Moon at night, sun by day, set by your real sunrise and sunset. Solo-first, English and 中文.
 
