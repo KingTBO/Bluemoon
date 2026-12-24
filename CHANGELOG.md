@@ -8,8 +8,8 @@ Bluemoon and the China edition 轻伴 are kept apart for testers (Tengbo, 2026-1
 
 ## 0.305.1
 
-- **copy** 轻伴 (China edition): 身体此刻 no longer has the paragraph about 细胞自噬. Near the foot of the sheet it said 「你可能听说过细胞自噬会在某个小时开始。那个说法来自动物研究，在人体中还没有测出具体时间，所以这里没有列出。」 Tengbo: "身体此刻 有一段小的事 你可能听说过细胞自噬什么之类的 把这个删了 也没有依据和事例 删除". It is gone; the one sentence 以上仅为一般知识，不涉及医疗建议。… and 参考资料 stand as they did. The review that paragraph rested on (Bagherniya et al., 2018) is no longer in the list behind 参考资料, since no page cites it. Bluemoon's sheet is unchanged.
-- Tested: `qingban_body_test.dart` has a new test that opens the sheet, finds neither 自噬 nor 动物研究 with the list folded or open, and holds that the study is not listed; the file passes with `version_test.dart`; `flutter analyze` is clean. Not seen on a phone.
+- **copy** "Your body now" (身体此刻) no longer has the paragraph about autophagy (细胞自噬), in Bluemoon and in 轻伴. Near the foot of the sheet it said "You may have read that cell clean-up (autophagy) starts at a set hour. That comes from animal studies. In people the timing has not been measured, so it is not on this list." (「你可能听说过细胞自噬会在某个小时开始。那个说法来自动物研究，在人体中还没有测出具体时间，所以这里没有列出。」). Tengbo, of 轻伴's: "身体此刻 有一段小的事 你可能听说过细胞自噬什么之类的 把这个删了 也没有依据和事例 删除", and of the same note in Bluemoon: "也删了吧". It is gone from both; the line of general information under it and the sources stand as they did. The review that paragraph rested on (Bagherniya et al., 2018) is no longer among the sources, since nothing else cites it.
+- Tested: `qingban_body_test.dart` and `body_sheet_test.dart` each have a new test that opens the sheet and finds neither the paragraph nor the study (Bluemoon in English and 中文; 轻伴 with 参考资料 folded and open); both files pass with `version_test.dart`; `flutter analyze` is clean. Not seen on a phone.
 
 ## 0.305.0
 
