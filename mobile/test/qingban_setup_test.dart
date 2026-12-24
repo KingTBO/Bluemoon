@@ -16,7 +16,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 
 import 'season_setup_test.dart' show open;
-import 'setup_test.dart' show step, setup, tapCta, fresh;
+import 'setup_test.dart' show step, setup, tapCta, fresh, expectNoRing;
 
 Finder k(String s) => find.byKey(ValueKey(s));
 Rect r(WidgetTester t, String s) => t.getRect(k(s));
@@ -626,6 +626,22 @@ void main() {
       await toSky(t, festive: false);
       expect(k('skyHero'), findsOneWidget);
       expect(t.takeException(), isNull);
+    });
+  });
+
+  // 0.310.0 (Tengbo, 2026-12-24, of the last page on his phone: "最后月亮快结束的时候 会先有一圈黑色的外圈 然后再变白 …
+  // 那个黑的能不能去掉", then "bluemoon也去掉"): the moon's small night was a little larger than the moon, so it stood
+  // round the full moon as a dark ring until the sky came. Bluemoon's page: setup_test.dart, the whole flow.
+  group('the last page has no dark ring round the moon', () {
+    testWidgets('the night under the moon ends inside the moon’s edge, and is still behind it', (t) async {
+      await open(t, festive: false);
+      await toBefore(t);
+      await on(t, 'safety');
+      await health(t);
+      await on(t, 'summary');
+      expect(setup(t).kind, 'fin');
+      expectNoRing(t);
+      await step(t, 4000); // the page's own timers run out
     });
   });
 }
