@@ -38,6 +38,16 @@ Future<void> step(WidgetTester t, [int ms = 1500]) async {
   }
 }
 
+/// The night under the setup's moon on the last page: inside the moon's edge (84 from the middle of its 236 box,
+/// ui/orb.dart), so none of it shows beside the moon, and close enough to it to stand behind the unlit part.
+void expectNoRing(WidgetTester t) {
+  final pad = t.widget<AnimatedPadding>(find.byKey(const ValueKey('obNight'))).padding.resolve(TextDirection.ltr);
+  final night = 118 - pad.left;
+  expect(pad, EdgeInsets.all(obFinNight));
+  expect(night, lessThanOrEqualTo(84 - 1), reason: 'nothing of the night beside the moon, not even a hairline at its soft edge');
+  expect(night, greaterThanOrEqualTo(84 - 4), reason: 'and it is still behind the part of the moon that is not lit yet');
+}
+
 Future<Store> fresh(WidgetTester t, {Size size = const Size(412, 915), String? lang}) async {
   SharedPreferences.setMockInitialValues(lang == null ? {} : {'lightly:v1': '{"v":1,"lang":"$lang"}'});
   deviceZoneName = 'Europe/Oslo';
@@ -301,6 +311,8 @@ void main() {
     await tapCta(t, 'Continue');
 
     expect(_at(t), 'summary', reason: 'no import for someone new');
+    // no dark ring round the moon on the new last page either (0.310.0; Tengbo, 2026-12-24: "bluemoon也去掉")
+    expectNoRing(t);
     await step(t, 4000);
     // before 20:00 the first fast is tonight; after it, the moon is already waiting
     expect(

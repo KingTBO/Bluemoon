@@ -461,6 +461,11 @@ every round: `/mnt/project-files/fasting-app/china/onboarding-redo/`. The whole 
   centred line that ends in one reads as pushed to the left ("这个你确定是居中吗？你和开 并在一起了"). Each centred line
   gets the empty part of its last mark added in front of it. Use `_cnMid` for a new centred line on these pages.
 - **The compass of your sky** (`_CnCompass` in `setup_cn.dart`, `sunBearings` in `lib/core/sun.dart`; Tengbo, 2026-12-21:
+- **No dark ring on the last page** (0.310.0; Tengbo, 2026-12-24: "最后月亮快结束的时候 会先有一圈黑色的外圈 然后再变白 …
+  那个黑的能不能去掉", then "bluemoon也去掉"): the setup's moon has a small disc of night under it, so its unlit part
+  has something dark behind it. On the last page a disc larger than the moon is a dark ring round it until the sky
+  comes, so it ends two units inside the moon's edge, in both apps (`obFinNight` in `setup.dart`; half a unit still
+  left a hairline). Keep it inside the moon (`expectNoRing` in `test/setup_test.dart`).
 - **Back on a page with a ruler** (Tengbo, 2026-12-21: "在摆弄那个弧尺的时候 很容易就swipe right 到上一步"): on 多久, 几点, 体重 and 目标 (`cnRuled` in `setup_cn.dart`) the swipe back begins only at the left edge of the screen (`cnBackEdge`), as on iPhone; a slide that begins anywhere else belongs to the ruler or does nothing. A new page with a ruler joins `cnRuled`.
 - **The birthday is a large reading too** (Tengbo, 2026-12-21: "其他的数据 居中放大 保持一致性"): `_cnDate`, the numbers at 56 pt with 年 月 日 small beside them, at the height of the hours, pale until the wheel has been turned, then the age under it. Every page that asks for a value shows it large in the middle, above its control.
   "那个日出日落的时间线 … 可以更加动态一点 比如这个compass 但是日出和日落 应该是E and W", picked "甲 罗盘，上南左东右西"):
@@ -502,7 +507,8 @@ Tengbo, 2026-12-21: "我们需要 好好的设计一下 每个的icon 我觉得�
 - **The tab bar:** the bars Flutter draws use the constants; Apple's bar on iOS 26 gets `img:Ph…` template pictures (`ios/Runner/Assets.xcassets/Ph*.imageset`, drawn by `mobile/tool/ph_tab_icons.mjs` from the same drawings; run it after changing a tab's icon). In 节后轻断季 the bar wears 吉祥四物 as before.
 - **Kept as they are:** Today's real Moon and Sun, the coloured flame, 吉祥四物, the brand marks, and the smallest marks of controls (tick, cross, chevrons: the same shapes in Phosphor, with line weights tuned per control).
 - **What stands for what** is in the tool's list (the meaning is written beside each name). The seventeen meanings that changed their picture: 把作息调回来 bed, 戒掉夜宵和零食 cookie, 每天感觉更好 smiley, 这是第一次 footprints, 以前断过 seal-check, 弹性日 calendar-star, 断食时挡外卖 moped, 3D 月亮和太阳 sphere, 外观 palette (Tengbo, 2026-12-21, after seeing the first build: "3D月亮和太阳的icon还需要再换一下 不太合理 外观的那个也不太好", picked "甲 球体" and "甲 调色板" from pictures; the first build had a cube and a half-filled circle), 健康 heartbeat, 休息一下 armchair, 健康回答 clipboard-text, 位置 map-pin, 关于你 person, 邀请朋友 user-plus, 用邀请码加入 key, 从相册选择 images.
-- Tests: `test/ph_icons_test.dart`. Not yet seen on a phone when this was written: Apple's tab bar with the new pictures.
+- **The stages of the body** (0.310.0; Tengbo, 2026-12-24, 19 hours into a 20-hour fast, with two flames round the moon: "当身体在用新燃料的时侯 这个图标是一样的 我觉得要换 要和燃脂区分开"): 燃脂, 新燃料 and 长时间断食 all pointed at the fire, against the rule above. From three ways on real pages he picked "甲 闪电": 消化 fork-knife, 平稳 waves, 用糖 hexagon, 燃脂 fire, 新燃料 lightning, 长时间断食 hourglass (`phStageSigns` in `mobile/lib/ui/body_signs.dart`), round Today's moon and in the row at the top of 身体此刻. Not picked: circles-three (the ketones; true but not read without its explanation) and sparkle (the sign of AI in many apps; 轻伴 has none). The orange flame beside the stage's name is the one that lights at 12 hours, not a stage's sign, and stays. Bluemoon's own three are still one flame.
+- Tests: `test/ph_icons_test.dart`. Not yet seen on a phone when this was written: Apple's tab bar with the new pictures, and the two new signs.
 
 ## 性别 on the health step (0.276.0)
 

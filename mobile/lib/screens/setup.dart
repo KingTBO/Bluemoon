@@ -52,6 +52,15 @@ const _spr = Cubic(.2, 1, .3, 1); // the web app's --spr
 const _glide = Cubic(.32, .72, 0, 1); // the moon moving between its places
 const _navy = Color(0xFF0E1430);
 
+/// How far inside the moon's 236 box its small night ends on You're set. The moon's own edge is 84 from the middle
+/// of that box (the ball of `ui/orb.dart`). The night used to end at 236 * .13, a rim about three units wide round
+/// the moon, which stood round the full moon as a dark ring until the sky came (Tengbo, 2026-12-24, of 轻伴's last
+/// page on the evening sky: "最后月亮快结束的时候 会先有一圈黑色的外圈 然后再变白 … 那个黑的能不能去掉", then
+/// "bluemoon也去掉"). Now it ends two units inside the moon's edge in both apps: still behind the unlit part while
+/// the moon fills, never beside it. (Half a unit inside still left a dark hairline where the moon's soft edge let
+/// it through.)
+const double obFinNight = 118 - 82;
+
 /// The answers so far (the web app's `ob`). Nothing is kept until Open Bluemoon.
 String _ymd(DateTime d) => '${d.year}-${'${d.month}'.padLeft(2, '0')}-${'${d.day}'.padLeft(2, '0')}';
 
@@ -804,9 +813,10 @@ class SetupState extends State<SetupScreen> with TickerProviderStateMixin {
                       // the moon keeps its own small night in the header and on You're set until the sky arrives
                       Positioned.fill(
                         child: AnimatedPadding(
+                          key: const ValueKey('obNight'),
                           duration: const Duration(milliseconds: 950),
                           curve: _glide,
-                          padding: EdgeInsets.all(kind == 'fin' ? 236 * .13 : 0),
+                          padding: EdgeInsets.all(kind == 'fin' ? obFinNight : 0),
                           child: AnimatedOpacity(
                             opacity: bgOn ? 1 : 0,
                             duration: const Duration(milliseconds: 500),
