@@ -798,4 +798,80 @@ void main() {
       expect(t.takeException(), isNull);
     });
   });
+  // 0.309.0 (Tengbo, 2026-12-24, with the sky on his phone: "它好像只占了上半部分 下半部分有点稍微的空 用月亮来举例的话 好像就占
+  // 了月亮的一半左右"): the view kept to 40 degrees whatever the page, and on 轻伴's deep sky the ground (no star is drawn
+  // under 3 degrees) then crossed the page half way down the moon. Now the view looks no lower than where the ground
+  // meets the foot of the sky on that page.
+  group('the stars reach the card (0.309.0)', () {
+    // 轻伴's page: in these tests, the same phone under an iPhone's insets (59 above, 34 below: measured from the page), and
+    // a narrower and a taller page
+    const pages = [(qbW, qbFloor, qbDisc), (393.0, 462.5, Offset(196.5, 292.8)), (360.0, 451.0, Offset(180, 300)), (430.0, 560.0, Offset(215, 380))];
+
+    test('the lowest the view looks follows the page: deeper for 轻伴\'s sky, and as it was for Bluemoon\'s box', () {
+      // Bluemoon's sky box is 322 points deep: at 40 degrees its ground was at or under its foot already, so it stays as
+      // it was on a phone 380 points wide or more, and rises by under two degrees on a narrower one
+      expect(QbSkyView.low(393, 322), skyAimLow);
+      expect(QbSkyView.low(430, 322), skyAimLow);
+      expect(QbSkyView.low(360, 322), closeTo(41.7, .3));
+      expect(QbSkyView.low(qbW, qbFloor), closeTo(51.5, .5));
+      expect(QbSkyView.low(393, 462.5), closeTo(52.6, .5), reason: 'under an iPhone\'s insets');
+      expect(QbSkyView.low(393, 5000), skyAimHigh, reason: 'never past the height where "up" turns about itself');
+      for (final (w, floor, _) in pages) {
+        // at that height the middle of the foot is exactly the ground
+        final v = SkyView(lat: shLat, lon: shLon, ms: launch, az: 200, alt: QbSkyView.low(w, floor));
+        expect(v.sky(0, floor * (1 - QbSky.eye) / (w * QbSky.scale)).up, closeTo(skyGround, .01));
+      }
+    });
+
+    test('through a year of nights, in the south and far north too, the middle of the foot of the sky is sky and never ground', () {
+      for (final (lat, lon) in const [(22.5, 114.1), (shLat, shLon), (34.41, 115.65), (45.8, 126.5), (59.91, 10.75), (-33.9, 151.2)]) {
+        for (final (w, floor, disc) in pages) {
+          for (var d = 0; d < 365; d += 29) {
+            for (var h = 0; h < 12; h += 2) {
+              final ms = china(1, 1, 18) + d * 86400000 + h * 3600000;
+              final l = (QbSkyView()..at(lat, lon, ms, w, floor, disc: disc, discR: w * .3)).look!;
+              expect(l.view.alt, greaterThanOrEqualTo(QbSkyView.low(w, floor) - 1e-9), reason: '$lat $w day $d hour $h');
+              expect(l.view.sky(0, floor * (1 - QbSky.eye) / (w * QbSky.scale)).up, greaterThanOrEqualTo(skyGround - .01), reason: '$lat $w day $d hour $h');
+            }
+          }
+        }
+      }
+    });
+
+    testWidgets('the night he saw it, in Oslo, on an iPhone: stars stand beside the lower half of the moon and under it, down to the card', (t) async {
+      t.view.padding = const FakeViewPadding(top: 59 * 3, bottom: 34 * 3);
+      t.view.viewPadding = const FakeViewPadding(top: 59 * 3, bottom: 34 * 3);
+      addTearDown(t.view.reset);
+      // 01:12 on 24 December 2026, 4 hours 16 minutes into 18 (the tests' place is Oslo)
+      await openFast(t, at: DateTime(2026, 12, 24, 1, 12), inH: 4.27, goal: 18);
+      final p = sky(t), w = skySize(t).width, card = t.getRect(k('qbCard')).top;
+      final stars = p.view.at(p.lat, p.lon, p.ms, w, p.floor, disc: p.disc, discR: p.discR), v = p.view.look!.view;
+      expect(card - p.floor, inInclusiveRange(0, 16), reason: 'the foot of the sky is the card\'s top');
+      expect(v.alt, greaterThanOrEqualTo(QbSkyView.low(w, p.floor) - 1e-9));
+      // at 40 degrees the ground stood here, half way down the moon ("好像就占了月亮的一半左右"): under it there was nothing
+      final was = p.floor * QbSky.eye + w * QbSky.scale * math.tan((skyAimLow - skyGround) / 2 * math.pi / 180);
+      expect(was, inExclusiveRange(p.disc.dy, p.disc.dy + p.discR * .5));
+      final lower = stars.where((s) => s.y > was + 8).length, under = stars.where((s) => s.y > p.disc.dy + p.discR + 6).length, lowest = stars.map((s) => s.y).reduce(math.max);
+      expect(lower, greaterThan(150), reason: 'the lower half of the sky: some 300 stars now');
+      expect(under, greaterThan(30), reason: 'the strip between the moon and the card: some 70');
+      expect(lowest, greaterThan(p.floor - 15), reason: 'down to the card, where they fade into it');
+      // and they are the real ones: every star drawn stands over the ground
+      for (final s in stars) {
+        expect(v.sky((s.x - w / 2) / (w * QbSky.scale), (s.y - p.floor * QbSky.eye) / (w * QbSky.scale)).up, greaterThan(skyGround - .05));
+      }
+    });
+
+    test('Bluemoon\'s sky looks the way it did', () {
+      for (var d = 0; d < 365; d += 17) {
+        final ms = china(1, 1, 21) + d * 86400000;
+        final f = skyFigureAt(shLat, shLon, ms);
+        if (f == null) continue;
+        const w = 393.0, floor = 322.0, disc = Offset(196.5, 180), r = 95.0;
+        final a = f.turn * math.pi / 180, sx = math.min(disc.dx + f.reach * r * math.cos(a), w - 36), sy = disc.dy - f.reach * r * math.sin(a);
+        final old = skyAim(lat: shLat, lon: shLon, ms: ms, ra: f.ra, dec: f.dec, x: (sx - w / 2) / (w * QbSky.scale), y: (sy - floor * QbSky.eye) / (w * QbSky.scale));
+        final now = QbSkyView.aim(shLat, shLon, ms, w, floor, disc, r);
+        expect((now.az, now.alt), (old.az, old.alt), reason: 'day $d');
+      }
+    });
+  });
 }

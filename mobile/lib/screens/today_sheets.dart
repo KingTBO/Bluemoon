@@ -8,14 +8,17 @@ import '../core/season.dart';
 import '../native/haptics.dart';
 import '../state/season.dart';
 import '../state/store.dart';
+import '../ui/day_arc.dart';
 import '../ui/fmt.dart';
 import '../ui/icons.dart';
 import '../ui/l10n.dart';
 import '../ui/sheet.dart';
+import '../ui/sky.dart' show SkyScope;
 import '../ui/spring_card.dart';
 import '../ui/theme.dart';
 import '../ui/toast.dart';
 import '../ui/wheel.dart';
+import 'body_cn.dart' show CnBodyLook;
 import 'eat_again.dart';
 import 'save_card.dart';
 import 'spring_end.dart';
@@ -45,13 +48,26 @@ bool _moreOpen = false;
 
 void planSheet(BuildContext context, Store s, TodayState today) {
   s.hintDo('plan');
-  showSheet(context, (c) => _PlanSheet(s: s, today: today));
+  final cn = _cnLook(context);
+  showSheet(context, (c) => _cnWear(cn, _PlanSheet(s: s, today: today, cn: cn)), look: _cnFrame(cn));
 }
+
+/// 轻伴's two sheets behind Today's pills wear the page's own colours (0.309.0; Tengbo, 2026-12-24, of 你的计划 and
+/// 月亮和太阳: "内容都很好 但你觉得还有什么提升的必要或者点吗？优化一下？"; from three ways on real pages he picked the one
+/// that changes the colours and says each thing once): on the season's paper the paper's, as 身体此刻 has them, and on
+/// an everyday page the phone's own sheet with ink where the yellow was. Null in Bluemoon, whose sheets are as they were.
+CnBodyLook? _cnLook(BuildContext context) => isChina ? CnBodyLook.of(SkyScope.of(context), Palette.of(context)) : null;
+Widget _cnWear(CnBodyLook? cn, Widget sheet) => cn?.wrap(sheet) ?? sheet;
+SheetLook? _cnFrame(CnBodyLook? cn) => cn != null && cn.paper ? cn.sheet : null;
 
 class _PlanSheet extends StatefulWidget {
   final Store s;
   final TodayState today;
-  const _PlanSheet({required this.s, required this.today});
+
+  /// 轻伴's look (null in Bluemoon): each row says its name, when it is done and its two numbers, once; the chosen
+  /// row is tinted and carries a filled mark, the others an empty ring, and Done is a solid ink button.
+  final CnBodyLook? cn;
+  const _PlanSheet({required this.s, required this.today, this.cn});
   @override
   State<_PlanSheet> createState() => _PlanSheetState();
 }
@@ -126,13 +142,16 @@ class _PlanSheetState extends State<_PlanSheet> {
             child: Text(l('Long fasts aren’t offered based on your answers. If you’d like to fast longer, please talk to a doctor first.', '根据你的回答，不提供长时间断食。如果想断食更久，请先咨询医生。'), style: TextStyle(fontSize: 13, color: pal.label2)),
           ),
       ]),
-      Btn(l('Done', '完成'), sec: true, onTap: () => Navigator.of(context).pop()),
+      if (widget.cn != null)
+        Btn('完成', key: const ValueKey('planDone'), fill: pal.label, ink: pal.bg, onTap: () => Navigator.of(context).pop())
+      else
+        Btn(l('Done', '完成'), sec: true, onTap: () => Navigator.of(context).pop()),
     ]);
   }
 
   Widget? _row(Plan p, String sel, bool zh) {
     String l(String en, String z) => zh ? z : en;
-    final pal = Palette.of(context), now = _now();
+    final pal = Palette.of(context), now = _now(), cn = widget.cn;
     final pl = p.custom ? planById('custom', s.customH) : p, lab = planLabel(pl);
     var sub = '', dis = false;
     String? pill;
@@ -184,9 +203,11 @@ class _PlanSheetState extends State<_PlanSheet> {
           if (pl.longGoal) pill = l('Advanced', '进阶');
         } else {
           final end = (s.cur?.start ?? now) + p.fast * H;
-          sub = l('Fast ${p.fast} hours', '断食 ${p.fast} 小时') + (end <= now ? l(', reached', '，已达成') : l(', until ', '，到 ') + clockMs(end));
+          // 轻伴 says it once: the two numbers on the right are the hours, so the line under the name is only when it
+          // is done, in the word Today's card uses (完成)
+          sub = cn != null ? (end <= now ? '已达成' : '完成 ${clockMs(end)}') : l('Fast ${p.fast} hours', '断食 ${p.fast} 小时') + (end <= now ? l(', reached', '，已达成') : l(', until ', '，到 ') + clockMs(end));
         }
-        dayBar = pl.eat > 0;
+        dayBar = pl.eat > 0 && cn == null; // the bar drew the two numbers a second time
         if (ps.st == 'soft') pill = l('Advanced', '进阶');
       }
     }
@@ -195,7 +216,9 @@ class _PlanSheetState extends State<_PlanSheet> {
       opacity: dis ? .55 : 1,
       child: Pressable(
         onTap: dis ? () {} : () => _pick(p.id),
-        child: ConstrainedBox(
+        child: Container(
+          key: cn != null && selected ? const ValueKey('planChosen') : null,
+          color: cn != null && selected ? pal.fill : null,
           constraints: const BoxConstraints(minHeight: 64),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -203,7 +226,7 @@ class _PlanSheetState extends State<_PlanSheet> {
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(zh ? p.zh : p.name, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, height: 1.25, color: pal.label)),
-                  if (sub.isNotEmpty) Text(sub, style: TextStyle(fontSize: 13, height: 1.3, color: pal.label2)),
+                  if (sub.isNotEmpty) Padding(padding: EdgeInsets.only(top: cn != null ? 2 : 0), child: Text(sub, style: TextStyle(fontSize: 13, height: 1.3, color: pal.label2))),
                   if (bar != null)
                     Padding(
                       padding: const EdgeInsets.only(top: 6),
@@ -213,7 +236,7 @@ class _PlanSheetState extends State<_PlanSheet> {
                           height: 4,
                           child: Stack(children: [
                             Positioned.fill(child: ColoredBox(color: pal.fill2)),
-                            FractionallySizedBox(widthFactor: bar.clamp(0, 1), child: ColoredBox(color: pal.tint)),
+                            FractionallySizedBox(widthFactor: bar.clamp(0, 1), child: ColoredBox(color: cn != null ? pal.label2 : pal.tint)),
                           ]),
                         ),
                       ),
@@ -247,7 +270,23 @@ class _PlanSheetState extends State<_PlanSheet> {
                 child: Text(lab, textAlign: TextAlign.right, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600, color: pal.label, fontFeatures: const [FontFeature.tabularFigures()])),
               ),
               const SizedBox(width: 12),
-              Opacity(opacity: selected ? 1 : 0, child: LineIcon(LineIcon.check, size: 22, stroke: 2, color: pal.link)),
+              if (cn == null)
+                Opacity(opacity: selected ? 1 : 0, child: LineIcon(LineIcon.check, size: 22, stroke: 2, color: pal.link))
+              else
+                // 轻伴: a filled mark on the chosen row (seal red on the season's paper, ink otherwise), an empty ring on
+                // a row that can be chosen, nothing on one that cannot
+                Container(
+                  key: ValueKey(selected ? 'planMarkOn' : dis ? 'planMarkNone${p.id}' : 'planMarkOff${p.id}'),
+                  width: 24,
+                  height: 24,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: selected ? (cn.paper ? cn.lit : pal.label) : null,
+                    border: selected || dis ? null : Border.all(color: cn.paper ? pal.separator : pal.label3.withValues(alpha: .5), width: 1.2),
+                  ),
+                  child: selected ? LineIcon(LineIcon.check, size: 16, stroke: 2.6, color: cn.paper ? cn.onLit : pal.bg) : null,
+                ),
             ]),
           ),
         ),
@@ -516,14 +555,15 @@ class _LongSafetyState extends State<_LongSafety> {
 // ---------- moon and sun ----------
 void skySheet(BuildContext context, Store s) {
   s.hintDo('sky');
+  final cn = _cnLook(context);
+  if (cn != null) {
+    showSheet(context, (c) => _cnWear(cn, _CnSky(s: s, cn: cn)), look: _cnFrame(cn));
+    return;
+  }
   showSheet(context, (c) {
     final zh = Lang.of(c), now = _now(), sk = SkyNow.of(s, now), pol = sk.sun.polar != null;
     String l(String en, String z) => zh ? z : en;
-    // 轻伴's pill names the place and the clock time of the sky's next turn (0.301.0), so the line says that
-    final at = isChina ? placeWord(s.place, zh) : '';
-    final lede = isChina
-        ? '顶部写的是$at下一次日出或日落的时间，不是你的断食时间。'
-        : l('The pill counts to the next sunrise or sunset. It’s not your fast.', '顶部的小标签显示的是距离下一次日出或日落的时间，不是你的断食时间。');
+    final lede = l('The pill counts to the next sunrise or sunset. It’s not your fast.', '顶部的小标签显示的是距离下一次日出或日落的时间，不是你的断食时间。');
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       SheetHead(l('Moon and sun', '月亮和太阳'), lede: lede),
       Group(children: [
@@ -532,6 +572,70 @@ void skySheet(BuildContext context, Store s) {
       ]),
     ]);
   });
+}
+
+/// 轻伴's sheet behind the place pill, whose pill names the place and the clock time of the sky's next turn (0.301.0),
+/// so the line says that. Since 0.309.0 the same line, and in place of two rows of clock times a picture of
+/// the day ([DayArc]) with the two times at its feet and how long the day is. Where the sun does not rise or set
+/// (the polar night or day) there is no arc to draw, and the two rows stand as before.
+class _CnSky extends StatelessWidget {
+  final Store s;
+  final CnBodyLook cn;
+  const _CnSky({required this.s, required this.cn});
+  @override
+  Widget build(BuildContext context) {
+    final pal = Palette.of(context), sk = SkyNow.of(s, _now()), sun = sk.sun;
+    final head = SheetHead('月亮和太阳', lede: '顶部写的是${placeWord(s.place, true)}下一次日出或日落的时间，不是你的断食时间。');
+    if (sun.polar != null) {
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        head,
+        const Group(children: [ValueRow('日出', value: '–'), ValueRow('日落', value: '–')]),
+      ]);
+    }
+    // the day's length from the two times as they are written, so the three numbers agree to the minute
+    final len = (((sun.set * 60).round() - (sun.rise * 60).round()) % 1440 + 1440) % 1440;
+    Widget foot(String name, String at, CrossAxisAlignment side, Key key) => Column(crossAxisAlignment: side, children: [
+          Text(name, style: TextStyle(fontSize: 13, height: 1.3, color: pal.label2)),
+          Text(at, key: key, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600, height: 1.25, color: pal.label, fontFeatures: const [FontFeature.tabularFigures()])),
+        ]);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      head,
+      Container(
+        key: const ValueKey('skyDay'),
+        margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
+        decoration: BoxDecoration(color: pal.card, borderRadius: BorderRadius.circular(14)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Stack(children: [
+            ExcludeSemantics(
+              child: DayArc(
+                key: const ValueKey('skyArc'),
+                rise: sun.rise,
+                set: sun.set,
+                hour: sk.hp,
+                line: pal.label2.withValues(alpha: cn.paper ? .7 : .8),
+                horizon: cn.paper ? pal.separator : pal.label3.withValues(alpha: .4),
+                sun: cn.lit,
+                card: pal.card,
+              ),
+            ),
+            // under the arc's top, over the horizon
+            Positioned(
+              left: 0,
+              right: 0,
+              top: DayArc.ground - 30,
+              child: Text('白天 ${hmTxt(len, true)}', key: const ValueKey('skyLen'), textAlign: TextAlign.center, style: TextStyle(fontSize: 13, height: 1.3, color: pal.label2, fontFeatures: const [FontFeature.tabularFigures()])),
+            ),
+          ]),
+          const SizedBox(height: 8),
+          Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+            foot('日出', clockH(sun.rise), CrossAxisAlignment.start, const ValueKey('skyRise')),
+            foot('日落', clockH(sun.set), CrossAxisAlignment.end, const ValueKey('skySet')),
+          ]),
+        ]),
+      ),
+    ]);
+  }
 }
 
 // ---------- cheat days and breaks ----------

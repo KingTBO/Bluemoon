@@ -138,6 +138,42 @@ class CnBodyLook {
   }
 
   SheetLook get sheet => (bg: bg, ink: ink, grab: paper ? ahead : hair);
+
+  /// A sheet built from the shared parts (its head, groups and buttons) in these colours: on the season's paper they
+  /// take the paper's, and on an everyday page the sheet is the phone's own, as this one is (0.309.0: 你的计划 and
+  /// 月亮和太阳, which stood grey-white and yellow over the paper).
+  Widget wrap(Widget child) => paper ? PaletteScope(palette: _PaperPalette(this), child: child) : child;
+}
+
+class _PaperPalette extends Palette {
+  final CnBodyLook k;
+  _PaperPalette(this.k) : super(k.dark);
+  @override
+  Color get bg => k.bg;
+  @override
+  Color get card => k.card;
+  @override
+  Color get label => k.ink;
+  @override
+  Color get label2 => k.ink2;
+  @override
+  Color get label3 => k.ahead;
+  @override
+  Color get fill => k.tile;
+  @override
+  Color get fill2 => k.tile;
+  @override
+  Color get separator => k.hair;
+  @override
+  Color get link => k.litInk;
+  @override
+  Color get tint => k.lit;
+  @override
+  Color get onTint => k.onLit;
+  @override
+  bool operator ==(Object other) => other is _PaperPalette && other.k.dark == k.dark;
+  @override
+  int get hashCode => k.dark.hashCode;
 }
 
 /// The fuel picture on paper: fat is the seal's red, sugar and the last meal two warm greys.
