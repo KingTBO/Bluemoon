@@ -6,6 +6,11 @@ Categories: **feature**, **fix**, **design**, **copy**, **docs**, **performance*
 
 Bluemoon and the China edition 轻伴 are kept apart for testers (Tengbo, 2026-12-06): a change only to 轻伴 says so in its first sentence (start it with "轻伴 (China edition):" or name the China edition), and Bluemoon's TestFlight "What to Test" leaves it out (`mobile/tool/testflight_external.mjs`). A change to both does not name 轻伴 in its first sentence.
 
+## 0.305.1
+
+- **copy** 轻伴 (China edition): 身体此刻 no longer has the paragraph about 细胞自噬. Near the foot of the sheet it said 「你可能听说过细胞自噬会在某个小时开始。那个说法来自动物研究，在人体中还没有测出具体时间，所以这里没有列出。」 Tengbo: "身体此刻 有一段小的事 你可能听说过细胞自噬什么之类的 把这个删了 也没有依据和事例 删除". It is gone; the one sentence 以上仅为一般知识，不涉及医疗建议。… and 参考资料 stand as they did. The review that paragraph rested on (Bagherniya et al., 2018) is no longer in the list behind 参考资料, since no page cites it. Bluemoon's sheet is unchanged.
+- Tested: `qingban_body_test.dart` has a new test that opens the sheet, finds neither 自噬 nor 动物研究 with the list folded or open, and holds that the study is not listed; the file passes with `version_test.dart`; `flutter analyze` is clean. Not seen on a phone.
+
 ## 0.305.0
 
 - **design** 轻伴 (China edition): in 节后轻断季 the gold moon on Today is a tenth darker. Tengbo, with the full gold moon on his phone at night: "金月的这个 我感觉比之前要亮一倍 我们之前已经减轻了两倍的亮度对吧？要不要就金月这个再减一倍？". Measured on his screenshot, the moon's face sent out about 1.6 times the light of the everyday moon: the season's moon is a flat gold wash with no dark side, where the everyday one is shaded like a ball. The light round the moon, the one lowered to "轻两档" in 0.298.0, had not changed and is a little fainter than the everyday one, so it stays. Three strengths were shown on real pages (as it was, a tenth darker, two tenths darker) and he picked "暗一档": still a little brighter than the everyday moon, as a festival moon may be, and still gold. The small gold moons in the pill and beside the times follow. The red sun, the pulled-down real Moon and the everyday moon are as they were.
