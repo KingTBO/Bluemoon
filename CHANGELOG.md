@@ -6,6 +6,14 @@ Categories: **feature**, **fix**, **design**, **copy**, **docs**, **performance*
 
 Bluemoon and the China edition 轻伴 are kept apart for testers (Tengbo, 2026-12-06): a change only to 轻伴 says so in its first sentence (start it with "轻伴 (China edition):" or name the China edition), and Bluemoon's TestFlight "What to Test" leaves it out (`mobile/tool/testflight_external.mjs`). A change to both does not name 轻伴 in its first sentence.
 
+## 0.308.0
+
+- **feature** 轻伴 (China edition): 隐私政策 and 用户协议 now open 轻伴's own pages on qingbanapp.com, everywhere they are linked (the first welcome's 同意 card, the phone sign-in, 本机号码一键登录, Me). They opened Bluemoon's pages before, which say the data is in Ireland. At the end of Me stands the app's filing number, 沪ICP备2026072439号-2A, with beian.miit.gov.cn under it, and a tap opens that site: the ministry asks every app in mainland China for both.
+- **copy** 轻伴 (China edition): the 隐私政策 names who runs 轻伴, as the personal information law asks (Tengbo agreed, with the Chinese name).
+- **fix** 轻伴 (China edition): the server script looks for its files at gh-proxy.com first, then at two jsDelivr addresses when given a commit. On 24 December 2026 GitHub could not be reached from Hangzhou and the first mirror, ghfast.top, was gone.
+- **docs** `docs/china-server.md` and `docs/china-edition.md`: the website and HTTPS are live, and what is left before the China release.
+- Tested: `china_edition_test.dart` has new tests for the pages' addresses in both editions and for the filing number (in 轻伴 only, under the version line, at least 44 points tall); it passes with `me_test.dart` and `version_test.dart`; `flutter analyze` is clean. The script's list of addresses was checked with downloads switched off. Not seen on a phone yet.
+
 ## 0.306.0
 
 - **feature** 轻伴 (China edition): the website qingbanapp.com and HTTPS for its server, now that the 备案 is approved (24 December 2026, website number 沪ICP备2026072439号-1). Three 中文 pages in `supabase/china/site/`: a home page that says what 轻伴 is, a 隐私政策 and a 用户协议 written for 轻伴 from what the app and its server really do (phone number sign-in, the server in Hangzhou, 搭子, anonymous counting only after 同意, health answers as sensitive information, every outside service by name). Until now 轻伴 linked to Bluemoon's pages, which say the data is in Ireland and that the app is not offered in mainland China. The footer shows the filing number with its link to beian.miit.gov.cn. A new command on the server, `bash install.sh site`, checks that the domain points there, puts the pages up and turns on HTTPS for qingbanapp.com and api.qingbanapp.com; the plain address keeps working for the test builds people have now. Nothing in the app changes yet: it moves to the new address and pages once they are open.

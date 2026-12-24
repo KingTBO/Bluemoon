@@ -424,12 +424,13 @@ Review still rejects it, the fallback is the global rule: the app opens signed o
 
 ## Still to do before a China release
 
-The 备案 is approved (24 December 2026; website 沪ICP备2026072439号-1, the app's own number ends in A). Its website, 隐私政策 and
-用户协议 are in `supabase/china/site/` and go up with `bash install.sh site` (`docs/china-server.md`, 0.306.0). Left:
+The 备案 is approved (24 December 2026; website 沪ICP备2026072439号-1, app 沪ICP备2026072439号-2A). The website, 隐私政策 and
+用户协议 (`supabase/china/site/`, `docs/china-server.md`) are live since that day. Since 0.308.0 the app opens those pages
+(`legalUrl` in `mobile/lib/core/edition.dart`) and Me ends with the app's number and beian.miit.gov.cn under it (`cnFiling`):
+the ministry's 2023 notice on APP备案, item 8, asks for both, so neither may be taken out. Left:
 
-- The app: open 隐私政策 and 用户协议 on qingbanapp.com (they still open Bluemoon's pages), show the APP备案号 with its link to
-  beian.miit.gov.cn, and use `CN_CLOUD_URL=https://api.qingbanapp.com`. Only once the site is open.
-- The APP备案号 in App Store Connect (App Information), and 公安联网备案 for the website and the app.
+- 公安联网备案 for the website by 23 January 2027, and for the app within 30
+  days of its release.
 - Remove `CN_ONETAP_DIAG` (above). Keep mainland China unticked in the global Bluemoon's availability.
 - Withdrawing the 同意 to anonymous counting needs an e-mail or deleting the app today; a switch in Me would be better (PIPL, Article 15).
 

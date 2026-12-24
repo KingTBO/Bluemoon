@@ -8,7 +8,6 @@ import '../brand/brand.g.dart';
 import '../cloud/cloud.dart';
 import '../core/core.dart';
 import '../core/edition.dart';
-import '../core/friends.dart' show frBase;
 import '../native/takeout_shield.dart';
 import '../native/wallpaper.dart';
 import '../native/haptics.dart';
@@ -303,6 +302,25 @@ class _MeScreenState extends State<MeScreen> {
                   ),
                 ),
               ),
+              // 轻伴's APP备案号 with the ministry's address under it, where anyone can look the number up
+              if (isChina && cnFiling.isNotEmpty)
+                Semantics(
+                  link: true,
+                  child: GestureDetector(
+                    key: const ValueKey('meFiling'),
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => launchUrl(Uri.parse(cnFilingSite), mode: LaunchMode.externalApplication),
+                    child: Container(
+                      constraints: const BoxConstraints(minHeight: 44),
+                      padding: const EdgeInsets.fromLTRB(32, 0, 32, 16),
+                      child: Text(
+                        'APP备案号：$cnFiling\nbeian.miit.gov.cn',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(fontSize: 13, height: 1.35, color: pal.label2, letterSpacing: .07),
+                      ),
+                    ),
+                  ),
+                ),
             ],
           ),
         ),
@@ -719,8 +737,8 @@ class _TapState extends State<_Tap> {
   );
 }
 
-/// Opens the public Privacy Policy or Terms of Use page (the same addresses as in Google Play) in the browser.
-Future<void> openPage(String page, bool zh) => launchUrl(Uri.parse('$frBase$page/?lang=${zh ? 'zh' : 'en'}'), mode: LaunchMode.externalApplication);
+/// Opens the public Privacy Policy or Terms of Use page ([legalUrl]) in the browser.
+Future<void> openPage(String page, bool zh) => launchUrl(Uri.parse(legalUrl(page, zh)), mode: LaunchMode.externalApplication);
 
 /// The four-colour Google "G" (the web app's GICON), 24 x 24.
 /// Google's "G", on every Continue with Google button.
