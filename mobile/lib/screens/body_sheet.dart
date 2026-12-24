@@ -78,7 +78,7 @@ void nowSheet(BuildContext context, Store s, {String? at}) {
   if (cur == null || s.care) return;
   s.hintDo('body');
   if (isChina) return cnNowSheet(context, s, at: at);
-  showSheet(context, (c) => _NowSheet(s: s));
+  showSheet(context, (c) => _NowSheet(s: s, at: at));
 }
 
 /// The same sheet under a finger: Today's swipe up pulls it up. Null where a tap would open nothing.
@@ -108,13 +108,17 @@ class FuelColors {
 
 class _NowSheet extends StatefulWidget {
   final Store s;
-  const _NowSheet({required this.s});
+
+  /// The stage to open on: a seal round Today's moon was tapped (0.311.0). Null opens on the stage now.
+  final String? at;
+  const _NowSheet({required this.s, this.at});
   @override
   State<_NowSheet> createState() => _NowSheetState();
 }
 
 class _NowSheetState extends State<_NowSheet> with SingleTickerProviderStateMixin {
   int? _open;
+  final _atKey = GlobalKey();
   // the picture draws in once, up to now, as the sheet arrives
   late final AnimationController _draw = AnimationController(vsync: this, duration: const Duration(milliseconds: 700));
   bool _started = false;
@@ -123,6 +127,16 @@ class _NowSheetState extends State<_NowSheet> with SingleTickerProviderStateMixi
   @override
   void initState() {
     super.initState();
+    // a tapped seal's stage is the one that stands open, and the list comes up only as far as it takes to show it;
+    // never a stage that is not listed
+    final cur = widget.s.cur, ix = widget.at == null ? -1 : body.indexWhere((b) => b.id == widget.at);
+    if (cur != null && ix >= 0 && ix < bodyShown(math.max(0.0, (_now() - cur.start) / H), cur.goalH)) {
+      _open = ix;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final row = _atKey.currentContext;
+        if (mounted && row != null) Scrollable.ensureVisible(row, alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd, duration: MediaQuery.of(context).disableAnimations ? Duration.zero : const Duration(milliseconds: 350), curve: Curves.easeOutCubic);
+      });
+    }
     // "now" moves while the sheet is open
     _tick = Timer.periodic(const Duration(seconds: 30), (_) {
       if (mounted) setState(() {});
@@ -318,6 +332,7 @@ class _NowSheetState extends State<_NowSheet> with SingleTickerProviderStateMixi
         ]),
       );
       return Semantics(
+        key: body[i].id == widget.at ? _atKey : null,
         button: true,
         expanded: isOpen,
         child: Pressable(

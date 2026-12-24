@@ -29,6 +29,7 @@ import '../screens/friends_sky_cn.dart' show cnSong;
 import 'body_signs.dart';
 import 'fmt.dart';
 import 'icons.dart';
+import 'l10n.dart';
 import 'ph.dart';
 import 'qb_light.dart';
 import 'sky.dart';
@@ -639,7 +640,9 @@ class _QbSealsState extends State<QbSeals> {
                 height: 44,
                 child: Semantics(
                   button: true,
-                  label: '${nowTx[sp.id]!.n[1]}，${sp.state == 2 ? '现在' : (sp.state == 1 ? '已过' : '还没到')}，看这一段',
+                  label: Lang.of(context)
+                      ? '${nowTx[sp.id]!.n[1]}，${sp.state == 2 ? '现在' : (sp.state == 1 ? '已过' : '还没到')}，看这一段'
+                      : '${nowTx[sp.id]!.n[0]}, ${sp.state == 2 ? 'now' : (sp.state == 1 ? 'passed' : 'not yet')}, open this stage',
                   onTap: () => widget.onOpen(sp.id),
                   excludeSemantics: true,
                   // the touch is the seal's from the first moment, so the page's own drags stand back
@@ -676,10 +679,11 @@ class QbBody extends StatelessWidget {
   const QbBody({super.key, required this.c, required this.el, required this.goal, required this.start, required this.stages, this.note, this.flame, this.onTap, this.peek, this.at});
 
   /// The line under the stage.
-  static String sub(double el, double goal, int start) {
-    if (el >= goal) return '目标已达成，想什么时候结束都可以';
+  static String sub(double el, double goal, int start, {bool zh = true}) {
+    if (el >= goal) return zh ? '目标已达成，想什么时候结束都可以' : 'Goal reached. End whenever you like';
     final i = bodyStage(math.max(el, 0));
     final next = i + 1 < body.length && body[i + 1].from < goal ? body[i + 1] : null;
+    if (!zh) return next == null ? 'The last stage of this fast' : 'Next: ${nowTx[next.id]!.n[0]} · ${clockMs(start + next.from * H)}';
     return next == null ? '这次断食的最后一段' : '下一段：${nowTx[next.id]!.n[1]} · ${clockMs(start + next.from * H)}';
   }
 
@@ -689,6 +693,7 @@ class QbBody extends StatelessWidget {
   Widget build(BuildContext context) => MediaQuery.withClampedTextScaling(maxScaleFactor: 1.1, child: Builder(builder: _build));
 
   Widget _build(BuildContext context) {
+    final zh = Lang.of(context), ni = zh ? 1 : 0;
     final small = TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: c.ink2, letterSpacing: .4, height: 1.3);
     final big = TextStyle(fontFamily: c.paper ? cnSong : null, fontSize: 30, fontWeight: c.paper ? FontWeight.w700 : FontWeight.w600, height: 1.25, letterSpacing: c.paper ? 1.5 : -.3, color: c.ink);
     final line = TextStyle(fontSize: 15, color: c.ink2, height: 1.35, fontFeatures: _tab);
@@ -698,19 +703,19 @@ class QbBody extends StatelessWidget {
         key: const ValueKey('qbBody'),
         height: QbToday.bodyH,
         child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-          Text('已断食', style: small),
+          Text(zh ? '已断食' : 'Fasted', style: small),
           const SizedBox(height: 4),
-          Text(hmTxt(m, true), key: const ValueKey('qbStage'), style: big.copyWith(fontFeatures: _tab)),
+          Text(hmTxt(m, zh), key: const ValueKey('qbStage'), style: big.copyWith(fontFeatures: _tab)),
         ]),
       );
     }
-    final id = body[bodyStage(math.max(el, 0))].id, name = nowTx[id]!.n[1], under = note ?? sub(el, goal, start);
+    final id = body[bodyStage(math.max(el, 0))].id, name = nowTx[id]!.n[ni], under = note ?? sub(el, goal, start, zh: zh);
     final pi = peek == null || peek == id || at == null ? -1 : body.indexWhere((b) => b.id == peek);
     final pb = pi < 0 ? null : body[pi];
-    final pHours = pb == null ? '' : cnStageHours(pb), pName = pb == null ? '' : nowTx[pb.id]!.n[1], pOwn = pb == null ? '' : cnStageOwn(pi, start: start, elH: math.max(el, 0), t: at!);
+    final pHours = pb == null ? '' : cnStageHours(pb, zh: zh), pName = pb == null ? '' : nowTx[pb.id]!.n[ni], pOwn = pb == null ? '' : cnStageOwn(pi, start: start, elH: math.max(el, 0), t: at!, zh: zh);
     return Semantics(
       button: true,
-      label: pb == null ? '身体此刻：$name。$under' : '$pName。$pHours。$pOwn',
+      label: pb == null ? (zh ? '身体此刻：$name。$under' : 'Your body now: $name. $under') : '$pName。$pHours。$pOwn',
       excludeSemantics: true,
       child: GestureDetector(
         key: const ValueKey('qbBody'),
@@ -733,7 +738,7 @@ class QbBody extends StatelessWidget {
                     ])
                   : Column(key: const ValueKey('qbBodyNow'), children: [
                       Row(mainAxisSize: MainAxisSize.min, children: [
-                        Text('身体此刻', style: small),
+                        Text(zh ? '身体此刻' : 'Your body now', style: small),
                         const SizedBox(width: 4),
                         LineIcon(LineIcon.chevUp, key: const ValueKey('bodyUp'), size: 11, box: 13, stroke: 2, color: c.ink2),
                       ]),
@@ -796,9 +801,9 @@ class QbTimes extends StatelessWidget {
   const QbTimes({super.key, required this.c, required this.a, required this.b, required this.gA, required this.gB, required this.midCap, required this.mid, required this.onEdit, this.onMid});
   // one row in a fixed height: larger text grows as far as the row holds (0.288.0)
   @override
-  Widget build(BuildContext context) => MediaQuery.withClampedTextScaling(maxScaleFactor: 1.2, child: _row());
+  Widget build(BuildContext context) => MediaQuery.withClampedTextScaling(maxScaleFactor: 1.2, child: _row(Lang.of(context)));
 
-  Widget _row() => Padding(
+  Widget _row(bool zh) => Padding(
         padding: const EdgeInsets.fromLTRB(18, 14, 18, 0),
         child: SizedBox(
           height: 52,
@@ -806,11 +811,11 @@ class QbTimes extends StatelessWidget {
             Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, crossAxisAlignment: CrossAxisAlignment.start, children: [
               Semantics(
                 button: true,
-                label: '开始 $a，修改',
+                label: zh ? '开始 $a，修改' : 'Start $a, edit',
                 excludeSemantics: true,
-                child: GestureDetector(key: const ValueKey('qbStart'), onTap: onEdit, behavior: HitTestBehavior.opaque, child: _End(c: c, cap: '开始', time: a, moon: gA, edit: true)),
+                child: GestureDetector(key: const ValueKey('qbStart'), onTap: onEdit, behavior: HitTestBehavior.opaque, child: _End(c: c, cap: zh ? '开始' : 'Start', time: a, moon: gA, edit: true)),
               ),
-              Semantics(label: '完成 $b', excludeSemantics: true, child: _End(key: const ValueKey('qbEnd'), c: c, cap: '完成', time: b, moon: gB, right: true)),
+              Semantics(label: zh ? '完成 $b' : 'Finish $b', excludeSemantics: true, child: _End(key: const ValueKey('qbEnd'), c: c, cap: zh ? '完成' : 'Finish', time: b, moon: gB, right: true)),
             ]),
             Semantics(
               button: onMid != null,
@@ -866,10 +871,10 @@ class QbRest extends StatelessWidget {
     final dg = TextStyle(fontFamily: c.paper ? cnSong : kFont, fontSize: 38, fontWeight: FontWeight.w400, height: 1.0, letterSpacing: c.paper ? -.4 : -1.2, color: c.ink, fontFeatures: _tab);
     final un = TextStyle(fontFamily: c.paper ? cnSong : null, fontSize: 24, fontWeight: c.paper ? FontWeight.w700 : FontWeight.w600, height: 1.0, letterSpacing: 1, color: c.ink);
     final ln = TextStyle(fontSize: 15, color: c.ink2, height: 1.35, fontFeatures: _tab);
-    final said = unit == null ? big : '$big $unit';
+    final said = unit == null ? big : '$big $unit', zh = Lang.of(context);
     final head = Semantics(
       button: last != null,
-      label: last != null ? '$label，$said。上次断食：$last，看这次断食' : '$label，$said。$line',
+      label: last != null ? (zh ? '$label，$said。上次断食：$last，看这次断食' : '$label, $said. Last fast: $last, open it') : '$label，$said。$line',
       excludeSemantics: true,
       child: GestureDetector(
         key: last != null ? const ValueKey('lastLine') : null,
@@ -899,7 +904,7 @@ class QbRest extends StatelessWidget {
                 FittedBox(
                   fit: BoxFit.scaleDown,
                   child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    Text('上次断食：', style: ln),
+                    Text(zh ? '上次断食：' : 'Last fast: ', style: ln),
                     Text(last!, key: const ValueKey('qbRestLast'), style: ln.copyWith(fontWeight: FontWeight.w600, color: c.ink)),
                     const SizedBox(width: 5),
                     LineIcon(LineIcon.chevUp, key: const ValueKey('lastUp'), size: 11, box: 13, stroke: 2, color: c.ink2),

@@ -8,6 +8,7 @@ import '../core/season.dart';
 import '../native/haptics.dart';
 import '../state/season.dart';
 import '../state/store.dart';
+import '../ui/day_arc.dart';
 import '../ui/day_ring.dart';
 import '../ui/fmt.dart';
 import '../ui/icons.dart';
@@ -29,6 +30,10 @@ import '../core/now.dart';
 export 'body_sheet.dart' show nowTx, nowSheet, pullNowSheet;
 
 int _now() => Now.ms();
+
+/// The ring of the day in 月亮和太阳 (0.313.0) is 轻伴's; Bluemoon's "Moon and sun" keeps the arc of 0.311.0 until Tengbo
+/// says it gets the ring too. True gives it to both.
+bool skyRingAll = false;
 
 /// Swap the open sheet for another (the web app replaces the sheet's content).
 void _swap(BuildContext c, void Function() open) {
@@ -57,7 +62,7 @@ void planSheet(BuildContext context, Store s, TodayState today) {
 /// 月亮和太阳: "内容都很好 但你觉得还有什么提升的必要或者点吗？优化一下？"; from three ways on real pages he picked the one
 /// that changes the colours and says each thing once): on the season's paper the paper's, as 身体此刻 has them, and on
 /// an everyday page the phone's own sheet with ink where the yellow was. Null in Bluemoon, whose sheets are as they were.
-CnBodyLook? _cnLook(BuildContext context) => isChina ? CnBodyLook.of(SkyScope.of(context), Palette.of(context)) : null;
+CnBodyLook? _cnLook(BuildContext context) => newToday ? CnBodyLook.of(SkyScope.of(context), Palette.of(context)) : null;
 Widget _cnWear(CnBodyLook? cn, Widget sheet) => cn?.wrap(sheet) ?? sheet;
 SheetLook? _cnFrame(CnBodyLook? cn) => cn != null && cn.paper ? cn.sheet : null;
 
@@ -144,7 +149,7 @@ class _PlanSheetState extends State<_PlanSheet> {
           ),
       ]),
       if (widget.cn != null)
-        Btn('完成', key: const ValueKey('planDone'), fill: pal.label, ink: pal.bg, onTap: () => Navigator.of(context).pop())
+        Btn(l('Done', '完成'), key: const ValueKey('planDone'), fill: pal.label, ink: pal.bg, onTap: () => Navigator.of(context).pop())
       else
         Btn(l('Done', '完成'), sec: true, onTap: () => Navigator.of(context).pop()),
     ]);
@@ -206,7 +211,7 @@ class _PlanSheetState extends State<_PlanSheet> {
           final end = (s.cur?.start ?? now) + p.fast * H;
           // 轻伴 says it once: the two numbers on the right are the hours, so the line under the name is only when it
           // is done, in the word Today's card uses (完成)
-          sub = cn != null ? (end <= now ? '已达成' : '完成 ${clockMs(end)}') : l('Fast ${p.fast} hours', '断食 ${p.fast} 小时') + (end <= now ? l(', reached', '，已达成') : l(', until ', '，到 ') + clockMs(end));
+          sub = cn != null ? (end <= now ? l('Reached', '已达成') : l('Finish ${clockMs(end)}', '完成 ${clockMs(end)}')) : l('Fast ${p.fast} hours', '断食 ${p.fast} 小时') + (end <= now ? l(', reached', '，已达成') : l(', until ', '，到 ') + clockMs(end));
         }
         dayBar = pl.eat > 0 && cn == null; // the bar drew the two numbers a second time
         if (ps.st == 'soft') pill = l('Advanced', '进阶');
@@ -575,11 +580,13 @@ void skySheet(BuildContext context, Store s) {
   });
 }
 
-/// 轻伴's sheet behind the place pill, whose pill names the place and the clock time of the sky's next turn (0.301.0),
-/// so the line says that. Under it one card with a picture of the day: the 24 hours as a ring ([DayRing], 0.313.0; an
-/// arc over a horizon from 0.309.0), gold where the sun is up and the night's blue where it is not, the sun where the
-/// clock has it, how long the day is in the middle and the two clock times beside it, sunrise on the left. Where the
-/// sun does not rise or set (the polar night or day) there is no day to draw, and the two rows stand as before.
+/// The sheet behind the place pill of the new Today, whose pill names the place and the clock time of the sky's next
+/// turn (0.301.0), so the line says that. Under it one card with a picture of the day and its three numbers. In 轻伴 the
+/// picture is the 24 hours as a ring ([DayRing], 0.313.0), gold where the sun is up and the night's blue where it is not,
+/// the sun where the clock has it, how long the day is in the middle and the two clock times beside it, sunrise on the
+/// left. Bluemoon, which has this sheet since 0.311.0, keeps the arc over a horizon that 0.309.0 drew ([DayArc]) until
+/// Tengbo says the ring is for it too: [skyRingAll]. Where the sun does not rise or set (the polar night or day) there
+/// is no day to draw, and the two rows stand as before.
 class _CnSky extends StatelessWidget {
   final Store s;
   final CnBodyLook cn;
@@ -590,16 +597,60 @@ class _CnSky extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final pal = Palette.of(context), now = _now(), sk = SkyNow.of(s, now), sun = sk.sun;
-    final head = SheetHead('月亮和太阳', lede: '顶部写的是${placeWord(s.place, true)}下一次日出或日落的时间，不是你的断食时间。');
+    final pal = Palette.of(context), now = _now(), sk = SkyNow.of(s, now), sun = sk.sun, zh = Lang.of(context);
+    String l(String en, String z) => zh ? z : en;
+    final head = SheetHead(l('Moon and sun', '月亮和太阳'), lede: l('The top shows the next sunrise or sunset${placeWord(s.place, false).isEmpty ? '' : ' in ${placeWord(s.place, false)}'}. It’s not your fast.', '顶部写的是${placeWord(s.place, true)}下一次日出或日落的时间，不是你的断食时间。'));
     if (sun.polar != null) {
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         head,
-        const Group(children: [ValueRow('日出', value: '–'), ValueRow('日落', value: '–')]),
+        Group(children: [ValueRow(l('Sunrise', '日出'), value: '–'), ValueRow(l('Sunset', '日落'), value: '–')]),
       ]);
     }
     // the day's length from the two times as they are written, so the three numbers agree to the minute
     final len = (((sun.set * 60).round() - (sun.rise * 60).round()) % 1440 + 1440) % 1440;
+    if (!(isChina || skyRingAll)) {
+      Widget foot(String name, String at, CrossAxisAlignment side, Key key) => Column(crossAxisAlignment: side, children: [
+            Text(name, style: TextStyle(fontSize: 13, height: 1.3, color: pal.label2)),
+            Text(at, key: key, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600, height: 1.25, color: pal.label, fontFeatures: const [FontFeature.tabularFigures()])),
+          ]);
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        head,
+        Container(
+          key: const ValueKey('skyDay'),
+          margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
+          decoration: BoxDecoration(color: pal.card, borderRadius: BorderRadius.circular(14)),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Stack(children: [
+              ExcludeSemantics(
+                child: DayArc(
+                  key: const ValueKey('skyArc'),
+                  rise: sun.rise,
+                  set: sun.set,
+                  hour: sk.hp,
+                  line: pal.label2.withValues(alpha: cn.paper ? .7 : .8),
+                  horizon: cn.paper ? pal.separator : pal.label3.withValues(alpha: .4),
+                  sun: cn.lit,
+                  card: pal.card,
+                ),
+              ),
+              // under the arc's top, over the horizon
+              Positioned(
+                left: 0,
+                right: 0,
+                top: DayArc.ground - 30,
+                child: Text(l('Daylight ${hmTxt(len, false)}', '白天 ${hmTxt(len, true)}'), key: const ValueKey('skyLen'), textAlign: TextAlign.center, style: TextStyle(fontSize: 13, height: 1.3, color: pal.label2, fontFeatures: const [FontFeature.tabularFigures()])),
+              ),
+            ]),
+            const SizedBox(height: 8),
+            Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+              foot(l('Sunrise', '日出'), clockH(sun.rise), CrossAxisAlignment.start, const ValueKey('skyRise')),
+              foot(l('Sunset', '日落'), clockH(sun.set), CrossAxisAlignment.end, const ValueKey('skySet')),
+            ]),
+          ]),
+        ),
+      ]);
+    }
     // the ring's colours from the sun's real height there through this day, from the middle of the day once round
     final noon = sun.rise + ((sun.set - sun.rise + 24) % 24) / 2;
     final tints = [
@@ -615,7 +666,7 @@ class _CnSky extends StatelessWidget {
           color: pal.label,
           fontFeatures: const [FontFeature.tabularFigures()],
         );
-    Widget foot(String name, String at, CrossAxisAlignment side, Key key) => FittedBox(
+    Widget beside(String name, String at, CrossAxisAlignment side, Key key) => FittedBox(
           fit: BoxFit.scaleDown,
           child: Column(crossAxisAlignment: side, mainAxisSize: MainAxisSize.min, children: [
             Text(name, style: TextStyle(fontSize: 13, height: 1.3, color: pal.label2)),
@@ -630,7 +681,7 @@ class _CnSky extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(16, 20, 16, 20),
         decoration: BoxDecoration(color: pal.card, borderRadius: BorderRadius.circular(14)),
         child: Row(children: [
-          Expanded(child: Align(alignment: Alignment.centerLeft, child: foot('日出', clockH(sun.rise), CrossAxisAlignment.start, const ValueKey('skyRise')))),
+          Expanded(child: Align(alignment: Alignment.centerLeft, child: beside(l('Sunrise', '日出'), clockH(sun.rise), CrossAxisAlignment.start, const ValueKey('skyRise')))),
           SizedBox(
             width: DayRing.size,
             height: DayRing.size,
@@ -656,14 +707,14 @@ class _CnSky extends StatelessWidget {
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
                   child: Column(mainAxisSize: MainAxisSize.min, children: [
-                    Text('白天', style: TextStyle(fontSize: 12, height: 1.3, color: pal.label2)),
-                    Text(hmTxt(len, true), key: const ValueKey('skyLen'), style: num(16)),
+                    Text(l('Daylight', '白天'), style: TextStyle(fontSize: 12, height: 1.3, color: pal.label2)),
+                    Text(hmTxt(len, zh), key: const ValueKey('skyLen'), style: num(16)),
                   ]),
                 ),
               ),
             ]),
           ),
-          Expanded(child: Align(alignment: Alignment.centerRight, child: foot('日落', clockH(sun.set), CrossAxisAlignment.end, const ValueKey('skySet')))),
+          Expanded(child: Align(alignment: Alignment.centerRight, child: beside(l('Sunset', '日落'), clockH(sun.set), CrossAxisAlignment.end, const ValueKey('skySet')))),
         ]),
       ),
     ]);

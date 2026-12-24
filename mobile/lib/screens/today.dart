@@ -458,7 +458,7 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
     final moonNow = sk.moon >= .5;
     final skyName = zh ? sk.sky.zh : sk.sky.en;
     // in Ramadan the pill names the sky's next turn as a clock time: the countdown on Today is iftar's
-    final turnAt = moonNow ? sun.rise : sun.set, countDown = (mode == 'fast' || mode == 'eat') && !rmd && !ramF && !isChina;
+    final turnAt = moonNow ? sun.rise : sun.set, countDown = (mode == 'fast' || mode == 'eat') && !rmd && !ramF && !newToday;
     // 轻伴 (0.287.0): the pill names the sky's next turn as a clock time; the moon, not the pill, says how far the fast has come
     final left = math.max(1, ((((turnAt - hp) % 24 + 24) % 24) * 60).round());
     final evEn = moonNow ? 'Sunrise' : 'Sunset', evZh = moonNow ? '日出' : '日落';
@@ -466,7 +466,7 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
     // 轻伴 (0.301.0; Tengbo, 2026-12-22, of 「深夜 · 日出 06:36」: "有点多余 … 阐明的过多了。我们有多样的东西去阐明一件事情",
     // picked "乙 地点加日出"): the sky and the disc already say that it is night, so the pill names where this sky is
     // instead, 「商丘 · 日出 06:53」, and has no info sign; a tap opens the same sheet. Bluemoon's pill is as it was
-    final navPlace = isChina ? placeWord(s.place, zh) : null;
+    final navPlace = newToday ? placeWord(s.place, zh) : null;
     final sunF = cur?.planId == 'sunna'; // a sunset fast after Ramadan (0.196.0)
     final chip = rmd || ramF ? _ramChip(t, rp) : (sunF ? _l('Sunset', '日落') : '${cur != null ? planById(cur.planId, cur.goalH).fast : p.fast}${_l('h', '小时')}');
 
@@ -569,7 +569,7 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
               _l('Start now and you finish at ${clockMs(t + (p.fast * H).round())}.', '现在开始，${clockMs(t + (p.fast * H).round())} 结束。'),
           always: true,
         );
-        restLine = '现在开始，${clockMs(t + (p.fast * H).round())} 结束';
+        restLine = _l('Start now, finish at ${clockMs(t + (p.fast * H).round())}', '现在开始，${clockMs(t + (p.fast * H).round())} 结束');
       }
       if (bday) {
         k = _l('Happy birthday', '生日快乐');
@@ -820,8 +820,8 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
     // the moon, the body leads under it and the time is one row; the season's card and the cheat days wait until it ends
     // (lib/ui/today_dial.dart). With no fast there is nothing to count down, so the curve goes and the last fast's line
     // always shows.
-    final qb = isChina && mode == 'fast' && !brk && !chd && !rmd && !ramF && !sunF;
-    final qbRest = isChina && !qb && !brk && !chd && !rmd && !ramF;
+    final qb = newToday && mode == 'fast' && !brk && !chd && !rmd && !ramF && !sunF;
+    final qbRest = newToday && !qb && !brk && !chd && !rmd && !ramF;
     if (qbRest && lastLine != null) tip = (txt: '', quiet: true);
     // 轻伴 with no fast (0.289.0; Tengbo, 2026-12-22, picked "丙 一张卡，圆点在卡里"): the moon is as large as while a
     // fast runs and one card stands where the fasting card stands, with the season's days or the week inside it
@@ -949,7 +949,7 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
                   right: 0,
                   top: 0,
                   // 轻伴's own sky reaches down to the card, Bluemoon's stars keep to the top of the screen
-                  height: qbSky && isChina ? box.maxHeight : 420,
+                  height: qbSky && newToday ? box.maxHeight : 420,
                   // 轻伴's moon stands lower and is larger than the disc these stars were set round (0.287.0), so a few
                   // showed on its dark side: the stars leave room for the moon where it stands
                   // and they lie far behind it: as the phone leans they go the other way, a few points (0.290.0)
@@ -1089,7 +1089,8 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
                             start: cur!.start,
                             stages: showNow,
                             note: tip.quiet || el >= goal ? null : tip.txt,
-                            flame: showNow && flameAt(el, goal) != null
+                            // no flame past the goal (the rule of 0.139.0: nothing past the goal), as on the page before
+                            flame: showNow && el < goal && flameAt(el, goal) != null
                                 ? AnimatedBuilder(animation: _kindle, builder: (context, _) => Flame(key: const ValueKey('bodyFlame'), size: 26, box: 30, scale: _kScale(_kv), glow: _kGlow(_kv)))
                                 : null,
                             onTap: showNow ? () => nowSheet(context, s) : null,
@@ -1104,8 +1105,8 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
                           b: clockMs(a1),
                           gA: gA,
                           gB: gB,
-                          midCap: el >= goal ? '已超出' : (s.showElapsed ? '已断食' : '还剩'),
-                          mid: el >= goal ? hmTxt(((el - goal) * 60).floor(), true) : hmTxt(s.showElapsed ? (el * 60).floor() : ((goal - el) * 60).ceil(), true),
+                          midCap: el >= goal ? _l('Over by', '已超出') : (s.showElapsed ? _l('Fasted', '已断食') : _l('Left', '还剩')),
+                          mid: el >= goal ? hmTxt(((el - goal) * 60).floor(), zh) : hmTxt(s.showElapsed ? (el * 60).floor() : ((goal - el) * 60).ceil(), zh),
                           onEdit: () => startEdit(context, s, this),
                           onMid: el >= goal
                               ? null
@@ -1123,8 +1124,8 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
                           // the eating window: how long until the next fast sits small beside the words, never seconds
                           label: mode == 'eat' && alt.isNotEmpty ? '$k · $alt' : k,
                           big: clock ?? '${p.fast}',
-                          unit: clock == null ? '小时' : null,
-                          line: restLine ?? (tip.txt.endsWith('。') ? tip.txt.substring(0, tip.txt.length - 1) : tip.txt),
+                          unit: clock == null ? _l(p.fast == 1 ? 'hour' : 'hours', '小时') : null,
+                          line: restLine ?? (tip.txt.endsWith('。') || tip.txt.endsWith('.') ? tip.txt.substring(0, tip.txt.length - 1) : tip.txt),
                           last: lastLine,
                           onLast: () => lastFastSheet(context, s),
                           band: spN != null && spSe != null

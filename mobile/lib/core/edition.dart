@@ -19,6 +19,14 @@ Edition? editionOverride;
 
 bool get isChina => edition == Edition.china;
 
+/// 轻伴's redone Today is Bluemoon's too since 0.311.0 (Tengbo, 2026-12-24, asked whether Bluemoon should get 轻伴's new
+/// onboarding and Today: "yes both. Lets do it"): the moon dial with the stages round it, one card under it, the same
+/// page with no fast running, the pill that names the place, the light and the stars down to the card. What stays
+/// 轻伴's alone is behind [isChina]: 节后轻断季, the 农历 date, its own stage pages and its moon page's sentences.
+/// [newTodayAll] off brings Bluemoon's Today of 0.310 back.
+bool newTodayAll = true;
+bool get newToday => isChina || newTodayAll;
+
 /// The public Privacy Policy ('privacy') or Terms of Use ('terms') page. 轻伴 has its own, in 中文 only, on its server in
 /// Hangzhou (supabase/china/site/); Bluemoon's are on bluemoonfast.com, in the app's language.
 String legalUrl(String page, bool zh) => isChina ? 'https://qingbanapp.com/$page/' : 'https://bluemoonfast.com/$page/?lang=${zh ? 'zh' : 'en'}';

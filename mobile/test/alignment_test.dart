@@ -50,10 +50,16 @@ Future<void> audit(WidgetTester t, Size sz, String where) async {
   // side margins
   near(r(t, 'navSky').left, 16, '$where sky pill left');
   near(r(t, 'navPlan').right, w - 16, '$where plan chip right');
-  near(r(t, 'trackStart').left, 16, '$where arc start left');
-  near(r(t, 'trackEnd').right, w - 16, '$where arc finish right');
+  // since 0.311.0 Bluemoon's Today is the moon and one card (轻伴's page of 0.287.0 to 0.289.0): the card with the
+  // stage and the row of times while a fast runs, the same card with the plan and the week when none does
+  final fasting = find.byKey(const ValueKey('qbCard')).evaluate().isNotEmpty, card = fasting ? 'qbCard' : 'qbRest';
+  if (fasting) {
+    near(r(t, 'qbStart').left, 16 + 18, '$where start time left');
+    near(r(t, 'qbEnd').right, w - 16 - 18, '$where finish time right');
+    near(r(t, 'qbMid').center.dx, w / 2, '$where time left centre');
+  }
   final android = defaultTargetPlatform == TargetPlatform.android;
-  for (final k in ['streak', 'act', if (!android) 'tabBar']) {
+  for (final k in [card, 'act', if (!android) 'tabBar']) {
     near(r(t, k).left, 16, '$where $k left');
     near(r(t, k).right, w - 16, '$where $k right');
   }
@@ -62,7 +68,7 @@ Future<void> audit(WidgetTester t, Size sz, String where) async {
   near(r(t, 'navSky').height, r(t, 'navPlan').height, '$where pill heights');
   // centred on the screen
   near(r(t, 'orb').center.dx, w / 2, '$where moon centre');
-  near(r(t, 'digits').center.dx, w / 2, '$where digits centre');
+  near(r(t, fasting ? 'qbStage' : 'digits').center.dx, w / 2, '$where the large line centre');
   // the tab bar
   final pill = r(t, 'tabPill'), bar = r(t, 'tabBar');
   if (android) {
@@ -94,9 +100,11 @@ Future<void> audit(WidgetTester t, Size sz, String where) async {
   near(pill.center.dx, t.getRect(find.byKey(const ValueKey('tab0'))).center.dx, '$where pill under the selected tab');
   // nothing overlaps, top to bottom
   expect(r(t, 'navSky').bottom, lessThan(r(t, 'orb').top), reason: '$where pills / moon');
-  expect(r(t, 'digits').bottom, lessThan(r(t, 'trackStart').top), reason: '$where digits / arc');
-  expect(r(t, 'trackStart').bottom, lessThanOrEqualTo(r(t, 'streak').top), reason: '$where arc / streak');
-  expect(r(t, 'streak').bottom, lessThan(r(t, 'act').top), reason: '$where streak / button');
+  expect(r(t, 'orb').bottom, lessThan(r(t, card).top), reason: '$where moon / card');
+  expect(r(t, fasting ? 'qbStage' : 'digits').top, greaterThan(r(t, card).top), reason: '$where the large line in the card');
+  expect(r(t, fasting ? 'qbStart' : 'digits').bottom, lessThan(r(t, card).bottom), reason: '$where the card holds its lines');
+  expect(r(t, card).bottom, lessThan(r(t, 'act').top), reason: '$where card / button');
+  expect(find.byKey(const ValueKey('trackStart')), findsNothing, reason: '$where no arc: the moon alone says how far');
   near(r(t, 'tabBar').top - r(t, 'act').bottom, 12, '$where gap between the button and the tab bar');
 }
 

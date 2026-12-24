@@ -57,7 +57,8 @@ void main() {
     expect(s.missedStart(DateTime.now().millisecondsSinceEpoch), planned);
     expect(t.widget<Text>(k('readK')).data, 'Planned start');
     expect(digits(t), clockMs(planned));
-    expect(find.text('From ${clockMs(planned)}, you finish at ${clockMs(planned + 16 * H)}.'), findsOneWidget);
+    // the card's quiet line is one line, so without its full stop (0.311.0)
+    expect(t.widget<Text>(k('tip')).data, 'From ${clockMs(planned)}, you finish at ${clockMs(planned + 16 * H)}');
     expect(actLabel(t), 'Start from ${clockMs(planned)}');
     expect(k('startNow'), findsOneWidget);
     expect(find.text('Start now instead'), findsOneWidget);
@@ -89,7 +90,7 @@ void main() {
 
   testWidgets('not in the eating window, nor on a cheat day or a break', (t) async {
     await late(t, lateH: -2);
-    expect(t.widget<Text>(k('readK')).data, 'Next fast');
+    expect(t.widget<Text>(k('readK')).data, 'Next fast · in 2 h');
     expect(k('startNow'), findsNothing);
     final today = dayKey(DateTime.now().millisecondsSinceEpoch);
     await late(t, more: {
@@ -116,7 +117,7 @@ void main() {
     expect(t.widget<Text>(k('readK')).data, '计划开始');
     expect(actLabel(t), '从 $p 开始');
     expect(find.text('改为现在开始'), findsOneWidget);
-    expect(find.text('从 $p 算起，${clockMs(s.nextPlanned()! + 16 * H)} 结束。'), findsOneWidget);
+    expect(t.widget<Text>(k('tip')).data, '从 $p 算起，${clockMs(s.nextPlanned()! + 16 * H)} 结束');
   });
 
   // The usual start from setup (Tengbo, 2026-12-11: "base on when they set up, when do they usually stop eating"):
@@ -171,7 +172,7 @@ void main() {
     // the fast ended 3 hours ago: the plan's window would end in 5 hours, the usual start comes in 2
     final s = await late(t, lateH: -5, more: {'prefs': {'usualStart': usual}});
     expect(clockMs(s.nextPlanned()!), usual);
-    expect(t.widget<Text>(k('readK')).data, 'Next fast');
+    expect(t.widget<Text>(k('readK')).data, 'Next fast · in 2 h');
     expect(find.text(usual), findsWidgets);
     expect(k('startNow'), findsNothing);
   });

@@ -106,13 +106,14 @@ void main() {
     expect(words(t, 'navTurn'), matches(RegExp(r'^日[出落] \d\d:\d\d$')));
   });
 
-  testWidgets('Bluemoon keeps its pill: the sky, its next turn and the info sign', (t) async {
+  testWidgets('Bluemoon\'s pill names the place too (0.311.0), with the next turn in English', (t) async {
     await openFast(t, at: DateTime(2027, 1, 10, 12, 0), china: false, season: false, place: shangqiu);
-    expect(skies.map((x) => x.en), contains(words(t, 'navName')));
-    expect(find.text('Shangqiu'), findsNothing);
-    expect(k('navInfo'), findsOneWidget);
+    expect(words(t, 'navName'), 'Shangqiu');
+    expect(skies.map((x) => x.en), isNot(contains(words(t, 'navName'))));
+    expect(words(t, 'navTurn'), matches(RegExp(r'^Sun(rise|set) \d\d:\d\d$')));
     await t.tap(k('navSky'));
     await step(t, 800);
-    expect(find.text('The pill counts to the next sunrise or sunset. It’s not your fast.'), findsOneWidget);
+    expect(find.text('The top shows the next sunrise or sunset in Shangqiu. It’s not your fast.'), findsOneWidget);
+    expect(t.takeException(), isNull);
   });
 }

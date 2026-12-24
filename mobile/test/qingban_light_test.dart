@@ -157,15 +157,21 @@ void main() {
       expect(painted<QbGlowPainter>(), findsOneWidget);
     });
 
-    testWidgets('Bluemoon has none of it', (t) async {
+    testWidgets('Bluemoon has the light too (0.311.0), on its own blue sky; with the page of 0.310 it has none', (t) async {
+      await openFast(t, at: night, china: false, season: false);
+      expect(painted<QbGlowPainter>(), findsOneWidget);
+      expect(painted<QbGrainPainter>(), findsOneWidget);
+      expect(lifted(t), isNotEmpty);
+      await openFast(t, at: noon, china: false, season: false, inH: null, lastH: 3);
+      expect(painted<QbGlowPainter>(), findsOneWidget);
+      expect(lifted(t), isNotEmpty);
+      newTodayAll = false;
+      addTearDown(() => newTodayAll = true);
       await openFast(t, at: night, china: false, season: false);
       expect(painted<QbGlowPainter>(), findsNothing);
       expect(painted<QbGrainPainter>(), findsNothing);
       expect(lifted(t), isEmpty);
       expect(painted<QbEdgePainter>(), findsNothing);
-      await openFast(t, at: noon, china: false, season: false, inH: null, lastH: 3);
-      expect(painted<QbGlowPainter>(), findsNothing);
-      expect(lifted(t), isEmpty);
     });
   });
 

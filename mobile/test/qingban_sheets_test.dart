@@ -2,12 +2,15 @@
 // 但你觉得还有什么提升的必要或者点吗？优化一下？"; from three ways on real pages he picked the one that changes the colours
 // and says each thing once). They stood in the phone's grey-white with yellow over the season's paper. Now they wear the
 // page's colours as 身体此刻 does; a plan's row says its name, when it is done and its two numbers, once, the chosen row
-// is tinted with a filled mark and Done is a solid button; and the sunrise and sunset are a picture of the day (since 0.313.0 a ring of the 24 hours, gold by
-// day and the night's blue by night). Bluemoon's
-// sheets are as they were.
+// is tinted with a filled mark and Done is a solid button; and the sunrise and sunset are a picture of the day. Bluemoon
+// has both sheets too since 0.311.0, in English and in the phone's own colours (it has no season's paper).
+// Since 0.313.0 轻伴's picture of the day is a ring of the 24 hours, gold by day and the night's blue by night; Bluemoon
+// keeps the arc until it is given the ring (skyRingAll).
 import 'package:fasting_app/cloud/cloud.dart';
 import 'package:fasting_app/core/core.dart';
 import 'package:fasting_app/core/edition.dart';
+import 'package:fasting_app/screens/today_sheets.dart' show skyRingAll;
+import 'package:fasting_app/ui/day_arc.dart';
 import 'package:fasting_app/ui/day_ring.dart';
 import 'package:fasting_app/ui/sheet.dart';
 import 'package:fasting_app/ui/spring_look.dart';
@@ -141,20 +144,72 @@ void main() {
       }
     });
 
-    testWidgets('Bluemoon\'s sheet is as it was', (t) async {
-      await openFast(t, at: DateTime(2027, 1, 10, 22, 0), china: false, season: false);
+    testWidgets('Bluemoon has the sheet too (0.311.0), in English and the phone\'s own colours', (t) async {
+      final s = await openFast(t, at: DateTime(2027, 1, 10, 22, 0), china: false, season: false); // 13.2 h into 16: done 00:48
       await open(t, 'navPlan');
       expect(find.text('Your plan'), findsOneWidget);
-      expect(find.textContaining('Fast 16 hours'), findsOneWidget);
-      expect(k('planMarkOn'), findsNothing);
-      expect(k('planChosen'), findsNothing);
-      expect(k('planDone'), findsNothing);
-      expect(find.text('Done'), findsOneWidget);
+      expect(frame(t), Palette.of(t.element(find.text('Your plan'))).bg, reason: 'no paper in Bluemoon');
+      // each row says its name, when it is done and its two numbers, once
+      expect(inSheet(find.textContaining('Fast 16 hours')), findsNothing);
+      expect(find.text('Reached'), findsOneWidget, reason: '13 hours are behind them');
+      for (final w in ['Sunrise', 'Classic', 'Steady', 'Warrior', 'Finish 00:48', 'Finish 02:48', 'Finish 04:48']) {
+        expect(inSheet(find.text(w)), findsOneWidget, reason: w);
+      }
+      // (More plans may stand open from the test before, and Custom then shows 16:8 as well)
+      for (final n in ['13:11', '16:8', '18:6', '20:4']) {
+        expect(inSheet(find.text(n)), findsWidgets, reason: n);
+      }
+      expect(find.descendant(of: k('planChosen'), matching: find.text('Classic')), findsOneWidget);
+      expect(k('planMarkOn'), findsOneWidget);
+      for (final id in ['13', '18', '20']) {
+        expect(box(t, k('planMarkOff$id')).border, isNotNull);
+      }
+      expect(t.getSize(k('planDone')).height, greaterThanOrEqualTo(52));
+      expect(find.descendant(of: k('planDone'), matching: find.text('Done')), findsOneWidget);
+      // a tap on another row chooses it
+      await t.tap(find.text('Steady'));
+      await step(t, 600);
+      expect(s.cur!.goalH, 18);
+      expect(find.descendant(of: k('planChosen'), matching: find.text('Steady')), findsOneWidget);
+      await t.ensureVisible(k('planDone'));
+      await step(t, 300);
+      await t.tap(k('planDone'));
+      await step(t, 800);
+      expect(find.text('Your plan'), findsNothing);
+      await t.pump(const Duration(seconds: 6)); // the save's own quiet timers
       expect(t.takeException(), isNull);
     });
   });
 
   group('月亮和太阳', () {
+    test('Bluemoon\'s arc (0.311.0): the sun goes along it by the clock, over the horizon by day and under it by night', () {
+      expect(dayArcAt(7, 17, 7), (up: true, t: 0.0));
+      expect(dayArcAt(7, 17, 12), (up: true, t: .5));
+      expect(dayArcAt(7, 17, 17), (up: true, t: 1.0));
+      final late = dayArcAt(7, 17, 0), early = dayArcAt(7, 17, 6.5);
+      expect(late.up, false);
+      expect(late.t, closeTo(.5, 1e-9), reason: 'midnight is the middle of this night');
+      expect(early.up, false);
+      expect(early.t, greaterThan(.9));
+      // sunrise on the left, sunset on the right (as on setup's compass: south on top, east to the left)
+      const w = 329.0;
+      expect(DayArc.spot(w, 7, 17, 7).dx, closeTo(DayArc.inset, .01));
+      expect(DayArc.spot(w, 7, 17, 17).dx, closeTo(w - DayArc.inset, .01));
+      expect(DayArc.spot(w, 7, 17, 12), offsetMoreOrLessEquals(const Offset(w / 2, DayArc.top), epsilon: .01));
+      // by night it comes back from the right under the horizon, and never leaves the picture
+      expect(DayArc.spot(w, 7, 17, 18).dx, greaterThan(w / 2));
+      expect(DayArc.spot(w, 7, 17, 6).dx, lessThan(w / 2));
+      for (var h = 0.0; h < 24; h += .25) {
+        final p = DayArc.spot(w, 7, 17, h), up = h >= 7 && h <= 17;
+        expect(up ? p.dy <= DayArc.ground + 1e-9 : p.dy >= DayArc.ground - 1e-9, isTrue, reason: '$h');
+        expect(p.dy, inInclusiveRange(DayArc.top - .01, DayArc.ground + DayArc.deep + .01));
+        expect(p.dx, inInclusiveRange(DayArc.inset - .01, w - DayArc.inset + .01));
+      }
+      // a place where the day is over midnight on its clock
+      expect(dayArcAt(22, 4, 1).up, true);
+      expect(dayArcAt(22, 4, 12).up, false);
+    });
+
     test('the picture of the day: the 24 hours are one ring, noon on top, sunrise on the left and sunset on the right', () {
       expect(dayRingAt(7, 17, 12), (up: true, turn: 0.0));
       expect(dayRingAt(7, 17, 7).up, true);
@@ -335,13 +390,45 @@ void main() {
       expect(t.takeException(), isNull);
     });
 
-    testWidgets('Bluemoon\'s sheet is as it was: two rows', (t) async {
-      await openFast(t, at: DateTime(2027, 1, 10, 22, 0), china: false, season: false);
+    testWidgets('Bluemoon has the picture of the day too (0.311.0), in English and the phone\'s own colours: the arc, until it is given the ring', (t) async {
+      await openFast(t, at: DateTime(2027, 1, 10, 22, 0), china: false, season: false, place: shangqiu);
       await open(t, 'navSky');
       expect(find.text('Moon and sun'), findsOneWidget);
-      expect(k('skyRing'), findsNothing);
-      expect(find.byType(ValueRow), findsNWidgets(2));
-      expect(find.text('Sunrise'), findsOneWidget);
+      expect(inSheet(find.textContaining('The top shows the next sunrise or sunset')), findsOneWidget);
+      expect(inSheet(find.textContaining('It’s not your fast.')), findsOneWidget);
+      expect(find.byType(ValueRow), findsNothing);
+      final arc = t.widget<DayArc>(k('skyArc')), pal = Palette.of(t.element(find.text('Moon and sun')));
+      expect(frame(t), pal.bg);
+      expect(arc.card, pal.card);
+      expect(inSheet(find.text('Sunrise')), findsOneWidget);
+      expect(inSheet(find.text('Sunset')), findsOneWidget);
+      final rise = words(t, 'skyRise'), set = words(t, 'skySet');
+      int mins(String c) => int.parse(c.substring(0, 2)) * 60 + int.parse(c.substring(3));
+      final len = mins(set) - mins(rise);
+      expect(words(t, 'skyLen'), 'Daylight ${len ~/ 60} h${len % 60 > 0 ? ' ${len % 60} m' : ''}', reason: 'the three numbers agree to the minute');
+      expect(t.takeException(), isNull);
+    });
+    testWidgets('with the switch on Bluemoon gets the ring, in English', (t) async {
+      skyRingAll = true;
+      addTearDown(() => skyRingAll = false);
+      await openFast(t, at: DateTime(2027, 1, 10, 22, 0), china: false, season: false, place: shangqiu);
+      await open(t, 'navSky');
+      expect(find.text('Moon and sun'), findsOneWidget);
+      expect(k('skyArc'), findsNothing);
+      final ring = t.widget<DayRing>(k('skyRing')), pal = Palette.of(t.element(find.text('Moon and sun')));
+      expect(ring.card, pal.card);
+      expect(ring.tints[48].b, greaterThan(ring.tints[48].r + .1), reason: 'the night\'s blue');
+      for (final w in ['Sunrise', 'Sunset', 'Daylight']) {
+        expect(inSheet(find.text(w)), findsOneWidget, reason: w);
+      }
+      final rise = words(t, 'skyRise'), set = words(t, 'skySet');
+      int mins(String c) => int.parse(c.substring(0, 2)) * 60 + int.parse(c.substring(3));
+      final len = mins(set) - mins(rise);
+      expect(words(t, 'skyLen'), '${len ~/ 60} h${len % 60 > 0 ? ' ${len % 60} m' : ''}', reason: 'the three numbers agree to the minute');
+      expect(t.widget<Text>(k('skyLen')).style!.fontFamily, isNull, reason: 'Bluemoon\'s own font, from the theme');
+      final at = t.getRect(k('skyRing'));
+      expect(t.getRect(k('skyRise')).right, lessThanOrEqualTo(at.left));
+      expect(t.getRect(k('skySet')).left, greaterThanOrEqualTo(at.right));
       expect(t.takeException(), isNull);
     });
   });
