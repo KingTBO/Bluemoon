@@ -917,7 +917,9 @@ extension _Steps on SetupState {
     final body = <Widget>[
       SizedBox(height: drop),
       _Slot(slotKey(k), bs),
-      SizedBox(height: bs >= 220 ? 20 : 12),
+      // Bluemoon (0.311.0): Today's disc is larger now, and so is the empty rim its box keeps round the moon (34 of
+      // 236 points on each side). The sentence stays as far under the moon's edge as it stood under the smaller one
+      SizedBox(height: bs >= 220 ? (cn ? 20 : math.max(0.0, 20 - math.max(0.0, bs - 236) * 34 / 236)) : 12),
       AnimatedDefaultTextStyle(
         duration: const Duration(milliseconds: 500),
         style: TextStyle(fontFamily: kFont, fontSize: 30, fontWeight: FontWeight.w700, height: 1.15, letterSpacing: zh ? 0 : -.6, color: ink.label),

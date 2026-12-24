@@ -235,10 +235,12 @@ void main() {
       expect(day(t).t, isNull, reason: 'with neither light nor gold there is nothing to run a clock for');
     });
 
-    testWidgets('Bluemoon has none of it', (t) async {
+    testWidgets('Bluemoon has the day\'s light too (0.311.0), and never the gold: it has no paper', (t) async {
       await openFast(t, at: noon, china: false, season: false);
-      expect(painted<QbDayPainter>(), findsNothing);
-      expect(find.byType(QbDaySky), findsNothing);
+      expect(painted<QbDayPainter>(), findsOneWidget);
+      expect(find.byType(QbDaySky), findsOneWidget);
+      expect(day(t).leaf, 0);
+      expect(day(t).c.paper, isFalse);
     });
   });
 

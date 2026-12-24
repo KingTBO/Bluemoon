@@ -640,12 +640,13 @@ void main() {
       expect(t.widget<CustomPaint>(k('stars')).painter.runtimeType, StarsPainter);
     });
 
-    testWidgets('Bluemoon has the same real stars, in its own sky box (Tengbo, 2026-12-22)', (t) async {
+    testWidgets('Bluemoon has the same real stars (Tengbo, 2026-12-22), down to the card since it has the page (0.311.0)', (t) async {
       await openFast(t, at: night, china: false, season: false);
       expect(find.byType(QbStars), findsOneWidget);
       expect(sky(t).marks(skySize(t)).length, greaterThan(20));
       expect(sky(t).warm, isFalse, reason: 'the everyday blue night, never the paper');
-      expect(t.getSize(k('stars')).height, 420, reason: 'they keep to the top of the screen, clear of the words under the disc');
+      expect(t.getSize(k('stars')).height, 852, reason: 'the sky is the page; the stars end at the dial\'s foot (floor)');
+      expect(sky(t).floor, lessThan(t.getRect(k('qbCard')).top), reason: 'none behind the card');
       QbSky.real = false;
       await t.pump(const Duration(seconds: 1));
       expect(t.widget<CustomPaint>(k('stars')).painter.runtimeType, StarsPainter);

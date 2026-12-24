@@ -8,6 +8,7 @@ import 'package:fasting_app/native/live.dart';
 import 'package:fasting_app/core/core.dart';
 import 'package:fasting_app/core/days.dart' as days;
 import 'package:fasting_app/main.dart';
+import 'package:fasting_app/screens/today_sheets.dart' show cheatSheet;
 import 'package:fasting_app/state/store.dart';
 import 'package:fasting_app/ui/fmt.dart';
 import 'package:flutter/cupertino.dart';
@@ -39,12 +40,14 @@ void main() {
   testWidgets('start, then hold to end, then the summary', (t) async {
     final s = await open(t);
     expect(find.text('First fast'), findsOneWidget);
-    expect(find.text('16-hour plan', findRichText: true), findsNothing); // shown with its dot: "·  16-hour plan"
-    expect(find.text('·  16-hour plan'), findsOneWidget);
+    // since 0.311.0 the plan is the card's large line, "16 hours", in place of "·  16-hour plan" beside the words
+    expect(find.text('·  16-hour plan'), findsNothing);
+    expect(t.widget<Text>(find.byKey(const ValueKey('qbRestBig'))).data, '16');
+    expect(find.text('hours'), findsOneWidget);
     await t.tap(find.text('Start fast'));
     await settle(t, 300);
     expect(s.cur, isNotNull);
-    expect(find.text('Time left'), findsOneWidget);
+    expect(find.text('Left'), findsOneWidget); // the card's row: Start, Left, Finish (0.311.0; it was "Time left" over a countdown)
     expect(find.text('Hold to end fast'), findsOneWidget);
     // pretend it started 17 hours ago, so the end is a finished fast
     s.cur!.start -= 17 * H;
@@ -83,10 +86,12 @@ void main() {
     final now = DateTime.now().millisecondsSinceEpoch;
     await open(t, '{"cur":{"start":${now - 6 * H},"goalH":16,"planId":"16"},"fasts":[]}');
     await settle(t, 1000);
-    expect(find.text('settling'), findsOneWidget);
-    await t.tap(find.text('settling'));
+    // the stage is the card's large line since 0.311.0 (it was "Your body now: settling" under the countdown)
+    expect(t.widget<Text>(find.byKey(const ValueKey('qbStage'))).data, 'Settling');
+    await t.tap(find.byKey(const ValueKey('qbBody')));
     await settle(t);
-    expect(find.text('Your body now'), findsOneWidget);
+    expect(find.text('Your body now'), findsNWidgets(2), reason: 'the card’s small line, and the sheet’s title');
+    expect(find.byKey(const ValueKey('bodyHero')), findsOneWidget);
   });
 
   testWidgets('中文', (t) async {
@@ -111,7 +116,8 @@ void main() {
   });
 
   testWidgets('the streak card says it holds the cheat days, and opens Your streak: the week, then the cheat days', (t) async {
-    // two finished fasts (yesterday and the day before), the cheat day in the bank, and a fast running now
+    // two finished fasts (yesterday and the day before) and the cheat day in the bank. Since 0.311.0 the streak is the
+    // lower row of Today's card when no fast runs, and steps aside while one does (轻伴's page, 0.287.0)
     final n = DateTime.now().millisecondsSinceEpoch, y = DateTime.now();
     int at(int back, int h) => DateTime(y.year, y.month, y.day - back, h).millisecondsSinceEpoch;
     final s = await open(t, jsonEncode({
@@ -122,8 +128,8 @@ void main() {
         {'id': 'b', 'start': at(1, 4) - 16 * H, 'end': at(1, 4), 'goalH': 16, 'plan': '16'},
       ],
       'flex': {'bank': 1, 'used': <String>[]},
-      'cur': {'start': n - 3 * H, 'goalH': 16, 'plan': '16'},
     }));
+    expect(find.descendant(of: find.byKey(const ValueKey('qbRest')), matching: find.byKey(const ValueKey('streak'))), findsOneWidget);
     expect(find.descendant(of: find.byKey(const ValueKey('streak')), matching: find.text('1 cheat day left')), findsOneWidget);
     expect(find.byKey(const ValueKey('streakChev')), findsOneWidget);
     await t.tap(find.byKey(const ValueKey('streak')));
@@ -137,12 +143,24 @@ void main() {
     for (final w in ['Goal reached', 'Not reached', 'Cheat day']) {
       expect(find.text(w), findsOneWidget, reason: w);
     }
-    // then the cheat days, held back while a fast runs
+    // then the cheat days
     expect(find.byKey(const ValueKey('stCheatHead')), findsOneWidget);
     expect(find.text('1 left'), findsOneWidget);
-    expect(find.text('A day off that keeps your streak. You’re fasting now. End the fast first.'), findsOneWidget);
+    expect(find.textContaining('A day off that keeps your streak.'), findsOneWidget);
     expect(find.text('Hold to use a cheat day'), findsOneWidget);
     expect(s.flex.used, isEmpty);
+    // while a fast runs the card is the fast's: no streak row on Today, and the cheat days are held back
+    Navigator.of(t.element(find.text('Your streak'))).pop();
+    await settle(t, 800);
+    await t.tap(find.text('Start fast'));
+    await settle(t, 800);
+    expect(s.cur, isNotNull);
+    expect(find.byKey(const ValueKey('streak')), findsNothing);
+    cheatSheet(t.element(find.byKey(const ValueKey('qbCard'))), s);
+    await settle(t, 800);
+    expect(find.textContaining('You’re fasting now. End the fast first.'), findsOneWidget);
+    Navigator.of(t.element(find.text('Hold to use a cheat day'))).pop();
+    await settle(t, 6000);
   });
 
   testWidgets('with none left the card says so', (t) async {
@@ -371,13 +389,14 @@ void main() {
     final s = await open(t, jsonEncode({'v': 1, 'bday': '1990-$md', 'bdayAt': n.millisecondsSinceEpoch - 40 * D}));
     expect(s.birthday(n.millisecondsSinceEpoch), isTrue);
     expect(find.text('Happy birthday'), findsOneWidget);
-    expect(find.text('Today is a free day. Your streak is safe.'), findsOneWidget);
+    // the card's quiet line: one line, so without its last full stop (0.311.0)
+    expect(find.text('Today is a free day. Your streak is safe'), findsOneWidget);
     expect(find.text('Start fast'), findsOneWidget); // fasting is still there for anyone who wants to
     // no greeting while a fast runs
     await t.tap(find.text('Start fast'));
     await settle(t, 300);
     expect(find.text('Happy birthday'), findsNothing);
-    expect(find.text('Today is a free day. Your streak is safe.'), findsNothing);
+    expect(find.textContaining('Today is a free day'), findsNothing);
     await settle(t, 6000); // the start's own timers
   });
 

@@ -227,12 +227,18 @@ void main() {
     h.dispose();
   });
 
-  testWidgets('Bluemoon keeps its Today with no fast: the countdown\'s place, the curve and the streak card', (t) async {
+  testWidgets('Bluemoon has the page with no fast too (0.311.0), in English: one card, the large moon, no curve', (t) async {
     await openFast(t, inH: null, lastH: 3, china: false, season: false);
-    expect(k('qbRest'), findsNothing);
-    expect(k('digits'), findsOneWidget);
-    expect(k('trackStart'), findsOneWidget);
-    expect(k('streak'), findsOneWidget);
-    expect(t.getRect(k('orb')).width, lessThanOrEqualTo(236));
+    expect(k('qbRest'), findsOneWidget);
+    expect(k('trackStart'), findsNothing);
+    expect(words(t, 'readK'), 'Next fast · in 5 h');
+    expect(words(t, 'qbRestBig'), matches(RegExp(r'^\d\d:\d\d$')), reason: 'a clock time, never a countdown');
+    expect(find.descendant(of: k('qbRest'), matching: find.text('Last fast: ')), findsOneWidget);
+    expect(words(t, 'qbRestLast'), '16 h 10 m');
+    expect(find.descendant(of: k('qbRest'), matching: k('streak')), findsOneWidget, reason: 'the streak is the card\'s lower row');
+    expect(t.getRect(k('orb')).width, greaterThan(236));
+    expect(t.getRect(k('qbRest')).left, 16);
+    expect(t.getRect(k('qbRest')).right, 393 - 16);
+    expect(t.takeException(), isNull);
   });
 }

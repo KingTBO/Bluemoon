@@ -56,7 +56,7 @@ void planSheet(BuildContext context, Store s, TodayState today) {
 /// 月亮和太阳: "内容都很好 但你觉得还有什么提升的必要或者点吗？优化一下？"; from three ways on real pages he picked the one
 /// that changes the colours and says each thing once): on the season's paper the paper's, as 身体此刻 has them, and on
 /// an everyday page the phone's own sheet with ink where the yellow was. Null in Bluemoon, whose sheets are as they were.
-CnBodyLook? _cnLook(BuildContext context) => isChina ? CnBodyLook.of(SkyScope.of(context), Palette.of(context)) : null;
+CnBodyLook? _cnLook(BuildContext context) => newToday ? CnBodyLook.of(SkyScope.of(context), Palette.of(context)) : null;
 Widget _cnWear(CnBodyLook? cn, Widget sheet) => cn?.wrap(sheet) ?? sheet;
 SheetLook? _cnFrame(CnBodyLook? cn) => cn != null && cn.paper ? cn.sheet : null;
 
@@ -143,7 +143,7 @@ class _PlanSheetState extends State<_PlanSheet> {
           ),
       ]),
       if (widget.cn != null)
-        Btn('完成', key: const ValueKey('planDone'), fill: pal.label, ink: pal.bg, onTap: () => Navigator.of(context).pop())
+        Btn(l('Done', '完成'), key: const ValueKey('planDone'), fill: pal.label, ink: pal.bg, onTap: () => Navigator.of(context).pop())
       else
         Btn(l('Done', '完成'), sec: true, onTap: () => Navigator.of(context).pop()),
     ]);
@@ -205,7 +205,7 @@ class _PlanSheetState extends State<_PlanSheet> {
           final end = (s.cur?.start ?? now) + p.fast * H;
           // 轻伴 says it once: the two numbers on the right are the hours, so the line under the name is only when it
           // is done, in the word Today's card uses (完成)
-          sub = cn != null ? (end <= now ? '已达成' : '完成 ${clockMs(end)}') : l('Fast ${p.fast} hours', '断食 ${p.fast} 小时') + (end <= now ? l(', reached', '，已达成') : l(', until ', '，到 ') + clockMs(end));
+          sub = cn != null ? (end <= now ? l('Reached', '已达成') : l('Finish ${clockMs(end)}', '完成 ${clockMs(end)}')) : l('Fast ${p.fast} hours', '断食 ${p.fast} 小时') + (end <= now ? l(', reached', '，已达成') : l(', until ', '，到 ') + clockMs(end));
         }
         dayBar = pl.eat > 0 && cn == null; // the bar drew the two numbers a second time
         if (ps.st == 'soft') pill = l('Advanced', '进阶');
@@ -584,12 +584,13 @@ class _CnSky extends StatelessWidget {
   const _CnSky({required this.s, required this.cn});
   @override
   Widget build(BuildContext context) {
-    final pal = Palette.of(context), sk = SkyNow.of(s, _now()), sun = sk.sun;
-    final head = SheetHead('月亮和太阳', lede: '顶部写的是${placeWord(s.place, true)}下一次日出或日落的时间，不是你的断食时间。');
+    final pal = Palette.of(context), sk = SkyNow.of(s, _now()), sun = sk.sun, zh = Lang.of(context);
+    String l(String en, String z) => zh ? z : en;
+    final head = SheetHead(l('Moon and sun', '月亮和太阳'), lede: l('The top shows the next sunrise or sunset${placeWord(s.place, false).isEmpty ? '' : ' in ${placeWord(s.place, false)}'}. It’s not your fast.', '顶部写的是${placeWord(s.place, true)}下一次日出或日落的时间，不是你的断食时间。'));
     if (sun.polar != null) {
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         head,
-        const Group(children: [ValueRow('日出', value: '–'), ValueRow('日落', value: '–')]),
+        Group(children: [ValueRow(l('Sunrise', '日出'), value: '–'), ValueRow(l('Sunset', '日落'), value: '–')]),
       ]);
     }
     // the day's length from the two times as they are written, so the three numbers agree to the minute
@@ -624,13 +625,13 @@ class _CnSky extends StatelessWidget {
               left: 0,
               right: 0,
               top: DayArc.ground - 30,
-              child: Text('白天 ${hmTxt(len, true)}', key: const ValueKey('skyLen'), textAlign: TextAlign.center, style: TextStyle(fontSize: 13, height: 1.3, color: pal.label2, fontFeatures: const [FontFeature.tabularFigures()])),
+              child: Text(l('Daylight ${hmTxt(len, false)}', '白天 ${hmTxt(len, true)}'), key: const ValueKey('skyLen'), textAlign: TextAlign.center, style: TextStyle(fontSize: 13, height: 1.3, color: pal.label2, fontFeatures: const [FontFeature.tabularFigures()])),
             ),
           ]),
           const SizedBox(height: 8),
           Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-            foot('日出', clockH(sun.rise), CrossAxisAlignment.start, const ValueKey('skyRise')),
-            foot('日落', clockH(sun.set), CrossAxisAlignment.end, const ValueKey('skySet')),
+            foot(l('Sunrise', '日出'), clockH(sun.rise), CrossAxisAlignment.start, const ValueKey('skyRise')),
+            foot(l('Sunset', '日落'), clockH(sun.set), CrossAxisAlignment.end, const ValueKey('skySet')),
           ]),
         ]),
       ),

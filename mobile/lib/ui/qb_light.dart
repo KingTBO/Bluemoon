@@ -31,7 +31,7 @@ class QbLight {
   static bool glow = true, lift = true, grain = true;
 
   /// 轻伴 only, and not with Increase Contrast, where the plain page reads best.
-  static bool on(BuildContext context) => isChina && !MediaQuery.highContrastOf(context);
+  static bool on(BuildContext context) => newToday && !MediaQuery.highContrastOf(context);
 
   static const _k = Color(0xFF000000);
 
