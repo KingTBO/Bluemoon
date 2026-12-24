@@ -7,7 +7,7 @@
 import 'package:fasting_app/cloud/cloud.dart';
 import 'package:fasting_app/core/core.dart';
 import 'package:fasting_app/core/edition.dart';
-import 'package:fasting_app/screens/setup.dart' show cnHang;
+import 'package:fasting_app/screens/setup.dart' show cnHang, obFinNight;
 import 'package:fasting_app/state/store.dart';
 import 'package:fasting_app/ui/ruler.dart';
 import 'package:fasting_app/ui/wheel.dart';
@@ -626,6 +626,33 @@ void main() {
       await toSky(t, festive: false);
       expect(k('skyHero'), findsOneWidget);
       expect(t.takeException(), isNull);
+    });
+  });
+
+  // 0.310.0 (Tengbo, 2026-12-24, of the last page on his phone: "最后月亮快结束的时候 会先有一圈黑色的外圈 然后再变白 …
+  // 那个黑的能不能去掉"): the moon's small night was a little larger than the moon, and 轻伴's last page waits on the
+  // evening sky, so it stood round the full moon as a dark ring until the sky came.
+  group('the last page has no dark ring round the moon', () {
+    const moon = 84.0; // the moon's edge from the middle of its 236 box (ui/orb.dart)
+    testWidgets('轻伴: the night under the moon ends inside the moon’s edge, and is still behind it', (t) async {
+      await open(t, festive: false);
+      await toBefore(t);
+      await on(t, 'safety');
+      await health(t);
+      await on(t, 'summary');
+      expect(setup(t).kind, 'fin');
+      final pad = t.widget<AnimatedPadding>(k('obNight')).padding.resolve(TextDirection.ltr);
+      final night = 118 - pad.left;
+      expect(pad, EdgeInsets.all(pad.left));
+      expect(night, lessThanOrEqualTo(moon - 1), reason: 'nothing of the night beside the moon, not even a hairline at its soft edge');
+      expect(night, greaterThanOrEqualTo(moon - 4), reason: 'and it is still behind the part of the moon that is not lit yet');
+      expect(pad.left, obFinNight(true));
+      await step(t, 4000); // the page's own timers run out
+    });
+
+    test('Bluemoon’s rim of night is as it was', () {
+      expect(obFinNight(false), 236 * .13);
+      expect(118 - obFinNight(false), greaterThan(moon));
     });
   });
 }
