@@ -3,7 +3,8 @@
 // everything centred on his layout, the plan as three pages (断过食吗, 多久, 几点) and the starting point as three
 // (生日, 体重, 目标), with a ruler to slide. What the answers mean did not change: 13+11 for someone new, 18+6 and
 // 20+4 open as 进阶 with their line, Care mode's cap, the calm line under 12 hours, weight only for 减重 and a
-// skipped starting point keeps nothing. Bluemoon's setup is untouched.
+// skipped starting point keeps nothing. Bluemoon has the same pages since 0.312.0, in English, with its import and
+// without 性别 and the takeout page (setup_test.dart).
 import 'package:fasting_app/cloud/cloud.dart';
 import 'package:fasting_app/core/core.dart';
 import 'package:fasting_app/core/edition.dart';
@@ -83,10 +84,20 @@ void main() {
       await step(t, 1000);
     });
 
-    testWidgets("Bluemoon's setup is the one it had: one plan page, one starting point", (t) async {
+    testWidgets('Bluemoon asks on the same pages since 0.312.0, and brings its import for someone who has fasted before', (t) async {
       await fresh(t, lang: 'en');
-      expect(setup(t).flow, ['welcome', 'why', 'sky', 'plan', 'safety', 'summary']);
-      expect(find.byType(Ruler), findsNothing);
+      expect(setup(t).flow, ['welcome', 'why', 'sky', 'before', 'hours', 'start', 'safety', 'summary']);
+      await tapCta(t, 'Get started');
+      await t.tap(k('why-lose'));
+      await step(t, 300);
+      await tapCta(t, 'Continue');
+      await step(t, 3500);
+      await tapCta(t, 'Not now');
+      await t.tap(k('fasted-before'));
+      await step(t, 300);
+      expect(setup(t).flow, ['welcome', 'why', 'sky', 'before', 'hours', 'start', 'safety', 'bday', 'weight', 'goal', 'import', 'summary']);
+      await tapCta(t, 'Continue');
+      expect(find.byType(Ruler), findsOneWidget);
       await step(t, 1000);
     });
   });

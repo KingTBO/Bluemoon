@@ -1,6 +1,7 @@
 // The four bugs in Tengbo's screen recording (27 Nov 2026), checked frame by frame:
 // Today showing through setup as a page slides, the two-part switch flashing grey, half digits in the rolling number,
 // and wheels that stop between two rows instead of on one.
+import 'package:fasting_app/core/edition.dart';
 import 'package:fasting_app/screens/setup.dart';
 import 'package:fasting_app/ui/roll.dart';
 import 'package:fasting_app/ui/sheet.dart';
@@ -80,7 +81,11 @@ void main() {
     expect(t.state<KeptPickerState>(find.byKey(const ValueKey('w'))).controller.selectedItem, 11);
   });
 
-  testWidgets('setup: the Stop eating at clock settles with the time in the middle', (t) async {
+  // The plan page of the setup before 0.312.0, which is still there behind newSetupAll (core/edition.dart): the new
+  // pages ask the time on a ruler (setup_test.dart, qingban_setup_test.dart).
+  testWidgets('setup before 0.312.0: the Stop eating at clock settles with the time in the middle', (t) async {
+    newSetupAll = false;
+    addTearDown(() => newSetupAll = true);
     await fresh(t);
     await tapCta(t, 'Get started');
     await t.tap(find.byKey(const ValueKey('why-lose')));

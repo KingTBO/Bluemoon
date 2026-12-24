@@ -180,7 +180,8 @@ void main() {
         final line = t.getRect(k('obSaveLine'));
         expect(line.left, greaterThanOrEqualTo(16 - .5));
         expect(line.right, lessThanOrEqualTo(sz.width - 16 + .5));
-        expect(line.bottom, lessThanOrEqualTo(sz.height - 20 + .5), reason: 'above the bottom margin');
+        // the foot of the pages since 0.312.0 ends 12 pt above the bottom (plus the phone's own safe area)
+        expect(line.bottom, lessThanOrEqualTo(sz.height - 12 + .5), reason: 'above the bottom margin');
         final m = setup(t).moonRect;
         final disc = TodayScreen.orbSpot.currentContext!.findRenderObject() as RenderBox;
         final d = disc.localToGlobal(Offset.zero) & disc.size;
