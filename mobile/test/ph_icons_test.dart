@@ -62,7 +62,7 @@ void main() {
 
   test('every drawing reads: a regular and a bold one, inside the 256 box, and a filled one where the app fills', () {
     final all = allPh();
-    expect(all.length, 54, reason: '52 from Phosphor and our two');
+    expect(all.length, 56, reason: '54 from Phosphor and our two');
     for (final e in all.entries) {
       final parts = e.value.substring(1).split(';');
       expect(parts.length, anyOf(2, 3), reason: e.key);
@@ -202,6 +202,26 @@ void main() {
     ));
     expect(find.byType(StageSign), findsNWidgets(stageSigns.length));
     expect(t.takeException(), isNull);
+  });
+
+  // 0.310.0; Tengbo, 2026-12-24, with two flames round the moon on his phone: "当身体在用新燃料的时侯 这个图标是一样的 我觉得要换
+  // 要和燃脂区分开", picked "甲 闪电" from real pages (the hourglass of 长时间断食 was on them)
+  test('轻伴: every stage of the body has its own sign, and the fire is 燃脂\'s alone', () {
+    expect(phStageSigns.keys.toSet(), stageSigns.keys.toSet(), reason: 'a sign for every stage, and no other');
+    expect(phStageSigns.values.toSet().length, phStageSigns.length, reason: 'two stages share a sign');
+    expect(phStageSigns['switch'], Ph.fire);
+    expect(phStageSigns['fat'], Ph.lightning, reason: '新燃料');
+    expect(phStageSigns['long'], Ph.hourglass, reason: '长时间断食');
+    expect([for (final e in phStageSigns.entries) if (e.value == Ph.fire) e.key], ['switch']);
+    // they are drawn 12 to 21 points across round the moon and in the sheet: each reads at the bold and the regular weight
+    for (final d in [Ph.lightning, Ph.hourglass]) {
+      for (final size in [12.0, 14.0, 16.0, 21.0, 27.0]) {
+        expect(LineIcon.phPaths(d, size), isNotEmpty);
+      }
+    }
+    // Bluemoon's own drawings are as they were: its three late stages are one flame
+    expect(stageSigns['fat']!.d, stageSigns['switch']!.d);
+    expect(stageSigns['long']!.d, stageSigns['switch']!.d);
   });
 
   testWidgets('Bluemoon keeps its own drawings: no Phosphor icon on Today, Days, Friends or Me', (t) async {

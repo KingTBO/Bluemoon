@@ -73,6 +73,8 @@ const ICONS = [
   ['info', 'info', '', '说明'],
   ['bowl', 'bowl-steam', '', '重新开始吃'],
   ['fire', 'fire', '', '燃脂'],
+  ['lightning', 'lightning', '', '新燃料'],
+  ['hourglass', 'hourglass', '', '长时间断食'],
   ['forkKnife', 'fork-knife', '', '消化; 停止进食时间'],
   ['waves', 'waves', '', '平稳'],
   ['hexagon', 'hexagon', '', '用糖'],
