@@ -463,7 +463,9 @@ every round: `/mnt/project-files/fasting-app/china/onboarding-redo/`. The whole 
   那个黑的能不能去掉", then "bluemoon也去掉"): the setup's moon has a small disc of night under it, so its unlit part
   has something dark behind it. On the last page a disc larger than the moon is a dark ring round it until the sky
   comes, so it ends two units inside the moon's edge, in both apps (`obFinNight` in `setup.dart`; half a unit still
-  left a hairline). Keep it inside the moon (`expectNoRing` in `test/setup_test.dart`).
+  left a hairline). Since 0.310.1 it also draws in under the moon in a fifth of a second as the moon leaves the
+  header (`obFinNightMs`): at the moon's own 950 ms it travelled down with the moon as a dark rim for half a second.
+  Keep it inside the moon and quick (`expectNoRing` in `test/setup_test.dart`).
 - **Back on a page with a ruler** (Tengbo, 2026-12-21: "在摆弄那个弧尺的时候 很容易就swipe right 到上一步"): on 多久, 几点, 体重 and 目标 (`cnRuled` in `setup_cn.dart`) the swipe back begins only at the left edge of the screen (`cnBackEdge`), as on iPhone; a slide that begins anywhere else belongs to the ruler or does nothing. A new page with a ruler joins `cnRuled`.
 - **The birthday is a large reading too** (Tengbo, 2026-12-21: "其他的数据 居中放大 保持一致性"): `_cnDate`, the numbers at 56 pt with 年 月 日 small beside them, at the height of the hours, pale until the wheel has been turned, then the age under it. Every page that asks for a value shows it large in the middle, above its control.
   "那个日出日落的时间线 … 可以更加动态一点 比如这个compass 但是日出和日落 应该是E and W", picked "甲 罗盘，上南左东右西"):
