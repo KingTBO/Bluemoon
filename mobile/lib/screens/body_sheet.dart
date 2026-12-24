@@ -376,11 +376,10 @@ class _NowSheetState extends State<_NowSheet> with SingleTickerProviderStateMixi
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [for (var i = 0; i < n; i++) stage(i)]),
       ),
-      Note(l('You may have read that cell clean-up (autophagy) starts at a set hour. That comes from animal studies. In people the timing has not been measured, so it is not on this list.', '你可能听说过细胞自噬会在某个小时开始。那个说法来自动物研究，在人体中还没有测出具体时间，所以这里没有列出。'), size: 13),
       Note(
         l(
-          'General information, not medical advice. Sources: Anton et al., Obesity, 2018; Cahill, Annu. Rev. Nutr., 2006; Bagherniya et al., Ageing Res. Rev., 2018; Browning et al., J. Lipid Res., 2012; Klein et al., Am. J. Physiol., 1993; Natalucci et al., Eur. J. Endocrinol., 2005; Anderson, Obesity, 2015; Finnell et al., BMC Complement. Altern. Med., 2018.',
-          '仅为一般知识，不是医疗建议。来源：Anton et al., Obesity, 2018；Cahill, Annu. Rev. Nutr., 2006；Bagherniya et al., Ageing Res. Rev., 2018；Browning et al., J. Lipid Res., 2012；Klein et al., Am. J. Physiol., 1993；Natalucci et al., Eur. J. Endocrinol., 2005；Anderson, Obesity, 2015；Finnell et al., BMC Complement. Altern. Med., 2018。',
+          'General information, not medical advice. Sources: Anton et al., Obesity, 2018; Cahill, Annu. Rev. Nutr., 2006; Browning et al., J. Lipid Res., 2012; Klein et al., Am. J. Physiol., 1993; Natalucci et al., Eur. J. Endocrinol., 2005; Anderson, Obesity, 2015; Finnell et al., BMC Complement. Altern. Med., 2018.',
+          '仅为一般知识，不是医疗建议。来源：Anton et al., Obesity, 2018；Cahill, Annu. Rev. Nutr., 2006；Browning et al., J. Lipid Res., 2012；Klein et al., Am. J. Physiol., 1993；Natalucci et al., Eur. J. Endocrinol., 2005；Anderson, Obesity, 2015；Finnell et al., BMC Complement. Altern. Med., 2018。',
         ),
         size: 13,
       ),

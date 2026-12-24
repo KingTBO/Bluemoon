@@ -74,7 +74,9 @@ const cnStage = <String, ({String what, String feel, List<String> todo, String s
 const cnBodyNote = '以上仅为一般知识，不涉及医疗建议。断食的阶段因人而异，请依据自己的身体状况来看。';
 
 /// The studies behind the pages, shown under 参考资料 when it is opened.
-const cnBodyRefs = 'Anton et al., Obesity, 2018；Cahill, Annu. Rev. Nutr., 2006；Bagherniya et al., Ageing Res. Rev., 2018；Browning et al., J. Lipid Res., 2012；Klein et al., Am. J. Physiol., 1993；Natalucci et al., Eur. J. Endocrinol., 2005；Anderson, Obesity, 2015；Finnell et al., BMC Complement. Altern. Med., 2018。';
+/// The review of cell clean-up (Bagherniya 2018) left the list in 0.305.1 with the paragraph it stood behind: the sheet
+/// no longer speaks of 细胞自噬 at all (Tengbo, 2026-12-24: "把这个删了 也没有依据和事例").
+const cnBodyRefs = 'Anton et al., Obesity, 2018；Cahill, Annu. Rev. Nutr., 2006；Browning et al., J. Lipid Res., 2012；Klein et al., Am. J. Physiol., 1993；Natalucci et al., Eur. J. Endocrinol., 2005；Anderson, Obesity, 2015；Finnell et al., BMC Complement. Altern. Med., 2018。';
 
 /// "通常在断食的第 12 到 18 小时": the hours a stage usually takes, the same for everyone.
 /// One stage's own line for this fast, by her clock: when she came to it, passed it, or will come to it. The stage's
@@ -499,7 +501,6 @@ class _CnNowSheetState extends State<CnNowSheet> with SingleTickerProviderStateM
               ),
       ),
       fuel,
-      note('你可能听说过细胞自噬会在某个小时开始。那个说法来自动物研究，在人体中还没有测出具体时间，所以这里没有列出。'),
       note(cnBodyNote, key: const ValueKey('cnNote')),
       // the studies, for whoever wants them: one quiet row that unfolds, never on the pages themselves
       Align(

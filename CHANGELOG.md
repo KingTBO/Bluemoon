@@ -6,6 +6,11 @@ Categories: **feature**, **fix**, **design**, **copy**, **docs**, **performance*
 
 Bluemoon and the China edition 轻伴 are kept apart for testers (Tengbo, 2026-12-06): a change only to 轻伴 says so in its first sentence (start it with "轻伴 (China edition):" or name the China edition), and Bluemoon's TestFlight "What to Test" leaves it out (`mobile/tool/testflight_external.mjs`). A change to both does not name 轻伴 in its first sentence.
 
+## 0.305.1
+
+- **copy** "Your body now" (身体此刻) no longer has the paragraph about autophagy (细胞自噬), in Bluemoon and in 轻伴. Near the foot of the sheet it said "You may have read that cell clean-up (autophagy) starts at a set hour. That comes from animal studies. In people the timing has not been measured, so it is not on this list." (「你可能听说过细胞自噬会在某个小时开始。那个说法来自动物研究，在人体中还没有测出具体时间，所以这里没有列出。」). Tengbo, of 轻伴's: "身体此刻 有一段小的事 你可能听说过细胞自噬什么之类的 把这个删了 也没有依据和事例 删除", and of the same note in Bluemoon: "也删了吧". It is gone from both; the line of general information under it and the sources stand as they did. The review that paragraph rested on (Bagherniya et al., 2018) is no longer among the sources, since nothing else cites it.
+- Tested: `qingban_body_test.dart` and `body_sheet_test.dart` each have a new test that opens the sheet and finds neither the paragraph nor the study (Bluemoon in English and 中文; 轻伴 with 参考资料 folded and open); both files pass with `version_test.dart`; `flutter analyze` is clean. Not seen on a phone.
+
 ## 0.305.0
 
 - **design** 轻伴 (China edition): in 节后轻断季 the gold moon on Today is a tenth darker. Tengbo, with the full gold moon on his phone at night: "金月的这个 我感觉比之前要亮一倍 我们之前已经减轻了两倍的亮度对吧？要不要就金月这个再减一倍？". Measured on his screenshot, the moon's face sent out about 1.6 times the light of the everyday moon: the season's moon is a flat gold wash with no dark side, where the everyday one is shaded like a ball. The light round the moon, the one lowered to "轻两档" in 0.298.0, had not changed and is a little fainter than the everyday one, so it stays. Three strengths were shown on real pages (as it was, a tenth darker, two tenths darker) and he picked "暗一档": still a little brighter than the everyday moon, as a festival moon may be, and still gold. The small gold moons in the pill and beside the times follow. The red sun, the pulled-down real Moon and the everyday moon are as they were.

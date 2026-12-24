@@ -230,6 +230,26 @@ void main() {
     expect(t.takeException(), isNull);
   });
 
+  testWidgets('the sheet says nothing of autophagy, in English or 中文, and no longer names the study behind that note (0.305.1)', (t) async {
+    await fasting(t, 6);
+    await t.tap(find.text('settling'));
+    await settle(t);
+    expect(find.text('Your body now'), findsOneWidget);
+    expect(find.textContaining('autophagy'), findsNothing);
+    expect(find.textContaining('animal studies'), findsNothing);
+    expect(find.textContaining('Bagherniya'), findsNothing);
+    expect(find.textContaining('General information, not medical advice. Sources: Anton'), findsOneWidget, reason: 'the foot and its other sources stand');
+    await t.pumpWidget(const SizedBox());
+    await fasting(t, 6, zh: true);
+    await t.tap(find.text('回落平稳'));
+    await settle(t);
+    expect(find.text('身体此刻'), findsOneWidget);
+    expect(find.textContaining('自噬'), findsNothing);
+    expect(find.textContaining('动物研究'), findsNothing);
+    expect(find.textContaining('Bagherniya'), findsNothing);
+    expect(find.textContaining('仅为一般知识，不是医疗建议。来源：Anton'), findsOneWidget);
+  });
+
   testWidgets('中文', (t) async {
     final s = await fasting(t, 6, zh: true);
     await t.tap(find.text('回落平稳'));

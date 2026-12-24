@@ -239,6 +239,26 @@ void main() {
     expect(t.takeException(), isNull);
   });
 
+  testWidgets('the sheet says nothing of 细胞自噬: the paragraph about it is gone, and so is the study that stood behind it (0.305.1)', (t) async {
+    await openFast(t);
+    await t.tap(k('qbBody'));
+    await step(t, 800);
+    expect(find.textContaining('自噬'), findsNothing);
+    expect(find.textContaining('动物研究'), findsNothing);
+    // the one sentence at the foot is still there, and the folded list under it
+    await t.ensureVisible(k('cnNote'));
+    await step(t, 300);
+    expect(words(t, 'cnNote'), cnBodyNote);
+    await t.ensureVisible(k('cnRefs'));
+    await step(t, 300);
+    await t.tap(k('cnRefs'));
+    await step(t, 300);
+    expect(find.textContaining('自噬'), findsNothing);
+    expect(cnBodyRefs, isNot(contains('Bagherniya')), reason: 'no page rests on it, so it is not listed');
+    expect(cnBodyNote, isNot(contains('自噬')));
+    expect(t.takeException(), isNull);
+  });
+
   test('every page still rests on a named study, kept with its words though the page no longer shows it', () {
     for (final e in cnStage.entries) {
       expect(e.value.src, isNotEmpty, reason: e.key);
