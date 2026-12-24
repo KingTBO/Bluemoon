@@ -15,6 +15,7 @@ import 'package:fasting_app/state/ram.dart';
 import 'package:fasting_app/state/store.dart';
 import 'package:fasting_app/ui/fmt.dart';
 import 'package:fasting_app/ui/orb.dart';
+import 'package:fasting_app/ui/today_parts.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -217,6 +218,14 @@ void main() {
       expect(find.text(clockMs(d.dawn)), findsOneWidget);
       expect(find.text(clockMs(d.iftar)), findsOneWidget);
       expect(find.text('Start fast'), findsNothing);
+      // a Ramadan fast keeps the page with the curve (the everyday fast's dial and card came in 0.311.0), and the
+      // curve carries no stage signs, the page no "Your body now" and no flame
+      expect(s.cur?.planId, 'ramadan');
+      expect(k('qbDial'), findsNothing);
+      expect(k('qbCard'), findsNothing);
+      expect(t.widgetList<CustomPaint>(find.byType(CustomPaint)).map((w) => w.painter).whereType<TrackPainter>().single.signs, isEmpty);
+      expect(k('bodyUp'), findsNothing);
+      expect(k('bodyFlame'), findsNothing);
     });
 
     testWidgets('"I\'m not fasting today": no reason asked; the day shows iftar and the way back', (t) async {

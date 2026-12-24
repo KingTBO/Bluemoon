@@ -80,9 +80,11 @@ void main() {
     expect(flameSpell(fast(12, 16)), isNull);
   });
 
-  testWidgets('the eating window shows the "Last fast" line once its tip is quiet; a tap opens the summary', (t) async {
+  // until 0.311.0 the line waited for Today's tip to go quiet; in the card of the new Today (轻伴's, 0.289.0) the last
+  // fast is the quiet line from the start
+  testWidgets('the eating window shows the "Last fast" line in its card at once; a tap opens the summary', (t) async {
     await eating(t);
-    expect(k('lastLine'), findsNothing, reason: 'the tip speaks first');
+    expect(k('lastLine'), findsOneWidget);
     await tipGoesQuiet(t);
     expect(k('lastLine'), findsOneWidget);
     expect(find.text('16 h 30 m'), findsOneWidget);

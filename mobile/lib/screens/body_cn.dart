@@ -81,9 +81,16 @@ const cnBodyRefs = 'Anton et al., Obesity, 2018；Cahill, Annu. Rev. Nutr., 2006
 /// "通常在断食的第 12 到 18 小时": the hours a stage usually takes, the same for everyone.
 /// One stage's own line for this fast, by her clock: when she came to it, passed it, or will come to it. The stage's
 /// page says it, and so does Today's card while its seal is held (0.290.0).
-String cnStageOwn(int i, {required int start, required double elH, required int t}) {
+String cnStageOwn(int i, {required int start, required double elH, required int t, bool zh = true}) {
   final b = body[i], now = bodyStage(elH);
   int at(int j) => start + body[j].from * H;
+  // Bluemoon's Today says the same while a seal is held (0.311.0), in English
+  if (!zh) {
+    String when(int ms) => dayKey(ms) == dayKey(t) ? clockMs(ms) : nearTxt(ms, t, false);
+    if (i == now) return i == 0 ? 'Started ${when(at(0))} · ${durTxt(elH, false)} so far' : 'Since about ${when(at(i))} · ${durTxt(elH - b.from, false)} so far';
+    if (i < now) return '${when(at(i))} to about ${dayKey(at(i + 1)) == dayKey(at(i)) ? clockMs(at(i + 1)) : when(at(i + 1))} · behind you';
+    return 'About ${when(at(i))} · in ${durTxt(b.from - elH, false)}';
+  }
   String when(int ms) => dayKey(ms) == dayKey(t) ? clockMs(ms) : nearTxt(ms, t, true);
   // a stage's hour is never exact: "约 06:58 " today, "昨晚 22:58 前后" on another day
   String near(int ms, String about) => dayKey(ms) == dayKey(t) ? '$about ${clockMs(ms)} ' : '${nearTxt(ms, t, true)} 前后';
@@ -93,7 +100,9 @@ String cnStageOwn(int i, {required int start, required double elH, required int 
   return '${near(at(i), '大约')}到这一段，还有 ${durTxt(b.from - elH, true)}';
 }
 
-String cnStageHours(BodyStage b) => b.to == null ? '通常在断食的第 ${b.from} 小时以后' : '通常在断食的第 ${b.from} 到 ${b.to} 小时';
+String cnStageHours(BodyStage b, {bool zh = true}) => !zh
+    ? (b.to == null ? 'Usually after hour ${b.from} of a fast' : 'Usually hours ${b.from} to ${b.to} of a fast')
+    : b.to == null ? '通常在断食的第 ${b.from} 小时以后' : '通常在断食的第 ${b.from} 到 ${b.to} 小时';
 
 /// The sheet's colours: the season's paper when Today is on paper (cream by day, warm ink at night, the light page's
 /// roles kept: one ink for the words, seal red for what is lit), the system's sheet with the body's warm orange otherwise.

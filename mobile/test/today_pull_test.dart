@@ -62,14 +62,19 @@ Future<Store> today(WidgetTester t, {bool care = false, bool fasting = true, Map
 
 ({Offset c, double r}) disc() => MoonCloseUp.lastDisc!;
 double edge() => disc().c.dy + disc().r;
-final sheetTitle = find.text('Your body now');
+// the sheet's own title: Today's card says "Your body now" too since 0.311.0
+final sheetTitle = find.descendant(of: find.byKey(const ValueKey('sheetFrame')), matching: find.text('Your body now'));
+
+/// A spot on the open sky beside the moon: above the dial's seals, under the bar (the seals round the disc take
+/// their own touches since 0.311.0).
+const sky = Offset(40, 84);
 
 void main() {
   testWidgets('a pull down on Today takes the moon out under the finger, and a swipe up in the close-up puts it back', (t) async {
     await today(t);
     expect(t.widget<Orb>(k('orb')).moon, 1, reason: 'it is night where this Today is');
     // beside the moon, on the sky: the pull starts anywhere
-    final g = await t.startGesture(const Offset(60, 330));
+    final g = await t.startGesture(sky);
     await g.moveBy(const Offset(0, 30)); // recognised within these
     await t.pump();
     expect(k('moonCloseUp'), findsNothing);
@@ -84,7 +89,8 @@ void main() {
       expect(edge() - e0, closeTo(4 + 10.0 * i, .6), reason: 'move $i: the moon\'s lower edge goes down with the finger');
       
     }
-    expect(disc().r, greaterThan(r0 * 2));
+    // (Today's disc is larger since 0.311.0, 127 points to the old 95, so the same pull less than doubles it)
+    expect(disc().r, greaterThan(r0 + 110));
     expect(find.byType(DaysScreen), findsNothing, reason: 'the tabs did not move');
     await g.up();
     await step(t, 1200);
@@ -123,7 +129,7 @@ void main() {
     await today(t);
     final r0 = t.getRect(k('orb')).width * 84 / 236;
     // pulled out, then sent back with a swipe up
-    final g = await t.startGesture(const Offset(60, 330));
+    final g = await t.startGesture(sky);
     await g.moveBy(const Offset(0, 30));
     for (var i = 0; i < 20; i++) {
       await g.moveBy(const Offset(0, 10));
@@ -143,7 +149,7 @@ void main() {
     await t.pump(const Duration(milliseconds: 16));
     expect(k('moonCloseUp'), findsOneWidget, reason: 'still on its way back');
     // a tap on the sky, where the close-up still is
-    await t.tapAt(const Offset(200, 560));
+    await t.tapAt(sky);
     var last = disc().r;
     for (var i = 0; i < 60 && k('moonCloseUp').evaluate().isNotEmpty; i++) {
       await t.pump(const Duration(milliseconds: 16));
@@ -222,7 +228,7 @@ void main() {
       .join();
 
   Future<void> pullDown(WidgetTester t) async {
-    final g = await t.startGesture(const Offset(60, 330));
+    final g = await t.startGesture(sky);
     var ms = 0;
     await g.moveBy(const Offset(0, 30), timeStamp: Duration(milliseconds: ms += 16));
     await t.pump();

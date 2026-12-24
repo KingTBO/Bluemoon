@@ -2,8 +2,8 @@
 // 但你觉得还有什么提升的必要或者点吗？优化一下？"; from three ways on real pages he picked the one that changes the colours
 // and says each thing once). They stood in the phone's grey-white with yellow over the season's paper. Now they wear the
 // page's colours as 身体此刻 does; a plan's row says its name, when it is done and its two numbers, once, the chosen row
-// is tinted with a filled mark and Done is a solid button; and the sunrise and sunset are a picture of the day. Bluemoon's
-// sheets are as they were.
+// is tinted with a filled mark and Done is a solid button; and the sunrise and sunset are a picture of the day. Bluemoon
+// has both sheets too since 0.311.0, in English and in the phone's own colours (it has no season's paper).
 import 'package:fasting_app/cloud/cloud.dart';
 import 'package:fasting_app/core/core.dart';
 import 'package:fasting_app/core/edition.dart';
@@ -140,15 +140,39 @@ void main() {
       }
     });
 
-    testWidgets('Bluemoon\'s sheet is as it was', (t) async {
-      await openFast(t, at: DateTime(2027, 1, 10, 22, 0), china: false, season: false);
+    testWidgets('Bluemoon has the sheet too (0.311.0), in English and the phone\'s own colours', (t) async {
+      final s = await openFast(t, at: DateTime(2027, 1, 10, 22, 0), china: false, season: false); // 13.2 h into 16: done 00:48
       await open(t, 'navPlan');
       expect(find.text('Your plan'), findsOneWidget);
-      expect(find.textContaining('Fast 16 hours'), findsOneWidget);
-      expect(k('planMarkOn'), findsNothing);
-      expect(k('planChosen'), findsNothing);
-      expect(k('planDone'), findsNothing);
-      expect(find.text('Done'), findsOneWidget);
+      expect(frame(t), Palette.of(t.element(find.text('Your plan'))).bg, reason: 'no paper in Bluemoon');
+      // each row says its name, when it is done and its two numbers, once
+      expect(inSheet(find.textContaining('Fast 16 hours')), findsNothing);
+      expect(find.text('Reached'), findsOneWidget, reason: '13 hours are behind them');
+      for (final w in ['Sunrise', 'Classic', 'Steady', 'Warrior', 'Finish 00:48', 'Finish 02:48', 'Finish 04:48']) {
+        expect(inSheet(find.text(w)), findsOneWidget, reason: w);
+      }
+      // (More plans may stand open from the test before, and Custom then shows 16:8 as well)
+      for (final n in ['13:11', '16:8', '18:6', '20:4']) {
+        expect(inSheet(find.text(n)), findsWidgets, reason: n);
+      }
+      expect(find.descendant(of: k('planChosen'), matching: find.text('Classic')), findsOneWidget);
+      expect(k('planMarkOn'), findsOneWidget);
+      for (final id in ['13', '18', '20']) {
+        expect(box(t, k('planMarkOff$id')).border, isNotNull);
+      }
+      expect(t.getSize(k('planDone')).height, greaterThanOrEqualTo(52));
+      expect(find.descendant(of: k('planDone'), matching: find.text('Done')), findsOneWidget);
+      // a tap on another row chooses it
+      await t.tap(find.text('Steady'));
+      await step(t, 600);
+      expect(s.cur!.goalH, 18);
+      expect(find.descendant(of: k('planChosen'), matching: find.text('Steady')), findsOneWidget);
+      await t.ensureVisible(k('planDone'));
+      await step(t, 300);
+      await t.tap(k('planDone'));
+      await step(t, 800);
+      expect(find.text('Your plan'), findsNothing);
+      await t.pump(const Duration(seconds: 6)); // the save's own quiet timers
       expect(t.takeException(), isNull);
     });
   });
@@ -247,13 +271,22 @@ void main() {
       }
     });
 
-    testWidgets('Bluemoon\'s sheet is as it was: two rows', (t) async {
-      await openFast(t, at: DateTime(2027, 1, 10, 22, 0), china: false, season: false);
+    testWidgets('Bluemoon has the picture of the day too (0.311.0), in English and the phone\'s own colours', (t) async {
+      await openFast(t, at: DateTime(2027, 1, 10, 22, 0), china: false, season: false, place: shangqiu);
       await open(t, 'navSky');
       expect(find.text('Moon and sun'), findsOneWidget);
-      expect(k('skyArc'), findsNothing);
-      expect(find.byType(ValueRow), findsNWidgets(2));
-      expect(find.text('Sunrise'), findsOneWidget);
+      expect(inSheet(find.textContaining('The top shows the next sunrise or sunset')), findsOneWidget);
+      expect(inSheet(find.textContaining('It’s not your fast.')), findsOneWidget);
+      expect(find.byType(ValueRow), findsNothing);
+      final arc = t.widget<DayArc>(k('skyArc')), pal = Palette.of(t.element(find.text('Moon and sun')));
+      expect(frame(t), pal.bg);
+      expect(arc.card, pal.card);
+      expect(inSheet(find.text('Sunrise')), findsOneWidget);
+      expect(inSheet(find.text('Sunset')), findsOneWidget);
+      final rise = words(t, 'skyRise'), set = words(t, 'skySet');
+      int mins(String c) => int.parse(c.substring(0, 2)) * 60 + int.parse(c.substring(3));
+      final len = mins(set) - mins(rise);
+      expect(words(t, 'skyLen'), 'Daylight ${len ~/ 60} h${len % 60 > 0 ? ' ${len % 60} m' : ''}', reason: 'the three numbers agree to the minute');
       expect(t.takeException(), isNull);
     });
   });

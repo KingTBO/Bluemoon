@@ -136,7 +136,7 @@ void main() {
     expect(t.takeException(), isNull);
   });
 
-  testWidgets('Care mode has no seals to tap and no sheet; Bluemoon keeps its own sheet', (t) async {
+  testWidgets('Care mode has no seals to tap and no sheet; in Bluemoon a seal opens its own sheet, "Your body now" (0.311.0)', (t) async {
     await openFast(t, care: true, goal: 13, inH: 9.5);
     expect(k('qbSeal_digest'), findsNothing);
     expect(k('qbSeal_sugar'), findsNothing);
@@ -146,8 +146,13 @@ void main() {
     await t.pumpWidget(const SizedBox());
     editionOverride = null;
     await openFast(t, china: false, season: false);
-    expect(k('qbSeal_sugar'), findsNothing);
-    expect(k('qbDial'), findsNothing);
+    expect(k('qbDial'), findsOneWidget);
+    await t.tap(k('qbSeal_sugar'));
+    await step(t, 900);
+    expect(k('cnPages'), findsNothing, reason: '轻伴\'s page for each stage stays 轻伴\'s');
+    expect(k('bodyHero'), findsOneWidget);
+    expect(find.descendant(of: k('sheetFrame'), matching: find.text('Your body now')), findsOneWidget);
+    expect(k('bodyText2'), findsOneWidget, reason: 'the stage that was tapped is the one open: Stored sugar');
   });
 
   testWidgets('on the season\'s paper the sheet is paper too, the name in Song; outside the season it is the system\'s sheet', (t) async {

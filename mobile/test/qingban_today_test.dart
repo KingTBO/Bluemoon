@@ -215,7 +215,27 @@ void main() {
     expect(t.takeException(), isNull);
   });
 
-  testWidgets('Bluemoon keeps its Today: the countdown, the curve and the streak', (t) async {
+  testWidgets('Bluemoon has the page too (0.311.0), in English: the dial, one card, no countdown and no curve', (t) async {
+    await openFast(t, china: false, season: false); // 13.2 hours into 16, at 09:10: started 19:58, done 11:58
+    expect(k('qbDial'), findsOneWidget);
+    expect(k('qbCard'), findsOneWidget);
+    expect(k('digits'), findsNothing);
+    expect(k('trackStart'), findsNothing);
+    expect(k('streak'), findsNothing, reason: 'the card is the fast\'s while one runs');
+    expect(stages(t).map((g) => (g.id, g.state)), [('digest', 1), ('settle', 1), ('sugar', 1), ('switch', 2)]);
+    expect(find.descendant(of: k('qbBody'), matching: find.text('Your body now')), findsOneWidget);
+    expect(words(t, 'qbStage'), 'Fat burning speeds up');
+    expect(words(t, 'qbSub'), 'The last stage of this fast');
+    expect(k('bodyFlame'), findsOneWidget);
+    final texts = [for (final key in ['qbStart', 'qbMid', 'qbEnd']) t.widgetList<Text>(find.descendant(of: k(key), matching: find.byType(Text))).map((w) => w.data).toList()];
+    expect(texts, [['Start', '19:58'], ['Left', '2 h 48 m'], ['Finish', '11:58']]);
+    expect(find.textContaining(RegExp(r'\d\d:\d\d:\d\d')), findsNothing, reason: 'minutes, never seconds');
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('Bluemoon with the switch off (newTodayAll) has the page of 0.310: the countdown, the curve and the streak', (t) async {
+    newTodayAll = false;
+    addTearDown(() => newTodayAll = true);
     await openFast(t, china: false, season: false);
     expect(k('qbDial'), findsNothing);
     expect(k('digits'), findsOneWidget);

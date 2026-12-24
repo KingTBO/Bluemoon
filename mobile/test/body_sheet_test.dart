@@ -1,4 +1,5 @@
-// "Your body now": the fuel picture and the stages of this fast in the sheet, and the stage signs on Today's curve.
+// "Your body now": the fuel picture and the stages of this fast in the sheet, and the stage signs round Today's disc
+// (under the old page's curve until 0.311.0; a Ramadan fast keeps that page, without signs).
 // It stays information: nothing beyond the plan, nothing in Care mode, no numbers read off the picture.
 import 'dart:convert';
 
@@ -9,6 +10,7 @@ import 'package:fasting_app/screens/body_sheet.dart';
 import 'package:fasting_app/state/store.dart';
 import 'package:fasting_app/ui/body_signs.dart';
 import 'package:fasting_app/ui/fmt.dart';
+import 'package:fasting_app/ui/today_dial.dart';
 import 'package:fasting_app/ui/today_parts.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -57,7 +59,14 @@ Future<Store> fasting(WidgetTester t, double inH, {double goalH = 16, bool zh = 
   return s;
 }
 
-TrackPainter track(WidgetTester t) => t.widgetList<CustomPaint>(find.byType(CustomPaint)).map((w) => w.painter).whereType<TrackPainter>().first;
+/// The stage signs round Today's disc (0.311.0): which, and done (1), now (2) or still ahead (0).
+List<({String id, double t, int state})> signs(WidgetTester t) => (t.widget<CustomPaint>(k('qbDial')).painter as QbDial).stages;
+
+/// Today's card names the stage now; a tap on it opens the sheet.
+Future<void> openBody(WidgetTester t, String stage) async {
+  expect(t.widget<Text>(k('qbStage')).data, stage);
+  await t.tap(k('qbBody'));
+}
 
 void main() {
   group('the rules', () {
@@ -140,9 +149,9 @@ void main() {
     final s = await fasting(t, 6);
     final start = s.cur!.start;
     expect(k('bodyUp'), findsOneWidget, reason: 'the line’s arrow points up: it is the handle of the sheet');
-    await t.tap(find.text('settling'));
+    await openBody(t, 'Settling');
     await settle(t);
-    expect(find.text('Your body now'), findsOneWidget);
+    expect(find.text('Your body now'), findsNWidgets(2), reason: 'the card’s small line and the sheet’s title');
     expect(t.widget<Text>(k('bodyStage')).data, 'Settling');
     expect(find.text('Since about ${when(start + 4 * H)}'), findsOneWidget);
     expect(k('fuelPicture'), findsOneWidget);
@@ -169,11 +178,36 @@ void main() {
     expect(find.textContaining('Natalucci'), findsOneWidget, reason: 'every claim keeps its source');
   });
 
+  testWidgets('a seal round Today’s moon opens the sheet on its own stage (0.311.0); the card opens it on the stage now', (t) async {
+    await fasting(t, 9); // digest, settle done; stored sugar now; the switch still ahead
+    expect(signs(t).map((g) => (g.id, g.state)), [('digest', 1), ('settle', 1), ('sugar', 2), ('switch', 0)]);
+    await t.tap(k('qbSeal_digest'));
+    await settle(t);
+    expect(t.widget<Text>(k('bodyStage')).data, 'Stored sugar', reason: 'the head still says where the body is');
+    expect(k('bodyText0'), findsOneWidget, reason: 'the stage that was tapped stands open');
+    expect(k('bodyText2'), findsNothing);
+    expect(k('bodyBar'), findsNothing, reason: 'only the stage the body is in has a bar');
+    await t.tap(find.bySemanticsLabel('Close'));
+    await settle(t);
+    await t.tap(k('qbSeal_switch'));
+    await settle(t);
+    expect(k('bodyText3'), findsOneWidget, reason: 'a stage ahead, inside the plan');
+    expect(t.getRect(k('bodyText3')).bottom, lessThanOrEqualTo(915), reason: 'the list came up to show it');
+    await t.tapAt(const Offset(200, 30)); // beside the sheet: its Close may have gone up with the list
+    await settle(t);
+    expect(k('sheetFrame'), findsNothing);
+    await openBody(t, 'Stored sugar');
+    await settle(t);
+    expect(k('bodyText2'), findsOneWidget);
+    expect(k('bodyBar'), findsOneWidget);
+    expect(t.takeException(), isNull);
+  });
+
   // at 22:00 the goal falls after midnight, so the sheet says it with its day ("tomorrow 00:30"): both, on purpose
   for (final at in [DateTime(2026, 12, 15, 14), DateTime(2026, 12, 15, 22)]) {
     testWidgets('a stage that the goal cuts short counts up to the goal, not past it (${at.hour}:00)', (t) async {
       final s = await fasting(t, 13.5, at: at);
-      await t.tap(find.text('fat burning speeds up'));
+      await openBody(t, 'Fat burning speeds up');
       await settle(t);
       expect(t.widget<Text>(k('bodyStage')).data, 'Fat burning speeds up');
       expect(find.text('Goal ${when(s.cur!.start + 16 * H)}'), findsOneWidget);
@@ -185,12 +219,13 @@ void main() {
 
   testWidgets('past the goal the picture runs on to now, and a stage reached beyond the plan is listed', (t) async {
     final s = await fasting(t, 19);
-    // past the goal Today's line gives way to "extra time isn't scored"; the swipe up still opens the sheet
-    expect(find.text('running on the new fuel'), findsNothing);
+    // past the goal the card names the stage the fast has reached, over "Goal reached. End whenever you like"
+    expect(t.widget<Text>(k('qbStage')).data, 'New fuel');
+    expect(t.widget<Text>(k('qbSub')).data, 'Goal reached. End whenever you like');
     nowSheet(t.element(k('todayPull')), s);
     await settle(t);
     expect(t.widget<Text>(k('bodyStage')).data, 'New fuel');
-    expect(find.text('New fuel'), findsNWidgets(2));
+    expect(find.text('New fuel'), findsNWidgets(3), reason: 'Today’s card, the sheet’s head and its list');
     expect(k('bodyBar'), findsNothing, reason: 'nothing counts on past the goal');
     expect(FuelPainter.lastNow, closeTo(1, .001));
     expect(find.text('Long fast'), findsNothing);
@@ -198,7 +233,7 @@ void main() {
 
   testWidgets('the picture draws in up to now; with Reduce Motion it is simply there', (t) async {
     await fasting(t, 8);
-    await t.tap(find.text('using stored sugar'));
+    await openBody(t, 'Stored sugar');
     await t.pump();
     await t.pump(const Duration(milliseconds: 60));
     expect(FuelPainter.lastNow, lessThan(.4));
@@ -209,7 +244,7 @@ void main() {
 
     FuelPainter.lastNow = -1;
     await fasting(t, 8, reduce: true);
-    await t.tap(find.text('using stored sugar'));
+    await openBody(t, 'Stored sugar');
     await t.pump();
     await t.pump(const Duration(milliseconds: 60));
     expect(FuelPainter.lastNow, closeTo(.5, .01));
@@ -218,7 +253,7 @@ void main() {
   // The build of 2026-12-03 ran at 19:46 UTC, when "Next about tomorrow 00:00" was 36 points too wide for its row.
   testWidgets('the two labels under the stage bar go one under the other when they do not fit side by side', (t) async {
     await fasting(t, 8, size: const Size(320, 860)); // a narrow phone: too narrow for both at any hour
-    await t.tap(find.text('using stored sugar'));
+    await openBody(t, 'Stored sugar');
     await settle(t, 1500);
     final ends = find.descendant(of: k('bodyBarEnds'), matching: find.byType(Text));
     expect(ends, findsNWidgets(2));
@@ -232,18 +267,18 @@ void main() {
 
   testWidgets('the sheet says nothing of autophagy, in English or 中文, and no longer names the study behind that note (0.305.1)', (t) async {
     await fasting(t, 6);
-    await t.tap(find.text('settling'));
+    await openBody(t, 'Settling');
     await settle(t);
-    expect(find.text('Your body now'), findsOneWidget);
+    expect(k('bodyHero'), findsOneWidget);
     expect(find.textContaining('autophagy'), findsNothing);
     expect(find.textContaining('animal studies'), findsNothing);
     expect(find.textContaining('Bagherniya'), findsNothing);
     expect(find.textContaining('General information, not medical advice. Sources: Anton'), findsOneWidget, reason: 'the foot and its other sources stand');
     await t.pumpWidget(const SizedBox());
     await fasting(t, 6, zh: true);
-    await t.tap(find.text('回落平稳'));
+    await openBody(t, '回落平稳');
     await settle(t);
-    expect(find.text('身体此刻'), findsOneWidget);
+    expect(k('bodyHero'), findsOneWidget);
     expect(find.textContaining('自噬'), findsNothing);
     expect(find.textContaining('动物研究'), findsNothing);
     expect(find.textContaining('Bagherniya'), findsNothing);
@@ -252,24 +287,28 @@ void main() {
 
   testWidgets('中文', (t) async {
     final s = await fasting(t, 6, zh: true);
-    await t.tap(find.text('回落平稳'));
+    await openBody(t, '回落平稳');
     await settle(t);
-    for (final w in ['身体此刻', '这次断食的阶段', '上一餐', '脂肪', '约 ${when(s.cur!.start + 4 * H, zh: true)} 开始', '${when(s.cur!.start + 4 * H, zh: true, cap: true)} · 现在', '此阶段已 2 小时']) {
+    expect(find.text('身体此刻'), findsNWidgets(2), reason: 'the card’s small line and the sheet’s title');
+    for (final w in ['这次断食的阶段', '上一餐', '脂肪', '约 ${when(s.cur!.start + 4 * H, zh: true)} 开始', '${when(s.cur!.start + 4 * H, zh: true, cap: true)} · 现在', '此阶段已 2 小时']) {
       expect(find.text(w), findsOneWidget, reason: w);
     }
   });
 
-  testWidgets('Today’s curve carries the signs, the stage now lit; none in Care mode or in Ramadan', (t) async {
+  testWidgets('Today’s disc carries the signs, the stage now lit; none in Care mode', (t) async {
     await fasting(t, 13.3);
-    expect(track(t).signs.map((g) => (g.id, g.state)), [('settle', 1), ('sugar', 1), ('switch', 2)]);
+    expect(signs(t).map((g) => (g.id, g.state)), [('digest', 1), ('settle', 1), ('sugar', 1), ('switch', 2)]);
+    expect(t.widgetList<CustomPaint>(find.byType(CustomPaint)).map((w) => w.painter).whereType<TrackPainter>(), isEmpty, reason: 'the curve of the page before is gone');
     await fasting(t, 2, goalH: 36, plan: '36');
-    expect(track(t).signs.map((g) => g.id), ['settle', 'sugar', 'switch', 'fat', 'long']);
-    expect(track(t).signs.every((g) => g.state == 0), isTrue);
+    expect(signs(t).map((g) => g.id), ['digest', 'settle', 'sugar', 'switch', 'fat', 'long']);
+    expect(signs(t).map((g) => g.state), [2, 0, 0, 0, 0, 0]);
     await fasting(t, 13.3, care: true);
-    expect(track(t).signs, isEmpty);
+    expect(signs(t), isEmpty);
     expect(k('bodyUp'), findsNothing);
-    await fasting(t, 6, goalH: 14, plan: 'ramadan');
-    expect(track(t).signs, isEmpty);
+    expect(k('qbStage'), findsOneWidget, reason: 'Care mode: the hours fasted, no stage');
+    expect(t.widget<Text>(k('qbStage')).data, '13 h 18 m');
+    // Ramadan: a Ramadan fast lives only in Ramadan mode, so its page is checked in test/ramadan_today_test.dart
+    // ("by day": the curve of the page before, no signs, no flame)
   });
 
   testWidgets('the 12-hour moment: the flame lights once, with a warm light that fades; it is simply there after', (t) async {
@@ -277,21 +316,20 @@ void main() {
     await t.pump(const Duration(milliseconds: 100));
     await t.pump(const Duration(milliseconds: 400));
     expect(k('bodyFlame'), findsOneWidget);
-    expect(track(t).glow, greaterThan(.5), reason: 'the light around the lit disc swells');
-    expect(t.widget<Flame>(k('bodyFlame')).glow, greaterThan(.5));
+    expect(t.widget<Flame>(k('bodyFlame')).glow, greaterThan(.5), reason: 'the warm light round the flame swells');
     expect(s.cur!.lit, isTrue);
     final saved = jsonDecode((await SharedPreferences.getInstance()).getString('lightly:v1')!) as Map;
     expect((saved['cur'] as Map)['lit'], isTrue, reason: 'once per fast, also after the app closes');
     await settle(t, 1200);
-    expect(track(t).glow, 0);
+    expect(t.widget<Flame>(k('bodyFlame')).glow, 0);
     expect(t.widget<Flame>(k('bodyFlame')).scale, 1);
-    expect(find.text('fat burning speeds up'), findsOneWidget);
+    expect(t.widget<Text>(k('qbStage')).data, 'Fat burning speeds up');
 
     // opened again later in the same fast: no second moment
     await fasting(t, 14, lit: true, wait: 0);
     await t.pump(const Duration(milliseconds: 100));
     await t.pump(const Duration(milliseconds: 400));
-    expect(track(t).glow, 0);
+    expect(t.widget<Flame>(k('bodyFlame')).glow, 0);
     expect(t.widget<Flame>(k('bodyFlame')).scale, 1);
   });
 
@@ -299,7 +337,7 @@ void main() {
     final s = await fasting(t, 13.3, reduce: true, wait: 0);
     await t.pump(const Duration(milliseconds: 100));
     await t.pump(const Duration(milliseconds: 400));
-    expect(track(t).glow, 0);
+    expect(t.widget<Flame>(k('bodyFlame')).glow, 0);
     expect(t.widget<Flame>(k('bodyFlame')).scale, 1);
     expect(s.cur!.lit, isTrue);
 
@@ -311,20 +349,19 @@ void main() {
     expect(k('bodyFlame'), findsNothing);
     final late = await fasting(t, 17, wait: 0);
     await t.pump(const Duration(milliseconds: 500));
-    expect(k('bodyFlame'), findsNothing, reason: 'past the goal Today’s line gives way to the tip');
-    expect(track(t).glow, 0, reason: 'no moment after the goal');
+    expect(k('bodyFlame'), findsNothing, reason: 'no flame and no moment after the goal');
     expect(late.cur!.lit, isTrue);
   });
 
   testWidgets('the flame sits on the fuel picture’s dot for now once lit', (t) async {
     await fasting(t, 13.3);
-    await t.tap(find.text('fat burning speeds up'));
+    await openBody(t, 'Fat burning speeds up');
     await settle(t);
     expect(t.widget<CustomPaint>(k('fuelPicture')).painter, isA<FuelPainter>().having((p) => p.flame, 'flame', isTrue));
     await t.tap(find.bySemanticsLabel('Close'));
     await settle(t);
     await fasting(t, 9);
-    await t.tap(find.text('using stored sugar'));
+    await openBody(t, 'Stored sugar');
     await settle(t);
     expect((t.widget<CustomPaint>(k('fuelPicture')).painter as FuelPainter).flame, isFalse);
   });

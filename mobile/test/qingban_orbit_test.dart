@@ -484,11 +484,24 @@ void main() {
     debugDefaultTargetPlatformOverride = null;
   });
 
-  testWidgets('Bluemoon has none of it', (t) async {
+  testWidgets('Bluemoon has the seals too (0.311.0): a drag takes them round the moon, and the card names the stage in English', (t) async {
+    MoonCloseUp.reset();
     await openFast(t, china: false, season: false);
-    expect(find.byType(QbSeals), findsNothing);
-    expect(k('qbDial'), findsNothing);
-    final stars = find.ancestor(of: k('stars'), matching: find.byType(Transform));
-    expect(t.widget<Transform>(stars.first).transform.getTranslation().x, 0);
+    await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+    await step(t, 600);
+    expect(find.byType(QbSeals), findsOneWidget);
+    expect(k('qbDial'), findsOneWidget);
+    expect(words(t, 'qbStage'), 'Fat burning speeds up');
+    final g = await dragRound(t, 'sugar', 50);
+    expect(motion(t).off, closeTo(50 * math.pi / 180, .12));
+    expect(words(t, 'qbPeekName'), 'Stored sugar');
+    expect(words(t, 'qbPeekHours'), 'Usually hours 8 to 12 of a fast');
+    expect(k('moonCloseUp'), findsNothing, reason: 'the moon did not come down');
+    await g.up(timeStamp: const Duration(milliseconds: 600));
+    await frames(t, 1600);
+    expect(motion(t).off, 0);
+    expect(k('qbPeekName'), findsNothing);
+    expect(words(t, 'qbStage'), 'Fat burning speeds up');
+    expect(t.takeException(), isNull);
   });
 }

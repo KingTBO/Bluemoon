@@ -50,7 +50,8 @@ void main() {
   testWidgets('the large number is when the next fast starts, not a countdown', (t) async {
     final s = await eating(t);
     final next = s.lastFast!.end! + (Store.eatH(s.lastFast!) * H).round();
-    expect(t.widget<Text>(k('readK')).data, 'Next fast');
+    // since 0.311.0 the card's small line says both: what the time is, and how long until then
+    expect(t.widget<Text>(k('readK')).data, 'Next fast · in 5 h 30 m');
     expect(find.textContaining('Eating window left'), findsNothing);
     expect(digits(t), clockMs(next));
     expect(digits(t).length, 5, reason: 'hours and minutes of the clock, no seconds');
@@ -69,7 +70,7 @@ void main() {
 
   testWidgets('中文', (t) async {
     await eating(t, zh: true);
-    expect(t.widget<Text>(k('readK')).data, '下次断食');
+    expect(t.widget<Text>(k('readK')).data, '下次断食 · 5 小时 30 分后');
     expect(find.textContaining('5 小时 30 分后'), findsOneWidget);
     expect(find.textContaining('进食窗口还剩'), findsNothing);
   });
@@ -95,7 +96,10 @@ void main() {
     expect(t.widget<Orb>(k('orb')).p, closeTo(10 / 16, .001));
   });
 
-  testWidgets('a running fast keeps its countdown, seconds and all', (t) async {
+  // until 0.311.0 a running fast kept its large countdown with seconds on Today. The page is 轻伴's now (Tengbo,
+  // 2026-12-24): the moon says how far, the card says the time once, in hours and minutes; the seconds are in the
+  // pull-down close-up
+  testWidgets('a running fast says its time once, in hours and minutes; nothing counts seconds on Today', (t) async {
     final now = DateTime.now().millisecondsSinceEpoch;
     SharedPreferences.setMockInitialValues({
       'lightly:v1': jsonEncode({
@@ -110,7 +114,10 @@ void main() {
     await t.binding.setSurfaceSize(const Size(412, 915));
     await t.pumpWidget(App(store: s));
     await settle(t);
-    expect(digits(t).length, greaterThanOrEqualTo(7), reason: 'h:mm:ss');
-    expect(t.widget<Text>(k('readK')).data, isNot('Next fast'));
+    expect(k('digits'), findsNothing, reason: 'no large countdown');
+    final mid = t.widgetList<Text>(find.descendant(of: k('qbMid'), matching: find.byType(Text))).map((x) => x.data).toList();
+    expect(mid, ['Left', '13 h']);
+    expect(find.textContaining(RegExp(r'\d:\d\d:\d\d')), findsNothing, reason: 'no seconds anywhere on Today');
+    expect(k('readK'), findsNothing);
   });
 }

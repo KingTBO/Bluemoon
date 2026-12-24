@@ -11,7 +11,8 @@ import 'me_test.dart' show k, step;
 import 'today_pull_test.dart' show today;
 
 final frame = find.byKey(const ValueKey('sheetFrame'));
-final title = find.text('Your body now');
+// the sheet's own title: Today's card says "Your body now" too since 0.311.0
+final title = find.descendant(of: frame, matching: find.text('Your body now'));
 
 /// "Your body now", open over Today five hours into a fast.
 Future<void> bodySheet(WidgetTester t) async {
