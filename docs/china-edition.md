@@ -454,7 +454,9 @@ every round: `/mnt/project-files/fasting-app/china/onboarding-redo/`. The whole 
 
 - **Pages:** 开始, 为什么, 你的天空, 以前断过食吗, 每天想断多久, 几点, 再多了解你一点, 要我帮你挡住外卖吗 (0.281.0; iPhone with iOS 16 or
   newer, never after a health answer that means Care mode), and for 减重 生日, 体重, 目标, then the
-  last page (`SetupAnswers.flow()`; Bluemoon keeps its own list). No Import.
+  last page (`SetupAnswers.flow()`). No Import. Since 0.312.0 Bluemoon asks on the same pages, in English, with its
+  Import as the last question and without the takeout page and 性别 (`newSetup` in `lib/core/edition.dart`; CLAUDE.md,
+  "Setup is one question a page for Bluemoon and 轻伴"). A change to a shared page is seen in both apps: check both.
 - **Words** (Tengbo, 2026-12-20: "我们的文字和话语可以更人性互动一点 … 方便问一下你的体重 … 你放心 我不会告诉别人
   只有你知我知"): setup speaks like a friend asking, in the first person (我 is 轻伴), not like a form: 方便问一下你的体重吗？
   / 放心，我不会告诉别人，只有你知我知。 Keep new lines in that voice: short, one thing each, never a promise the app does

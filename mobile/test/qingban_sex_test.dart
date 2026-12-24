@@ -93,7 +93,7 @@ void main() {
       });
     }
 
-    testWidgets('Bluemoon keeps its health step as it was', (t) async {
+    testWidgets('Bluemoon never asks: its health page has the same answers and no 性别', (t) async {
       await open(t, china: false, day: null);
       await tapCta(t, 'Get started');
       await t.tap(k('why-lose'));
@@ -101,11 +101,20 @@ void main() {
       await tapCta(t, 'Continue');
       await step(t, 3500);
       await tapCta(t, 'Not now');
-      await tapCta(t, 'Continue');
+      for (var i = 0; i < 3; i++) {
+        await tapCta(t, 'Continue'); // Fasted before?, How long each day?, the time
+      }
       expect(setup(t).flow[setup(t).step], 'safety');
-      expect(find.text('Is any of this true for you?'), findsOneWidget);
+      expect(find.text('Is any of this true for you? Pick all that apply.'), findsOneWidget);
       expect(k('sex-f'), findsNothing);
+      expect(k('sex-m'), findsNothing);
       expect(k('safe-preg'), findsOneWidget);
+      // one answer is enough to go on: nothing waits for a question that is not asked
+      await t.tap(k('safe-none'));
+      await step(t, 600);
+      await tapCta(t, 'Continue');
+      expect(setup(t).flow[setup(t).step], 'bday');
+      await step(t, 1000);
     });
   });
 

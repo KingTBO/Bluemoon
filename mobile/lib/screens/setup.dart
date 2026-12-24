@@ -101,13 +101,20 @@ class SetupAnswers {
   /// welcome, why, sky, plan, safety, then the starting point (birthday and weights) only for "Lose weight" (never in Care mode), then for people who
   /// have fasted before their past fasts from another app (the last question, so tired people can skip it), then You're set
   ///
-  /// 轻伴 asks one thing a page (0.278.0, setup_cn.dart): the plan is 断过食吗, 多久 and 几点, and the starting point is
-  /// 生日, 体重 and 目标.
+  /// Since 0.278.0 in 轻伴 and 0.312.0 in Bluemoon ([newSetup], setup_cn.dart) one thing is asked a page: the plan is
+  /// fasted before, how long and what time, and the starting point is the birthday, the weight and the goal.
   ///
   /// 轻伴 on an iPhone that can shield apps asks once, after the health answers, whether to block takeout apps while
   /// fasting (0.281.0, Tengbo picked "甲 单独问一页"); never in Care mode, where the feature does not exist.
-  List<String> flow() => isChina
-      ? ['welcome', 'why', 'sky', 'before', 'hours', 'start', 'safety', if (TakeoutShield.i.ready && !risky) 'takeout', if (has('lose') && !risky && !skip) ...['bday', 'weight', 'goal'], 'summary']
+  List<String> flow() => newSetup
+      ? [
+          'welcome', 'why', 'sky', 'before', 'hours', 'start', 'safety',
+          if (isChina && TakeoutShield.i.ready && !risky) 'takeout',
+          if (has('lose') && !risky && !skip) ...['bday', 'weight', 'goal'],
+          // Bluemoon: fasts from another app, the last question and only for someone who has fasted before
+          if (!isChina && before) 'import',
+          'summary',
+        ]
       : ['welcome', 'why', 'sky', 'plan', 'safety', if (has('lose') && !risky && !skip) 'body', if (before) 'import', 'summary'];
 
   /// setup has no fasts yet: 23 h for people who have fasted before, 16 h for first-timers, 13 h in Care mode
