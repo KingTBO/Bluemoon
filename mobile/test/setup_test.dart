@@ -46,6 +46,9 @@ void expectNoRing(WidgetTester t) {
   expect(pad, EdgeInsets.all(obFinNight));
   expect(night, lessThanOrEqualTo(84 - 1), reason: 'nothing of the night beside the moon, not even a hairline at its soft edge');
   expect(night, greaterThanOrEqualTo(84 - 4), reason: 'and it is still behind the part of the moon that is not lit yet');
+  // 0.310.1: and it is there before the moon has come far, not travelling down with it as a rim
+  final w = t.widget<AnimatedPadding>(find.byKey(const ValueKey('obNight')));
+  expect(w.duration.inMilliseconds, lessThanOrEqualTo(250), reason: 'the moon itself takes 950 ms');
 }
 
 Future<Store> fresh(WidgetTester t, {Size size = const Size(412, 915), String? lang}) async {

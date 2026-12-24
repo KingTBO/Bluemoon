@@ -61,6 +61,11 @@ const _navy = Color(0xFF0E1430);
 /// it through.)
 const double obFinNight = 118 - 82;
 
+/// How long the night takes to draw in under the moon when the moon leaves the header for You're set. At the moon's
+/// own 950 ms the header's night travelled down with it and thinned away, a dark rim round the moon for about half a
+/// second of the glide (0.310.1; frames every 50 ms after 0.310.0 took the ring off the resting moon).
+const obFinNightMs = 200;
+
 /// The answers so far (the web app's `ob`). Nothing is kept until Open Bluemoon.
 String _ymd(DateTime d) => '${d.year}-${'${d.month}'.padLeft(2, '0')}-${'${d.day}'.padLeft(2, '0')}';
 
@@ -814,7 +819,7 @@ class SetupState extends State<SetupScreen> with TickerProviderStateMixin {
                       Positioned.fill(
                         child: AnimatedPadding(
                           key: const ValueKey('obNight'),
-                          duration: const Duration(milliseconds: 950),
+                          duration: Duration(milliseconds: kind == 'fin' ? obFinNightMs : 950),
                           curve: _glide,
                           padding: EdgeInsets.all(kind == 'fin' ? obFinNight : 0),
                           child: AnimatedOpacity(
