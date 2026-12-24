@@ -31,7 +31,12 @@ like the global one.
 
 1. Buy the ECS: 99计划, 经济型e 2核2G, 华东1(杭州), Ubuntu 24.04, password login. In its security group, allow ports 80 and 443.
 2. ECS console → the instance → 远程连接 → Workbench, log in as root, paste:
-   `curl -fsSL https://ghfast.top/https://raw.githubusercontent.com/KingTBO/Bluemoon/claude/project-thread-k4bkq4/supabase/china/install.sh -o install.sh || curl -fsSL https://raw.githubusercontent.com/KingTBO/Bluemoon/claude/project-thread-k4bkq4/supabase/china/install.sh -o install.sh; bash install.sh`
+   ```
+   U=https://raw.githubusercontent.com/KingTBO/Bluemoon/claude/project-thread-k4bkq4/supabase/china/install.sh
+   for p in https://gh-proxy.com/ https://ghfast.top/ ""; do curl -fsSL --connect-timeout 8 -o install.sh $p$U && break; done; bash install.sh
+   ```
+   (24 December 2026: GitHub itself resets the connection from Hangzhou and ghfast.top was gone. If gh-proxy.com fails too,
+   `https://cdn.jsdelivr.net/gh/KingTBO/Bluemoon@<commit>/supabase/china/install.sh` and `BRANCH=<commit> bash install.sh`.)
 3. It ends with `CN_CLOUD_URL` and `CN_CLOUD_KEY`: put both into GitHub (Settings → Secrets and variables → Actions →
    Variables). The next 轻伴 build uses the server, and the sign-in gate switches on.
 4. Texts: `bash install.sh sms`, then type the RAM user `sms`'s AccessKey ID and Secret, the signature name and the
@@ -156,17 +161,17 @@ HTTP 400 (a 429 would make Auth retry for a second and then say "unavailable").
 
 ## The website and HTTPS (0.306.0, after the 备案)
 
-The 备案 was approved on 24 December 2026: website 沪ICP备2026072439号-1. qingbanapp.com is served by this same server:
+The 备案 was approved on 24 December 2026: website 沪ICP备2026072439号-1. The site and HTTPS went live the same day, 17:09 Beijing time. qingbanapp.com is served by this same server:
 `supabase/china/site/` (plain HTML, 中文 only, no outside fonts, scripts or pictures) is copied to `/var/www/qingban`.
 Shanghai cancels filings whose site stays closed, and the content must stay what was filed: a personal site about 轻伴, with
 no shop, no forum and no paid services.
 
 1. 云解析 DNS (Alibaba) for qingbanapp.com: three A records, 主机记录 `@`, `www` and `api`, all to the server's public address.
 2. 安全组: 入方向 TCP 80 and 443 open to 0.0.0.0/0.
-3. On the server, with the newest script: `bash install.sh site`. It stops, changing nothing, while a name does not point
+3. On the server, with the newest script (download it as above): `bash install.sh site`. It stops, changing nothing, while a name does not point
    here; then it copies the pages, writes `/etc/caddy/Caddyfile` and waits for the certificates (Caddy gets and renews them
    itself). The domain is remembered in `/etc/qingban/site.env`, so a plain `bash install.sh` keeps it.
-4. GitHub Actions variable `CN_CLOUD_URL` = `https://api.qingbanapp.com`. The next 轻伴 build uses it. The plain
+4. GitHub Actions variable `CN_CLOUD_URL` = `https://api.qingbanapp.com` (set 24 December 2026; builds from then on use it). The plain
    `http://<ip>` address stays open for older test builds; close it once nobody has one.
 5. 公安联网备案 at https://beian.mps.gov.cn within 30 days of the site opening, website and app each (Alibaba's 数据码 covers
    only the website: https://help.aliyun.com/zh/icp-filing/basic-icp-service/using-data-code-for-public-security-network-filing).
@@ -186,7 +191,7 @@ request with PhoneNumber, SignName, TemplateCode, TemplateParam), wrong code ref
 written and read back only by its owner, Delete account removes the user and the backup.
 
 The website and HTTPS tested the same way (2026-12-24, 0.306.0; `SITE_TLS=internal`, `SITE_DIR`, `DOMAIN` and names in
-`/etc/hosts`): no DNS and refused settings change nothing; then pages, redirects, `/auth/v1`, `/rest/v1` and
+`/etc/hosts`; then run on the real server the same day): no DNS and refused settings change nothing; then pages, redirects, `/auth/v1`, `/rest/v1` and
 `/functions/v1` answer over HTTPS and over the plain address; a second full install keeps the domain.
 
 Backups tested the same way (2026-12-07): `bash install.sh backup` against a local stand-in for OSS that checks each
