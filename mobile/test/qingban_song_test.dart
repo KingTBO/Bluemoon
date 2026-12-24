@@ -73,6 +73,10 @@ void main() {
       for (final w in stillAll) {
         expect(missing(w), '', reason: w);
       }
+      // 月亮和太阳 on the season's paper (0.313.0, _CnSky): the two clock times and how long the day is
+      for (final h in [0.0, 6.55, 12.0, 17.75, 23.98]) {
+        expect(missing(clockH(h)), '', reason: clockH(h));
+      }
       // Care mode has no stages: the hours stand there instead
       for (final m in [0, 7, 60, 792, 1439, 4320]) {
         expect(missing(hmTxt(m, true)), '', reason: hmTxt(m, true));
