@@ -12,6 +12,7 @@
 # Cheer notifications to iPhones (Apple's push key):  bash install.sh push
 # Revoke Sign in with Apple when an Apple account is deleted (App Review 5.1.1(v)):  bash install.sh siwa
 # Send feedback messages (kept here, with the email or 微信号 of those who asked for a reply):  bash install.sh feedback   Each one to the team's 飞书 group:  bash install.sh feishu   A daily count of them to Slack:  bash install.sh slack
+# The website qingbanapp.com and HTTPS for the app (api.qingbanapp.com), once the domain points here:  bash install.sh site
 # Is 本机号码一键登录 healthy, and how did people sign in lately:  bash install.sh onetap
 # Details: docs/china-server.md
 set -euo pipefail
@@ -35,6 +36,100 @@ fetch() { # url file: GitHub can be slow or blocked from mainland China, so try 
   done
   echo "Download failed: $1"; exit 1
 }
+
+public_ip() {
+  curl -fs --max-time 5 http://100.100.100.200/latest/meta-data/eipv4 || curl -fs --max-time 5 http://100.100.100.200/latest/meta-data/public-ipv4 || curl -fs --max-time 10 https://ifconfig.me || echo 127.0.0.1
+}
+
+# Caddy: the app's three services by the plain address (test builds from before the domain use it), and, once
+# bash install.sh site  has run (site.env holds DOMAIN), the website and api.<domain> over HTTPS. Caddy gets and renews
+# the certificates by itself, and sends http:// to https:// for these names.
+write_caddyfile() {
+  local DOMAIN='' TLS='' api
+  [ -f $ETC/site.env ] && . $ETC/site.env
+  [ "${SITE_TLS:-}" = internal ] && TLS=$'\ttls internal\n' # tests: Caddy's own certificate, no Let's Encrypt
+  api='	handle_path /auth/v1/* {
+		reverse_proxy 127.0.0.1:9999
+	}
+	handle_path /rest/v1/* {
+		reverse_proxy 127.0.0.1:3000
+	}
+	handle_path /functions/v1/* {
+		reverse_proxy 127.0.0.1:9100
+	}
+	respond / "轻伴" 200'
+  {
+    printf ':80 {\n%s\n}\n' "$api"
+    if [ -n "$DOMAIN" ]; then
+      printf '\napi.%s {\n%s%s\n}\n' "$DOMAIN" "$TLS" "$api"
+      printf '\nwww.%s {\n%s\tredir https://%s{uri} permanent\n}\n' "$DOMAIN" "$TLS" "$DOMAIN"
+      printf '\n%s {\n%s\troot * /var/www/qingban\n\tencode gzip\n\theader X-Content-Type-Options nosniff\n\theader Referrer-Policy no-referrer\n\theader Cache-Control "max-age=600"\n\tfile_server\n}\n' "$DOMAIN" "$TLS"
+    fi
+  } > /etc/caddy/Caddyfile
+}
+
+# The website's pages (supabase/china/site), swapped in only when all of them arrived
+SITE_FILES="index.html style.css icon.png moon.png privacy/index.html terms/index.html"
+site_files() {
+  local t f; t=$(mktemp -d)
+  mkdir -p "$t/privacy" "$t/terms"
+  for f in $SITE_FILES; do
+    if [ -n "${SITE_DIR:-}" ]; then cp "$SITE_DIR/$f" "$t/$f"
+    else fetch "https://raw.githubusercontent.com/KingTBO/Bluemoon/$BRANCH/supabase/china/site/$f" "$t/$f"; fi
+  done
+  mkdir -p /var/www/qingban; cp -r "$t"/. /var/www/qingban/; rm -rf "$t"
+  chmod -R u=rwX,go=rX /var/www/qingban
+}
+
+# The website and HTTPS (after the 备案, 2026-12-24): qingbanapp.com with 隐私政策 and 用户协议, api.qingbanapp.com for the app.
+#   bash install.sh site
+# Safe to run again (it then only brings the newest pages). Nothing changes until the three names point at this server.
+if [ "${1:-}" = site ]; then
+  [ -f $ETC/anon.key ] || { echo "Run  bash install.sh  first."; exit 1; }
+  DOMAIN=${DOMAIN:-qingbanapp.com}
+  IP=${PUBLIC_IP:-$(public_ip)}
+  say "1/3 Do the names point at this server ($IP)?"
+  bad=
+  for h in "$DOMAIN" "www.$DOMAIN" "api.$DOMAIN"; do
+    got=$(getent ahostsv4 "$h" | awk '{print $1}' | sort -u | tr '\n' ' ' || true); got=${got% }
+    if [ "$got" = "$IP" ]; then echo "  $h ok"; else echo "  $h -> ${got:-nothing yet}"; bad=1; fi
+  done
+  if [ -n "$bad" ]; then
+    echo; echo "Not yet, and nothing was changed. In Alibaba's 云解析 DNS add three A records for $DOMAIN, 主机记录 @, www and api, 记录值 $IP."
+    echo "Then wait ten minutes and run  bash install.sh site  again."; exit 1
+  fi
+  say "2/3 The pages"
+  site_files
+  OLD=$(mktemp); cp /etc/caddy/Caddyfile "$OLD"
+  HAD=; [ -f $ETC/site.env ] && HAD=1
+  echo "DOMAIN=$DOMAIN" > $ETC/site.env
+  write_caddyfile
+  back() { cp "$OLD" /etc/caddy/Caddyfile; [ -n "$HAD" ] || rm -f $ETC/site.env; }
+  if ! caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile >/tmp/caddy-check.log 2>&1; then
+    back; tail -5 /tmp/caddy-check.log; echo "The new settings are not valid, so the old ones stay."; exit 1
+  fi
+  caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile >/tmp/caddy-check.log 2>&1 || {
+    back; tail -5 /tmp/caddy-check.log; echo "Caddy did not take the new settings, so the old ones stay."; exit 1; }
+  say "3/3 HTTPS (the first certificate can take a minute or two)"
+  K=; [ "${SITE_TLS:-}" = internal ] && K=-k
+  try() { curl -s $K --noproxy '*' -o /dev/null -w '%{http_code}' --max-time 10 --resolve "$1:443:127.0.0.1" "${@:3}" "https://$1$2" || true; }
+  web= api=
+  for i in $(seq "${SITE_TRIES:-36}"); do
+    web=$(try "$DOMAIN" /privacy/); api=$(try "api.$DOMAIN" /auth/v1/settings -H "apikey: $(cat $ETC/anon.key)")
+    [ "$web$api" = 200200 ] && break
+    sleep 5
+  done
+  echo "  https://$DOMAIN/privacy/ answered $web, https://api.$DOMAIN answered $api (200 is right)"
+  if [ "$web$api" != 200200 ]; then
+    echo; echo "No certificate yet. Is port 443 open in the 安全组 (入方向, TCP 443, 0.0.0.0/0), and port 80 too?"
+    echo "Caddy keeps trying by itself. Test builds still work as before. What it says:"
+    journalctl -u caddy -n 200 --no-pager 2>/dev/null | grep -i "error" | tail -5 | cut -c1-400 || true
+    exit 1
+  fi
+  echo; echo "Done: https://$DOMAIN is open. Now change this one in GitHub (Settings > Secrets and variables > Actions > Variables):"
+  echo "  CN_CLOUD_URL = https://api.$DOMAIN"
+  exit 0
+fi
 
 # 轻伴's anonymous usage numbers (Tengbo, 2026-12-09; the app's state/stats.dart): read them here, nothing leaves China.
 #   bash install.sh stats        the last 14 days     bash install.sh stats 60     the last 60 days
@@ -504,7 +599,8 @@ EOF
 fi
 chown root:postgres $SECRETS; chmod 640 $SECRETS
 set -a; . $SECRETS; set +a
-IP=${PUBLIC_IP:-$(curl -fs --max-time 5 http://100.100.100.200/latest/meta-data/eipv4 || curl -fs --max-time 5 http://100.100.100.200/latest/meta-data/public-ipv4 || curl -fs --max-time 10 https://ifconfig.me || echo 127.0.0.1)}
+IP=${PUBLIC_IP:-$(public_ip)}
+API=http://$IP; [ -f $ETC/site.env ] && API=https://api.$(. $ETC/site.env; echo "$DOMAIN") # after  bash install.sh site
 
 say "3/7 Database"
 if [ -n "$NO_SYSTEMD" ]; then pg_ctlcluster "$(ls /etc/postgresql)" main start || true; else systemctl enable --now postgresql; fi
@@ -549,7 +645,7 @@ ln -sf $OPT/bin/auth-$AUTH_V $OPT/bin/auth; ln -sf $OPT/bin/postgrest-$REST_V $O
 cat > $ETC/auth.env <<EOF
 GOTRUE_API_HOST=127.0.0.1
 PORT=9999
-API_EXTERNAL_URL=http://$IP/auth/v1
+API_EXTERNAL_URL=$API/auth/v1
 GOTRUE_DB_DRIVER=postgres
 GOTRUE_DB_DATABASE_URL=postgres://supabase_auth_admin:$AUTH_DB_PW@127.0.0.1:5432/postgres?sslmode=disable
 GOTRUE_DB_MIGRATIONS_PATH=$OPT/migrations
@@ -1094,20 +1190,8 @@ create index if not exists feedback_at on stats.feedback (at);
 alter table stats.feedback add column if not exists reply text;
 SQL
 
-cat > /etc/caddy/Caddyfile <<EOF
-:80 {
-	handle_path /auth/v1/* {
-		reverse_proxy 127.0.0.1:9999
-	}
-	handle_path /rest/v1/* {
-		reverse_proxy 127.0.0.1:3000
-	}
-	handle_path /functions/v1/* {
-		reverse_proxy 127.0.0.1:9100
-	}
-	respond / "轻伴" 200
-}
-EOF
+write_caddyfile
+[ ! -f $ETC/site.env ] || ( site_files ) || echo "  (the website keeps its old pages)" # a re-run also brings the newest pages
 if [ -z "$NO_SYSTEMD" ]; then systemctl enable caddy >/dev/null 2>&1; systemctl restart caddy; else caddy start --config /etc/caddy/Caddyfile --adapter caddyfile >/dev/null 2>&1; fi
 
 # a copy of the data every night at 03:30: to the OSS bucket once  bash install.sh backup  has run, else on this disk
@@ -1142,7 +1226,7 @@ code=$(curl -s -o /dev/null -w '%{http_code}' -H "apikey: $(cat $ETC/anon.key)" 
 echo "Check: /auth/v1/settings answered $code (200 is right)"
 echo
 echo "Put these two into GitHub (Settings > Secrets and variables > Actions > Variables):"
-echo "  CN_CLOUD_URL = http://$IP"
+echo "  CN_CLOUD_URL = $API"
 echo "  CN_CLOUD_KEY = $(cat $ETC/anon.key)"
 echo
 echo "Both are public, like the app's own. Texts: run  bash install.sh sms"

@@ -29,7 +29,7 @@ like the global one.
 
 ## Setting it up (Tengbo)
 
-1. Buy the ECS: 99计划, 经济型e 2核2G, 华东1(杭州), Ubuntu 24.04, password login. In its security group, allow port 80.
+1. Buy the ECS: 99计划, 经济型e 2核2G, 华东1(杭州), Ubuntu 24.04, password login. In its security group, allow ports 80 and 443.
 2. ECS console → the instance → 远程连接 → Workbench, log in as root, paste:
    `curl -fsSL https://ghfast.top/https://raw.githubusercontent.com/KingTBO/Bluemoon/claude/project-thread-k4bkq4/supabase/china/install.sh -o install.sh || curl -fsSL https://raw.githubusercontent.com/KingTBO/Bluemoon/claude/project-thread-k4bkq4/supabase/china/install.sh -o install.sh; bash install.sh`
 3. It ends with `CN_CLOUD_URL` and `CN_CLOUD_KEY`: put both into GitHub (Settings → Secrets and variables → Actions →
@@ -154,16 +154,40 @@ keeps the real rule where the texts are sent: one text a minute per number, and 
 all (300 unless /etc/qingban/sms.env says otherwise). One-tap is never counted. A refused text answers the hook with
 HTTP 400 (a 429 would make Auth retry for a second and then say "unavailable").
 
+## The website and HTTPS (0.306.0, after the 备案)
+
+The 备案 was approved on 24 December 2026: website 沪ICP备2026072439号-1. qingbanapp.com is served by this same server:
+`supabase/china/site/` (plain HTML, 中文 only, no outside fonts, scripts or pictures) is copied to `/var/www/qingban`.
+Shanghai cancels filings whose site stays closed, and the content must stay what was filed: a personal site about 轻伴, with
+no shop, no forum and no paid services.
+
+1. 云解析 DNS (Alibaba) for qingbanapp.com: three A records, 主机记录 `@`, `www` and `api`, all to the server's public address.
+2. 安全组: 入方向 TCP 80 and 443 open to 0.0.0.0/0.
+3. On the server, with the newest script: `bash install.sh site`. It stops, changing nothing, while a name does not point
+   here; then it copies the pages, writes `/etc/caddy/Caddyfile` and waits for the certificates (Caddy gets and renews them
+   itself). The domain is remembered in `/etc/qingban/site.env`, so a plain `bash install.sh` keeps it.
+4. GitHub Actions variable `CN_CLOUD_URL` = `https://api.qingbanapp.com`. The next 轻伴 build uses it. The plain
+   `http://<ip>` address stays open for older test builds; close it once nobody has one.
+5. 公安联网备案 at https://beian.mps.gov.cn within 30 days of the site opening, website and app each (Alibaba's 数据码 covers
+   only the website: https://help.aliyun.com/zh/icp-filing/basic-icp-service/using-data-code-for-public-security-network-filing).
+   Its number and badge then go in the footer of the three pages. Never put the 数据码 in this repo.
+
+To change the pages later: merge the change, then `bash install.sh site` again. The 隐私政策 must be changed in the same pull
+request as anything that changes what 轻伴 collects, where it goes or how long it is kept.
+
 ## Before the store
 
-- The address is plain `http://<ip>` for now. iOS needs HTTPS for a store build: a domain filed with 网站备案 (with the
-  APP备案), a certificate, and Caddy on 443 (Caddy gets the certificate by itself once the domain points here).
+- HTTPS: see "The website and HTTPS" above. A store build needs `CN_CLOUD_URL` to be the `https://` address.
 - Our own 【轻伴】 signature needs a company; until then texts come from Alibaba's gifted signature.
 - Updating Supabase Auth or PostgREST: change `AUTH_V` / `REST_V` in the script and run it again (data and secrets stay).
 
 Tested in an Ubuntu 24.04 container (2026-12-06): install, phone code sent through a fake Alibaba endpoint (signed
 request with PhoneNumber, SignName, TemplateCode, TemplateParam), wrong code refused, right code signs in, backup
 written and read back only by its owner, Delete account removes the user and the backup.
+
+The website and HTTPS tested the same way (2026-12-24, 0.306.0; `SITE_TLS=internal`, `SITE_DIR`, `DOMAIN` and names in
+`/etc/hosts`): no DNS and refused settings change nothing; then pages, redirects, `/auth/v1`, `/rest/v1` and
+`/functions/v1` answer over HTTPS and over the plain address; a second full install keeps the domain.
 
 Backups tested the same way (2026-12-07): `bash install.sh backup` against a local stand-in for OSS that checks each
 request's V4 signature; first copy sent, the key shown once and deleted (also after a first try that could not reach
