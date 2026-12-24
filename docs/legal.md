@@ -7,6 +7,10 @@ Public pages (English and 中文, switch at the top, or add `?lang=zh`):
 
 Both are **drafts for a lawyer to review**, marked so at the top. Since 0.128.6 (4 December 2026) they describe the **iPhone and Android apps** (the web app is no longer developed) and were re-checked against the native app code at v0.143.0 and `supabase/friends.sql`. They are not legal advice. The review for the lawyer (what changed, the open legal questions L1 to L12, proposed text) is the Claude Doc https://claude.ai/artifact/Ltd1FwqovPtBmpThZLeBmE. The files are plain HTML (`privacy/index.html`, `terms/index.html`), styled by `legal/legal.css`, language switch in `legal/legal.js`. The app's Me tab links to them (About group), and so does the delete-account page.
 
+**轻伴 (China edition) has its own pages** since 0.306.0: `supabase/china/site/privacy/` and `terms/`, served at
+https://qingbanapp.com/privacy/ and /terms/ from the server in Hangzhou (`docs/china-server.md`), 中文 only, under Chinese
+law. They were written from the code and have not been read by a lawyer. The rest of this file is about Bluemoon's pages.
+
 ## Real data practices the privacy page is based on (re-check when these change)
 
 - Signed out: everything lives in the app's own storage on the phone. Nothing is sent to us.

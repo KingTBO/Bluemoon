@@ -424,11 +424,14 @@ Review still rejects it, the fallback is the global rule: the app opens signed o
 
 ## Still to do before a China release
 
-The China server and its sign-in settings (`docs/sign-in.md`), the APP备案 filing in Tengbo's name on Alibaba Cloud
-and its number in App Store Connect, a China privacy policy (it must say that 意见反馈 messages are shared with the team's
-飞书 group, run in mainland China, since 0.192.1), China push, and keeping mainland China unticked in the
-global Bluemoon's availability. The policy should also say that Today reads the phone's motion sensor on the device
-for the picture round the moon (0.290.0) and keeps nothing of it.
+The 备案 is approved (24 December 2026; website 沪ICP备2026072439号-1, the app's own number ends in A). Its website, 隐私政策 and
+用户协议 are in `supabase/china/site/` and go up with `bash install.sh site` (`docs/china-server.md`, 0.306.0). Left:
+
+- The app: open 隐私政策 and 用户协议 on qingbanapp.com (they still open Bluemoon's pages), show the APP备案号 with its link to
+  beian.miit.gov.cn, and use `CN_CLOUD_URL=https://api.qingbanapp.com`. Only once the site is open.
+- The APP备案号 in App Store Connect (App Information), and 公安联网备案 for the website and the app.
+- Remove `CN_ONETAP_DIAG` (above). Keep mainland China unticked in the global Bluemoon's availability.
+- Withdrawing the 同意 to anonymous counting needs an e-mail or deleting the app today; a switch in Me would be better (PIPL, Article 15).
 
 ## 轻伴's own setup (0.278.0)
 
