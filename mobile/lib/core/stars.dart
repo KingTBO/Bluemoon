@@ -72,7 +72,7 @@ List<SkyStar> starsOver({
   required double halfW,
   required double top,
   required double bottom,
-  double floor = 3,
+  double floor = skyGround,
 }) {
   final lst = siderealDeg(lon, ms) * _r, ph = lat * _r, a0 = az * _r, h0 = alt * _r;
   final cl = math.cos(lst), sl = math.sin(lst), cp = math.cos(ph), sp = math.sin(ph);
@@ -206,8 +206,12 @@ SkyFigure? skyFigureAt(double lat, double lon, int ms) {
 }
 
 /// The view keeps between these heights: lower and the ground would rise into the picture, higher and "up" turns
-/// about itself near the zenith.
+/// about itself near the zenith. A page whose sky is deep asks for more than the lower one ([skyAim]'s low): the ground
+/// is as far under the view's centre as the centre is high, so on a deep sky 40 degrees left it in sight.
 const skyAimLow = 40.0, skyAimHigh = 76.0;
+
+/// Stars this low and lower are not drawn (haze and houses): the ground of the picture.
+const skyGround = 3.0;
 
 /// Which way to look from [lat], [lon] at [ms] so that the place at [ra], [dec] falls [x] to the right ([x] above 0)
 /// and [y] down from the view's centre (the view's unit), or as near to there as the sky allows: a figure that stands
@@ -220,7 +224,10 @@ const skyAimLow = 40.0, skyAimHigh = 76.0;
 /// is taken, always, so there is no second answer to jump to. As the figure climbs towards where no triangle fits, the
 /// turn is eased off before it gets there ([skyAimEase]) and the figure is let stand a little higher than asked: the
 /// exact answer would swing the head faster and faster up to that point, and the sky with it.
-({double az, double alt}) skyAim({required double lat, required double lon, required int ms, required double ra, required double dec, required double x, required double y}) {
+///
+/// [low] is the lowest the view may look on this page (never under [skyAimLow]): where it holds the view up, the
+/// figure stands lower on the page than asked.
+({double az, double alt}) skyAim({required double lat, required double lon, required int ms, required double ra, required double dec, required double x, required double y, double low = skyAimLow}) {
   final at = skyAzAlt(ra, dec, lat, lon, ms), side = x < 0 ? -1.0 : 1.0;
   // how far from the centre, and which way from "up" (0: straight above the centre, a quarter turn: level with it)
   final far = 2 * math.atan(math.sqrt(x * x + y * y) / 2), want = math.atan2(x.abs(), -y);
@@ -238,7 +245,7 @@ const skyAimLow = 40.0, skyAimHigh = 76.0;
   }
   // the centre's own distance from the zenith (Napier's analogy): half of it has this tangent
   final t = math.tan((up + far) / 2) * math.cos((way + turn) / 2) / math.max(1e-9, math.cos((way - turn) / 2));
-  final alt = (90 - 2 * math.atan(t) / _r).clamp(skyAimLow, skyAimHigh);
+  final alt = (90 - 2 * math.atan(t) / _r).clamp(low, skyAimHigh);
   return (az: ((at.az - side * turn / _r) % 360 + 360) % 360, alt: alt);
 }
 

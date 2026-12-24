@@ -9,11 +9,22 @@ import '../brand/brand.g.dart';
 /// TextPainter (which reads no default) names it again.
 const kFont = 'Instrument Sans';
 
-/// The colours of the current appearance (light or dark), from the design tokens (design/tokens.json).
+/// Gives what is under it colours of its own in place of the phone's light or dark ones, so that the shared parts of
+/// a sheet (its head, its groups, its buttons) can be worn in another look: 轻伴's sheets on the season's paper
+/// (0.306.0). Nothing in Bluemoon places one.
+class PaletteScope extends InheritedWidget {
+  final Palette palette;
+  const PaletteScope({super.key, required this.palette, required super.child});
+  @override
+  bool updateShouldNotify(PaletteScope old) => old.palette != palette;
+}
+
+/// The colours of the current appearance (light or dark), from the design tokens (design/tokens.json), or the ones a
+/// [PaletteScope] above gives.
 class Palette {
   final bool dark;
   const Palette(this.dark);
-  static Palette of(BuildContext c) => Palette(MediaQuery.platformBrightnessOf(c) == Brightness.dark);
+  static Palette of(BuildContext c) => c.dependOnInheritedWidgetOfExactType<PaletteScope>()?.palette ?? Palette(MediaQuery.platformBrightnessOf(c) == Brightness.dark);
   Color get bg => dark ? DarkColors.bg : LightColors.bg;
   Color get card => dark ? DarkColors.card : LightColors.card;
   Color get label => dark ? DarkColors.label : LightColors.label;

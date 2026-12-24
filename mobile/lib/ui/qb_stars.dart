@@ -368,16 +368,30 @@ class QbSkyView {
     return look.stars;
   }
 
+  /// The lowest the view looks on a sky [w] wide whose foot is at [floor], in degrees: at this height the ground
+  /// ([skyGround], under which no star is drawn) meets the foot of the sky in the middle of the page, so the stars
+  /// reach the card (0.306.0; Tengbo, 2026-12-24, with the sky on his phone: "它好像只占了上半部分 下半部分有点稍微的空
+  /// 用月亮来举例的话 好像就占了月亮的一半左右"; the view kept to 40 degrees whatever the page, and on 轻伴's deep sky the
+  /// ground then crossed the page half way down the moon, with nothing under it). Never under [skyAimLow]: Bluemoon's
+  /// sky box is shallow, so there the height stays 40 on a phone 380 points wide or more and is under 42 on a narrower
+  /// one. The stars stay the real ones; a figure that stands low in the sky then stands lower beside the moon than it
+  /// is asked to.
+  static double low(double w, double floor) {
+    final r = w * QbSky.scale, under = floor * (1 - QbSky.eye);
+    return (skyGround + 2 * math.atan(under / (2 * r)) * 180 / math.pi).clamp(skyAimLow, skyAimHigh);
+  }
+
   /// Which figure the sky over [lat], [lon] at [ms] turns to and which way it looks then, for a sky [w] wide whose foot
   /// is at [floor] and whose moon stands at [disc], [discR] wide: so that the figure stands beside the moon, its
   /// [SkyFigure.turn] degrees up from straight to the right of the disc and [SkyFigure.reach] radii out, but never off
-  /// the page. With no figure up, or the turning off, the plain way ([QbSky.az], [QbSky.alt]).
+  /// the page, and never so low that the ground shows over the foot ([low]). With no figure up, or the turning off,
+  /// the plain way ([QbSky.az], [QbSky.alt], or as high as [low] asks).
   static ({SkyFigure? figure, double az, double alt}) aim(double lat, double lon, int ms, double w, double floor, Offset disc, double discR) {
     final f = QbSky.turns ? skyFigureAt(lat, lon, ms) : null;
-    if (f == null) return (figure: null, az: QbSky.az, alt: QbSky.alt);
-    final r = w * QbSky.scale, cy = floor * QbSky.eye;
+    final r = w * QbSky.scale, cy = floor * QbSky.eye, least = low(w, floor);
+    if (f == null) return (figure: null, az: QbSky.az, alt: math.max(QbSky.alt, least));
     final a = f.turn * math.pi / 180, sx = math.min(disc.dx + f.reach * discR * math.cos(a), w - 36), sy = disc.dy - f.reach * discR * math.sin(a);
-    final to = skyAim(lat: lat, lon: lon, ms: ms, ra: f.ra, dec: f.dec, x: (sx - w / 2) / r, y: (sy - cy) / r);
+    final to = skyAim(lat: lat, lon: lon, ms: ms, ra: f.ra, dec: f.dec, x: (sx - w / 2) / r, y: (sy - cy) / r, low: least);
     return (figure: f, az: to.az, alt: to.alt);
   }
 
