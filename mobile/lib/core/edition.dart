@@ -27,6 +27,15 @@ bool get isChina => edition == Edition.china;
 bool newTodayAll = true;
 bool get newToday => isChina || newTodayAll;
 
+/// And 轻伴's own setup (0.278.0 to 0.286.0, lib/screens/setup_cn.dart) is Bluemoon's too since 0.312.0, from the same
+/// "yes both": one question a page, the centred title, the moon as the progress, one ink button 240 wide, the rulers
+/// for the hours, the time and the weights, the compass on the location page, in English or 中文 by the app's
+/// language. What stays 轻伴's alone is behind [isChina]: the season's paper and 窗花, 性别, the takeout page and 斤
+/// first. Bluemoon keeps its own: the language switch, "Ramadan" among the reasons, and the page that brings fasts from
+/// another app. [newSetupAll] off brings Bluemoon's setup of 0.311 back.
+bool newSetupAll = true;
+bool get newSetup => isChina || newSetupAll;
+
 /// The public Privacy Policy ('privacy') or Terms of Use ('terms') page. 轻伴 has its own, in 中文 only, on its server in
 /// Hangzhou (supabase/china/site/); Bluemoon's are on bluemoonfast.com, in the app's language.
 String legalUrl(String page, bool zh) => isChina ? 'https://qingbanapp.com/$page/' : 'https://bluemoonfast.com/$page/?lang=${zh ? 'zh' : 'en'}';

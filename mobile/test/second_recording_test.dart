@@ -2,6 +2,7 @@
 // up while scrolling, and an opened wheel in setup sat half below the fold until he scrolled. Each checked here.
 import 'package:fasting_app/main.dart';
 import 'package:fasting_app/state/store.dart';
+import 'package:fasting_app/core/edition.dart';
 import 'package:fasting_app/core/sun.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:fasting_app/screens/home.dart';
@@ -200,7 +201,11 @@ void main() {
     expect(r(t, 'tabBar').height, 64, reason: 'the app’s own scroll leaves the tab bar full');
   });
 
-  testWidgets('setup: Stop eating at opens fully in view, above Continue', (t) async {
+  // The plan page of the setup before 0.312.0, which is still there behind newSetupAll (core/edition.dart): the new
+  // pages ask the time on a ruler, with nothing to open.
+  testWidgets('setup before 0.312.0: Stop eating at opens fully in view, above Continue', (t) async {
+    newSetupAll = false;
+    addTearDown(() => newSetupAll = true);
     await fresh(t, size: const Size(360, 780));
     await tapCta(t, 'Get started');
     await t.tap(find.byKey(const ValueKey('why-snack')));

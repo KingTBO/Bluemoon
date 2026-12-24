@@ -110,8 +110,9 @@ extension _Steps on SetupState {
   /// One step, laid out like the web app's .ob-step: the header (Back, the moon's place, the language), the body, and the buttons at the foot.
   Widget stepView(int i) {
     final k = flow[i], pal = Palette.of(context), zh = Lang.of(context), mq = MediaQuery.of(context);
-    // 轻伴 has its own pages (setup_cn.dart); your sky and You're set below are shared and wear its look
-    if (isChina && k != 'sky' && k != 'summary') return _cnStep(i);
+    // the pages of 0.278.0 (setup_cn.dart; 轻伴's, and Bluemoon's since 0.312.0); your sky and You're set below are
+    // shared and wear their look
+    if (newSetup && k != 'sky' && k != 'summary') return _cnStep(i);
     String l(String en, String z) => zh ? z : en;
     final sp = springOn ? SpringColors.setup(pal.dark) : null; // 节后轻断季: every step on paper (setup_spring.dart)
     var ink = sp != null ? _Ink.paper(sp) : _Ink.plain(pal);
@@ -309,31 +310,14 @@ extension _Steps on SetupState {
         ];
       case 'import':
         grow = true;
-        body = _impBody(ink, zh, l, h1, lede);
+        body = _impBody(ink, zh, l, (t, d) => [h1(t), lede(d)]);
         final got = ob.imp != null;
         cta = got
             ? [_Btn(l('Continue', '继续'), key: const ValueKey('obImpNext'), ink: ink, onTap: next)]
             : [
                 _Btn(l('Choose a file', '选择文件'), key: const ValueKey('obImpChoose'), ink: ink, onTap: () => pickAndRead(context, s, onSetup: _gotImport)),
                 _Btn(l('Not now', '暂时不用'), key: const ValueKey('obImpSkip'), ink: ink, quiet: true, onTap: next),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(8, 0, 8, 0),
-                  child: Text.rich(
-                    TextSpan(
-                      style: TextStyle(fontSize: 13, height: 1.35, color: ink.label2),
-                      children: [
-                        TextSpan(
-                          text: l('Where do I find my file?', '去哪里找文件？'),
-                          style: TextStyle(color: ink.link),
-                          recognizer: _whereTap ??= (TapGestureRecognizer()..onTap = () => whereSheet(context)),
-                        ),
-                        TextSpan(text: ' · ${l('Read on this phone, never uploaded.', '只在这台手机上读取，不会上传。')}'),
-                      ],
-                    ),
-                    key: const ValueKey('obImpWhere'),
-                    textAlign: TextAlign.center,
-                  ),
-                ),
+                _impWhere(ink, l),
               ];
       case 'summary':
         return _summaryStep(i, k, pal, zh, mq, id);
@@ -350,17 +334,41 @@ extension _Steps on SetupState {
   }
 
   /// "Used another fasting app?": the hours a file brings, and twelve bars of when (the web app's obImpHtml).
-  List<Widget> _impBody(_Ink ink, bool zh, String Function(String, String) l, Widget Function(String) h1, Widget Function(String) lede) {
+  /// "Where do I find my file?" and that the file is read on the phone, under the import step's buttons.
+  Widget _impWhere(_Ink ink, String Function(String, String) l) => Padding(
+        padding: const EdgeInsets.fromLTRB(8, 0, 8, 0),
+        child: Text.rich(
+          TextSpan(
+            style: TextStyle(fontSize: 13, height: 1.35, color: ink.label2),
+            children: [
+              TextSpan(
+                text: l('Where do I find my file?', '去哪里找文件？'),
+                // the new pages have no yellow: the link is the page's ink, bold
+                style: newSetup ? TextStyle(color: ink.label, fontWeight: FontWeight.w600) : TextStyle(color: ink.link),
+                recognizer: _whereTap ??= (TapGestureRecognizer()..onTap = () => whereSheet(context)),
+              ),
+              // on the new pages the two halves are two lines: as one, the last word stood alone on a second line
+              TextSpan(text: '${newSetup ? '\n' : ' · '}${l('Read on this phone, never uploaded.', '只在这台手机上读取，不会上传。')}'),
+            ],
+          ),
+          key: const ValueKey('obImpWhere'),
+          textAlign: TextAlign.center,
+        ),
+      );
+
+  /// [head] builds the title and the line under it in the page's own look.
+  List<Widget> _impBody(_Ink ink, bool zh, String Function(String, String) l, List<Widget> Function(String title, String lede) head) {
     final d = ob.imp, got = d != null;
     final bars = impBars(s.fasts, zh);
     final mx = bars.fold<double>(1, (a, b) => math.max(a, b.h));
     final big = TextStyle(fontSize: 72, fontWeight: FontWeight.w700, height: 1.05, letterSpacing: -2.16, color: ink.label, fontFeatures: const [FontFeature.tabularFigures()]);
     return [
-      h1(got ? l('Your fasts came with you', '你的断食都带来了') : l('Used another fasting app?', '用过别的断食应用？')),
-      lede(
+      // the new pages keep a title on one line (setup_cn.dart), so their English is shorter
+      ...head(
+        got ? l(newSetup ? 'Your fasts are here' : 'Your fasts came with you', '你的断食都带来了') : l(newSetup ? 'Used another app?' : 'Used another fasting app?', '用过别的断食应用？'),
         got
             ? (zh ? '${d.n} 次断食，最早到 ${monthYear(d.from, true)}。' : '${d.n >= 100 ? numTxt(d.n.toDouble()) : '${d.n}'} ${d.n == 1 ? 'fast' : 'fasts'}, back to ${monthYear(d.from, false)}.')
-            : l('Bring your past fasts, so Bluemoon starts where you are.', '把以前的断食带过来，轻伴从你现在的位置开始。'),
+            : l(newSetup ? 'Bring your past fasts with you.' : 'Bring your past fasts, so Bluemoon starts where you are.', '把以前的断食带过来，轻伴从你现在的位置开始。'),
       ),
       const Spacer(),
       Column(key: const ValueKey('obImpHrs'), children: [
@@ -381,7 +389,7 @@ extension _Steps on SetupState {
           constraints: const BoxConstraints(maxWidth: 340),
           child: ExcludeSemantics(
             child: Column(children: [
-              _ImpBars(key: ValueKey('obImpBars-$got'), h: [for (final b in bars) got && b.h > 0 ? math.max(.04, b.h / mx) : 0.0], fill: ink.fill, tint: Palette.of(context).tint),
+              _ImpBars(key: ValueKey('obImpBars-$got'), h: [for (final b in bars) got && b.h > 0 ? math.max(.04, b.h / mx) : 0.0], fill: ink.fill, tint: newSetup ? ink.label : Palette.of(context).tint),
               Padding(
                 padding: const EdgeInsets.only(top: 8),
                 child: SizedBox(
@@ -403,7 +411,7 @@ extension _Steps on SetupState {
   double _bigSlot(double h) => h < 600 ? 160 : (h < 720 ? 188 : 236);
 
   Widget _frame(int i, String k, _Ink ink, Widget bg, List<Widget> body, List<Widget> cta, bool grow, int id, MediaQueryData mq, bool zh, {Widget? over, Widget? note}) {
-    if (isChina) return _cnFrame(i, k, ink, bg, body, cta, id, mq, grow: grow, note: note, over: over);
+    if (newSetup) return _cnFrame(i, k, ink, bg, body, cta, id, mq, grow: grow, note: note, over: over);
     final n = flow.length;
     var idx = 0;
     // the moon's place is measured where it rests, so it never moves with the entrance
@@ -748,7 +756,7 @@ extension _Steps on SetupState {
   Widget _skyStep(int i, String k, Palette pal, bool zh, MediaQueryData mq, int id) {
     String l(String en, String z) => zh ? z : en;
     final sp = springOn ? SpringColors.setup(pal.dark) : null; // 节后轻断季: the sun's walk is drawn on the paper
-    final cn = isChina; // 轻伴: the centred title, ink buttons, and the privacy line over the button (setup_cn.dart)
+    final cn = newSetup; // the centred title, ink buttons, and the privacy line over the button (setup_cn.dart)
     final ink = cn ? _cnInk(pal) : (sp != null ? _Ink.paper(sp) : _Ink.sky(pal));
     final p = s.place, hereOk = p.key == 'here' && !hereStale(p), picked = p.key != 'here' && p.key != 'zone', set = hereOk || picked;
     final now = Now.ms(), pi = placeInfo(p, now), sun = sunTimes(pi, now), pol = sun.polar != null;
@@ -776,7 +784,13 @@ extension _Steps on SetupState {
         final endOp = .35 + .65 * ph(2.15, .6, const Cubic(.16, 1, .3, 1));
         final body = <Widget>[
           if (cn)
-            _cnHead(ink, '我想跟着你的天空走', '白天的太阳、夜里的月亮，都跟着你那里\n真实的日出日落。所以想借用一下你的位置。', minH: 0)
+            _cnHead(
+                ink,
+                l('Bluemoon follows\nyour real sky', '我想跟着你的天空走'),
+                ramadanOn && ob.has('ramadan')
+                    ? l('Suhoor ends at your real dawn and iftar starts at your real sunset, to the minute. For that, we need your location.', '封斋在你那里真实的黎明结束，开斋在真实的日落开始，精确到分钟。所以我们需要你的位置。')
+                    : l('A sun by day and a moon after dark, rising and setting with your own sunrise and sunset. For that, we need your location.', '白天的太阳、夜里的月亮，都跟着你那里\n真实的日出日落。所以想借用一下你的位置。'),
+                minH: 0)
           else ...[
           Padding(
             padding: const EdgeInsets.only(top: 18, bottom: 8),
@@ -808,6 +822,7 @@ extension _Steps on SetupState {
                 rise: pol ? '–' : clockH(sun.rise),
                 set: pol ? '–' : clockH(sun.set),
                 mark: sp != null ? sp.cut : ink.label,
+                zh: zh,
               ),
             )
           else ...[
@@ -832,7 +847,7 @@ extension _Steps on SetupState {
           const Spacer(flex: 10),
           if (cn) _CnSay(key: const ValueKey('obSkySay'), text: say, ink: ink, near: hereOk && city != null) else _Say(key: const ValueKey('obSkySay'), text: say, ink: ink, m: EdgeInsets.zero, near: hereOk && city != null),
         ];
-        final privacy = Text(cn ? '我只记到城市，而且只留在这台手机上。' : l('Only your city is used, and it stays on this phone.', '只用到城市，而且只留在这台手机上。'), textAlign: TextAlign.center, style: TextStyle(fontSize: 13, height: 1.35, color: ink.label2));
+        final privacy = Text(l('Only your city is used, and it stays on this phone.', cn ? '我只记到城市，而且只留在这台手机上。' : '只用到城市，而且只留在这台手机上。'), textAlign: TextAlign.center, style: TextStyle(fontSize: 13, height: 1.35, color: ink.label2));
         final cta = <Widget>[
           if (set || ob.geoBusy)
             _Btn(l('Continue', '继续'), ink: ink, onTap: next)
@@ -895,7 +910,7 @@ extension _Steps on SetupState {
     final day = skyOn && finSun, night = skyOn && !finSun;
     // 节后轻断季: the page is paper until the sky arrives, and the night's button is white (no yellow on this page)
     // 轻伴 (0.278.0): its own ink, and outside the season the page waits on the evening sky of the questions; no yellow
-    final cn = isChina;
+    final cn = newSetup;
     final sp = springOn ? SpringColors.setup(pal.dark) : null, rest = cn ? _cnInk(pal) : (sp != null ? _Ink.paper(sp) : _Ink.plain(pal));
     // 节后轻断季 (0.284.0): the page turns into Today's own paper for the hour (cream by day, the ink night after dark)
     // with Today's disc on it, never into the real sky: Today is on paper in the season, and paper, sky, paper was
@@ -1235,9 +1250,9 @@ class _Btn extends StatelessWidget {
     final child = quiet
         ? ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 44),
-            child: Center(child: Text(label, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: isChina ? ink.label : ink.label2))),
+            child: Center(child: Text(label, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: newSetup ? ink.label : ink.label2))),
           )
-        : isChina
+        : newSetup
             // 轻伴 (0.278.0, Tengbo's sketch): one ink pill 240 wide in the middle of the page, not the full width
             ? Center(
                 child: AnimatedContainer(

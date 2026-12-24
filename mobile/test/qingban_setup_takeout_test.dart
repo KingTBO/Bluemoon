@@ -74,7 +74,8 @@ void main() {
     editionOverride = null;
     TakeoutShield.i.take({'ok': true, 'auth': 'approved', 'on': false, 'count': 0});
     await fresh(t, lang: 'en');
-    expect(setup(t).flow, ['welcome', 'why', 'sky', 'plan', 'safety', 'summary']);
+    expect(setup(t).flow, ['welcome', 'why', 'sky', 'before', 'hours', 'start', 'safety', 'summary'], reason: 'the same pages as 轻伴 since 0.312.0, without this one');
+    expect(setup(t).flow, isNot(contains('takeout')));
     await step(t, 1000);
   });
 

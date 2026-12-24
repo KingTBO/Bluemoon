@@ -16,9 +16,12 @@ part of 'setup.dart';
 //  - The first page: in the season the 窗花 月与梅 whole and as wide as the page allows ("甲 月与梅再刻，整朵放大";
 //    he first picked it cut by the top of the screen, which lost half the moon); every other day the same sky as the
 //    questions with the moon waiting ("天色").
-// Bluemoon's setup is untouched: everything here is behind isChina. What the answers mean, and every rule about plans
-// (13+11 for someone new, 18+6 and 20+4 open as 进阶 with their line, Care mode, the line under 12 hours), is the same
-// as before; only where they are asked moved.
+// Since 0.312.0 these are Bluemoon's pages too (Tengbo, 2026-12-24, asked whether Bluemoon should get 轻伴's new
+// onboarding and Today: "yes both. Lets do it"), behind newSetup (lib/core/edition.dart), in English or 中文 by the
+// app's language. Only 轻伴 has the season's paper, 性别 and the takeout page; only Bluemoon has "Ramadan" among the
+// reasons, the language switch and the page that brings fasts from another app. What the answers mean, and every rule
+// about plans (13:11 for someone new, 18:6 and 20:4 open as Advanced with their line, Care mode, the line under 12
+// hours), is the same as before; only where they are asked moved.
 
 /// A child of a 轻伴 step that runs from one side of the screen to the other (a ruler).
 class _Bleed extends StatelessWidget {
@@ -248,23 +251,30 @@ extension _Cn on SetupState {
 
   /// The birthday as a large reading: 1996 年 5 月 18 日, the numbers large and the units small, on one line that
   /// shrinks to fit a narrow phone.
-  Widget _cnDate(_Ink ink, DateTime d, {required bool set}) {
+  Widget _cnDate(_Ink ink, DateTime d, bool zh, {required bool set}) {
     final c = set ? ink.label : ink.label2;
     final big = _cnBig(ink, size: 56).copyWith(color: c), unit = TextStyle(fontSize: 20, fontWeight: FontWeight.w600, color: c);
     Widget n(String key, int v) => Text('$v', key: ValueKey(key), style: big);
     Widget u(String t) => Padding(padding: const EdgeInsets.only(left: 4, right: 8), child: Text(t, style: unit));
     return Semantics(
-      label: DateWheel.label(d, true),
+      label: DateWheel.label(d, zh),
       child: ExcludeSemantics(
         child: SizedBox(
           height: 80, // the same room as the weight's number, so the pages line up
           child: Center(
             child: FittedBox(
               fit: BoxFit.scaleDown,
-              child: Row(key: const ValueKey('obBd'), mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
-                n('obBdY', d.year), u('年'), n('obBdM', d.month), u('月'), n('obBdD', d.day),
-                Padding(padding: const EdgeInsets.only(left: 4), child: Text('日', style: unit)),
-              ]),
+              child: Row(key: const ValueKey('obBd'), mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: zh
+                  ? [
+                      n('obBdY', d.year), u('年'), n('obBdM', d.month), u('月'), n('obBdD', d.day),
+                      Padding(padding: const EdgeInsets.only(left: 4), child: Text('日', style: unit)),
+                    ]
+                  // English: 18 May 1996, the wheel's own order, the month in the small letters the units have in 中文
+                  : [
+                      n('obBdD', d.day),
+                      Padding(padding: const EdgeInsets.symmetric(horizontal: 10), child: Text(DateWheel.label(d, false).split(' ')[1], key: const ValueKey('obBdM'), style: unit.copyWith(fontSize: 28))),
+                      n('obBdY', d.year),
+                    ]),
             ),
           ),
         ),
@@ -297,27 +307,40 @@ extension _Cn on SetupState {
   /// One of 轻伴's own steps.
   Widget _cnStep(int i) {
     final k = flow[i], pal = Palette.of(context), mq = MediaQuery.of(context);
-    final ink = _cnInk(pal), bg = _cnBg(pal), id = _arrivalOf[k] ?? 0;
+    final ink = _cnInk(pal), bg = _cnBg(pal), id = _arrivalOf[k] ?? 0, zh = Lang.of(context);
+    String l(String en, String z) => zh ? z : en;
     var body = <Widget>[];
     var cta = <Widget>[];
+    var grow = false;
     Widget? note;
-    Widget go({VoidCallback? onTap, Key? key}) => _Btn('继续', key: key, ink: ink, onTap: onTap);
+    Widget go({VoidCallback? onTap, Key? key}) => _Btn(l('Continue', '继续'), key: key, ink: ink, onTap: onTap);
     switch (k) {
       case 'welcome':
         return _cnWelcome(i, k, pal, mq, id);
       case 'why':
         final sp = springOn;
-        final w = sp ? [for (final x in _springWhy) (x.$1, _cnWhyIcon[x.$1]!, x.$4)] : [('lose', Ph.scale, '减重'), ('snack', Ph.cookie, '戒掉夜宵'), ('balance', Ph.smiley, '每天感觉更好')];
+        // Bluemoon keeps its own drawings (Ph.cn) and "Ramadan" as the last answer, so the first ones read as an
+        // everyday fasting app (Tengbo, 2026-11-29); 轻伴 has no Ramadan at all
+        final w = sp
+            ? [for (final x in _springWhy) (x.$1, _cnWhyIcon[x.$1]!, x.$4)]
+            : [
+                ('lose', Ph.cn(Ph.scale, _miScale), l('Lose weight', '减重')),
+                ('snack', Ph.cn(Ph.cookie, _miFork), l('Stop eating late at night', '戒掉夜宵')),
+                ('balance', Ph.cn(Ph.smiley, _miHeart), l('Feel better day to day', '每天感觉更好')),
+                if (!isChina) ('ramadan', _miMoon, l('Ramadan', '斋月')),
+              ];
         final say = {
-              'lose': '稍后还有几个小问题，关于你的起点。',
-              'balance': '一天一天，稳稳的节奏。',
-              'snack': '等下由你来定几点停止进食。',
+              // while Ramadan mode is off for the launch (ramadanOn), the answer is still asked and kept, and promises nothing
+              'ramadan': ramadanOn ? l('Ramadan mode will be ready, dawn to sunset.', '斋月模式会准备好，从黎明到日落。') : l('Thanks. Ramadan mode is still on its way.', '谢谢。斋月模式还在路上。'),
+              'lose': l('Later, a few quick questions about where you start.', '稍后还有几个小问题，关于你的起点。'),
+              'balance': l('A steady rhythm, one day at a time.', '一天一天，稳稳的节奏。'),
+              'snack': l('Soon you pick when you stop eating.', '等下由你来定几点停止进食。'),
               'rhythm': '一天一天，稳稳的节奏。',
               'habit': '不着急，一次一小步。',
             }[ob.whyLast] ??
             '';
         body = [
-          _cnHead(ink, '你为什么想断食呢？', '可以多选，想到哪个选哪个。'),
+          _cnHead(ink, l('What brings you here?', '你为什么想断食呢？'), l('Pick all that apply.', '可以多选，想到哪个选哪个。')),
           for (final x in w)
             Padding(
               padding: const EdgeInsets.only(bottom: 10),
@@ -345,8 +368,11 @@ extension _Cn on SetupState {
         cta = [go(onTap: ob.why.isEmpty ? null : next)];
       case 'before':
         body = [
-          _cnHead(ink, '以前断过食吗？', '没断过也没关系，我陪你慢慢来。'),
-          for (final o in [('first', Ph.footprints, '这是第一次', '那就从温和的 ${ratio(13, 11)} 开始'), ('before', Ph.sealCheck, '以前断过', '那就从经典的 ${ratio(16, 8)} 开始')])
+          _cnHead(ink, l('Fasted before?', '以前断过食吗？'), l('It’s fine if not. We’ll go slowly.', '没断过也没关系，我陪你慢慢来。')),
+          for (final o in [
+            ('first', Ph.footprints, l('This is my first time', '这是第一次'), zh ? '那就从温和的 ${ratio(13, 11)} 开始' : 'Start with the gentle ${ratio(13, 11)}'),
+            ('before', Ph.sealCheck, l('I’ve fasted before', '以前断过'), zh ? '那就从经典的 ${ratio(16, 8)} 开始' : 'Start with the classic ${ratio(16, 8)}'),
+          ])
             Padding(
               padding: const EdgeInsets.only(bottom: 10),
               child: _CnOpt(
@@ -366,22 +392,28 @@ extension _Cn on SetupState {
         ];
         cta = [go(onTap: next)];
       case 'hours':
-        body = _cnHours(ink, pal);
+        body = _cnHours(ink, pal, zh);
         cta = [go(onTap: next)];
       case 'start':
-        body = _cnStart(ink, pal);
+        body = _cnStart(ink, pal, zh);
         cta = [go(onTap: next)];
       case 'safety':
         // 性别 above the health answers (0.276.0, Tengbo picked "甲 放在健康那一步"): 男 drops 怀孕或哺乳期
-        final opts = [if (ob.sex != 'm') ('preg', '怀孕或哺乳期'), ('diab', '我在服用糖尿病药物'), ('ed', '我有过进食障碍'), ('none', '都不是')];
+        final opts = [
+          if (ob.sex != 'm') ('preg', l('Pregnant or breastfeeding', '怀孕或哺乳期')),
+          ('diab', l('I take medication for diabetes', '我在服用糖尿病药物')),
+          ('ed', l('I have had an eating disorder', '我有过进食障碍')),
+          ('none', l('None of these', '都不是')),
+        ];
         Widget lab(String t, double top) => Padding(
               padding: EdgeInsets.only(top: top, bottom: 10),
               child: _cnMid(t, TextStyle(fontSize: 13, fontWeight: FontWeight.w600, height: 1.3, color: ink.label2)),
             );
         body = [
-          _cnHead(ink, '再多了解你一点', '这样我才能照顾好你。'),
-          lab('性别（可不选）', 0),
-          Row(children: [
+          _cnHead(ink, l('A little about you', '再多了解你一点'), l('So Bluemoon fits you.', isChina ? '这样我才能照顾好你。' : '让轻伴更适合你。')),
+          // 性别 is 轻伴's question alone (0.276.0)
+          if (isChina) lab('性别（可不选）', 0),
+          if (isChina) Row(children: [
             for (final o in const [('f', '女'), ('m', '男')]) ...[
               if (o.$1 != 'f') const SizedBox(width: 10),
               Expanded(
@@ -403,7 +435,7 @@ extension _Cn on SetupState {
               ),
             ],
           ]),
-          lab('下面有符合你的情况吗？可以多选。', 22),
+          lab(l('Is any of this true for you? Pick all that apply.', '下面有符合你的情况吗？可以多选。'), isChina ? 22 : 0),
           for (final o in opts)
             Padding(
               padding: const EdgeInsets.only(bottom: 10),
@@ -426,7 +458,7 @@ extension _Cn on SetupState {
           if (ob.risky)
             Padding(
               padding: const EdgeInsets.fromLTRB(8, 4, 8, 0),
-              child: Text('关怀模式让轻伴更温和：断食更短，没有连续天数，也没有长时间断食。开始前请先咨询医生。', textAlign: TextAlign.center, style: TextStyle(fontSize: 14, height: 1.4, color: ink.label)),
+              child: Text(l('Care mode keeps Bluemoon gentle: shorter fasts, no streaks, no long fasts. Please talk to your doctor first.', '关怀模式让轻伴更温和：断食更短，没有连续天数，也没有长时间断食。开始前请先咨询医生。'), textAlign: TextAlign.center, style: TextStyle(fontSize: 14, height: 1.4, color: ink.label)),
             ),
         ];
         cta = [go(onTap: ob.safe.isEmpty ? null : next)];
@@ -496,16 +528,16 @@ extension _Cn on SetupState {
         // the birthday gives the age (and makes the day a free day each year). The wheel starts on a made-up date and
         // nothing is set until it has been turned, so 继续 waits for it.
         body = [
-          _cnHead(ink, '你的生日是哪天？', '只用来算年龄，我不会告诉别人。'),
+          _cnHead(ink, l('When’s your birthday?', '你的生日是哪天？'), l('Only for your age. Nobody else sees it.', '只用来算年龄，我不会告诉别人。')),
           // the date large in the middle like the hour, the time and the weight (Tengbo, 2026-12-21: "其他的数据 居中
           // 放大 保持一致性"): the numbers large, 年 月 日 small beside them as 斤 is; pale until the wheel has been turned
-          _cnDate(ink, ob.bdDraft, set: ob.bday != null),
+          _cnDate(ink, ob.bdDraft, zh, set: ob.bday != null),
           Padding(
             padding: const EdgeInsets.only(top: 10),
             child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
               ob.bday == null
-                  ? ConstrainedBox(constraints: const BoxConstraints(minHeight: 28), child: Center(child: Text('转一转滚轮', key: const ValueKey('obBdHint'), style: TextStyle(fontSize: 14, height: 1.45, color: ink.label2))))
-                  : _cnChip('${ob.ageNow} 岁', ink, key: const ValueKey('obAge')),
+                  ? ConstrainedBox(constraints: const BoxConstraints(minHeight: 28), child: Center(child: Text(l('Turn the wheel', '转一转滚轮'), key: const ValueKey('obBdHint'), style: TextStyle(fontSize: 14, height: 1.45, color: ink.label2))))
+                  : _cnChip(zh ? '${ob.ageNow} 岁' : 'Age ${ob.ageNow}', ink, key: const ValueKey('obAge')),
             ]),
           ),
           SizedBox(height: _cnShort ? 4 : 14),
@@ -516,7 +548,7 @@ extension _Cn on SetupState {
               value: ob.bdDraft,
               minYear: Now.dt().year - 100,
               maxYear: Now.dt().year - 13,
-              zh: true,
+              zh: zh,
               band: ink.fill,
               ink: ink.label,
               onChanged: (d) => refresh(() {
@@ -526,25 +558,38 @@ extension _Cn on SetupState {
             ),
           ),
         ];
-        cta = [go(key: const ValueKey('obBodyNext'), onTap: ob.bday == null ? null : next), _cnSkipBody(ink)];
+        cta = [go(key: const ValueKey('obBodyNext'), onTap: ob.bday == null ? null : next), _cnSkipBody(ink, zh)];
       case 'weight':
-        body = _cnWeight(ink, pal);
-        cta = [go(key: const ValueKey('obWtNext'), onTap: next), _cnSkipBody(ink)];
+        body = _cnWeight(ink, pal, zh);
+        cta = [go(key: const ValueKey('obWtNext'), onTap: next), _cnSkipBody(ink, zh)];
       case 'goal':
-        body = _cnGoal(ink, pal);
+        body = _cnGoal(ink, pal, zh);
         cta = [
           go(key: const ValueKey('obGoalNext'), onTap: () {
             ob.bodyDone = true;
             next();
           }),
         ];
+      case 'import':
+        // Bluemoon alone: fasts from another app, the last question (0.312.0: the same page on the new frame)
+        grow = true;
+        body = _impBody(ink, zh, l, (t, d) => [_cnHead(ink, t, d)]);
+        cta = ob.imp != null
+            ? [go(key: const ValueKey('obImpNext'), onTap: next)]
+            : [
+                _Btn(l('Choose a file', '选择文件'), key: const ValueKey('obImpChoose'), ink: ink, onTap: () => pickAndRead(context, s, onSetup: _gotImport)),
+                _Btn(l('Not now', '暂时不用'), key: const ValueKey('obImpSkip'), ink: ink, quiet: true, onTap: next),
+              ];
+        // where the file is, and that it is read on the phone: over the button like the line on the sky page, so the
+        // button stays at the height it has on every page
+        if (ob.imp == null) note = _impWhere(ink, l);
     }
-    return _cnFrame(i, k, ink, bg, body, cta, id, mq, note: note);
+    return _cnFrame(i, k, ink, bg, body, cta, id, mq, note: note, grow: grow);
   }
 
   /// 跳过 on the birthday and the weight: the whole starting point leaves the flow and keeps nothing; You're set
   /// takes its place as a new arrival.
-  Widget _cnSkipBody(_Ink ink) => _Btn('跳过', key: const ValueKey('obBodySkip'), ink: ink, quiet: true, onTap: () {
+  Widget _cnSkipBody(_Ink ink, bool zh) => _Btn(zh ? '跳过' : 'Skip', key: const ValueKey('obBodySkip'), ink: ink, quiet: true, onTap: () {
         refresh(() {
           ob.skip = true;
           ob.bodyDone = false;
@@ -583,7 +628,8 @@ extension _Cn on SetupState {
     if (st == 'soft' && was != id) Haptics.play('nope');
   }
 
-  List<Widget> _cnHours(_Ink ink, Palette pal) {
+  List<Widget> _cnHours(_Ink ink, Palette pal, bool zh) {
+    String l(String en, String z) => zh ? z : en;
     final risky = ob.risky, before = ob.before, prof = Profile(fastedBefore: before, safety: risky);
     String stOf(String id) => planStatus(id, prof, const []).st;
     final sug = risky || !before ? '13' : '16';
@@ -594,25 +640,25 @@ extension _Cn on SetupState {
     final hours = cnHours(), p = planById(ob.plan!, ob.ch(s.customH));
     final h = hours.contains(p.fast) ? p.fast : hours.lastWhere((x) => x <= p.fast, orElse: () => hours.first);
     final soft = ob.plan != 'custom' && stOf(ob.plan!) == 'soft';
-    final nick = {'13': '最温和。', '16': '经典之选。', '18': '更长的一段。', '20': '一天一顿。'}[ob.plan] ?? '你自己的节奏。';
+    final nick = {'13': l('The gentle one.', '最温和。'), '16': l('The classic.', '经典之选。'), '18': l('A longer stretch.', '更长的一段。'), '20': l('One main meal.', '一天一顿。')}[ob.plan] ?? l('Your own rhythm.', '你自己的节奏。');
     final Widget line = soft
-        ? _cnLine(planStepNote(true), ink, key: const ValueKey('obStepNote'), strong: true)
+        ? _cnLine(planStepNote(zh), ink, key: const ValueKey('obStepNote'), strong: true)
         : ob.plan == 'custom' && h < shortUnder && !risky
-            ? _cnLine(shortLine[1], ink, key: const ValueKey('obShort'))
+            ? _cnLine(shortLine[zh ? 1 : 0], ink, key: const ValueKey('obShort'))
             : risky
-                ? _cnLine('长时间断食会一直对你关闭。', ink, key: const ValueKey('obCareLine'))
+                ? _cnLine(l('Longer fasts stay off for you.', '长时间断食会一直对你关闭。'), ink, key: const ValueKey('obCareLine'))
                 : springOn
                     ? _cnLine('过年吃得丰盛，先从 ${ratio(13, 11)} 或 ${ratio(16, 8)} 慢慢回到节奏。', ink, key: const ValueKey('obSpringPlan'))
                     : _cnLine(nick, ink, key: const ValueKey('obNick'));
     return [
-      _cnHead(ink, '每天想断多久？', '滑一滑尺子，选个舒服的。以后随时能改。'),
-      _cnRead(ink, Text('$h', key: const ValueKey('obBigN'), style: _cnBig(ink)), '小时'),
+      _cnHead(ink, l('How long each day?', '每天想断多久？'), l('Slide to pick. You can change it later.', '滑一滑尺子，选个舒服的。以后随时能改。')),
+      _cnRead(ink, Text('$h', key: const ValueKey('obBigN'), style: _cnBig(ink)), l('hours', '小时')),
       Padding(
         padding: const EdgeInsets.only(top: 10),
         child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
           _cnChip(ratio(h, 24 - h), ink, key: const ValueKey('obRatio')),
-          if (ob.plan == sug) ...[const SizedBox(width: 8), _cnChip('推荐', ink, key: const ValueKey('obTag'), fill: _cnMark(ink), on: ink.check != null ? _cnOnMark(ink) : ink.onBtn)],
-          if (soft) ...[const SizedBox(width: 8), _cnChip('进阶', ink, key: const ValueKey('obTag'), fill: ink.btn, on: ink.onBtn)],
+          if (ob.plan == sug) ...[const SizedBox(width: 8), _cnChip(l('Recommended', '推荐'), ink, key: const ValueKey('obTag'), fill: _cnMark(ink), on: ink.check != null ? _cnOnMark(ink) : ink.onBtn)],
+          if (soft) ...[const SizedBox(width: 8), _cnChip(l('Advanced', '进阶'), ink, key: const ValueKey('obTag'), fill: ink.btn, on: ink.onBtn)],
         ]),
       ),
       line,
@@ -632,27 +678,31 @@ extension _Cn on SetupState {
         ink: ink.label,
         ahead: _cnAhead(pal),
         mark: _cnMark(ink),
-        semanticLabel: '每天断食多久',
-        semanticValue: (v) => '$v 小时',
+        semanticLabel: l('Hours of fasting each day', '每天断食多久'),
+        semanticValue: (v) => zh ? '$v 小时' : '$v hours',
         onChanged: cnPickHours,
       )),
     ];
   }
 
   // ---------- 几点: the same arc, the mark still and the day sliding under it ----------
-  List<Widget> _cnStart(_Ink ink, Palette pal) {
+  List<Widget> _cnStart(_Ink ink, Palette pal, bool zh) {
+    String l(String en, String z) => zh ? z : en;
     final p = planById(ob.plan ?? '13', ob.ch(s.customH));
     final a = ob.start.split(':'), mins = int.parse(a[0]) * 60 + int.parse(a[1]), v = (mins / 15).round() % 96;
     final uh = mins / 60, eh = (uh + p.fast) % 24, next = uh + p.fast >= 24;
-    final title = ob.has('snack') ? '晚上几点就不吃了？' : (ob.before ? '平时几点开始断食？' : '打算几点开始断食？');
+    final title = ob.has('snack') ? l('Stop eating when?', '晚上几点就不吃了？') : (ob.before ? l('Your usual start?', '平时几点开始断食？') : l('When will you start?', '打算几点开始断食？'));
     return [
-      _cnHead(ink, title, '也就是吃完最后一餐的时间。以后随时能改。'),
+      _cnHead(ink, title, l('When your last meal ends. Change it any time.', '也就是吃完最后一餐的时间。以后随时能改。')),
       _cnRead(ink, Text(ob.start, key: const ValueKey('obStart'), style: _cnBig(ink)), ''),
       Padding(
         padding: const EdgeInsets.only(top: 10),
-        child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [_cnChip('断食到${next ? '次日' : ''} ${clockH(eh)}', ink, key: const ValueKey('obUntil'))]),
+        // the English line is the longest chip of setup: it shrinks to the page rather than run off a narrow phone with large text
+        child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+          Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: _cnChip(zh ? '断食到${next ? '次日' : ''} ${clockH(eh)}' : 'Fast until ${clockH(eh)}${next ? ' tomorrow' : ''}', ink, key: const ValueKey('obUntil')))),
+        ]),
       ),
-      _cnLine('进食 ${clockH(eh)} 至 ${clockH(uh)}。', ink, key: const ValueKey('obWin')),
+      _cnLine(zh ? '进食 ${clockH(eh)} 至 ${clockH(uh)}。' : 'Eat ${clockH(eh)} to ${clockH(uh)}.', ink, key: const ValueKey('obWin')),
       _Bleed(Ruler(
         key: const ValueKey('obStartRuler'),
         shape: RulerShape.arcSlide,
@@ -666,7 +716,7 @@ extension _Cn on SetupState {
         ink: ink.label,
         ahead: _cnAhead(pal),
         mark: _cnMark(ink),
-        semanticLabel: '开始断食的时间',
+        semanticLabel: l('When your fast starts', '开始断食的时间'),
         semanticValue: (x) => '${_two(x ~/ 4)}:${_two(x % 4 * 15)}',
         onChanged: (x) => refresh(() => ob.start = '${_two(x ~/ 4)}:${_two(x % 4 * 15)}'),
       )),
@@ -674,20 +724,21 @@ extension _Cn on SetupState {
   }
 
   // ---------- 体重 and 目标: a straight ruler ----------
-  String _cnUnit(String u) => u == 'kg' ? '公斤' : '斤';
+  String _cnUnit(String u, bool zh) => u == 'kg' ? (zh ? '公斤' : 'kg') : (u == 'lb' ? (zh ? '磅' : 'lb') : '斤');
 
-  ({int lo, int hi, int cur}) _cnWt() {
-    final units = weightUnits(true);
+  ({int lo, int hi, int cur}) _cnWt(bool zh) {
+    final units = weightUnits(zh);
     if (!units.contains(ob.unit)) ob.unit = units.first;
-    final r = {'kg': (30, 250), 'jin': (70, 420)}[ob.unit]!;
+    final r = {'kg': (30, 250), 'lb': (70, 420), 'jin': (70, 420)}[ob.unit]!;
     return (lo: r.$1, hi: r.$2, cur: kgTo(ob.kg, ob.unit).round().clamp(r.$1, r.$2));
   }
 
-  List<Widget> _cnWeight(_Ink ink, Palette pal) {
-    final w = _cnWt(), units = weightUnits(true);
+  List<Widget> _cnWeight(_Ink ink, Palette pal, bool zh) {
+    String l(String en, String z) => zh ? z : en;
+    final w = _cnWt(zh), units = weightUnits(zh);
     return [
-      _cnHead(ink, '方便问一下\n你的体重吗？', '放心，我不会告诉别人，只有你知我知。', minH: 150),
-      _cnRead(ink, Text('${w.cur}', key: const ValueKey('obWt'), style: _cnBig(ink)), _cnUnit(ob.unit)),
+      _cnHead(ink, l('Mind sharing\nyour weight?', '方便问一下\n你的体重吗？'), l('Only you see it. It’s never shared.', '放心，我不会告诉别人，只有你知我知。'), minH: 150),
+      _cnRead(ink, Text('${w.cur}', key: const ValueKey('obWt'), style: _cnBig(ink)), _cnUnit(ob.unit, zh)),
       const SizedBox(height: 26),
       _Bleed(Ruler(
         key: ValueKey('obWtRuler-${ob.unit}'),
@@ -701,8 +752,8 @@ extension _Cn on SetupState {
         ink: ink.label,
         ahead: _cnAhead(pal),
         mark: _cnMark(ink),
-        semanticLabel: '现在的体重',
-        semanticValue: (v) => '$v ${_cnUnit(ob.unit)}',
+        semanticLabel: l('Weight now', '现在的体重'),
+        semanticValue: (v) => '$v ${_cnUnit(ob.unit, zh)}',
         onChanged: (v) => refresh(() {
           ob.kg = toKg(v.toDouble(), ob.unit);
           if (ob.goal != null && goalVal() == null) ob.goal = null; // the goal's choices follow today's weight
@@ -711,11 +762,11 @@ extension _Cn on SetupState {
       const SizedBox(height: 18),
       Center(
         child: SizedBox(
-          width: 200,
+          width: units.length > 2 ? 290 : 200,
           child: Row(key: const ValueKey('obUnit'), children: [
             for (final u in units) ...[
               if (u != units.first) const SizedBox(width: 10),
-              Expanded(child: _CnPill(key: ValueKey('unit-$u'), label: _cnUnit(u), on: ob.unit == u, ink: ink, onTap: () => refresh(() => ob.unit = u))),
+              Expanded(child: _CnPill(key: ValueKey('unit-$u'), label: _cnUnit(u, zh), on: ob.unit == u, ink: ink, onTap: () => refresh(() => ob.unit = u))),
             ],
           ]),
         ),
@@ -723,15 +774,16 @@ extension _Cn on SetupState {
     ];
   }
 
-  List<Widget> _cnGoal(_Ink ink, Palette pal) {
-    final w = _cnWt(), lo = (w.cur * .8).ceil(), gv = goalVal(), u = _cnUnit(ob.unit);
+  List<Widget> _cnGoal(_Ink ink, Palette pal, bool zh) {
+    String l(String en, String z) => zh ? z : en;
+    final w = _cnWt(zh), lo = (w.cur * .8).ceil(), gv = goalVal(), u = _cnUnit(ob.unit, zh), none = l('Not set', '不设');
     return [
-      _cnHead(ink, '心里有个\n目标体重吗？', '没有也没关系，可以先不设。', minH: 150),
+      _cnHead(ink, l('A goal weight\nin mind?', '心里有个\n目标体重吗？'), l('It’s fine to leave it open.', '没有也没关系，可以先不设。'), minH: 150),
       // the words are smaller than a number; the line keeps the number's height so the ruler below never moves
-      SizedBox(height: 80, child: Center(child: _cnRead(ink, Text(gv == null ? '不设' : '$gv', key: const ValueKey('obGoal'), style: _cnBig(ink, size: gv == null ? 60 : 76)), gv == null ? '' : u))),
+      SizedBox(height: 80, child: Center(child: _cnRead(ink, Text(gv == null ? none : '$gv', key: const ValueKey('obGoal'), style: _cnBig(ink, size: gv == null ? 60 : 76)), gv == null ? '' : u))),
       Padding(
         padding: const EdgeInsets.only(top: 10),
-        child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [_cnChip('现在 ${w.cur} $u', ink, key: const ValueKey('obNow'))]),
+        child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [_cnChip('${l('Now', '现在')} ${w.cur} $u', ink, key: const ValueKey('obNow'))]),
       ),
       const SizedBox(height: 26),
       _Bleed(Ruler(
@@ -743,12 +795,12 @@ extension _Cn on SetupState {
         major: 5,
         gap: 10,
         // the scale ends at today's weight, which means no goal
-        label: (v) => v == w.cur ? '不设' : (v % 5 == 0 && w.cur - v > 2 ? '$v' : null),
+        label: (v) => v == w.cur ? none : (v % 5 == 0 && w.cur - v > (zh ? 2 : 5) ? '$v' : null),
         ink: ink.label,
         ahead: _cnAhead(pal),
         mark: _cnMark(ink),
-        semanticLabel: '目标体重',
-        semanticValue: (v) => v == w.cur ? '不设' : '$v $u',
+        semanticLabel: l('Goal weight', '目标体重'),
+        semanticValue: (v) => v == w.cur ? none : '$v $u',
         onChanged: (v) => refresh(() => ob.goal = v >= w.cur ? null : toKg(v.toDouble(), ob.unit)),
       )),
     ];
@@ -761,10 +813,12 @@ extension _Cn on SetupState {
   double cnCutRadius(Size z) => math.min(z.width * .4275, z.height * (z.height < 700 ? .17 : .2));
 
   Widget _cnWelcome(int i, String k, Palette pal, MediaQueryData mq, int id) {
+    final zh = Lang.of(context);
+    String l(String en, String z) => zh ? z : en;
     final ink = _cnInk(pal), cta = [
-      _Btn('开始', ink: ink, onTap: next),
+      _Btn(l('Get started', '开始'), ink: ink, onTap: next),
       // for people who already have an account: sign in and their backup brings them straight to Today
-      if (!s.cloud.signedIn) _SignInLine(ink: ink, zh: true, onTap: signIn),
+      if (!s.cloud.signedIn) _SignInLine(ink: ink, zh: zh, onTap: signIn),
     ];
     if (!springOn) {
       // 天色: the sky of the questions, the moon waiting to be lit (drag it)
@@ -773,12 +827,12 @@ extension _Cn on SetupState {
         const Spacer(flex: 2),
         _Slot(slotKey(k), bs),
         SizedBox(height: bs == 236 ? 18 : 10),
-        Text('轻伴', textAlign: TextAlign.center, style: TextStyle(fontSize: 48, fontWeight: FontWeight.w700, height: 1.2, letterSpacing: 2, color: ink.label)),
+        Text(l('Bluemoon', '轻伴'), textAlign: TextAlign.center, style: TextStyle(fontSize: 48, fontWeight: FontWeight.w700, height: 1.2, letterSpacing: zh ? 2 : -1.2, color: ink.label)),
         Padding(
-          // every one of these lines ends in a 。: centred by its ink like the titles (cnHang)
-          padding: EdgeInsets.only(top: 8, left: cnHang('。') * MediaQuery.textScalerOf(context).scale(17)),
+          // every one of the 中文 lines ends in a 。: centred by its ink like the titles (cnHang)
+          padding: EdgeInsets.only(top: 8, left: zh ? cnHang('。') * MediaQuery.textScalerOf(context).scale(17) : 0),
           child: _Swap(
-            text: ob.filled ? '月亮圆了，就是一次断食完成。' : (reduce ? '跟着天空走的断食。' : '拖一拖月亮。'),
+            text: ob.filled ? l('A full moon is a finished fast.', '月亮圆了，就是一次断食完成。') : (reduce ? l('Fasting that follows the sky.', '跟着天空走的断食。') : l('Drag the moon.', '拖一拖月亮。')),
             style: TextStyle(fontSize: 17, height: 1.4, color: ink.label2),
             align: TextAlign.center,
           ),
@@ -868,7 +922,7 @@ extension _Cn on SetupState {
             child: DefaultTextStyle(
               style: TextStyle(fontFamily: kFont, fontSize: 17, color: ink.label, letterSpacing: -.2),
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                if (top) Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: _top(i, k, ink, n, true)),
+                if (top) Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: _top(i, k, ink, n, Lang.of(context))),
                 Expanded(
                   child: grow
                       // the spacers share the room; with big text on a small phone it scrolls instead of cutting off
@@ -910,10 +964,10 @@ class _CnCompass extends StatelessWidget {
   final double t, size;
   final _Ink ink;
   final ({double rise, double set})? az; // null in the polar night or day: the dial alone
-  final bool southUp;
+  final bool southUp, zh;
   final String rise, set;
   final Color mark;
-  const _CnCompass({super.key, required this.t, required this.ink, required this.size, required this.az, required this.southUp, required this.rise, required this.set, required this.mark});
+  const _CnCompass({super.key, required this.t, required this.ink, required this.size, required this.az, required this.southUp, required this.rise, required this.set, required this.mark, this.zh = true});
 
   static double ph(double t, double delay, double dur, [Curve c = Curves.linear]) => c.transform(((t - delay) / dur).clamp(0.0, 1.0));
 
@@ -941,9 +995,9 @@ class _CnCompass extends StatelessWidget {
       width: size,
       height: size,
       child: Stack(children: [
-        Positioned.fill(child: RepaintBoundary(child: CustomPaint(painter: _CompassPainter(t: t, ink: ink, az: az, southUp: southUp, mark: mark, r: r)))),
-        end('skyRise', '日出', rise, dx, 1),
-        end('skySet', '日落', set, -dx, endOp),
+        Positioned.fill(child: RepaintBoundary(child: CustomPaint(painter: _CompassPainter(t: t, ink: ink, az: az, southUp: southUp, mark: mark, r: r, zh: zh)))),
+        end('skyRise', zh ? '日出' : 'Sunrise', rise, dx, 1),
+        end('skySet', zh ? '日落' : 'Sunset', set, -dx, endOp),
       ]),
     );
   }
@@ -953,9 +1007,9 @@ class _CompassPainter extends CustomPainter {
   final double t, r;
   final _Ink ink;
   final ({double rise, double set})? az;
-  final bool southUp;
+  final bool southUp, zh;
   final Color mark;
-  _CompassPainter({required this.t, required this.ink, required this.az, required this.southUp, required this.mark, required this.r});
+  _CompassPainter({required this.t, required this.ink, required this.az, required this.southUp, required this.mark, required this.r, this.zh = true});
 
   /// Where the needle points, in degrees clockwise from north, [walk] of the way through the day: from the sunrise bearing
   /// through the noon side (the south with the south on top) to the sunset bearing.
@@ -997,10 +1051,10 @@ class _CompassPainter extends CustomPainter {
         ..strokeCap = StrokeCap.round);
     }
     // the four directions; the east and the west a little stronger, they are what the page is about
-    for (final (ch, d) in const [('北', 0.0), ('东', 90.0), ('南', 180.0), ('西', 270.0)]) {
+    for (final (ch, en, d) in const [('北', 'N', 0.0), ('东', 'E', 90.0), ('南', 'S', 180.0), ('西', 'W', 270.0)]) {
       final strong = d == 90 || d == 270;
       final tp = TextPainter(
-          text: TextSpan(text: ch, style: TextStyle(fontSize: (strong ? 19 : 16) * math.max(k, .85), fontWeight: FontWeight.w700, height: 1, color: strong ? ink.label : ink.label2)),
+          text: TextSpan(text: zh ? ch : en, style: TextStyle(fontFamily: zh ? null : kFont, fontSize: (strong ? 19 : 16) * math.max(k, .85), fontWeight: FontWeight.w700, height: 1, color: strong ? ink.label : ink.label2)),
           textDirection: TextDirection.ltr)
         ..layout();
       tp.paint(canvas, at(d, r - 30 * k) - Offset(tp.width / 2, tp.height / 2));
@@ -1039,5 +1093,5 @@ class _CompassPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_CompassPainter o) => o.t != t || o.ink != ink || o.az != az || o.southUp != southUp || o.mark != mark || o.r != r;
+  bool shouldRepaint(_CompassPainter o) => o.t != t || o.ink != ink || o.az != az || o.southUp != southUp || o.mark != mark || o.r != r || o.zh != zh;
 }
