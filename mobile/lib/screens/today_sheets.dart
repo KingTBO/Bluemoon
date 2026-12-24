@@ -8,7 +8,6 @@ import '../core/season.dart';
 import '../native/haptics.dart';
 import '../state/season.dart';
 import '../state/store.dart';
-import '../ui/day_arc.dart';
 import '../ui/day_ring.dart';
 import '../ui/fmt.dart';
 import '../ui/icons.dart';
@@ -30,10 +29,6 @@ import '../core/now.dart';
 export 'body_sheet.dart' show nowTx, nowSheet, pullNowSheet;
 
 int _now() => Now.ms();
-
-/// The ring of the day in 月亮和太阳 (0.313.0) is 轻伴's; Bluemoon's "Moon and sun" keeps the arc of 0.311.0 until Tengbo
-/// says it gets the ring too. True gives it to both.
-bool skyRingAll = false;
 
 /// Swap the open sheet for another (the web app replaces the sheet's content).
 void _swap(BuildContext c, void Function() open) {
@@ -581,12 +576,11 @@ void skySheet(BuildContext context, Store s) {
 }
 
 /// The sheet behind the place pill of the new Today, whose pill names the place and the clock time of the sky's next
-/// turn (0.301.0), so the line says that. Under it one card with a picture of the day and its three numbers. In 轻伴 the
-/// picture is the 24 hours as a ring ([DayRing], 0.313.0), gold where the sun is up and the night's blue where it is not,
-/// the sun where the clock has it, how long the day is in the middle and the two clock times beside it, sunrise on the
-/// left. Bluemoon, which has this sheet since 0.311.0, keeps the arc over a horizon that 0.309.0 drew ([DayArc]) until
-/// Tengbo says the ring is for it too: [skyRingAll]. Where the sun does not rise or set (the polar night or day) there
-/// is no day to draw, and the two rows stand as before.
+/// turn (0.301.0), so the line says that. Under it one card with a picture of the day and its three numbers: the 24
+/// hours as a ring ([DayRing], 0.313.0, in both apps), gold where the sun is up and the night's blue where it is
+/// not, the sun where the clock has it, how long the day is in the middle and the two clock times beside it, sunrise on
+/// the left. Where the sun does not rise or set (the polar night or day) there is no day to draw, and the two rows stand
+/// as before.
 class _CnSky extends StatelessWidget {
   final Store s;
   final CnBodyLook cn;
@@ -608,49 +602,6 @@ class _CnSky extends StatelessWidget {
     }
     // the day's length from the two times as they are written, so the three numbers agree to the minute
     final len = (((sun.set * 60).round() - (sun.rise * 60).round()) % 1440 + 1440) % 1440;
-    if (!(isChina || skyRingAll)) {
-      Widget foot(String name, String at, CrossAxisAlignment side, Key key) => Column(crossAxisAlignment: side, children: [
-            Text(name, style: TextStyle(fontSize: 13, height: 1.3, color: pal.label2)),
-            Text(at, key: key, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600, height: 1.25, color: pal.label, fontFeatures: const [FontFeature.tabularFigures()])),
-          ]);
-      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        head,
-        Container(
-          key: const ValueKey('skyDay'),
-          margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
-          decoration: BoxDecoration(color: pal.card, borderRadius: BorderRadius.circular(14)),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Stack(children: [
-              ExcludeSemantics(
-                child: DayArc(
-                  key: const ValueKey('skyArc'),
-                  rise: sun.rise,
-                  set: sun.set,
-                  hour: sk.hp,
-                  line: pal.label2.withValues(alpha: cn.paper ? .7 : .8),
-                  horizon: cn.paper ? pal.separator : pal.label3.withValues(alpha: .4),
-                  sun: cn.lit,
-                  card: pal.card,
-                ),
-              ),
-              // under the arc's top, over the horizon
-              Positioned(
-                left: 0,
-                right: 0,
-                top: DayArc.ground - 30,
-                child: Text(l('Daylight ${hmTxt(len, false)}', '白天 ${hmTxt(len, true)}'), key: const ValueKey('skyLen'), textAlign: TextAlign.center, style: TextStyle(fontSize: 13, height: 1.3, color: pal.label2, fontFeatures: const [FontFeature.tabularFigures()])),
-              ),
-            ]),
-            const SizedBox(height: 8),
-            Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-              foot(l('Sunrise', '日出'), clockH(sun.rise), CrossAxisAlignment.start, const ValueKey('skyRise')),
-              foot(l('Sunset', '日落'), clockH(sun.set), CrossAxisAlignment.end, const ValueKey('skySet')),
-            ]),
-          ]),
-        ),
-      ]);
-    }
     // the ring's colours from the sun's real height there through this day, from the middle of the day once round
     final noon = sun.rise + ((sun.set - sun.rise + 24) % 24) / 2;
     final tints = [
