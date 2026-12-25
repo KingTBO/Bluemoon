@@ -1,0 +1,35 @@
+# The TestFlight gate (Tengbo, 2026-12-05): nothing is merged into the native app's branch while the previous iPhone
+# build is still waiting for TestFlight App Review, so internal and external testers always test the same build.
+# Red = hold the merge (the log names the build). Once Apple approves it, re-run this check (or push) and merge.
+# Reads App Store Connect with the same API key as the iPhone action (mobile/tool/testflight_gate.mjs).
+name: TestFlight gate
+on:
+  pull_request:
+    branches: [claude/project-thread-k4bkq4]
+    types: [opened, synchronize, reopened, ready_for_review]
+permissions:
+  contents: read
+jobs:
+  gate:
+    name: TestFlight gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    env:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Is the last external build approved?
+        run: |
+          mkdir -p "$RUNNER_TEMP/asc"
+          printf '%s' "$ASC_PRIVATE_KEY" > "$RUNNER_TEMP/asc/AuthKey_$ASC_KEY_ID.p8"
+          chmod 600 "$RUNNER_TEMP/asc/AuthKey_$ASC_KEY_ID.p8"
+          node mobile/tool/testflight_gate.mjs "$RUNNER_TEMP/asc/AuthKey_$ASC_KEY_ID.p8" "$(jq -r .appId mobile/design/brand.json)"
+      - name: Remove the key
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/asc"

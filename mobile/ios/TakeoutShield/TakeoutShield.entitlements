@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- Apple's Screen Time interface (Family Controls), granted to the team for distribution 2026-12-20 -->
+	<key>com.apple.developer.family-controls</key>
+	<true/>
+	<!-- the running fast's goal, shared by the app (TakeoutShield.share); this extension is only ever built into 轻伴 -->
+	<key>com.apple.security.application-groups</key>
+	<array>
+		<string>group.app.bluemoon.fasting.cn</string>
+	</array>
+	<!-- the time left on the page comes from the widgets' snapshot, in the keychain group the app shares with its extensions -->
+	<key>keychain-access-groups</key>
+	<array>
+		<string>$(AppIdentifierPrefix)app.fasting.widgets</string>
+	</array>
+</dict>
+</plist>

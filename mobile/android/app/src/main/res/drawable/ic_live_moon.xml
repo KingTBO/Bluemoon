@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The running fast at night in the status bar: a crescent moon. Android draws status bar icons in one colour,
+     so a full disc read as a white dot (Tengbo, 2026-11-29); the colour 3D moon is live_moon_3d, beside the words. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M11.09,3.25A8.8,8.8 0,1 0,20.52 14.21A7.4,7.4 0,0 1,11.09 3.25Z"/>
+</vector>

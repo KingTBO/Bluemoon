@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Moon wallpaper (MoonWallpaper.kt): its card in Android's wallpaper picker -->
+<wallpaper xmlns:android="http://schemas.android.com/apk/res/android"
+    android:thumbnail="@drawable/wp_thumb"
+    android:description="@string/wp_desc"
+    android:showMetadataInPreview="true"/>
