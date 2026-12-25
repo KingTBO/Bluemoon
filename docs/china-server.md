@@ -56,8 +56,10 @@ Setting it up (Tengbo, once):
 
 1. OSS console (oss.console.aliyun.com) → 开通 → 创建 Bucket: a name such as `qingban-backup-<4 letters>`, 地域
    华东1（杭州）, 存储类型 标准存储, 本地冗余, 读写权限 **私有**, 版本控制 **开通** (an overwritten copy is kept).
-2. That bucket → 数据管理 → 生命周期 → 创建规则: 前缀 `qingban/`, 文件过期 30 天后删除, and 历史版本 30 天后删除. Backups are
-   kept 30 days, so an account deleted in the app is gone from every copy within 30 days (say so in the privacy policy).
+2. That bucket → 数据管理 → 生命周期 → 创建规则: 前缀 `qingban/`, 文件过期 **25** 天后删除, and 历史版本 **1** 天后删除
+   (文件碎片 7 天). With 版本控制 on, an expired file first becomes a 历史版本 and its own days start then, so the two add up; the
+   rest is Alibaba's own delay of a day or two. An account deleted in the app must be gone from every copy within 30 days: the
+   隐私政策 says so. (30 + 30, as this page said until 24 December 2026, would have kept copies for 60.) Leave 一键配置 alone.
 3. RAM console → 用户 → 创建用户 `backup` (OpenAPI 调用访问 only), save its AccessKey yourself. 权限策略 → 创建权限策略 →
    脚本编辑, with your bucket name in place of BUCKET, then give it to `backup`. It can add and read copies, not delete:
    ```json
@@ -75,7 +77,7 @@ Setting it up (Tengbo, once):
 If the server is ever lost: new ECS, `bash install.sh`, `bash install.sh backup` with the same bucket and AccessKey
 (on a new server this makes a new key for future copies; keep the old key for the old ones), then
 `bash install.sh restore live`, paste the OLD key and type 恢复. Lost the key: delete `/etc/qingban/backup.env`, run `bash install.sh backup`
-again for a new key; older copies stay unreadable and drop out after 30 days.
+again for a new key; older copies stay unreadable and drop out within 30 days.
 
 Cost: OSS standard storage about 0.09 元/GB/月, internal traffic free, a few requests a day; today's copies are well
 under 1 MB each, so well under 1 元 a month (prices from Alibaba Cloud community pages, 2026; the console shows the real
@@ -175,7 +177,9 @@ no shop, no forum and no paid services.
    `http://<ip>` address stays open for older test builds; close it once nobody has one.
 5. 公安联网备案 at https://beian.mps.gov.cn within 30 days of the site opening, website and app each (Alibaba's 数据码 covers
    only the website: https://help.aliyun.com/zh/icp-filing/basic-icp-service/using-data-code-for-public-security-network-filing).
-   Its number and badge then go in the footer of the three pages. Never put the 数据码 in this repo.
+   The website's was approved on 25 December 2026: 沪公网安备31010602010883号, with the police badge (`gongan.png`, theirs, never
+   redrawn) and a link to its record, in the footer of the three pages; it stays there as long as the site is up. The app's own
+   comes within 30 days of its release. Never put the 数据码 in this repo.
 
 To change the pages later: merge the change, then `bash install.sh site` again. The 隐私政策 must be changed in the same pull
 request as anything that changes what 轻伴 collects, where it goes or how long it is kept.
