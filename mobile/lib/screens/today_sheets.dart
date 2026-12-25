@@ -1178,6 +1178,9 @@ class _EndSheetState extends State<_EndSheet> {
     const feels = ['easy', 'ok', 'hard'];
     final feelLbl = [l('Easy', '轻松'), l('Okay', '还行'), l('Hard', '有点难')];
     final env = widget.envelope, wish = widget.wish;
+    // on the new Today the sheet is in ink as the page's other sheets are (0.315.0): the mark by the goal and the main
+    // button, where the yellow was. Not in the envelope, which has its own red
+    final ink = newToday && !env;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       // the envelope's flap and seal stand above: the words begin under them
       if (env) const SizedBox(height: SpringEnvelope.under),
@@ -1191,10 +1194,27 @@ class _EndSheetState extends State<_EndSheet> {
           builder: (c, v, _) => hoursText(v),
         ),
       ),
+      // the goal's line reads as it does in "Your last fast" (0.315.0): the same words in the same weight, with the
+      // ink mark once the goal was reached. The season's envelope keeps its own quiet line: its flap and seal say it
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
-        child: Text(done ? l('Your $goal goal, reached', '你的 ${goal.replaceAll(' 小时', '小时')}目标，达成了') : l('of your $goal goal', '目标是 ${goal.replaceAll(' 小时', '小时')}'),
-            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: pal.label2)),
+        child: Row(children: [
+          if (done && ink) ...[
+            Container(
+              key: const ValueKey('endMark'),
+              width: 20,
+              height: 20,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(color: pal.label, shape: BoxShape.circle),
+              child: LineIcon(LineIcon.check, size: 14, stroke: 3, color: pal.bg),
+            ),
+            const SizedBox(width: 8),
+          ],
+          Expanded(
+            child: Text(done ? l('Your $goal goal, reached', '你的 ${goal.replaceAll(' 小时', '小时')}目标，达成了') : l('of your $goal goal', '目标是 ${goal.replaceAll(' 小时', '小时')}'),
+                style: ink ? TextStyle(fontSize: 16, height: 1.3, fontWeight: FontWeight.w600, color: pal.label) : TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: pal.label2)),
+          ),
+        ]),
       ),
       if (wish != null)
         Padding(
@@ -1244,8 +1264,13 @@ class _EndSheetState extends State<_EndSheet> {
         ),
       if (ask) SaveCard(s: s, again: again),
       // in the envelope the button is the envelope's red: the everyday yellow fights it
-      Btn(l('Start eating window', '开始进食窗口'), fill: env ? SpringEnvelope.ink(pal.dark) : null, ink: env ? (pal.dark ? const Color(0xFF2A1410) : SpringCard.paper) : null, onTap: () => Navigator.of(context).pop()),
-      Btn(l('Edit times', '修改时间'), sec: true, onTap: () {
+      Btn(l('Start eating window', '开始进食窗口'),
+          key: const ValueKey('endGo'),
+          fill: env ? SpringEnvelope.ink(pal.dark) : (ink ? pal.label : null),
+          ink: env ? (pal.dark ? const Color(0xFF2A1410) : SpringCard.paper) : (ink ? pal.bg : null),
+          onTap: () => Navigator.of(context).pop()),
+      // one quiet line, as in "Your last fast": it is the step used least
+      Btn(l('Edit times', '修改时间'), key: const ValueKey('endEdit'), quiet: true, onTap: () {
         final ctx = Navigator.of(context).context;
         Navigator.of(context).pop();
         final latest = s.fasts.firstWhere((x) => x.id == f.id, orElse: () => f);

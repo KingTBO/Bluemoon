@@ -7,11 +7,20 @@
 // plan (a 16 hour plan never lists the 18 hour stage, however long the fast ran). Care mode keeps the hours, the times
 // and the feel; a Ramadan fast has no such sheet. Signed out, it keeps the offer to sign in that the end of this fast
 // made (SaveCard), until its ✕ or a sign-in.
+//
+// Since 0.315.0 the stages are one line of time, in both apps (Tengbo, 2026-12-25, of the sheet on his phone: "我觉得
+// 我们需要可以改进一下这个UI"; from three ways on real pages he picked "乙 一条时间线" over the same sheet tidied and over
+// the line with a moon beside the hours). The hours stand on the sheet itself, no card round them; under them the
+// stages go down one line, each with its sign, its name and the clock time the fast came to it; from "Fat burning
+// speeds up" on the line is the body's warm orange and that row says for how long, once (the sentence under the
+// stages said it a second time). The sheet wears the page's colours as "Your plan" does: ink where the yellow was, and
+// in 轻伴's 节后轻断季 the paper, seal red and Song digits. "Edit times" is one quiet line: it is the step used least.
 import 'dart:math' as math;
 
 import 'package:flutter/cupertino.dart';
 
 import '../core/core.dart';
+import '../core/edition.dart';
 import '../native/haptics.dart';
 import '../state/store.dart';
 import '../ui/body_signs.dart';
@@ -20,8 +29,11 @@ import '../ui/icons.dart';
 import '../ui/l10n.dart';
 import '../ui/sheet.dart';
 import '../ui/theme.dart';
+import '../ui/sky.dart';
+import 'body_cn.dart' show CnBodyLook;
 import 'body_sheet.dart' show FuelColors, nowTx;
 import 'eat_again.dart';
+import 'friends_sky_cn.dart' show cnSong;
 import 'save_card.dart';
 import 'today_sheets.dart' show editFastSheet;
 import '../core/now.dart';
@@ -37,17 +49,25 @@ Fast? lastSheetFast(Store s) {
   return f;
 }
 
+/// The page's colours for the sheet, as "Your plan" and "Moon and sun" have them (0.309.0): the paper's in 轻伴's
+/// 节后轻断季, the phone's own everywhere else. Null on the Today of before 0.311.0.
+CnBodyLook? _look(BuildContext context) => newToday ? CnBodyLook.of(SkyScope.of(context), Palette.of(context)) : null;
+Widget _sheet(Store s, Fast f, CnBodyLook? cn) => cn?.wrap(_LastSheet(s: s, f: f, cn: cn)) ?? _LastSheet(s: s, f: f);
+SheetLook? _frame(CnBodyLook? cn) => cn != null && cn.paper ? cn.sheet : null;
+
 void lastFastSheet(BuildContext context, Store s) {
   final f = lastSheetFast(s);
   if (f == null) return;
-  showSheet(context, (c) => _LastSheet(s: s, f: f));
+  final cn = _look(context);
+  showSheet(context, (c) => _sheet(s, f, cn), look: _frame(cn));
 }
 
 /// The same sheet under a finger: Today's swipe up after a fast. Null where a tap would open nothing.
 SheetPull? pullLastSheet(BuildContext context, Store s) {
   final f = lastSheetFast(s);
   if (f == null) return null;
-  return SheetPull.start(context, (c) => _LastSheet(s: s, f: f));
+  final cn = _look(context);
+  return SheetPull.start(context, (c) => _sheet(s, f, cn), look: _frame(cn));
 }
 
 /// The stages a finished fast passed: the ones it reached that begin inside its plan (the first always).
@@ -67,10 +87,16 @@ double? flameSpell(Fast f) {
   return h - flameFromH;
 }
 
+/// The stage signs' circle on the line of time, in points.
+const double lastSign = 34;
+
 class _LastSheet extends StatefulWidget {
   final Store s;
   final Fast f;
-  const _LastSheet({required this.s, required this.f});
+
+  /// The page's colours (null on the Today of before 0.311.0, which keeps the phone's own with the yellow).
+  final CnBodyLook? cn;
+  const _LastSheet({required this.s, required this.f, this.cn});
   @override
   State<_LastSheet> createState() => _LastSheetState();
 }
@@ -82,17 +108,20 @@ class _LastSheetState extends State<_LastSheet> {
   Widget build(BuildContext context) {
     final zh = Lang.of(context), pal = Palette.of(context), fc = FuelColors(pal.dark), z = zh ? 1 : 0, s = widget.s, f = widget.f;
     String l(String en, String zz) => zh ? zz : en;
+    final cn = widget.cn, paper = cn?.paper ?? false;
     final t = _now(), hrs = hours(f), done = isDone(f), goal = durTxt(f.goalH, zh), cm = s.care;
     final m = (hrs * 60).round(), a = m ~/ 60, b = m % 60;
-    final big = TextStyle(fontSize: 44, fontWeight: FontWeight.w600, height: 1.05, letterSpacing: -1, color: pal.label, fontFeatures: const [FontFeature.tabularFigures()]);
-    final small = big.copyWith(fontSize: 22, letterSpacing: 0);
+    // the mark and the warm colour: ink and the body's orange, and on the season's paper its seal red for both
+    final mark = cn == null ? pal.tint : (paper ? cn.lit : pal.label), onMark = cn == null ? pal.onTint : (paper ? cn.onLit : pal.bg);
+    final hot = paper ? cn!.lit : fc.fat, hotInk = paper ? cn!.litInk : fc.fatInk;
+    final big = TextStyle(fontFamily: paper ? cnSong : null, fontSize: 48, fontWeight: FontWeight.w600, height: 1.05, letterSpacing: -1, color: pal.label, fontFeatures: const [FontFeature.tabularFigures()]);
+    final small = big.copyWith(fontSize: 22, letterSpacing: 0, color: pal.label2);
     final num = TextStyle(fontSize: 13, height: 1.3, color: pal.label2, fontFeatures: const [FontFeature.tabularFigures()]);
 
-    final hero = Container(
+    // the hours are the sheet's own first line: no card round them, so the one card below is the fast's line of time
+    final hero = Padding(
       key: const ValueKey('lastHero'),
-      margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(color: pal.card, borderRadius: BorderRadius.circular(14)),
+      padding: const EdgeInsets.fromLTRB(20, 2, 20, 22),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text.rich(
           TextSpan(children: [
@@ -107,11 +136,12 @@ class _LastSheetState extends State<_LastSheet> {
         Row(children: [
           if (done) ...[
             Container(
+              key: const ValueKey('lastMark'),
               width: 20,
               height: 20,
               alignment: Alignment.center,
-              decoration: BoxDecoration(color: pal.tint, shape: BoxShape.circle),
-              child: LineIcon(LineIcon.check, size: 14, stroke: 3, color: pal.onTint),
+              decoration: BoxDecoration(color: mark, shape: BoxShape.circle),
+              child: LineIcon(LineIcon.check, size: 14, stroke: 3, color: onMark),
             ),
             const SizedBox(width: 8),
           ],
@@ -131,59 +161,67 @@ class _LastSheetState extends State<_LastSheet> {
       ]),
     );
 
-    // ----- the stages it passed, in one row (two rows on a long plan) -----
+    // ----- the stages it passed, down one line of time -----
     final passed = stagesPassed(f), spell = flameSpell(f);
-    Widget stage(int i) {
-      final id = body[i].id, hot = id == 'switch';
-      // every stage here was passed, so each wears the "done" look of "Your body now" (gold ring, gold sign); grey ones
-      // read as not reached (Tengbo, 2026-12-05). The flame keeps its own orange.
-      return Column(key: ValueKey('lastStage$i'), children: [
-        Container(
-          width: 40,
-          height: 40,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: hot ? fc.fat.withValues(alpha: pal.dark ? .2 : .14) : (pal.dark ? pal.tint.withValues(alpha: .16) : const Color(0xFFFFF7D1)),
-            border: hot ? null : Border.all(color: pal.tint, width: 1.5),
-            shape: BoxShape.circle,
-          ),
-          child: hot ? const Flame(size: 22, box: 24) : StageSign(id, size: 20, color: pal.dark ? pal.tint : const Color(0xFF7A5C00)),
-        ),
-        const SizedBox(height: 6),
-        // the time first, so the times stay in line when a name takes two lines
-        Text(clockMs(f.start + body[i].from * H), style: num.copyWith(fontSize: 12)),
-        const SizedBox(height: 1),
-        Text(nowTx[id]!.n[z], textAlign: TextAlign.center, style: TextStyle(fontSize: 12.5, height: 1.25, fontWeight: FontWeight.w600, color: hot ? fc.fatInk : pal.label)),
-      ]);
-    }
-
-    final stages = Container(
-      margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-      padding: const EdgeInsets.fromLTRB(8, 14, 8, 14),
-      decoration: BoxDecoration(color: pal.card, borderRadius: BorderRadius.circular(14)),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        LayoutBuilder(builder: (context, box) {
-          final per = math.min(passed.length, 4), w = box.maxWidth / per;
-          return Wrap(alignment: WrapAlignment.center, runSpacing: 12, children: [for (final i in passed) SizedBox(width: w, child: stage(i))]);
-        }),
-        if (spell != null) ...[
-          const SizedBox(height: 12),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Padding(padding: EdgeInsets.only(top: 1), child: Flame(size: 16, box: 18)),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Text(
-                  l('Fat burning sped up for ${durTxt(spell, false)} of this fast.', '这次断食中，脂肪燃烧加快了 ${durTxt(spell, true)}。'),
-                  key: const ValueKey('lastSpell'),
-                  style: TextStyle(fontSize: 14, height: 1.4, color: pal.label),
-                ),
+    // where fat burning sped up: from that row on the line is warm
+    final hotAt = spell == null ? -1 : passed.indexWhere((i) => body[i].id == 'switch');
+    Widget line(bool show, bool warm) => Expanded(
+          child: Container(width: 2, color: !show ? const Color(0x00000000) : (warm ? hot.withValues(alpha: .6) : pal.label3.withValues(alpha: .45))),
+        );
+    Widget stage(int k) {
+      final i = passed[k], id = body[i].id, lit = k == hotAt, last = k == passed.length - 1;
+      return IntrinsicHeight(
+        key: ValueKey('lastStage$i'),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          SizedBox(
+            width: lastSign,
+            child: Column(children: [
+              line(k > 0, hotAt >= 0 && k > hotAt),
+              // every stage here was passed, so each sign stands in full ink, never grey (grey read as not reached:
+              // Tengbo, 2026-12-05); the flame keeps its own orange, and on the season's paper it is the seal's red
+              Container(
+                width: lastSign,
+                height: lastSign,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(color: lit ? hot.withValues(alpha: pal.dark ? .2 : .14) : pal.fill, shape: BoxShape.circle),
+                child: lit && !paper ? const Flame(size: 19, box: 20) : StageSign(id, size: 17, color: lit ? hotInk : pal.label),
               ),
+              line(!last, hotAt >= 0 && k >= hotAt),
             ]),
           ),
-        ],
-      ]),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 14),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
+                Text(nowTx[id]!.n[z], style: TextStyle(fontSize: 16, height: 1.25, fontWeight: FontWeight.w600, color: pal.label)),
+                // how long fat burning had sped up, said here and nowhere else on the sheet
+                if (lit)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 1),
+                    child: Text(
+                      l('For ${durTxt(spell!, false)} of this fast', '持续了 ${durTxt(spell, true)}'),
+                      key: const ValueKey('lastSpell'),
+                      style: TextStyle(fontSize: 13, height: 1.3, color: hotInk),
+                    ),
+                  ),
+              ]),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Center(child: Text(clockMs(f.start + body[i].from * H), style: num.copyWith(fontSize: 15))),
+        ]),
+      );
+    }
+
+    final stages = Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      child: Container(
+        key: const ValueKey('lastStages'),
+        padding: const EdgeInsets.fromLTRB(14, 4, 16, 4),
+        decoration: BoxDecoration(color: pal.card, borderRadius: BorderRadius.circular(14)),
+        child: Column(children: [for (var k = 0; k < passed.length; k++) stage(k)]),
+      ),
     );
 
     const feels = ['easy', 'ok', 'hard'];
@@ -201,7 +239,7 @@ class _LastSheetState extends State<_LastSheet> {
       if (!cm) ...[label(l('Stages you passed', '这次经过的阶段')), stages],
       label(l('How did it feel?', '感觉怎么样？')),
       Padding(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        padding: EdgeInsets.fromLTRB(16, 0, 16, s.saveAskOn(f) ? 16 : 8),
         child: Seg(
           key: const ValueKey('lastFeel'),
           labels: feelLbl,
@@ -214,7 +252,8 @@ class _LastSheetState extends State<_LastSheet> {
         ),
       ),
       if (s.saveAskOn(f)) SaveCard(s: s, again: s.saveAskN > 1),
-      Btn(l('Edit times', '修改时间'), sec: true, onTap: () {
+      // one quiet line: of all the sheet it is used least, and as a grey bar it was its largest button
+      Btn(l('Edit times', '修改时间'), key: const ValueKey('lastEdit'), quiet: true, onTap: () {
         final ctx = Navigator.of(context).context;
         Navigator.of(context).pop();
         final latest = s.fasts.firstWhere((x) => x.id == f.id, orElse: () => f);
