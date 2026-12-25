@@ -51,4 +51,6 @@ th { font-weight: 600; color: var(--soft); }
 
 footer { border-top: 1px solid var(--line); padding-top: 12px; padding-bottom: max(20px, env(safe-area-inset-bottom)); font-size: 14px; color: var(--soft); display: flex; flex-wrap: wrap; gap: 0 20px; }
 footer a { color: var(--soft); display: inline-flex; align-items: center; min-height: 44px; }
+footer .ga { gap: 6px; }
+footer .ga img { flex: none; }
 .wide { max-width: 960px; }

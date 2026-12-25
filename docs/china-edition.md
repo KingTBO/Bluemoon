@@ -442,8 +442,8 @@ The 备案 is approved (24 December 2026; website 沪ICP备2026072439号-1, app 
 (`legalUrl` in `mobile/lib/core/edition.dart`) and Me ends with the app's number and beian.miit.gov.cn under it (`cnFiling`):
 the ministry's 2023 notice on APP备案, item 8, asks for both, so neither may be taken out. Left:
 
-- 公安联网备案 for the website by 23 January 2027, and for the app within 30
-  days of its release.
+- 公安联网备案 for the app within 30 days of its release. (The website's is done: 沪公网安备31010602010883号, in the footer of its
+  three pages since 0.315.1.)
 - Remove `CN_ONETAP_DIAG` (above). Keep mainland China unticked in the global Bluemoon's availability.
 - Withdrawing the 同意 to anonymous counting needs an e-mail or deleting the app today; a switch in Me would be better (PIPL, Article 15).
 

@@ -74,7 +74,7 @@ write_caddyfile() {
 }
 
 # The website's pages (supabase/china/site), swapped in only when all of them arrived
-SITE_FILES="index.html style.css icon.png moon.png privacy/index.html terms/index.html"
+SITE_FILES="index.html style.css icon.png moon.png gongan.png privacy/index.html terms/index.html"
 site_files() {
   local t f; t=$(mktemp -d)
   mkdir -p "$t/privacy" "$t/terms"
