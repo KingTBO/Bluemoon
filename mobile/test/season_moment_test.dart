@@ -22,6 +22,7 @@ import 'package:fasting_app/state/season.dart';
 import 'package:fasting_app/ui/sheet.dart' show Btn;
 import 'package:fasting_app/ui/spring_look.dart';
 import 'package:fasting_app/ui/spring_moment.dart';
+import 'package:fasting_app/ui/theme.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -382,7 +383,49 @@ void main() {
       await end(t);
       expect(find.text('提前结束'), findsOneWidget);
       expect(find.byType(SpringEnvelopeTop), findsNothing);
-      expect(t.widget<Btn>(find.widgetWithText(Btn, '开始进食窗口')).fill, isNull);
+      // ink since 0.315.0 (the yellow before): the page's own colour, and never the envelope's red
+      final go = t.widget<Btn>(find.widgetWithText(Btn, '开始进食窗口'));
+      expect(go.fill, Palette(false).label);
+      expect(go.ink, Palette(false).bg);
+      expect(k('endMark'), findsNothing, reason: 'no mark for a goal not reached');
+      expect((t.widget<Container>(k('sheetFrame')).decoration as BoxDecoration).color, Palette(false).bg, reason: 'the plain sheet');
+      await rest(t);
+    });
+
+    // 0.315.0, with the line of time in "Your last fast" (Tengbo, 2026-12-25, picked "乙 一条时间线"): the sheet that ends a
+    // fast speaks the same way, ink where the yellow was and "Edit times" one quiet line
+    for (final (china, dark) in [(true, false), (true, true), (false, false), (false, true)]) {
+      testWidgets('outside the envelope the sheet is in ink: the mark, the button, a quiet "Edit times" (${china ? '轻伴' : 'Bluemoon'}${dark ? ', dark' : ''})', (t) async {
+        await openFast(t, inH: 16.2, at: noon, china: china, season: false, dark: dark);
+        await end(t);
+        final pal = Palette(dark);
+        expect(find.byType(SpringEnvelopeTop), findsNothing);
+        expect((t.widget<Container>(k('endMark')).decoration as BoxDecoration).color, pal.label);
+        final line = find.text(china ? '你的 16小时目标，达成了' : 'Your 16 h goal, reached');
+        expect(t.widget<Text>(line).style!.color, pal.label, reason: 'the goal line in full ink beside its mark');
+        expect(t.getRect(k('endMark')).center.dy, closeTo(t.getRect(line).center.dy, 1.5));
+        expect(t.getRect(k('endMark')).left, 16);
+        final go = t.widget<Btn>(k('endGo'));
+        expect(go.fill, pal.label);
+        expect(go.ink, pal.bg);
+        expect(t.getSize(k('endGo')).height, greaterThanOrEqualTo(44));
+        final edit = t.widget<Btn>(k('endEdit'));
+        expect(edit.quiet, isTrue);
+        expect(t.getSize(k('endEdit')).height, greaterThanOrEqualTo(44));
+        expect(t.getRect(k('endEdit')).top, greaterThanOrEqualTo(t.getRect(k('endGo')).bottom));
+        expect(t.takeException(), isNull);
+        await rest(t);
+      });
+    }
+
+    testWidgets('in the envelope only "Edit times" changed: the quiet goal line and the red button are as they were', (t) async {
+      await openFast(t, inH: 16.2, at: noon);
+      await end(t);
+      expect(find.byType(SpringEnvelopeTop), findsOneWidget);
+      expect(k('endMark'), findsNothing);
+      expect(t.widget<Text>(find.text('你的 16小时目标，达成了')).style!.fontWeight, FontWeight.w500);
+      expect(t.widget<Btn>(k('endGo')).fill, SpringColors.seal);
+      expect(t.widget<Btn>(k('endEdit')).quiet, isTrue);
       await rest(t);
     });
 
