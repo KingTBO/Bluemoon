@@ -71,13 +71,14 @@ const nowTx = <String, ({List<String> n, List<String> s, List<String> t, List<St
 };
 
 ///
-/// 轻伴 has its own (body_cn.dart, 0.288.0): one page per stage, opened on the stage [at] when a seal round Today's moon
-/// was tapped.
+/// Since 0.288.0 in 轻伴 and 0.314.0 in Bluemoon ([newStages]) the sheet is one page per stage (body_cn.dart), opened
+/// on the stage [at] when a sign round Today's moon was tapped. The sheet below is Bluemoon's of before, behind that
+/// switch.
 void nowSheet(BuildContext context, Store s, {String? at}) {
   final cur = s.cur;
   if (cur == null || s.care) return;
   s.hintDo('body');
-  if (isChina) return cnNowSheet(context, s, at: at);
+  if (newStages) return cnNowSheet(context, s, at: at);
   showSheet(context, (c) => _NowSheet(s: s, at: at));
 }
 
@@ -85,7 +86,7 @@ void nowSheet(BuildContext context, Store s, {String? at}) {
 SheetPull? pullNowSheet(BuildContext context, Store s) {
   if (s.cur == null || s.care) return null;
   s.hintDo('body');
-  if (isChina) return cnPullNowSheet(context, s);
+  if (newStages) return cnPullNowSheet(context, s);
   return SheetPull.start(context, (c) => _NowSheet(s: s));
 }
 

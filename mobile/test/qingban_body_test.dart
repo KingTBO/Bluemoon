@@ -1,8 +1,8 @@
 // 轻伴's "身体此刻" (0.288.0; Tengbo, 2026-12-21: the stages were "还不够清晰", and "点那个印记的时候 弹窗可以看到完整信息 …
 // 我们需要更多的information来back up"; picked "甲 一段一页"): a tap on any seal round Today's moon opens that stage's own
 // page, with the hours it usually takes, when this fast comes to it, what the body does, what she may notice, what she
-// can do. A swipe sideways turns the page. Never a stage beyond the plan, none in Care mode, and Bluemoon keeps its
-// own sheet. Since 0.290.1 no page shows a source (Tengbo, 2026-12-22: "那个出处 都去掉 … 总结 一句话"): one sentence
+// can do. A swipe sideways turns the page. Never a stage beyond the plan, none in Care mode. Bluemoon has the same
+// pages in English since 0.314.0 (test/stage_pages_test.dart). Since 0.290.1 no page shows a source (Tengbo, 2026-12-22: "那个出处 都去掉 … 总结 一句话"): one sentence
 // at the foot says it is general knowledge, and the studies wait behind 参考资料.
 import 'package:fasting_app/cloud/cloud.dart';
 import 'package:fasting_app/core/core.dart';
@@ -136,7 +136,7 @@ void main() {
     expect(t.takeException(), isNull);
   });
 
-  testWidgets('Care mode has no seals to tap and no sheet; in Bluemoon a seal opens its own sheet, "Your body now" (0.311.0)', (t) async {
+  testWidgets('Care mode has no seals to tap and no sheet; in Bluemoon a seal opens the same page in English, "Your body now" (0.314.0)', (t) async {
     await openFast(t, care: true, goal: 13, inH: 9.5);
     expect(k('qbSeal_digest'), findsNothing);
     expect(k('qbSeal_sugar'), findsNothing);
@@ -149,10 +149,11 @@ void main() {
     expect(k('qbDial'), findsOneWidget);
     await t.tap(k('qbSeal_sugar'));
     await step(t, 900);
-    expect(k('cnPages'), findsNothing, reason: '轻伴\'s page for each stage stays 轻伴\'s');
-    expect(k('bodyHero'), findsOneWidget);
+    // 轻伴's page for each stage is Bluemoon's too since 0.314.0 (test/stage_pages_test.dart)
+    expect(k('cnPage2'), findsOneWidget, reason: 'the stage that was tapped is the one open: Stored sugar');
     expect(find.descendant(of: k('sheetFrame'), matching: find.text('Your body now')), findsOneWidget);
-    expect(k('bodyText2'), findsOneWidget, reason: 'the stage that was tapped is the one open: Stored sugar');
+    expect(words(t, 'cnName'), 'Stored sugar');
+    expect(k('bodyText2'), findsNothing, reason: 'the list of before is behind newStagesAll');
   });
 
   testWidgets('on the season\'s paper the sheet is paper too, the name in Song; outside the season it is the system\'s sheet', (t) async {

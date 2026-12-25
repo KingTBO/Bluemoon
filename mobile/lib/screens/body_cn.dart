@@ -6,19 +6,25 @@
 // picture of where the energy comes from stays, below the page.
 //
 // The same limits as "Your body now" everywhere: information, never a score; "加快", never "开始"; no calories and no
-// numbers read off the body; a stage beyond the plan is never listed; Care mode has no such sheet. Bluemoon keeps its
-// own sheet (body_sheet.dart).
+// numbers read off the body; a stage beyond the plan is never listed; Care mode has no such sheet.
+//
+// Bluemoon's too since 0.314.0 (Tengbo, 2026-12-25, of the Today that had come over without it: "why the body stages
+// are not updated tho?"), behind newStages (lib/core/edition.dart): the same pages in English or 中文 by the app's
+// language ([enStage] beside [cnStage]), on the phone's own sheet with the body's warm orange. The paper, the seal red
+// and the name in Song stay 轻伴's season. Its sheet of before is still in body_sheet.dart, behind that switch.
 import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/cupertino.dart';
 
 import '../core/core.dart';
+import '../core/edition.dart';
 import '../core/now.dart';
 import '../state/store.dart';
 import '../ui/body_signs.dart';
 import '../ui/fmt.dart';
 import '../ui/icons.dart';
+import '../ui/l10n.dart';
 import '../ui/sheet.dart';
 import '../ui/sky.dart';
 import '../ui/spring_look.dart';
@@ -78,7 +84,54 @@ const cnBodyNote = '以上仅为一般知识，不涉及医疗建议。断食的
 /// no longer speaks of 细胞自噬 at all (Tengbo, 2026-12-24: "把这个删了 也没有依据和事例").
 const cnBodyRefs = 'Anton et al., Obesity, 2018；Cahill, Annu. Rev. Nutr., 2006；Browning et al., J. Lipid Res., 2012；Klein et al., Am. J. Physiol., 1993；Natalucci et al., Eur. J. Endocrinol., 2005；Anderson, Obesity, 2015；Finnell et al., BMC Complement. Altern. Med., 2018。';
 
-/// "通常在断食的第 12 到 18 小时": the hours a stage usually takes, the same for everyone.
+/// The same pages in English, for Bluemoon (0.314.0). They say what the 中文 says, built on the English the sheet
+/// already had (`nowTx`'s `t` and `m`, body_sheet.dart): "speeds up", never "starts"; no calories, no weight, no
+/// number read off the body; ending the fast is always an option and never a failure. `src` as in [cnStage].
+const enStage = <String, ({String what, String feel, List<String> todo, String src})>{
+  'digest': (
+    what: 'Your stomach and gut are digesting your last meal. Blood sugar rises and insulin rises with it, moving sugar into your cells. What is not needed yet is stored in your liver and muscles. In this stretch your body is storing, not yet using.',
+    feel: 'Comfortably full. There is nothing special to notice yet.',
+    todo: ['Water is fine at any time.', 'Nothing special to do. Carry on with your day.'],
+    src: 'Cahill, 2006',
+  ),
+  'settle': (
+    what: 'Digestion winds down, and blood sugar and insulin drift back to their resting levels. Once insulin is low, your body can draw on the energy it stored more easily: this is the turn from storing to using.',
+    feel: 'Usually nothing. A light hunger may come and pass on its own.',
+    todo: ['You are mostly asleep or busy in this stretch. Carry on as usual.', 'A little hungry? Drink a glass of water and give it a while.'],
+    src: 'Cahill, 2006',
+  ),
+  'sugar': (
+    what: 'With no food coming in, your liver releases the sugar it stored (glycogen) to keep your blood sugar steady, so your brain works as usual. A little more fat is released too.',
+    feel: 'Hunger often comes around your usual mealtimes and eases by itself within an hour or so. Your thoughts may turn to food.',
+    todo: ['Drink water.', 'When hunger comes, find something to do and let it pass.'],
+    src: 'Cahill, 2006; Natalucci et al., 2005',
+  ),
+  'switch': (
+    what: 'Fat release speeds up in this stretch, so more of your energy comes from fat. Your liver still holds a good part of its sugar, and ketones are only starting to rise. Researchers call this the “metabolic switch”. For most people it comes gradually after about 12 hours, earlier or later with your last meal and how active you are.',
+    feel: 'Hunger comes in waves and passes. Energy can dip for a while and come back.',
+    todo: ['Drink plenty of water.', 'Dizzy, a racing heart, or feeling really unwell? End the fast. You can at any time.'],
+    src: 'Anton et al., 2018; Klein et al., 1993; Browning et al., 2012',
+  ),
+  'fat': (
+    what: 'Fat is now the main fuel. Your liver turns part of it into ketones, and ketones keep rising. That is the “new fuel”.',
+    feel: 'Hunger tends to come in waves rather than build. Your breath may smell a little different (that is the ketones), and a mild headache can come in your first long fasts.',
+    todo: ['Drink plenty of water.', 'Tired? Sit down and rest. There is no need to push through.', 'If you feel unwell, end the fast. You can at any time.'],
+    src: 'Cahill, 2006; Browning et al., 2012; Anderson, 2015; Finnell et al., 2018',
+  ),
+  'long': (
+    what: 'Ketones now supply more of your brain’s energy, and your body makes the sugar it still needs. This stretch differs from person to person, so listen to your body even more.',
+    feel: 'You may feel tired, get a headache, feel light-headed when you stand up, or sleep poorly.',
+    todo: ['Drink plenty of water, with a pinch of salt if you feel light-headed.', 'Stand up slowly, and sit down when you are tired.', 'If it does not pass, end the fast. Afterwards eat a little, slowly, at first.'],
+    src: 'Cahill, 2006; Finnell et al., 2018',
+  ),
+};
+
+/// [cnBodyNote] in English.
+const enBodyNote = 'General information, not medical advice. The stages of a fast differ from person to person, so go by your own body.';
+
+/// [cnBodyRefs] in English: the same studies, under "Sources".
+const enBodyRefs = 'Anton et al., Obesity, 2018; Cahill, Annu. Rev. Nutr., 2006; Browning et al., J. Lipid Res., 2012; Klein et al., Am. J. Physiol., 1993; Natalucci et al., Eur. J. Endocrinol., 2005; Anderson, Obesity, 2015; Finnell et al., BMC Complement. Altern. Med., 2018.';
+
 /// One stage's own line for this fast, by her clock: when she came to it, passed it, or will come to it. The stage's
 /// page says it, and so does Today's card while its seal is held (0.290.0).
 String cnStageOwn(int i, {required int start, required double elH, required int t, bool zh = true}) {
@@ -100,6 +153,7 @@ String cnStageOwn(int i, {required int start, required double elH, required int 
   return '${near(at(i), '大约')}到这一段，还有 ${durTxt(b.from - elH, true)}';
 }
 
+/// "通常在断食的第 12 到 18 小时": the hours a stage usually takes, the same for everyone.
 String cnStageHours(BodyStage b, {bool zh = true}) => !zh
     ? (b.to == null ? 'Usually after hour ${b.from} of a fast' : 'Usually hours ${b.from} to ${b.to} of a fast')
     : b.to == null ? '通常在断食的第 ${b.from} 小时以后' : '通常在断食的第 ${b.from} 到 ${b.to} 小时';
@@ -274,11 +328,14 @@ class _CnNowSheetState extends State<CnNowSheet> with SingleTickerProviderStateM
   Widget build(BuildContext context) {
     final k = widget.look, cur = widget.s.cur;
     if (cur == null) return const SizedBox.shrink();
+    // 轻伴 is 中文 only; Bluemoon's pages follow the app's language
+    final zh = isChina || Lang.of(context), z = zh ? 1 : 0;
+    String l(String en, String zz) => zh ? zz : en;
     final reduce = MediaQuery.of(context).disableAnimations;
     final t = Now.ms(), elH = math.max(0.0, (t - cur.start) / H), now = bodyStage(elH), n = bodyShown(elH, cur.goalH);
     final sel = (_sel ?? now).clamp(0, n - 1);
     int at(int i) => cur.start + body[i].from * H;
-    String when(int ms) => dayKey(ms) == dayKey(t) ? clockMs(ms) : nearTxt(ms, t, true);
+    String when(int ms) => dayKey(ms) == dayKey(t) ? clockMs(ms) : nearTxt(ms, t, zh);
     final goalMs = cur.start + (cur.goalH * H).round();
     void go(int i) {
       if (i < 0 || i >= n || i == sel) return;
@@ -325,7 +382,7 @@ class _CnNowSheetState extends State<CnNowSheet> with SingleTickerProviderStateM
                 child: Semantics(
                   button: true,
                   selected: i == sel,
-                  label: '${nowTx[body[i].id]!.n[1]}，${i == now ? '现在' : (i < now ? '已过' : '还没到')}，${when(at(i))}',
+                  label: '${nowTx[body[i].id]!.n[z]}${l(', ', '，')}${i == now ? l('now', '现在') : (i < now ? l('passed', '已过') : l('not yet', '还没到'))}${l(', ', '，')}${when(at(i))}',
                   excludeSemantics: true,
                   child: GestureDetector(
                     key: ValueKey('cnStep$i'),
@@ -357,10 +414,10 @@ class _CnNowSheetState extends State<CnNowSheet> with SingleTickerProviderStateM
 
     // ----- one stage, in full -----
     Widget page(int i) {
-      final b = body[i], tx = cnStage[b.id]!, isNow = i == now, done = i < now;
+      final b = body[i], tx = (zh ? cnStage : enStage)[b.id]!, isNow = i == now, done = i < now;
       final endH = math.min(b.to?.toDouble() ?? double.infinity, cur.goalH), bar = isNow && elH < endH && endH > b.from;
       final endMs = cur.start + (endH * H).round(), toGoal = endH == cur.goalH;
-      final own = cnStageOwn(i, start: cur.start, elH: elH, t: t);
+      final own = cnStageOwn(i, start: cur.start, elH: elH, t: t, zh: zh);
       final secHead = TextStyle(fontSize: 13, height: 1.3, fontWeight: FontWeight.w600, color: k.ink2);
       final secBody = TextStyle(fontSize: 15, height: 1.5, color: k.ink);
       Widget sec(String title, Widget child, {bool first = false}) => Padding(
@@ -376,14 +433,14 @@ class _CnNowSheetState extends State<CnNowSheet> with SingleTickerProviderStateM
               key: const ValueKey('cnChip'),
               padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
               decoration: BoxDecoration(color: isNow ? k.lit : k.tile, borderRadius: BorderRadius.circular(999)),
-              child: Text(isNow ? '现在' : (done ? '已过' : '还没到'), style: TextStyle(fontSize: 12, height: 1.3, fontWeight: FontWeight.w600, color: isNow ? k.onLit : k.ink2)),
+              child: Text(isNow ? l('Now', '现在') : (done ? l('Passed', '已过') : l('Not yet', '还没到')), style: TextStyle(fontSize: 12, height: 1.3, fontWeight: FontWeight.w600, color: isNow ? k.onLit : k.ink2)),
             ),
             const SizedBox(width: 8),
-            Expanded(child: Text(cnStageHours(b), key: const ValueKey('cnHours'), style: TextStyle(fontSize: 13, height: 1.3, color: k.ink2, fontFeatures: _tab))),
+            Expanded(child: Text(cnStageHours(b, zh: zh), key: const ValueKey('cnHours'), style: TextStyle(fontSize: 13, height: 1.3, color: k.ink2, fontFeatures: _tab))),
           ]),
           const SizedBox(height: 10),
           Text(
-            nowTx[b.id]!.n[1],
+            nowTx[b.id]!.n[z],
             key: const ValueKey('cnName'),
             style: TextStyle(fontFamily: k.paper ? cnSong : null, fontSize: 28, height: 1.25, fontWeight: FontWeight.w700, letterSpacing: k.paper ? 1 : -.3, color: k.ink),
           ),
@@ -407,7 +464,7 @@ class _CnNowSheetState extends State<CnNowSheet> with SingleTickerProviderStateM
               width: double.infinity,
               child: Wrap(key: const ValueKey('bodyBarEnds'), alignment: WrapAlignment.spaceBetween, spacing: 8, runSpacing: 2, children: [
                 Text(when(at(i)), style: TextStyle(fontSize: 13, height: 1.3, color: k.ink2, fontFeatures: _tab)),
-                Text(toGoal ? '目标 ${when(goalMs)}' : '下一段约 ${when(endMs)}', style: TextStyle(fontSize: 13, height: 1.3, color: k.ink2, fontFeatures: _tab)),
+                Text(toGoal ? l('Goal ${when(goalMs)}', '目标 ${when(goalMs)}') : l('Next about ${when(endMs)}', '下一段约 ${when(endMs)}'), style: TextStyle(fontSize: 13, height: 1.3, color: k.ink2, fontFeatures: _tab)),
               ]),
             ),
           ],
@@ -418,10 +475,10 @@ class _CnNowSheetState extends State<CnNowSheet> with SingleTickerProviderStateM
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
             decoration: BoxDecoration(color: k.card, borderRadius: BorderRadius.circular(14)),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              sec('身体在做什么', Text(tx.what, style: secBody), first: true),
-              sec('你可能会感觉到', Text(tx.feel, style: secBody)),
+              sec(l('What your body is doing', '身体在做什么'), Text(tx.what, style: secBody), first: true),
+              sec(l('You may notice', '你可能会感觉到'), Text(tx.feel, style: secBody)),
               sec(
-                '可以怎么做',
+                l('What you can do', '可以怎么做'),
                 Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   for (final d in tx.todo)
                     Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -443,10 +500,10 @@ class _CnNowSheetState extends State<CnNowSheet> with SingleTickerProviderStateM
     final fc = k.paper ? _PaperFuel(k) : FuelColors(k.dark);
     final span = math.max(cur.goalH, elH);
     final f = fuelAt(elH);
-    final parts = [(v: f.meal, zh: '上一餐'), (v: f.sugar, zh: '糖'), (v: f.fat, zh: '脂肪')]..sort((a, b) => b.v.compareTo(a.v));
+    final parts = [(v: f.meal, en: 'your last meal', zh: '上一餐'), (v: f.sugar, en: 'sugar', zh: '糖'), (v: f.fat, en: 'fat', zh: '脂肪')]..sort((a, b) => b.v.compareTo(a.v));
     final cs = (MediaQuery.textScalerOf(context).scale(100) / 100).clamp(1.0, 1.35);
     final ticks = [
-      for (final h in fuelTicks(cur.goalH, span)) (h: h, txt: clockMs(cur.start + (h * H).round()), cap: h == 0 ? '开始' : (h == cur.goalH ? '目标' : '')),
+      for (final h in fuelTicks(cur.goalH, span)) (h: h, txt: clockMs(cur.start + (h * H).round()), cap: h == 0 ? l('Start', '开始') : (h == cur.goalH ? l('Goal', '目标') : '')),
     ];
     Widget legend(Color c, String s) => Row(mainAxisSize: MainAxisSize.min, children: [
           Container(width: 8, height: 8, decoration: BoxDecoration(color: c, shape: BoxShape.circle)),
@@ -459,10 +516,10 @@ class _CnNowSheetState extends State<CnNowSheet> with SingleTickerProviderStateM
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(color: k.card, borderRadius: BorderRadius.circular(14)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text('能量从哪里来', style: TextStyle(fontSize: 13, height: 1.3, fontWeight: FontWeight.w600, color: k.ink2)),
+        Text(l('Where your energy comes from', '能量从哪里来'), style: TextStyle(fontSize: 13, height: 1.3, fontWeight: FontWeight.w600, color: k.ink2)),
         const SizedBox(height: 10),
         Semantics(
-          label: '能量来源示意：现在主要是${parts[0].zh}，其次是${parts[1].zh}。',
+          label: l('A rough picture of your energy now: mostly ${parts[0].en}, then ${parts[1].en}.', '能量来源示意：现在主要是${parts[0].zh}，其次是${parts[1].zh}。'),
           image: true,
           child: ExcludeSemantics(
             child: AnimatedBuilder(
@@ -470,15 +527,15 @@ class _CnNowSheetState extends State<CnNowSheet> with SingleTickerProviderStateM
               builder: (context, _) => CustomPaint(
                 key: const ValueKey('fuelPicture'),
                 size: Size(double.infinity, FuelPainter.heightFor(cs)),
-                painter: FuelPainter(span: span, nowH: elH, reveal: Curves.easeOutCubic.transform(_draw.value), fc: fc, ink: k.ink, ink2: k.ink2, knob: k.card, nowTxt: '现在', ticks: ticks, ts: cs, flame: flameAt(elH, cur.goalH) != null),
+                painter: FuelPainter(span: span, nowH: elH, reveal: Curves.easeOutCubic.transform(_draw.value), fc: fc, ink: k.ink, ink2: k.ink2, knob: k.card, nowTxt: l('Now', '现在'), ticks: ticks, ts: cs, flame: flameAt(elH, cur.goalH) != null),
               ),
             ),
           ),
         ),
         const SizedBox(height: 10),
-        ExcludeSemantics(child: Wrap(spacing: 14, runSpacing: 4, children: [legend(fc.meal, '上一餐'), legend(fc.sugar, '糖'), legend(fc.fat, '脂肪')])),
+        ExcludeSemantics(child: Wrap(spacing: 14, runSpacing: 4, children: [legend(fc.meal, l('Last meal', '上一餐')), legend(fc.sugar, l('Sugar', '糖')), legend(fc.fat, l('Fat', '脂肪'))])),
         const SizedBox(height: 10),
-        Text('能量来源的大致示意。因人而异，并非测量。', style: TextStyle(fontSize: 13, height: 1.4, color: k.ink2)),
+        Text(l('A rough picture of where your energy comes from. Bodies differ, and this is not a measurement.', '能量来源的大致示意。因人而异，并非测量。'), style: TextStyle(fontSize: 13, height: 1.4, color: k.ink2)),
       ]),
     );
 
@@ -491,10 +548,10 @@ class _CnNowSheetState extends State<CnNowSheet> with SingleTickerProviderStateM
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 0, 9, 6),
         child: Row(children: [
-          Expanded(child: Text('身体此刻', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, height: 1.2, color: k.ink, letterSpacing: -.3))),
+          Expanded(child: Text(l('Your body now', '身体此刻'), style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, height: 1.2, color: k.ink, letterSpacing: -.3))),
           Semantics(
             button: true,
-            label: '关闭',
+            label: l('Close', '关闭'),
             child: GestureDetector(
               key: const ValueKey('cnClose'),
               behavior: HitTestBehavior.opaque,
@@ -546,14 +603,14 @@ class _CnNowSheetState extends State<CnNowSheet> with SingleTickerProviderStateM
               ),
       ),
       fuel,
-      note(cnBodyNote, key: const ValueKey('cnNote')),
+      note(zh ? cnBodyNote : enBodyNote, key: const ValueKey('cnNote')),
       // the studies, for whoever wants them: one quiet row that unfolds, never on the pages themselves
       Align(
         alignment: Alignment.centerLeft,
         child: Semantics(
           button: true,
           expanded: _refs,
-          label: '参考资料',
+          label: l('Sources', '参考资料'),
           excludeSemantics: true,
           child: GestureDetector(
             key: const ValueKey('cnRefs'),
@@ -564,7 +621,7 @@ class _CnNowSheetState extends State<CnNowSheet> with SingleTickerProviderStateM
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  Text('参考资料', style: TextStyle(fontSize: 13, height: 1.4, color: k.ink2)),
+                  Text(l('Sources', '参考资料'), style: TextStyle(fontSize: 13, height: 1.4, color: k.ink2)),
                   const SizedBox(width: 6),
                   SizedBox(
                     width: 12,
@@ -580,7 +637,7 @@ class _CnNowSheetState extends State<CnNowSheet> with SingleTickerProviderStateM
           ),
         ),
       ),
-      if (_refs) note(cnBodyRefs, key: const ValueKey('cnRefList')),
+      if (_refs) note(zh ? cnBodyRefs : enBodyRefs, key: const ValueKey('cnRefList')),
     ]);
   }
 }

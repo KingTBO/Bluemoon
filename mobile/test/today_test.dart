@@ -7,6 +7,7 @@ import 'dart:io';
 import 'package:fasting_app/native/live.dart';
 import 'package:fasting_app/core/core.dart';
 import 'package:fasting_app/core/days.dart' as days;
+import 'package:fasting_app/core/now.dart';
 import 'package:fasting_app/main.dart';
 import 'package:fasting_app/screens/today_sheets.dart' show cheatSheet;
 import 'package:fasting_app/state/store.dart';
@@ -14,6 +15,8 @@ import 'package:fasting_app/ui/fmt.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'support/clock.dart';
 
 /// The moon keeps a gentle animation running, so tests step time on instead of waiting for everything to settle.
 Future<void> settle(WidgetTester t, [int ms = 1200]) async {
@@ -118,7 +121,10 @@ void main() {
   testWidgets('the streak card says it holds the cheat days, and opens Your streak: the week, then the cheat days', (t) async {
     // two finished fasts (yesterday and the day before) and the cheat day in the bank. Since 0.311.0 the streak is the
     // lower row of Today's card when no fast runs, and steps aside while one does (轻伴's page, 0.287.0)
-    final n = DateTime.now().millisecondsSinceEpoch, y = DateTime.now();
+    // a Tuesday afternoon, so the test reads the same at any hour (in the small hours Today offers the planned start
+    // of the evening before instead of "Start fast", and the test failed from midnight to the morning)
+    pinNow(DateTime(2026, 12, 15, 14), t);
+    final n = Now.ms(), y = Now.dt();
     int at(int back, int h) => DateTime(y.year, y.month, y.day - back, h).millisecondsSinceEpoch;
     final s = await open(t, jsonEncode({
       'v': 1,
