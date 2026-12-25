@@ -1,10 +1,13 @@
-// "Your body now": the fuel picture and the stages of this fast in the sheet, and the stage signs round Today's disc
-// (under the old page's curve until 0.311.0; a Ramadan fast keeps that page, without signs).
+// "Your body now": the rules of the stages, the sheet Bluemoon had until 0.313 (the fuel picture and the stages of this
+// fast in one list; behind newStagesAll since the page per stage came in 0.314.0, test/stage_pages_test.dart), and the
+// stage signs round Today's disc (under the old page's curve until 0.311.0; a Ramadan fast keeps that page, without
+// signs).
 // It stays information: nothing beyond the plan, nothing in Care mode, no numbers read off the picture.
 import 'dart:convert';
 
 import 'package:fasting_app/core/now.dart';
 import 'package:fasting_app/core/core.dart';
+import 'package:fasting_app/core/edition.dart';
 import 'package:fasting_app/main.dart';
 import 'package:fasting_app/screens/body_sheet.dart';
 import 'package:fasting_app/state/store.dart';
@@ -145,154 +148,161 @@ void main() {
     });
   });
 
-  testWidgets('the sheet: the stage now with since when, the fuel picture, then the stages on the person’s own clock', (t) async {
-    final s = await fasting(t, 6);
-    final start = s.cur!.start;
-    expect(k('bodyUp'), findsOneWidget, reason: 'the line’s arrow points up: it is the handle of the sheet');
-    await openBody(t, 'Settling');
-    await settle(t);
-    expect(find.text('Your body now'), findsNWidgets(2), reason: 'the card’s small line and the sheet’s title');
-    expect(t.widget<Text>(k('bodyStage')).data, 'Settling');
-    expect(find.text('Since about ${when(start + 4 * H)}'), findsOneWidget);
-    expect(k('fuelPicture'), findsOneWidget);
-    for (final w in ['Last meal', 'Fat', 'Stages of this fast', 'Digesting', 'Stored sugar', 'About ${when(start + 8 * H)}', 'About ${when(start + 12 * H)}', 'Fat burning speeds up']) {
-      expect(find.text(w), findsOneWidget, reason: w);
-    }
-    expect(find.text('Sugar'), findsOneWidget);
-    expect(find.text('${when(start + 4 * H, cap: true)} · Now'), findsOneWidget);
-    expect(find.text('New fuel'), findsNothing, reason: 'it begins after the 16-hour goal');
-    expect(find.textContaining('%'), findsNothing, reason: 'no numbers are read off the picture');
-    // the stage the body is in is open, with how far into it and what comes next
-    expect(k('bodyText1'), findsOneWidget);
-    expect(k('bodyBar'), findsOneWidget);
-    expect(find.text('2 h in this stage'), findsOneWidget);
-    expect(find.text('Next about ${when(start + 8 * H)}'), findsOneWidget);
-    // another stage opens instead, with what a person may notice where a source says
-    await t.ensureVisible(find.text('Stored sugar'));
-    await t.tap(find.text('Stored sugar'));
-    await settle(t, 600);
-    expect(k('bodyText1'), findsNothing);
-    expect(k('bodyText2'), findsOneWidget);
-    expect(find.text('You may notice'), findsOneWidget);
-    expect(k('bodyBar'), findsNothing, reason: 'only the stage the body is in has a bar');
-    expect(find.textContaining('Natalucci'), findsOneWidget, reason: 'every claim keeps its source');
-  });
+  // Bluemoon's sheet until 0.313: one list that opens stage by stage. It is still there behind newStagesAll
+  // (core/edition.dart); since 0.314.0 Bluemoon opens a page per stage (test/stage_pages_test.dart).
+  group('the sheet of before 0.314.0, behind newStagesAll', () {
+    setUp(() => newStagesAll = false);
+    tearDown(() => newStagesAll = true);
 
-  testWidgets('a seal round Today’s moon opens the sheet on its own stage (0.311.0); the card opens it on the stage now', (t) async {
-    await fasting(t, 9); // digest, settle done; stored sugar now; the switch still ahead
-    expect(signs(t).map((g) => (g.id, g.state)), [('digest', 1), ('settle', 1), ('sugar', 2), ('switch', 0)]);
-    await t.tap(k('qbSeal_digest'));
-    await settle(t);
-    expect(t.widget<Text>(k('bodyStage')).data, 'Stored sugar', reason: 'the head still says where the body is');
-    expect(k('bodyText0'), findsOneWidget, reason: 'the stage that was tapped stands open');
-    expect(k('bodyText2'), findsNothing);
-    expect(k('bodyBar'), findsNothing, reason: 'only the stage the body is in has a bar');
-    await t.tap(find.bySemanticsLabel('Close'));
-    await settle(t);
-    await t.tap(k('qbSeal_switch'));
-    await settle(t);
-    expect(k('bodyText3'), findsOneWidget, reason: 'a stage ahead, inside the plan');
-    expect(t.getRect(k('bodyText3')).bottom, lessThanOrEqualTo(915), reason: 'the list came up to show it');
-    await t.tapAt(const Offset(200, 30)); // beside the sheet: its Close may have gone up with the list
-    await settle(t);
-    expect(k('sheetFrame'), findsNothing);
-    await openBody(t, 'Stored sugar');
-    await settle(t);
-    expect(k('bodyText2'), findsOneWidget);
-    expect(k('bodyBar'), findsOneWidget);
-    expect(t.takeException(), isNull);
-  });
-
-  // at 22:00 the goal falls after midnight, so the sheet says it with its day ("tomorrow 00:30"): both, on purpose
-  for (final at in [DateTime(2026, 12, 15, 14), DateTime(2026, 12, 15, 22)]) {
-    testWidgets('a stage that the goal cuts short counts up to the goal, not past it (${at.hour}:00)', (t) async {
-      final s = await fasting(t, 13.5, at: at);
-      await openBody(t, 'Fat burning speeds up');
+    testWidgets('the sheet: the stage now with since when, the fuel picture, then the stages on the person’s own clock', (t) async {
+      final s = await fasting(t, 6);
+      final start = s.cur!.start;
+      expect(k('bodyUp'), findsOneWidget, reason: 'the line’s arrow points up: it is the handle of the sheet');
+      await openBody(t, 'Settling');
       await settle(t);
-      expect(t.widget<Text>(k('bodyStage')).data, 'Fat burning speeds up');
-      expect(find.text('Goal ${when(s.cur!.start + 16 * H)}'), findsOneWidget);
-      expect(find.textContaining('Next about'), findsNothing);
-      final bar = t.widget<FractionallySizedBox>(find.descendant(of: k('bodyBar'), matching: find.byType(FractionallySizedBox)));
-      expect(bar.widthFactor, closeTo(1.5 / 4, .01));
+      expect(find.text('Your body now'), findsNWidgets(2), reason: 'the card’s small line and the sheet’s title');
+      expect(t.widget<Text>(k('bodyStage')).data, 'Settling');
+      expect(find.text('Since about ${when(start + 4 * H)}'), findsOneWidget);
+      expect(k('fuelPicture'), findsOneWidget);
+      for (final w in ['Last meal', 'Fat', 'Stages of this fast', 'Digesting', 'Stored sugar', 'About ${when(start + 8 * H)}', 'About ${when(start + 12 * H)}', 'Fat burning speeds up']) {
+        expect(find.text(w), findsOneWidget, reason: w);
+      }
+      expect(find.text('Sugar'), findsOneWidget);
+      expect(find.text('${when(start + 4 * H, cap: true)} · Now'), findsOneWidget);
+      expect(find.text('New fuel'), findsNothing, reason: 'it begins after the 16-hour goal');
+      expect(find.textContaining('%'), findsNothing, reason: 'no numbers are read off the picture');
+      // the stage the body is in is open, with how far into it and what comes next
+      expect(k('bodyText1'), findsOneWidget);
+      expect(k('bodyBar'), findsOneWidget);
+      expect(find.text('2 h in this stage'), findsOneWidget);
+      expect(find.text('Next about ${when(start + 8 * H)}'), findsOneWidget);
+      // another stage opens instead, with what a person may notice where a source says
+      await t.ensureVisible(find.text('Stored sugar'));
+      await t.tap(find.text('Stored sugar'));
+      await settle(t, 600);
+      expect(k('bodyText1'), findsNothing);
+      expect(k('bodyText2'), findsOneWidget);
+      expect(find.text('You may notice'), findsOneWidget);
+      expect(k('bodyBar'), findsNothing, reason: 'only the stage the body is in has a bar');
+      expect(find.textContaining('Natalucci'), findsOneWidget, reason: 'every claim keeps its source');
     });
-  }
 
-  testWidgets('past the goal the picture runs on to now, and a stage reached beyond the plan is listed', (t) async {
-    final s = await fasting(t, 19);
-    // past the goal the card names the stage the fast has reached, over "Goal reached. End whenever you like"
-    expect(t.widget<Text>(k('qbStage')).data, 'New fuel');
-    expect(t.widget<Text>(k('qbSub')).data, 'Goal reached. End whenever you like');
-    nowSheet(t.element(k('todayPull')), s);
-    await settle(t);
-    expect(t.widget<Text>(k('bodyStage')).data, 'New fuel');
-    expect(find.text('New fuel'), findsNWidgets(3), reason: 'Today’s card, the sheet’s head and its list');
-    expect(k('bodyBar'), findsNothing, reason: 'nothing counts on past the goal');
-    expect(FuelPainter.lastNow, closeTo(1, .001));
-    expect(find.text('Long fast'), findsNothing);
-  });
+    testWidgets('a seal round Today’s moon opens the sheet on its own stage (0.311.0); the card opens it on the stage now', (t) async {
+      await fasting(t, 9); // digest, settle done; stored sugar now; the switch still ahead
+      expect(signs(t).map((g) => (g.id, g.state)), [('digest', 1), ('settle', 1), ('sugar', 2), ('switch', 0)]);
+      await t.tap(k('qbSeal_digest'));
+      await settle(t);
+      expect(t.widget<Text>(k('bodyStage')).data, 'Stored sugar', reason: 'the head still says where the body is');
+      expect(k('bodyText0'), findsOneWidget, reason: 'the stage that was tapped stands open');
+      expect(k('bodyText2'), findsNothing);
+      expect(k('bodyBar'), findsNothing, reason: 'only the stage the body is in has a bar');
+      await t.tap(find.bySemanticsLabel('Close'));
+      await settle(t);
+      await t.tap(k('qbSeal_switch'));
+      await settle(t);
+      expect(k('bodyText3'), findsOneWidget, reason: 'a stage ahead, inside the plan');
+      expect(t.getRect(k('bodyText3')).bottom, lessThanOrEqualTo(915), reason: 'the list came up to show it');
+      await t.tapAt(const Offset(200, 30)); // beside the sheet: its Close may have gone up with the list
+      await settle(t);
+      expect(k('sheetFrame'), findsNothing);
+      await openBody(t, 'Stored sugar');
+      await settle(t);
+      expect(k('bodyText2'), findsOneWidget);
+      expect(k('bodyBar'), findsOneWidget);
+      expect(t.takeException(), isNull);
+    });
 
-  testWidgets('the picture draws in up to now; with Reduce Motion it is simply there', (t) async {
-    await fasting(t, 8);
-    await openBody(t, 'Stored sugar');
-    await t.pump();
-    await t.pump(const Duration(milliseconds: 60));
-    expect(FuelPainter.lastNow, lessThan(.4));
-    await settle(t, 1500);
-    expect(FuelPainter.lastNow, closeTo(.5, .01));
-    await t.tap(find.bySemanticsLabel('Close'));
-    await settle(t);
-
-    FuelPainter.lastNow = -1;
-    await fasting(t, 8, reduce: true);
-    await openBody(t, 'Stored sugar');
-    await t.pump();
-    await t.pump(const Duration(milliseconds: 60));
-    expect(FuelPainter.lastNow, closeTo(.5, .01));
-  });
-
-  // The build of 2026-12-03 ran at 19:46 UTC, when "Next about tomorrow 00:00" was 36 points too wide for its row.
-  testWidgets('the two labels under the stage bar go one under the other when they do not fit side by side', (t) async {
-    await fasting(t, 8, size: const Size(320, 860)); // a narrow phone: too narrow for both at any hour
-    await openBody(t, 'Stored sugar');
-    await settle(t, 1500);
-    final ends = find.descendant(of: k('bodyBarEnds'), matching: find.byType(Text));
-    expect(ends, findsNWidgets(2));
-    final a = t.getRect(ends.first), b = t.getRect(ends.last), box = t.getRect(k('bodyBarEnds'));
-    expect(b.top, greaterThanOrEqualTo(a.bottom), reason: 'the second label sits under the first');
-    expect(a.left, box.left);
-    expect(b.left, box.left);
-    expect(b.right, lessThanOrEqualTo(box.right + .01), reason: 'nothing runs past the edge');
-    expect(t.takeException(), isNull);
-  });
-
-  testWidgets('the sheet says nothing of autophagy, in English or 中文, and no longer names the study behind that note (0.305.1)', (t) async {
-    await fasting(t, 6);
-    await openBody(t, 'Settling');
-    await settle(t);
-    expect(k('bodyHero'), findsOneWidget);
-    expect(find.textContaining('autophagy'), findsNothing);
-    expect(find.textContaining('animal studies'), findsNothing);
-    expect(find.textContaining('Bagherniya'), findsNothing);
-    expect(find.textContaining('General information, not medical advice. Sources: Anton'), findsOneWidget, reason: 'the foot and its other sources stand');
-    await t.pumpWidget(const SizedBox());
-    await fasting(t, 6, zh: true);
-    await openBody(t, '回落平稳');
-    await settle(t);
-    expect(k('bodyHero'), findsOneWidget);
-    expect(find.textContaining('自噬'), findsNothing);
-    expect(find.textContaining('动物研究'), findsNothing);
-    expect(find.textContaining('Bagherniya'), findsNothing);
-    expect(find.textContaining('仅为一般知识，不是医疗建议。来源：Anton'), findsOneWidget);
-  });
-
-  testWidgets('中文', (t) async {
-    final s = await fasting(t, 6, zh: true);
-    await openBody(t, '回落平稳');
-    await settle(t);
-    expect(find.text('身体此刻'), findsNWidgets(2), reason: 'the card’s small line and the sheet’s title');
-    for (final w in ['这次断食的阶段', '上一餐', '脂肪', '约 ${when(s.cur!.start + 4 * H, zh: true)} 开始', '${when(s.cur!.start + 4 * H, zh: true, cap: true)} · 现在', '此阶段已 2 小时']) {
-      expect(find.text(w), findsOneWidget, reason: w);
+    // at 22:00 the goal falls after midnight, so the sheet says it with its day ("tomorrow 00:30"): both, on purpose
+    for (final at in [DateTime(2026, 12, 15, 14), DateTime(2026, 12, 15, 22)]) {
+      testWidgets('a stage that the goal cuts short counts up to the goal, not past it (${at.hour}:00)', (t) async {
+        final s = await fasting(t, 13.5, at: at);
+        await openBody(t, 'Fat burning speeds up');
+        await settle(t);
+        expect(t.widget<Text>(k('bodyStage')).data, 'Fat burning speeds up');
+        expect(find.text('Goal ${when(s.cur!.start + 16 * H)}'), findsOneWidget);
+        expect(find.textContaining('Next about'), findsNothing);
+        final bar = t.widget<FractionallySizedBox>(find.descendant(of: k('bodyBar'), matching: find.byType(FractionallySizedBox)));
+        expect(bar.widthFactor, closeTo(1.5 / 4, .01));
+      });
     }
+
+    testWidgets('past the goal the picture runs on to now, and a stage reached beyond the plan is listed', (t) async {
+      final s = await fasting(t, 19);
+      // past the goal the card names the stage the fast has reached, over "Goal reached. End whenever you like"
+      expect(t.widget<Text>(k('qbStage')).data, 'New fuel');
+      expect(t.widget<Text>(k('qbSub')).data, 'Goal reached. End whenever you like');
+      nowSheet(t.element(k('todayPull')), s);
+      await settle(t);
+      expect(t.widget<Text>(k('bodyStage')).data, 'New fuel');
+      expect(find.text('New fuel'), findsNWidgets(3), reason: 'Today’s card, the sheet’s head and its list');
+      expect(k('bodyBar'), findsNothing, reason: 'nothing counts on past the goal');
+      expect(FuelPainter.lastNow, closeTo(1, .001));
+      expect(find.text('Long fast'), findsNothing);
+    });
+
+    testWidgets('the picture draws in up to now; with Reduce Motion it is simply there', (t) async {
+      await fasting(t, 8);
+      await openBody(t, 'Stored sugar');
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 60));
+      expect(FuelPainter.lastNow, lessThan(.4));
+      await settle(t, 1500);
+      expect(FuelPainter.lastNow, closeTo(.5, .01));
+      await t.tap(find.bySemanticsLabel('Close'));
+      await settle(t);
+
+      FuelPainter.lastNow = -1;
+      await fasting(t, 8, reduce: true);
+      await openBody(t, 'Stored sugar');
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 60));
+      expect(FuelPainter.lastNow, closeTo(.5, .01));
+    });
+
+    // The build of 2026-12-03 ran at 19:46 UTC, when "Next about tomorrow 00:00" was 36 points too wide for its row.
+    testWidgets('the two labels under the stage bar go one under the other when they do not fit side by side', (t) async {
+      await fasting(t, 8, size: const Size(320, 860)); // a narrow phone: too narrow for both at any hour
+      await openBody(t, 'Stored sugar');
+      await settle(t, 1500);
+      final ends = find.descendant(of: k('bodyBarEnds'), matching: find.byType(Text));
+      expect(ends, findsNWidgets(2));
+      final a = t.getRect(ends.first), b = t.getRect(ends.last), box = t.getRect(k('bodyBarEnds'));
+      expect(b.top, greaterThanOrEqualTo(a.bottom), reason: 'the second label sits under the first');
+      expect(a.left, box.left);
+      expect(b.left, box.left);
+      expect(b.right, lessThanOrEqualTo(box.right + .01), reason: 'nothing runs past the edge');
+      expect(t.takeException(), isNull);
+    });
+
+    testWidgets('the sheet says nothing of autophagy, in English or 中文, and no longer names the study behind that note (0.305.1)', (t) async {
+      await fasting(t, 6);
+      await openBody(t, 'Settling');
+      await settle(t);
+      expect(k('bodyHero'), findsOneWidget);
+      expect(find.textContaining('autophagy'), findsNothing);
+      expect(find.textContaining('animal studies'), findsNothing);
+      expect(find.textContaining('Bagherniya'), findsNothing);
+      expect(find.textContaining('General information, not medical advice. Sources: Anton'), findsOneWidget, reason: 'the foot and its other sources stand');
+      await t.pumpWidget(const SizedBox());
+      await fasting(t, 6, zh: true);
+      await openBody(t, '回落平稳');
+      await settle(t);
+      expect(k('bodyHero'), findsOneWidget);
+      expect(find.textContaining('自噬'), findsNothing);
+      expect(find.textContaining('动物研究'), findsNothing);
+      expect(find.textContaining('Bagherniya'), findsNothing);
+      expect(find.textContaining('仅为一般知识，不是医疗建议。来源：Anton'), findsOneWidget);
+    });
+
+    testWidgets('中文', (t) async {
+      final s = await fasting(t, 6, zh: true);
+      await openBody(t, '回落平稳');
+      await settle(t);
+      expect(find.text('身体此刻'), findsNWidgets(2), reason: 'the card’s small line and the sheet’s title');
+      for (final w in ['这次断食的阶段', '上一餐', '脂肪', '约 ${when(s.cur!.start + 4 * H, zh: true)} 开始', '${when(s.cur!.start + 4 * H, zh: true, cap: true)} · 现在', '此阶段已 2 小时']) {
+        expect(find.text(w), findsOneWidget, reason: w);
+      }
+    });
   });
 
   testWidgets('Today’s disc carries the signs, the stage now lit; none in Care mode', (t) async {

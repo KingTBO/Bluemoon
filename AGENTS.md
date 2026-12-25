@@ -45,7 +45,7 @@ Internal and external TestFlight testers always test the same build. Do not merg
 The design rules are CLAUDE.md, "Design rules"; the decisions behind each part of the app are in [docs/design-decisions.md](docs/design-decisions.md); the web app's own design rules are in [docs/web-app.md](docs/web-app.md#design-rules-of-the-web-app).
 
 - **Motion:** honour Reduce Motion (same colours, no movement), and Reduce Transparency.
-- **Today is one page for Bluemoon and 轻伴** since 0.311.0 (Tengbo, 2026-12-24: "yes both. Lets do it"): the dial with the stage signs and one card. What is still 轻伴's alone, and the switch, are in CLAUDE.md, "Design rules".
+- **Today is one page for Bluemoon and 轻伴** since 0.311.0 (Tengbo, 2026-12-24: "yes both. Lets do it"): the dial with the stage signs and one card, and since 0.314.0 the same page per stage in "Your body now" (`newStages`). What is still 轻伴's alone, and the switches, are in CLAUDE.md, "Design rules".
 - **Setup is one question a page for Bluemoon and 轻伴** since 0.312.0 (the same ask): 轻伴's redone setup in English, with a ruler for the hours, the time and the weight. What is Bluemoon's own, what stays 轻伴's, and the switch (`newSetup`), are in CLAUDE.md, "Design rules".
 
 ## Hard limits from design decisions

@@ -34,14 +34,15 @@ const stageSigns = <String, ({String d, String soft})>{
 /// 轻伴's signs are Phosphor's (lib/ui/ph.dart, 0.279.0): a fork and knife, waves, a hexagon and the fire. Each stage has
 /// its own since 0.310.0 (Tengbo, 2026-12-24, of the two flames round the moon: "当身体在用新燃料的时侯 这个图标是一样的 …
 /// 要和燃脂区分开", picked "甲 闪电"): the fire is 燃脂's alone, 新燃料 is a bolt of lightning (the body runs on another
-/// source of energy) and 长时间断食 an hourglass. Bluemoon's three are still one flame ([stageSigns]).
+/// source of energy) and 长时间断食 an hourglass. Bluemoon's are the same since 0.314.0, with its page per stage
+/// ([newStages]); its three flames of before ([stageSigns]) are behind that switch.
 const phStageSigns = {'digest': Ph.forkKnife, 'settle': Ph.waves, 'sugar': Ph.hexagon, 'switch': Ph.fire, 'fat': Ph.lightning, 'long': Ph.hourglass};
 
 /// Draws a stage's sign centred on [c], [size] across.
 void paintStageSign(Canvas canvas, String id, Offset c, double size, Color color, {double stroke = 1.8}) {
   final sg = stageSigns[id];
   if (sg == null) return;
-  if (isChina) {
+  if (newStages) {
     canvas.save();
     canvas.translate(c.dx - size / 2, c.dy - size / 2);
     paintLineIcon(canvas, phStageSigns[id]!, size, color);

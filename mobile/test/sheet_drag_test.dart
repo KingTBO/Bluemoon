@@ -117,13 +117,20 @@ void main() {
     expect(was, greaterThan(100));
     expect(top(t), closeTo(top0, .5));
     final g = await t.startGesture(Offset(200, top0 + 200));
+    // the first move is the one that tells a drag down from a tap or a swipe sideways: where the finger rests on
+    // something that takes a swipe of its own (the pages of the stages, since 0.314.0) it is spent on that, so the
+    // rest is measured from here
     await g.moveBy(const Offset(0, 30));
+    await t.pump(const Duration(milliseconds: 16));
+    final left = scrolled(t);
+    expect(left, greaterThan(100), reason: 'still scrolled: the sheet has not moved yet');
+    expect(top(t), closeTo(top0, .5));
     for (var i = 0; i < 10; i++) {
       await g.moveBy(const Offset(0, 50));
       await t.pump(const Duration(milliseconds: 16));
     }
     expect(scrolled(t), 0);
-    expect(top(t) - top0, closeTo(530 - was, 20), reason: 'what was left of the drag after the scroll moved the sheet');
+    expect(top(t) - top0, closeTo(500 - left, 20), reason: 'what was left of the drag after the scroll moved the sheet');
     await g.up();
     await step(t, 900);
     expect(title, findsNothing);

@@ -485,6 +485,9 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
     int bigSec = 0;
     var set = false, greet = false;
     ({String txt, bool quiet}) tip = (txt: '', quiet: true);
+    // The same line as it fits the card of the page since 0.311.0, which has one line for it: said short there
+    // (0.314.0; the whole sentence was cut off at "if you f…"), and in full on the Long fast page of "Your body now".
+    String? cardTip;
     var act = _l('Start fast', '开始断食');
     var showNow = false;
     String? lastLine; // the eating window's "Last fast" line, where "Your body now" sits during a fast
@@ -587,6 +590,7 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
         tip = ramF
             ? _tip(_l('A quiet day. Nothing to count, nothing to prove.', '平静的一天。无需计算，也无需证明什么。'))
             : _tip(pl.longGoal ? _l('A long fast: sip water, add a pinch of salt if you feel faint, and stop if you feel unwell.', '长时间断食：多喝水，头晕时可加一点点盐，不舒服就停下。') : '', hr: pl.longGoal ? el.floor() : null);
+        if (!ramF && pl.longGoal) cardTip = _l('Sip water. Stop if you feel unwell.', '多喝水，不舒服就停下。');
       } else {
         final over = el - goal;
         k = over < 1 / 60 ? _l('Goal reached', '目标达成') : overTxt(over, zh);
@@ -1088,7 +1092,7 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
                             goal: goal,
                             start: cur!.start,
                             stages: showNow,
-                            note: tip.quiet || el >= goal ? null : tip.txt,
+                            note: tip.quiet || el >= goal ? null : (cardTip ?? tip.txt),
                             // no flame past the goal (the rule of 0.139.0: nothing past the goal), as on the page before
                             flame: showNow && el < goal && flameAt(el, goal) != null
                                 ? AnimatedBuilder(animation: _kindle, builder: (context, _) => Flame(key: const ValueKey('bodyFlame'), size: 26, box: 30, scale: _kScale(_kv), glow: _kGlow(_kv)))

@@ -36,6 +36,16 @@ bool get newToday => isChina || newTodayAll;
 bool newSetupAll = true;
 bool get newSetup => isChina || newSetupAll;
 
+/// And 轻伴's page per stage (0.288.0, lib/screens/body_cn.dart) is Bluemoon's too since 0.314.0 (Tengbo, 2026-12-25,
+/// of the Today and setup that had come over without it: "why the body stages are not updated tho?"): a tap on a sign
+/// round the moon opens that stage's own page, with the hours it usually takes, this fast's own clock, what the body
+/// does, what a person may notice and what they can do, in English or 中文 by the app's language; and each stage has
+/// its own sign (the fire is "Fat burning speeds up" alone, "New fuel" a bolt of lightning, "Long fast" an hourglass).
+/// What stays 轻伴's alone is behind the season: the paper, the seal red and the name in Song. [newStagesAll] off
+/// brings Bluemoon's "Your body now" sheet of 0.313 and its three flames back.
+bool newStagesAll = true;
+bool get newStages => isChina || newStagesAll;
+
 /// The public Privacy Policy ('privacy') or Terms of Use ('terms') page. 轻伴 has its own, in 中文 only, on its server in
 /// Hangzhou (supabase/china/site/); Bluemoon's are on bluemoonfast.com, in the app's language.
 String legalUrl(String page, bool zh) => isChina ? 'https://qingbanapp.com/$page/' : 'https://bluemoonfast.com/$page/?lang=${zh ? 'zh' : 'en'}';
