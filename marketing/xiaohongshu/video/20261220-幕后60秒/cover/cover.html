@@ -1,0 +1,42 @@
+<!doctype html><meta charset="utf-8"><body style="margin:0"><canvas id="c"></canvas><script>
+const P='#FBF6EC', INK='#2E2D2A', RED='#B7312C', SEALTXT='#F6EBDD', X0=96, X1=966, W=1080, H=1440;
+window.draw = async (s, opt) => {
+  const f = new FontFace('S', 'url(../../../.fonts/NotoSerifSC-VF.ttf)', { weight: '200 900' }); await f.load(); document.fonts.add(f);
+  const c = document.getElementById('c'); c.width = W * s; c.height = H * s; const x = c.getContext('2d'); x.scale(s, s);
+  x.fillStyle = P; x.fillRect(0, 0, W, H);
+  const font = (px, wt = 600) => `${wt} ${px}px S`; // 大字「第三个」900，和小抄的大字一样（Tengbo 2026-12-17 00:12）
+  // segments: text, with a 1/4-em gap between 汉字 and Latin (规范表: no typed spaces)
+  const segs = (str, px) => { x.font = font(px); return str.split('|'); };
+  const lineInk = (parts, px, wt) => { x.font = font(px, wt); let w = 0, asc = 0, des = 0;
+    parts.forEach((t, i) => { const m = x.measureText(t); asc = Math.max(asc, m.actualBoundingBoxAscent); des = Math.max(des, m.actualBoundingBoxDescent); w += m.width + (i < parts.length - 1 ? px / 4 : 0); });
+    return { w, asc, des }; };
+  const put = (parts, px, bx, by, wt) => { x.font = font(px, wt); x.fillStyle = INK; x.textBaseline = 'alphabetic'; let cx = bx;
+    parts.forEach((t, i) => { x.fillText(t, cx, by); cx += x.measureText(t).width + (i < parts.length - 1 ? px / 4 : 0); }); return cx; };
+  const L1 = ['用了两个断食', 'App', '之后，'], L2 = ['第三个'], L3 = ['我自己做了一个']; // 「断食」Tengbo 2026-12-17 15:18 加
+  const big = 290; // 3 字 × 290 = 870 = 96→966
+  const a = lineInk(L1, 64), b = lineInk(L2, big, 900), d = lineInk(L3, 64);
+  // even gaps between the ink of the three lines, 第三个 baseline fixed at 1000
+  const B2 = 1000 - (opt.up ?? 0), top2 = B2 - b.asc, bot2 = B2 + b.des;
+  // g from the asked baselines 700 and 1130, averaged
+  const gA = top2 - (700 - (opt.up ?? 0) + a.des), gC = (1130 - (opt.up ?? 0) - d.asc) - bot2, g = Math.round((gA + gC) / 2);
+  const B1 = top2 - g - a.des, B3 = bot2 + g + d.asc;
+  put(L1, 64, X0, B1); put(L2, big, X0, B2, 900); const end3 = put(L3, 64, X0, B3);
+  // 栏目条: red rule 63×6 at (96,146), label 40 px, 24 px after it, centred on y=150
+  x.fillStyle = RED; x.fillRect(96, 146, 63, 6);
+  x.font = font(40); const lm = x.measureText('轻伴手记・01'); const lb = 150 + (lm.actualBoundingBoxAscent - lm.actualBoundingBoxDescent) / 2;
+  x.fillStyle = INK; x.fillText('轻伴手记・01', 96 + 63 + 24, lb);
+  // seal 轻伴. v2 (Tengbo 2026-12-16 23:21): 墨色线框和字，直角，字和边框之间留 10%；右上，顶边 136，右边 966，宽 72 不变
+  const sw = 72, bw = 3, pad = sw * .1, sy = opt.sealY, sx = X1 - sw, CH = ['轻', '伴'];
+  x.font = font(100); const gm = CH.map(t => x.measureText(t));
+  const inkW = Math.max(...gm.map(m => m.actualBoundingBoxLeft + m.actualBoundingBoxRight)) / 100;
+  const inkH = gm.map(m => (m.actualBoundingBoxAscent + m.actualBoundingBoxDescent) / 100);
+  const px = (sw - 2 * bw - 2 * pad) / inkW, gap = pad * .6, sh = 2 * bw + 2 * pad + px * (inkH[0] + inkH[1]) + gap;
+  x.strokeStyle = INK; x.lineWidth = bw; x.strokeRect(sx + bw / 2, sy + bw / 2, sw - bw, sh - bw);
+  x.fillStyle = INK; x.font = font(px); x.textBaseline = 'alphabetic';
+  let yy = sy + bw + pad;
+  CH.forEach(t => { const m = x.measureText(t), w = m.actualBoundingBoxLeft + m.actualBoundingBoxRight;
+    x.fillText(t, sx + sw / 2 - w / 2 + m.actualBoundingBoxLeft, yy + m.actualBoundingBoxAscent); yy += m.actualBoundingBoxAscent + m.actualBoundingBoxDescent + gap; });
+  x.font = font(64); const comma = x.measureText('之后，').width - x.measureText('之后').width;
+  return { B1, B2, B3, g, gA, gC, ink1: [B1 - a.asc, B1 + a.des, a.w], ink2: [top2, bot2, b.w], ink3: [B3 - d.asc, B3 + d.des, d.w], end3, seal: [sx, sy, sx + sw, sy + sh], sealPx: px, big: 290, comma };
+};
+</script>

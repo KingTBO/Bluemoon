@@ -1,0 +1,66 @@
+<!doctype html><meta charset="utf-8"><body style="margin:0"><canvas id="c"></canvas><script>
+// 断食小抄・03（Tengbo 2026-12-17 00:06 Oslo 的说明，6 张同一模板，只换字）
+// 全图只有一处红：栏目条短线。思源宋体：大字和前两篇一样 900（封面大字、小标题、反差大字），提问 700，其余 600。不画纹理。
+// （Tengbo 00:11：「大字的字体和之前的几个都不一样了，不那么显眼了」）
+// 「顶端」都按字的墨迹算；左对齐的行，墨迹左缘对齐 x = 96（栏目条红线的起点）。
+const P = '#FBF6EC', INK = '#2E2D2A', RED = '#B7312C', W = 1080, H = 1440, L = 96, R = 966;
+const LAT = /[0-9A-Za-z+]/;
+let fontsReady;
+const fonts = () => fontsReady ||= (async () => {
+  const f = new FontFace('S', 'url(../../.fonts/NotoSerifSC-VF.ttf)', { weight: '200 900' }); await f.load(); document.fonts.add(f); })();
+window.draw = async (card, s, opt = {}) => {
+  await fonts();
+  const body = opt.body || 74;
+  const c = document.getElementById('c'); c.width = W * s; c.height = H * s; const x = c.getContext('2d'); x.scale(s, s);
+  const dark = card.kind === 'flip', bg = dark ? INK : P, fg = dark ? P : INK;
+  x.fillStyle = bg; x.fillRect(0, 0, W, H); x.textBaseline = 'alphabetic';
+  const out = { lines: [] };
+  // 一行字：按字排，汉字和数字/字母挨着的地方加 1/4 字宽（他打的空格），其余不加字距
+  const glyphs = (text, px, track = 0, wt = 600) => {
+    x.font = `${wt} ${px}px S`; const ch = [...text]; let pen = 0; const g = [];
+    ch.forEach((t, i) => {
+      if (i) { const a = ch[i - 1]; pen += track * px + ((LAT.test(a) !== LAT.test(t)) ? .25 * px : 0); }
+      const m = x.measureText(t); g.push({ t, at: pen, m }); pen += m.width; });
+    const inkL = g[0].at - g[0].m.actualBoundingBoxLeft, last = g[g.length - 1], inkR = last.at + last.m.actualBoundingBoxRight;
+    const asc = Math.max(...g.map(q => q.m.actualBoundingBoxAscent)), desc = Math.max(...g.map(q => q.m.actualBoundingBoxDescent));
+    return { g, inkL, inkR, asc, desc, px };
+  };
+  // align: 'left' 墨迹左缘在 L；'center' 墨迹居中在画幅中线
+  const put = (key, text, px, top, align, wt = 600, color = fg, track = 0) => {
+    const q = glyphs(text, px, track, wt), w = q.inkR - q.inkL;
+    const x0 = align === 'left' ? L - q.inkL : (W - w) / 2 - q.inkL, base = top + q.asc;
+    x.font = `${wt} ${px}px S`; x.fillStyle = color; q.g.forEach(o => x.fillText(o.t, x0 + o.at, base));
+    const r = { key, text, px, wt, inkTop: +top.toFixed(1), inkBottom: +(base + q.desc).toFixed(1), inkLeft: +(x0 + q.inkL).toFixed(1), inkRight: +(x0 + q.inkR).toFixed(1) };
+    out.lines.push(r); return r;
+  };
+
+  const height = (text, px, wt = 600) => { const q = glyphs(text, px, 0, wt); return q.asc + q.desc; };
+  // 栏目条：红线 63×6，左 96、顶 146；右边 24 px 是 40 号字，墨黑（反差卡反白），对红线垂直居中
+  x.fillStyle = dark ? P : RED; x.fillRect(L, 146, 63, 6); // 反差卡上短线反白，和 02 期一样（红线在深底上像没印上）
+  x.font = '600 40px S'; const lm = x.measureText('断食小抄'), lb = 146 + 3 + (lm.actualBoundingBoxAscent - lm.actualBoundingBoxDescent) / 2;
+  let lx = L + 63 + 24; x.fillStyle = fg; [...card.label].forEach(t => { x.fillText(t, lx, lb); lx += x.measureText(t).width + 40 * .08; });
+  out.label = { base: +lb.toFixed(1), right: +lx.toFixed(1) };
+  if (card.kind === 'cover') {            // 小字 64，紧接着大字 120，靠左，块和 12/19 封面同一高度
+    const a = put('lead', card.lead, 64, 501, 'left');
+    // 大字撑满版心 96→966（和 01、02 期一样），字距 .05em；字号按墨迹宽度算
+    let fpx = 120; for (let k = 0; k < 4; k++) { const q = glyphs(card.title, fpx, .05, 900); fpx = fpx * (R - L) / (q.inkR - q.inkL); }
+    fpx = Math.min(148, Math.floor(fpx * 2) / 2); out.coverPx = fpx; // 规范表：封面大字最大 148
+    put('title', card.title, fpx, a.inkBottom + 44, 'left', 900, fg, .05);
+  } else if (card.kind === 'point') {     // 小标题 108；细线 1 px 墨黑 96→966；两行正文，行距 110
+    const h = put('head', card.head, 108, 446, 'left', 900);
+    const ly = Math.round(h.inkBottom + 56); x.fillStyle = INK; x.fillRect(L, ly, R - L, 1); out.rule = { y: ly, x0: L, x1: R };
+    const capH = height('起', body); let top = ly + 1 + 64;
+    card.lines.forEach(t => { put('body', t, body, top, 'left'); top += 110; });
+    out.body = body;
+  } else if (card.kind === 'flip') {      // 三行左对齐（Tengbo 00:23：照 02 期），56 / 200 / 56，整组垂直居中
+    const gap = 72, hs = [height(card.lines[0], 56), height(card.lines[1], 200, opt.flipWt || 900), height(card.lines[2], 56)];
+    let top = (H - (hs[0] + hs[1] + hs[2] + 2 * gap)) / 2;
+    [56, 200, 56].forEach((px, i) => { put('flip' + i, card.lines[i], px, top, 'left', i === 1 ? (opt.flipWt || 900) : 600, fg, i === 1 ? .05 : 0); top += hs[i] + gap; }); // 左对齐，和 02 期、要点卡同一套
+  } else if (card.kind === 'ask') {       // 两行居中，80 号，行距 120；整组和 12/19 提问卡同一中线
+    const hs = card.lines.map(t => height(t, 80, 700)); const total = 120 + hs[1];
+    let top = 690 - total / 2;
+    card.lines.forEach(t => { put('ask', t, 80, top, 'center', 700); top += 120; });
+  }
+  return out;
+};
+</script>

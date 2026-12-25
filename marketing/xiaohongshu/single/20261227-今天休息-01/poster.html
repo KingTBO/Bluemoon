@@ -1,0 +1,35 @@
+<!doctype html><meta charset="utf-8"><body style="margin:0"><canvas id="c"></canvas><script>
+// 12/27「今天休息・01」两张（Tengbo 2026-12-17 16:48 的说明，见 说明-Tengbo.md）。纯平底，四种颜色，全部水平居中。
+// 主句按常设规矩用 900（大字永远 900，Tengbo 12/17「以后就记住」），其余 600。
+// 每行按墨迹定位：顶端 = 墨迹顶端，水平按墨迹居中到 x = 540；字距不加在最后一个字后面。
+const P = '#FBF6EC', INK = '#2E2D2A', RED = '#B7312C', GRAY = '#6E6C66', W = 1080, H = 1440;
+let ready;
+const fonts = () => ready ||= (async () => { const f = new FontFace('S', 'url(../../.fonts/NotoSerifSC-VF.ttf)', { weight: '200 900' }); await f.load(); document.fonts.add(f); })();
+window.draw = async (card, s, opt) => {
+  await fonts();
+  const c = document.getElementById('c'); c.width = W * s; c.height = H * s; const x = c.getContext('2d'); x.scale(s, s);
+  x.fillStyle = P; x.fillRect(0, 0, W, H); x.textBaseline = 'alphabetic';
+  const out = { lines: [] };
+  const meas = (text, px, wt, kern) => { x.font = `${wt} ${px}px S`; let pen = 0; const g = [...text].map((t, i) => { const m = x.measureText(t), r = { t, at: pen, m }; pen += m.width + kern; return r; });
+    const l = g[0], z = g[g.length - 1]; return { g, inkL: l.at - l.m.actualBoundingBoxLeft, inkR: z.at + z.m.actualBoundingBoxRight, asc: Math.max(...g.map(q => q.m.actualBoundingBoxAscent)), desc: Math.max(...g.map(q => q.m.actualBoundingBoxDescent)) }; };
+  // fit: 在 [lo, hi] 号里找字号，让墨迹宽度落在 [wmin, wmax] 的中点
+  const fit = (text, px, wt, kern, wmin, wmax, lo, hi) => { let best = px, bd = 1e9; for (let p = lo; p <= hi; p += .5) { const q = meas(text, p, wt, kern), d = Math.abs(q.inkR - q.inkL - (wmin + wmax) / 2); if (d < bd) { bd = d; best = p; } } return best; };
+  const line = (key, text, px, wt, kern, color, top) => {
+    const q = meas(text, px, wt, kern), w = q.inkR - q.inkL, x0 = 540 - w / 2 - q.inkL, base = top + q.asc;
+    x.font = `${wt} ${px}px S`; x.fillStyle = color; q.g.forEach(o => x.fillText(o.t, x0 + o.at, base));
+    out.lines.push({ key, text, px, wt, kern, top, inkL: +(x0 + q.inkL).toFixed(1), inkR: +(x0 + q.inkR).toFixed(1), w: +w.toFixed(1) });
+  };
+  // 栏目条：红线 (96,146) 63×6；字 40 号墨，左端墨迹在 x = 183，字的竖直中心对红线中心 y = 149
+  x.fillStyle = RED; x.fillRect(96, 146, 63, 6);
+  { const q = meas(card.label, 40, 600, opt.labelKern), base = 149 + (q.asc - q.desc) / 2, x0 = 183 - q.inkL;
+    x.font = '600 40px S'; x.fillStyle = INK; q.g.forEach(o => x.fillText(o.t, x0 + o.at, base));
+    out.label = { inkL: +(x0 + q.inkL).toFixed(1), inkR: +(x0 + q.inkR).toFixed(1), top: +(base - q.asc).toFixed(1), bottom: +(base + q.desc).toFixed(1) }; }
+  for (let l of card.lines) {
+    // fitKern：字号照说明不动，只在字距里找，让墨迹宽度落在范围中间（第 2 张主句说明只给了 200 号和宽度，没给字距）
+    if (l.fitKern) { let bk = 0, bd = 1e9; for (let k = 0; k <= 20; k += .25) { const q = meas(l.text, l.px, l.wt, k), d = Math.abs(q.inkR - q.inkL - (l.fitKern[0] + l.fitKern[1]) / 2); if (d < bd) { bd = d; bk = k; } } l = { ...l, kern: bk }; }
+    const px = l.fit ? fit(l.text, l.px, l.wt, l.kern, l.fit[0], l.fit[1], l.px - 6, l.px + 6) : l.px;
+    line(l.key, l.text, px, l.wt, l.kern, l.gray ? GRAY : INK, l.top);
+  }
+  return out;
+};
+</script>
