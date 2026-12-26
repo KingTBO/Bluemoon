@@ -6,6 +6,11 @@ Categories: **feature**, **fix**, **design**, **copy**, **docs**, **performance*
 
 Bluemoon and the China edition 轻伴 are kept apart for testers (Tengbo, 2026-12-06): a change only to 轻伴 says so in its first sentence (start it with "轻伴 (China edition):" or name the China edition), and Bluemoon's TestFlight "What to Test" leaves it out (`mobile/tool/testflight_external.mjs`). A change to both does not name 轻伴 in its first sentence.
 
+## 0.316.0
+
+- **design** 轻伴 (China edition): the sentence under the moon on the pull-down page is now in 楷 (霞鹜文楷, LXGW WenKai), one size larger, so it reads like a line someone wrote to her by hand. It was in Song. Tengbo, 2026-12-26, after looking at other typefaces for the whole app and keeping the phone's own: "宋体太拘谨了", then of this sentence in 楷, "我觉得大一号是可以的", and from three free 楷 faces on real pages he picked "霞鹜文楷". The iPhone has no 楷 of its own, so the face comes with the app, cut down to the sentences (68 KB, SIL OFL 1.1, credited in the app's licences). Only this sentence changes: the 农历 date under it, the rest of the page and every other page are as they were, and Bluemoon is unchanged.
+- Tested: `qingban_song_test.dart` now also reads the 楷 file and finds every character of every sentence in it; `qingban_moon_words_test.dart` holds the face and the size; with `version_test.dart`, 33 tests pass, and `flutter analyze` is clean. Looked at on real pages of the build at 393 and 360 points wide, by night, by day and in 节后轻断季. Not seen on a phone yet.
+
 ## 0.315.1
 
 - **feature** 轻伴 (China edition): the website qingbanapp.com shows its 公安联网备案 number, 沪公网安备31010602010883号, with the police badge and a link to its record at the bottom of all three pages. It was approved on 25 December 2026 and has to be there within 30 days. Nothing in the app changes.

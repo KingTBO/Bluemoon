@@ -83,4 +83,16 @@ void main() {
       }
     });
   }
+
+  // the sentence under the moon is set in 楷 since 0.316.0 (assets/fonts/QingbanKai.ttf, LXGW WenKai cut down to the
+  // sentences): a character missing from the cut would stand in the phone's own font, one black letter among the 楷
+  test('QingbanKai has every character of every sentence under the moon', () {
+    final has = drawn('assets/fonts/QingbanKai.ttf');
+    String missing(String s) => String.fromCharCodes(s.runes.where((c) => c != 0x20 && c != 0x0a && !has.contains(c)).toSet());
+    expect(missing('鑫'), '鑫', reason: 'the parser reads the file');
+    expect(stillAll, isNotEmpty);
+    for (final w in stillAll) {
+      expect(missing(w), '', reason: w);
+    }
+  });
 }

@@ -27,6 +27,7 @@ Future<void> main() async {
     yield LicenseEntryWithLineBreaks(['Instrument Sans'], await rootBundle.loadString('assets/fonts/OFL.txt'));
     yield LicenseEntryWithLineBreaks(['Ma Shan Zheng'], await rootBundle.loadString('assets/fonts/OFL-MaShanZheng.txt'));
     yield LicenseEntryWithLineBreaks(['Noto Serif SC'], await rootBundle.loadString('assets/fonts/OFL-NotoSerifSC.txt'));
+    yield LicenseEntryWithLineBreaks(['LXGW WenKai'], await rootBundle.loadString('assets/fonts/OFL-LXGWWenKai.txt'));
     // 轻伴's icons are Phosphor's (MIT; lib/ui/ph.dart)
     yield LicenseEntryWithLineBreaks(['Phosphor Icons'], await rootBundle.loadString('assets/licenses/phosphor.txt'));
     // the stars of the night sky, the figures' lines and the Milky Way (轻伴 and Bluemoon) come from d3-celestial (BSD 3-Clause;

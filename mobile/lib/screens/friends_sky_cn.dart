@@ -18,6 +18,11 @@ import 'friends_sky.dart';
 /// brush names and Noto Serif SC for the 宋体 lines.
 const cnBrush = 'QingbanBrush', cnSong = 'QingbanSong';
 
+/// 楷体 for the sentence under the moon on the pull-down page (0.316.0): LXGW WenKai, cut down to those sentences
+/// (tool/cn_fonts.sh). The iPhone has no 楷 of its own (Kaiti SC is only there once someone downloads it), so it travels
+/// with the app.
+const cnKai = 'QingbanKai';
+
 /// What the paper sky shows on one day.
 class CnSky {
   final TermDay day;

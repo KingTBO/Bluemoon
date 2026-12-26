@@ -1,11 +1,16 @@
 #!/usr/bin/env bash
 # Cuts Ma Shan Zheng and Noto Serif SC down to the characters 轻伴's solar-term sky uses (lib/core/solar_terms.dart,
 # lib/screens/friends_sky_cn.dart) and the other words 轻伴 sets in them (listed below; test/qingban_song_test.dart checks
-# the stage names), into assets/fonts/QingbanBrush.ttf and QingbanSong-400/700.ttf. Run from mobile/ after
-# changing any of those words. Needs fonttools (pip install fonttools) and the full fonts (SIL OFL 1.1, Google Fonts):
-#   tool/cn_fonts.sh MaShanZheng-Regular.ttf NotoSerifSC-Regular.ttf NotoSerifSC-Bold.ttf
+# the stage names), into assets/fonts/QingbanBrush.ttf and QingbanSong-400/700.ttf, and cuts LXGW WenKai down to the
+# sentences of 轻伴's pull-down moon page (lib/core/still_words.dart) into assets/fonts/QingbanKai.ttf (0.316.0). Run from
+# mobile/ after changing any of those words. Needs fonttools (pip install fonttools) and the full fonts (SIL OFL 1.1; the
+# first three from Google Fonts, LXGW WenKai from its author, github.com/lxgw/LxgwWenKai, fonts/TTF):
+#   tool/cn_fonts.sh MaShanZheng-Regular.ttf NotoSerifSC-Regular.ttf NotoSerifSC-Bold.ttf LXGWWenKai-Regular.ttf
+# (the fourth may be left out: then only the first three are cut). The 楷 file is a cut, so a Modified Version under the
+# OFL: its licence reserves the names 霞鹜 and LXGW, so the cut carries the name QingbanKai instead (the copyright and
+# licence lines stay in it).
 set -euo pipefail
-brush=$1 song400=$2 song700=$3
+brush=$1 song400=$2 song700=$3 kai=${4:-}
 python3 - <<'PY' > /tmp/qb_song.txt
 import re
 src = open('lib/core/solar_terms.dart').read() + open('lib/screens/friends_sky_cn.dart').read()
@@ -35,4 +40,20 @@ season_brush='轻伴' season_song='节后轻断季'
 pyftsubset "$brush" --text-file=/tmp/qb_brush.txt --text="$season_brush" --output-file=assets/fonts/QingbanBrush.ttf --layout-features='*'
 pyftsubset "$song400" --text-file=/tmp/qb_song.txt --text=" $season_song" --output-file=assets/fonts/QingbanSong-400.ttf --layout-features='*'
 pyftsubset "$song700" --text-file=/tmp/qb_song.txt --text=" $season_song" --output-file=assets/fonts/QingbanSong-700.ttf --layout-features='*'
+if [ -n "$kai" ]; then
+  python3 - <<'PY' > /tmp/qb_kai.txt
+import re
+print(''.join(sorted(set(''.join(re.findall(r"'([^']*[，。][^']*)'", open('lib/core/still_words.dart').read().split('const stillWords')[1]))))))
+PY
+  pyftsubset "$kai" --text-file=/tmp/qb_kai.txt --output-file=assets/fonts/QingbanKai.ttf --layout-features='*' --no-hinting
+  python3 - <<'PY'
+from fontTools.ttLib import TTFont
+f = TTFont('assets/fonts/QingbanKai.ttf'); n = f['name']
+for r in list(n.names):
+    if r.nameID in (1, 4, 16): n.setName('QingbanKai', r.nameID, r.platformID, r.platEncID, r.langID)
+    elif r.nameID in (3, 6): n.setName('QingbanKai-Regular', r.nameID, r.platformID, r.platEncID, r.langID)
+    elif r.nameID not in (0, 2, 5, 13, 14): n.removeNames(r.nameID, r.platformID, r.platEncID, r.langID)
+f.save('assets/fonts/QingbanKai.ttf')
+PY
+fi
 ls -la assets/fonts/Qingban*

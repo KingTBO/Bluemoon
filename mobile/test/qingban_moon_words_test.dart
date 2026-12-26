@@ -9,7 +9,7 @@ import 'package:fasting_app/core/edition.dart';
 import 'package:fasting_app/core/lunar.dart';
 import 'package:fasting_app/core/still_words.dart';
 import 'package:fasting_app/native/device.dart';
-import 'package:fasting_app/screens/friends_sky_cn.dart' show cnSong;
+import 'package:fasting_app/screens/friends_sky_cn.dart' show cnKai;
 import 'package:fasting_app/ui/moon_closeup.dart';
 import 'package:fasting_app/ui/moon_still.dart';
 import 'package:fasting_app/ui/orb.dart';
@@ -190,7 +190,8 @@ void main() {
     expect(k('stillRing'), findsOneWidget);
     expect(words(t, 'stillSay'), '现在的饿，不是缺，\n是在腾地方。');
     final st = t.widget<Text>(k('stillSay')).style!;
-    expect(st.fontFamily, cnSong, reason: 'the sentence is set in 轻伴\'s Song');
+    expect(st.fontFamily, cnKai, reason: 'the sentence is set in 轻伴\'s 楷 (0.316.0)');
+    expect(StillSay.size, 25, reason: 'a size up from the Song it had: a 楷 character is smaller in its box');
     expect(st.fontSize, StillSay.size);
     expect(t.widget<Text>(k('stillSay')).maxLines, 2);
     expect(words(t, 'stillDate'), '冬月十四 · 周二');
