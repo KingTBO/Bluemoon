@@ -2,7 +2,9 @@
 // 我们可以放一些就是关于断食鼓励的话语"; 2026-12-23: "可以把时钟去掉 然后换一些 比较激励人的话语 … 按场景投放比随机投放效果好得多 … 文案
 // 要短 … 最好控制在 20 字以内，最多不超过两行 … 给一个可以每天换的机制"). One sentence at a time, by where the fast is, a
 // different one the next day. The sentences are fixed here: written by people (drafted with 豆包, picked and trimmed by
-// Tengbo and us, read by Chen), never made on the phone and never fetched.
+// Tengbo and us, read by Chen), never made on the phone and never fetched. Since 0.316.1 eleven of them are plain words
+// (Tengbo, 2026-12-26: "有些话 他想说了 但又没说完 … 你不是在忍 你是在选 这都什么跟什么呀 说了像没说 … 干脆 用一些比较直白的话 比如说 早点
+// 歇息 别太累着了"): say the thing itself, as a friend would, and no figure of speech that has to be worked out.
 //
 // Rules for every sentence:
 // - 20 characters at most, not counting the marks, and two lines at most (test/qingban_moon_words_test.dart).
@@ -45,19 +47,19 @@ enum StillScene {
 }
 
 const stillWords = <StillScene, List<String>>{
-  StillScene.begin: ['今天这一次，你只需要先开始，不用想全天。', '不用想全天，先过下一个小时。'],
-  StillScene.early: ['饿像潮水，会涨也会退。站着就行。', '饿待一会儿就走，你比它有耐心。', '你不是在忍，你是在选。', '想吃的东西明天还在，今天过去就不回来。', '想吃，不等于要吃。先喝口水，再等十分钟。'],
+  StillScene.begin: ['刚开始，不用想太远，先过眼前这一会儿。', '不用想全天，先过下一个小时。'],
+  StillScene.early: ['饿是一阵一阵的，过一会儿就好了。', '饿待一会儿就走，你比它有耐心。', '饿了就喝口温水，慢慢来。', '想吃的东西明天还在，不着急。', '想吃，不等于要吃。先喝口水，再等十分钟。'],
   StillScene.half: ['断食过半，你已经翻过了最难的那座山。'],
-  StillScene.late: ['现在的饿，不是缺，是在腾地方。', '此刻的饿，是脂肪在敲门，问能不能进来。', '你现在的样子，就是当初想要的样子。', '现在忍住的，是上次吃完又后悔的。', '不是想吃，是想歇一会儿。可以歇，不用吃。'],
-  StillScene.night: ['这个点还醒着，身体在加班替你收拾。', '全世界都睡了，你和身体在悄悄变好。'],
-  StillScene.done: ['今天你做到了，身体记住了这份守信用。'],
-  StillScene.eat: ['复食不是放纵，是给身体一份温和的奖励。', '第一口慢一点，身体等了很久，别吓到它。', '断食结束的那一刻，你已经比昨天更强了。'],
+  StillScene.late: ['现在的饿，不是缺，是在腾地方。', '此刻的饿，是脂肪在敲门，问能不能进来。', '你现在的样子，就是当初想要的样子。', '这会儿想吃很正常，喝点水，走一走。', '累了就歇一会儿，不一定是饿了。'],
+  StillScene.night: ['不早了，早点歇息，别太累着。', '夜深了，放下手机，好好睡一觉。'],
+  StillScene.done: ['今天的目标达成了，辛苦了。'],
+  StillScene.eat: ['可以吃饭了，慢慢吃，好好享受。', '第一口慢一点，身体等了很久，别吓到它。', '断食结束的那一刻，你已经比昨天更强了。'],
   StillScene.eased: ['吃了一顿不会毁掉什么，自责才会。', '不用等明天，下一顿就可以重新开始。', '你不需要完美。'],
   StillScene.rest: ['不是跟食物较劲，是学会和自己相处。', '每一次断食，都是对自己说一次「我可以」。', '慢慢来，身体比你想象的有耐心。'],
 };
 
 /// Only in [StillScene.begin], on a fast started in the morning.
-const stillMorning = '早安，今天身体会替你把存货用起来。';
+const stillMorning = '早安，今天也慢慢来。';
 
 /// Only in [StillScene.done], the first time she reaches a goal this long (Tengbo, 2026-12-23, of 豆包's 26; picked over
 /// "her longest fast ever", which would praise going longer).

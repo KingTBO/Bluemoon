@@ -6,8 +6,8 @@
 //
 // So in 轻伴 the close-up says the fast once, in the pill at the top left (a small ring and two plain lines: how long she
 // has fasted, how long the goal is and how far she has come, in hours, never seconds; in the eating window the clock
-// time of the next fast; with no fast Today's own words), and the lower half is one sentence in Song, two lines at
-// most, over the 农历 date and the weekday. The sentence follows where the fast is and changes with the day
+// time of the next fast; with no fast Today's own words), and the lower half is one sentence in 楷 (LXGW WenKai, cnKai, 25 pt, since
+// 0.316.0; it was Song at 23 pt, which he found stiff), two lines at most, over the 农历 date and the weekday. The sentence follows where the fast is and changes with the day
 // (lib/core/still_words.dart). No clock, no stage line, no "剩余时间" and no countdown here; don't bring one back.
 // Bluemoon's close-up keeps its own words (MoonInfo.still is null there).
 import 'dart:math' as math;
@@ -15,7 +15,7 @@ import 'dart:math' as math;
 import 'package:flutter/widgets.dart';
 
 import '../core/still_words.dart';
-import '../screens/friends_sky_cn.dart' show cnSong;
+import '../screens/friends_sky_cn.dart' show cnKai;
 
 /// What 轻伴's close-up says: the pill's two lines, and the sentence and the date under the moon.
 @immutable
@@ -130,7 +130,7 @@ class StillSay extends StatelessWidget {
 
   /// The sentence's size, and the room two lines of it take: a one-line sentence stands in the same room, so the date
   /// under it never moves.
-  static const size = 23.0, room = 84.0;
+  static const size = 25.0, room = 84.0;
 
   @override
   Widget build(BuildContext context) {
@@ -152,7 +152,7 @@ class StillSay extends StatelessWidget {
                   textAlign: TextAlign.center,
                   maxLines: 2,
                   softWrap: false,
-                  style: TextStyle(fontFamily: cnSong, fontSize: size, fontWeight: FontWeight.w400, color: ink, height: 1.55, letterSpacing: 1),
+                  style: TextStyle(fontFamily: cnKai, fontSize: size, fontWeight: FontWeight.w400, color: ink, height: 1.55, letterSpacing: 1),
                 ),
               ),
             ),
