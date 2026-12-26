@@ -10,6 +10,7 @@
 // mark; her weight is kept only when she asks, once a day, never in Care mode, and never leaves the phone with a
 // widget; Bluemoon's Days is as it was.
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:fasting_app/cloud/cloud.dart';
 import 'package:fasting_app/core/core.dart';
@@ -93,13 +94,13 @@ Future<Store> _store({List<Map<String, dynamic>>? fasts, Map<String, dynamic>? b
 
 /// Opens 轻伴's Days at [at] on a phone of [size].
 Future<Store> openDays(WidgetTester t,
-    {DateTime? at, List<Map<String, dynamic>>? fasts, Map<String, dynamic>? body = weight, bool care = false, String plan = '16', int customH = 16, String? name = '小满', bool dark = false, bool china = true, bool reduce = false, Size size = const Size(393, 852)}) async {
+    {DateTime? at, List<Map<String, dynamic>>? fasts, Map<String, dynamic>? body = weight, bool care = false, String plan = '16', int customH = 16, String? name = '小满', bool dark = false, bool china = true, bool reduce = false, bool contrast = false, Size size = const Size(393, 852)}) async {
   pinNow(at ?? at0, t);
   final s = await _store(fasts: fasts, body: body, care: care, plan: plan, customH: customH, name: name, dark: dark, china: china);
   await t.binding.setSurfaceSize(size);
   t.view.physicalSize = size * t.view.devicePixelRatio;
   addTearDown(t.view.resetPhysicalSize);
-  t.platformDispatcher.accessibilityFeaturesTestValue = FakeAccessibilityFeatures(disableAnimations: reduce);
+  t.platformDispatcher.accessibilityFeaturesTestValue = FakeAccessibilityFeatures(disableAnimations: reduce, highContrast: contrast);
   addTearDown(t.platformDispatcher.clearAccessibilityFeaturesTestValue);
   await t.pumpWidget(App(store: s));
   await step(t, 800);
@@ -109,6 +110,15 @@ Future<Store> openDays(WidgetTester t,
 }
 
 String txt(WidgetTester t, String key) => t.widget<Text>(k(key)).data!;
+
+/// The card a tile is drawn on.
+BoxDecoration tileBox(WidgetTester t, String id) => t.widget<Container>(find.ancestor(of: k('tile-$id'), matching: find.byType(Container)).first).decoration! as BoxDecoration;
+
+/// How well [a] reads on [b] (WCAG), with [a]'s own see-through laid on [b] first.
+double reads(Color a, Color b) {
+  final x = Color.alphaBlend(a, b).computeLuminance(), y = b.computeLuminance();
+  return (math.max(x, y) + .05) / (math.min(x, y) + .05);
+}
 
 Future<void> tapTile(WidgetTester t, String id) async {
   await t.ensureVisible(k('tile-$id'));
@@ -355,6 +365,126 @@ void main() {
       expect(k('tile-weight'), findsNothing);
       expect(find.textContaining('体重'), findsNothing);
       expect(r(t, 'tile-avg').width, 393 - 32);
+    });
+  });
+
+  // 0.318.0 (Tengbo, 2026-12-26, with 0.317.0 on his phone: "就是黑白两道，但是很难去区分 … 不要做的就是一个颜色放在一块", then
+  // "我们要不要试一下 用 那个天空的颜色变化", and from real pages picked "天色，拉开的这一版").
+  group('the tiles wear the sky', () {
+    const ids = ['week', 'burn', 'avg', 'weight'];
+
+    for (final dark in [false, true]) {
+      testWidgets('each tile has its own colour of Today\'s sky, growing towards its foot${dark ? ', dark' : ''}', (t) async {
+        await openDays(t, dark: dark);
+        final card = dark ? const Color(0xFF1C1C1E) : const Color(0xFFFFFFFF);
+        final foots = <Color>[];
+        for (final id in ids) {
+          final g = tileBox(t, id).gradient;
+          expect(g, isA<LinearGradient>(), reason: id);
+          final lg = g! as LinearGradient;
+          expect(lg.begin, Alignment.topCenter);
+          expect(lg.end, Alignment.bottomCenter);
+          expect(lg.colors, DaysSky.ground(id, dark, card), reason: id);
+          // more of the sky at the foot than at the top, and the card under both
+          double far(Color c) => (c.r - card.r).abs() + (c.g - card.g).abs() + (c.b - card.b).abs();
+          expect(far(lg.colors[1]), greaterThan(far(lg.colors[0]) * 1.8), reason: id);
+          foots.add(lg.colors[1]);
+        }
+        // told apart at a glance: no two tiles are near each other in colour
+        for (var i = 0; i < foots.length; i++) {
+          for (var j = i + 1; j < foots.length; j++) {
+            final a = foots[i], b = foots[j], d = (a.r - b.r).abs() + (a.g - b.g).abs() + (a.b - b.b).abs();
+            expect(d, greaterThan(dark ? .14 : .1), reason: '${ids[i]} and ${ids[j]}');
+          }
+        }
+      });
+
+      testWidgets('on its sky every word reads and every picture can be seen${dark ? ', dark' : ''}', (t) async {
+        await openDays(t, dark: dark);
+        final card = dark ? const Color(0xFF1C1C1E) : const Color(0xFFFFFFFF);
+        const names = {'week': '这一周', 'burn': '燃脂时长', 'avg': '平均时长', 'weight': '体重'};
+        for (final id in ids) {
+          final g = DaysSky.ground(id, dark, card);
+          final num = t.widget<Text>(k('tileNum-$id')).style!.color!;
+          final small = t.widget<Text>(find.descendant(of: k('tile-$id'), matching: find.text(names[id]!))).style!.color!;
+          expect(num, dark ? const Color(0xFFFFFFFF) : const Color(0xFF000000), reason: 'the number stays ink on $id');
+          for (final at in g) {
+            expect(reads(num, at), greaterThan(6.5), reason: id);
+            expect(reads(small, at), greaterThanOrEqualTo(4.5), reason: 'the small words on $id');
+          }
+        }
+        // the pictures: this week's dots, the average's bars and the needle at 3 to 1 on the tile's foot; fat burning
+        // keeps the body's own orange, as bright as it is everywhere in the app
+        final warm = dark ? const Color(0xFFFF9F0A) : const Color(0xFFF28A1B), seal = dark ? const Color(0xFFFF7A6E) : const Color(0xFFB7312C);
+        for (final id in ids) {
+          final hue = DaysSky.hue(id, dark, warm, seal), foot = DaysSky.ground(id, dark, card)[1];
+          expect(reads(hue, foot), greaterThanOrEqualTo(id == 'burn' ? 2.0 : 3.0), reason: id);
+        }
+        expect(DaysSky.hue('burn', dark, warm, seal), warm);
+        expect(DaysSky.hue('weight', dark, warm, seal), seal, reason: 'the needle is the ruler\'s seal red');
+        // this week's dots are drawn in the tile's blue
+        final dots = t.widgetList<CustomPaint>(find.descendant(of: k('tile-week'), matching: find.byType(CustomPaint))).map((c) => c.painter).whereType<DayDot>().toList();
+        expect(dots.length, 7);
+        for (final d in dots) {
+          expect(d.ink, DaysSky.hue('week', dark, warm, seal));
+        }
+        // and the scale's rings are cut out in the tile's own ground, not in white
+        final dial = t.widget<ScaleDial>(k('scaleMini'));
+        expect(dial.ground, isNot(card));
+        expect(dial.mark, seal);
+      });
+    }
+
+    test('the four are midday\'s blue, the golden hour\'s orange, dusk\'s violet and dusk\'s rose, between a floor and a ceiling', () {
+      expect(DaysSky.sky('week', false), const Color(0xFF5BA4E4));
+      expect(DaysSky.sky('burn', false), const Color(0xFFF7A85E));
+      expect(DaysSky.sky('avg', false), const Color(0xFF5E4E8C));
+      expect(DaysSky.sky('weight', false), const Color(0xFFC26F76));
+      // a wash, never the sky itself: the card stays a card and the words stay ink
+      expect(DaysSky.top, inInclusiveRange(.06, .16));
+      expect(DaysSky.foot, inInclusiveRange(.24, .38));
+      expect(DaysSky.topDark, inInclusiveRange(.1, .22));
+      expect(DaysSky.footDark, inInclusiveRange(.3, .46));
+      expect(DaysSky.on, isTrue);
+    });
+
+    testWidgets('an opened tile keeps its sky, and its bars their colour', (t) async {
+      await openDays(t);
+      await tapTile(t, 'avg');
+      expect(tileBox(t, 'avg').gradient, isA<LinearGradient>());
+      final say = t.widget<Text>(k('avgSay')).style!.color!;
+      expect(reads(say, DaysSky.ground('avg', false, const Color(0xFFFFFFFF))[1]), greaterThanOrEqualTo(4.5), reason: 'the line at the foot, where the sky is strongest');
+    });
+
+    testWidgets('Care mode\'s two tiles wear theirs too', (t) async {
+      await openDays(t, care: true, body: null);
+      expect(tileBox(t, 'week').gradient, isA<LinearGradient>());
+      expect(tileBox(t, 'avg').gradient, isA<LinearGradient>());
+    });
+
+    testWidgets('in 节后轻断季 the tiles are as they were: white, ink, and the warm corner on fat burning', (t) async {
+      await openDays(t, at: DateTime(2027, 2, 20, 21, 10), fasts: [for (var d = 14; d <= 20; d++) _f('s$d', 2, d, 16, 16, 2027)]);
+      expect(tileBox(t, 'week').gradient, isNull);
+      expect(tileBox(t, 'avg').gradient, isNull);
+      expect(tileBox(t, 'weight').gradient, isNull);
+      expect(tileBox(t, 'burn').gradient, isA<RadialGradient>());
+      final dots = t.widgetList<CustomPaint>(find.descendant(of: k('tile-week'), matching: find.byType(CustomPaint))).map((c) => c.painter).whereType<DayDot>();
+      expect(dots.every((d) => d.ink == const Color(0xFF000000)), isTrue);
+    });
+
+    testWidgets('with Increase Contrast the tiles are as they were', (t) async {
+      await openDays(t, contrast: true);
+      expect(tileBox(t, 'week').gradient, isNull);
+      expect(tileBox(t, 'burn').gradient, isA<RadialGradient>());
+      expect(t.widget<ScaleDial>(k('scaleMini')).ground, const Color(0xFFFFFFFF));
+    });
+
+    testWidgets('the calendar under them stays ink', (t) async {
+      await openDays(t);
+      await see(t, 'legend');
+      final dots = t.widgetList<CustomPaint>(find.descendant(of: k('legend'), matching: find.byType(CustomPaint))).map((c) => c.painter).whereType<DayDot>();
+      expect(dots, isNotEmpty);
+      expect(dots.every((d) => d.ink == const Color(0xFF000000)), isTrue);
     });
   });
 
