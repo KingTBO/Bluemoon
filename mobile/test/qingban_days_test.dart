@@ -24,6 +24,7 @@ import 'package:fasting_app/ui/scale_dial.dart';
 import 'package:fasting_app/ui/spring_days.dart' show LanternCell;
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/gestures.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -488,6 +489,35 @@ void main() {
     });
   });
 
+  group('the name of each number', () {
+    for (final dark in [false, true]) {
+      testWidgets('is bold and in full ink, on the tiles and over the totals${dark ? ', dark' : ''}', (t) async {
+        await openDays(t, dark: dark);
+        final ink = dark ? const Color(0xFFFFFFFF) : const Color(0xFF000000);
+        final where = {'tile-week': '这一周', 'tile-burn': '燃脂时长', 'tile-avg': '平均时长', 'tile-weight': '体重', 'stHours': '累计断食', 'stFasts': '断食次数'};
+        for (final e in where.entries) {
+          final st = t.widget<Text>(find.descendant(of: k(e.key), matching: find.text(e.value))).style!;
+          expect(st.fontWeight, FontWeight.w600, reason: e.value);
+          expect(st.color, ink, reason: '${e.value} is not greyed');
+          expect(st.fontSize, 14, reason: e.value);
+          // and it stays the name: the number under it is twice as large
+          final num = t.widget<Text>(find.descendant(of: k(e.key), matching: find.byWidgetPredicate((w) => w is Text && (w.style?.fontSize ?? 0) >= 28)).first).style!;
+          expect(num.fontSize! / st.fontSize!, greaterThanOrEqualTo(2), reason: e.value);
+        }
+        // what is not a name stays quiet: the unit and the line under the total
+        expect(t.widget<Text>(k('totSince')).style!.fontWeight, isNot(FontWeight.w600));
+        expect(t.widget<Text>(find.descendant(of: k('tile-weight'), matching: find.text('公斤'))).style!.color, isNot(ink));
+      });
+    }
+
+    testWidgets('is bold in the season and with Increase Contrast too', (t) async {
+      await openDays(t, at: DateTime(2027, 2, 20, 19, 6));
+      expect(t.widget<Text>(find.descendant(of: k('tile-avg'), matching: find.text('平均时长'))).style!.fontWeight, FontWeight.w600);
+      await openDays(t, contrast: true);
+      expect(t.widget<Text>(find.descendant(of: k('tile-avg'), matching: find.text('平均时长'))).style!.fontWeight, FontWeight.w600);
+    });
+  });
+
   group('the scale', () {
     testWidgets('the tile shows her weight in her unit; opened, the dial, what she kept and one button', (t) async {
       final s = await openDays(t, body: {...weight, 'unit': 'jin', 'log': [{'t': _ms(2026, 12, 15, 8, 0), 'kg': 63.2}, {'t': _ms(2026, 12, 25, 8, 0), 'kg': 62.5}]});
@@ -507,6 +537,65 @@ void main() {
       for (final w in ['减', '瘦', '掉了', '比起点', '趋势', 'BMI']) {
         expect(find.descendant(of: k('tile-weight'), matching: find.textContaining(w)), findsNothing, reason: 'her own numbers and no verdict on them: $w');
       }
+    });
+
+    test('the stretch she has come is filled from the start to the needle and no further than the dial', () {
+      // 1 kilogram is ten ticks, 4.6 degrees on the small dial; the needle rests at 0
+      expect(ScaleDial.passed(62.5, 64.3, jin: false, big: false, lim: 19), closeTo(1.8 * 4.6, 1e-6), reason: 'she started heavier: the start is on the right');
+      expect(ScaleDial.passed(62.5, 61.1, jin: false, big: false, lim: 19), closeTo(-1.4 * 4.6, 1e-6), reason: 'she started lighter: on the left, and filled all the same');
+      expect(ScaleDial.passed(125, 128.6, jin: true, big: false, lim: 19), closeTo(1.8 * 4.6, 1e-6), reason: 'the same weight in 斤 is the same stretch');
+      expect(ScaleDial.passed(62.5, 62.5, jin: false, big: false, lim: 19), 0, reason: 'where she began: nothing to fill');
+      expect(ScaleDial.passed(62.5, 62.54, jin: false, big: false, lim: 19), 0, reason: 'under half a tick is no change');
+      expect(ScaleDial.passed(62.5, null, jin: false, big: false, lim: 19), 0);
+      expect(ScaleDial.passed(62.5, 80, jin: false, big: false, lim: 19), 19, reason: 'a start beyond the dial fills it to its edge');
+      expect(ScaleDial.passed(62.5, 40, jin: false, big: false, lim: 19), -19);
+      expect(ScaleDial.band, inInclusiveRange(3, 5), reason: 'a band that can be seen beside the dial\'s line of 1.5, and no bar');
+    });
+
+    for (final up in [false, true]) {
+      testWidgets('on the tile the dial is filled on the side of her start${up ? ', also when she weighs more than then' : ''}', (t) async {
+        await openDays(t, body: {...weight, 'start': up ? 60.7 : 64.3});
+        final dial = t.widget<ScaleDial>(k('scaleMini'));
+        expect(dial.start, up ? 60.7 : 64.3);
+        expect(dial.value, 62.5);
+        // the picture itself: the ink of the dial's line, left and right of the needle
+        final rb = t.renderObject<RenderRepaintBoundary>(find.descendant(of: k('scaleMini'), matching: find.byType(RepaintBoundary)).first);
+        final bytes = (await t.runAsync(() async => (await (await rb.toImage(pixelRatio: 2)).toByteData())!))!;
+        final w = (rb.size.width * 2).round(), h = (rb.size.height * 2).round();
+        var left = 0, right = 0;
+        for (var y = 0; y < h; y++) {
+          for (var x = 0; x < w; x++) {
+            final i = (y * w + x) * 4;
+            // ink: dark and not the needle's red
+            if (bytes.getUint8(i + 3) > 200 && bytes.getUint8(i) < 90 && bytes.getUint8(i + 1) < 90) {
+              if (x < w / 2 - 6) left++;
+              if (x > w / 2 + 6) right++;
+            }
+          }
+        }
+        final filled = up ? left : right, plain = up ? right : left;
+        expect(filled, greaterThan(plain * 2), reason: 'the side of her start carries the band: $left left, $right right');
+        // and never a word or a number for it
+        for (final word in ['减', '瘦', '掉了', '增', '比起点', '-1.8', '+1.8', '1.8']) {
+          expect(find.descendant(of: k('tile-weight'), matching: find.textContaining(word)), findsNothing, reason: word);
+        }
+      });
+    }
+
+    testWidgets('a weight that never changed leaves the dial as it was, the same on both sides', (t) async {
+      await openDays(t, body: {...weight, 'start': 62.5});
+      final rb = t.renderObject<RenderRepaintBoundary>(find.descendant(of: k('scaleMini'), matching: find.byType(RepaintBoundary)).first);
+      final bytes = (await t.runAsync(() async => (await (await rb.toImage(pixelRatio: 2)).toByteData())!))!;
+      final w = (rb.size.width * 2).round(), h = (rb.size.height * 2).round();
+      // away from the middle, where the needle and the ring of her start stand
+      var dark = 0;
+      for (var y = 0; y < h; y++) {
+        for (var x = 0; x < w; x++) {
+          final i = (y * w + x) * 4;
+          if ((x - w / 2).abs() > 12 && bytes.getUint8(i + 3) > 200 && bytes.getUint8(i) < 90 && bytes.getUint8(i + 1) < 90) dark++;
+        }
+      }
+      expect(dark, lessThan(10), reason: 'only the fine line and its ticks, which are see-through: no band');
     });
 
     testWidgets('the needle swings when the card opens and rests on her weight', (t) async {

@@ -303,7 +303,8 @@ class _CnSum extends StatelessWidget {
   Widget build(BuildContext context) {
     final zh = Lang.of(context), pal = Palette.of(context);
     final t = totals(everyday(s.fasts)), since = DateTime.fromMillisecondsSinceEpoch(t.since);
-    final cap = TextStyle(fontSize: 13, height: 1.3, color: pal.label2);
+    // the name of each number is bold and in full ink, so it reads as that number's title (0.319.0)
+    final cap = TextStyle(fontSize: 14, height: 1.3, fontWeight: FontWeight.w600, color: pal.label);
     final big = TextStyle(fontSize: 34, height: 1.1, fontWeight: FontWeight.w700, letterSpacing: -.6, color: pal.label, fontFeatures: const [FontFeature.tabularFigures()]);
     final unit = TextStyle(fontSize: 15, height: 1.2, fontWeight: FontWeight.w500, color: pal.label2);
     Widget cell(String key, String label, Widget num, String u, String? foot) => Semantics(
@@ -475,7 +476,8 @@ class _CnTilesState extends State<_CnTiles> with TickerProviderStateMixin {
     if (sky) pal = _SkyPalette(pal.dark);
     final hue = sky ? DaysSky.hue(id, pal.dark, ink.warm, ink.seal) : (id == 'burn' ? ink.warm : ink.ink);
     final wash = sky ? DaysSky.ground(id, pal.dark, pal.card) : null;
-    final cap = TextStyle(fontSize: 13, height: 1.3, fontWeight: FontWeight.w500, color: pal.label2);
+    // the tile's name is bold and in full ink (0.319.0; Tengbo: "数据的名称有一点点的淡化 … 加成粗体，就是更加明显一点")
+    final cap = TextStyle(fontSize: 14, height: 1.3, fontWeight: FontWeight.w600, color: pal.label);
     final big = TextStyle(fontSize: 28, height: 1.15, fontWeight: FontWeight.w700, letterSpacing: -.4, color: pal.label, fontFeatures: const [FontFeature.tabularFigures()]);
     final unit = TextStyle(fontSize: 14, height: 1.2, fontWeight: FontWeight.w500, color: pal.label2);
     final note = TextStyle(fontSize: 13, height: 1.45, color: pal.label2);
