@@ -9,6 +9,11 @@ import 'package:flutter/widgets.dart';
 /// every weight she kept is a dot. When [play] changes the needle comes in from one side, swings a few times and
 /// comes to rest (about two seconds).
 ///
+/// On the small dial of the tile the stretch from where she started to where she is now is filled in (0.319.0;
+/// Tengbo, 2026-12-26: "每一个变化它会产生一个刻度的一个 gap … 应该在那个预览的那个小窗口上面应该加深一块 … 把那个 gap 给涂
+/// 起来，这样子的话我们就知道大概是多少"): a band on the dial's own line, in ink, so the tile shows at a glance how far
+/// she has come. It is a picture and never a number.
+///
 /// Its limits: only the picture moves (no sound, no buzz); with Reduce Motion the needle stands in the middle at once;
 /// it never says how far she is from anything.
 class ScaleDial extends StatefulWidget {
@@ -55,6 +60,23 @@ class ScaleDial extends StatefulWidget {
   static double needleAt(double t) => t >= 1 ? 0 : -24 * math.pow(1 - t, 1.7) * math.cos(2 * math.pi * 3.25 * t);
 
   static double heightOf(bool big) => big ? 118 : 34;
+
+  /// One tick of the dial in the unit she reads (a tenth of a kilogram, a fifth of a 斤: the same weight), and how
+  /// many degrees a tick is on the large dial and on the small one.
+  static double tick(bool jin) => jin ? .2 : .1;
+  static double degOf(bool big) => big ? .7 : .46;
+
+  /// How thick the filled stretch of the small dial is, beside the dial's own line of 1.5.
+  static const band = 4.0;
+
+  /// The stretch of the dial that is filled, in degrees from the middle, where the needle rests: negative when she
+  /// started lighter than she is now (the start is on the left), positive when she started heavier, 0 when she has
+  /// no start or stands where she began. It ends at the dial's edge ([lim] degrees) when the start is further away.
+  static double passed(double value, double? start, {required bool jin, required bool big, required double lim}) {
+    final per = tick(jin);
+    if (start == null || (start - value).abs() <= per / 2) return 0;
+    return ((start - value) / per * degOf(big)).clamp(-lim, lim);
+  }
 
   @override
   State<ScaleDial> createState() => ScaleDialState();
@@ -119,7 +141,7 @@ class _DialP extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final big = w.big, cx = size.width / 2, top = big ? 34.0 : 10.0, r = size.width * (big ? .92 : 1.45), cy = top + r;
     // one tick is a tenth of a kilogram (a fifth of a 斤, the same weight); ten ticks to a number
-    final per = w.jin ? .2 : .1, deg = big ? .7 : .46;
+    final per = ScaleDial.tick(w.jin), deg = ScaleDial.degOf(big);
     final lim = math.asin(((size.width / 2 - (big ? 6 : 4)) / r).clamp(0.0, 1.0)) * 180 / math.pi;
     double ang(double v) => (v - w.value) / per * deg;
     Offset pt(double v, double rad) {
@@ -139,6 +161,15 @@ class _DialP extends CustomPainter {
             ..style = PaintingStyle.stroke
             ..strokeWidth = 1.5
             ..color = w.ink.withValues(alpha: .3));
+      // from where she started to where she is now the dial is filled in: how far, at a glance, never a number
+      final gone = ScaleDial.passed(w.value, st, jin: w.jin, big: false, lim: lim);
+      if (gone != 0) {
+        canvas.drawArc(Rect.fromCircle(center: Offset(cx, cy), radius: r), (-90 + math.min(gone, 0)) * math.pi / 180, gone.abs() * math.pi / 180, false,
+            Paint()
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = ScaleDial.band
+              ..color = w.ink.withValues(alpha: .9));
+      }
     }
     for (var i = lo; i <= hi; i++) {
       final v = i * per, major = i % 10 == 0, mid = i % 5 == 0;
