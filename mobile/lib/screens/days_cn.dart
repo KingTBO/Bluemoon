@@ -37,6 +37,13 @@ class _CnInk {
 /// `SkyTheme.real` in `lib/ui/sky.dart`). Each lies on the card as a wash that grows towards the tile's foot, and the
 /// tile's own picture has its colour; the numbers stay ink. Not in 节后轻断季 (the season's round comes later) and not
 /// with Increase Contrast, where the tiles are as they were.
+///
+/// Since 0.320.0 the page is one tone, "雾色" (Tengbo, 2026-12-26, of the black dots under four bright tiles: "日历上的
+/// 这个圆圈圈好像是应该要自己的一个颜色 … 颜色不要太突出 … 这一个页面上面颜色要保持一致，或者是你可以不一样，但是你必须要相辅相成 … 一定要有高级感
+/// … 不能杂不能乱", and "也不需要去考虑说什么一定要是天空的颜色"; from three whole pages he picked "丙 雾色一套" over the dots alone in a
+/// night blue or a pale blue): the four keep their hues, blue, apricot, violet and rose, greyed and brought to one
+/// depth, and the calendar's dots are a grey blue of the same family in place of black (white, on a dark phone). The
+/// one bright colour left on the page is the body's orange on fat burning.
 class DaysSky {
   /// Off: white tiles with ink pictures and the warm corner on fat burning, as in 0.317.
   static const on = true;
@@ -46,22 +53,32 @@ class DaysSky {
 
   static bool at(BuildContext c, {required bool season}) => on && !season && !MediaQuery.highContrastOf(c);
 
-  /// The sky a tile wears.
+  /// The colour a tile wears: its hue of the sky, greyed, all four at one depth.
   static Color sky(String id, bool dark) => switch (id) {
-        'week' => const Color(0xFF5BA4E4), // midday, overhead
-        'burn' => const Color(0xFFF7A85E), // the golden hour, at the horizon
-        'avg' => dark ? const Color(0xFF8E77A6) : const Color(0xFF5E4E8C), // dusk's violet; dawn's lighter one on a dark card
-        _ => const Color(0xFFC26F76), // dusk, at the horizon
+        'week' => dark ? const Color(0xFF7391B0) : const Color(0xFF8DABC9), // 雾蓝, from midday's blue
+        'burn' => dark ? const Color(0xFFB58A62) : const Color(0xFFDDB38B), // 杏, from the golden hour
+        'avg' => dark ? const Color(0xFF8C80AA) : const Color(0xFFA398BF), // 藕紫, from dusk's violet
+        _ => dark ? const Color(0xFFAC7D8B) : const Color(0xFFCF9EAA), // 豆沙, from dusk's rose
       };
 
-  /// The colour of the tile's own picture: its sky, deep enough to be seen on the wash. Fat burning keeps the body's
+  /// The colour of the tile's own picture: its hue, deep enough to be seen on the wash. Fat burning keeps the body's
   /// orange and the needle the ruler's seal red.
   static Color hue(String id, bool dark, Color warm, Color seal) => switch (id) {
-        'week' => dark ? const Color(0xFF7FBDF0) : const Color(0xFF2F7FC8),
+        'week' => dark ? const Color(0xFF9DBBD8) : const Color(0xFF4E7AA6),
         'burn' => warm,
-        'avg' => dark ? const Color(0xFFA99BE0) : const Color(0xFF6A5A9C),
+        'avg' => dark ? const Color(0xFFB7ACD6) : const Color(0xFF75689F),
         _ => seal,
       };
+
+  /// A day of the calendar that had a fast: a grey blue of the tiles' family in place of black, and of white on a
+  /// dark phone, where a month of white dots glared.
+  static Color dot(bool dark) => dark ? const Color(0xFF5C6C90) : const Color(0xFF3F4D6C);
+
+  /// The number on such a dot.
+  static const dotOn = Color(0xFFFFFFFF);
+
+  /// The pale ground of a day that ended early, under the part that is filled.
+  static Color dotSoft(bool dark) => dot(dark).withValues(alpha: dark ? .22 : .12);
 
   /// The tile's ground, from its top to its foot.
   static List<Color> ground(String id, bool dark, Color card) =>
@@ -114,7 +131,7 @@ String daysHello(int hour, String? name, bool zh) {
 
 // ---------- a day as a dot ----------
 
-/// A day of the calendar as a dot: full ink for a goal reached, filled from below as far as an early day got (never
+/// A day of the calendar as a dot: full ink (the page's grey blue since 0.320.0, `DaysSky.dot`) for a goal reached, filled from below as far as an early day got (never
 /// red, never a mark), a dashed ring for a cheat day, a dotted one for time off, and only its number for a day
 /// without a fast. Today has a warm ring, the chosen day an ink one outside it.
 class DayDot extends CustomPainter {
@@ -124,9 +141,13 @@ class DayDot extends CustomPainter {
   final bool today, sel, ahead;
   final Color ink, onInk, soft, warm, dim;
 
+  /// The number of a day without a fast, and the upper part of an early day's number, where they are not the dot's
+  /// own colour (the calendar since 0.320.0: the page's ink, and white on a dark phone).
+  final Color? plain, over;
+
   /// How far the dot stands in from the box, for the rings (the small dots of a tile and the legend have none).
   final double pad;
-  const DayDot(this.st, {this.part = 0, this.text = '', this.today = false, this.sel = false, this.ahead = false, required this.ink, required this.onInk, required this.soft, required this.warm, required this.dim, this.pad = 6});
+  const DayDot(this.st, {this.part = 0, this.text = '', this.today = false, this.sel = false, this.ahead = false, required this.ink, required this.onInk, required this.soft, required this.warm, required this.dim, this.plain, this.over, this.pad = 6});
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -185,7 +206,7 @@ class DayDot extends CustomPainter {
               style: TextStyle(fontFamily: kFont, fontSize: 15, height: 1.2, fontWeight: full || early ? FontWeight.w600 : FontWeight.w500, color: col, fontFeatures: const [FontFeature.tabularFigures()])),
           textDirection: TextDirection.ltr,
         )..layout();
-    final a = tp(full ? onInk : (early ? ink : (ahead ? dim : ink)));
+    final a = tp(full ? onInk : (early ? (over ?? ink) : (ahead ? dim : (plain ?? ink))));
     final at = c - Offset(a.width / 2, a.height / 2);
     a.paint(canvas, at);
     a.dispose();
@@ -202,7 +223,7 @@ class DayDot extends CustomPainter {
 
   @override
   bool shouldRepaint(DayDot o) =>
-      o.st != st || o.part != part || o.text != text || o.today != today || o.sel != sel || o.ahead != ahead || o.ink != ink || o.onInk != onInk || o.soft != soft || o.warm != warm || o.dim != dim;
+      o.st != st || o.part != part || o.text != text || o.today != today || o.sel != sel || o.ahead != ahead || o.ink != ink || o.onInk != onInk || o.soft != soft || o.warm != warm || o.dim != dim || o.plain != plain || o.over != over;
 }
 
 // ---------- bars ----------
@@ -868,6 +889,8 @@ extension _DaysCnView on DaysState {
   Widget _gridCn(int y, int m, Palette pal, bool zh, bool narrow) {
     final ink = _CnInk(pal), t = dayKey(_now()), lead = (DateTime(y, m + 1, 1).weekday + 6) % 7, dim = DateTime(y, m + 2, 0).day;
     final offK = s.freeKeys(_now()), fm = fastDays(s.fasts);
+    final mist = DaysSky.at(context, season: s.springLook(_now()));
+    final dot = mist ? DaysSky.dot(pal.dark) : ink.ink, on = mist ? DaysSky.dotOn : ink.onInk, soft = mist ? DaysSky.dotSoft(pal.dark) : ink.soft;
     final cellW = (MediaQuery.sizeOf(context).width - (narrow ? 16 : 32)) / 7, box = math.min(cellW, 52.0).floorToDouble(), cellH = box + 13;
     final cells = <Widget>[
       for (final w in zh ? _wdZh : _wdEn)
@@ -901,7 +924,7 @@ extension _DaysCnView on DaysState {
                 dimension: box,
                 child: CustomPaint(
                   key: ValueKey('dot-$k'),
-                  painter: DayDot(st, part: dayPart(fm[k]), text: '$d', today: today, sel: sel, ahead: fut, ink: ink.ink, onInk: ink.onInk, soft: ink.soft, warm: ink.warm, dim: pal.label2, pad: 5),
+                  painter: DayDot(st, part: dayPart(fm[k]), text: '$d', today: today, sel: sel, ahead: fut, ink: dot, onInk: on, soft: soft, warm: ink.warm, dim: pal.label2, plain: pal.label, over: mist && pal.dark ? pal.label : null, pad: 5),
                 ),
               ),
               if (lu != null)
@@ -925,8 +948,10 @@ extension _DaysCnView on DaysState {
   }
 
   Widget _legendCn(Palette pal, _CnInk ink, String Function(String, String) l) {
+    final mist = DaysSky.at(context, season: s.springLook(_now()));
+    final dot = mist ? DaysSky.dot(pal.dark) : ink.ink, on = mist ? DaysSky.dotOn : ink.onInk, soft = mist ? DaysSky.dotSoft(pal.dark) : ink.soft;
     Widget item(String txt, String st) => Row(mainAxisSize: MainAxisSize.min, children: [
-          SizedBox.square(dimension: 12, child: CustomPaint(painter: DayDot(st, part: .55, ink: ink.ink, onInk: ink.onInk, soft: ink.soft, warm: ink.warm, dim: pal.label2, pad: .5))),
+          SizedBox.square(dimension: 12, child: CustomPaint(painter: DayDot(st, part: .55, ink: dot, onInk: on, soft: soft, warm: ink.warm, dim: pal.label2, pad: .5))),
           const SizedBox(width: 5),
           Text(txt, style: TextStyle(fontSize: 12, color: pal.label2)),
         ]);

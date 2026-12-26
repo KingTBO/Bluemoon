@@ -391,11 +391,14 @@ void main() {
           expect(far(lg.colors[1]), greaterThan(far(lg.colors[0]) * 1.8), reason: id);
           foots.add(lg.colors[1]);
         }
-        // told apart at a glance: no two tiles are near each other in colour
+        // told apart at a glance: no two tiles have the same colour at their foot, and since the page is one tone
+        // (0.320.0) it is their hue that tells them apart: 40 degrees at least between any two
         for (var i = 0; i < foots.length; i++) {
           for (var j = i + 1; j < foots.length; j++) {
             final a = foots[i], b = foots[j], d = (a.r - b.r).abs() + (a.g - b.g).abs() + (a.b - b.b).abs();
-            expect(d, greaterThan(dark ? .14 : .1), reason: '${ids[i]} and ${ids[j]}');
+            expect(d, greaterThan(.05), reason: '${ids[i]} and ${ids[j]}');
+            final ha = HSLColor.fromColor(DaysSky.sky(ids[i], dark)).hue, hb = HSLColor.fromColor(DaysSky.sky(ids[j], dark)).hue, dh = (ha - hb).abs();
+            expect(dh > 180 ? 360 - dh : dh, greaterThanOrEqualTo(40), reason: 'the hues of ${ids[i]} and ${ids[j]}');
           }
         }
       });
@@ -436,11 +439,26 @@ void main() {
       });
     }
 
-    test('the four are midday\'s blue, the golden hour\'s orange, dusk\'s violet and dusk\'s rose, between a floor and a ceiling', () {
-      expect(DaysSky.sky('week', false), const Color(0xFF5BA4E4));
-      expect(DaysSky.sky('burn', false), const Color(0xFFF7A85E));
-      expect(DaysSky.sky('avg', false), const Color(0xFF5E4E8C));
-      expect(DaysSky.sky('weight', false), const Color(0xFFC26F76));
+    test('the four are a blue, an apricot, a violet and a rose in one greyed tone, between a floor and a ceiling', () {
+      expect(DaysSky.sky('week', false), const Color(0xFF8DABC9));
+      expect(DaysSky.sky('burn', false), const Color(0xFFDDB38B));
+      expect(DaysSky.sky('avg', false), const Color(0xFFA398BF));
+      expect(DaysSky.sky('weight', false), const Color(0xFFCF9EAA));
+      for (final dark in [false, true]) {
+        final hsl = [for (final id in ids) HSLColor.fromColor(DaysSky.sky(id, dark))];
+        // the hues the sky gave them: blue, orange, violet, rose
+        expect(hsl[0].hue, inInclusiveRange(195, 225));
+        expect(hsl[1].hue, inInclusiveRange(20, 40));
+        expect(hsl[2].hue, inInclusiveRange(245, 270));
+        expect(hsl[3].hue, inInclusiveRange(335, 360));
+        // one depth: no tile lighter or darker than the next by more than a little
+        final ls = [for (final h in hsl) h.lightness]..sort();
+        expect(ls.last - ls.first, lessThan(.08), reason: 'dark $dark');
+        // greyed, and still a colour: never as bright as the skies of 0.318 (blue .72, orange .91), never a grey
+        for (final h in hsl) {
+          expect(h.saturation, inInclusiveRange(.15, .6), reason: 'dark $dark');
+        }
+      }
       // a wash, never the sky itself: the card stays a card and the words stay ink
       expect(DaysSky.top, inInclusiveRange(.06, .16));
       expect(DaysSky.foot, inInclusiveRange(.24, .38));
@@ -480,12 +498,66 @@ void main() {
       expect(t.widget<ScaleDial>(k('scaleMini')).ground, const Color(0xFFFFFFFF));
     });
 
-    testWidgets('the calendar under them stays ink', (t) async {
-      await openDays(t);
+    for (final dark in [false, true]) {
+      testWidgets('the calendar\'s dots are a grey blue of the same family, not black${dark ? ' and not white, dark' : ''}', (t) async {
+        await openDays(t, dark: dark);
+        await see(t, 'legend');
+        DayDot dot(String key) => t.widget<CustomPaint>(k('dot-$key')).painter! as DayDot;
+        final ink = dark ? const Color(0xFFFFFFFF) : const Color(0xFF000000), page = dark ? const Color(0xFF000000) : const Color(0xFFF2F2F7);
+        final blue = DaysSky.dot(dark);
+        expect(blue, dark ? const Color(0xFF5C6C90) : const Color(0xFF3F4D6C));
+        // a goal reached: the grey blue with a white number that reads, and a dot that stands on the page
+        final done = dot('2026-12-25');
+        expect(done.st, 'done');
+        expect(done.ink, blue);
+        expect(done.onInk, const Color(0xFFFFFFFF));
+        expect(reads(done.onInk, done.ink), greaterThanOrEqualTo(4.5));
+        expect(reads(done.ink, page), greaterThanOrEqualTo(3));
+        // it is of the tiles' family: the hue of this week's blue, a little to the violet, and as grey as they are
+        final h = HSLColor.fromColor(blue);
+        expect(h.hue, inInclusiveRange(205, 235));
+        expect(h.saturation, inInclusiveRange(.15, .6));
+        // an early end: the same blue from below on a pale ground of it, its number read on both parts
+        final early = dot('2026-12-24');
+        expect(early.st, 'early');
+        expect(early.ink, blue);
+        expect(early.soft, DaysSky.dotSoft(dark));
+        final pale = Color.alphaBlend(early.soft, page);
+        expect(reads(early.over ?? early.ink, pale), greaterThanOrEqualTo(4.5), reason: 'the upper part of the number');
+        expect(reads(early.onInk, early.ink), greaterThanOrEqualTo(4.5), reason: 'the lower part');
+        // a day without a fast keeps the page's ink, and so does the large number over the month
+        final none = dot('2026-12-23');
+        expect(none.st, 'none');
+        expect(none.plain, ink);
+        expect(t.widget<Text>(k('calDay')).style!.color, ink);
+        // today's ring is the warm one, the chosen day's the dots' own
+        expect(dot('2026-12-26').warm, dark ? const Color(0xFFFF9F0A) : const Color(0xFFF28A1B));
+        // the legend says it in the same colour
+        final legend = t.widgetList<CustomPaint>(find.descendant(of: k('legend'), matching: find.byType(CustomPaint))).map((c) => c.painter).whereType<DayDot>().toList();
+        expect(legend, isNotEmpty);
+        expect(legend.every((d) => d.ink == blue && d.soft == DaysSky.dotSoft(dark)), isTrue);
+      });
+    }
+
+    test('the one bright colour on the page is the body\'s orange', () {
+      for (final dark in [false, true]) {
+        final warm = dark ? const Color(0xFFFF9F0A) : const Color(0xFFF28A1B), seal = dark ? const Color(0xFFFF7A6E) : const Color(0xFFB7312C);
+        expect(HSLColor.fromColor(DaysSky.hue('burn', dark, warm, seal)).saturation, greaterThan(.8));
+        for (final id in ['week', 'avg']) {
+          expect(HSLColor.fromColor(DaysSky.hue(id, dark, warm, seal)).saturation, lessThan(.5), reason: '$id, dark $dark');
+        }
+        expect(HSLColor.fromColor(DaysSky.dot(dark)).saturation, lessThan(.5));
+      }
+    });
+
+    testWidgets('with Increase Contrast the calendar\'s dots are ink, as they were', (t) async {
+      await openDays(t, contrast: true);
       await see(t, 'legend');
-      final dots = t.widgetList<CustomPaint>(find.descendant(of: k('legend'), matching: find.byType(CustomPaint))).map((c) => c.painter).whereType<DayDot>();
-      expect(dots, isNotEmpty);
-      expect(dots.every((d) => d.ink == const Color(0xFF000000)), isTrue);
+      final done = t.widget<CustomPaint>(k('dot-2026-12-25')).painter! as DayDot;
+      expect(done.ink, const Color(0xFF000000));
+      expect(done.onInk, const Color(0xFFFFFFFF));
+      final legend = t.widgetList<CustomPaint>(find.descendant(of: k('legend'), matching: find.byType(CustomPaint))).map((c) => c.painter).whereType<DayDot>();
+      expect(legend.every((d) => d.ink == const Color(0xFF000000)), isTrue);
     });
   });
 
@@ -722,7 +794,7 @@ void main() {
       expect(dot('2026-12-26').sel, isFalse);
     });
 
-    testWidgets('each day is a dot of what it was, in ink: an early end is part filled and never red', (t) async {
+    testWidgets('each day is a dot of what it was: an early end is part filled and never red', (t) async {
       await openDays(t);
       await see(t, 'legend');
       DayDot dot(String key) => t.widget<CustomPaint>(k('dot-$key')).painter! as DayDot;
