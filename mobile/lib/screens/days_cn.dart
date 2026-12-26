@@ -9,6 +9,8 @@ part of 'days.dart';
 //   (this week, fat burning, the average, her weight on a scale); then the calendar on the page itself: the day she
 //   picked as a large number, the month as dots, and that day's fast as a line of time.
 //
+// Since 0.318.0 each tile wears its own colour of Today's sky ([DaysSky]); the calendar under them stays ink.
+//
 // Its limits. Fat burning is counted only up to her own goal, with no record, no longest and nothing to compare, never
 // in Care mode and never on a plan of 12 hours or less. Her weight is hers alone: never shared, never in Care mode, no
 // reminder to weigh, no number for what changed (that and a trend wait for the membership), and the needle makes no
@@ -26,6 +28,51 @@ class _CnInk {
   Color get warm => FuelColors(pal.dark).fat;
   Color get warmInk => FuelColors(pal.dark).fatInk;
   Color get seal => pal.dark ? const Color(0xFFFF7A6E) : const Color(0xFFB7312C);
+}
+
+/// The four tiles wear four colours of Today's sky, far apart, so each number can be told from the next at a glance
+/// (0.318.0; Tengbo, 2026-12-26, with 0.317.0 on his phone: "它看着太紧凑了，太满了 … 就是黑白两道，但是很难去区分 … 不要做的就是
+/// 一个颜色放在一块", then "我们要不要试一下 用 那个天空的颜色变化", and from real pages picked "天色，拉开的这一版"): this week midday's
+/// blue, fat burning the golden hour's orange, the average dusk's violet, her weight dusk's rose (the stops of
+/// `SkyTheme.real` in `lib/ui/sky.dart`). Each lies on the card as a wash that grows towards the tile's foot, and the
+/// tile's own picture has its colour; the numbers stay ink. Not in 节后轻断季 (the season's round comes later) and not
+/// with Increase Contrast, where the tiles are as they were.
+class DaysSky {
+  /// Off: white tiles with ink pictures and the warm corner on fat burning, as in 0.317.
+  static const on = true;
+
+  /// How much of the sky's colour lies on the card, at the tile's top and at its foot.
+  static const top = .10, foot = .32, topDark = .16, footDark = .40;
+
+  static bool at(BuildContext c, {required bool season}) => on && !season && !MediaQuery.highContrastOf(c);
+
+  /// The sky a tile wears.
+  static Color sky(String id, bool dark) => switch (id) {
+        'week' => const Color(0xFF5BA4E4), // midday, overhead
+        'burn' => const Color(0xFFF7A85E), // the golden hour, at the horizon
+        'avg' => dark ? const Color(0xFF8E77A6) : const Color(0xFF5E4E8C), // dusk's violet; dawn's lighter one on a dark card
+        _ => const Color(0xFFC26F76), // dusk, at the horizon
+      };
+
+  /// The colour of the tile's own picture: its sky, deep enough to be seen on the wash. Fat burning keeps the body's
+  /// orange and the needle the ruler's seal red.
+  static Color hue(String id, bool dark, Color warm, Color seal) => switch (id) {
+        'week' => dark ? const Color(0xFF7FBDF0) : const Color(0xFF2F7FC8),
+        'burn' => warm,
+        'avg' => dark ? const Color(0xFFA99BE0) : const Color(0xFF6A5A9C),
+        _ => seal,
+      };
+
+  /// The tile's ground, from its top to its foot.
+  static List<Color> ground(String id, bool dark, Color card) =>
+      [for (final a in dark ? const [topDark, footDark] : const [top, foot]) Color.alphaBlend(sky(id, dark).withValues(alpha: a), card)];
+}
+
+/// The phone's colours on a tile that wears a sky: the small words a step stronger, so they read on its foot too.
+class _SkyPalette extends Palette {
+  const _SkyPalette(super.dark);
+  @override
+  Color get label2 => dark ? const Color(0xD9EBEBF5) : const Color(0xD93C3C43);
 }
 
 /// The phone's colours with ink in the yellow's place (the month picker of 轻伴's Days).
@@ -423,6 +470,11 @@ class _CnTilesState extends State<_CnTiles> with TickerProviderStateMixin {
 
   Widget _tile(String id, Palette pal, _CnInk ink, bool zh, double o, double g) {
     final now = _now();
+    // each tile in its own colour of the sky (not in the season, not with Increase Contrast)
+    final sky = DaysSky.at(context, season: s.springLook(now));
+    if (sky) pal = _SkyPalette(pal.dark);
+    final hue = sky ? DaysSky.hue(id, pal.dark, ink.warm, ink.seal) : (id == 'burn' ? ink.warm : ink.ink);
+    final wash = sky ? DaysSky.ground(id, pal.dark, pal.card) : null;
     final cap = TextStyle(fontSize: 13, height: 1.3, fontWeight: FontWeight.w500, color: pal.label2);
     final big = TextStyle(fontSize: 28, height: 1.15, fontWeight: FontWeight.w700, letterSpacing: -.4, color: pal.label, fontFeatures: const [FontFeature.tabularFigures()]);
     final unit = TextStyle(fontSize: 14, height: 1.2, fontWeight: FontWeight.w500, color: pal.label2);
@@ -448,7 +500,7 @@ class _CnTilesState extends State<_CnTiles> with TickerProviderStateMixin {
           for (final d in w)
             SizedBox.square(
               dimension: 16,
-              child: CustomPaint(painter: DayDot(d.st, part: dayPart(fm[d.key]), ahead: d.ahead, ink: ink.ink, onInk: ink.onInk, soft: ink.soft, warm: ink.warm, dim: pal.label2, pad: .5)),
+              child: CustomPaint(painter: DayDot(d.st, part: dayPart(fm[d.key]), ahead: d.ahead, ink: hue, onInk: ink.onInk, soft: ink.soft, warm: ink.warm, dim: pal.label2, pad: .5)),
             ),
         ]);
         more = () {
@@ -458,7 +510,7 @@ class _CnTilesState extends State<_CnTiles> with TickerProviderStateMixin {
               height: 150,
               child: CustomPaint(
                 painter: _Bars([for (final d in w) d.h],
-                    over: [for (final d in w) numTxt(d.h)], under: zh ? _wdZh : _wdEn, faint: [for (final d in w) d.st == 'early'], bold: today, bar: ink.ink, low: ink.soft, text: pal.label, text2: pal.label2, grow: g),
+                    over: [for (final d in w) numTxt(d.h)], under: zh ? _wdZh : _wdEn, faint: [for (final d in w) d.st == 'early'], bold: today, bar: hue, low: ink.soft, text: pal.label, text2: pal.label2, grow: g),
               ),
             ),
             const SizedBox(height: 10),
@@ -476,8 +528,8 @@ class _CnTilesState extends State<_CnTiles> with TickerProviderStateMixin {
         value = numTxt(all);
         u = zh ? '小时' : 'hours';
         say = zh ? '燃脂时长，一共 ${numTxt(all)} 小时' : 'Fat burning, ${numTxt(all)} hours in all';
-        glow = ink.warm;
-        mini = CustomPaint(size: Size.infinite, painter: _Bars([for (final x in w) x.burn], bar: ink.warm, low: ink.soft, text: pal.label, text2: pal.label2, grow: g, mini: true));
+        if (!sky) glow = ink.warm;
+        mini = CustomPaint(size: Size.infinite, painter: _Bars([for (final x in w) x.burn], bar: hue, low: ink.soft, text: pal.label, text2: pal.label2, grow: g, mini: true));
         more = () {
           final today = w.indexWhere((x) => x.key == dayKey(now));
           Widget cell(String key, String l, double v) => Expanded(
@@ -492,7 +544,7 @@ class _CnTilesState extends State<_CnTiles> with TickerProviderStateMixin {
               height: 150,
               child: CustomPaint(
                 painter: _Bars([for (final x in w) x.burn],
-                    over: [for (final x in w) numTxt(x.burn)], under: zh ? _wdZh : _wdEn, bold: today, bar: ink.warm, low: ink.soft, text: pal.label, text2: pal.label2, grow: g),
+                    over: [for (final x in w) numTxt(x.burn)], under: zh ? _wdZh : _wdEn, bold: today, bar: hue, low: ink.soft, text: pal.label, text2: pal.label2, grow: g),
               ),
             ),
             const SizedBox(height: 12),
@@ -507,7 +559,7 @@ class _CnTilesState extends State<_CnTiles> with TickerProviderStateMixin {
         value = numTxt(t.avg);
         u = zh ? '小时' : 'hours';
         say = zh ? '平均每次断食 ${numTxt(t.avg)} 小时' : 'Average fast, ${numTxt(t.avg)} hours';
-        mini = CustomPaint(size: Size.infinite, painter: _Bars([for (final x in wk) x.h], bar: ink.ink, low: ink.soft, text: pal.label, text2: pal.label2, grow: g, mini: true));
+        mini = CustomPaint(size: Size.infinite, painter: _Bars([for (final x in wk) x.h], bar: hue, low: ink.soft, text: pal.label, text2: pal.label2, grow: g, mini: true));
         more = () => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               SizedBox(
                 height: 150,
@@ -516,7 +568,7 @@ class _CnTilesState extends State<_CnTiles> with TickerProviderStateMixin {
                       over: [for (final x in wk) numTxt(x.h)],
                       under: [for (final x in wk) '${keyToDate(x.s).month}/${keyToDate(x.s).day}'],
                       bold: wk.length - 1,
-                      bar: ink.ink,
+                      bar: hue,
                       low: ink.soft,
                       text: pal.label,
                       text2: pal.label2,
@@ -545,7 +597,8 @@ class _CnTilesState extends State<_CnTiles> with TickerProviderStateMixin {
               play: _swing,
               ink: pal.label,
               mark: ink.seal,
-              ground: pal.card,
+              // the rings of where she began and her goal are cut out of the dial in the tile's own ground
+              ground: wash == null ? pal.card : Color.lerp(wash[0], wash[1], .7)!,
               startWord: zh ? '起点' : 'Start',
               goalWord: zh ? '目标' : 'Goal',
               fontFamily: kFont,
@@ -588,8 +641,12 @@ class _CnTilesState extends State<_CnTiles> with TickerProviderStateMixin {
       decoration: BoxDecoration(
         color: pal.card,
         borderRadius: BorderRadius.circular(20),
-        // fat burning's tile has the body's warmth in one corner, as Today's flame has
-        gradient: glow == null ? null : RadialGradient(center: const Alignment(1.1, -1.2), radius: 1.5, colors: [Color.alphaBlend(glow.withValues(alpha: pal.dark ? .22 : .16), pal.card), pal.card], stops: const [0, .62]),
+        // the tile's sky, growing towards its foot; without it fat burning's tile has the body's warmth in one corner
+        gradient: wash != null
+            ? LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: wash)
+            : glow == null
+                ? null
+                : RadialGradient(center: const Alignment(1.1, -1.2), radius: 1.5, colors: [Color.alphaBlend(glow.withValues(alpha: pal.dark ? .22 : .16), pal.card), pal.card], stops: const [0, .62]),
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
         face,
