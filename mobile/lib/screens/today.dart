@@ -468,7 +468,9 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
     // instead, 「商丘 · 日出 06:53」, and has no info sign; a tap opens the same sheet. Bluemoon's pill is as it was
     final navPlace = newToday ? placeWord(s.place, zh) : null;
     final sunF = cur?.planId == 'sunna'; // a sunset fast after Ramadan (0.196.0)
-    final chip = rmd || ramF ? _ramChip(t, rp) : (sunF ? _l('Sunset', '日落') : '${cur != null ? planById(cur.planId, cur.goalH).fast : p.fast}${_l('h', '小时')}');
+    // 轻伴 says what the hours are (0.321.0; Tengbo, 2026-12-27: "有人和我说 那个16小时 那个右上角 最好能加上模式 两个字
+    // 这样更清楚"): beside a clock time 「16小时」 alone could be read as a time
+    final chip = rmd || ramF ? _ramChip(t, rp) : (sunF ? _l('Sunset', '日落') : '${cur != null ? planById(cur.planId, cur.goalH).fast : p.fast}${_l('h', isChina ? '小时模式' : '小时')}');
 
     // The planned start has passed and nothing was started (Tengbo, 2026-12-11: people "forgot to go back to the app and
     // to start fasting"; picked "A · Planned time first"): Today keeps the planned time as its large number and the

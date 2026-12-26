@@ -6,6 +6,13 @@ Categories: **feature**, **fix**, **design**, **copy**, **docs**, **performance*
 
 Bluemoon and the China edition 轻伴 are kept apart for testers (Tengbo, 2026-12-06): a change only to 轻伴 says so in its first sentence (start it with "轻伴 (China edition):" or name the China edition), and Bluemoon's TestFlight "What to Test" leaves it out (`mobile/tool/testflight_external.mjs`). A change to both does not name 轻伴 in its first sentence.
 
+## 0.321.0
+
+- **design** 轻伴 (China edition): setup asks for the weight and the goal weight on the same arc as the hours and the time. Tengbo, 2026-12-27: "在onboarding上 我觉得所有需要用到尺子的都改成弧尺吧 就是体重那两个 都改掉". The two straight scales are gone: the mark stands at the top of the arc and the weight slides under it, a 斤 or a 公斤 at a step, as the scale of 日子 does. What the pages say, the units, the range and the goal's 不设 at the end of the scale are as before.
+- **copy** 轻伴 (China edition): the plan at the top right of Today says 「16小时模式」 where it said 「16小时」. The same message, passing on what people told him: "那个16小时 那个右上角 最好能加上模式 两个字 这样更清楚 而且更清晰".
+- **docs** CLAUDE.md and `docs/china-edition.md` say both.
+- Tested: `qingban_setup_test.dart` (47: every setup page on five screen sizes, light, dark and in the season; the two weights are arcs, and no number stands under 不设), `qingban_pill_test.dart` (19, now measured in the app's own font: both pills are whole with a four-character city from 360 points up, where the test had to leave out 360 before; Bluemoon still says "16h"), and the tests of Today, the first hints, Bluemoon's setup, the ruler, the stars and the season pass; `flutter analyze` is clean. Looked at on real pages in a browser at 393 points, at 375 by 667 dark and at 360 in the season. Not seen on a phone yet.
+
 ## 0.320.0
 
 - **design** 轻伴 (China edition): 日子 is one tone, 雾色, and the calendar's dots have a colour of their own. Tengbo, 2026-12-26, an hour after 0.319.0: "日历上的这个圆圈圈好像是应该要自己的一个颜色，不然看着的确是有点怪怪的，就是这个黑色或者白色 … 颜色不要太突出 … 这一个页面上面颜色要保持一致，或者是你可以不一样，但是你必须要相辅相成的感觉 … 最重要的一点，我觉得是一定要有高级感 … 不能杂不能乱"; from three whole pages on real screens he picked "丙 雾色一套". The four tiles keep their hues (blue, apricot, violet, rose) but greyed and at one depth, so none is louder than the next; the days of the calendar that had a fast are a grey blue of the same family with white numbers where they were black, and on a dark phone where they were a month of white dots; an early end is the same blue from below, never red; a day without a fast is still a plain number. The orange of fat burning is the one bright colour left on the page. One change from the picture he picked: the rose of 体重 is a touch cooler, so it is told from the apricot beside it. In 节后轻断季 and with Increase Contrast the page is as it was.

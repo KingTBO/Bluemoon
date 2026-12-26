@@ -5,7 +5,9 @@
 import 'package:fasting_app/core/core.dart';
 import 'package:fasting_app/core/edition.dart';
 import 'package:fasting_app/cloud/cloud.dart';
+import 'package:fasting_app/ui/theme.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 
@@ -16,6 +18,12 @@ const desert = Place('here', lat: 39.0, lon: 83.0); // the Taklamakan: no listed
 const hohhot = Place('pick', en: 'Hohhot', zh: '呼和浩特', lat: 40.84, lon: 111.75);
 
 void main() {
+  // the pills are measured in the app's own letters: the tests' font draws every digit as wide as it is tall (104 pt for
+  // 「日落 17:24」, about 62 on a phone), and with 「16小时模式」 on the right the room is too tight to guess
+  setUpAll(() async {
+    final f = FontLoader(kFont)..addFont(rootBundle.load('assets/fonts/InstrumentSans-Regular.ttf'));
+    await f.load();
+  });
   tearDown(() {
     editionOverride = null;
     CloudCfg.cnForTests = null;
@@ -88,9 +96,9 @@ void main() {
         expect(pill.height, closeTo(plan.height, .5));
         expect(pill.right, lessThanOrEqualTo(plan.left - 12 + .5));
         expect(words(t, 'navName'), '呼和浩特');
-        // the tests' font draws every digit as wide as it is tall (104 pt for the time, about 62 on a phone), which is
-        // 2 pt too many at 360 wide; from 375 the time is whole even so
-        for (final key in ['navName', if (size.width >= 375) 'navTurn']) {
+        // 轻伴 says 「16小时模式」 since 0.321.0 (Tengbo, 2026-12-27), and both pills are still whole
+        expect(find.descendant(of: k('navPlan'), matching: find.text('16小时模式')), findsOneWidget);
+        for (final key in ['navName', 'navTurn']) {
           expect(t.renderObject<RenderParagraph>(k(key)).didExceedMaxLines, isFalse, reason: '$key is whole');
         }
       });
@@ -111,6 +119,7 @@ void main() {
     expect(words(t, 'navName'), 'Shangqiu');
     expect(skies.map((x) => x.en), isNot(contains(words(t, 'navName'))));
     expect(words(t, 'navTurn'), matches(RegExp(r'^Sun(rise|set) \d\d:\d\d$')));
+    expect(find.descendant(of: k('navPlan'), matching: find.text('16h')), findsOneWidget, reason: 'the plan is said as before');
     await t.tap(k('navSky'));
     await step(t, 800);
     expect(find.text('The top shows the next sunrise or sunset in Shangqiu. It’s not your fast.'), findsOneWidget);
