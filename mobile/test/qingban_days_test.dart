@@ -1,0 +1,729 @@
+// 轻伴's new Days (0.317.0; Tengbo, 2026-12-26: "彻彻底底的大改日子这一页 … 一点也不热闹 一点不personal", then of three
+// layouts on a page that moves: "我非常喜欢甲 … 我很喜欢 乙的这个就是选择这个日期 然后有这个大数字 在上面 … 两者结合一下").
+// The top is "甲": a greeting with her name, the total and the count side by side, and four tiles that open where they
+// stand (this week, fat burning, the average, her weight as a scale whose red needle swings and rests on her weight).
+// Under them is "乙"'s calendar on the page itself: the chosen day large, the month as ink dots with the 农历 day
+// under each, and that day's fast as a line of time.
+//
+// Its limits, held here: fat burning counts from the 12th hour and no further than her own goal, with no record and
+// nothing to compare; none of it in Care mode or on a plan of 12 hours or less; an early end is never red and has no
+// mark; her weight is kept only when she asks, once a day, never in Care mode, and never leaves the phone with a
+// widget; Bluemoon's Days is as it was.
+import 'dart:convert';
+
+import 'package:fasting_app/cloud/cloud.dart';
+import 'package:fasting_app/core/core.dart';
+import 'package:fasting_app/core/edition.dart';
+import 'package:fasting_app/main.dart';
+import 'package:fasting_app/native/home_widgets.dart';
+import 'package:fasting_app/screens/days.dart';
+import 'package:fasting_app/state/store.dart';
+import 'package:fasting_app/ui/ruler.dart';
+import 'package:fasting_app/ui/scale_dial.dart';
+import 'package:fasting_app/ui/spring_days.dart' show LanternCell;
+import 'package:flutter/cupertino.dart';
+import 'package:flutter/gestures.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'account_test.dart' show FakeSupabase, signedIn;
+import 'me_test.dart' show step, k, r;
+import 'support/clock.dart';
+
+/// Saturday 26 December 2026, 21:10: 冬月十八, in no season.
+final at0 = DateTime(2026, 12, 26, 21, 10);
+
+int _ms(int y, int m, int d, int h, int min) => DateTime(y, m, d, h, min).millisecondsSinceEpoch;
+
+/// A fast that ended on [d] at 12:24 after [h] hours.
+Map<String, dynamic> _f(String id, int m, int d, double h, [double goal = 16, int y = 2026]) {
+  final end = _ms(y, m, d, 12, 24);
+  return {'id': id, 'start': end - (h * H).round(), 'end': end, 'goalH': goal, 'plan': goal == 12 ? '12' : '16'};
+}
+
+/// A month she can be told about: this week (Monday 21 to Saturday 26) has four goals reached, one of them two hours
+/// over, an early end on Thursday and nothing on Wednesday; the week before has seven; and two older ones, one of them
+/// on a 12 hour plan.
+List<Map<String, dynamic>> month() => [
+      _f('n28', 11, 28, 16),
+      _f('d01', 12, 1, 14, 12),
+      for (var d = 14; d <= 20; d++) _f('d$d', 12, d, 16),
+      _f('d21', 12, 21, 16),
+      _f('d22', 12, 22, 18),
+      _f('d24', 12, 24, 13),
+      _f('d25', 12, 25, 16),
+      _f('d26', 12, 26, 16),
+    ];
+
+const weight = {'age': 30, 'kg': 62.5, 'start': 64.3, 'unit': 'kg', 'goal': 58.0};
+
+String _seed({List<Map<String, dynamic>>? fasts, Map<String, dynamic>? body, bool care = false, String plan = '16', int customH = 16, String? name = '小满', bool dark = false, String lang = 'zh'}) => jsonEncode({
+      'v': 1,
+      'onboarded': true,
+      'lang': lang,
+      'profile': {'fastedBefore': true, 'safety': care},
+      'planId': plan,
+      'customH': customH,
+      'place': {'key': 'here', 'lat': 31.2, 'lon': 121.5, 'zone': 'Asia/Shanghai'},
+      'cur': null,
+      'fasts': fasts ?? month(),
+      'startedAt': _ms(2026, 11, 16, 9, 0),
+      'flex': {'bank': 1, 'used': <String>[]},
+      'ramOn': false,
+      'theme': dark ? 'dark' : 'light',
+      'name': ?name,
+      // as About you keeps it: a weight changed after setup has the time of the change
+      if (body != null) 'body': {...body, 'at': _ms(2026, 12, 1, 8, 0), if (body['start'] != null && body['log'] == null) 'kgAt': _ms(2026, 12, 20, 8, 0)},
+    });
+
+Future<Store> _store({List<Map<String, dynamic>>? fasts, Map<String, dynamic>? body = weight, bool care = false, String plan = '16', int customH = 16, String? name = '小满', bool dark = false, bool china = true}) async {
+  editionOverride = china ? Edition.china : null;
+  if (china) CloudCfg.cnForTests = ('https://cn.example.com', 'k');
+  Cloud.client = FakeSupabase().client;
+  SharedPreferences.setMockInitialValues({
+    'lightly:v1': _seed(fasts: fasts, body: body, care: care, plan: plan, customH: customH, name: name, dark: dark, lang: china ? 'zh' : 'en'),
+    'lightly:auth': jsonEncode({...signedIn, 'email': '', 'phone': '8613800138000'}),
+  });
+  deviceZoneName = 'Asia/Shanghai';
+  final s = Store();
+  await s.load();
+  return s;
+}
+
+/// Opens 轻伴's Days at [at] on a phone of [size].
+Future<Store> openDays(WidgetTester t,
+    {DateTime? at, List<Map<String, dynamic>>? fasts, Map<String, dynamic>? body = weight, bool care = false, String plan = '16', int customH = 16, String? name = '小满', bool dark = false, bool china = true, bool reduce = false, Size size = const Size(393, 852)}) async {
+  pinNow(at ?? at0, t);
+  final s = await _store(fasts: fasts, body: body, care: care, plan: plan, customH: customH, name: name, dark: dark, china: china);
+  await t.binding.setSurfaceSize(size);
+  t.view.physicalSize = size * t.view.devicePixelRatio;
+  addTearDown(t.view.resetPhysicalSize);
+  t.platformDispatcher.accessibilityFeaturesTestValue = FakeAccessibilityFeatures(disableAnimations: reduce);
+  addTearDown(t.platformDispatcher.clearAccessibilityFeaturesTestValue);
+  await t.pumpWidget(App(store: s));
+  await step(t, 800);
+  await t.tap(k('tab1'));
+  await step(t, 2500);
+  return s;
+}
+
+String txt(WidgetTester t, String key) => t.widget<Text>(k(key)).data!;
+
+Future<void> tapTile(WidgetTester t, String id) async {
+  await t.ensureVisible(k('tile-$id'));
+  await t.pump();
+  await t.tap(k('tile-$id'));
+  await step(t, 1200);
+}
+
+Future<void> see(WidgetTester t, String key) async {
+  await t.ensureVisible(k(key));
+  await step(t, 300);
+}
+
+void main() {
+  tearDown(() {
+    editionOverride = null;
+    newDaysOn = true;
+    CloudCfg.cnForTests = null;
+    Cloud.client = http.Client.new;
+  });
+
+  group('the sums', () {
+    Fast f(double h, double goal) => Fast(id: 'x', start: 0, end: (h * H).round(), goalH: goal);
+
+    test('fat burning counts from the 12th hour, no further than her own goal, and not at all on a short plan', () {
+      expect(burnHours(f(16, 16)), 4);
+      expect(burnHours(f(13, 16)), 1, reason: 'an early end keeps what it came to');
+      expect(burnHours(f(11, 16)), 0);
+      expect(burnHours(f(12, 16)), 0);
+      expect(burnHours(f(22, 16)), 4, reason: 'two hours or six hours over the goal earn nothing more');
+      expect(burnHours(f(40, 36)), 24);
+      expect(burnHours(f(14, 12)), 0, reason: 'a plan of 12 hours never lights the flame');
+      expect(burnHours(const Fast(id: 'run', start: 0, goalH: 16)), 0, reason: 'a fast that still runs is not counted');
+    });
+
+    test('the total, the month and the week of the month she is told about', () {
+      final fasts = [for (final j in month()) Fast.fromJson(j)], now = at0.millisecondsSinceEpoch;
+      expect(burnTotal(fasts), 49);
+      expect(burnTotal(fasts, from: DateTime(2026, 12).millisecondsSinceEpoch), 45);
+      final w = weekOf(fasts, const [], const [], now);
+      expect([for (final d in w) d.st], ['done', 'done', 'none', 'early', 'done', 'done', 'none']);
+      expect([for (final d in w) d.h], [16, 18, 0, 13, 16, 16, 0]);
+      expect([for (final d in w) d.burn], [4, 4, 0, 1, 4, 4, 0]);
+      expect([for (final d in w) d.ahead], [false, false, false, false, false, false, true]);
+      expect(w.first.key, '2026-12-21');
+    });
+
+    test('the weeks behind her start with her first fast and keep a week with none', () {
+      final fasts = [for (final j in month()) Fast.fromJson(j)], w = weeksBack(fasts, at0.millisecondsSinceEpoch);
+      expect([for (final x in w) x.s], ['2026-11-23', '2026-11-30', '2026-12-07', '2026-12-14', '2026-12-21']);
+      expect([for (final x in w) x.n], [1, 1, 0, 7, 5]);
+      expect(w[3].h, 16);
+      expect(w.last.h, closeTo(15.8, .001));
+      expect(weeksBack(const [], at0.millisecondsSinceEpoch), isEmpty);
+    });
+
+    test('the needle comes in from the left, never swings wider than it began, and rests in the middle', () {
+      expect(ScaleDial.needleAt(0), -24);
+      expect(ScaleDial.needleAt(1), 0);
+      var crossed = 0;
+      for (var i = 0; i <= 200; i++) {
+        final a = ScaleDial.needleAt(i / 200);
+        expect(a.abs(), lessThanOrEqualTo(24));
+        if (i > 0 && a.sign != ScaleDial.needleAt((i - 1) / 200).sign) crossed++;
+        if (i >= 160) expect(a.abs(), lessThan(1.5), reason: 'it has settled well before it stops');
+      }
+      expect(crossed, greaterThanOrEqualTo(4), reason: 'it swings, it does not slide');
+      expect(ScaleDial.swing, const Duration(milliseconds: 1900));
+    });
+  });
+
+  group('her weight', () {
+    test('the list is the starting weight, what she kept, and About you when that is newer', () async {
+      pinNow(at0);
+      final s = await _store();
+      expect([for (final e in s.weights) e.kg], [64.3, 62.5]);
+      expect(s.weights.first.first, isTrue);
+      final one = await _store(body: {'age': 30, 'kg': 60.0, 'unit': 'kg'});
+      expect([for (final e in one.weights) e.kg], [60.0]);
+      expect((await _store(body: null)).weights, isEmpty);
+    });
+
+    test('one entry a day: a second one on the same day takes its place, and About you follows', () async {
+      pinNow(at0);
+      final s = await _store(body: {'age': 30, 'kg': 64.3, 'unit': 'kg'}), now = at0.millisecondsSinceEpoch;
+      s.logWeight(63.26, now - 2 * D);
+      s.logWeight(62.9, now);
+      s.logWeight(62.7, now + 20 * 60000);
+      expect([for (final e in s.weights) e.kg], [64.3, 63.26, 62.7]);
+      expect(s.body!['kg'], 62.7);
+      expect(s.body!['start'], 64.3, reason: 'the starting weight is kept');
+      expect(s.body!['kgAt'], now + 20 * 60000);
+      expect((s.body!['log'] as List).length, 2);
+    });
+
+    test('never in Care mode, and never for someone who gave no weight', () async {
+      pinNow(at0);
+      final care = await _store(care: true, body: {'age': 30, 'kg': 60.0, 'unit': 'kg'});
+      care.logWeight(59, at0.millisecondsSinceEpoch);
+      expect(care.body?['log'], isNull);
+      final none = await _store(body: null);
+      none.logWeight(59, at0.millisecondsSinceEpoch);
+      expect(none.body, isNull);
+    });
+
+    test('the list is cut at 400 entries, the oldest first', () async {
+      pinNow(at0);
+      final s = await _store(body: {'age': 30, 'kg': 64.0, 'unit': 'kg'});
+      for (var i = 420; i >= 0; i--) {
+        s.logWeight(60 + i / 100, at0.millisecondsSinceEpoch - i * D);
+      }
+      expect((s.body!['log'] as List).length, 400);
+      expect(s.weights.last.kg, 60);
+    });
+
+    test('a widget is told nothing of it', () async {
+      pinNow(at0);
+      final s = await _store();
+      s.logWeight(61.8, at0.millisecondsSinceEpoch);
+      final out = jsonEncode(HomeWidgets.payload(s, at0.millisecondsSinceEpoch));
+      for (final w in ['61.8', '62.5', '64.3', '"kg"', '"log"', '"goal"']) {
+        expect(out.contains(w), isFalse, reason: '$w in the widgets\' snapshot');
+      }
+    });
+  });
+
+  group('the top of the page', () {
+    testWidgets('a greeting with her name, the day with 轻伴, the total and the count each with its own label', (t) async {
+      await openDays(t);
+      expect(txt(t, 'daysHello'), '晚上好，小满');
+      expect(txt(t, 'daysHelloSub'), '和轻伴的第 30 天 · 冬月十八');
+      expect(find.descendant(of: k('stHours'), matching: find.text('累计断食')), findsOneWidget);
+      expect(find.descendant(of: k('stHours'), matching: find.text('小时')), findsOneWidget);
+      expect(find.descendant(of: k('stFasts'), matching: find.text('断食次数')), findsOneWidget);
+      expect(find.descendant(of: k('stFasts'), matching: find.text('14')), findsOneWidget);
+      expect(txt(t, 'totSince'), '自 2026 年 11 月 27 日起');
+      final tot = r(t, 'daysTotals');
+      expect(tot.left, 16);
+      expect(tot.right, 393 - 16);
+      expect(r(t, 'stHours').right, lessThan(r(t, 'stFasts').left));
+      expect(find.text('连续'), findsNothing, reason: 'Today has the days in a row; Days does not say them again');
+    });
+
+    testWidgets('the greeting goes by the hour, and stands without a name', (t) async {
+      expect(daysHello(3, '小满', true), '夜深了，小满');
+      expect(daysHello(7, '小满', true), '早上好，小满');
+      expect(daysHello(12, '小满', true), '中午好，小满');
+      expect(daysHello(15, '小满', true), '下午好，小满');
+      expect(daysHello(23, '小满', true), '晚上好，小满');
+      expect(daysHello(7, null, true), '早上好');
+      expect(daysHello(7, '  ', true), '早上好');
+      await openDays(t, at: DateTime(2026, 12, 26, 7, 30), name: null);
+      expect(txt(t, 'daysHello'), '早上好');
+    });
+
+    testWidgets('before a first fast: the day alone, an example in ink, and no sums of nothing', (t) async {
+      await openDays(t, fasts: const []);
+      expect(txt(t, 'daysHelloSub'), '农历冬月十八');
+      expect(k('daysTotals'), findsNothing);
+      expect(k('tile-week'), findsNothing);
+      expect(k('tile-weight'), findsOneWidget, reason: 'the weight of setup is hers already');
+      expect(r(t, 'tile-weight').width, 393 - 32, reason: 'a tile alone is as wide as the page');
+    });
+  });
+
+  group('the tiles', () {
+    testWidgets('four of them, two by two, each with its own number', (t) async {
+      await openDays(t);
+      expect(txt(t, 'tileNum-week'), '5');
+      expect(txt(t, 'tileNum-burn'), '49.0');
+      expect(txt(t, 'tileNum-avg'), '15.8');
+      expect(txt(t, 'tileNum-weight'), '62.5');
+      final a = r(t, 'tile-week'), b = r(t, 'tile-burn'), c = r(t, 'tile-avg'), d = r(t, 'tile-weight');
+      expect(a.left, 16);
+      expect(b.right, 393 - 16);
+      expect(b.left - a.right, 10);
+      expect(a.top, b.top);
+      expect(a.height, b.height, reason: 'the two of a row are one height');
+      expect(c.height, d.height);
+      expect(c.top - a.bottom, 10);
+      expect(a.width, b.width);
+      expect(k('tileMore-week'), findsNothing);
+    });
+
+    testWidgets('a tap opens a tile where it stands, as wide as the page, and a second tap closes it', (t) async {
+      await openDays(t);
+      await tapTile(t, 'burn');
+      expect(k('tileMore-burn'), findsOneWidget);
+      expect(r(t, 'tile-burn').width, 393 - 32);
+      expect(find.descendant(of: k('burnWeek'), matching: find.textContaining('17.0', findRichText: true)), findsOneWidget);
+      expect(find.descendant(of: k('burnMonth'), matching: find.textContaining('45.0', findRichText: true)), findsOneWidget);
+      expect(txt(t, 'burnSay'), '从每次断食的第 12 小时算起，只算到你自己的目标为止。');
+      for (final w in ['最长', '纪录', '记录', '超过', '排名']) {
+        expect(find.descendant(of: k('tile-burn'), matching: find.textContaining(w)), findsNothing, reason: 'no record and nothing to compare: $w');
+      }
+      // the others keep their place in the order: this week alone above it, the last two under it
+      expect(r(t, 'tile-week').width, 393 - 32);
+      expect(r(t, 'tile-week').bottom, lessThan(r(t, 'tile-burn').top));
+      expect(r(t, 'tile-avg').top, greaterThan(r(t, 'tile-burn').bottom));
+      expect(r(t, 'tile-avg').top, r(t, 'tile-weight').top);
+      await tapTile(t, 'burn');
+      expect(k('tileMore-burn'), findsNothing);
+      expect(r(t, 'tile-burn').width, lessThan(200));
+    });
+
+    testWidgets('one tile is open at a time', (t) async {
+      await openDays(t);
+      await tapTile(t, 'week');
+      expect(txt(t, 'weekSay'), '这一周一共断食 79.0 小时。');
+      await tapTile(t, 'avg');
+      expect(k('tileMore-week'), findsNothing);
+      expect(k('tileMore-avg'), findsOneWidget);
+      expect(k('avgSay'), findsOneWidget);
+    });
+
+    testWidgets('an opened tile is brought above the tab bar', (t) async {
+      await openDays(t, size: const Size(375, 667));
+      await tapTile(t, 'weight');
+      expect(r(t, 'tile-weight').bottom, lessThanOrEqualTo(667 - 60), reason: 'the whole card can be seen over the tab bar');
+    });
+
+    testWidgets('Care mode has this week and the average only: no fat burning, no weight, no cheat day in the legend', (t) async {
+      await openDays(t, care: true, body: null);
+      expect(k('tile-week'), findsOneWidget);
+      expect(k('tile-avg'), findsOneWidget);
+      expect(k('tile-burn'), findsNothing);
+      expect(k('tile-weight'), findsNothing);
+      await see(t, 'legend');
+      expect(find.descendant(of: k('legend'), matching: find.text('弹性日')), findsNothing);
+      expect(find.descendant(of: k('legend'), matching: find.text('达成目标')), findsOneWidget);
+      expect(k('ddStages-d26'), findsNothing, reason: 'no stages in Care mode, as everywhere');
+      expect(k('ddHours-d26'), findsOneWidget);
+    });
+
+    testWidgets('a plan of 12 hours with no flame behind it has no fat burning tile', (t) async {
+      await openDays(t, plan: 'custom', customH: 12, fasts: [for (var d = 20; d <= 26; d++) _f('s$d', 12, d, 12, 12)]);
+      expect(k('tile-burn'), findsNothing);
+      expect(k('tile-week'), findsOneWidget);
+      expect(k('tile-weight'), findsOneWidget);
+    });
+
+    testWidgets('without a weight there is no weight tile, and nothing asks for one', (t) async {
+      await openDays(t, body: null);
+      expect(k('tile-weight'), findsNothing);
+      expect(find.textContaining('体重'), findsNothing);
+      expect(r(t, 'tile-avg').width, 393 - 32);
+    });
+  });
+
+  group('the scale', () {
+    testWidgets('the tile shows her weight in her unit; opened, the dial, what she kept and one button', (t) async {
+      final s = await openDays(t, body: {...weight, 'unit': 'jin', 'log': [{'t': _ms(2026, 12, 15, 8, 0), 'kg': 63.2}, {'t': _ms(2026, 12, 25, 8, 0), 'kg': 62.5}]});
+      expect(txt(t, 'tileNum-weight'), '125.0');
+      expect(find.descendant(of: k('tile-weight'), matching: find.text('斤')), findsOneWidget);
+      expect(k('scaleMini'), findsOneWidget);
+      await tapTile(t, 'weight');
+      expect(k('scaleBig'), findsOneWidget);
+      expect(s.weights.length, 3);
+      for (final e in s.weights) {
+        expect(k('scaleRow-${e.t}'), findsOneWidget);
+      }
+      expect(find.descendant(of: k('scaleRow-${s.weights.first.t}'), matching: find.textContaining('起点')), findsOneWidget);
+      expect(find.descendant(of: k('scaleAdd'), matching: find.text('记下今天的')), findsOneWidget);
+      expect(r(t, 'scaleAdd').height, greaterThanOrEqualTo(44));
+      expect(txt(t, 'scaleSay'), '想记的时候再记，不用每天。只有你自己看得到。');
+      for (final w in ['减', '瘦', '掉了', '比起点', '趋势', 'BMI']) {
+        expect(find.descendant(of: k('tile-weight'), matching: find.textContaining(w)), findsNothing, reason: 'her own numbers and no verdict on them: $w');
+      }
+    });
+
+    testWidgets('the needle swings when the card opens and rests on her weight', (t) async {
+      await openDays(t);
+      await t.ensureVisible(k('tile-weight'));
+      await t.pump();
+      await t.tap(k('tile-weight'));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 600));
+      ScaleDialState big() => t.state<ScaleDialState>(k('scaleBig'));
+      var moved = false;
+      for (var i = 0; i < 12; i++) {
+        await t.pump(const Duration(milliseconds: 60));
+        if (big().needle.abs() > .5) moved = true;
+      }
+      expect(moved, isTrue);
+      await step(t, 2500);
+      expect(big().needle, 0);
+      expect(t.widget<ScaleDial>(k('scaleBig')).value, 62.5);
+    });
+
+    testWidgets('with Reduce Motion the needle stands in the middle', (t) async {
+      await openDays(t, reduce: true);
+      await t.ensureVisible(k('tile-weight'));
+      await t.pump();
+      await t.tap(k('tile-weight'));
+      await t.pump();
+      expect(k('tileMore-weight'), findsOneWidget);
+      expect(r(t, 'tile-weight').width, 393 - 32, reason: 'the tile is open at once, nothing slides');
+      for (var i = 0; i < 20; i++) {
+        await t.pump(const Duration(milliseconds: 60));
+        final f = k('scaleBig');
+        if (f.evaluate().isNotEmpty) expect(t.state<ScaleDialState>(f).needle, 0);
+      }
+      await step(t, 800);
+      expect(k('scaleBig'), findsOneWidget);
+    });
+
+    testWidgets('记下今天的 turns the card into the arc of setup; 完成 keeps today\'s weight and the list has it', (t) async {
+      final s = await openDays(t);
+      await tapTile(t, 'weight');
+      await t.ensureVisible(k('scaleAdd'));
+      await t.pump();
+      await t.tap(k('scaleAdd'));
+      await step(t, 600);
+      final ruler = t.widget<Ruler>(k('scaleRuler-kg'));
+      expect(ruler.shape, RulerShape.arcSlide);
+      expect(ruler.value, 625, reason: 'it starts on her weight, a tenth at a step');
+      expect(k('scaleBig'), findsNothing);
+      expect(k('scaleAdd'), findsNothing);
+      // the tile's own number is the one that changes as she slides
+      ruler.onChanged(618);
+      await t.pump();
+      expect(txt(t, 'tileNum-weight'), '61.8');
+      expect(s.body!['kg'], 62.5, reason: 'nothing is kept until she says so');
+      await t.ensureVisible(k('scaleSave'));
+      await t.pump();
+      await t.tap(k('scaleSave'));
+      await t.pump();
+      expect(s.body!['kg'], 61.8);
+      expect(s.weights.last.kg, 61.8);
+      expect(dayKey(s.weights.last.t), '2026-12-26');
+      await step(t, 2600);
+      expect(k('scaleRow-${s.weights.last.t}'), findsOneWidget);
+      expect(txt(t, 'tileNum-weight'), '61.8');
+      expect(t.state<ScaleDialState>(k('scaleBig')).needle, 0);
+      await step(t, 5000); // the backup that follows a change
+    });
+
+    testWidgets('取消 keeps nothing', (t) async {
+      final s = await openDays(t);
+      await tapTile(t, 'weight');
+      await t.ensureVisible(k('scaleAdd'));
+      await t.pump();
+      await t.tap(k('scaleAdd'));
+      await step(t, 600);
+      t.widget<Ruler>(k('scaleRuler-kg')).onChanged(700);
+      await t.pump();
+      await t.ensureVisible(k('scaleCancel'));
+      await t.pump();
+      await t.tap(k('scaleCancel'));
+      await step(t, 600);
+      expect(s.body!['kg'], 62.5);
+      expect(s.body!['log'], isNull);
+      expect(txt(t, 'tileNum-weight'), '62.5');
+      expect(k('scaleAdd'), findsOneWidget);
+    });
+  });
+
+  group('the calendar', () {
+    testWidgets('the chosen day is large and starts on today; the month is in Song with the 农历 beside it', (t) async {
+      await openDays(t);
+      await see(t, 'calCard');
+      expect(txt(t, 'calDay'), '26');
+      expect(txt(t, 'calWeekday'), '周六 · 今天');
+      expect(txt(t, 'calTitle'), '十二月');
+      expect(t.widget<Text>(k('calTitle')).style!.fontFamily, 'QingbanSong');
+      expect(t.widget<Text>(k('calLunar')).textSpan!.toPlainText(), '丙午年 · 冬月十八');
+      expect(t.widget<Text>(k('calDay')).style!.fontSize, 84);
+      expect(r(t, 'calDay').left, greaterThanOrEqualTo(16));
+      // the arrows stand over the month's last two columns
+      expect(r(t, 'calNext').center.dx, closeTo(r(t, 'day-2026-12-27').center.dx, .01));
+      expect(r(t, 'calPrev').center.dx, closeTo(r(t, 'day-2026-12-26').center.dx, .01));
+      for (final b in ['calPrev', 'calNext', 'calPick']) {
+        expect(r(t, b).height, greaterThanOrEqualTo(44), reason: b);
+        expect(r(t, b).width, greaterThanOrEqualTo(44), reason: b);
+      }
+    });
+
+    testWidgets('a tap on a day makes it the large one and never puts it back to none', (t) async {
+      await openDays(t);
+      await see(t, 'day-2026-12-19');
+      await t.tap(k('day-2026-12-19'));
+      await step(t, 600);
+      expect(txt(t, 'calDay'), '19');
+      expect(txt(t, 'calWeekday'), '周六');
+      await see(t, 'day-2026-12-19');
+      await t.tap(k('day-2026-12-19'));
+      await step(t, 600);
+      expect(txt(t, 'calDay'), '19', reason: 'a second tap does not close the day: the large number always has a day');
+      DayDot dot(String key) => t.widget<CustomPaint>(k('dot-$key')).painter! as DayDot;
+      expect(dot('2026-12-19').sel, isTrue);
+      expect(dot('2026-12-26').today, isTrue);
+      expect(dot('2026-12-26').sel, isFalse);
+    });
+
+    testWidgets('each day is a dot of what it was, in ink: an early end is part filled and never red', (t) async {
+      await openDays(t);
+      await see(t, 'legend');
+      DayDot dot(String key) => t.widget<CustomPaint>(k('dot-$key')).painter! as DayDot;
+      expect(dot('2026-12-25').st, 'done');
+      expect(dot('2026-12-24').st, 'early');
+      expect(dot('2026-12-24').part, closeTo(13 / 16, .01));
+      expect(dot('2026-12-23').st, 'none');
+      expect(dot('2026-12-27').ahead, isTrue);
+      for (final d in ['2026-12-24', '2026-12-25', '2026-12-23']) {
+        final p = dot(d);
+        for (final c in [p.ink, p.soft, p.onInk]) {
+          expect(c.r - c.b, lessThan(.08), reason: 'ink, not red, on $d');
+        }
+      }
+      expect(find.descendant(of: k('legend'), matching: find.text('提前结束')), findsOneWidget);
+      expect(find.descendant(of: k('legend'), matching: find.text('弹性日')), findsOneWidget);
+      expect(find.descendant(of: k('legend'), matching: find.text('休息')), findsOneWidget);
+    });
+
+    testWidgets('every day can be tapped, 44 points at least, with its 农历 day under it', (t) async {
+      for (final w in [360.0, 393.0, 430.0]) {
+        await openDays(t, size: Size(w, 852));
+        await see(t, 'legend');
+        for (var d = 1; d <= 31; d++) {
+          final key = 'day-2026-12-${d.toString().padLeft(2, '0')}', box = r(t, key);
+          expect(box.width, greaterThanOrEqualTo(44), reason: '$key at $w');
+          expect(box.height, greaterThanOrEqualTo(44), reason: '$key at $w');
+          expect(box.left, greaterThanOrEqualTo(8), reason: '$key at $w');
+          expect(box.right, lessThanOrEqualTo(w - 8), reason: '$key at $w');
+        }
+        expect(find.descendant(of: k('day-2026-12-22'), matching: find.text('冬至')), findsOneWidget, reason: 'the 节气 stands where the 农历 day would');
+        expect(find.descendant(of: k('day-2026-12-26'), matching: find.text('十八')), findsOneWidget);
+      }
+    });
+
+    testWidgets('another month keeps the same day of the month, and never a day still to come', (t) async {
+      await openDays(t);
+      await see(t, 'calCard');
+      await t.tap(k('calPrev'));
+      await step(t, 900);
+      expect(txt(t, 'calTitle'), '十一月');
+      expect(txt(t, 'calDay'), '26');
+      expect(txt(t, 'calWeekday'), '周四');
+      await t.tap(k('calNext'));
+      await step(t, 900);
+      expect(txt(t, 'calTitle'), '十二月');
+      expect(txt(t, 'calDay'), '26');
+      // from the 30th of November there is no 30th to come in December yet: today takes its place
+      await t.tap(k('calPrev'));
+      await step(t, 900);
+      await see(t, 'day-2026-11-30');
+      await t.tap(k('day-2026-11-30'));
+      await step(t, 600);
+      expect(txt(t, 'calDay'), '30');
+      await see(t, 'calCard');
+      await t.tap(k('calNext'));
+      await step(t, 900);
+      expect(txt(t, 'calDay'), '26');
+      expect(txt(t, 'calWeekday'), '周六 · 今天');
+    });
+
+    testWidgets('the month picker is ink where the yellow was', (t) async {
+      await openDays(t);
+      await see(t, 'calCard');
+      await t.tap(k('calPick'));
+      await step(t, 900);
+      final done = k('pickDone');
+      expect(done, findsOneWidget);
+      final boxes = t.widgetList<DecoratedBox>(find.descendant(of: done, matching: find.byType(DecoratedBox))).toList() + [];
+      final cols = <Color>[
+        for (final b in boxes)
+          if (b.decoration is BoxDecoration && (b.decoration as BoxDecoration).color != null) (b.decoration as BoxDecoration).color!,
+        for (final c in t.widgetList<Container>(find.descendant(of: done, matching: find.byType(Container))))
+          if (c.decoration is BoxDecoration && (c.decoration as BoxDecoration).color != null) (c.decoration as BoxDecoration).color!,
+        for (final c in t.widgetList<ColoredBox>(find.descendant(of: done, matching: find.byType(ColoredBox)))) c.color,
+      ];
+      expect(cols, isNotEmpty);
+      for (final c in cols) {
+        expect(c.r - c.b, lessThan(.2), reason: 'no yellow on the button: $c');
+      }
+    });
+  });
+
+  group('the day under the calendar', () {
+    testWidgets('a goal reached: the hours, an ink check, the times and the stages one under the other', (t) async {
+      await openDays(t);
+      await see(t, 'ddStages-d26');
+      expect(txt(t, 'ddHours-d26'), '16 小时');
+      expect(k('ddMark-d26'), findsOneWidget);
+      expect(find.descendant(of: k('dd-d26'), matching: find.textContaining('达成目标 · 目标 16 小时')), findsOneWidget);
+      expect(find.descendant(of: k('dd-d26'), matching: find.textContaining('20:24 → 12:24')), findsOneWidget);
+      final names = ['消化中', '回落平稳', '动用储存的糖', '脂肪燃烧加快'];
+      double? last;
+      for (final n in names) {
+        final f = find.descendant(of: k('ddStages-d26'), matching: find.text(n));
+        expect(f, findsOneWidget, reason: n);
+        final y = t.getTopLeft(f).dy;
+        if (last != null) expect(y, greaterThan(last), reason: '$n under the one before');
+        last = y;
+      }
+      expect(find.descendant(of: k('ddStages-d26'), matching: find.text('08:24')), findsOneWidget, reason: 'the 12th hour, as a clock time');
+      expect(find.descendant(of: k('dd-d26'), matching: find.textContaining('千卡')), findsNothing);
+      expect(find.descendant(of: k('dd-d26'), matching: find.textContaining('开始燃')), findsNothing);
+    });
+
+    testWidgets('an early end has no mark and no red; a stage it did not come to is not listed', (t) async {
+      await openDays(t);
+      await see(t, 'day-2026-12-24');
+      await t.tap(k('day-2026-12-24'));
+      await step(t, 700);
+      await see(t, 'dd-d24');
+      expect(txt(t, 'ddHours-d24'), '13 小时');
+      expect(k('ddMark-d24'), findsNothing);
+      expect(find.descendant(of: k('dd-d24'), matching: find.textContaining('提前结束 · 目标 16 小时')), findsOneWidget);
+      // the hours and the lines under them are the page's own ink and grey (only the stage of fat burning is warm)
+      final stages = find.descendant(of: k('ddStages-d24'), matching: find.byType(Text)).evaluate().map((e) => e.widget).toSet();
+      for (final x in t.widgetList<Text>(find.descendant(of: k('dd-d24'), matching: find.byType(Text)))) {
+        final c = x.style?.color;
+        if (c != null && !stages.contains(x)) expect((c.r - c.b).abs(), lessThan(.08), reason: 'no red for an early end: ${x.data}');
+      }
+      expect(find.descendant(of: k('ddStages-d24'), matching: find.text('脂肪燃烧加快')), findsOneWidget, reason: 'it came to its 12th hour');
+    });
+
+    testWidgets('a fast past its goal says by how much once, and counts no more stages than its plan has', (t) async {
+      await openDays(t);
+      await see(t, 'day-2026-12-22');
+      await t.tap(k('day-2026-12-22'));
+      await step(t, 700);
+      await see(t, 'dd-d22');
+      expect(txt(t, 'ddHours-d22'), '18 小时');
+      expect(find.descendant(of: k('dd-d22'), matching: find.textContaining('达成目标 · 目标 16 小时 · 多 2 小时')), findsOneWidget);
+      expect(find.descendant(of: k('ddStages-d22'), matching: find.text('脂肪燃烧加快')), findsOneWidget);
+      expect(find.descendant(of: k('ddStages-d22'), matching: find.textContaining('新燃料')), findsNothing, reason: 'never a stage beyond the plan');
+    });
+
+    testWidgets('a day without a fast says so in one line and offers to add one', (t) async {
+      await openDays(t);
+      await see(t, 'day-2026-12-23');
+      await t.tap(k('day-2026-12-23'));
+      await step(t, 700);
+      await see(t, 'addDay');
+      expect(txt(t, 'dayNote'), '这一天没有断食');
+      expect(r(t, 'addDay').height, greaterThanOrEqualTo(44));
+      expect(find.descendant(of: k('addDay'), matching: find.text('补记断食')), findsOneWidget);
+      if (k('cheatDay').evaluate().isNotEmpty) {
+        expect(r(t, 'cheatDay').top, r(t, 'addDay').top, reason: 'the two side by side');
+        expect(r(t, 'cheatDay').width, closeTo(r(t, 'addDay').width, .5));
+      }
+    });
+  });
+
+  group('where it is not', () {
+    testWidgets('Bluemoon keeps its Days', (t) async {
+      await openDays(t, china: false);
+      expect(newDays, isFalse);
+      expect(k('daysHello'), findsNothing);
+      expect(k('cnTiles'), findsNothing);
+      expect(k('calDay'), findsNothing);
+      expect(k('stAvg'), findsOneWidget);
+    });
+
+    testWidgets('with the switch off 轻伴 has the page of 0.316', (t) async {
+      newDaysOn = false;
+      await openDays(t);
+      expect(k('daysHello'), findsNothing);
+      expect(k('calDay'), findsNothing);
+      expect(k('stAvg'), findsOneWidget);
+    });
+
+    testWidgets('in 节后轻断季 the new top stands over the season\'s lanterns', (t) async {
+      await openDays(t, at: DateTime(2027, 2, 20, 21, 10), fasts: [for (var d = 14; d <= 20; d++) _f('s$d', 2, d, 16, 16, 2027)]);
+      expect(k('daysHello'), findsOneWidget);
+      expect(k('cnTiles'), findsOneWidget);
+      expect(k('calDay'), findsNothing);
+      expect(find.byType(LanternCell), findsWidgets);
+    });
+  });
+
+  group('on every phone', () {
+    for (final (size, dark) in [(const Size(360, 780), false), (const Size(412, 915), true), (const Size(430, 932), false), (const Size(375, 667), true)]) {
+      testWidgets('${size.width.toInt()} x ${size.height.toInt()}${dark ? ', dark' : ''}: 16 points at the sides, nothing cut, every tile opens', (t) async {
+        await openDays(t, size: size, dark: dark, body: {...weight, 'unit': 'jin'});
+        final w = size.width;
+        expect(r(t, 'daysTotals').left, 16);
+        expect(r(t, 'daysTotals').right, w - 16);
+        expect(r(t, 'tile-week').left, 16);
+        expect(r(t, 'tile-burn').right, w - 16);
+        expect(r(t, 'daysAvatar').right, w - 16);
+        expect(r(t, 'daysHello').left, greaterThanOrEqualTo(16));
+        for (final id in ['week', 'burn', 'avg', 'weight']) {
+          await tapTile(t, id);
+          expect(k('tileMore-$id'), findsOneWidget);
+          final box = r(t, 'tile-$id');
+          expect(box.left, 16, reason: id);
+          expect(box.right, w - 16, reason: id);
+          expect(t.takeException(), isNull, reason: '$id opened at $size');
+        }
+        await t.ensureVisible(k('scaleAdd'));
+        await t.pump();
+        await t.tap(k('scaleAdd'));
+        await step(t, 600);
+        expect(k('scaleRuler-jin'), findsOneWidget);
+        expect(r(t, 'scaleSave').height, greaterThanOrEqualTo(44));
+        expect(r(t, 'scaleCancel').height, greaterThanOrEqualTo(44));
+        expect(t.takeException(), isNull);
+        await see(t, 'legend');
+        expect(t.getRect(find.descendant(of: k('legend'), matching: find.text('达成目标'))).left, greaterThanOrEqualTo(16));
+        expect(t.getRect(find.descendant(of: k('legend'), matching: find.text('休息'))).right, lessThanOrEqualTo(w - 16));
+        expect(t.takeException(), isNull);
+      });
+    }
+  });
+
+  testWidgets('a drag scrolls the page past an open tile and does not close it', (t) async {
+    await openDays(t);
+    await tapTile(t, 'week');
+    final before = r(t, 'daysTotals').top;
+    await t.drag(k('daysScroll'), const Offset(0, -300), kind: PointerDeviceKind.touch);
+    await step(t, 600);
+    expect(r(t, 'daysTotals').top, lessThan(before - 200));
+    expect(k('tileMore-week'), findsOneWidget, reason: 'a drag is the page\'s, it does not close the tile');
+  });
+}

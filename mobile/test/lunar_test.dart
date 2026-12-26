@@ -101,9 +101,11 @@ void main() {
     final lr = t.getRect(find.descendant(of: cell, matching: find.byKey(const ValueKey('lunar'))));
     expect(t.getRect(cell).contains(lr.bottomCenter - const Offset(0, .5)), isTrue);
     expect(t.getSemantics(cell).label, contains(lunarLabel(k)!.red ? lunarLabel(k)!.text : '农历'));
-    // the header: the month in 宋体 over the year and its 农历, no red (Tengbo: "就是没有这个颜色而已")
+    // the header: the month in 宋体 (Tengbo: "就是没有这个颜色而已"), and since 0.317.0, where the chosen day stands large
+    // beside it, that day's own 农历 under it (「丙午年 · 冬月十八」); a festival or 节气 is added in seal red
     expect((t.widget<Text>(find.byKey(const ValueKey('calTitle')))).data, cnMonthTitle(now.month - 1));
-    expect((t.widget<Text>(find.byKey(const ValueKey('calLunar')))).data, lunarMonthLine(now.year, now.month - 1));
+    final lu = lunarOf(k)!, ll = lunarLabel(k)!;
+    expect((t.widget<Text>(find.byKey(const ValueKey('calLunar')))).textSpan!.toPlainText(), '${lu.ganzhi}年 · ${lu.name}${ll.red ? ' · ${ll.text}' : ''}');
   });
 
   testWidgets('Bluemoon keeps its calendar as it was, also in 中文', (t) async {
