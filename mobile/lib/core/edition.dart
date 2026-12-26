@@ -97,3 +97,11 @@ String cnPhoneMasked(String phone) {
   if (d.length != 11) return phone;
   return '+86 ${d.substring(0, 3)} **** ${d.substring(7)}';
 }
+
+/// 轻伴's Days of 0.317.0 (Tengbo, 2026-12-26: "彻彻底底的大改日子这一页 … 一点也不热闹 一点不personal"; from three ways
+/// drawn as a page that can be used he took "甲 组件墙" with "乙"'s large date over the calendar): her name, the total and
+/// the count, four tiles that open where they stand (this week, fat burning, the average, her weight on a scale), and the
+/// calendar as dots under the day she picked. Bluemoon keeps its Days until Tengbo asks ("先从轻伴开始改").
+/// [newDaysOn] off brings the page of 0.316 back.
+bool newDaysOn = true;
+bool get newDays => isChina && newDaysOn;

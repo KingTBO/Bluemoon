@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/cupertino.dart';
 
+import '../core/avatar.dart' show avatarDefault;
 import '../core/core.dart';
 import '../core/edition.dart';
 import '../core/lunar.dart';
@@ -17,18 +18,27 @@ import '../ui/fmt.dart';
 import '../ui/icons.dart';
 import '../ui/l10n.dart';
 import '../ui/roll.dart';
+import '../ui/ruler.dart';
+import '../ui/scale_dial.dart';
+import '../ui/tile_grid.dart';
+import '../ui/body_signs.dart';
 import '../ui/papercut.dart';
 import '../ui/sheet.dart';
 import '../ui/spring_days.dart';
 import '../ui/spring_look.dart';
 import '../ui/theme.dart';
+import 'avatar_sheets.dart';
+import 'body_sheet.dart' show FuelColors, nowTx;
 import 'import_sheets.dart';
+import 'last_fast_sheet.dart' show stagesPassed, flameSpell;
 import 'moons.dart';
 import 'ram_eid.dart' show ShawwalCard, ramNightOf, ramNightDay, eidMoon;
 import 'today.dart' show TodayScreen;
 import 'today_sheets.dart';
 import '../ui/platform_look.dart';
 import '../core/now.dart';
+
+part 'days_cn.dart';
 
 // Days, built like the web app's renderDays (js/app.js): the total fasted with this month's moon, then the calendar
 // (a month at a time, swiped or stepped, with the tapped day's fasts inside the card), the legend, and Average fast.
@@ -125,6 +135,7 @@ class DaysState extends State<DaysScreen> with TickerProviderStateMixin {
     final d = Now.dt();
     calY = d.year;
     calM = d.month - 1;
+    if (_cnCal) selDay = dayKey(d.millisecondsSinceEpoch); // 轻伴's new Days always has a day chosen: today, at first
     s.addListener(_changed);
     HealthLink.i.addListener(_changed); // sleep and resting heart rate arrive after Days is drawn
     pager.addStatusListener((st) {
@@ -145,7 +156,7 @@ class DaysState extends State<DaysScreen> with TickerProviderStateMixin {
     setState(() {
       play++;
       avgSel = null;
-      selDay = null;
+      selDay = _cnCal ? dayKey(d.millisecondsSinceEpoch) : null;
       calY = d.year;
       calM = d.month - 1;
       _oldIdx = null;
@@ -154,6 +165,10 @@ class DaysState extends State<DaysScreen> with TickerProviderStateMixin {
   }
 
   bool get _reduce => MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+
+  /// 轻伴's calendar of 0.317.0 (the large date over a month of dots). In 节后轻断季 the paper calendar with its
+  /// lanterns stands in its place, as before.
+  bool get _cnCal => newDays && !s.springLook(_now());
 
   void _changed() {
     if (mounted) setState(() {});
@@ -186,7 +201,14 @@ class DaysState extends State<DaysScreen> with TickerProviderStateMixin {
     final idx = calY * 12 + calM;
     if (idx == y * 12 + m) return;
     setState(() {
-      if (selDay != null && !selDay!.startsWith('$y-${(m + 1).toString().padLeft(2, '0')}')) selDay = null; // leaving its month closes the open day
+      if (_cnCal) {
+        // the large date goes along: the same day of the new month, and never a day later than today
+        final t = dayKey(_now()), dim = DateTime(y, m + 2, 0).day, day = math.min(selDay == null ? 1 : keyToDate(selDay!).day, dim);
+        final k = '$y-${(m + 1).toString().padLeft(2, '0')}-${day.toString().padLeft(2, '0')}';
+        selDay = k.compareTo(t) > 0 && t.startsWith(k.substring(0, 8)) ? t : k;
+      } else if (selDay != null && !selDay!.startsWith('$y-${(m + 1).toString().padLeft(2, '0')}')) {
+        selDay = null; // leaving its month closes the open day
+      }
       _oldIdx = dir == 0 || _reduce ? null : idx;
       _dir = dir;
       _from = x0;
@@ -268,15 +290,18 @@ class DaysState extends State<DaysScreen> with TickerProviderStateMixin {
   void tapDay(String k) {
     Haptics.play('select');
     setState(() {
-      selDay = selDay == k ? null : k;
+      selDay = selDay == k && !_cnCal ? null : k; // 轻伴's new calendar always has a day chosen
       _ddIn++;
     });
     if (selDay != null) WidgetsBinding.instance.addPostFrameCallback((_) => _ddShow());
   }
 
   /// bring the tapped day's detail above the tab bar, and only as far as needed
-  void _ddShow() {
-    final box = _ddKey.currentContext?.findRenderObject() as RenderBox?;
+  void _ddShow() => _showBox(_ddKey.currentContext);
+
+  /// The same for any part of the page that has just opened (a tile).
+  void _showBox(BuildContext? cx) {
+    final box = cx?.findRenderObject() as RenderBox?;
     if (box == null || !box.attached || !_scroll.hasClients) return;
     final mq = MediaQuery.of(context), bottom = box.localToGlobal(Offset(0, box.size.height)).dy;
     final limit = mq.size.height - tabBarRoom(mq) - 12, over = bottom - limit;
@@ -301,6 +326,7 @@ class DaysState extends State<DaysScreen> with TickerProviderStateMixin {
     final zh = Lang.of(context), pal = Palette.of(context), mq = MediaQuery.of(context);
     String l(String en, String z) => zh ? z : en;
     final first1 = finished(s.fasts).isEmpty, moons = s.ramMode(TodayScreen.clock());
+    if (newDays && !moons) return _buildCn(pal, zh, mq);
     return ColoredBox(
       color: pal.bg,
       child: SingleChildScrollView(
@@ -379,12 +405,15 @@ class DaysState extends State<DaysScreen> with TickerProviderStateMixin {
                         SizedBox.square(
                           dimension: MediaQuery.sizeOf(context).width <= 350 ? 26 : 30,
                           child: CustomPaint(
-                            painter: DayDisc(
-                              k[i] == 'full' ? 1 : (k[i] == 'part' ? .6 : 0),
-                              tint: pal.tint,
-                              unlit: k[i] == 'none' ? const Color(0x00000000) : du,
-                              ring: k[i] == 'none' ? pal.label3 : null,
-                            ),
+                            // 轻伴's new Days draws its days as ink dots
+                            painter: newDays
+                                ? DayDot(k[i] == 'full' ? 'done' : (k[i] == 'part' ? 'early' : 'none'), part: .6, ink: pal.label, onInk: pal.card, soft: _CnInk(pal).soft, warm: pal.label, dim: pal.label2, pad: 1)
+                                : DayDisc(
+                                    k[i] == 'full' ? 1 : (k[i] == 'part' ? .6 : 0),
+                                    tint: pal.tint,
+                                    unlit: k[i] == 'none' ? const Color(0x00000000) : du,
+                                    ring: k[i] == 'none' ? pal.label3 : null,
+                                  ),
                           ),
                         ),
                       ]),
@@ -730,6 +759,7 @@ class DaysState extends State<DaysScreen> with TickerProviderStateMixin {
   }
 
   Widget _grid(int y, int m, Palette pal, bool zh, bool narrow) {
+    if (_cnCal) return _gridCn(y, m, pal, zh, narrow);
     final wd = zh ? ['一', '二', '三', '四', '五', '六', '日'] : ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
     final t = dayKey(_now()), lead = (DateTime(y, m + 1, 1).weekday + 6) % 7, dim = DateTime(y, m + 2, 0).day;
     final offK = s.freeKeys(_now()), fm = fastDays(s.fasts), du = pal.dark ? _discUDark : _discU, ds = narrow ? 34.0 : 36.0;
@@ -944,7 +974,7 @@ class DaysState extends State<DaysScreen> with TickerProviderStateMixin {
     Haptics.play('select');
     var pickY = calY;
     showFloat(context, (c) {
-      return StatefulBuilder(builder: (c, set) {
+      final picker = StatefulBuilder(builder: (c, set) {
         final pal = Palette.of(c), r = monthRange(), y0 = r.$1 ~/ 12, y1 = r.$2 ~/ 12;
         String l(String en, String z) => zh ? z : en;
         void go(int y, int m) {
@@ -1016,6 +1046,8 @@ class DaysState extends State<DaysScreen> with TickerProviderStateMixin {
           Btn(l('Done', '完成'), key: const ValueKey('pickDone'), onTap: () => Navigator.of(c).pop()),
         ]);
       });
+      // 轻伴's new Days is ink where the yellow was, and so is its month picker
+      return newDays ? PaletteScope(palette: _InkPalette(Palette.of(c).dark), child: picker) : picker;
     });
   }
 

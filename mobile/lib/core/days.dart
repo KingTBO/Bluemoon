@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'dates.dart';
 import 'fasts.dart';
+import 'fuel.dart' show flameFromH;
 
 /// A break for travel (1 to 14 days) or for feeling unwell (14 days, can be ended early).
 class TimeOff {
@@ -286,4 +287,69 @@ Map<String, dynamic> monthRecap(List<Fast> fasts, int y, int m, [List<String> fl
     if ((w['n'] as int) >= 2 && (busy == null || (w['n'] as int) > (busy['n'] as int))) busy = w;
   }
   return {'n': l.length, 'hours': h, 'avg': l.isEmpty ? 0 : h / l.length, 'reached': l.where(isDone).length, 'days': days, 'busy': busy};
+}
+
+// ---------- 轻伴's Days of 0.317.0: the week, and how long fat burning had sped up ----------
+
+/// How long fat burning had sped up in a finished fast: from its 12th hour to its end, counted no further than its own
+/// goal (so a longer fast never earns more than its plan asked), and nothing on a plan of 12 hours or less, which never
+/// lights the flame. The same sum as the line "For 8 h of this fast" in "Your last fast".
+double burnHours(Fast f) {
+  if (!f.ended || f.goalH <= flameFromH) return 0;
+  final h = math.min(hours(f), f.goalH);
+  return h <= flameFromH ? 0 : h - flameFromH;
+}
+
+/// [burnHours] of every finished everyday fast that ended from [from] on (all of them without it).
+double burnTotal(List<Fast> fasts, {int? from, int? until}) {
+  var t = 0.0;
+  for (final f in finished(everyday(fasts))) {
+    if (from != null && f.end! < from) continue;
+    if (until != null && f.end! >= until) continue;
+    t += burnHours(f);
+  }
+  return t;
+}
+
+/// One day of the week on Days: what the day was ('done', 'early', 'flex', 'off' or 'none'), the hours of the fasts that
+/// ended on it, how long fat burning had sped up in them, and whether the day is still ahead.
+class WeekDay {
+  final String key, st;
+  final double h, burn;
+  final bool ahead;
+  const WeekDay(this.key, this.st, this.h, this.burn, this.ahead);
+}
+
+/// The week [now] is in, Monday first.
+List<WeekDay> weekOf(List<Fast> fasts, List<String> flexUsed, List<String> offKeys, int now) {
+  final t = dayKey(now), d = keyToDate(t), fm = fastDays(everyday(fasts));
+  return [
+    for (var i = 0; i < 7; i++)
+      () {
+        final k = dayKey(DateTime(d.year, d.month, d.day - (d.weekday - 1) + i, 12).millisecondsSinceEpoch), l = fm[k] ?? const <Fast>[];
+        var h = 0.0, b = 0.0;
+        for (final f in l) {
+          h += hours(f);
+          b += burnHours(f);
+        }
+        return WeekDay(k, dayStatus(k, everyday(fasts), flexUsed, offKeys), h, b, k.compareTo(t) > 0);
+      }(),
+  ];
+}
+
+/// The last [count] weeks, the one [now] is in last (Monday first): each week's Monday, how many everyday fasts ended
+/// in it and how long they were on average. Weeks before the first fast are left out.
+List<({String s, int n, double h})> weeksBack(List<Fast> fasts, int now, [int count = 8]) {
+  final fm = fastDays(finished(everyday(fasts))), out = <({String s, int n, double h})>[];
+  if (fm.isEmpty) return out;
+  final first = mondayOf(keyToMs(fm.keys.reduce((a, b) => keyLT(a, b) ? a : b)));
+  for (var wk = addDays(mondayOf(now), -7 * (count - 1)); keyLE(wk, mondayOf(now)); wk = addDays(wk, 7)) {
+    if (keyLT(wk, first)) continue;
+    final l = <Fast>[];
+    for (var i = 0; i < 7; i++) {
+      l.addAll(fm[addDays(wk, i)] ?? const <Fast>[]);
+    }
+    out.add((s: wk, n: l.length, h: avgOf(l)));
+  }
+  return out;
 }

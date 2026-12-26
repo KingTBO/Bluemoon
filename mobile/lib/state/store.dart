@@ -867,6 +867,37 @@ class Store extends ChangeNotifier {
     save();
   }
 
+  // ---------- her weight on Days (轻伴, 0.317.0) ----------
+  /// The weights she has kept, oldest first: the starting point, every one she recorded on Days (one a day, the day's
+  /// last), and the weight of About you when that is newer. Kept with About you ([body]), so it is backed up and removed
+  /// with it, and like every weight it is never shared. The card on Days is not behind About you's lock (Tengbo,
+  /// 2026-12-26: "那算了 还是不锁了").
+  List<({int t, double kg, bool first})> get weights {
+    final b = body, kg = (b?['kg'] as num?)?.toDouble();
+    if (b == null || kg == null) return const [];
+    final at = (b['at'] as num?)?.toInt() ?? 0, out = <({int t, double kg, bool first})>[(t: at, kg: (b['start'] as num?)?.toDouble() ?? kg, first: true)];
+    for (final e in (b['log'] as List? ?? const [])) {
+      if (e is Map && e['t'] is num && e['kg'] is num) out.add((t: (e['t'] as num).toInt(), kg: (e['kg'] as num).toDouble(), first: false));
+    }
+    final kgAt = (b['kgAt'] as num?)?.toInt() ?? at;
+    if (kgAt > out.last.t && (out.last.kg - kg).abs() > .004) out.add((t: kgAt, kg: kg, first: false));
+    return out;
+  }
+
+  /// Keeps today's weight (Days' scale): it becomes the weight of About you, and the day's entry in the list. Never in
+  /// Care mode, which keeps no weight, and only for someone who gave a weight before.
+  void logWeight(double kg, int now) {
+    if (body == null || body!['kg'] == null || care) return;
+    final b = {...body!}..remove('src');
+    final v = (kg * 100).round() / 100, day = dayKey(now);
+    final log = [
+      for (final e in (b['log'] as List? ?? const []))
+        if (e is Map && e['t'] is num && dayKey((e['t'] as num).toInt()) != day) {'t': e['t'], 'kg': e['kg']},
+      {'t': now, 'kg': v},
+    ];
+    set(() => body = {...b, 'start': b['start'] ?? b['kg'], 'kg': v, 'kgAt': now, 'log': log.length > 400 ? log.sublist(log.length - 400) : log});
+  }
+
   /// Time off: travel (1 to 14 days) or unwell (two weeks, and long fasts pause).
   void startOff(String kind, int days, int now) {
     if (offNow(now) != null) return;

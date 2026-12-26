@@ -12,6 +12,7 @@ Bluemoon; China work must not change it.
 | Name under the icon | Bluemoon (中文: 轻伴) | 轻伴 in every language |
 | Language | English and 中文 (Me, Language) | 中文 only (Tengbo, 2026-12-06): no Language row, the phone's prompts in 中文 too (`Store.lang`, brand.json `zhOnly`) |
 | Plan names | 16:8, 18:6 (also in 中文) | 16+8, 18+6, the way plans are written in China (Tengbo, 2026-12-10, "only in 轻伴"): `ratio()` in `lib/core/plans.dart` |
+| Days | totals, the month in a card, the average | since 0.317.0 its own page: a greeting, the totals, four tiles that open in place (this week, fat burning, the average, her weight as a scale), then the chosen day large over a month of ink dots and that day's line of time ("轻伴's Days", below) |
 | Days calendar | the date in its disc | the date plus a small 农历 line under it all year: the 农历 day, the month's name on 初一, 节气 and 节日 (除夕 春节 元宵 端午 七夕 中秋 重阳 腊八) in seal red (Tengbo, 2026-12-10). `lunarLabel()` in `lib/core/lunar.dart` (table 1999 to 2100, checked day by day against the Purple Mountain Observatory calendar); the month title is the month in 宋体 over "2027 · 丁未年正月" (`lunarMonthLine()`), the season header without its red (Tengbo, 2026-12-10); the season's festive Days page reuses both |
 | Weight units | kg and lb (and 斤 in 中文) | 斤 and 公斤 only, no pounds (Tengbo, 2026-12-14); a weight kept in pounds shows in 斤. `weightUnits()` in `lib/core/fasts.dart` |
 | App's own link | `app.bluemoon.fasting://` | `app.bluemoon.fasting.cn://` |
@@ -504,6 +505,19 @@ every round: `/mnt/project-files/fasting-app/china/onboarding-redo/`. The whole 
 - **月与梅 cut again:** the middle of the 窗花 (`CutArt.moonPlum`) is the round-5 drawing "甲": one connected sheet, a
   toothed crescent, old wood, larger blossoms, clouds on the border. Me's header in the season shows the same cut.
 - Chen reads the new words (the page titles, the two lines under 第一次断食 and 以前断食过, 转一转滚轮, 断食到次日 …).
+
+## 轻伴's Days (0.317.0)
+
+Tengbo, 2026-12-26: "彻彻底底的大改日子这一页 … 一点也不热闹 一点不personal", and of three layouts: "我非常喜欢甲 … 我很喜欢 乙的这个就是选择这个日期 然后有这个大数字 在上面 … 两者结合一下". The story is in `docs/design-decisions.md` ("轻伴's Days, redone"); the rule and its limits are in CLAUDE.md ("轻伴's Days is tiles over a calendar of dots").
+
+- **Where.** `lib/screens/days_cn.dart` is a part of `days.dart` and shares its state (`DaysState`: the month, the pager, the chosen day, the sheets for a fast and a cheat day). `build` goes to `_buildCn` when `newDays` is on (`lib/core/edition.dart`; 轻伴 only), and the calendar to `_calCn` unless the month wears the season (`_cnCal`), where the old card with its lanterns stands under the new top.
+- **The top.** `_CnHello` (the greeting by the hour: 夜深了 before 5, 早上好 before 11, 中午好 before 13, 下午好 before 18, 晚上好; her name from Me when she gave one; her picture), `_CnSum` (累计断食 and 断食次数, with 「自 … 起」).
+- **The tiles.** `_CnTiles` with `TileGrid` (`lib/ui/tile_grid.dart`): two columns; the open tile, and a tile with no neighbour in its row, is as wide as the page; places and widths move between the two arrangements in 460 ms, and the page scrolls so the open tile is above the tab bar. Which tiles there are: 这一周 and 平均时长 always; 燃脂时长 unless Care mode, or a plan of 12 hours or less with no flame behind it; 体重 only with a weight and never in Care mode. With Reduce Motion a tile opens at once.
+- **The sums.** `burnHours`, `burnTotal`, `weekOf`, `weeksBack` in `lib/core/days.dart`. Fat burning is the same sum as "For 8 h of this fast" in 上次断食: from the 12th hour to the end, no further than the goal.
+- **The scale.** `ScaleDial` (`lib/ui/scale_dial.dart`): a tick is 0.1 公斤 or 0.2 斤; `needleAt` is the swing (1.9 s, from the left, three turns and a quarter, damped). `Store.logWeight` keeps one entry a day in `body['log']` (400 at most) and makes it the weight of About you; `Store.weights` is the list (the start, the entries, About you's when newer). The entry uses `Ruler` with `RulerShape.arcSlide` in tenths.
+- **The calendar.** `_calCn` (the large day, the month in `QingbanSong`, the day's 农历 with a festival or 节气 in seal red, the arrows over the last two columns), `_gridCn` with `DayDot`, `_legendCn`, `_dayCn` (the hours, an ink check only for a goal reached, the times, how it felt, the stages inside the plan with their clock times, warm from 脂肪燃烧加快; 补记断食 and 使用弹性日 on a day without a fast).
+- **Words** are drafts until Chen has read them: the greetings, 「和轻伴的第 N 天」, the three notes under the tiles, 「记下今天的」, 「想记的时候再记，不用每天。只有你自己看得到。」, 「这一天没有断食」.
+- **Not proven without a phone:** how the needle and the opening feel under a finger. Seen only in a browser build.
 
 ## 轻伴's icons: Phosphor (0.279.0)
 
