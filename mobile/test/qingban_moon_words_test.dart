@@ -71,14 +71,14 @@ void main() {
         expect(s.contains('开始燃') || s.contains('燃烧开始'), isFalse, reason: 'fat burning never "starts": $s');
       }
       // past the goal one sentence, and it does not ask her to go on
-      expect(stillWords[StillScene.done], ['今天你做到了，身体记住了这份守信用。']);
+      expect(stillWords[StillScene.done], ['今天的目标达成了，辛苦了。']);
     });
 
     test('a short sentence stays on one line; a long one breaks after the mark nearest its middle', () {
       expect(stillLines('你不需要完美。'), '你不需要完美。');
-      expect(stillLines('你不是在忍，你是在选。'), '你不是在忍，你是在选。');
-      expect(stillLines('不是想吃，是想歇一会儿。可以歇，不用吃。'), '不是想吃，是想歇一会儿。\n可以歇，不用吃。');
-      expect(stillLines('今天这一次，你只需要先开始，不用想全天。'), '今天这一次，\n你只需要先开始，不用想全天。');
+      expect(stillLines('饿了就喝口温水，慢慢来。'), '饿了就喝口温水，慢慢来。');
+      expect(stillLines('这会儿想吃很正常，喝点水，走一走。'), '这会儿想吃很正常，\n喝点水，走一走。');
+      expect(stillLines('刚开始，不用想太远，先过眼前这一会儿。'), '刚开始，不用想太远，\n先过眼前这一会儿。');
       expect(stillLines(stillFirst), '今天你已经做到了\n昨天觉得做不到的事。', reason: 'no mark inside: broken where it is told to');
     });
 
@@ -321,9 +321,9 @@ void main() {
     final n = await moon(t, zh: true, say: say(fasting));
     await open(t);
     final at = t.getRect(k('stillDate'));
-    n.value = say(const MoonStill(top: '清晨 · 已断食 16 小时', sub: '目标 16 小时 · 已达成', ring: 1, say: '今天你做到了，身体记住了这份守信用。', date: '冬月十四 · 周二', minute: 270));
+    n.value = say(const MoonStill(top: '清晨 · 已断食 16 小时', sub: '目标 16 小时 · 已达成', ring: 1, say: '今天的目标达成了，辛苦了。', date: '冬月十四 · 周二', minute: 270));
     await t.pump();
-    expect(words(t, 'stillSay'), '今天你做到了，\n身体记住了这份守信用。');
+    expect(words(t, 'stillSay'), '今天的目标达成了，辛苦了。');
     expect(t.getRect(k('stillDate')), at, reason: 'nothing moves');
     expect(find.ancestor(of: k('stillSay'), matching: find.byType(Transform)).evaluate().where((e) => (e.widget as Transform).transform.getMaxScaleOnAxis() > 1.001), isEmpty, reason: 'nothing grows');
     expect(t.binding.hasScheduledFrame, isFalse, reason: 'no animation runs for it');
@@ -414,7 +414,7 @@ void main() {
       expect(s.top, endsWith(' · 已断食 17 小时'));
       expect(s.sub, '目标 16 小时 · 已达成');
       expect(s.ring, 1);
-      expect(s.say, '今天你做到了，身体记住了这份守信用。', reason: 'she has reached 16 hours before');
+      expect(s.say, '今天的目标达成了，辛苦了。', reason: 'she has reached 16 hours before');
     });
 
     testWidgets('the first time she reaches a goal this long it says so; never for a fast of 24 hours or more', (t) async {
@@ -434,7 +434,7 @@ void main() {
       await t.pumpWidget(const SizedBox());
       await openFast(t, inH: 24.5, goal: 24, fasts: 0);
       expect(still(t)!.sub, '目标 24 小时 · 已达成');
-      expect(still(t)!.say, '今天你做到了，身体记住了这份守信用。');
+      expect(still(t)!.say, '今天的目标达成了，辛苦了。');
     });
 
     testWidgets('Care mode, and a 24-hour fast while it runs: only the calm sentences', (t) async {

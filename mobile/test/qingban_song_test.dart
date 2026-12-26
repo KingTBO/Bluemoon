@@ -69,10 +69,7 @@ void main() {
       for (final w in springWishes.values) {
         expect(missing('「$w」'), '', reason: w);
       }
-      // the sentence under the moon on the pull-down page (0.304.0, StillSay): every sentence it can say
-      for (final w in stillAll) {
-        expect(missing(w), '', reason: w);
-      }
+      // (the sentence under the moon on the pull-down page is in 楷 since 0.316.0: its own test below)
       // 月亮和太阳 on the season's paper (0.313.0, _CnSky): the two clock times and how long the day is
       for (final h in [0.0, 6.55, 12.0, 17.75, 23.98]) {
         expect(missing(clockH(h)), '', reason: clockH(h));
