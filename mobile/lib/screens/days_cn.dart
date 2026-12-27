@@ -1263,7 +1263,7 @@ extension _DaysCnView on DaysState {
       Widget line(bool show, bool warm) => Expanded(child: Container(width: 2, color: !show ? const Color(0x00000000) : (warm ? ink.warm.withValues(alpha: .6) : pal.label3.withValues(alpha: .45))));
       return Pressable(
         key: ValueKey('dd-${f.id}'),
-        onTap: () => fastSheet(context, s, f, onSaved: _saved),
+        onTap: () => fastSheet(context, s, f, onSaved: _saved, days: true),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Expanded(
@@ -1331,7 +1331,7 @@ extension _DaysCnView on DaysState {
           Padding(
             padding: const EdgeInsets.only(top: 12),
             child: Row(children: [
-              Expanded(child: pill('addDay', l('Add a fast', '补记断食'), () => fastSheet(context, s, null, addKey: k, onSaved: _saved))),
+              Expanded(child: pill('addDay', l('Add a fast', '补记断食'), () => fastSheet(context, s, null, addKey: k, onSaved: _saved, days: true))),
               if (canCheat) ...[const SizedBox(width: 8), Expanded(child: pill('cheatDay', l('Use a cheat day', '使用弹性日'), () => cheatSheet(context, s, null, k)))],
             ]),
           ),
