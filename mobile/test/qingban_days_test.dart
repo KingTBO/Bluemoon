@@ -84,13 +84,15 @@ String _seed({List<Map<String, dynamic>>? fasts, Map<String, dynamic>? body, boo
       if (body != null) 'body': {...body, 'at': _ms(2026, 12, 1, 8, 0), if (body['start'] != null && body['log'] == null) 'kgAt': _ms(2026, 12, 20, 8, 0)},
     });
 
-Future<Store> _store({List<Map<String, dynamic>>? fasts, Map<String, dynamic>? body = weight, bool care = false, String plan = '16', int customH = 16, String? name = '小满', bool dark = false, bool china = true, String? usual, Map<String, dynamic>? cur}) async {
+Future<Store> _store({List<Map<String, dynamic>>? fasts, Map<String, dynamic>? body = weight, bool care = false, String plan = '16', int customH = 16, String? name = '小满', bool dark = false, bool china = true, String? usual, Map<String, dynamic>? cur, bool signed = true}) async {
   editionOverride = china ? Edition.china : null;
   if (china) CloudCfg.cnForTests = ('https://cn.example.com', 'k');
   Cloud.client = FakeSupabase().client;
   SharedPreferences.setMockInitialValues({
     'lightly:v1': _seed(fasts: fasts, body: body, care: care, plan: plan, customH: customH, name: name, dark: dark, lang: china ? 'zh' : 'en', usual: usual, cur: cur),
-    'lightly:auth': jsonEncode({...signedIn, 'email': '', 'phone': '8613800138000'}),
+    if (signed) 'lightly:auth': jsonEncode({...signedIn, 'email': '', 'phone': '8613800138000'}),
+    // signed out, she has answered the first welcome's agreement
+    if (!signed && china) 'qingban:consent': 'yes',
   });
   deviceZoneName = 'Asia/Shanghai';
   final s = Store();
@@ -100,9 +102,9 @@ Future<Store> _store({List<Map<String, dynamic>>? fasts, Map<String, dynamic>? b
 
 /// Opens 轻伴's Days at [at] on a phone of [size].
 Future<Store> openDays(WidgetTester t,
-    {DateTime? at, List<Map<String, dynamic>>? fasts, Map<String, dynamic>? body = weight, bool care = false, String plan = '16', int customH = 16, String? name = '小满', bool dark = false, bool china = true, bool reduce = false, bool contrast = false, Size size = const Size(393, 852), String? usual, Map<String, dynamic>? cur}) async {
+    {DateTime? at, List<Map<String, dynamic>>? fasts, Map<String, dynamic>? body = weight, bool care = false, String plan = '16', int customH = 16, String? name = '小满', bool dark = false, bool china = true, bool reduce = false, bool contrast = false, Size size = const Size(393, 852), String? usual, Map<String, dynamic>? cur, bool signed = true}) async {
   pinNow(at ?? at0, t);
-  final s = await _store(fasts: fasts, body: body, care: care, plan: plan, customH: customH, name: name, dark: dark, china: china, usual: usual, cur: cur);
+  final s = await _store(fasts: fasts, body: body, care: care, plan: plan, customH: customH, name: name, dark: dark, china: china, usual: usual, cur: cur, signed: signed);
   await t.binding.setSurfaceSize(size);
   t.view.physicalSize = size * t.view.devicePixelRatio;
   addTearDown(t.view.resetPhysicalSize);
