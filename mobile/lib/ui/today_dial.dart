@@ -8,7 +8,7 @@
 // 视觉差 还挺感兴趣的"; picked "按住看 + 拖动 + 倾斜"): holding a seal says that stage in the card, a drag takes them all
 // round the moon and they swing home, and they shift a few points as the phone leans. The orbits are whole lines, never
 // an arc that fills: the moon alone says how far the fast has come. Under the moon the body leads: the stage now in large type, and when the
-// next one begins. The time is one row: 开始 (tap to edit), 还剩 or 已超出 (tap for 已断食), 完成. No seconds on Today: they
+// next one begins. The time is one row: 开始 (tap to edit), 还剩 or 已超出, 完成 (how long it has run: 轻伴 says it in the pill, Bluemoon after a tap on 还剩). No seconds on Today: they
 // stay in the pull-down close-up.
 //
 // Information, never a score: no stage beyond the plan is shown, nothing past the goal lights, no stage in Care mode.
@@ -791,7 +791,7 @@ class _End extends StatelessWidget {
   }
 }
 
-/// 开始 ✎ · 还剩 (or 已超出, or 已断食 after a tap) · 完成, on the 16 pt margins.
+/// 开始 ✎ · 还剩 (or 已超出, or in Bluemoon Fasted after a tap) · 完成, on the 16 pt margins.
 class QbTimes extends StatelessWidget {
   final SkyTheme c;
   final String a, b, midCap, mid;

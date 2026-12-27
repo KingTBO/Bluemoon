@@ -121,17 +121,18 @@ void main() {
     expect(words(t, 'qbSub'), '下一段：回落平稳 · ${next.hour.toString().padLeft(2, '0')}:${next.minute.toString().padLeft(2, '0')}');
   });
 
-  testWidgets('a tap on the middle shows how long it has run, and back', (t) async {
-    final s = await openFast(t, inH: 2);
-    expect(find.text('还剩'), findsOneWidget);
+  // 轻伴 says it in the pill since 0.321.0, so its middle does not turn (qingban_pill_test.dart)
+  testWidgets('Bluemoon: a tap on the middle shows how long it has run, and back', (t) async {
+    final s = await openFast(t, inH: 2, china: false);
+    expect(find.text('Left'), findsOneWidget);
     await t.tap(k('qbMid'));
     await step(t, 300);
-    expect(find.text('已断食'), findsOneWidget);
-    expect(find.text('2 小时'), findsOneWidget);
+    expect(find.text('Fasted'), findsOneWidget);
+    expect(find.text('2 h'), findsOneWidget);
     expect(s.showElapsed, isTrue);
     await t.tap(k('qbMid'));
     await step(t, 300);
-    expect(find.text('还剩'), findsOneWidget);
+    expect(find.text('Left'), findsOneWidget);
     await step(t, 5000); // the cloud save's own timer (4 s)
   });
 

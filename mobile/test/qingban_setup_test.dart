@@ -284,7 +284,7 @@ void main() {
       });
     }
 
-    testWidgets('体重 in 斤 or 公斤 on a straight ruler; 目标 ends at today\'s weight, which means none', (t) async {
+    testWidgets('体重 in 斤 or 公斤 on the arc of the hours and the time; 目标 ends at today\'s weight, which means none', (t) async {
       final s = await toBday(t);
       t.widget<DateWheel>(k('obBdW')).onChanged(DateTime(1996, 5, 18));
       await step(t, 300);
@@ -294,7 +294,8 @@ void main() {
       expect(find.descendant(of: k('obUnit'), matching: find.text('斤')), findsOneWidget);
       expect(find.descendant(of: k('obUnit'), matching: find.text('公斤')), findsOneWidget);
       expect(k('unit-lb'), findsNothing, reason: '轻伴 has 斤 and 公斤 only');
-      expect(ruler(t, 'obWtRuler-jin').shape, RulerShape.flat);
+      // Tengbo, 2026-12-27: "所有需要用到尺子的都改成弧尺吧 就是体重那两个 都改掉"
+      expect(ruler(t, 'obWtRuler-jin').shape, RulerShape.arcSlide);
       await set(t, 'obWtRuler-jin', 130);
       expect(words(t, 'obWt'), '130');
       expect(setup(t).ob.kg, 65);
@@ -311,6 +312,8 @@ void main() {
       expect(find.descendant(of: k('obNow'), matching: find.text('现在 130 斤')), findsOneWidget);
       final g = ruler(t, 'obGoalRuler-130-jin');
       expect((g.min, g.max, g.value), (104, 130, 130), reason: 'at most about a fifth below today, never above it');
+      expect(g.shape, RulerShape.arcSlide, reason: 'one kind of ruler in the whole setup');
+      expect([for (final v in [130, 129, 126, 125, 120]) g.label(v)], ['不设', null, null, '125', '120'], reason: 'a number never stands under 不设');
       final top = r(t, 'obGoalRuler-130-jin').top;
       await set(t, 'obGoalRuler-130-jin', 120);
       expect(words(t, 'obGoal'), '120');

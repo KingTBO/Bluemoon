@@ -723,7 +723,13 @@ extension _Cn on SetupState {
     ];
   }
 
-  // ---------- 体重 and 目标: a straight ruler ----------
+  // ---------- 体重 and 目标 ----------
+  /// 轻伴's weights slide on the same arc as the hours and the time (0.321.0; Tengbo, 2026-12-27: "在onboarding上 我觉得
+  /// 所有需要用到尺子的都改成弧尺吧 就是体重那两个 都改掉"); Bluemoon's setup keeps the straight scale. A step is 1.6°, about
+  /// as far apart as a point on the straight one, as on the scale of 日子.
+  RulerShape get _cnWtShape => isChina ? RulerShape.arcSlide : RulerShape.flat;
+  double get _cnWtGap => isChina ? 1.6 : 10;
+
   String _cnUnit(String u, bool zh) => u == 'kg' ? (zh ? '公斤' : 'kg') : (u == 'lb' ? (zh ? '磅' : 'lb') : '斤');
 
   ({int lo, int hi, int cur}) _cnWt(bool zh) {
@@ -742,12 +748,12 @@ extension _Cn on SetupState {
       const SizedBox(height: 26),
       _Bleed(Ruler(
         key: ValueKey('obWtRuler-${ob.unit}'),
-        shape: RulerShape.flat,
+        shape: _cnWtShape,
         min: w.lo,
         max: w.hi,
         value: w.cur,
         major: 5,
-        gap: 10,
+        gap: _cnWtGap,
         label: (v) => v % 10 == 0 ? '$v' : null,
         ink: ink.label,
         ahead: _cnAhead(pal),
@@ -788,14 +794,14 @@ extension _Cn on SetupState {
       const SizedBox(height: 26),
       _Bleed(Ruler(
         key: ValueKey('obGoalRuler-${w.cur}-${ob.unit}'),
-        shape: RulerShape.flat,
+        shape: _cnWtShape,
         min: lo,
         max: w.cur,
         value: gv ?? w.cur,
         major: 5,
-        gap: 10,
+        gap: _cnWtGap,
         // the scale ends at today's weight, which means no goal
-        label: (v) => v == w.cur ? none : (v % 5 == 0 && w.cur - v > (zh ? 2 : 5) ? '$v' : null),
+        label: (v) => v == w.cur ? none : (v % 5 == 0 && w.cur - v > (isChina ? 4 : (zh ? 2 : 5)) ? '$v' : null),
         ink: ink.label,
         ahead: _cnAhead(pal),
         mark: _cnMark(ink),
