@@ -6,6 +6,11 @@ Categories: **feature**, **fix**, **design**, **copy**, **docs**, **performance*
 
 Bluemoon and the China edition 轻伴 are kept apart for testers (Tengbo, 2026-12-06): a change only to 轻伴 says so in its first sentence (start it with "轻伴 (China edition):" or name the China edition), and Bluemoon's TestFlight "What to Test" leaves it out (`mobile/tool/testflight_external.mjs`). A change to both does not name 轻伴 in its first sentence.
 
+## 0.324.2
+
+- **fix** In setup, a quick tap on a ruler no longer makes it disappear or run off. Tengbo, 2026-12-27, watching a friend set up Bluemoon: "她在准备设置 断食计划的时候 她点了一下屏幕 弧尺不见了 要到之前一步 然后再重新来一次 才能重来 这是一个bug". When the very first touch on a ruler was a quick tap, not a slide, the ruler had not yet measured how wide it is: the arc for the time of day was gone until the page was opened again, the arc for the hours ran to the longest fast it offers (20 hours for someone new), and in 轻伴 the weight ran to its highest number. Now a tap on the mark changes nothing and a tap beside it moves one step, on the first touch as on every other, in both apps. A tap still stops a ruler that is gliding.
+- Tested: `ruler_test` (new: a quick first tap on the mark and beside it, on the clock's arc, the hours with closed values, a weight on the arc and the straight scale; a tap stops a glide on a whole step), `setup_test`, `qingban_setup_test`, `version_test`; `flutter analyze` clean. The fault was reproduced in a test before the fix (the clock's arc at no number, the hours at 20). Not seen on a phone.
+
 ## 0.324.1
 
 - **fix** 轻伴 (China edition): on a dark phone the month on Days in 节后轻断季 stands out again. Tengbo, 2026-12-27, of the dark page of 0.324.0: "这个深色里的这个日历好像看着颜色有点不太开好的感觉 … 不突出了一下子". Its dots were a grey brown that sank into the brown card (2.3 to 1, where the day's stand at 12.8); from three ways on real pages he picked "1 米白圆点": soft cream dots with dark numbers, the day the other way round, at 9.2 to 1. The lanterns that are not lit, and the days still to come, are a step lighter too. The light page, the head, the large red day and the lit lanterns are as they were.
