@@ -300,6 +300,13 @@ double burnHours(Fast f) {
   return h <= flameFromH ? 0 : h - flameFromH;
 }
 
+/// How far fat burning came towards this fast's own goal, from 0 to 1 and never past it: whole when the goal was
+/// reached, however much longer the fast ran, and 0 where no flame lights (轻伴's ring of 0.322.0).
+double burnShare(Fast f) {
+  if (!f.ended || f.goalH <= flameFromH) return 0;
+  return isDone(f) ? 1 : (burnHours(f) / (f.goalH - flameFromH)).clamp(0.0, 1.0);
+}
+
 /// [burnHours] of every finished everyday fast that ended from [from] on (all of them without it).
 double burnTotal(List<Fast> fasts, {int? from, int? until}) {
   var t = 0.0;
@@ -312,12 +319,13 @@ double burnTotal(List<Fast> fasts, {int? from, int? until}) {
 }
 
 /// One day of the week on Days: what the day was ('done', 'early', 'flex', 'off' or 'none'), the hours of the fasts that
-/// ended on it, how long fat burning had sped up in them, and whether the day is still ahead.
+/// ended on it, how long fat burning had sped up in them, how far that came towards the goal (of two fasts in one day the
+/// one that came further, [burnShare]), and whether the day is still ahead.
 class WeekDay {
   final String key, st;
-  final double h, burn;
+  final double h, burn, share;
   final bool ahead;
-  const WeekDay(this.key, this.st, this.h, this.burn, this.ahead);
+  const WeekDay(this.key, this.st, this.h, this.burn, this.ahead, [this.share = 0]);
 }
 
 /// The week [now] is in, Monday first.
@@ -327,12 +335,13 @@ List<WeekDay> weekOf(List<Fast> fasts, List<String> flexUsed, List<String> offKe
     for (var i = 0; i < 7; i++)
       () {
         final k = dayKey(DateTime(d.year, d.month, d.day - (d.weekday - 1) + i, 12).millisecondsSinceEpoch), l = fm[k] ?? const <Fast>[];
-        var h = 0.0, b = 0.0;
+        var h = 0.0, b = 0.0, share = 0.0;
         for (final f in l) {
           h += hours(f);
           b += burnHours(f);
+          share = math.max(share, burnShare(f));
         }
-        return WeekDay(k, dayStatus(k, everyday(fasts), flexUsed, offKeys), h, b, k.compareTo(t) > 0);
+        return WeekDay(k, dayStatus(k, everyday(fasts), flexUsed, offKeys), h, b, k.compareTo(t) > 0, share);
       }(),
   ];
 }
