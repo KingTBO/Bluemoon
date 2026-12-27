@@ -81,6 +81,8 @@ const ICONS = [
   // Days before the first fast (0.325.0)
   ['star', 'star', '', '按住星空: the sky over Today can be held'],
   ['squaresFour', 'squares-four', '', '把月亮放到桌面: the Home Screen widget'],
+  ['path', 'path', '', '断食时身体会经过什么: the stages of a fast, before one'],
+  ['cloudUp', 'cloud-arrow-up', '', '登录，备份你的断食: sign in to back up'],
 ];
 
 // ours, as steps: `~w path` strokes a path w wide, `c cx cy r` fills a circle, anything else fills a path

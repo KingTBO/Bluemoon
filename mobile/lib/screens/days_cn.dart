@@ -1372,29 +1372,25 @@ extension _DaysCnView on DaysState {
 }
 
 
-// ---------- before the first fast (0.325.0): her first fast laid out ahead, and a few things to look at now ----------
+// ---------- before the first fast (0.325.0, one card since 0.326.0): things to look at now ----------
 
-/// 轻伴's Days before a fast is finished (0.325.0; Tengbo, 2026-12-27, after a friend's first minutes with the app: "对于一个
-/// 新用户来说 … 没有任何的之前的记录 这个app对她来说 就是空的 … 她有点无从下手 … 尤其是在日子上 … 不要给人感觉就是 哦没了", "怎么去弥补
-/// 这个新用户第一天的体验 非常非常非常重要"; from three ways on real pages he picked "丙 两样都要" over the path alone and over a
-/// list of five things to look at). In place of the made-up week marked 示例:
+/// 轻伴's Days before a fast is finished (Tengbo, 2026-12-27, after a friend's first minutes with the app: "对于一个新用户来说 …
+/// 没有任何的之前的记录 这个app对她来说 就是空的 … 她有点无从下手 … 尤其是在日子上 … 不要给人感觉就是 哦没了", "怎么去弥补这个新用户第一天
+/// 的体验 非常非常非常重要"). In place of the made-up week marked 示例 stands one card, 「可以先逛逛」: the things that are
+/// there before any fast, each a row that goes there, and 开始断食 at its foot.
 ///
-/// 1. 「你的第一次断食」: her own plan as a line of time, from the time she usually starts (setup's answer; from now where
-///    she gave none; from its real start once it runs), each stage with its clock time and a tap that opens its page
-///    ([cnStagesAhead]), the warm orange from 脂肪燃烧加快 on, 完成 at her goal, and 开始断食 until it has begun.
-/// 2. 「可以先逛逛」: three things that are there before any fast: the close-up of the Moon or Sun, the sky that can be
-///    held (only while Today has stars), the Home Screen widget (iPhone), and 搭子 where one of those is not there.
+/// 0.325.0 had two cards, his first pick "丙 两样都要": her plan laid out as a line of time over three of these rows.
+/// The same evening, with it built: "如果两样都有的话 太多了 太杂了 … 我觉得还是做乙吧 就是任务 但是我觉得多加一个 就是 可以让用户创建账号
+/// 然后登入 这样就可以备份你的断食". So since 0.326.0 it is "乙": the rows alone, all that apply, and one more for signing in.
 ///
-/// Both leave for good once a fast is finished. Its limits: nothing made up (no example data), her own plan and times
-/// only; never a stage beyond the plan and none in Care mode, which gets the two clock times and the button; no
-/// calories, no promise, "加快" as always; no ticks, counts, rewards or "done" marks on the rows (they are not tasks),
-/// and nothing here ever shows on Today or as a popup or a notification.
+/// The rows: the close-up of the Moon or Sun, the sky that can be held (only while Today has stars), the Home Screen
+/// widget (iPhone), what the body goes through on a fast (the stages' pages for a fast that has not begun,
+/// [cnStagesAhead]; not in Care mode), 搭子, and signing in to back the fasts up (only signed out, where there is a
+/// server). The card leaves for good once a fast is finished. Its limits: nothing made up; never a stage beyond the
+/// plan; no ticks, counts or rewards on the rows; and nothing here ever shows on Today or as a popup or a notification.
 class DaysFirst {
   /// Off: the made-up week of 0.324 (`_firstUse`).
   static const on = true;
-
-  /// How many things 「可以先逛逛」 names.
-  static const rows = 3;
 
   /// Whether this phone has 轻伴's Home Screen widgets to put out: an iPhone, where 轻伴 ships.
   static bool Function() widgets = () => defaultTargetPlatform == TargetPlatform.iOS;
@@ -1410,140 +1406,7 @@ class DaysFirst {
 }
 
 extension _DaysFirstView on DaysState {
-  List<Widget> _firstCn(Palette pal) => [_firstPath(pal), _firstLook(pal)];
-
-  /// "19:00", and "次日 07:00" on the day after the fast began.
-  String _firstAt(int ms, int start) => '${dayKey(ms) == dayKey(start) ? '' : '次日 '}${clockMs(ms)}';
-
-  Widget _firstPath(Palette pal) {
-    final ink = _CnInk(pal), run = s.cur, us = s.usualStart, t = _now();
-    final goal = run?.goalH ?? s.plan.fast.toDouble();
-    final int start;
-    final String from;
-    var fromNow = false;
-    if (run != null) {
-      start = run.start;
-      from = '${clockMs(start)} 开始的';
-    } else if (us != null && RegExp(r'^\d\d?:\d\d$').hasMatch(us)) {
-      final d = DateTime.fromMillisecondsSinceEpoch(t), hm = us.split(':');
-      start = DateTime(d.year, d.month, d.day, int.parse(hm[0]), int.parse(hm[1])).millisecondsSinceEpoch;
-      from = '从 ${clockMs(start)} 开始的话';
-    } else {
-      start = t - t % 60000;
-      from = '现在开始的话';
-      fromNow = true;
-    }
-    final hours = goal == goal.roundToDouble() ? '${goal.round()}' : goal.toStringAsFixed(1);
-    final end = start + (goal * H).round();
-    // only the stages inside her plan, as everywhere; Care mode has none
-    final rows = <({String id, String name, int at})>[
-      if (!s.care)
-        for (final b in body)
-          if (b.from == 0 || b.from < goal) (id: b.id, name: nowTx[b.id]!.n[1], at: start + b.from * H),
-    ];
-    final hotAt = rows.indexWhere((r) => r.id == 'switch');
-    final hot = ink.warm, hotSoft = Color.alphaBlend(hot.withValues(alpha: pal.dark ? .26 : .16), pal.card);
-    final quiet = Color.alphaBlend(pal.label.withValues(alpha: pal.dark ? .12 : .06), pal.card);
-    const rowH = 46.0, sign = 34.0;
-    final time = TextStyle(fontSize: 15, height: 1.2, color: pal.label2, fontFeatures: const [FontFeature.tabularFigures()]);
-    final name = TextStyle(fontSize: 16, height: 1.2, fontWeight: FontWeight.w600, color: pal.label);
-
-    Widget row(int i, {required Widget dot, required String label, required int at, VoidCallback? onTap}) {
-      final line = SizedBox(
-        height: rowH,
-        child: Row(children: [
-          SizedBox(width: sign, height: sign, child: dot),
-          const SizedBox(width: 12),
-          Expanded(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: name)),
-          const SizedBox(width: 8),
-          Text(_firstAt(at, start), style: time),
-          SizedBox(width: 20, child: onTap == null ? null : Align(alignment: Alignment.centerRight, child: LineIcon(LineIcon.chev, size: 11, box: 14, stroke: 2, color: pal.label3))),
-        ]),
-      );
-      if (onTap == null) return Semantics(label: '$label，${_firstAt(at, start)}', excludeSemantics: true, child: line);
-      return Semantics(
-        button: true,
-        label: '$label，${_firstAt(at, start)}',
-        excludeSemantics: true,
-        child: GestureDetector(key: ValueKey('firstStage$i'), behavior: HitTestBehavior.opaque, onTap: onTap, child: line),
-      );
-    }
-
-    return _group(
-      pal,
-      key: const ValueKey('firstPath'),
-      padding: const EdgeInsets.fromLTRB(16, 18, 16, 16),
-      edge: ink.season ? DaysSeason.hair(pal.dark) : null,
-      Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text('你的第一次断食', style: TextStyle(fontSize: 20, height: 1.25, fontWeight: FontWeight.w700, letterSpacing: -.3, color: pal.label)),
-        const SizedBox(height: 3),
-        Text(
-          s.care ? '$hours 小时。$from，${_firstAt(end, start)} 完成。' : '$hours 小时。$from，会这样过：',
-          key: const ValueKey('firstLead'),
-          style: TextStyle(fontSize: 14, height: 1.4, color: pal.label2, fontFeatures: const [FontFeature.tabularFigures()]),
-        ),
-        if (rows.isNotEmpty) ...[
-          const SizedBox(height: 12),
-          Stack(children: [
-            // the line the stages stand on: warm from where fat burning speeds up
-            Positioned(
-              left: sign / 2 - 1,
-              top: rowH / 2,
-              bottom: rowH / 2,
-              child: ExcludeSemantics(
-                child: Column(children: [
-                  for (var i = 0; i < rows.length; i++) Container(width: 2, height: rowH, color: hotAt >= 0 && i >= hotAt ? hot.withValues(alpha: .55) : pal.label.withValues(alpha: pal.dark ? .22 : .14)),
-                ]),
-              ),
-            ),
-            Column(children: [
-              for (final (i, r) in rows.indexed)
-                row(
-                  i,
-                  dot: DecoratedBox(
-                    decoration: BoxDecoration(shape: BoxShape.circle, color: i == hotAt ? hotSoft : quiet),
-                    child: Center(child: StageSign(r.id, size: 17, color: i == hotAt ? ink.warmInk : pal.label)),
-                  ),
-                  label: r.name,
-                  at: r.at,
-                  // a running fast has the real sheet, with what is now and what has passed
-                  onTap: () => run != null ? nowSheet(context, s, at: r.id) : cnStagesAhead(context, s, at: r.id, start: start, goalH: goal, fromNow: fromNow),
-                ),
-              row(
-                rows.length,
-                dot: DecoratedBox(
-                  decoration: BoxDecoration(shape: BoxShape.circle, color: pal.label),
-                  child: Center(child: LineIcon(LineIcon.check, size: 15, stroke: 2.4, color: ink.onInk)),
-                ),
-                label: '完成',
-                at: end,
-              ),
-            ]),
-          ]),
-          const SizedBox(height: 8),
-          Text('点一段，看看那时身体在做什么。', key: const ValueKey('firstSay'), textAlign: TextAlign.center, style: TextStyle(fontSize: 13, height: 1.4, color: pal.label2)),
-        ],
-        // the way to Today's Start, only while no fast runs (Tengbo, 2026-12-11: "开始断食了 … 就不应该再出现 这个开始断食的按键了")
-        if (run == null) ...[
-          const SizedBox(height: 14),
-          Semantics(
-            button: true,
-            child: Pressable(
-              key: const ValueKey('goToday'),
-              scale: .97,
-              onTap: widget.onGoToday,
-              child: Container(
-                height: 50,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(color: pal.label, borderRadius: BorderRadius.circular(25)),
-                child: Text('开始断食', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: ink.onInk)),
-              ),
-            ),
-          ),
-        ],
-      ]),
-    );
-  }
+  List<Widget> _firstCn(Palette pal) => [_firstLook(pal)];
 
   Widget _firstLook(Palette pal) {
     final ink = _CnInk(pal), t = _now(), paper = s.springLook(t);
@@ -1552,6 +1415,24 @@ extension _DaysFirstView on DaysState {
     // the sky can be held only while Today has its stars
     final stars = QbSky.real && QbSky.lines && QbSky.show(SkyNow.look(s, t, dim: pal.dark).stars, paper) > .5;
     void today() => widget.onGoToday();
+    final run = s.cur;
+    // what the body goes through: a running fast has the real sheet, with what is now and what has passed; before
+    // one, the same pages for a fast from the time she usually starts (from now where she gave none)
+    void stages() {
+      if (run != null) return nowSheet(context, s);
+      final us = s.usualStart, d = DateTime.fromMillisecondsSinceEpoch(t);
+      final usual = us != null && RegExp(r'^\d\d?:\d\d$').hasMatch(us);
+      final hm = usual ? us.split(':') : const ['0', '0'];
+      cnStagesAhead(
+        context,
+        s,
+        at: body.first.id,
+        start: usual ? DateTime(d.year, d.month, d.day, int.parse(hm[0]), int.parse(hm[1])).millisecondsSinceEpoch : t - t % 60000,
+        goalH: s.plan.fast.toDouble(),
+        fromNow: !usual,
+      );
+    }
+
     final all = <({String id, String icon, String title, String sub, VoidCallback go})>[
       (
         id: 'orb',
@@ -1565,18 +1446,23 @@ extension _DaysFirstView on DaysState {
       ),
       if (stars) (id: 'sky', icon: Ph.star, title: '按住星空', sub: '看看你头顶现在的星座', go: today),
       if (DaysFirst.widgets()) (id: 'widget', icon: Ph.squaresFour, title: '把月亮放到桌面', sub: '小组件：不打开也看得到', go: () => _widgetHow(context)),
+      if (!s.care) (id: 'body', icon: Ph.path, title: '断食时身体会经过什么', sub: '一段一页，先看看也行', go: stages),
       if (s.friends.enabled) (id: 'friends', icon: Ph.users, title: '叫上一个搭子', sub: '一个人也行，两个人更有意思', go: () => s.goTab?.call(2)),
+      // signing in, where there is a server and she is signed out: the same sheet as the card after a first goal
+      if (CloudCfg.ready && !s.cloud.signedIn) (id: 'account', icon: Ph.cloudUp, title: '登录，备份你的断食', sub: '换手机也带得走', go: () => frSignInSheet(context, s, save: true)),
     ];
-    final rows = all.take(DaysFirst.rows).toList();
+    final rows = all;
     const hues = ['week', 'burn', 'avg', 'weight'];
     return _group(
       pal,
       key: const ValueKey('firstLook'),
-      padding: const EdgeInsets.fromLTRB(16, 16, 12, 6),
+      padding: const EdgeInsets.fromLTRB(16, 18, 16, 16),
       edge: ink.season ? DaysSeason.hair(pal.dark) : null,
       Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text('可以先逛逛', style: TextStyle(fontSize: 17, height: 1.25, fontWeight: FontWeight.w700, letterSpacing: -.3, color: pal.label)),
-        const SizedBox(height: 6),
+        Text('可以先逛逛', style: TextStyle(fontSize: 20, height: 1.25, fontWeight: FontWeight.w700, letterSpacing: -.3, color: pal.label)),
+        const SizedBox(height: 3),
+        Text(run == null ? '这些现在就能看，不用等断食。' : '这些现在就能看。', key: const ValueKey('firstLead'), style: TextStyle(fontSize: 14, height: 1.4, color: pal.label2)),
+        const SizedBox(height: 8),
         for (final (i, r) in rows.indexed) ...[
           if (i > 0) Padding(padding: const EdgeInsets.only(left: 48), child: Container(height: .5, color: pal.label.withValues(alpha: pal.dark ? .16 : .1))),
           Semantics(
@@ -1614,8 +1500,26 @@ extension _DaysFirstView on DaysState {
                   ),
                   const SizedBox(width: 8),
                   LineIcon(LineIcon.chev, size: 11, box: 14, stroke: 2, color: pal.label3),
-                  const SizedBox(width: 6),
+                  const SizedBox(width: 2),
                 ]),
+              ),
+            ),
+          ),
+        ],
+        // the way to Today's Start, only while no fast runs (Tengbo, 2026-12-11: "开始断食了 … 就不应该再出现 这个开始断食的按键了")
+        if (run == null) ...[
+          const SizedBox(height: 10),
+          Semantics(
+            button: true,
+            child: Pressable(
+              key: const ValueKey('goToday'),
+              scale: .97,
+              onTap: widget.onGoToday,
+              child: Container(
+                height: 50,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(color: pal.label, borderRadius: BorderRadius.circular(25)),
+                child: Text('开始断食', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: ink.onInk)),
               ),
             ),
           ),

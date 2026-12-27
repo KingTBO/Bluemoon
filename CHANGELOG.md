@@ -6,6 +6,15 @@ Categories: **feature**, **fix**, **design**, **copy**, **docs**, **performance*
 
 Bluemoon and the China edition 轻伴 are kept apart for testers (Tengbo, 2026-12-06): a change only to 轻伴 says so in its first sentence (start it with "轻伴 (China edition):" or name the China edition), and Bluemoon's TestFlight "What to Test" leaves it out (`mobile/tool/testflight_external.mjs`). A change to both does not name 轻伴 in its first sentence.
 
+## 0.326.0
+
+- **design** 轻伴 (China edition): Days on the first day is one card again, 「可以先逛逛」, with every row and one more for signing in. Tengbo, 2026-12-27, an hour after 0.325.0's two cards were built: "我觉得丙的话 如果两样都有的话 太多了 太杂了 反而就是把那些任务给取消掉了 … 我觉得还是做乙吧 就是任务 但是我觉得多加一个 就是 可以让用户创建账号 然后登入 这样就可以备份你的断食". The card 「你的第一次断食」 with her plan as a line of time is gone. What stands there until a fast is finished:
+  - 「可以先逛逛」 over 「这些现在就能看，不用等断食。」, then the rows that apply on her phone: 「下拉今天的月亮」 (the Sun by day), 「按住星空」 (only while Today has its stars), 「把月亮放到桌面」 (iPhone), 「断食时身体会经过什么」, 「叫上一个搭子」, and new, 「登录，备份你的断食」 with 「换手机也带得走」, only for someone signed out; and 开始断食 at the foot.
+  - 「断食时身体会经过什么」 opens the pages of the stages for a fast that has not begun, as the stages of 0.325.0 did (from the time she usually starts, only the stages inside her plan, nothing marked as now or passed); not in Care mode. 「登录，备份你的断食」 opens the same sign-in sheet as the card after a first fast that reached its goal.
+  - As before: nothing made up, no ticks, counts or rewards on the rows, gone for good once a fast is finished, nothing of it on Today. Bluemoon's Days is as it was.
+  - The new 中文 (「这些现在就能看，不用等断食。」, 「断食时身体会经过什么」, 「一段一页，先看看也行」, 「登录，备份你的断食」, 「换手机也带得走」) was drafted here and Chen has not read it.
+- Tested: `qingban_first_day_test` (rewritten, 38: the rows by night, by day, off an iPhone, signed in and out, Care mode; where each row goes, the sign-in sheet among them; the pages ahead for 12, 16 and 20 hours and from now; a running first fast; gone after a finished or an early-ended fast; Bluemoon untouched; 360 to 430 wide and 375 x 667 with all six rows, no title cut short; light and dark at 4.5 to 1; the season), `ph_icons_test`, `qingban_days_test`, `days_test`, `body_sheet_test`, `stage_pages_test`, `sheet_drag_test`, `season_days_test`, `version_test`; `flutter analyze` clean. Real pages in a browser build. Not seen on a phone.
+
 ## 0.325.0
 
 - **design** 轻伴 (China edition): Days has something to say on the very first day. Tengbo, 2026-12-27, after watching a friend's first minutes with the app: "对于一个新用户来说 … 没有任何的之前的记录 这个app对她来说 就是空的 … 她有点无从下手 … 尤其是在日子上 … 不要给人感觉就是 哦没了", and "怎么去弥补这个新用户第一天的体验 非常非常非常重要". Until a first fast was finished, Days showed a made-up week marked 示例 and one sentence. From three ways on real pages he picked "丙 两样都要": two cards stand there now, and both leave for good once a fast is finished.

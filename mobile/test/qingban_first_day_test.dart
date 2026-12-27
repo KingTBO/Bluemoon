@@ -1,13 +1,13 @@
-// 轻伴's Days before the first fast (0.325.0; Tengbo, 2026-12-27, after a friend's first minutes with the app: "对于一个
-// 新用户来说 … 没有任何的之前的记录 这个app对她来说 就是空的 … 她有点无从下手 … 尤其是在日子上 … 不要给人感觉就是 哦没了"; from three
-// ways on real pages he picked "丙 两样都要"). In place of the made-up week marked 示例 the page has two cards until a
-// fast is finished: 「你的第一次断食」, her own plan as a line of time from the time she usually starts, each stage
-// opening its page, and 「可以先逛逛」, three things that are there before any fast.
+// 轻伴's Days before the first fast (Tengbo, 2026-12-27, after a friend's first minutes with the app: "对于一个新用户来说 …
+// 没有任何的之前的记录 这个app对她来说 就是空的 … 她有点无从下手 … 尤其是在日子上 … 不要给人感觉就是 哦没了"). In place of the made-up
+// week marked 示例 the page has one card until a fast is finished, 「可以先逛逛」: the things that are there before any
+// fast, each a row that goes there. 0.325.0 had her plan as a line of time over three of the rows ("丙 两样都要"); with
+// it built he found it "太多了 太杂了 … 还是做乙吧 … 多加一个 … 创建账号 然后登入 这样就可以备份你的断食" (0.326.0).
 //
-// Its limits, held here: her own plan and times only, nothing made up; never a stage beyond the plan and none in Care
-// mode; nothing "now" or "passed" before a fast has begun; no button to start once it runs; the sky's row only while
-// Today has stars, the widget's only on an iPhone; no ticks or counts on the rows; both gone for good once a fast is
-// finished; Bluemoon's Days is as it was.
+// Its limits, held here: nothing made up; the page of a stage says nothing "now" or "passed" before a fast has begun
+// and never lists a stage beyond the plan; no row for the body in Care mode; the sky's row only while Today has stars,
+// the widget's only on an iPhone, signing in only signed out; no button to start once a fast runs; no ticks or counts
+// on the rows; gone for good once a fast is finished; Bluemoon's Days is as it was.
 import 'package:fasting_app/core/core.dart';
 import 'package:fasting_app/core/edition.dart';
 import 'package:fasting_app/cloud/cloud.dart';
@@ -18,15 +18,17 @@ import 'package:fasting_app/screens/days.dart';
 import 'package:fasting_app/ui/moon_closeup.dart';
 import 'package:fasting_app/ui/theme.dart';
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 
 import 'me_test.dart' show step, k, r;
 import 'qingban_days_test.dart' show openDays, txt, month, at0;
 
-/// The names and clock times down the line, as she reads them.
-List<String> line(WidgetTester t) => [
-      for (final e in find.descendant(of: k('firstPath'), matching: find.byType(Text)).evaluate()) (e.widget as Text).data!,
+/// The rows of the card, in their order.
+List<String> rows(WidgetTester t) => [
+      for (final e in find.descendant(of: k('firstLook'), matching: find.byWidgetPredicate((w) => w.key is ValueKey<String> && (w.key! as ValueKey<String>).value.startsWith('firstRow_'))).evaluate())
+        (e.widget.key! as ValueKey<String>).value.substring(9),
     ];
 
 Future<void> tapKey(WidgetTester t, String key, [int ms = 1200]) async {
@@ -47,149 +49,53 @@ void main() {
     HomeWidgets.iosMajor = ios0;
   });
 
-  group('her first fast, laid out ahead', () {
-    testWidgets('her own plan from the time she usually starts: each stage inside it with its clock time, then 完成', (t) async {
-      await openDays(t, fasts: const [], usual: '19:00');
+  group('可以先逛逛', () {
+    testWidgets('one card in place of the made-up week: the things that are there before any fast', (t) async {
+      DaysFirst.widgets = () => true;
+      await openDays(t, fasts: const [], usual: '19:00', signed: false);
       expect(k('firstUse'), findsNothing, reason: 'no made-up week');
       expect(find.text('示例'), findsNothing);
-      expect(txt(t, 'firstLead'), '16 小时。从 19:00 开始的话，会这样过：');
-      expect(line(t), [
-        '你的第一次断食',
-        '16 小时。从 19:00 开始的话，会这样过：',
-        '消化中', '19:00',
-        '回落平稳', '23:00',
-        '动用储存的糖', '次日 03:00',
-        '脂肪燃烧加快', '次日 07:00',
-        '完成', '次日 11:00',
-        '点一段，看看那时身体在做什么。',
-        '开始断食',
-      ]);
-      expect(find.textContaining('开始燃'), findsNothing, reason: '"加快", never "开始"');
+      expect(k('firstPath'), findsNothing, reason: 'no second card (0.325.0)');
+      expect(find.text('可以先逛逛'), findsOneWidget);
+      expect(txt(t, 'firstLead'), '这些现在就能看，不用等断食。');
+      expect(rows(t), ['orb', 'sky', 'widget', 'body', 'friends', 'account']);
+      for (final w in ['下拉今天的月亮', '按住星空', '把月亮放到桌面', '断食时身体会经过什么', '叫上一个搭子', '登录，备份你的断食', '换手机也带得走', '开始断食']) {
+        expect(find.text(w), findsOneWidget, reason: w);
+      }
       expect(t.takeException(), isNull);
     });
 
-    testWidgets('no stage beyond the plan: 12 hours end before fat burning speeds up', (t) async {
-      await openDays(t, fasts: const [], usual: '20:30', plan: 'custom', customH: 12);
-      expect(line(t).where((s) => s.contains('脂肪') || s.contains('新燃料')), isEmpty);
-      expect(line(t).sublist(line(t).indexOf('完成')), containsAllInOrder(['完成', '次日 08:30']));
-      expect(k('firstStage2'), findsOneWidget);
-      expect(k('firstStage3'), findsNothing);
-    });
-
-    testWidgets('20 hours: the stage of the 18th hour is on the line', (t) async {
-      await openDays(t, fasts: const [], usual: '20:30', plan: '20');
-      expect(k('firstStage4'), findsOneWidget);
-      expect(k('firstStage5'), findsNothing, reason: 'the 24th hour is beyond a plan of 20');
-      expect(line(t), containsAllInOrder(['完成', '次日 16:30']));
-    });
-
-    testWidgets('with no usual start it is counted from now', (t) async {
-      await openDays(t, fasts: const []);
-      expect(txt(t, 'firstLead'), '16 小时。现在开始的话，会这样过：');
-      expect(line(t), containsAllInOrder(['消化中', '21:10', '回落平稳', '次日 01:10', '完成', '次日 13:10']));
-    });
-
-    testWidgets('Care mode: the two clock times and the button, no stages', (t) async {
-      await openDays(t, fasts: const [], usual: '19:00', care: true, body: null);
-      expect(txt(t, 'firstLead'), '16 小时。从 19:00 开始的话，次日 11:00 完成。');
-      expect(k('firstStage0'), findsNothing);
-      expect(k('firstSay'), findsNothing);
-      expect(line(t), ['你的第一次断食', '16 小时。从 19:00 开始的话，次日 11:00 完成。', '开始断食']);
-    });
-
-    testWidgets('开始断食 goes to Today', (t) async {
-      await openDays(t, fasts: const [], usual: '19:00');
-      expect(k('todayPull').hitTestable(), findsNothing);
-      await tapKey(t, 'goToday');
-      expect(k('todayPull').hitTestable(), findsOneWidget, reason: 'Today is the page on screen');
-    });
-
-    testWidgets('a tap on a stage opens its page for a fast that has not begun: nothing is now, nothing has passed', (t) async {
-      await openDays(t, fasts: const [], usual: '19:00');
-      await tapKey(t, 'firstStage3');
-      expect(txt(t, 'cnTitle'), '断食时的身体');
-      expect(txt(t, 'cnName'), '脂肪燃烧加快');
-      expect(txt(t, 'cnHours'), '通常在断食的第 12 到 18 小时');
-      expect(txt(t, 'cnOwn'), '19:00 开始的话，大约次日 07:00 到这一段');
-      expect(k('cnChip'), findsNothing);
-      expect(k('bodyBar'), findsNothing);
-      expect(find.text('现在'), findsNothing);
-      expect(find.text('已过'), findsNothing);
-      expect(k('cnStep3'), findsOneWidget);
-      expect(k('cnStep4'), findsNothing, reason: 'only the stages inside her plan');
-      expect(FuelPainter.lastNow, -1, reason: 'the picture of the energy has no mark for now');
-      // the first page
-      await t.tap(k('cnStep0'));
-      await step(t, 600);
-      expect(txt(t, 'cnName'), '消化中');
-      expect(txt(t, 'cnOwn'), '19:00 开始的话，一开始就是这一段');
-      expect(find.byKey(const ValueKey('cnNote')), findsOneWidget);
-      expect(t.takeException(), isNull);
-    });
-
-    test('the page\'s own line, in both languages', () {
-      final start = DateTime(2026, 12, 26, 19).millisecondsSinceEpoch;
-      expect(cnStageAhead(2, start: start), '19:00 开始的话，大约次日 03:00 到这一段');
-      expect(cnStageAhead(1, start: start), '19:00 开始的话，大约 23:00 到这一段');
-      expect(cnStageAhead(1, start: start, fromNow: true), '现在开始的话，大约 23:00 到这一段');
-      expect(cnStageAhead(0, start: start, zh: false), 'Starting at 19:00, a fast begins here');
-      expect(cnStageAhead(3, start: start, zh: false), 'Starting at 19:00, about 07:00 the next day');
-    });
-  });
-
-  group('while the first fast runs', () {
-    Map<String, dynamic> cur(DateTime start) => {'id': 'c', 'start': start.millisecondsSinceEpoch, 'goalH': 16.0, 'plan': '16'};
-
-    testWidgets('the line is counted from its real start and nothing offers to start', (t) async {
-      await openDays(t, fasts: const [], usual: '19:00', cur: cur(DateTime(2026, 12, 26, 18, 42)));
-      expect(txt(t, 'firstLead'), '16 小时。18:42 开始的，会这样过：');
-      expect(line(t), containsAllInOrder(['消化中', '18:42', '回落平稳', '22:42', '脂肪燃烧加快', '次日 06:42', '完成', '次日 10:42']));
-      expect(k('goToday'), findsNothing);
-      expect(k('firstLook'), findsOneWidget);
-    });
-
-    testWidgets('a tap on a stage opens 身体此刻 itself, with what is now', (t) async {
-      await openDays(t, fasts: const [], usual: '19:00', cur: cur(DateTime(2026, 12, 26, 18, 42)));
-      await tapKey(t, 'firstStage1');
-      expect(txt(t, 'cnTitle'), '身体此刻');
-      expect(txt(t, 'cnName'), '回落平稳');
-      expect(k('cnChip'), findsOneWidget);
-      expect(t.takeException(), isNull);
-    });
-  });
-
-  group('可以先逛逛', () {
-    List<String> rows(WidgetTester t) => [
-          for (final e in find.descendant(of: k('firstLook'), matching: find.byWidgetPredicate((w) => w.key is ValueKey<String> && (w.key! as ValueKey<String>).value.startsWith('firstRow_'))).evaluate())
-            (e.widget.key! as ValueKey<String>).value.substring(9),
-        ];
-
-    testWidgets('at night on an iPhone: the Moon, the sky that can be held, the widget', (t) async {
-      DaysFirst.widgets = () => true;
-      await openDays(t, fasts: const [], usual: '19:00');
-      expect(rows(t), ['orb', 'sky', 'widget']);
-      expect(find.text('下拉今天的月亮'), findsOneWidget);
-      expect(find.text('按住星空'), findsOneWidget);
-      expect(find.text('把月亮放到桌面'), findsOneWidget);
-    });
-
-    testWidgets('by day there are no stars to hold: the Sun, the widget, 搭子', (t) async {
+    testWidgets('by day there are no stars to hold, and the Sun is named', (t) async {
       DaysFirst.widgets = () => true;
       // the tests' clock is Oslo's and her city is Shanghai: 05:10 here is ten past noon there
-      await openDays(t, at: DateTime(2026, 12, 26, 5, 10), fasts: const [], usual: '19:00');
-      expect(rows(t), ['orb', 'widget', 'friends']);
+      await openDays(t, at: DateTime(2026, 12, 26, 5, 10), fasts: const [], usual: '19:00', signed: false);
+      expect(rows(t), ['orb', 'widget', 'body', 'friends', 'account']);
       expect(find.text('下拉今天的太阳'), findsOneWidget);
       expect(find.text('按住星空'), findsNothing);
-      expect(find.text('叫上一个搭子'), findsOneWidget);
     });
 
     testWidgets('not on an iPhone there is no widget to name', (t) async {
       DaysFirst.widgets = () => false;
       await openDays(t, fasts: const [], usual: '19:00');
-      expect(rows(t), ['orb', 'sky', 'friends']);
+      expect(rows(t), ['orb', 'sky', 'body', 'friends']);
     });
 
-    testWidgets('they are not tasks: no tick, no count, nothing dimmed after a tap', (t) async {
+    testWidgets('signed in, nothing asks her to sign in', (t) async {
+      DaysFirst.widgets = () => true;
+      await openDays(t, fasts: const [], usual: '19:00');
+      expect(rows(t), ['orb', 'sky', 'widget', 'body', 'friends']);
+      expect(find.text('登录，备份你的断食'), findsNothing);
+    });
+
+    testWidgets('Care mode: no row for the body\'s stages', (t) async {
+      DaysFirst.widgets = () => true;
+      await openDays(t, fasts: const [], usual: '19:00', care: true, body: null);
+      expect(rows(t), ['orb', 'sky', 'widget', 'friends']);
+      expect(find.text('断食时身体会经过什么'), findsNothing);
+      expect(k('goToday'), findsOneWidget);
+    });
+
+    testWidgets('they are rows, not a checklist: no tick, no count, nothing dimmed after a tap', (t) async {
       DaysFirst.widgets = () => true;
       await openDays(t, fasts: const [], usual: '19:00');
       await tapKey(t, 'firstRow_widget');
@@ -198,6 +104,13 @@ void main() {
       expect(k('widgetHow'), findsNothing);
       expect(find.descendant(of: k('firstLook'), matching: find.byType(Opacity)), findsNothing);
       expect(find.descendant(of: k('firstLook'), matching: find.textContaining(RegExp(r'\d'))), findsNothing);
+    });
+
+    testWidgets('开始断食 goes to Today', (t) async {
+      await openDays(t, fasts: const [], usual: '19:00');
+      expect(k('todayPull').hitTestable(), findsNothing);
+      await tapKey(t, 'goToday');
+      expect(k('todayPull').hitTestable(), findsOneWidget, reason: 'Today is the page on screen');
     });
 
     testWidgets('the Moon\'s row turns to Today and asks it for the close-up', (t) async {
@@ -241,10 +154,89 @@ void main() {
       expect(DaysFirst.widgetSteps(18), ['长按桌面的空白处，直到图标抖动。', '点左上角的「编辑」。', '点「添加小组件」，搜「轻伴」。', '选一个大小，点「添加小组件」。']);
       expect(DaysFirst.widgetSteps(0), DaysFirst.widgetSteps(26), reason: 'not known: the newer words');
     });
+
+    testWidgets('the body\'s row opens the stages for a fast that has not begun: nothing is now, nothing has passed', (t) async {
+      await openDays(t, fasts: const [], usual: '19:00');
+      await tapKey(t, 'firstRow_body');
+      expect(txt(t, 'cnTitle'), '断食时的身体');
+      expect(txt(t, 'cnName'), '消化中');
+      expect(txt(t, 'cnOwn'), '19:00 开始的话，一开始就是这一段');
+      expect(k('cnChip'), findsNothing);
+      expect(k('bodyBar'), findsNothing);
+      expect(find.text('现在'), findsNothing);
+      expect(find.text('已过'), findsNothing);
+      expect(k('cnStep3'), findsOneWidget);
+      expect(k('cnStep4'), findsNothing, reason: 'only the stages inside her plan of 16 hours');
+      expect(FuelPainter.lastNow, -1, reason: 'the picture of the energy has no mark for now');
+      await t.tap(k('cnStep3'));
+      await step(t, 600);
+      expect(txt(t, 'cnName'), '脂肪燃烧加快');
+      expect(txt(t, 'cnHours'), '通常在断食的第 12 到 18 小时');
+      expect(txt(t, 'cnOwn'), '19:00 开始的话，大约次日 07:00 到这一段');
+      expect(find.textContaining('开始燃'), findsNothing, reason: '"加快", never "开始"');
+      expect(find.byKey(const ValueKey('cnNote')), findsOneWidget);
+      expect(t.takeException(), isNull);
+    });
+
+    testWidgets('no stage beyond the plan: 12 hours end before fat burning speeds up, 20 reach the 18th hour', (t) async {
+      await openDays(t, fasts: const [], usual: '20:30', plan: 'custom', customH: 12);
+      await tapKey(t, 'firstRow_body');
+      expect(k('cnStep2'), findsOneWidget);
+      expect(k('cnStep3'), findsNothing);
+      await t.pumpWidget(const SizedBox());
+      await openDays(t, fasts: const [], usual: '20:30', plan: '20');
+      await tapKey(t, 'firstRow_body');
+      expect(k('cnStep4'), findsOneWidget);
+      expect(k('cnStep5'), findsNothing, reason: 'the 24th hour is beyond a plan of 20');
+    });
+
+    testWidgets('with no usual start the pages count from now', (t) async {
+      await openDays(t, fasts: const []);
+      await tapKey(t, 'firstRow_body');
+      await t.tap(k('cnStep1'));
+      await step(t, 600);
+      expect(txt(t, 'cnOwn'), '现在开始的话，大约次日 01:10 到这一段');
+    });
+
+    test('the page\'s own line, in both languages', () {
+      final start = DateTime(2026, 12, 26, 19).millisecondsSinceEpoch;
+      expect(cnStageAhead(2, start: start), '19:00 开始的话，大约次日 03:00 到这一段');
+      expect(cnStageAhead(1, start: start), '19:00 开始的话，大约 23:00 到这一段');
+      expect(cnStageAhead(1, start: start, fromNow: true), '现在开始的话，大约 23:00 到这一段');
+      expect(cnStageAhead(0, start: start, zh: false), 'Starting at 19:00, a fast begins here');
+      expect(cnStageAhead(3, start: start, zh: false), 'Starting at 19:00, about 07:00 the next day');
+    });
+
+    testWidgets('signing in opens the sheet that says what it is for', (t) async {
+      await openDays(t, fasts: const [], usual: '19:00', signed: false);
+      await tapKey(t, 'firstRow_account');
+      expect(k('phNumberStep'), findsOneWidget, reason: '轻伴 signs in with a phone number');
+      expect(find.textContaining('备份'), findsWidgets);
+      expect(t.takeException(), isNull);
+    });
+  });
+
+  group('while the first fast runs', () {
+    Map<String, dynamic> cur(DateTime start) => {'id': 'c', 'start': start.millisecondsSinceEpoch, 'goalH': 16.0, 'plan': '16'};
+
+    testWidgets('the card stays and nothing offers to start', (t) async {
+      await openDays(t, fasts: const [], usual: '19:00', cur: cur(DateTime(2026, 12, 26, 18, 42)));
+      expect(k('firstLook'), findsOneWidget);
+      expect(txt(t, 'firstLead'), '这些现在就能看。');
+      expect(k('goToday'), findsNothing);
+    });
+
+    testWidgets('the body\'s row opens 身体此刻 itself, with what is now', (t) async {
+      await openDays(t, fasts: const [], usual: '19:00', cur: cur(DateTime(2026, 12, 26, 18, 42)));
+      await tapKey(t, 'firstRow_body');
+      expect(txt(t, 'cnTitle'), '身体此刻');
+      expect(k('cnChip'), findsOneWidget);
+      expect(t.takeException(), isNull);
+    });
   });
 
   group('where it is not', () {
-    testWidgets('once a fast is finished both cards are gone and the sums stand there', (t) async {
+    testWidgets('once a fast is finished the card is gone and the sums stand there', (t) async {
       await openDays(t, usual: '19:00');
       expect(k('firstPath'), findsNothing);
       expect(k('firstLook'), findsNothing);
@@ -272,30 +264,25 @@ void main() {
     for (final (size, dark) in [(const Size(360, 780), false), (const Size(393, 852), true), (const Size(412, 915), true), (const Size(430, 932), false), (const Size(375, 667), false)]) {
       testWidgets('${size.width.toInt()} x ${size.height.toInt()}${dark ? ', dark' : ''}: 16 points at the sides, rows a finger can hit, nothing cut', (t) async {
         DaysFirst.widgets = () => true;
-        await openDays(t, fasts: const [], usual: '19:00', plan: '20', size: size, dark: dark);
-        final w = size.width;
-        for (final id in ['firstPath', 'firstLook']) {
-          expect(r(t, id).left, 16, reason: id);
-          expect(r(t, id).right, w - 16, reason: id);
-        }
-        for (var i = 0; i < 5; i++) {
-          expect(r(t, 'firstStage$i').height, greaterThanOrEqualTo(44), reason: 'stage $i');
-        }
-        for (final id in ['orb', 'sky', 'widget']) {
+        await openDays(t, fasts: const [], usual: '19:00', plan: '20', size: size, dark: dark, signed: false);
+        final w = size.width, box = r(t, 'firstLook');
+        expect(box.left, 16);
+        expect(box.right, w - 16);
+        for (final id in rows(t)) {
           expect(r(t, 'firstRow_$id').height, greaterThanOrEqualTo(44), reason: id);
         }
+        expect(rows(t).length, 6);
         expect(r(t, 'goToday').height, greaterThanOrEqualTo(44));
-        // every word inside its card
-        for (final card in ['firstPath', 'firstLook']) {
-          final box = r(t, card);
-          for (final e in find.descendant(of: k(card), matching: find.byType(Text)).evaluate()) {
-            final b = t.getRect(find.byWidget(e.widget));
-            expect(b.left, greaterThanOrEqualTo(box.left + 12), reason: (e.widget as Text).data);
-            expect(b.right, lessThanOrEqualTo(box.right - 12), reason: (e.widget as Text).data);
-          }
+        // every word inside the card, and no title cut short
+        for (final e in find.descendant(of: k('firstLook'), matching: find.byType(Text)).evaluate()) {
+          final tx = e.widget as Text, b = t.getRect(find.byWidget(tx));
+          expect(b.left, greaterThanOrEqualTo(box.left + 12), reason: tx.data);
+          expect(b.right, lessThanOrEqualTo(box.right - 12), reason: tx.data);
+          final para = t.renderObject<RenderParagraph>(find.byWidget(tx));
+          expect(para.didExceedMaxLines, isFalse, reason: '${tx.data} at $size');
         }
         expect(t.takeException(), isNull);
-        await tapKey(t, 'firstStage4');
+        await tapKey(t, 'firstRow_body');
         expect(txt(t, 'cnName'), isNotEmpty);
         expect(t.takeException(), isNull, reason: 'the page ahead at $size');
       });
@@ -303,19 +290,17 @@ void main() {
 
     testWidgets('every word reads on its card, light and dark', (t) async {
       for (final dark in [false, true]) {
-        await openDays(t, fasts: const [], usual: '19:00', dark: dark);
-        final p = Palette.of(t.element(k('firstPath')));
+        await openDays(t, fasts: const [], usual: '19:00', dark: dark, signed: false);
+        final p = Palette.of(t.element(k('firstLook')));
         double reads(Color a, Color b) {
           final x = Color.alphaBlend(a, b).computeLuminance(), y = b.computeLuminance();
           return ((x > y ? x : y) + .05) / ((x > y ? y : x) + .05);
         }
 
-        for (final card in ['firstPath', 'firstLook']) {
-          for (final e in find.descendant(of: k(card), matching: find.byType(Text)).evaluate()) {
-            final tx = e.widget as Text;
-            if (tx.data == '开始断食') continue; // on its own button, below
-            expect(reads(tx.style!.color!, p.card), greaterThanOrEqualTo(4.5), reason: '${tx.data} ${dark ? 'dark' : 'light'}');
-          }
+        for (final e in find.descendant(of: k('firstLook'), matching: find.byType(Text)).evaluate()) {
+          final tx = e.widget as Text;
+          if (tx.data == '开始断食') continue; // on its own button, below
+          expect(reads(tx.style!.color!, p.card), greaterThanOrEqualTo(4.5), reason: '${tx.data} ${dark ? 'dark' : 'light'}');
         }
         final btn = t.widget<Text>(find.text('开始断食'));
         expect(reads(btn.style!.color!, p.label), greaterThanOrEqualTo(4.5));
@@ -323,13 +308,12 @@ void main() {
       }
     });
 
-    testWidgets('节后轻断季: the cards wear the season\'s paper and the rows no colour of the sky', (t) async {
+    testWidgets('节后轻断季: the card wears the season\'s paper', (t) async {
       await openDays(t, at: DateTime(2027, 2, 20, 21, 10), fasts: const [], usual: '19:00');
-      final p = Palette.of(t.element(k('firstPath')));
+      final p = Palette.of(t.element(k('firstLook')));
       expect(p.bg, const Color(0xFFFBF6EC));
-      expect(txt(t, 'firstLead'), '16 小时。从 19:00 开始的话，会这样过：');
       expect(t.takeException(), isNull);
-      await tapKey(t, 'firstStage0');
+      await tapKey(t, 'firstRow_body');
       expect(txt(t, 'cnTitle'), '断食时的身体');
       expect(t.takeException(), isNull);
     });
