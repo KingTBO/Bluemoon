@@ -37,11 +37,12 @@ class DaysSeason {
 
   static bool at(Store s, int now) => on && s.springLook(now);
 
-  /// A day with a fast that is not a day of the season: 墨, and a softer one on the ink night, where a month of
-  /// cream dots would glare.
-  static Color dot(bool dark) => dark ? const Color(0xFF6B5F52) : const Color(0xFF3A302A);
-  static Color dotOn(bool dark) => dark ? SpringColors.nightInk : const Color(0xFFFBF6EC);
-  static Color dotSoft(bool dark) => dot(dark).withValues(alpha: dark ? .3 : .14);
+  /// A day with a fast that is not a day of the season: 墨 with a cream number on the paper, and the other way round
+  /// on the ink night, a soft cream with a 墨 number. The first night dots (0.324.0, 6B5F52) stood at 2.3 to 1 on
+  /// their card and sank into it (Tengbo, 2026-12-27: "不突出了一下子").
+  static Color dot(bool dark) => dark ? const Color(0xFFDCCFB8) : const Color(0xFF3A302A);
+  static Color dotOn(bool dark) => dark ? const Color(0xFF2A221C) : const Color(0xFFFBF6EC);
+  static Color dotSoft(bool dark) => dot(dark).withValues(alpha: dark ? .2 : .14);
 
   /// The fine seal line round the page's cards.
   static Color hair(bool dark) => (dark ? SpringColors.nightSeal : SpringColors.seal).withValues(alpha: dark ? .3 : .2);
