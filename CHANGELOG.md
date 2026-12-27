@@ -6,6 +6,12 @@ Categories: **feature**, **fix**, **design**, **copy**, **docs**, **performance*
 
 Bluemoon and the China edition 轻伴 are kept apart for testers (Tengbo, 2026-12-06): a change only to 轻伴 says so in its first sentence (start it with "轻伴 (China edition):" or name the China edition), and Bluemoon's TestFlight "What to Test" leaves it out (`mobile/tool/testflight_external.mjs`). A change to both does not name 轻伴 in its first sentence.
 
+## 0.323.0
+
+- **design** 轻伴 (China edition): 燃脂时长 on Days is seven warm hills instead of the ring of 0.322.0. Tengbo, 2026-12-27: "我觉得要不换成暖丘吧 你要不看下？", and from three real pages beside each other (one ridge through the week, the seven separate hills he had first seen, the ring) picked "上次那版暖丘". A hill a day in the same orange, small on the tile and large when it opens, with the hours over each and the day under it. A hill is whole at her own goal and never higher, so a longer fast has no higher hill; an early end is a lower one in the same orange, never red; a day without fat burning is a small dot. The numbers and the line under them are unchanged, and 平均时长 keeps its bars.
+- **docs** The rules for the hills in CLAUDE.md, AGENTS.md, `docs/china-edition.md` and `docs/design-decisions.md`.
+- Tested: `qingban_days_test.dart` (71; those of the ring gave way to those of the hills: how high a hill is, a long goal, an early end, the first and the last hill whole in the tile's margin, Increase Contrast), the other Days tests, analyze; real pages from the 轻伴 build in a browser at 393 light and dark, at 360, on a Monday and a Sunday, and in 节后轻断季. Not on a phone.
+
 ## 0.322.0
 
 - **design** 轻伴 (China edition): 燃脂时长 on Days is a ring instead of bars. Tengbo, 2026-12-27: "平均时长和燃脂时长都是bar chart 我觉得 其中一个要换成别的chart 或者更有创意的数据表达", then "可以更像apple健康的那个环一样", and from three thick rings on real pages picked "1 合上的环". The bars also said nothing: a fast is counted only to her own goal, so every day that reached the same goal had the same bar. The small picture is now her latest fast: the ring starts at the 12th hour and closes at her own goal, and a fast that ran on has the same whole ring. Opened, it is the week as seven rings with the hours inside. An early end stops where it came to, in the same orange, never red. The numbers and the line under them are unchanged, and 平均时长 keeps its bars.

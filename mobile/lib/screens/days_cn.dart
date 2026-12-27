@@ -276,117 +276,81 @@ class _Bars extends CustomPainter {
   bool shouldRepaint(_Bars o) => true;
 }
 
-// ---------- a ring that closes at her own goal ----------
+// ---------- the week's fat burning as hills ----------
 
-/// Fat burning as a ring (0.322.0; Tengbo, 2026-12-27, of the bars that stood here as on the average beside them: "其中一个要
-/// 换成别的chart 或者更有创意的数据表达 我觉得燃脂时长可以考虑一下", then "可以更像apple健康的那个环一样", and from three thick rings on real pages
-/// picked "1 合上的环"). It starts at the top at the 12th hour of a fast and closes at her own goal, and there it stops:
-/// a fast that ran on has the same whole ring, one that ended early stops where it came to, in the same orange.
+/// Fat burning as seven warm hills, a day each (0.323.0; Tengbo, 2026-12-27, a few hours after the ring of 0.322.0: "我觉得要
+/// 不换成暖丘吧", and from three real pages picked "上次那版暖丘", the seven that stand apart, over one ridge and over the ring).
+/// A hill is as high as her fast came towards her own goal, counted from its 12th hour ([burnShare]): whole at the goal
+/// and never higher, so a long goal's hill is no higher than a short one's. A fast that ended early is a lower hill in
+/// the same orange, a day without fat burning a small dot on the ground.
 ///
-/// Apple keeps its Activity rings for Move, Exercise and Stand and asks apps not to copy them for other data (Human
-/// Interface Guidelines, "Activity rings"), so this stays clearly another thing: one orange, one ring for one fast,
-/// never two or three inside each other and never on black.
-void _burnRing(Canvas cv, Offset o, double d, double share, Color warm, {bool strong = false}) {
-  final w = d * .172, r = (d - w) / 2, box = Rect.fromCircle(center: o, radius: r);
-  Paint line() => Paint()
-    ..style = PaintingStyle.stroke
-    ..strokeCap = StrokeCap.round
-    ..strokeWidth = w;
-  cv.drawCircle(o, r, line()..color = warm.withValues(alpha: strong ? .32 : .15));
-  final sweep = 2 * math.pi * share.clamp(0.0, 1.0);
-  if (sweep <= .01) return;
-  final light = Color.lerp(warm, const Color(0xFFFFD39A), .38)!;
-  if (sweep >= 2 * math.pi - .02) {
-    // closed: the light goes round and comes back, so no seam is left where it began
-    cv.drawCircle(o, r, line()..shader = SweepGradient(colors: [warm, light, warm], stops: const [0, .5, 1], transform: const GradientRotation(math.pi / 4)).createShader(box));
-    return;
-  }
-  // the light begins under the round start, or its colour would jump there
-  final cap = w / 2 / r;
-  cv.drawArc(
-      box,
-      -math.pi / 2,
-      sweep,
-      false,
-      line()
-        ..shader = SweepGradient(colors: [light, warm], stops: [0, (sweep / (2 * math.pi)).clamp(.05, 1.0)], transform: GradientRotation(-math.pi / 2 - cap - .001)).createShader(box));
-}
-
-/// The ring on the closed tile, her latest fast, at the tile's lower right. It is as large as the words beside it leave
-/// room for: [words] is how wide the number and its unit are, [row] how far their foot stands over the tile's.
-class BurnRing extends CustomPainter {
-  final double share, words, row;
-  final Color warm;
-  final bool strong;
-  const BurnRing(this.share, {required this.words, required this.row, required this.warm, this.strong = false});
-
-  static const most = 58.0, clear = 4.0;
-
-  /// The ring on a tile of [size]: its centre and how wide it is.
-  (Offset, double) at(Size size) {
-    var d = most;
-    Offset mid(double d) => Offset(size.width - d / 2, size.height - d / 2 + 2);
-    bool free(double d) {
-      final o = mid(d), foot = size.height - row;
-      if (o.dy - d / 2 >= foot + clear) return true; // it stands under the words
-      return o.dx > words && (o - Offset(words, foot)).distance >= d / 2 + clear;
-    }
-
-    while (d > row - clear + 2 && !free(d)) {
-      d -= .5;
-    }
-    return (mid(d), d);
-  }
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final (o, d) = at(size);
-    _burnRing(canvas, o, d, share, warm, strong: strong);
-  }
-
-  @override
-  bool shouldRepaint(BurnRing o) => o.share != share || o.words != words || o.row != row || o.warm != warm || o.strong != strong;
-}
-
-/// The week as seven rings, the hours of the day inside each and its name under it (the tile opened).
-class BurnWeek extends CustomPainter {
+/// Small on the tile's face ([mini]); opened, the hours stand over each hill and the day under it.
+class BurnHills extends CustomPainter {
   final List<double> share, h;
   final List<String> under;
   final int bold;
   final Color warm, text, text2;
-  final bool strong;
-  const BurnWeek(this.share, this.h, {required this.under, required this.bold, required this.warm, required this.text, required this.text2, this.strong = false});
+  final bool mini, strong;
+  const BurnHills(this.share, this.h, {this.under = const [], this.bold = -1, required this.warm, required this.text, required this.text2, this.mini = false, this.strong = false});
 
-  static const height = 62.0;
+  static const height = 150.0;
+
+  /// The room over the hills for the hours, and under them for the days.
+  double get head => mini ? 1 : 20;
+  double get foot => mini ? 0 : 20;
+
+  /// Where hill [i] has its top.
+  Offset top(int i, Size size) {
+    final base = size.height - foot;
+    return Offset(size.width / 7 * (i + .5), base - share[i].clamp(0.0, 1.0) * (base - head));
+  }
 
   @override
   void paint(Canvas canvas, Size size) {
-    final col = size.width / 7, d = math.min(col - 5, 42.0);
-    void word(String s, Offset c, double size, Color color, {bool on = false, double? fit}) {
-      TextPainter tp(double fs) => TextPainter(
-            text: TextSpan(text: s, style: TextStyle(fontFamily: kFont, fontSize: fs, height: 1.2, fontWeight: on ? FontWeight.w700 : FontWeight.w500, color: color, fontFeatures: const [FontFeature.tabularFigures()])),
-            textDirection: TextDirection.ltr,
-          )..layout();
-      var p = tp(size);
-      if (fit != null && p.width > fit) {
-        final fs = size * fit / p.width;
-        p.dispose();
-        p = tp(fs);
-      }
-      p.paint(canvas, c - Offset(p.width / 2, p.height / 2));
-      p.dispose();
+    final base = size.height - foot, col = size.width / 7;
+    final fill = Paint()
+      ..shader = LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [warm.withValues(alpha: strong ? 1 : .92), warm.withValues(alpha: strong ? .45 : .16)]).createShader(Rect.fromLTRB(0, head, size.width, base));
+    void word(String s, double x, double y, Color c, {bool on = false}) {
+      final tp = TextPainter(
+        text: TextSpan(text: s, style: TextStyle(fontFamily: kFont, fontSize: 11, height: 1.2, fontWeight: on ? FontWeight.w700 : FontWeight.w500, color: c, fontFeatures: const [FontFeature.tabularFigures()])),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      tp.paint(canvas, Offset(x - tp.width / 2, y));
+      tp.dispose();
     }
 
     for (var i = 0; i < 7; i++) {
-      final o = Offset(col * (i + .5), d / 2);
-      _burnRing(canvas, o, d, share[i], warm, strong: strong);
-      if (h[i] > 0) word(numTxt(h[i]).replaceAll(RegExp(r'\.0$'), ''), o, 12, text, on: true, fit: d * .6);
-      word(under[i], Offset(o.dx, height - 8), 11, i == bold ? text : text2, on: i == bold);
+      final o = top(i, size);
+      if (h[i] <= 0) {
+        canvas.drawCircle(Offset(o.dx, base - (mini ? 1.5 : 2)), mini ? 1.2 : 2, Paint()..color = text2.withValues(alpha: strong ? .8 : .4));
+      } else {
+        // its feet reach the middle of the days beside it, so the week is one soft row
+        canvas.drawPath(
+            Path()
+              ..moveTo(o.dx - col, base)
+              ..cubicTo(o.dx - col * .42, base, o.dx - col * .40, o.dy, o.dx, o.dy)
+              ..cubicTo(o.dx + col * .40, o.dy, o.dx + col * .42, base, o.dx + col, base)
+              ..close(),
+            fill);
+      }
+      if (mini) continue;
+      if (h[i] > 0) word(numTxt(h[i]).replaceAll(RegExp(r'\.0$'), ''), o.dx, o.dy - 16, text, on: i == bold);
+      word(under[i], o.dx, base + 6, i == bold ? text : text2, on: i == bold);
     }
   }
 
   @override
-  bool shouldRepaint(BurnWeek o) => true;
+  bool shouldRepaint(BurnHills o) => true;
+}
+
+/// Clips only the foot of a tile's small picture as it gives way: the first and the last hill reach a little past it,
+/// into the tile's own margin.
+class _FootClip extends CustomClipper<Rect> {
+  const _FootClip();
+  @override
+  Rect getClip(Size size) => Rect.fromLTRB(-14, 0, size.width + 14, size.height);
+  @override
+  bool shouldReclip(_FootClip o) => false;
 }
 
 // ---------- the top of the page ----------
@@ -619,7 +583,6 @@ class _CnTilesState extends State<_CnTiles> with TickerProviderStateMixin {
     late final Widget mini;
     Widget Function()? more;
     Color? glow;
-    CustomPainter? ring;
     const miniH = 34.0;
     switch (id) {
       case 'week':
@@ -666,19 +629,11 @@ class _CnTilesState extends State<_CnTiles> with TickerProviderStateMixin {
         u = zh ? '小时' : 'hours';
         say = zh ? '燃脂时长，一共 ${numTxt(all)} 小时' : 'Fat burning, ${numTxt(all)} hours in all';
         if (!sky) glow = ink.warm;
-        // her latest fast (on a plan over 12 hours) as a ring beside the number; it stands over the tile's foot, taller than the other small pictures
-        final last = finished(everyday(s.fasts)).where((f) => f.goalH > flameFromH).fold<Fast?>(null, (a, f) => a == null || f.end! > a.end! ? f : a);
-        final strong = MediaQuery.highContrastOf(context);
-        final p = TextPainter(
-          text: TextSpan(style: DefaultTextStyle.of(context).style.merge(big), text: value, children: [TextSpan(text: u, style: unit)]),
-          textDirection: TextDirection.ltr,
-          textScaler: MediaQuery.textScalerOf(context),
-        )..layout();
-        ring = BurnRing((last == null ? 0.0 : burnShare(last)) * g.clamp(0.0, 1.0), words: p.width + 5, row: miniH + 12 + 3, warm: hue, strong: strong);
-        p.dispose();
-        mini = const SizedBox.shrink();
+        final strong = MediaQuery.highContrastOf(context), today = w.indexWhere((x) => x.key == dayKey(now));
+        BurnHills hills(bool small) => BurnHills([for (final x in w) x.share * g.clamp(0.0, 1.0)], [for (final x in w) x.burn],
+            under: zh ? _wdZh : _wdEn, bold: today, warm: hue, text: pal.label, text2: pal.label2, mini: small, strong: strong);
+        mini = CustomPaint(key: const ValueKey('burnMini'), size: Size.infinite, painter: hills(true));
         more = () {
-          final today = w.indexWhere((x) => x.key == dayKey(now));
           Widget cell(String key, String l, double v) => Expanded(
                 child: Column(key: ValueKey(key), crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(l, style: cap),
@@ -688,12 +643,12 @@ class _CnTilesState extends State<_CnTiles> with TickerProviderStateMixin {
               );
           return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             SizedBox(
-              height: BurnWeek.height,
+              height: BurnHills.height,
               child: Semantics(
                 label: [for (var i = 0; i < 7; i++) if (w[i].burn > 0) zh ? '周${_wdZh[i]} ${numTxt(w[i].burn)} 小时' : '${dayLong(w[i].key, zh)}: ${numTxt(w[i].burn)} h'].join(zh ? '，' : ', '),
                 child: CustomPaint(
-                  key: const ValueKey('burnRings'),
-                  painter: BurnWeek([for (final x in w) x.share * g.clamp(0.0, 1.0)], [for (final x in w) x.burn], under: zh ? _wdZh : _wdEn, bold: today, warm: hue, text: pal.label, text2: pal.label2, strong: strong),
+                  key: const ValueKey('burnHills'),
+                  painter: hills(false),
                 ),
               ),
             ),
@@ -767,23 +722,20 @@ class _CnTilesState extends State<_CnTiles> with TickerProviderStateMixin {
         onTap: () => _tap(id),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 14, 14, 14),
-          child: Stack(clipBehavior: Clip.none, children: [
-            if (ring != null && o < .62) Positioned.fill(child: Opacity(opacity: (1 - o * 1.6).clamp(0.0, 1.0), child: CustomPaint(key: const ValueKey('burnRing'), painter: ring))),
-            Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Row(children: [
-                Expanded(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: cap)),
-                Transform.rotate(angle: math.pi * o, child: LineIcon('M1.5 3.75 6 8.25l4.5-4.5', size: 12, box: 12, stroke: 2, color: pal.label3)),
-              ]),
-              const SizedBox(height: 6),
-              Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
-                Flexible(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.bottomLeft, child: Text(value, key: ValueKey('tileNum-$id'), maxLines: 1, style: big))),
-                const SizedBox(width: 5),
-                Text(u, maxLines: 1, style: unit),
-              ]),
-              // the small picture gives way to the large one as the tile opens
-              SizedBox(height: 12 * (1 - o)),
-              ClipRect(child: Align(alignment: Alignment.topCenter, heightFactor: 1 - o, child: Opacity(opacity: (1 - o * 1.6).clamp(0.0, 1.0), child: SizedBox(height: miniH, child: ExcludeSemantics(child: mini))))),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Row(children: [
+              Expanded(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: cap)),
+              Transform.rotate(angle: math.pi * o, child: LineIcon('M1.5 3.75 6 8.25l4.5-4.5', size: 12, box: 12, stroke: 2, color: pal.label3)),
             ]),
+            const SizedBox(height: 6),
+            Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
+              Flexible(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.bottomLeft, child: Text(value, key: ValueKey('tileNum-$id'), maxLines: 1, style: big))),
+              const SizedBox(width: 5),
+              Text(u, maxLines: 1, style: unit),
+            ]),
+            // the small picture gives way to the large one as the tile opens
+            SizedBox(height: 12 * (1 - o)),
+            ClipRect(clipper: const _FootClip(), child: Align(alignment: Alignment.topCenter, heightFactor: 1 - o, child: Opacity(opacity: (1 - o * 1.6).clamp(0.0, 1.0), child: SizedBox(height: miniH, child: ExcludeSemantics(child: mini))))),
           ]),
         ),
       ),

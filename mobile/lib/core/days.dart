@@ -301,7 +301,7 @@ double burnHours(Fast f) {
 }
 
 /// How far fat burning came towards this fast's own goal, from 0 to 1 and never past it: whole when the goal was
-/// reached, however much longer the fast ran, and 0 where no flame lights (轻伴's ring of 0.322.0).
+/// reached, however much longer the fast ran, and 0 where no flame lights (轻伴's hills, 0.323.0).
 double burnShare(Fast f) {
   if (!f.ended || f.goalH <= flameFromH) return 0;
   return isDone(f) ? 1 : (burnHours(f) / (f.goalH - flameFromH)).clamp(0.0, 1.0);
