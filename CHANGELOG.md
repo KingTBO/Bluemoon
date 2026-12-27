@@ -6,6 +6,12 @@ Categories: **feature**, **fix**, **design**, **copy**, **docs**, **performance*
 
 Bluemoon and the China edition 轻伴 are kept apart for testers (Tengbo, 2026-12-06): a change only to 轻伴 says so in its first sentence (start it with "轻伴 (China edition):" or name the China edition), and Bluemoon's TestFlight "What to Test" leaves it out (`mobile/tool/testflight_external.mjs`). A change to both does not name 轻伴 in its first sentence.
 
+## 0.322.0
+
+- **design** 轻伴 (China edition): 燃脂时长 on Days is a ring instead of bars. Tengbo, 2026-12-27: "平均时长和燃脂时长都是bar chart 我觉得 其中一个要换成别的chart 或者更有创意的数据表达", then "可以更像apple健康的那个环一样", and from three thick rings on real pages picked "1 合上的环". The bars also said nothing: a fast is counted only to her own goal, so every day that reached the same goal had the same bar. The small picture is now her latest fast: the ring starts at the 12th hour and closes at her own goal, and a fast that ran on has the same whole ring. Opened, it is the week as seven rings with the hours inside. An early end stops where it came to, in the same orange, never red. The numbers and the line under them are unchanged, and 平均时长 keeps its bars.
+- **docs** The rule for the ring: one orange and one ring for one fast, because Apple asks apps not to copy its Activity rings for other data.
+- Tested: the Days tests (12 new: how far a ring closes, two fasts in a day, an early end, a 12 hour plan, the ring clear of the words at 360, 375, 393 and 430 wide and with four figures of hours), analyze; real pages from the 轻伴 build in a browser at 393 light and dark, 360, and in 节后轻断季. Not on a phone.
+
 ## 0.321.1
 
 - **fix** Days no longer offers "Add a fast" for today while a fast is running. Tengbo, 2026-12-27, at 01:27 with a fast running and nothing on the 27th yet: "在这一天还没有到来的时候 就让用户去选择 补记断食 就现在我正在断食呢 我觉得不合理啊". Nothing was forgotten then, and a fast added up to that moment was refused anyway because it overlaps the running one. Today now says "Fasting now. It’s logged when it ends." (正在断食，结束后会自动记下来。) and has no button; the days behind it can still be filled in.

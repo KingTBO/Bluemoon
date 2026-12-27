@@ -163,6 +163,7 @@ void main() {
       expect([for (final d in w) d.st], ['done', 'done', 'none', 'early', 'done', 'done', 'none']);
       expect([for (final d in w) d.h], [16, 18, 0, 13, 16, 16, 0]);
       expect([for (final d in w) d.burn], [4, 4, 0, 1, 4, 4, 0]);
+      expect([for (final d in w) d.share], [1, 1, 0, .25, 1, 1, 0], reason: 'a ring a day, closed at her own goal');
       expect([for (final d in w) d.ahead], [false, false, false, false, false, false, true]);
       expect(w.first.key, '2026-12-21');
     });
@@ -283,6 +284,87 @@ void main() {
       expect(k('tile-weight'), findsOneWidget, reason: 'the weight of setup is hers already');
       expect(r(t, 'tile-weight').width, 393 - 32, reason: 'a tile alone is as wide as the page');
     });
+  });
+
+  group('fat burning is a ring that closes at her own goal', () {
+    Fast f(double h, double goal) => Fast(id: 'x', start: 0, end: (h * H).round(), goalH: goal);
+
+    test('how far a fast came: whole at the goal, never past it, nothing on a short plan', () {
+      expect(burnShare(f(16, 16)), 1);
+      expect(burnShare(f(22, 16)), 1, reason: 'six hours over the goal are the same whole ring');
+      expect(burnShare(f(15.99, 16)), 1, reason: 'a goal the app calls reached closes the ring');
+      expect(burnShare(f(14, 16)), .5);
+      expect(burnShare(f(24, 36)), .5);
+      expect(burnShare(f(11, 16)), 0);
+      expect(burnShare(f(14, 12)), 0);
+      expect(burnShare(const Fast(id: 'run', start: 0, goalH: 16)), 0);
+    });
+
+    test('of two fasts in one day the one that came further is the day\'s ring', () {
+      final d = _ms(2026, 12, 23, 20, 0);
+      final w = weekOf([
+        Fast(id: 'a', start: d - 30 * H, end: d - 14 * H, goalH: 16),
+        Fast(id: 'b', start: d - 3 * H, end: d, goalH: 16),
+      ], const [], const [], at0.millisecondsSinceEpoch);
+      expect(w[2].share, 1);
+      expect(w[2].burn, 4);
+    });
+
+    BurnRing ring(WidgetTester t) => t.widget<CustomPaint>(k('burnRing')).painter! as BurnRing;
+
+    testWidgets('the tile has her latest fast, the open one a ring a day', (t) async {
+      await openDays(t);
+      expect(ring(t).share, 1);
+      expect(ring(t).warm, const Color(0xFFF28A1B), reason: 'the body\'s orange, the one colour of it');
+      await tapTile(t, 'burn');
+      expect(k('burnRing'), findsNothing, reason: 'the small ring gives way');
+      final w = t.widget<CustomPaint>(k('burnRings')).painter! as BurnWeek;
+      expect(w.share, [1, 1, 0, .25, 1, 1, 0]);
+      expect(w.h, [4, 4, 0, 1, 4, 4, 0], reason: 'the hours stand in the rings');
+      expect(w.under, ['一', '二', '三', '四', '五', '六', '日']);
+      expect(w.bold, 5);
+      expect(find.bySemanticsLabel(RegExp('周四 1.0 小时')), findsOneWidget);
+      expect(txt(t, 'tileNum-burn'), '49.0', reason: 'the sums are what they were');
+      await tapTile(t, 'burn');
+      expect(ring(t).share, 1);
+    });
+
+    testWidgets('an early end is an open ring in the same orange, never red and without a mark', (t) async {
+      await openDays(t, fasts: [...month().where((e) => e['id'] != 'd26'), _f('e', 12, 26, 14)]);
+      expect(ring(t).share, .5);
+      expect(ring(t).warm, const Color(0xFFF28A1B));
+    });
+
+    testWidgets('a latest fast on a plan of 12 hours leaves the ring of the one before', (t) async {
+      await openDays(t, fasts: [...month().where((e) => e['id'] != 'd26'), _f('e', 12, 26, 13, 12)]);
+      expect(ring(t).share, 1);
+    });
+
+    testWidgets('the average beside it keeps its bars, and no other tile has a ring', (t) async {
+      await openDays(t);
+      expect(find.descendant(of: k('tile-burn'), matching: k('burnRing')), findsOneWidget);
+      expect(k('burnRing'), findsOneWidget);
+    });
+
+    for (final (w, n) in [(360.0, 0), (375.0, 0), (393.0, 0), (430.0, 0), (360.0, 300), (393.0, 300)]) {
+      testWidgets('on a phone of ${w.toInt()} the ring stays clear of the words${n > 0 ? ', with four figures of hours' : ''}', (t) async {
+        await openDays(t, size: Size(w, 852), fasts: [
+          ...month(),
+          for (var i = 0; i < n; i++) _f('o$i', 11, 20 - i, 16),
+        ]);
+        if (n > 0) expect(txt(t, 'tileNum-burn'), '1,249');
+        final box = r(t, 'burnRing');
+        final (o, d) = ring(t).at(box.size);
+        final c = box.topLeft + o;
+        expect(d, inInclusiveRange(44, BurnRing.most));
+        expect(c.dx + d / 2, closeTo(box.right, .01));
+        expect(c.dy + d / 2, lessThanOrEqualTo(r(t, 'tile-burn').bottom - 8), reason: 'inside the tile');
+        for (final word in [r(t, 'tileNum-burn'), t.getRect(find.descendant(of: k('tile-burn'), matching: find.text('小时')))]) {
+          final near = Offset(c.dx.clamp(word.left, word.right), c.dy.clamp(word.top, word.bottom));
+          expect((c - near).distance, greaterThanOrEqualTo(d / 2), reason: 'the ring and the words at $w');
+        }
+      });
+    }
   });
 
   group('the tiles', () {
@@ -495,6 +577,7 @@ void main() {
       await openDays(t, contrast: true);
       expect(tileBox(t, 'week').gradient, isNull);
       expect(tileBox(t, 'burn').gradient, isA<RadialGradient>());
+      expect((t.widget<CustomPaint>(k('burnRing')).painter! as BurnRing).strong, isTrue, reason: 'the part of the ring still open is easier to see');
       expect(t.widget<ScaleDial>(k('scaleMini')).ground, const Color(0xFFFFFFFF));
     });
 
