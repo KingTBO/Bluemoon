@@ -1,0 +1,7 @@
+ven/
+fonts/
+assets/
+render/
+out/
+*.log
+__pycache__/
