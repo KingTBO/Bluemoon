@@ -168,7 +168,7 @@ class DaysState extends State<DaysScreen> with TickerProviderStateMixin {
 
   /// 轻伴's calendar of 0.317.0 (the large date over a month of dots). In 节后轻断季 the paper calendar with its
   /// lanterns stands in its place, as before.
-  bool get _cnCal => newDays && !s.springLook(_now());
+  bool get _cnCal => newDays && (DaysSeason.on || !s.springLook(_now()));
 
   void _changed() {
     if (mounted) setState(() {});
@@ -326,7 +326,14 @@ class DaysState extends State<DaysScreen> with TickerProviderStateMixin {
     final zh = Lang.of(context), pal = Palette.of(context), mq = MediaQuery.of(context);
     String l(String en, String z) => zh ? z : en;
     final first1 = finished(s.fasts).isEmpty, moons = s.ramMode(TodayScreen.clock());
-    if (newDays && !moons) return _buildCn(pal, zh, mq);
+    if (newDays && !moons) {
+      // 轻伴 in 节后轻断季 (0.324.0): the same page on the season's paper, in the season's ink and red
+      if (DaysSeason.at(s, _now())) {
+        final sp = _SeasonPalette(pal.dark);
+        return PaletteScope(palette: sp, child: _buildCn(sp, zh, mq));
+      }
+      return _buildCn(pal, zh, mq);
+    }
     return ColoredBox(
       color: pal.bg,
       child: SingleChildScrollView(
@@ -977,7 +984,9 @@ class DaysState extends State<DaysScreen> with TickerProviderStateMixin {
   void _pickMonth(bool zh) {
     Haptics.play('select');
     var pickY = calY;
-    showFloat(context, (c) {
+    // in 节后轻断季 轻伴's picker wears the page's paper and ink
+    final season = newDays && DaysSeason.at(s, _now()) ? _SeasonPalette(Palette.of(context).dark) : null;
+    showFloat(context, palette: season, (c) {
       final picker = StatefulBuilder(builder: (c, set) {
         final pal = Palette.of(c), r = monthRange(), y0 = r.$1 ~/ 12, y1 = r.$2 ~/ 12;
         String l(String en, String z) => zh ? z : en;
@@ -1051,7 +1060,7 @@ class DaysState extends State<DaysScreen> with TickerProviderStateMixin {
         ]);
       });
       // 轻伴's new Days is ink where the yellow was, and so is its month picker
-      return newDays ? PaletteScope(palette: _InkPalette(Palette.of(c).dark), child: picker) : picker;
+      return newDays && season == null ? PaletteScope(palette: _InkPalette(Palette.of(c).dark), child: picker) : picker;
     });
   }
 

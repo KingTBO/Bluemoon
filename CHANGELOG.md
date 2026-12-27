@@ -6,6 +6,14 @@ Categories: **feature**, **fix**, **design**, **copy**, **docs**, **performance*
 
 Bluemoon and the China edition 轻伴 are kept apart for testers (Tengbo, 2026-12-06): a change only to 轻伴 says so in its first sentence (start it with "轻伴 (China edition):" or name the China edition), and Bluemoon's TestFlight "What to Test" leaves it out (`mobile/tool/testflight_external.mjs`). A change to both does not name 轻伴 in its first sentence.
 
+## 0.324.0
+
+- **design** 轻伴 (China edition): in 节后轻断季 Days is a 黄历. Tengbo, 2026-12-27: "我觉得现在这个日子设计的不错说实话 那我们现在要 把这个设计成节后轻断季的模版和颜色和模式", and from three ways on real pages: "我更倾向于丙 因为丙更有节日的感觉 不过 我觉得在日历上 二月下面 就直接写2027就好 不用再写别的了 不然太多了". The page keeps its parts and wears the season: the paper (at night warm ink, his answer "暖墨色"), the numbers in Song, a fine seal line round the cards, and under the greeting 「节后轻断 · 第 7 天 · 正月十五」. The month is a card with the red head, 二月 over 2027 and nothing else, the chosen day large and red with its 农历 beside it, a lantern for each day of the season, lit by a fast, and 墨 dots for the other days; at night the head is one seal line, as he picked on 2026-12-10. The month picker wears the same paper. Not picked: "甲 素纸" and "乙 金月". Outside the season, with 节日外观 off and in Bluemoon nothing changes; `DaysSeason.on = false` brings the season's page of 0.323 back.
+- **fix** 轻伴 (China edition): on a phone 320 points wide the seven dots of 这一周 no longer run 5 points past their tile; they shrink to fit.
+- **chore** 轻伴's Song cut has '.' and ',' for the numbers of Days (62.5, 1,234); every glyph it had is unchanged (`mobile/tool/cn_fonts.sh`).
+- **docs** The rule in CLAUDE.md, AGENTS.md, `docs/china-edition.md` and `docs/design-decisions.md`.
+- Tested: `qingban_days_test` (a new group for the season: the paper by day and at night, the head with the year alone, the lanterns and dots, March and a month outside the season, Care mode, five phone sizes from 320 to 430 points, every word and number at 4.5 to 1), `season_days_test` rewritten for the new page, `days_test`, `sheet_drag_test`, `qingban_song_test`, `version_test`; `flutter analyze` clean. Real 轻伴 pages seen in a browser by day and at night, at 320, 360 and 393 points, in March, in Care mode, on first use, with a tile open and with the month picker. Not seen on a phone.
+
 ## 0.323.1
 
 - **fix** 轻伴 (China edition): the hills of 燃脂时长 on Days are as high as the hours over them. Tengbo, 2026-12-27, with 0.323.0 on his phone and days of 4, 6 and 8 hours: "为什么这几个都看着是一样高低 即使有燃脂八小时或者是六小时或者是四小时". A hill was as high as the fast came towards its own goal, so all days that reached their goals stood equally high. Now 8 hours stand twice as high as 4. The hours still count only to her own goal, so a fast that ran on has no higher hill, and an early end is a lower one, also when it is the only fast of the week.

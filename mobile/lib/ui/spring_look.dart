@@ -21,7 +21,9 @@ class SpringColors {
   // and "light mode的时候 按键和副标题的颜色是保持一致的 … dark mode上也应该要求是这个样子"): it keeps the day's roles.
   // The paper is warm ink ("甲 暖墨"), one cream is the ink of titles, bold words and the button, and the seal's
   // jobs (the 窗花, 轻伴, the season's name, the checks, the ruler's mark) stay red, a warmer one ("甲 朱砂", after
-  // a deeper red read as "血腥感"). Today, Days, Friends and Me keep the rule above until Tengbo asks.
+  // a deeper red read as "血腥感"). 轻伴's Days has the same night since 0.324.0 (Tengbo, 2026-12-27, asked whether the
+  // season's Days is warm ink or black at night: "暖墨色"; `DaysSeason` in lib/screens/days_cn.dart). Today, Friends and
+  // Me keep the rule above until Tengbo asks.
   static const nightPaper = Color(0xFF262019);
   static const nightInk = Color(0xFFF3EBDD);
   static const nightSeal = Color(0xFFE05A3A);
@@ -29,6 +31,10 @@ class SpringColors {
   /// Today's small marks on the ink night (0.302.0): the date seal, the 「福」 seal and the season row's title. A step
   /// lighter than [nightSeal], because their strokes are thin.
   static const nightMark = Color(0xFFE86A4A);
+
+  /// Small red words on the ink night of 轻伴's Days (0.324.0): the season's name, a festival under a date. Lighter
+  /// again, so that they read on the night's card (4.5 to 1), where [nightSeal] does not.
+  static const nightWord = Color(0xFFF0745A);
 
   /// The card's 回纹 hairline on Today (0.302.0): old gold on the paper, pale gold on the ink night.
   static const keyDay = Color(0xD0B8892E), keyNight = Color(0xC8E6C27A);

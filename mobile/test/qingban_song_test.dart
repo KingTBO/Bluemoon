@@ -7,6 +7,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fasting_app/core/core.dart';
+import 'package:fasting_app/core/lunar.dart';
 import 'package:fasting_app/screens/body_sheet.dart';
 import 'package:fasting_app/core/season.dart';
 import 'package:fasting_app/core/still_words.dart';
@@ -73,6 +74,11 @@ void main() {
       // 月亮和太阳 on the season's paper (0.313.0, _CnSky): the two clock times and how long the day is
       for (final h in [0.0, 6.55, 12.0, 17.75, 23.98]) {
         expect(missing(clockH(h)), '', reason: clockH(h));
+      }
+      // 轻伴's Days in 节后轻断季 (0.324.0, DaysSeason): its numbers, 62.5 and 1,234, and the month in the red head
+      expect(missing('0123456789.,'), '');
+      for (var m = 0; m < 12; m++) {
+        expect(missing(cnMonthTitle(m)), '', reason: cnMonthTitle(m));
       }
       // Care mode has no stages: the hours stand there instead
       for (final m in [0, 7, 60, 792, 1439, 4320]) {
