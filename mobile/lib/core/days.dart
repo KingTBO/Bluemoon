@@ -300,11 +300,15 @@ double burnHours(Fast f) {
   return h <= flameFromH ? 0 : h - flameFromH;
 }
 
-/// How far fat burning came towards this fast's own goal, from 0 to 1 and never past it: whole when the goal was
-/// reached, however much longer the fast ran, and 0 where no flame lights (轻伴's hills, 0.323.0).
-double burnShare(Fast f) {
-  if (!f.ended || f.goalH <= flameFromH) return 0;
-  return isDone(f) ? 1 : (burnHours(f) / (f.goalH - flameFromH)).clamp(0.0, 1.0);
+/// How high each day's hill stands in the week's fat burning, from 0 to 1 (轻伴's Days, 0.323.1): by the day's hours,
+/// 8 twice as high as 4. The most of the week is the full height, but never less than the smallest of its days would
+/// have had at her own goal, so a week with one early end shows it as part of a hill and not as a whole one. A day with
+/// very little beside a very long one keeps a hill that can still be seen.
+List<double> burnShares(List<WeekDay> w) {
+  final on = [for (final d in w) if (d.burn > 0) d];
+  if (on.isEmpty) return [for (final _ in w) 0.0];
+  final top = math.max(on.map((d) => d.burn).reduce(math.max), on.map((d) => d.span).reduce(math.min));
+  return [for (final d in w) d.burn <= 0 ? 0.0 : (d.burn / top).clamp(.06, 1.0)];
 }
 
 /// [burnHours] of every finished everyday fast that ended from [from] on (all of them without it).
@@ -319,13 +323,13 @@ double burnTotal(List<Fast> fasts, {int? from, int? until}) {
 }
 
 /// One day of the week on Days: what the day was ('done', 'early', 'flex', 'off' or 'none'), the hours of the fasts that
-/// ended on it, how long fat burning had sped up in them, how far that came towards the goal (of two fasts in one day the
-/// one that came further, [burnShare]), and whether the day is still ahead.
+/// ended on it, how long fat burning had sped up in them, how long that is when they reach their goals ([span]), and
+/// whether the day is still ahead.
 class WeekDay {
   final String key, st;
-  final double h, burn, share;
+  final double h, burn, span;
   final bool ahead;
-  const WeekDay(this.key, this.st, this.h, this.burn, this.ahead, [this.share = 0]);
+  const WeekDay(this.key, this.st, this.h, this.burn, this.ahead, [this.span = 0]);
 }
 
 /// The week [now] is in, Monday first.
@@ -335,13 +339,13 @@ List<WeekDay> weekOf(List<Fast> fasts, List<String> flexUsed, List<String> offKe
     for (var i = 0; i < 7; i++)
       () {
         final k = dayKey(DateTime(d.year, d.month, d.day - (d.weekday - 1) + i, 12).millisecondsSinceEpoch), l = fm[k] ?? const <Fast>[];
-        var h = 0.0, b = 0.0, share = 0.0;
+        var h = 0.0, b = 0.0, span = 0.0;
         for (final f in l) {
           h += hours(f);
           b += burnHours(f);
-          share = math.max(share, burnShare(f));
+          if (burnHours(f) > 0) span += f.goalH - flameFromH;
         }
-        return WeekDay(k, dayStatus(k, everyday(fasts), flexUsed, offKeys), h, b, k.compareTo(t) > 0, share);
+        return WeekDay(k, dayStatus(k, everyday(fasts), flexUsed, offKeys), h, b, k.compareTo(t) > 0, span);
       }(),
   ];
 }

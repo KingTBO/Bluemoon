@@ -280,9 +280,10 @@ class _Bars extends CustomPainter {
 
 /// Fat burning as seven warm hills, a day each (0.323.0; Tengbo, 2026-12-27, a few hours after the ring of 0.322.0: "我觉得要
 /// 不换成暖丘吧", and from three real pages picked "上次那版暖丘", the seven that stand apart, over one ridge and over the ring).
-/// A hill is as high as her fast came towards her own goal, counted from its 12th hour ([burnShare]): whole at the goal
-/// and never higher, so a long goal's hill is no higher than a short one's. A fast that ended early is a lower hill in
-/// the same orange, a day without fat burning a small dot on the ground.
+/// A hill is as high as the hours over it, 8 twice as high as 4 ([burnShares]; 0.323.1, Tengbo the same day, with 4, 6
+/// and 8 equally high on his phone because all had reached their goals: "为什么这几个都看着是一样高低"). The hours are counted only
+/// to her own goal, so a fast that ran on has no higher hill. A fast that ended early is a lower hill in the same
+/// orange, a day without fat burning a small dot on the ground.
 ///
 /// Small on the tile's face ([mini]); opened, the hours stand over each hill and the day under it.
 class BurnHills extends CustomPainter {
@@ -629,8 +630,8 @@ class _CnTilesState extends State<_CnTiles> with TickerProviderStateMixin {
         u = zh ? '小时' : 'hours';
         say = zh ? '燃脂时长，一共 ${numTxt(all)} 小时' : 'Fat burning, ${numTxt(all)} hours in all';
         if (!sky) glow = ink.warm;
-        final strong = MediaQuery.highContrastOf(context), today = w.indexWhere((x) => x.key == dayKey(now));
-        BurnHills hills(bool small) => BurnHills([for (final x in w) x.share * g.clamp(0.0, 1.0)], [for (final x in w) x.burn],
+        final strong = MediaQuery.highContrastOf(context), today = w.indexWhere((x) => x.key == dayKey(now)), up = burnShares(w);
+        BurnHills hills(bool small) => BurnHills([for (final x in up) x * g.clamp(0.0, 1.0)], [for (final x in w) x.burn],
             under: zh ? _wdZh : _wdEn, bold: today, warm: hue, text: pal.label, text2: pal.label2, mini: small, strong: strong);
         mini = CustomPaint(key: const ValueKey('burnMini'), size: Size.infinite, painter: hills(true));
         more = () {

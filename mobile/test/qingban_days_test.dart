@@ -163,7 +163,7 @@ void main() {
       expect([for (final d in w) d.st], ['done', 'done', 'none', 'early', 'done', 'done', 'none']);
       expect([for (final d in w) d.h], [16, 18, 0, 13, 16, 16, 0]);
       expect([for (final d in w) d.burn], [4, 4, 0, 1, 4, 4, 0]);
-      expect([for (final d in w) d.share], [1, 1, 0, .25, 1, 1, 0], reason: 'a hill a day, whole at her own goal');
+      expect(burnShares(w), [1, 1, 0, .25, 1, 1, 0], reason: 'a hill a day, by its hours');
       expect([for (final d in w) d.ahead], [false, false, false, false, false, false, true]);
       expect(w.first.key, '2026-12-21');
     });
@@ -287,33 +287,52 @@ void main() {
   });
 
   group('fat burning is seven warm hills', () {
-    Fast f(double h, double goal) => Fast(id: 'x', start: 0, end: (h * H).round(), goalH: goal);
+    // a day of the week with a fast of [h] hours on a goal of [goal], and the heights of the week's hills
+    List<double> up(List<(int, double, double)> days) {
+      final m = DateTime(2026, 12, 21, 20);
+      return burnShares(weekOf([
+        for (final (d, h, goal) in days)
+          () {
+            final end = m.add(Duration(days: d)).millisecondsSinceEpoch;
+            return Fast(id: 'x$d-$h', start: end - (h * H).round(), end: end, goalH: goal);
+          }(),
+      ], const [], const [], DateTime(2026, 12, 27, 21).millisecondsSinceEpoch));
+    }
 
-    test('how far a fast came: whole at the goal, never past it, nothing on a short plan', () {
-      expect(burnShare(f(16, 16)), 1);
-      expect(burnShare(f(22, 16)), 1, reason: 'six hours over the goal are the same whole hill');
-      expect(burnShare(f(15.99, 16)), 1, reason: 'a goal the app calls reached makes it whole');
-      expect(burnShare(f(14, 16)), .5);
-      expect(burnShare(f(24, 36)), .5);
-      expect(burnShare(f(11, 16)), 0);
-      expect(burnShare(f(14, 12)), 0);
-      expect(burnShare(const Fast(id: 'run', start: 0, goalH: 16)), 0);
+    test('a hill is as high as its hours: 8 twice as high as 4', () {
+      expect(up([(0, 16, 16), (1, 18, 18), (2, 16, 16), (3, 20, 20), (4, 16, 16), (5, 16, 16)]), [.5, .75, .5, 1, .5, .5, 0], reason: 'the week on his phone');
+      expect(up([(0, 16, 16), (1, 16, 16)]), [1, 1, 0, 0, 0, 0, 0]);
     });
 
-    test('of two fasts in one day the one that came further is the day\'s hill', () {
+    test('the hours past her goal make no hill higher', () {
+      expect(up([(0, 16, 16), (1, 22, 16)]), [1, 1, 0, 0, 0, 0, 0]);
+    });
+
+    test('an early end is part of a hill, also when it is the only one of the week', () {
+      expect(up([(0, 14, 16)]), [.5, 0, 0, 0, 0, 0, 0]);
+      expect(up([(0, 14, 16), (1, 16, 16)]), [.5, 1, 0, 0, 0, 0, 0]);
+    });
+
+    test('no hill without fat burning, and one that can be seen beside a very long fast', () {
+      expect(up([]), everyElement(0));
+      expect(up([(0, 11, 16), (1, 14, 12)]), everyElement(0));
+      expect(up([(0, 13, 16), (2, 72, 72)]), [.06, 0, 1, 0, 0, 0, 0]);
+    });
+
+    test('two fasts in one day are one hill of their hours together, as the number over it says', () {
       final d = _ms(2026, 12, 23, 20, 0);
       final w = weekOf([
         Fast(id: 'a', start: d - 30 * H, end: d - 14 * H, goalH: 16),
         Fast(id: 'b', start: d - 3 * H, end: d, goalH: 16),
       ], const [], const [], at0.millisecondsSinceEpoch);
-      expect(w[2].share, 1);
       expect(w[2].burn, 4);
+      expect(burnShares(w)[2], 1);
     });
 
     BurnHills small(WidgetTester t) => t.widget<CustomPaint>(k('burnMini')).painter! as BurnHills;
     BurnHills large(WidgetTester t) => t.widget<CustomPaint>(k('burnHills')).painter! as BurnHills;
 
-    testWidgets('the tile and the open one have a hill a day, as high as it came to her goal', (t) async {
+    testWidgets('the tile and the open one have a hill a day, as high as its hours', (t) async {
       await openDays(t);
       expect(small(t).share, [1, 1, 0, .25, 1, 1, 0]);
       expect(small(t).mini, isTrue);
@@ -328,13 +347,13 @@ void main() {
       expect(txt(t, 'tileNum-burn'), '49.0', reason: 'the sums are what they were');
     });
 
-    test('a hill is whole at the goal and never higher, and the hours have their room over it', () {
+    test('no hill leaves the picture, and the hours have their room over it', () {
       const p = BurnHills([1, .5, 0, 1.4, 1, 1, 1], [4, 2, 0, 60, 4, 4, 4], under: ['', '', '', '', '', '', ''], warm: Color(0xFFF28A1B), text: Color(0xFF000000), text2: Color(0xFF000000));
       const size = Size(329, BurnHills.height);
       expect(p.top(0, size).dy, 20);
       expect(p.top(1, size).dy, 75);
       expect(p.top(2, size).dy, 130);
-      expect(p.top(3, size).dy, 20, reason: 'a long goal, or a fast that ran on, is no higher');
+      expect(p.top(3, size).dy, 20, reason: 'never over the top');
       expect(p.top(0, size).dy - 16, greaterThanOrEqualTo(0));
     });
 
