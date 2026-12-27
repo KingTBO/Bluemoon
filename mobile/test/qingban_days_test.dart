@@ -944,6 +944,31 @@ void main() {
         expect(r(t, 'cheatDay').width, closeTo(r(t, 'addDay').width, .5));
       }
     });
+
+    // 0.321.1 (Tengbo, 2026-12-27 at 01:27, with a fast running and nothing on the 27th yet: "在这一天还没有到来的时候 就让
+    // 用户去选择 补记断食 就现在我正在断食呢 我觉得不合理啊")
+    testWidgets('while a fast runs today offers nothing to add; the days behind it still do', (t) async {
+      final s = await openDays(t, at: DateTime(2026, 12, 27, 1, 27));
+      s.cur = CurFast(start: DateTime(2026, 12, 26, 21, 50).millisecondsSinceEpoch, goalH: 16, planId: '16');
+      s.refresh();
+      await step(t, 400);
+      await see(t, 'dayNote');
+      expect(txt(t, 'dayNote'), '正在断食，结束后会自动记下来。');
+      expect(k('addDay'), findsNothing);
+      expect(k('cheatDay'), findsNothing);
+      await see(t, 'day-2026-12-23');
+      await t.tap(k('day-2026-12-23'));
+      await step(t, 700);
+      expect(txt(t, 'dayNote'), '这一天没有断食');
+      expect(k('addDay'), findsOneWidget);
+    });
+
+    testWidgets('today with no fast running is not over: it has none yet, and one that was forgotten can be added', (t) async {
+      await openDays(t, at: DateTime(2026, 12, 27, 10, 5));
+      await see(t, 'dayNote');
+      expect(txt(t, 'dayNote'), '今天还没有断食记录');
+      expect(k('addDay'), findsOneWidget);
+    });
   });
 
   group('where it is not', () {
