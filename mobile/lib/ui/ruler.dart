@@ -178,8 +178,12 @@ class RulerState extends State<Ruler> with SingleTickerProviderStateMixin {
   /// the value under a finger on the range arc
   int _rangeAt(double x) => _nearestAllowed(_rangePos(x));
 
-  /// how many steps one point of sliding is
-  double get _perPx => widget.shape == RulerShape.flat ? 1 / widget.gap : (180 / math.pi) / radiusOf(_width) / widget.gap;
+  /// The ruler's width, read again at every touch. A quick tap reaches the ruler first as a slide that did not happen
+  /// (the cancel below), before the tap itself is told, so on the first touch nothing had measured it yet.
+  void _measure() => _width = context.size?.width ?? _width;
+
+  /// how many steps one point of sliding is (none while the ruler has no width yet)
+  double get _perPx => widget.shape == RulerShape.flat ? 1 / widget.gap : (_width <= 0 ? 0 : (180 / math.pi) / radiusOf(_width) / widget.gap);
 
   void _down(double x) {
     _held = true;
@@ -221,10 +225,16 @@ class RulerState extends State<Ruler> with SingleTickerProviderStateMixin {
 
   void _up(double vx) {
     _held = false;
+    _measure();
     // the range arc's mark comes to rest on the value it stands for
     if (_range) return _to(_last);
     // where the flick would carry it, then the nearest step
     var to = (_c.value - (_still ? 0 : vx * _perPx * .22)).roundToDouble();
+    // Never glide to a place that is not a number. Before 0.324.2 a quick tap as the first touch did: the width was
+    // still 0, a point of sliding was endless steps, and the scale ran off for good (the clock's arc was gone until
+    // the page was opened again, the hours ran to the longest fast; Tengbo's friend, 2026-12-27: "她点了一下屏幕
+    // 弧尺不见了").
+    if (!to.isFinite) return;
     if (!widget.loop) to = to.clamp(widget.min.toDouble(), widget.max.toDouble());
     if (_gapped) to = _nearestAllowed(to).toDouble();
     if (_still) {
@@ -268,9 +278,9 @@ class RulerState extends State<Ruler> with SingleTickerProviderStateMixin {
       onDecrease: () => _step(-1),
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTapDown: (d) => _width = context.size?.width ?? _width,
+        onTapDown: (d) => _measure(),
         onTapUp: (d) {
-          _width = context.size?.width ?? _width;
+          _measure();
           if (_range) {
             _to(_rangeAt(d.localPosition.dx));
           } else {
@@ -280,7 +290,7 @@ class RulerState extends State<Ruler> with SingleTickerProviderStateMixin {
           }
         },
         onHorizontalDragStart: (d) {
-          _width = context.size?.width ?? _width;
+          _measure();
           _down(d.localPosition.dx);
         },
         onHorizontalDragUpdate: _drag,

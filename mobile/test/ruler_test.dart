@@ -278,6 +278,48 @@ void main() {
     });
   });
 
+  // 0.324.2 (Tengbo's friend, 2026-12-27, in setup: "她点了一下屏幕 弧尺不见了 要到之前一步 然后再重新来一次"): a quick tap reaches
+  // the ruler first as a slide that did not happen, and on the first touch the ruler had not measured itself yet, so
+  // the scale ran off: the clock's arc to no number at all (it was not drawn again), the hours to the longest fast.
+  group('a quick tap as the very first touch', () {
+    for (final (name, shape, loop, allowed) in [
+      ('the clock time', RulerShape.arcSlide, true, null),
+      ('how long, with closed hours', RulerShape.arcSlide, false, <int>[10, 11, 12, 13, 14, 15, 16, 18, 20]),
+      ('a weight on the arc', RulerShape.arcSlide, false, null),
+      ('the straight scale', RulerShape.flat, false, null),
+    ]) {
+      testWidgets('$name: a tap on the mark changes nothing and the scale is still drawn', (t) async {
+        final got = await put(t, shape, min: loop ? 0 : 10, max: loop ? 95 : 20, value: 13, loop: loop, allowed: allowed, gap: 9.6);
+        await t.tapAt(t.getCenter(k('r')));
+        await settle(t);
+        expect(t.takeException(), isNull);
+        expect(pos(t), 13);
+        expect(got, isEmpty);
+      });
+
+      testWidgets('$name: a tap beside the mark moves one step and no further', (t) async {
+        final got = await put(t, shape, min: loop ? 0 : 10, max: loop ? 95 : 20, value: 13, loop: loop, allowed: allowed, gap: 9.6);
+        await t.tapAt(t.getCenter(k('r')) + const Offset(80, 0));
+        await settle(t);
+        expect(t.takeException(), isNull);
+        expect(pos(t), 14);
+        expect(got, [14]);
+      });
+    }
+
+    testWidgets('a tap still stops a scale that is gliding, on a whole step', (t) async {
+      await put(t, RulerShape.arcSlide, min: 0, max: 95, value: 13, loop: true, gap: 2.4);
+      await t.fling(k('r'), const Offset(-120, 0), 1800);
+      await t.pump(const Duration(milliseconds: 60));
+      await t.tapAt(t.getCenter(k('r')));
+      await t.pump(const Duration(milliseconds: 20));
+      final at = pos(t);
+      await settle(t);
+      expect((pos(t) - at).abs(), lessThan(1), reason: 'it comes to rest where it was touched');
+      expect(pos(t), pos(t).roundToDouble());
+    });
+  });
+
   group('Reduce Motion', () {
     testWidgets('nothing glides: the scale is where the finger left it, on a whole step, at once', (t) async {
       final got = await put(t, RulerShape.flat, reduce: true);
