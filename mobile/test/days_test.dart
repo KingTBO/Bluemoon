@@ -201,7 +201,21 @@ Future<void> cheatToday(WidgetTester t) async {
   expect(k('dd-flex'), findsNothing);
 }
 
+/// 0.321.1: nothing was forgotten today while a fast runs, and one added now would only clash with it.
+Future<void> runningToday(WidgetTester t) async {
+  final s = await openDays(t);
+  s.cur = CurFast(start: Now.ms() - 5 * H, goalH: 16, planId: '16');
+  s.refresh();
+  await step(t, 400);
+  await tapDay(t, dayKey(Now.ms()));
+  expect(find.text('Fasting now. It’s logged when it ends.'), findsOneWidget);
+  expect(k('addDay'), findsNothing);
+  expect(k('cheatDay'), findsNothing);
+  expect(s.saveFast(null, Now.ms() - 16 * H, Now.ms(), 16, null, Now.ms()), 'clash');
+}
+
 void main() {
+  testWidgets('while a fast runs, today offers nothing to add', runningToday);
   testWidgets('before the first fast: an example week, one sentence, and Start a fast goes to Today', (t) async {
     await openDays(t, fasts: []);
     expect(k('firstUse'), findsOneWidget);

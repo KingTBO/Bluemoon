@@ -6,6 +6,13 @@ Categories: **feature**, **fix**, **design**, **copy**, **docs**, **performance*
 
 Bluemoon and the China edition 轻伴 are kept apart for testers (Tengbo, 2026-12-06): a change only to 轻伴 says so in its first sentence (start it with "轻伴 (China edition):" or name the China edition), and Bluemoon's TestFlight "What to Test" leaves it out (`mobile/tool/testflight_external.mjs`). A change to both does not name 轻伴 in its first sentence.
 
+## 0.321.1
+
+- **fix** Days no longer offers "Add a fast" for today while a fast is running. Tengbo, 2026-12-27, at 01:27 with a fast running and nothing on the 27th yet: "在这一天还没有到来的时候 就让用户去选择 补记断食 就现在我正在断食呢 我觉得不合理啊". Nothing was forgotten then, and a fast added up to that moment was refused anyway because it overlaps the running one. Today now says "Fasting now. It’s logged when it ends." (正在断食，结束后会自动记下来。) and has no button; the days behind it can still be filled in.
+- **copy** 轻伴 (China edition): today with no fast running and nothing on it says 「今天还没有断食记录」 where it said 「这一天没有断食」, because the day is not over; 补记断食 stays there for a fast someone forgot to start in the app.
+- **docs** CLAUDE.md's rule for Days and `docs/china-edition.md`.
+- Tested: `days_test.dart` (64, one new) and `qingban_days_test.dart` (two new): with a fast running today has no button in either app and a past day without a fast still offers one; with none running today says there is none yet and still offers one. `version_test.dart`, `season_days_test.dart` and `flutter analyze` pass. The real 日子 page looked at in a browser, 393 wide light and 360 wide dark; Bluemoon's by its test only. Not seen on a phone.
+
 ## 0.321.0
 
 - **design** 轻伴 (China edition): setup asks for the weight and the goal weight on the same arc as the hours and the time. Tengbo, 2026-12-27: "在onboarding上 我觉得所有需要用到尺子的都改成弧尺吧 就是体重那两个 都改掉". The two straight scales are gone: the mark stands at the top of the arc and the weight slides under it, a 斤 or a 公斤 at a step, as the scale of 日子 does. What the pages say, the units, the range and the goal's 不设 at the end of the scale are as before.

@@ -864,12 +864,16 @@ class DaysState extends State<DaysScreen> with TickerProviderStateMixin {
       );
 
   // ---------- the tapped day, inside the card under the grid ----------
+  /// Today while a fast runs (0.321.1; Tengbo, 2026-12-27: "在这一天还没有到来的时候 就让用户去选择 补记断食 就现在我正在断食呢
+  /// 我觉得不合理啊"): nothing was forgotten, so the day says that the fast is running and offers nothing to add.
+  String _runNote(String Function(String, String) l) => l('Fasting now. It’s logged when it ends.', '正在断食，结束后会自动记下来。');
+
   Widget _dayDetail(Palette pal, bool zh, String Function(String, String) l) {
     final k = selDay!, t = dayKey(_now()), now = _now();
     final list = [...(fastDays(s.fasts)[k] ?? const <Fast>[])]..sort((a, b) => a.end!.compareTo(b.end!));
     final fl = s.flex.used.contains(k), none = list.isEmpty && !fl;
     final du = pal.dark ? _discUDark : _discU;
-    final cur = s.cur;
+    final cur = s.cur, run = k == t && cur != null;
     final canCheat = !s.care && flexBlock(k, flex: s.flex, fasts: s.fasts, off: s.off, free: s.bdays(now), cur: cur == null ? null : Fast(start: cur.start, goalH: cur.goalH), now: now).isEmpty;
     Widget pill(String key, String txt, VoidCallback? onTap, {double h = 44, double pad = 16}) {
       final box = Container(
@@ -905,9 +909,9 @@ class DaysState extends State<DaysScreen> with TickerProviderStateMixin {
       Wrap(alignment: WrapAlignment.spaceBetween, spacing: 12, runSpacing: 2, children: [
         Text(dayLong(k, zh), style: TextStyle(fontSize: 13, height: 1.35, fontWeight: FontWeight.w500, color: pal.label2)),
         if (none)
-          Text(k.compareTo(t) > 0 ? l('Nothing here yet', '这天还没有记录') : (s.bdays(now).contains(k) ? l('Your birthday, a free day', '你的生日，自由日') : l('Nothing logged', '没有记录')), key: const ValueKey('dayNote'), style: TextStyle(fontSize: 13, height: 1.35, color: pal.label2)),
+          Text(k.compareTo(t) > 0 ? l('Nothing here yet', '这天还没有记录') : (run ? _runNote(l) : (s.bdays(now).contains(k) ? l('Your birthday, a free day', '你的生日，自由日') : l('Nothing logged', '没有记录'))), key: const ValueKey('dayNote'), style: TextStyle(fontSize: 13, height: 1.35, color: pal.label2)),
       ]),
-      if (none && k.compareTo(t) <= 0)
+      if (none && k.compareTo(t) <= 0 && !run)
         Padding(
           padding: const EdgeInsets.only(top: 10),
           child: Wrap(spacing: 8, runSpacing: 8, children: [

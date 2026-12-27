@@ -972,7 +972,7 @@ extension _DaysCnView on DaysState {
   Widget _dayCn(Palette pal, _CnInk ink, bool zh, String Function(String, String) l) {
     final t = dayKey(_now()), k = selDay ?? t, now = _now(), z = zh ? 1 : 0;
     final list = [...(fastDays(s.fasts)[k] ?? const <Fast>[])]..sort((a, b) => a.end!.compareTo(b.end!));
-    final fl = s.flex.used.contains(k), none = list.isEmpty && !fl, cur = s.cur;
+    final fl = s.flex.used.contains(k), none = list.isEmpty && !fl, cur = s.cur, run = k == t && cur != null;
     final canCheat = !s.care && flexBlock(k, flex: s.flex, fasts: s.fasts, off: s.off, free: s.bdays(now), cur: cur == null ? null : Fast(start: cur.start, goalH: cur.goalH), now: now).isEmpty;
     final sub = TextStyle(fontSize: 14, height: 1.4, color: pal.label2, fontFeatures: const [FontFeature.tabularFigures()]);
     Widget pill(String key, String txt, VoidCallback? onTap, {double h = 44, double pad = 16, bool solid = false}) {
@@ -1064,8 +1064,8 @@ extension _DaysCnView on DaysState {
 
     final kids = <Widget>[
       if (none) ...[
-        Text(k.compareTo(t) > 0 ? l('Nothing here yet', '这天还没有记录') : (s.bdays(now).contains(k) ? l('Your birthday, a free day', '你的生日，自由日') : l('No fast on this day', '这一天没有断食')), key: const ValueKey('dayNote'), style: TextStyle(fontSize: 15, height: 1.35, color: pal.label2)),
-        if (k.compareTo(t) <= 0)
+        Text(k.compareTo(t) > 0 ? l('Nothing here yet', '这天还没有记录') : (run ? _runNote(l) : (s.bdays(now).contains(k) ? l('Your birthday, a free day', '你的生日，自由日') : (k == t ? l('Nothing logged today yet', '今天还没有断食记录') : l('No fast on this day', '这一天没有断食')))), key: const ValueKey('dayNote'), style: TextStyle(fontSize: 15, height: 1.35, color: pal.label2)),
+        if (k.compareTo(t) <= 0 && !run)
           Padding(
             padding: const EdgeInsets.only(top: 12),
             child: Row(children: [
