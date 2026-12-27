@@ -110,10 +110,13 @@ Future<void> tappedDay(WidgetTester t) async {
   await t.pump();
   await t.tap(find.descendant(of: k('fsFeel'), matching: find.text('Hard')));
   await t.pump();
-  await t.tap(k('fsG'));
-  await step(t, 1000); // the wheel opens and the sheet brings all of it into view
-  await t.drag(k('goalWheel'), const Offset(0, -36 * 2.0 - 18)); // two hours, after the touch slop
-  await step(t, 800);
+  // the goal is one line with a step down and a step up (0.327.0): two hours more
+  await t.ensureVisible(k('fsGmore'));
+  await t.pump();
+  await t.tap(k('fsGmore'));
+  await t.pump();
+  await t.tap(k('fsGmore'));
+  await t.pump();
   await t.ensureVisible(k('fsSave'));
   await t.pump();
   await t.tap(k('fsSave'));

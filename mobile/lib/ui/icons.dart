@@ -29,6 +29,8 @@ class LineIcon extends StatelessWidget {
   static const check = 'M5 12.5l4.5 4.5L19 7.5';
   static const near = 'M21 3 3 10.4l7.7 2.9 2.9 7.7z'; // the arrow that marks where you are, as in a weather app
   static const close = 'M7 7l10 10M17 7 7 17';
+  static const plus = 'M12 5.5v13M5.5 12h13'; // one more and one less, on a small round button (Edit fast's goal)
+  static const minus = 'M5.5 12h13';
   // a bowl with steam: "Eating again" after a long fast (lib/screens/eat_again.dart)
   static const bowl = 'M3.5 11.5h17a8.5 8.5 0 0 1-17 0z|M8.5 5v3M12 3.5v4.5M15.5 5v3';
   // a phone with the Moon rising in it: make the close-up the phone's wallpaper (Android); the second fills the Moon in

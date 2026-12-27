@@ -930,7 +930,7 @@ class DaysState extends State<DaysScreen> with TickerProviderStateMixin {
         Padding(
           padding: const EdgeInsets.only(top: 10),
           child: Wrap(spacing: 8, runSpacing: 8, children: [
-            pill('addDay', l('Add a fast', '补记断食'), () => fastSheet(context, s, null, addKey: k, onSaved: _saved)),
+            pill('addDay', l('Add a fast', '补记断食'), () => fastSheet(context, s, null, addKey: k, onSaved: _saved, days: true)),
             if (canCheat) pill('cheatDay', l('Use a cheat day', '使用弹性日'), () => cheatSheet(context, s, null, k)),
           ]),
         ),
@@ -946,7 +946,7 @@ class DaysState extends State<DaysScreen> with TickerProviderStateMixin {
           // Apple Health / Health Connect, when Me turned it on: "slept 6h 40m · resting heart rate 58" (lib/native/health.dart)
           final hl = HealthLink.i.lineFor(f, zh);
           return row('dd-${f.id}', CustomPaint(painter: DayDisc(dn ? 1 : dayPart([f]), tint: pal.tint, unlit: du)), durTxt(h, zh),
-              hl == null ? parts.join(' · ') : '${parts.join(' · ')}\n$hl', () => fastSheet(context, s, f, onSaved: _saved));
+              hl == null ? parts.join(' · ') : '${parts.join(' · ')}\n$hl', () => fastSheet(context, s, f, onSaved: _saved, days: true));
         }(),
       if (fl)
         row('dd-flex', CustomPaint(painter: DayDisc(0, tint: pal.tint, unlit: const Color(0x00000000), dash: pal.label2)), l('Cheat day', '弹性日'),

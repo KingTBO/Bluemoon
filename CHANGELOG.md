@@ -6,6 +6,17 @@ Categories: **feature**, **fix**, **design**, **copy**, **docs**, **performance*
 
 Bluemoon and the China edition 轻伴 are kept apart for testers (Tengbo, 2026-12-06): a change only to 轻伴 says so in its first sentence (start it with "轻伴 (China edition):" or name the China edition), and Bluemoon's TestFlight "What to Test" leaves it out (`mobile/tool/testflight_external.mjs`). A change to both does not name 轻伴 in its first sentence.
 
+## 0.327.0
+
+- **design** "Edit fast" and "Add a fast" (编辑断食, 补记断食) are one arc now, in place of three rows that each opened a wheel. Tengbo, 2026-12-27, with the old sheet on his phone: "这个UI window 我觉得这个现在和我们整个app的布局完全不一样了 太难看了 … 尤其是考虑到我们现在选择时间都是用弧尺 … 而且我们现在这个UI 有三个数据 可不可能merge成一个弧尺来做", and from two ways he could slide with a finger he picked "乙 一条弧，左开始右结束". In both apps:
+  - Setup's arc twice on one circle: slide the left half and the start moves, slide the right half and the end moves, each with its day and time over its mark ("Yesterday, 19:58", 昨天 19:58) and the hours of the fast large under the middle, changing as you slide. The ticks inside the fast are bold. A tap beside a mark is one step.
+  - A step is five minutes (the wheel had single minutes); a time you do not touch keeps its own minute. The scale ends at "Now" (现在), so no time that has not come can be chosen; the end stays after the start and a fast is 72 hours at most, as before.
+  - The goal is one line under it, an hour at a time with minus and plus (1 to 36, as before), with a small check when this fast reached it and nothing in its place when it did not.
+  - Save is ink where it was yellow, Delete is one quiet line at the foot, and the sentence under the title is gone. In 轻伴's 节后轻断季 the sheet wears the season's paper like the page it stands on.
+  - Not changed: "When did you start?" (开始时间) on Today still has the wheel. New words nobody has read yet: "Now" / 现在 on the scale, and for a screen reader "Goal, one hour more" / 目标加一小时 and its like.
+- **docs** The rule in CLAUDE.md, AGENTS.md and `docs/design-decisions.md`.
+- Tested: `edit_fast_test` (new, 24: each half moves only its own time, a tap is one step, never after now, never before the start, 72 hours at most, an untouched time keeps its minute, the goal between 1 and 36, saving, deleting, adding, a screen reader's sliders, Reduce Motion, the season by day and at night, seven sizes from 320 to 430 wide in English and 中文, light and dark), `days_test` (its goal step taps the plus now), `qingban_days_test`, `last_fast_sheet_test`, `sheet_drag_test`, `alignment_test`, `season_days_test`, `season_moment_test`, `version_test`; `flutter analyze` clean. Real pages of both apps in a browser build at 360, 375, 393 and 430 wide, light, dark and in the season, slid there. Not seen on a phone.
+
 ## 0.326.0
 
 - **design** 轻伴 (China edition): Days on the first day is one card again, 「可以先逛逛」, with every row and one more for signing in. Tengbo, 2026-12-27, an hour after 0.325.0's two cards were built: "我觉得丙的话 如果两样都有的话 太多了 太杂了 反而就是把那些任务给取消掉了 … 我觉得还是做乙吧 就是任务 但是我觉得多加一个 就是 可以让用户创建账号 然后登入 这样就可以备份你的断食". The card 「你的第一次断食」 with her plan as a line of time is gone. What stands there until a fast is finished:

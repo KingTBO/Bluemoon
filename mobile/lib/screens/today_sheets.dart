@@ -14,6 +14,7 @@ import '../ui/icons.dart';
 import '../ui/l10n.dart';
 import '../ui/sheet.dart';
 import '../ui/sky.dart' show SkyScope;
+import '../ui/span_arc.dart';
 import '../ui/spring_card.dart';
 import '../ui/theme.dart';
 import '../ui/toast.dart';
@@ -1001,20 +1002,29 @@ void startEdit(BuildContext context, Store s, TodayState today) {
   });
 }
 
-/// Edit fast or Add a fast (the web app's fastSheet): start, end, the total, the goal, How did it feel, and Delete.
-/// [addKey] is the day to add a fast to; [onSaved] gets the day the saved fast ended on (Days opens it).
+/// Edit fast or Add a fast: the start and the end on one arc with the total between them, the goal, How did it feel,
+/// Save and Delete (0.327.0; before, three rows and a wheel: the web app's fastSheet).
+/// [addKey] is the day to add a fast to; [onSaved] gets the day the saved fast ended on (Days opens it); [days] says
+/// that Days opened it, whose paper in 节后轻断季 goes by the phone's light or dark and not by the sky.
 void editFastSheet(BuildContext context, Store s, Fast f) => fastSheet(context, s, f);
 
-void fastSheet(BuildContext context, Store s, Fast? f, {String? addKey, ValueChanged<String>? onSaved}) {
-  showSheet(context, (c) => _FastSheet(s: s, f: f, addKey: addKey, onSaved: onSaved));
+void fastSheet(BuildContext context, Store s, Fast? f, {String? addKey, ValueChanged<String>? onSaved, bool days = false}) {
+  // 轻伴's 节后轻断季: the season's paper, as 上次断食 and Days wear it; any other day the phone's own sheet
+  final sky = SkyScope.of(context), pal = Palette.of(context), look = days ? CnBodyLook.days(sky, pal) : CnBodyLook.of(sky, pal);
+  final thumb = look.paper && look.dark ? const Color(0xFF574B40) : null; // the chosen answer: warm on the ink paper, not grey
+  showSheet(context, (c) => look.wrap(_FastSheet(s: s, f: f, addKey: addKey, onSaved: onSaved, thumb: thumb)), look: look.paper ? look.sheet : null);
 }
+
+/// The goal of a fast on this sheet, in whole hours.
+const int fastGoalMin = 1, fastGoalMax = 36;
 
 class _FastSheet extends StatefulWidget {
   final Store s;
   final Fast? f;
   final String? addKey;
   final ValueChanged<String>? onSaved;
-  const _FastSheet({required this.s, this.f, this.addKey, this.onSaved});
+  final Color? thumb;
+  const _FastSheet({required this.s, this.f, this.addKey, this.onSaved, this.thumb});
   @override
   State<_FastSheet> createState() => _FastSheetState();
 }
@@ -1043,6 +1053,17 @@ class _FastSheetState extends State<_FastSheet> {
     }
   }
 
+  /// "Today", "Yesterday", or the day of the month: the day a time on the arc belongs to.
+  String _day(int ms, int now, bool zh) {
+    final d = DateTime.fromMillisecondsSinceEpoch(ms), t = DateTime.fromMillisecondsSinceEpoch(now);
+    final diff = DateTime(t.year, t.month, t.day).difference(DateTime(d.year, d.month, d.day)).inDays;
+    if (diff == 0) return zh ? '今天' : 'Today';
+    if (diff == 1) return zh ? '昨天' : 'Yesterday';
+    return zh ? '${d.month}月${d.day}日' : dateLbl(ms, false).split(', ').last;
+  }
+
+  String _when(int ms, int now, bool zh) => '${_day(ms, now, zh)}${zh ? ' ' : ', '}${clockMs(ms)}';
+
   @override
   Widget build(BuildContext context) {
     final zh = Lang.of(context), now = _now(), pal = Palette.of(context), f = widget.f, s = widget.s;
@@ -1050,38 +1071,118 @@ class _FastSheetState extends State<_FastSheet> {
     final isNew = f == null, ram = f?.plan == 'ramadan';
     const fk = ['easy', 'ok', 'hard'];
     final fl = [l('Easy', '轻松'), l('Okay', '还行'), l('Hard', '有点难')];
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      SheetHead(isNew ? l('Add a fast', '补记断食') : l('Edit fast', '编辑断食'), lede: l('Fix a start or end time, or add one you forgot to log.', '修改开始或结束时间，或补上忘记记录的一次。')),
-      Group(children: [
-        TimeField(key: const ValueKey('fsS'), label: l('Started', '开始'), value: a, min: now - 400 * D, max: now, onChanged: (x) => setState(() => a = x)),
-        TimeField(key: const ValueKey('fsE'), label: l('Ended', '结束'), value: b, min: now - 400 * D, max: now, onChanged: (x) => setState(() => b = x)),
-        ValueRow(l('Total', '总时长'),
-            key: const ValueKey('fsT'),
-            trailing: Text(b > a ? durTxt((b - a) / H, zh) : '–', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: pal.label, fontFeatures: const [FontFeature.tabularFigures()]))),
-        PkField(
-          key: const ValueKey('fsG'),
-          label: l('Fasting goal (hours)', '断食目标（小时）'),
-          value: '$goal',
-          wheel: (c) => WheelBox(unit: l('hours', '小时'), columns: [
-            KeptPicker(
-              key: const ValueKey('goalWheel'),
-              index: goal - 1,
-              onSelectedItemChanged: (i) {
-                Haptics.play('select');
-                setState(() => goal = i + 1);
-              },
-              children: [for (var h = 1; h <= 36; h++) WheelBox.unitRow(Text('$h', style: WheelBox.text(pal)))],
-            ),
+    const tab = [FontFeature.tabularFigures()];
+
+    // a time stands over its mark on the arc: the start over the left one, the end over the right one
+    Widget time(String key, String name, int ms) => Expanded(
+          child: Column(key: ValueKey(key), mainAxisSize: MainAxisSize.min, children: [
+            Text(name, style: TextStyle(fontSize: 12, height: 1.3, fontWeight: FontWeight.w500, color: pal.label2)),
+            const SizedBox(height: 2),
+            FittedBox(fit: BoxFit.scaleDown, child: Text(_when(ms, now, zh), maxLines: 1, style: TextStyle(fontSize: 18, height: 1.25, fontWeight: FontWeight.w600, color: pal.label, fontFeatures: tab))),
           ]),
+        );
+
+    // how long it is, under the middle of the arc: the numbers large, their units small beside them
+    final big = TextStyle(fontSize: 36, height: 1.1, fontWeight: FontWeight.w700, letterSpacing: -.5, color: pal.label, fontFeatures: tab);
+    final unit = big.copyWith(fontSize: 18, fontWeight: FontWeight.w600, letterSpacing: 0);
+    final total = b > a ? durTxt((b - a) / H, zh) : '–';
+    final totalLine = FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Text.rich(
+        TextSpan(children: [for (final m in RegExp(r'\d+|\D+').allMatches(total)) TextSpan(text: m[0], style: RegExp(r'^\d').hasMatch(m[0]!) ? big : unit)]),
+        key: const ValueKey('fsT'),
+        maxLines: 1,
+        semanticsLabel: l('Total $total', '总时长 $total'),
+      ),
+    );
+
+    // the goal, one hour at a time; a small check when this fast reached it, and nothing in its place when it did not
+    final reached = b - a >= goal * H;
+    Widget by(int d, String key, String say) {
+      final can = goal + d >= fastGoalMin && goal + d <= fastGoalMax;
+      return Semantics(
+        button: true,
+        enabled: can,
+        label: say,
+        child: Pressable(
+          key: ValueKey(key),
+          scale: .94,
+          onTap: () {
+            // asked again at the tap: two quick ones can come before the next frame
+            if (goal + d < fastGoalMin || goal + d > fastGoalMax) return;
+            Haptics.play('select');
+            setState(() => goal += d);
+          },
+          child: SizedBox(
+            width: 44,
+            height: 44,
+            child: Center(
+              child: Opacity(
+                opacity: can ? 1 : .35,
+                child: Container(
+                  width: 30,
+                  height: 30,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(color: pal.fill, shape: BoxShape.circle),
+                  child: ExcludeSemantics(child: LineIcon(d > 0 ? LineIcon.plus : LineIcon.minus, size: 16, stroke: 2, color: pal.label)),
+                ),
+              ),
+            ),
+          ),
         ),
-      ]),
+      );
+    }
+
+    final goalRow = Row(key: const ValueKey('fsG'), mainAxisAlignment: MainAxisAlignment.center, children: [
+      by(-1, 'fsGless', l('Goal, one hour less', '目标减一小时')),
+      ConstrainedBox(
+        constraints: const BoxConstraints(minWidth: 132),
+        child: Row(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [
+          Text.rich(
+            TextSpan(children: [
+              TextSpan(text: l('Goal ', '目标 ')),
+              TextSpan(text: durTxt(goal.toDouble(), zh), style: TextStyle(fontWeight: FontWeight.w600, color: pal.label)),
+            ]),
+            key: const ValueKey('fsGoal'),
+            style: TextStyle(fontSize: 15, height: 1.3, fontWeight: FontWeight.w500, color: pal.label2, fontFeatures: tab),
+          ),
+          if (reached) Padding(padding: const EdgeInsets.only(left: 5), child: LineIcon(LineIcon.check, key: const ValueKey('fsReached'), size: 15, stroke: 2.4, color: pal.label2)),
+        ]),
+      ),
+      by(1, 'fsGmore', l('Goal, one hour more', '目标加一小时')),
+    ]);
+
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      SheetHead(isNew ? l('Add a fast', '补记断食') : l('Edit fast', '编辑断食')),
+      const SizedBox(height: 8),
+      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [time('fsS', l('Started', '开始'), a), time('fsE', l('Ended', '结束'), b)]),
+      SpanArc(
+        key: const ValueKey('fsArc'),
+        start: a,
+        end: b,
+        now: now,
+        longest: 72 * H,
+        onStart: (x) => setState(() => a = x),
+        onEnd: (x) => setState(() => b = x),
+        ink: pal.label,
+        ahead: pal.label.withValues(alpha: pal.dark ? .5 : .45),
+        day: (ms) => _day(ms, now, zh),
+        nowWord: l('Now', '现在'),
+        startLabel: l('Started', '开始'),
+        endLabel: l('Ended', '结束'),
+        say: (ms) => _when(ms, now, zh),
+        child: totalLine,
+      ),
+      goalRow,
+      const SizedBox(height: 14),
       if (!ram)
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 18),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Padding(padding: const EdgeInsets.only(left: 2, bottom: 6), child: Text(l('How did it feel?', '感觉怎么样？'), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: pal.label2))),
             Seg(
               key: const ValueKey('fsFeel'),
+              thumb: widget.thumb,
               labels: fl,
               selected: feel == null ? null : fk.indexOf(feel!),
               onTap: (i) {
@@ -1091,18 +1192,8 @@ class _FastSheetState extends State<_FastSheet> {
             ),
           ]),
         ),
-      if (!isNew)
-        Group(children: [
-          Pressable(
-            key: const ValueKey('fsDel'),
-            onTap: () {
-              s.deleteFast(f.id ?? '');
-              Navigator.of(context).pop();
-            },
-            child: Padding(padding: const EdgeInsets.all(14), child: Text(l('Delete this fast', '删除这次断食'), style: TextStyle(fontSize: 17, color: pal.red))),
-          ),
-        ]),
-      Btn(l('Save', '保存'), key: const ValueKey('fsSave'), onTap: () {
+      // ink where the yellow was, as "Your plan" and "Your last fast" have it
+      Btn(l('Save', '保存'), key: const ValueKey('fsSave'), fill: pal.label, ink: pal.bg, onTap: () {
         final err = s.saveFast(f?.id, a, b, goal, feel, _now(), keepFeel: ram);
         if (err == 'order') return Toast.show(context, l('The end has to be after the start.', '结束时间必须晚于开始时间。'));
         if (err == 'long') return Toast.show(context, l('Fasts longer than 72 hours aren’t supported.', '不支持超过 72 小时的断食。'));
@@ -1112,6 +1203,24 @@ class _FastSheetState extends State<_FastSheet> {
         widget.onSaved?.call(dayKey(math.min(b, _now())));
         Toast.show(context, l('Saved.', '已保存。'));
       }),
+      // Delete is one quiet line at the foot
+      if (!isNew)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
+          child: Pressable(
+            key: const ValueKey('fsDel'),
+            scale: .97,
+            onTap: () {
+              s.deleteFast(f.id ?? '');
+              Navigator.of(context).pop();
+            },
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 44),
+              alignment: Alignment.center,
+              child: Text(l('Delete this fast', '删除这次断食'), textAlign: TextAlign.center, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: pal.red)),
+            ),
+          ),
+        ),
     ]);
   }
 }
