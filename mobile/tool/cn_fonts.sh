@@ -25,6 +25,7 @@ s |= set('福')  # 节后轻断季's 「福」 seal under the date on Today (0.3
 # 节后轻断季's red envelope at the end of a fast (0.303.0, lib/screens/spring_end.dart): 「节后轻断 · 第 N 天」 on its flap
 # and her line on four of the season's days (springWishes in lib/core/season.dart), in 「」
 s |= set('节后轻断·第天「」') | set(''.join(re.findall(r"^  '\w+': '([^']*)',$", open('lib/core/season.dart').read(), re.M)))
+s |= set('.,')  # 轻伴's Days in 节后轻断季 (0.324.0, DaysSeason in lib/screens/days_cn.dart): its numbers in Song, 62.5 and 1,234
 # (the sentence under the moon on 轻伴's pull-down page was in Song from 0.304.0; since 0.316.0 it is in 楷, cut below)
 print(''.join(sorted(s)))
 PY

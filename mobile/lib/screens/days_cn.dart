@@ -19,15 +19,81 @@ part of 'days.dart';
 
 /// The page's few colours beside the phone's own: ink where Days had the yellow, the body's warm orange for fat
 /// burning and today, and the ruler's seal red for the needle alone.
+/// 轻伴's Days in 节后轻断季 is a 黄历 (0.324.0; Tengbo, 2026-12-27: "我觉得现在这个日子设计的不错 … 把这个设计成节后轻断季的模版
+/// 和颜色和模式", and from three ways on real pages: "我更倾向于丙 因为丙更有节日的感觉 不过 我觉得在日历上 二月下面 就直接写2027就好
+/// 不用再写别的了 不然太多了"). The page of 0.317 keeps its parts and wears the season: the paper (warm ink at night, as setup
+/// and Today's night have it), the numbers in Song, a fine seal line round the cards, and the month as a 黄历 page: the
+/// red head with the month over the year (a seal line at night, his pick of 2026-12-10), the chosen day large and seal
+/// red, a lantern for each day of the season, lit by a fast, and 墨 dots for the other days. The greeting's small line
+/// says the season once, 「节后轻断 · 第 7 天」. The tiles' pictures are ink, as the season had them (the 雾色 skies are the
+/// everyday page's), and fat burning keeps the body's orange.
+///
+/// He did not pick "甲 素纸" (the 雾色 tiles and dots on the paper) nor "乙 金月" (a gold moon for a day with a fast and
+/// no lanterns), and under the month he wanted the year alone, not 「2027 · 丁未年正月」: the 农历 stands beside the
+/// large day.
+class DaysSeason {
+  /// Off: the season's Days of 0.323 (the grey page, white tiles and the calendar card with its yellow dots).
+  static const on = true;
+
+  static bool at(Store s, int now) => on && s.springLook(now);
+
+  /// A day with a fast that is not a day of the season: 墨, and a softer one on the ink night, where a month of
+  /// cream dots would glare.
+  static Color dot(bool dark) => dark ? const Color(0xFF6B5F52) : const Color(0xFF3A302A);
+  static Color dotOn(bool dark) => dark ? SpringColors.nightInk : const Color(0xFFFBF6EC);
+  static Color dotSoft(bool dark) => dot(dark).withValues(alpha: dark ? .3 : .14);
+
+  /// The fine seal line round the page's cards.
+  static Color hair(bool dark) => (dark ? SpringColors.nightSeal : SpringColors.seal).withValues(alpha: dark ? .3 : .2);
+
+  /// The numbers of the page, in Song.
+  static const song = 'QingbanSong';
+
+  /// The month's grid stands this far inside the 黄历 card.
+  static const gridSide = 6.0;
+}
+
+/// The season's colours in the phone's roles: the paper, a white card on it, warm ink, and at night warm ink paper
+/// with cream words (the colours of `CnBodyLook` on the season's sheets).
+class _SeasonPalette extends Palette {
+  const _SeasonPalette(super.dark);
+  @override
+  Color get bg => dark ? SpringColors.nightPaper : const Color(0xFFFBF6EC);
+  @override
+  Color get card => dark ? const Color(0xFF302A22) : const Color(0xFFFFFFFF);
+  @override
+  Color get label => dark ? SpringColors.nightInk : const Color(0xFF2A221C);
+  @override
+  Color get label2 => dark ? const Color(0xFFA69C8C) : const Color(0xFF6B5E52);
+  @override
+  Color get label3 => dark ? const Color(0xFF7A7064) : const Color(0xFFB9AE9B);
+  @override
+  Color get separator => dark ? const Color(0x24F3EBDD) : const Color(0x242A221C);
+  @override
+  Color get fill => dark ? const Color(0x14F3EBDD) : const Color(0x0F2A221C);
+  @override
+  Color get fill2 => dark ? const Color(0x1FF3EBDD) : const Color(0x142A221C);
+  @override
+  Color get tint => label;
+  @override
+  Color get onTint => bg;
+  @override
+  Color get link => label;
+}
+
 class _CnInk {
   final Palette pal;
   const _CnInk(this.pal);
+  bool get season => pal is _SeasonPalette;
   Color get ink => pal.label;
-  Color get onInk => pal.dark ? const Color(0xFF1C1C1E) : const Color(0xFFFFFFFF);
+  Color get onInk => season ? pal.bg : (pal.dark ? const Color(0xFF1C1C1E) : const Color(0xFFFFFFFF));
   Color get soft => pal.label3.withValues(alpha: pal.dark ? .5 : .38);
   Color get warm => FuelColors(pal.dark).fat;
   Color get warmInk => FuelColors(pal.dark).fatInk;
-  Color get seal => pal.dark ? const Color(0xFFFF7A6E) : const Color(0xFFB7312C);
+  Color get seal => season && pal.dark ? SpringColors.nightSeal : (pal.dark ? const Color(0xFFFF7A6E) : const Color(0xFFB7312C));
+
+  /// The seal's red for small words: on the season's ink night a lighter one, so that they read.
+  Color get word => season && pal.dark ? SpringColors.nightWord : seal;
 }
 
 /// The four tiles wear four colours of Today's sky, far apart, so each number can be told from the next at a glance
@@ -366,9 +432,11 @@ class _CnHello extends StatelessWidget {
     final t = totals(everyday(s.fasts)), lu = lunarOf(dayKey(now)), a = s.cloud.auth;
     // counted from the day of her first fast (the app keeps no other first day)
     final n = t.n == 0 ? 0 : DateTime(d.year, d.month, d.day).difference(keyToDate(dayKey(t.since))).inDays + 1;
+    // in 节后轻断季 the small line says the season once, in the words Today's red envelope has (0.324.0)
+    final sd = DaysSeason.at(s, now) ? s.springDay(now) : null, spring = sd == null ? null : '节后轻断 · 第 $sd 天';
     final sub = [
-      if (n > 0) zh ? '和轻伴的第 $n 天' : 'Day $n with Bluemoon',
-      if (zh && lu != null) n > 0 ? lu.name : '农历${lu.name}',
+      if (spring != null) spring else if (n > 0) zh ? '和轻伴的第 $n 天' : 'Day $n with Bluemoon',
+      if (zh && lu != null) n > 0 || spring != null ? lu.name : '农历${lu.name}',
       if (!zh || lu == null) dayLong(dayKey(now), zh),
     ].join(' · ');
     return Padding(
@@ -382,7 +450,17 @@ class _CnHello extends StatelessWidget {
               child: Text(daysHello(d.hour, s.name, zh), key: const ValueKey('daysHello'), maxLines: 1, style: TextStyle(fontSize: 28, height: 1.2, fontWeight: FontWeight.w700, letterSpacing: -.3, color: pal.label)),
             ),
             const SizedBox(height: 3),
-            Text(sub, key: const ValueKey('daysHelloSub'), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15, height: 1.3, color: pal.label2, fontFeatures: const [FontFeature.tabularFigures()])),
+            () {
+              final st = TextStyle(fontSize: 15, height: 1.3, color: pal.label2, fontFeatures: const [FontFeature.tabularFigures()]);
+              if (spring == null) return Text(sub, key: const ValueKey('daysHelloSub'), maxLines: 1, overflow: TextOverflow.ellipsis, style: st);
+              return Text.rich(
+                TextSpan(children: [TextSpan(text: spring, style: TextStyle(fontWeight: FontWeight.w600, color: _CnInk(pal).word)), TextSpan(text: sub.substring(spring.length))]),
+                key: const ValueKey('daysHelloSub'),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: st,
+              );
+            }(),
           ]),
         ),
         const SizedBox(width: 12),
@@ -404,7 +482,8 @@ class _CnSum extends StatelessWidget {
     final t = totals(everyday(s.fasts)), since = DateTime.fromMillisecondsSinceEpoch(t.since);
     // the name of each number is bold and in full ink, so it reads as that number's title (0.319.0)
     final cap = TextStyle(fontSize: 14, height: 1.3, fontWeight: FontWeight.w600, color: pal.label);
-    final big = TextStyle(fontSize: 34, height: 1.1, fontWeight: FontWeight.w700, letterSpacing: -.6, color: pal.label, fontFeatures: const [FontFeature.tabularFigures()]);
+    final season = pal is _SeasonPalette;
+    final big = TextStyle(fontFamily: season ? DaysSeason.song : null, fontSize: 34, height: 1.1, fontWeight: FontWeight.w700, letterSpacing: season ? 0 : -.6, color: pal.label, fontFeatures: const [FontFeature.tabularFigures()]);
     final unit = TextStyle(fontSize: 15, height: 1.2, fontWeight: FontWeight.w500, color: pal.label2);
     Widget cell(String key, String label, Widget num, String u, String? foot) => Semantics(
           key: ValueKey(key),
@@ -425,7 +504,7 @@ class _CnSum extends StatelessWidget {
       child: Container(
         key: const ValueKey('daysTotals'),
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
-        decoration: BoxDecoration(color: pal.card, borderRadius: BorderRadius.circular(20)),
+        decoration: BoxDecoration(color: pal.card, borderRadius: BorderRadius.circular(20), border: season ? Border.all(color: DaysSeason.hair(pal.dark)) : null),
         child: IntrinsicHeight(
           child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Expanded(
@@ -572,12 +651,13 @@ class _CnTilesState extends State<_CnTiles> with TickerProviderStateMixin {
     final now = _now();
     // each tile in its own colour of the sky (not in the season, not with Increase Contrast)
     final sky = DaysSky.at(context, season: s.springLook(now));
+    final season = pal is _SeasonPalette;
     if (sky) pal = _SkyPalette(pal.dark);
     final hue = sky ? DaysSky.hue(id, pal.dark, ink.warm, ink.seal) : (id == 'burn' ? ink.warm : ink.ink);
     final wash = sky ? DaysSky.ground(id, pal.dark, pal.card) : null;
     // the tile's name is bold and in full ink (0.319.0; Tengbo: "数据的名称有一点点的淡化 … 加成粗体，就是更加明显一点")
     final cap = TextStyle(fontSize: 14, height: 1.3, fontWeight: FontWeight.w600, color: pal.label);
-    final big = TextStyle(fontSize: 28, height: 1.15, fontWeight: FontWeight.w700, letterSpacing: -.4, color: pal.label, fontFeatures: const [FontFeature.tabularFigures()]);
+    final big = TextStyle(fontFamily: season ? DaysSeason.song : null, fontSize: 28, height: 1.15, fontWeight: FontWeight.w700, letterSpacing: season ? 0 : -.4, color: pal.label, fontFeatures: const [FontFeature.tabularFigures()]);
     final unit = TextStyle(fontSize: 14, height: 1.2, fontWeight: FontWeight.w500, color: pal.label2);
     final note = TextStyle(fontSize: 13, height: 1.45, color: pal.label2);
     late final String label, value, u, say;
@@ -597,13 +677,17 @@ class _CnTilesState extends State<_CnTiles> with TickerProviderStateMixin {
         value = '$n';
         u = zh ? '/ 7 天' : 'of 7 days';
         say = zh ? '这一周，7 天里断食了 $n 天' : 'This week, $n of 7 days fasted';
-        mini = Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-          for (final d in w)
-            SizedBox.square(
-              dimension: 16,
-              child: CustomPaint(painter: DayDot(d.st, part: dayPart(fm[d.key]), ahead: d.ahead, ink: hue, onInk: ink.onInk, soft: ink.soft, warm: ink.warm, dim: pal.label2, pad: .5)),
-            ),
-        ]);
+        // seven dots of 16 points, smaller where the tile is too narrow for them (a phone 320 points wide)
+        mini = LayoutBuilder(builder: (c, box) {
+          final dm = math.min(16.0, (box.maxWidth - 12) / 7);
+          return Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+            for (final d in w)
+              SizedBox.square(
+                dimension: dm,
+                child: CustomPaint(painter: DayDot(d.st, part: dayPart(fm[d.key]), ahead: d.ahead, ink: hue, onInk: ink.onInk, soft: ink.soft, warm: ink.warm, dim: pal.label2, pad: .5)),
+              ),
+          ]);
+        });
         more = () {
           final today = w.indexWhere((d) => d.key == dayKey(now));
           return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -747,6 +831,7 @@ class _CnTilesState extends State<_CnTiles> with TickerProviderStateMixin {
       decoration: BoxDecoration(
         color: pal.card,
         borderRadius: BorderRadius.circular(20),
+        border: season ? Border.all(color: DaysSeason.hair(pal.dark)) : null,
         // the tile's sky, growing towards its foot; without it fat burning's tile has the body's warmth in one corner
         gradient: wash != null
             ? LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: wash)
@@ -872,7 +957,7 @@ extension _DaysCnView on DaysState {
             _CnHello(s),
             if (first1) _firstUse(pal, zh, l) else _CnSum(s, play),
             _CnTiles(key: const ValueKey('cnTiles'), s: s, play: play, onOpened: _showBox),
-            // in 节后轻断季 the calendar keeps its paper and lanterns (the season's round comes later)
+            // with `DaysSeason.on` off, 节后轻断季 keeps the calendar card of 0.316 with its lanterns
             if (_cnCal) _calCn(pal, zh, l, first1) else _calendar(pal, zh, l, first1),
           ]),
         ),
@@ -882,6 +967,8 @@ extension _DaysCnView on DaysState {
 
   Widget _calCn(Palette pal, bool zh, String Function(String, String) l, bool first1) {
     final ink = _CnInk(pal), r = monthRange(), cur = calY * 12 + calM, canPrev = cur > r.$1, canNext = cur < r.$2, many = r.$1 < r.$2;
+    // 节后轻断季: the month is a 黄历 page, its red head with the month and the arrows (a seal line at night)
+    final season = ink.season, sp = SpringDays(SpringColors(pal.dark), paper: true);
     final t = dayKey(_now()), k = selDay ?? t, d = keyToDate(k), lu = lunarOf(k), ll = lunarLabel(k);
     Widget arrow(bool prev, bool on) => Semantics(
           button: true,
@@ -897,7 +984,7 @@ extension _DaysCnView on DaysState {
               child: Center(
                 child: Opacity(
                   opacity: on ? 1 : .25,
-                  child: LineIcon(prev ? 'M12.5 1.5 5.5 9l7 7.5' : 'M5.5 1.5 12.5 9l-7 7.5', size: 18, box: 18, stroke: 2, color: pal.label),
+                  child: LineIcon(prev ? 'M12.5 1.5 5.5 9l7 7.5' : 'M5.5 1.5 12.5 9l-7 7.5', size: 18, box: 18, stroke: 2, color: season ? sp.title : pal.label),
                 ),
               ),
             ),
@@ -919,12 +1006,15 @@ extension _DaysCnView on DaysState {
       Semantics(
         label: '${dayLong(k, zh)}${lu == null ? '' : '，农历${lu.name}'}${ll != null && ll.red ? '，${ll.text}' : ''}',
         excludeSemantics: true,
-        child: Text('${d.day}', key: const ValueKey('calDay'), style: TextStyle(fontSize: 84, height: 1, fontWeight: FontWeight.w700, letterSpacing: -3, color: pal.label, fontFeatures: const [FontFeature.tabularFigures()])),
+        child: Text('${d.day}', key: const ValueKey('calDay'), style: TextStyle(fontFamily: season ? DaysSeason.song : null, fontSize: 84, height: 1, fontWeight: FontWeight.w700, letterSpacing: season ? -1 : -3, color: season ? ink.seal : pal.label, fontFeatures: const [FontFeature.tabularFigures()])),
       ),
       const SizedBox(width: 14),
       Expanded(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
           Text('${zh ? '周${_wdZh[d.weekday - 1]}' : _wdLongEn[d.weekday - 1]}${k == t ? l(' · Today', ' · 今天') : ''}', key: const ValueKey('calWeekday'), maxLines: 1, style: small.copyWith(fontWeight: FontWeight.w600, color: pal.label)),
+          if (season)
+            const SizedBox(height: 8)
+          else
           many
               ? Semantics(
                   button: true,
@@ -944,7 +1034,7 @@ extension _DaysCnView on DaysState {
               alignment: Alignment.centerLeft,
               child: Text.rich(
                 TextSpan(text: '${lu.ganzhi}年 · ${lu.name}', children: [
-                  if (ll != null && ll.red) TextSpan(text: ' · ${ll.text}', style: TextStyle(fontWeight: FontWeight.w600, color: ink.seal)),
+                  if (ll != null && ll.red) TextSpan(text: ' · ${ll.text}', style: TextStyle(fontWeight: FontWeight.w600, color: ink.word)),
                 ]),
                 key: const ValueKey('calLunar'),
                 maxLines: 1,
@@ -953,10 +1043,80 @@ extension _DaysCnView on DaysState {
             ),
         ]),
       ),
-      arrow(true, canPrev),
-          SizedBox(width: math.max(0, cellW - 44)),
-          arrow(false, canNext),
-        ]);
+      if (!season) ...[
+        arrow(true, canPrev),
+        SizedBox(width: math.max(0, cellW - 44)),
+        arrow(false, canNext),
+      ],
+    ]);
+    if (season) {
+      // the month in Song over the year alone (Tengbo: "二月下面 就直接写2027就好 不用再写别的了 不然太多了")
+      final title = Column(mainAxisSize: MainAxisSize.min, children: [
+        Text(cnMonthTitle(calM), key: const ValueKey('calTitle'), style: TextStyle(fontFamily: DaysSeason.song, fontSize: 26, height: 1.15, fontWeight: FontWeight.w700, letterSpacing: 4, color: sp.title)),
+        const SizedBox(height: 2),
+        Text('$calY', key: const ValueKey('calYear'), style: TextStyle(fontSize: 13, height: 1.2, letterSpacing: 1, color: sp.sub, fontFeatures: const [FontFeature.tabularFigures()])),
+      ]);
+      final headRow = Row(children: [
+        arrow(true, canPrev),
+        Expanded(
+          child: Center(
+            child: many
+                ? Semantics(
+                    button: true,
+                    label: monthName(calY, calM, zh),
+                    excludeSemantics: true,
+                    child: GestureDetector(
+                      key: const ValueKey('calPick'),
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => _pickMonth(zh),
+                      child: Container(
+                        constraints: const BoxConstraints(minHeight: 44),
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        child: Row(mainAxisSize: MainAxisSize.min, children: [
+                          Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: title)),
+                          const SizedBox(width: 6),
+                          LineIcon('M1.5 3.75 6 8.25l4.5-4.5', size: 12, box: 12, stroke: 2, color: sp.title),
+                        ]),
+                      ),
+                    ),
+                  )
+                : Semantics(label: monthName(calY, calM, zh), excludeSemantics: true, child: title),
+          ),
+        ),
+        arrow(false, canNext),
+      ]);
+      final edge = narrow ? 8.0 : 16.0;
+      return Column(key: const ValueKey('calCard'), crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Padding(
+          padding: EdgeInsets.fromLTRB(edge, 2, edge, 0),
+          child: Container(
+            key: const ValueKey('springCal'),
+            clipBehavior: Clip.antiAlias,
+            foregroundDecoration: BoxDecoration(borderRadius: BorderRadius.circular(20), border: Border.all(color: DaysSeason.hair(pal.dark))),
+            decoration: BoxDecoration(color: pal.card, borderRadius: BorderRadius.circular(20)),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              SpringMonthHead(look: sp, child: headRow),
+              Padding(padding: const EdgeInsets.fromLTRB(16, 4, 12, 8), child: head(0)),
+              Opacity(opacity: first1 ? .5 : 1, child: Padding(padding: const EdgeInsets.symmetric(horizontal: DaysSeason.gridSide), child: _pager(pal, zh, narrow))),
+              if (_springMonth(calY, calM))
+                Padding(
+                  key: const ValueKey('springLine'),
+                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+                  child: Row(children: [
+                    PaperCut(CutArt.plum, color: ink.seal, size: 20),
+                    const SizedBox(width: 8),
+                    Text('节后轻断季', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: ink.word)),
+                    const SizedBox(width: 8),
+                    Flexible(child: Text('断食一天，点亮一盏灯', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, color: pal.label2))),
+                  ]),
+                ),
+              if (!first1) Padding(padding: const EdgeInsets.only(bottom: 10), child: _legendCn(pal, ink, l, side: 16)) else const SizedBox(height: 12),
+            ]),
+          ),
+        ),
+        _dayCn(pal, ink, zh, l),
+      ]);
+    }
     return Column(key: const ValueKey('calCard'), crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       LayoutBuilder(builder: (c, box) {
         final cellW = (box.maxWidth - 2 * side) / 7;
@@ -973,8 +1133,10 @@ extension _DaysCnView on DaysState {
     final ink = _CnInk(pal), t = dayKey(_now()), lead = (DateTime(y, m + 1, 1).weekday + 6) % 7, dim = DateTime(y, m + 2, 0).day;
     final offK = s.freeKeys(_now()), fm = fastDays(s.fasts);
     final mist = DaysSky.at(context, season: s.springLook(_now()));
-    final dot = mist ? DaysSky.dot(pal.dark) : ink.ink, on = mist ? DaysSky.dotOn : ink.onInk, soft = mist ? DaysSky.dotSoft(pal.dark) : ink.soft;
-    final cellW = (MediaQuery.sizeOf(context).width - (narrow ? 16 : 32)) / 7, box = math.min(cellW, 52.0).floorToDouble(), cellH = box + 13;
+    // 节后轻断季: 墨 dots inside the 黄历 card, and a lantern for each day of the season
+    final season = ink.season, sp = SpringDays(SpringColors(pal.dark), paper: true);
+    final dot = season ? DaysSeason.dot(pal.dark) : (mist ? DaysSky.dot(pal.dark) : ink.ink), on = season ? DaysSeason.dotOn(pal.dark) : (mist ? DaysSky.dotOn : ink.onInk), soft = season ? DaysSeason.dotSoft(pal.dark) : (mist ? DaysSky.dotSoft(pal.dark) : ink.soft);
+    final cellW = (MediaQuery.sizeOf(context).width - (narrow ? 16 : 32) - (season ? 2 * DaysSeason.gridSide : 0)) / 7, box = math.min(cellW, 52.0).floorToDouble(), cellH = box + 13;
     final cells = <Widget>[
       for (final w in zh ? _wdZh : _wdEn)
         Center(child: Padding(padding: const EdgeInsets.only(bottom: 6), child: Text(w, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: pal.label2)))),
@@ -991,23 +1153,37 @@ extension _DaysCnView on DaysState {
         'early' => zh ? '，提前结束' : ', ended early',
         _ => '',
       }}';
+      final lamp = season && springDayOf(k, preview: s.springPreview) != null, lit = lamp && (st == 'done' || st == 'early');
       cells.add(Semantics(
         button: true,
         selected: sel,
-        label: lbl,
+        label: lit ? '$lbl，灯已点亮' : lbl,
         excludeSemantics: true,
         child: GestureDetector(
           key: ValueKey('day-$k'),
           behavior: HitTestBehavior.opaque,
           onTap: () => tapDay(k),
-          child: SizedBox(
+          child: lamp
+              ? LanternCell(
+                  key: ValueKey('lamp-$k'),
+                  day: d,
+                  height: cellH,
+                  look: sp,
+                  selected: sel,
+                  lunar: lu,
+                  // as large as the dots beside it, the 农历 line where theirs is
+                  scale: (box - 10) / 32,
+                  lunarTop: box,
+                  state: st == 'done' || st == 'early' ? LampState.lit : (today ? LampState.today : (fut ? LampState.future : LampState.pale)),
+                )
+              : SizedBox(
             height: cellH,
             child: Column(children: [
               SizedBox.square(
                 dimension: box,
                 child: CustomPaint(
                   key: ValueKey('dot-$k'),
-                  painter: DayDot(st, part: dayPart(fm[k]), text: '$d', today: today, sel: sel, ahead: fut, ink: dot, onInk: on, soft: soft, warm: ink.warm, dim: pal.label2, plain: pal.label, over: mist && pal.dark ? pal.label : null, pad: 5),
+                  painter: DayDot(st, part: dayPart(fm[k]), text: '$d', today: today, sel: sel, ahead: fut, ink: dot, onInk: on, soft: soft, warm: ink.warm, dim: pal.label2, plain: pal.label, over: (mist || season) && pal.dark ? pal.label : null, pad: 5),
                 ),
               ),
               if (lu != null)
@@ -1017,7 +1193,7 @@ extension _DaysCnView on DaysState {
                     overflow: TextOverflow.visible,
                     softWrap: false,
                     textScaler: TextScaler.noScaling,
-                    style: TextStyle(fontSize: 9.5, height: 11 / 9.5, fontWeight: lu.red ? FontWeight.w600 : FontWeight.w400, color: lu.red ? ink.seal : pal.label2)),
+                    style: TextStyle(fontSize: 9.5, height: 11 / 9.5, fontWeight: lu.red ? FontWeight.w600 : FontWeight.w400, color: lu.red ? ink.word : pal.label2)),
             ]),
           ),
         ),
@@ -1030,9 +1206,9 @@ extension _DaysCnView on DaysState {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: rows);
   }
 
-  Widget _legendCn(Palette pal, _CnInk ink, String Function(String, String) l) {
-    final mist = DaysSky.at(context, season: s.springLook(_now()));
-    final dot = mist ? DaysSky.dot(pal.dark) : ink.ink, on = mist ? DaysSky.dotOn : ink.onInk, soft = mist ? DaysSky.dotSoft(pal.dark) : ink.soft;
+  Widget _legendCn(Palette pal, _CnInk ink, String Function(String, String) l, {double side = 20}) {
+    final mist = DaysSky.at(context, season: s.springLook(_now())), season = ink.season;
+    final dot = season ? DaysSeason.dot(pal.dark) : (mist ? DaysSky.dot(pal.dark) : ink.ink), on = season ? DaysSeason.dotOn(pal.dark) : (mist ? DaysSky.dotOn : ink.onInk), soft = season ? DaysSeason.dotSoft(pal.dark) : (mist ? DaysSky.dotSoft(pal.dark) : ink.soft);
     Widget item(String txt, String st) => Row(mainAxisSize: MainAxisSize.min, children: [
           SizedBox.square(dimension: 12, child: CustomPaint(painter: DayDot(st, part: .55, ink: dot, onInk: on, soft: soft, warm: ink.warm, dim: pal.label2, pad: .5))),
           const SizedBox(width: 5),
@@ -1040,7 +1216,7 @@ extension _DaysCnView on DaysState {
         ]);
     return Padding(
       key: const ValueKey('legend'),
-      padding: const EdgeInsets.fromLTRB(20, 10, 20, 4),
+      padding: EdgeInsets.fromLTRB(side, 10, side, 4),
       child: Wrap(spacing: 14, runSpacing: 6, children: [
         item(l('Goal reached', '达成目标'), 'done'),
         item(l('Ended early', '提前结束'), 'early'),

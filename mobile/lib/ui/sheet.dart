@@ -153,14 +153,15 @@ class SheetRoute<T> extends CupertinoModalPopupRoute<T> {
 
 /// A floating card in the middle of the screen (the web app's .sheet.float), for short choices like the month picker:
 /// it rises a little and grows from 94 % as it opens.
-Future<T?> showFloat<T>(BuildContext context, WidgetBuilder builder) => showGeneralDialog<T>(
+/// [palette]: the colours the card and what is in it wear, where a page has its own (轻伴's Days in 节后轻断季).
+Future<T?> showFloat<T>(BuildContext context, WidgetBuilder builder, {Palette? palette}) => showGeneralDialog<T>(
       context: context,
       barrierDismissible: true,
       barrierLabel: Lang2.close(context),
       barrierColor: const Color(0x3D000000),
       transitionDuration: const Duration(milliseconds: 450),
       pageBuilder: (c, a, b) {
-        final p = Palette.of(c), mq = MediaQuery.of(c);
+        final p = palette ?? Palette.of(c), mq = MediaQuery.of(c);
         return SafeArea(
           child: Center(
             child: ConstrainedBox(
@@ -174,7 +175,7 @@ Future<T?> showFloat<T>(BuildContext context, WidgetBuilder builder) => showGene
                 ),
                 child: DefaultTextStyle(
                   style: TextStyle(fontFamily: kFont, fontSize: 17, height: 1.3, color: p.label, letterSpacing: -.2),
-                  child: SingleChildScrollView(padding: const EdgeInsets.fromLTRB(0, 22, 0, 16), child: Builder(builder: builder)),
+                  child: SingleChildScrollView(padding: const EdgeInsets.fromLTRB(0, 22, 0, 16), child: palette == null ? Builder(builder: builder) : PaletteScope(palette: palette, child: Builder(builder: builder))),
                 ),
               ),
             ),

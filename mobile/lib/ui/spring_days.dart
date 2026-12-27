@@ -22,8 +22,13 @@ const springCream = Color(0xFFFBF1E0);
 class SpringDays {
   final SpringColors c;
 
-  const SpringDays(this.c);
+  /// On 轻伴's Days since 0.324.0 the whole page is the season's paper, and its night the warm ink of setup and of
+  /// Today's night: the lanterns that are not lit then stand in that ink's own greys, not the everyday dark card's.
+  final bool paper;
+
+  const SpringDays(this.c, {this.paper = false});
   bool get dark => c.dark;
+  bool get _warm => dark && paper;
 
   /// The card: cream paper by day, the everyday dark card at night.
   Color get card => dark ? const Color(0xFF1C1C1E) : const Color(0xFFFBF6EC);
@@ -34,21 +39,26 @@ class SpringDays {
   Color get title => redHead ? springCream : c.red;
   Color get sub => redHead ? springCream.withValues(alpha: .85) : c.label2;
   Color get gold => dark ? const Color(0xFFC9A227).withValues(alpha: .7) : const Color(0xFFC9A227);
-  Color get capOff => dark ? const Color(0xFF545456) : const Color(0xFFD9C9A8);
-  Color get strokeOff => dark ? const Color(0xFF5A5A5E) : const Color(0xFFD9A79F);
+  Color get capOff => _warm ? const Color(0xFF5E5346) : dark ? const Color(0xFF545456) : const Color(0xFFD9C9A8);
+  Color get strokeOff => _warm ? const Color(0xFF6E5F52) : dark ? const Color(0xFF5A5A5E) : const Color(0xFFD9A79F);
   Color fill(LampState s) => switch (s) {
         LampState.lit => SpringColors.seal,
-        LampState.today => dark ? const Color(0xFF3A3A3C) : const Color(0xFFFBE3B8),
+        LampState.today => _warm ? const Color(0xFF4A3F33) : dark ? const Color(0xFF3A3A3C) : const Color(0xFFFBE3B8),
         LampState.future => dark ? const Color(0x00000000) : const Color(0xFFF6ECE2),
-        LampState.pale => dark ? const Color(0xFF2C2C2E) : const Color(0xFFF3E1D8),
+        LampState.pale => _warm ? const Color(0xFF3A3129) : dark ? const Color(0xFF2C2C2E) : const Color(0xFFF3E1D8),
       };
   Color number(LampState s) => switch (s) {
         LampState.lit => const Color(0xFFFFF3CF),
-        LampState.today => dark ? const Color(0xFFFFFFFF) : const Color(0xFF000000),
-        LampState.future => dark ? const Color(0x66EBEBF5) : const Color(0xFFB9A9A0),
-        LampState.pale => dark ? const Color(0x99EBEBF5) : const Color(0xFF8E6E66),
+        LampState.today => _warm ? SpringColors.nightInk : dark ? const Color(0xFFFFFFFF) : const Color(0xFF000000),
+        LampState.future => _warm ? const Color(0x73F3EBDD) : dark ? const Color(0x66EBEBF5) : const Color(0xFFB9A9A0),
+        // on the paper page a step darker, so that the day reads on its pale lantern (4.5 to 1)
+        LampState.pale => _warm ? const Color(0xA6F3EBDD) : dark ? const Color(0x99EBEBF5) : (paper ? const Color(0xFF755850) : const Color(0xFF8E6E66)),
       };
   Color get ring => dark ? c.red : SpringColors.seal;
+
+  /// The 农历 line under a lantern: red for a festival or a 节气, grey otherwise (on the paper page, the page's own).
+  Color get lunarRed => _warm ? SpringColors.nightWord : dark ? const Color(0xFFFF7A6E) : SpringColors.seal;
+  Color get lunarInk => _warm ? const Color(0xFFA69C8C) : dark ? const Color(0x99EBEBF5) : (paper ? const Color(0xFF6B5E52) : const Color(0xFF8E8E93));
 }
 
 /// The red 黄历 header: the month in Song type over the year and its 农历, cream on red, with a toothed lower edge.
@@ -118,7 +128,11 @@ class LanternCell extends StatelessWidget {
   /// The 农历 line, as the everyday cell has it (red for festivals and 节气).
   final ({String text, bool red})? lunar;
   final double height;
-  const LanternCell({super.key, required this.day, required this.state, required this.look, this.selected = false, this.lunar, this.height = 54});
+
+  /// How large the lantern is drawn (1 = 30 points wide), and where the 农历 line stands: 轻伴's Days (0.324.0) draws
+  /// it as large as the dots beside it, with the line where theirs is.
+  final double scale, lunarTop;
+  const LanternCell({super.key, required this.day, required this.state, required this.look, this.selected = false, this.lunar, this.height = 54, this.scale = 1, this.lunarTop = 41});
 
   @override
   Widget build(BuildContext context) {
@@ -126,11 +140,11 @@ class LanternCell extends StatelessWidget {
     return SizedBox(
       height: height,
       child: Stack(clipBehavior: Clip.none, children: [
-        Positioned.fill(child: CustomPaint(painter: LanternPainter(state, look, selected: selected))),
+        Positioned.fill(child: Transform.scale(scale: scale, alignment: Alignment.topCenter, child: CustomPaint(painter: LanternPainter(state, look, selected: selected)))),
         Positioned(
           left: 0,
           right: 0,
-          top: 19 - 10,
+          top: 19 * scale - 10,
           height: 20,
           child: Center(
             child: Text('$day',
@@ -148,7 +162,7 @@ class LanternCell extends StatelessWidget {
           Positioned(
             left: -4,
             right: -4,
-            top: 41,
+            top: lunarTop,
             child: Text(lunar!.text,
                 key: const ValueKey('lunar'),
                 maxLines: 1,
@@ -160,7 +174,7 @@ class LanternCell extends StatelessWidget {
                   fontSize: 9.5,
                   height: 11 / 9.5,
                   fontWeight: lunar!.red ? FontWeight.w600 : FontWeight.w400,
-                  color: lunar!.red ? (look.dark ? const Color(0xFFFF7A6E) : SpringColors.seal) : (look.dark ? const Color(0x99EBEBF5) : const Color(0xFF8E8E93)),
+                  color: lunar!.red ? look.lunarRed : look.lunarInk,
                 )),
           ),
       ]),
