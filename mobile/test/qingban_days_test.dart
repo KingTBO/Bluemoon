@@ -1237,7 +1237,11 @@ void main() {
         final page = dark ? SpringColors.nightPaper : const Color(0xFFFBF6EC), card = dark ? const Color(0xFF302A22) : const Color(0xFFFFFFFF);
         final look = SpringDays(SpringColors(dark), paper: true), word = dark ? SpringColors.nightWord : SpringColors.seal;
         expect(reads(DaysSeason.dotOn(dark), DaysSeason.dot(dark)), greaterThanOrEqualTo(4.5), reason: 'the number on a 墨 dot, dark $dark');
-        expect(reads(DaysSeason.dot(dark), card), greaterThanOrEqualTo(dark ? 2.2 : 3), reason: 'the dot on the card, dark $dark');
+        // the month stands out from its card at night as well (0.324.1; 0.324.0's night dots were at 2.3 to 1:
+        // Tengbo, 2026-12-27: "不突出了一下子")
+        expect(reads(DaysSeason.dot(dark), card), greaterThanOrEqualTo(7), reason: 'a dot on the card, dark $dark');
+        if (dark) expect(reads(look.strokeOff, card), greaterThanOrEqualTo(3), reason: 'the line of a lantern that is not lit');
+        expect(reads(dark ? SpringColors.nightInk : DaysSeason.dot(false), Color.alphaBlend(DaysSeason.dotSoft(dark), card)), greaterThanOrEqualTo(4.5), reason: 'the upper part of an early day\'s number, dark $dark');
         expect(reads(word, page), greaterThanOrEqualTo(4.5), reason: 'the season in the greeting, dark $dark');
         expect(reads(word, card), greaterThanOrEqualTo(4.5), reason: '节后轻断季 under the month, dark $dark');
         expect(reads(look.lunarRed, card), greaterThanOrEqualTo(4.5), reason: 'a festival under a lantern, dark $dark');

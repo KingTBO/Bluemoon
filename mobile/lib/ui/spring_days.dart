@@ -39,20 +39,20 @@ class SpringDays {
   Color get title => redHead ? springCream : c.red;
   Color get sub => redHead ? springCream.withValues(alpha: .85) : c.label2;
   Color get gold => dark ? const Color(0xFFC9A227).withValues(alpha: .7) : const Color(0xFFC9A227);
-  Color get capOff => _warm ? const Color(0xFF5E5346) : dark ? const Color(0xFF545456) : const Color(0xFFD9C9A8);
-  Color get strokeOff => _warm ? const Color(0xFF6E5F52) : dark ? const Color(0xFF5A5A5E) : const Color(0xFFD9A79F);
+  Color get capOff => _warm ? const Color(0xFF8A7B69) : dark ? const Color(0xFF545456) : const Color(0xFFD9C9A8);
+  Color get strokeOff => _warm ? const Color(0xFF93836F) : dark ? const Color(0xFF5A5A5E) : const Color(0xFFD9A79F);
   Color fill(LampState s) => switch (s) {
         LampState.lit => SpringColors.seal,
         LampState.today => _warm ? const Color(0xFF4A3F33) : dark ? const Color(0xFF3A3A3C) : const Color(0xFFFBE3B8),
         LampState.future => dark ? const Color(0x00000000) : const Color(0xFFF6ECE2),
-        LampState.pale => _warm ? const Color(0xFF3A3129) : dark ? const Color(0xFF2C2C2E) : const Color(0xFFF3E1D8),
+        LampState.pale => _warm ? const Color(0xFF4B4034) : dark ? const Color(0xFF2C2C2E) : const Color(0xFFF3E1D8),
       };
   Color number(LampState s) => switch (s) {
         LampState.lit => const Color(0xFFFFF3CF),
         LampState.today => _warm ? SpringColors.nightInk : dark ? const Color(0xFFFFFFFF) : const Color(0xFF000000),
-        LampState.future => _warm ? const Color(0x73F3EBDD) : dark ? const Color(0x66EBEBF5) : const Color(0xFFB9A9A0),
+        LampState.future => _warm ? const Color(0xA6F3EBDD) : dark ? const Color(0x66EBEBF5) : const Color(0xFFB9A9A0),
         // on the paper page a step darker, so that the day reads on its pale lantern (4.5 to 1)
-        LampState.pale => _warm ? const Color(0xA6F3EBDD) : dark ? const Color(0x99EBEBF5) : (paper ? const Color(0xFF755850) : const Color(0xFF8E6E66)),
+        LampState.pale => _warm ? const Color(0xD9F3EBDD) : dark ? const Color(0x99EBEBF5) : (paper ? const Color(0xFF755850) : const Color(0xFF8E6E66)),
       };
   Color get ring => dark ? c.red : SpringColors.seal;
 

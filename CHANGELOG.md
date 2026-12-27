@@ -6,6 +6,12 @@ Categories: **feature**, **fix**, **design**, **copy**, **docs**, **performance*
 
 Bluemoon and the China edition 轻伴 are kept apart for testers (Tengbo, 2026-12-06): a change only to 轻伴 says so in its first sentence (start it with "轻伴 (China edition):" or name the China edition), and Bluemoon's TestFlight "What to Test" leaves it out (`mobile/tool/testflight_external.mjs`). A change to both does not name 轻伴 in its first sentence.
 
+## 0.324.1
+
+- **fix** 轻伴 (China edition): on a dark phone the month on Days in 节后轻断季 stands out again. Tengbo, 2026-12-27, of the dark page of 0.324.0: "这个深色里的这个日历好像看着颜色有点不太开好的感觉 … 不突出了一下子". Its dots were a grey brown that sank into the brown card (2.3 to 1, where the day's stand at 12.8); from three ways on real pages he picked "1 米白圆点": soft cream dots with dark numbers, the day the other way round, at 9.2 to 1. The lanterns that are not lit, and the days still to come, are a step lighter too. The light page, the head, the large red day and the lit lanterns are as they were.
+- **docs** The rule in CLAUDE.md, AGENTS.md, `docs/china-edition.md` and `docs/design-decisions.md`.
+- Tested: `qingban_days_test` (new: a dot at 7 to 1 on its card by day and at night, the line of an unlit lantern at 3 to 1, an early day's number at 4.5 to 1), `season_days_test`, `version_test`; `flutter analyze` clean. Real 轻伴 pages in a browser at night at 320, 360, 393 and 430 points, in February and in March. Not seen on a phone.
+
 ## 0.324.0
 
 - **design** 轻伴 (China edition): in 节后轻断季 Days is a 黄历. Tengbo, 2026-12-27: "我觉得现在这个日子设计的不错说实话 那我们现在要 把这个设计成节后轻断季的模版和颜色和模式", and from three ways on real pages: "我更倾向于丙 因为丙更有节日的感觉 不过 我觉得在日历上 二月下面 就直接写2027就好 不用再写别的了 不然太多了". The page keeps its parts and wears the season: the paper (at night warm ink, his answer "暖墨色"), the numbers in Song, a fine seal line round the cards, and under the greeting 「节后轻断 · 第 7 天 · 正月十五」. The month is a card with the red head, 二月 over 2027 and nothing else, the chosen day large and red with its 农历 beside it, a lantern for each day of the season, lit by a fast, and 墨 dots for the other days; at night the head is one seal line, as he picked on 2026-12-10. The month picker wears the same paper. Not picked: "甲 素纸" and "乙 金月". Outside the season, with 节日外观 off and in Bluemoon nothing changes; `DaysSeason.on = false` brings the season's page of 0.323 back.
