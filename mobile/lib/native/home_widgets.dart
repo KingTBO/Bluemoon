@@ -36,6 +36,13 @@ import '../core/now.dart';
 /// "pending" when it opens. [apply] does what Today's Start and hold-to-end do, at the time of the tap.
 class HomeWidgets {
   static const _ch = MethodChannel('app.fasting/widgets');
+
+  /// The iPhone's system version ("Version 18.2 (Build …)" gives 18), 0 where it cannot be told. The words that say how
+  /// a widget is put on the Home Screen need it: iOS 18 moved "添加小组件" behind 编辑, before it was a "+".
+  static int Function() iosMajor = () {
+    if (kIsWeb || !Platform.isIOS) return 0;
+    return int.tryParse(RegExp(r'(\d+)\.').firstMatch(Platform.operatingSystemVersion)?.group(1) ?? '') ?? 0;
+  };
   static Store? _s;
   static String _sent = '';
 

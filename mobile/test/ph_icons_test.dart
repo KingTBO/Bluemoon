@@ -62,7 +62,7 @@ void main() {
 
   test('every drawing reads: a regular and a bold one, inside the 256 box, and a filled one where the app fills', () {
     final all = allPh();
-    expect(all.length, 56, reason: '54 from Phosphor and our two');
+    expect(all.length, 58, reason: '56 from Phosphor and our two');
     for (final e in all.entries) {
       final parts = e.value.substring(1).split(';');
       expect(parts.length, anyOf(2, 3), reason: e.key);

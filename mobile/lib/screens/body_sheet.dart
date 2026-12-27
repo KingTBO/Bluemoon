@@ -464,8 +464,10 @@ class FuelPainter extends CustomPainter {
       canvas.drawPath(fat, Paint()..color = ft);
     }
 
-    final nowAt = math.min(nowH, span) * reveal, nx = x(nowAt);
-    lastNow = w <= 0 ? -1 : nx / w;
+    // before any fast (nowH under 0; 轻伴's Days, 0.325.0) there is no "now": the whole picture in its colours, no mark
+    final ahead = nowH < 0;
+    final nowAt = (ahead ? span : math.min(nowH, span)) * reveal, nx = x(nowAt);
+    lastNow = w <= 0 || ahead ? -1 : nx / w;
     canvas.save();
     canvas.clipRRect(RRect.fromRectAndRadius(plot, const Radius.circular(10)));
     bands(fc.mealAhead, fc.sugarAhead, fc.fatAhead);
@@ -480,25 +482,29 @@ class FuelPainter extends CustomPainter {
       ..color = ink
       ..strokeWidth = 1.5
       ..strokeCap = StrokeCap.round;
-    canvas.drawLine(Offset(nx, top - 4), Offset(nx, bottom), line);
-    final ky = bottom - fuelAt(nowAt).fat * plotH;
-    final kr = flame ? 10.0 : 5.0;
-    canvas.drawCircle(Offset(nx, ky), kr, Paint()..color = knob);
-    canvas.drawCircle(
-      Offset(nx, ky),
-      kr,
-      Paint()
-        ..color = ink
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.5,
-    );
-    if (flame) paintFlame(canvas, Offset(nx, ky), 13);
+    if (!ahead) {
+      canvas.drawLine(Offset(nx, top - 4), Offset(nx, bottom), line);
+      final ky = bottom - fuelAt(nowAt).fat * plotH;
+      final kr = flame ? 10.0 : 5.0;
+      canvas.drawCircle(Offset(nx, ky), kr, Paint()..color = knob);
+      canvas.drawCircle(
+        Offset(nx, ky),
+        kr,
+        Paint()
+          ..color = ink
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.5,
+      );
+      if (flame) paintFlame(canvas, Offset(nx, ky), 13);
+    }
     TextPainter tp(String s, Color c, FontWeight fw, double fs) => TextPainter(
           text: TextSpan(text: s, style: TextStyle(fontFamily: kFont, fontSize: fs * ts, height: 1.2, fontWeight: fw, color: c, fontFeatures: const [FontFeature.tabularFigures()])),
           textDirection: TextDirection.ltr,
         )..layout();
-    final np = tp(nowTxt, ink, FontWeight.w600, 12);
-    np.paint(canvas, Offset((nx - np.width / 2).clamp(0.0, math.max(0.0, w - np.width)), 0));
+    if (!ahead) {
+      final np = tp(nowTxt, ink, FontWeight.w600, 12);
+      np.paint(canvas, Offset((nx - np.width / 2).clamp(0.0, math.max(0.0, w - np.width)), 0));
+    }
 
     // the clock under it: the start, a few steps, the goal
     for (final t in ticks) {

@@ -153,6 +153,18 @@ String cnStageOwn(int i, {required int start, required double elH, required int 
   return '${near(at(i), '大约')}到这一段，还有 ${durTxt(b.from - elH, true)}';
 }
 
+/// A stage's line before any fast has begun (0.325.0, 轻伴's Days before the first fast): when she would come to it,
+/// counted from the time she usually starts, or from now where she gave none. No "now", nothing passed.
+String cnStageAhead(int i, {required int start, bool fromNow = false, bool zh = true}) {
+  final at = start + body[i].from * H, same = dayKey(at) == dayKey(start);
+  if (!zh) {
+    final from = fromNow ? 'Starting now' : 'Starting at ${clockMs(start)}';
+    return i == 0 ? '$from, a fast begins here' : '$from, about ${clockMs(at)}${same ? '' : ' the next day'}';
+  }
+  final from = fromNow ? '现在开始的话' : '${clockMs(start)} 开始的话';
+  return i == 0 ? '$from，一开始就是这一段' : '$from，大约${same ? '' : '次日'} ${clockMs(at)} 到这一段';
+}
+
 /// "通常在断食的第 12 到 18 小时": the hours a stage usually takes, the same for everyone.
 String cnStageHours(BodyStage b, {bool zh = true}) => !zh
     ? (b.to == null ? 'Usually after hour ${b.from} of a fast' : 'Usually hours ${b.from} to ${b.to} of a fast')
@@ -269,6 +281,16 @@ void cnNowSheet(BuildContext context, Store s, {String? at}) {
   showSheet(context, (c) => CnNowSheet(s: s, look: look, at: at), look: look.sheet);
 }
 
+/// The same pages for a fast that has not begun (0.325.0; Tengbo, 2026-12-27, of a new user's first day: "这个app对她来说
+/// 就是空的 … 不要给人感觉就是 哦没了", picked "丙 两样都要"): 轻伴's Days lays her first fast out ahead, and a tap on a stage
+/// opens its page here. [start] is when it would begin, [goalH] her plan; nothing is "now" and nothing has passed.
+/// Never in Care mode, which has no stages, and only stages inside the plan as always.
+void cnStagesAhead(BuildContext context, Store s, {required String at, required int start, required double goalH, bool fromNow = false}) {
+  if (s.care) return;
+  final look = CnBodyLook.of(SkyScope.of(context), Palette.of(context));
+  showSheet(context, (c) => CnNowSheet(s: s, look: look, at: at, ahead: (start: start, goalH: goalH, fromNow: fromNow)), look: look.sheet);
+}
+
 /// The same under a finger (Today's swipe up).
 SheetPull? cnPullNowSheet(BuildContext context, Store s) {
   final look = CnBodyLook.of(SkyScope.of(context), Palette.of(context));
@@ -279,7 +301,10 @@ class CnNowSheet extends StatefulWidget {
   final Store s;
   final CnBodyLook look;
   final String? at;
-  const CnNowSheet({super.key, required this.s, required this.look, this.at});
+
+  /// A fast that has not begun, shown ahead ([cnStagesAhead]); a running fast always wins over it.
+  final ({int start, double goalH, bool fromNow})? ahead;
+  const CnNowSheet({super.key, required this.s, required this.look, this.at, this.ahead});
   @override
   State<CnNowSheet> createState() => _CnNowSheetState();
 }
@@ -326,16 +351,21 @@ class _CnNowSheetState extends State<CnNowSheet> with SingleTickerProviderStateM
 
   @override
   Widget build(BuildContext context) {
-    final k = widget.look, cur = widget.s.cur;
-    if (cur == null) return const SizedBox.shrink();
+    final k = widget.look, run = widget.s.cur, ah = widget.ahead;
+    if (run == null && ah == null) return const SizedBox.shrink();
+    // before any fast (0.325.0): the plan laid out from when it would start
+    final ahead = run == null;
+    final cur = (start: run?.start ?? ah!.start, goalH: run?.goalH ?? ah!.goalH);
     // 轻伴 is 中文 only; Bluemoon's pages follow the app's language
     final zh = isChina || Lang.of(context), z = zh ? 1 : 0;
     String l(String en, String zz) => zh ? zz : en;
     final reduce = MediaQuery.of(context).disableAnimations;
-    final t = Now.ms(), elH = math.max(0.0, (t - cur.start) / H), now = bodyStage(elH), n = bodyShown(elH, cur.goalH);
-    final sel = (_sel ?? now).clamp(0, n - 1);
+    final t = Now.ms(), elH = ahead ? 0.0 : math.max(0.0, (t - cur.start) / H), now = ahead ? -1 : bodyStage(elH), n = bodyShown(elH, cur.goalH);
+    final sel = (_sel ?? math.max(now, 0)).clamp(0, n - 1);
     int at(int i) => cur.start + body[i].from * H;
-    String when(int ms) => dayKey(ms) == dayKey(t) ? clockMs(ms) : nearTxt(ms, t, zh);
+    String when(int ms) => ahead
+        ? (dayKey(ms) == dayKey(cur.start) ? clockMs(ms) : l('${clockMs(ms)} the next day', '次日 ${clockMs(ms)}'))
+        : (dayKey(ms) == dayKey(t) ? clockMs(ms) : nearTxt(ms, t, zh));
     final goalMs = cur.start + (cur.goalH * H).round();
     void go(int i) {
       if (i < 0 || i >= n || i == sel) return;
@@ -382,7 +412,7 @@ class _CnNowSheetState extends State<CnNowSheet> with SingleTickerProviderStateM
                 child: Semantics(
                   button: true,
                   selected: i == sel,
-                  label: '${nowTx[body[i].id]!.n[z]}${l(', ', '，')}${i == now ? l('now', '现在') : (i < now ? l('passed', '已过') : l('not yet', '还没到'))}${l(', ', '，')}${when(at(i))}',
+                  label: '${nowTx[body[i].id]!.n[z]}${l(', ', '，')}${ahead ? '' : '${i == now ? l('now', '现在') : (i < now ? l('passed', '已过') : l('not yet', '还没到'))}${l(', ', '，')}'}${when(at(i))}',
                   excludeSemantics: true,
                   child: GestureDetector(
                     key: ValueKey('cnStep$i'),
@@ -417,7 +447,7 @@ class _CnNowSheetState extends State<CnNowSheet> with SingleTickerProviderStateM
       final b = body[i], tx = (zh ? cnStage : enStage)[b.id]!, isNow = i == now, done = i < now;
       final endH = math.min(b.to?.toDouble() ?? double.infinity, cur.goalH), bar = isNow && elH < endH && endH > b.from;
       final endMs = cur.start + (endH * H).round(), toGoal = endH == cur.goalH;
-      final own = cnStageOwn(i, start: cur.start, elH: elH, t: t, zh: zh);
+      final own = ahead ? cnStageAhead(i, start: cur.start, fromNow: ah!.fromNow, zh: zh) : cnStageOwn(i, start: cur.start, elH: elH, t: t, zh: zh);
       final secHead = TextStyle(fontSize: 13, height: 1.3, fontWeight: FontWeight.w600, color: k.ink2);
       final secBody = TextStyle(fontSize: 15, height: 1.5, color: k.ink);
       Widget sec(String title, Widget child, {bool first = false}) => Padding(
@@ -429,13 +459,16 @@ class _CnNowSheetState extends State<CnNowSheet> with SingleTickerProviderStateM
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
-            Container(
-              key: const ValueKey('cnChip'),
-              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
-              decoration: BoxDecoration(color: isNow ? k.lit : k.tile, borderRadius: BorderRadius.circular(999)),
-              child: Text(isNow ? l('Now', '现在') : (done ? l('Passed', '已过') : l('Not yet', '还没到')), style: TextStyle(fontSize: 12, height: 1.3, fontWeight: FontWeight.w600, color: isNow ? k.onLit : k.ink2)),
-            ),
-            const SizedBox(width: 8),
+            // before any fast nothing is now, passed or still to come, so the page says only the stage's usual hours
+            if (!ahead) ...[
+              Container(
+                key: const ValueKey('cnChip'),
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                decoration: BoxDecoration(color: isNow ? k.lit : k.tile, borderRadius: BorderRadius.circular(999)),
+                child: Text(isNow ? l('Now', '现在') : (done ? l('Passed', '已过') : l('Not yet', '还没到')), style: TextStyle(fontSize: 12, height: 1.3, fontWeight: FontWeight.w600, color: isNow ? k.onLit : k.ink2)),
+              ),
+              const SizedBox(width: 8),
+            ],
             Expanded(child: Text(cnStageHours(b, zh: zh), key: const ValueKey('cnHours'), style: TextStyle(fontSize: 13, height: 1.3, color: k.ink2, fontFeatures: _tab))),
           ]),
           const SizedBox(height: 10),
@@ -519,7 +552,9 @@ class _CnNowSheetState extends State<CnNowSheet> with SingleTickerProviderStateM
         Text(l('Where your energy comes from', '能量从哪里来'), style: TextStyle(fontSize: 13, height: 1.3, fontWeight: FontWeight.w600, color: k.ink2)),
         const SizedBox(height: 10),
         Semantics(
-          label: l('A rough picture of your energy now: mostly ${parts[0].en}, then ${parts[1].en}.', '能量来源示意：现在主要是${parts[0].zh}，其次是${parts[1].zh}。'),
+          label: ahead
+              ? l('A rough picture of your energy over a fast: your last meal first, then sugar, then more and more fat.', '能量来源示意：先是上一餐，然后是糖，脂肪越来越多。')
+              : l('A rough picture of your energy now: mostly ${parts[0].en}, then ${parts[1].en}.', '能量来源示意：现在主要是${parts[0].zh}，其次是${parts[1].zh}。'),
           image: true,
           child: ExcludeSemantics(
             child: AnimatedBuilder(
@@ -527,7 +562,7 @@ class _CnNowSheetState extends State<CnNowSheet> with SingleTickerProviderStateM
               builder: (context, _) => CustomPaint(
                 key: const ValueKey('fuelPicture'),
                 size: Size(double.infinity, FuelPainter.heightFor(cs)),
-                painter: FuelPainter(span: span, nowH: elH, reveal: Curves.easeOutCubic.transform(_draw.value), fc: fc, ink: k.ink, ink2: k.ink2, knob: k.card, nowTxt: l('Now', '现在'), ticks: ticks, ts: cs, flame: flameAt(elH, cur.goalH) != null),
+                painter: FuelPainter(span: span, nowH: ahead ? -1 : elH, reveal: Curves.easeOutCubic.transform(_draw.value), fc: fc, ink: k.ink, ink2: k.ink2, knob: k.card, nowTxt: l('Now', '现在'), ticks: ticks, ts: cs, flame: !ahead && flameAt(elH, cur.goalH) != null),
               ),
             ),
           ),
@@ -548,7 +583,7 @@ class _CnNowSheetState extends State<CnNowSheet> with SingleTickerProviderStateM
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 0, 9, 6),
         child: Row(children: [
-          Expanded(child: Text(l('Your body now', '身体此刻'), style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, height: 1.2, color: k.ink, letterSpacing: -.3))),
+          Expanded(child: Text(ahead ? l('Your body on a fast', '断食时的身体') : l('Your body now', '身体此刻'), key: const ValueKey('cnTitle'), style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, height: 1.2, color: k.ink, letterSpacing: -.3))),
           Semantics(
             button: true,
             label: l('Close', '关闭'),
