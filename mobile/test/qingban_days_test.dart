@@ -64,7 +64,7 @@ List<Map<String, dynamic>> month() => [
 
 const weight = {'age': 30, 'kg': 62.5, 'start': 64.3, 'unit': 'kg', 'goal': 58.0};
 
-String _seed({List<Map<String, dynamic>>? fasts, Map<String, dynamic>? body, bool care = false, String plan = '16', int customH = 16, String? name = '小满', bool dark = false, String lang = 'zh'}) => jsonEncode({
+String _seed({List<Map<String, dynamic>>? fasts, Map<String, dynamic>? body, bool care = false, String plan = '16', int customH = 16, String? name = '小满', bool dark = false, String lang = 'zh', String? usual, Map<String, dynamic>? cur}) => jsonEncode({
       'v': 1,
       'onboarded': true,
       'lang': lang,
@@ -72,7 +72,8 @@ String _seed({List<Map<String, dynamic>>? fasts, Map<String, dynamic>? body, boo
       'planId': plan,
       'customH': customH,
       'place': {'key': 'here', 'lat': 31.2, 'lon': 121.5, 'zone': 'Asia/Shanghai'},
-      'cur': null,
+      'cur': cur,
+      if (usual != null) 'prefs': {'usualStart': usual},
       'fasts': fasts ?? month(),
       'startedAt': _ms(2026, 11, 16, 9, 0),
       'flex': {'bank': 1, 'used': <String>[]},
@@ -83,12 +84,12 @@ String _seed({List<Map<String, dynamic>>? fasts, Map<String, dynamic>? body, boo
       if (body != null) 'body': {...body, 'at': _ms(2026, 12, 1, 8, 0), if (body['start'] != null && body['log'] == null) 'kgAt': _ms(2026, 12, 20, 8, 0)},
     });
 
-Future<Store> _store({List<Map<String, dynamic>>? fasts, Map<String, dynamic>? body = weight, bool care = false, String plan = '16', int customH = 16, String? name = '小满', bool dark = false, bool china = true}) async {
+Future<Store> _store({List<Map<String, dynamic>>? fasts, Map<String, dynamic>? body = weight, bool care = false, String plan = '16', int customH = 16, String? name = '小满', bool dark = false, bool china = true, String? usual, Map<String, dynamic>? cur}) async {
   editionOverride = china ? Edition.china : null;
   if (china) CloudCfg.cnForTests = ('https://cn.example.com', 'k');
   Cloud.client = FakeSupabase().client;
   SharedPreferences.setMockInitialValues({
-    'lightly:v1': _seed(fasts: fasts, body: body, care: care, plan: plan, customH: customH, name: name, dark: dark, lang: china ? 'zh' : 'en'),
+    'lightly:v1': _seed(fasts: fasts, body: body, care: care, plan: plan, customH: customH, name: name, dark: dark, lang: china ? 'zh' : 'en', usual: usual, cur: cur),
     'lightly:auth': jsonEncode({...signedIn, 'email': '', 'phone': '8613800138000'}),
   });
   deviceZoneName = 'Asia/Shanghai';
@@ -99,9 +100,9 @@ Future<Store> _store({List<Map<String, dynamic>>? fasts, Map<String, dynamic>? b
 
 /// Opens 轻伴's Days at [at] on a phone of [size].
 Future<Store> openDays(WidgetTester t,
-    {DateTime? at, List<Map<String, dynamic>>? fasts, Map<String, dynamic>? body = weight, bool care = false, String plan = '16', int customH = 16, String? name = '小满', bool dark = false, bool china = true, bool reduce = false, bool contrast = false, Size size = const Size(393, 852)}) async {
+    {DateTime? at, List<Map<String, dynamic>>? fasts, Map<String, dynamic>? body = weight, bool care = false, String plan = '16', int customH = 16, String? name = '小满', bool dark = false, bool china = true, bool reduce = false, bool contrast = false, Size size = const Size(393, 852), String? usual, Map<String, dynamic>? cur}) async {
   pinNow(at ?? at0, t);
-  final s = await _store(fasts: fasts, body: body, care: care, plan: plan, customH: customH, name: name, dark: dark, china: china);
+  final s = await _store(fasts: fasts, body: body, care: care, plan: plan, customH: customH, name: name, dark: dark, china: china, usual: usual, cur: cur);
   await t.binding.setSurfaceSize(size);
   t.view.physicalSize = size * t.view.devicePixelRatio;
   addTearDown(t.view.resetPhysicalSize);

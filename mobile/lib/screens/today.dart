@@ -158,6 +158,13 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
         if (mounted) nowSheet(context, s);
       });
     };
+    // 轻伴's Days before the first fast (0.325.0): its row "下拉今天的月亮" turns to Today and opens the close-up, once the
+    // page has turned
+    s.showOrb = () {
+      Timer(const Duration(milliseconds: 260), () {
+        if (mounted) _orb?.open();
+      });
+    };
     // 轻伴's takeout pass (0.280.0): 前往轻伴 on the shield brought her here, and she is asked about her minutes. Only
     // ever after that tap of hers, never by itself (no popups on Today)
     s.showPass = () {
@@ -182,6 +189,7 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
     _skyHeld.dispose();
     MoonCloseUp.onOpen = null;
     if (s.showBody != null) s.showBody = null;
+    if (s.showOrb != null) s.showOrb = null;
     if (s.showPass != null) s.showPass = null;
     _upTimer?.cancel();
     super.dispose();

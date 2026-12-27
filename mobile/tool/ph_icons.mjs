@@ -78,6 +78,9 @@ const ICONS = [
   ['forkKnife', 'fork-knife', '', '消化; 停止进食时间'],
   ['waves', 'waves', '', '平稳'],
   ['hexagon', 'hexagon', '', '用糖'],
+  // Days before the first fast (0.325.0)
+  ['star', 'star', '', '按住星空: the sky over Today can be held'],
+  ['squaresFour', 'squares-four', '', '把月亮放到桌面: the Home Screen widget'],
 ];
 
 // ours, as steps: `~w path` strokes a path w wide, `c cx cy r` fills a circle, anything else fills a path
