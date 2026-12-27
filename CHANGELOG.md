@@ -6,6 +6,12 @@ Categories: **feature**, **fix**, **design**, **copy**, **docs**, **performance*
 
 Bluemoon and the China edition 轻伴 are kept apart for testers (Tengbo, 2026-12-06): a change only to 轻伴 says so in its first sentence (start it with "轻伴 (China edition):" or name the China edition), and Bluemoon's TestFlight "What to Test" leaves it out (`mobile/tool/testflight_external.mjs`). A change to both does not name 轻伴 in its first sentence.
 
+## 0.323.1
+
+- **fix** 轻伴 (China edition): the hills of 燃脂时长 on Days are as high as the hours over them. Tengbo, 2026-12-27, with 0.323.0 on his phone and days of 4, 6 and 8 hours: "为什么这几个都看着是一样高低 即使有燃脂八小时或者是六小时或者是四小时". A hill was as high as the fast came towards its own goal, so all days that reached their goals stood equally high. Now 8 hours stand twice as high as 4. The hours still count only to her own goal, so a fast that ran on has no higher hill, and an early end is a lower one, also when it is the only fast of the week.
+- **docs** The rule in CLAUDE.md, AGENTS.md, `docs/china-edition.md` and `docs/design-decisions.md`.
+- Tested: `qingban_days_test.dart` (74; new: his week, a fast past its goal, a week with only an early end, a very long fast beside a short one, two fasts in a day), the other Days tests, analyze; real pages from the 轻伴 build in a browser with his week, at 393 light and dark and at 360. Not on a phone.
+
 ## 0.323.0
 
 - **design** 轻伴 (China edition): 燃脂时长 on Days is seven warm hills instead of the ring of 0.322.0. Tengbo, 2026-12-27: "我觉得要不换成暖丘吧 你要不看下？", and from three real pages beside each other (one ridge through the week, the seven separate hills he had first seen, the ring) picked "上次那版暖丘". A hill a day in the same orange, small on the tile and large when it opens, with the hours over each and the day under it. A hill is whole at her own goal and never higher, so a longer fast has no higher hill; an early end is a lower one in the same orange, never red; a day without fat burning is a small dot. The numbers and the line under them are unchanged, and 平均时长 keeps its bars.
