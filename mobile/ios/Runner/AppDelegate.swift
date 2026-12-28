@@ -316,7 +316,7 @@ final class LightlyNative: NSObject, FlutterPlugin {
       DispatchQueue.main.async { UIApplication.shared.isIdleTimerDisabled = on }
       result(nil)
     case "lowPower":
-      // 轻伴's stars stand still while the phone saves its battery (0.294.0, lib/ui/qb_stars.dart)
+      // 轻伴's light by day rests while the phone saves its battery (0.298.0, lib/ui/qb_day.dart); the stars do not (0.328.1)
       result(ProcessInfo.processInfo.isLowPowerModeEnabled)
     case "charging":
       UIDevice.current.isBatteryMonitoringEnabled = true

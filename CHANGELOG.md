@@ -6,6 +6,13 @@ Categories: **feature**, **fix**, **design**, **copy**, **docs**, **performance*
 
 Bluemoon and the China edition 轻伴 are kept apart for testers (Tengbo, 2026-12-06): a change only to 轻伴 says so in its first sentence (start it with "轻伴 (China edition):" or name the China edition), and Bluemoon's TestFlight "What to Test" leaves it out (`mobile/tool/testflight_external.mjs`). A change to both does not name 轻伴 in its first sentence.
 
+## 0.328.1
+
+- **fix** The night sky on Today twinkles in Low Power Mode too (Battery Saver on Android). Until now the stars stood still whenever the phone was saving its battery, so many people only ever saw a still sky. Tengbo, 2026-12-28: "还有一件事情非常重要 就是 我觉得晚上夜空 不能只在 取消low power mode时候才闪亮 请取消这个 对于bluemoon和轻伴". Both apps.
+  - As before the stars stand still with Reduce Motion, on another tab and while the app is in the background. The breathing sunlight by day in 轻伴 and Bluemoon still rests in Low Power Mode: this is only the night.
+- **docs** The rule in CLAUDE.md, `docs/china-edition.md` and `docs/design-decisions.md`.
+- Tested: `qingban_stars_test` (new: with Low Power Mode on the stars' clock runs in 轻伴 and in Bluemoon, stops when the app goes away and runs again when it is back), `qingban_day_test`, `version_test`. Not measured: what it costs in battery on a phone in Low Power Mode.
+
 ## 0.327.0
 
 - **design** "Edit fast" and "Add a fast" (编辑断食, 补记断食) are one arc now, in place of three rows that each opened a wheel. Tengbo, 2026-12-27, with the old sheet on his phone: "这个UI window 我觉得这个现在和我们整个app的布局完全不一样了 太难看了 … 尤其是考虑到我们现在选择时间都是用弧尺 … 而且我们现在这个UI 有三个数据 可不可能merge成一个弧尺来做", and from two ways he could slide with a finger he picked "乙 一条弧，左开始右结束". In both apps:

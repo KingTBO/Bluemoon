@@ -1,7 +1,7 @@
 // 轻伴's night sky on Today is the real one (0.294.0; Tengbo, 2026-12-22: "月亮背景后的星空 … 它完全现在没有这个星空的感觉
 // 对我看来只是点 没有这种blingbling的感觉", and picked "丙 头顶真实的星" from a page that moves): the stars the eye can
 // see, where they stand over her city just now, as large as they are bright and in their own colour, twinkling. Nothing
-// crosses the sky, they stand still with Reduce Motion, in Low Power Mode and while the page is not in front, and
+// crosses the sky, they stand still with Reduce Motion and while the page is not in front (not in Low Power Mode, 0.328.1), and
 // Bluemoon has them too since 0.297.0, in its own sky box.
 //
 // And the sky can be told for the real one (0.300.0; Tengbo, 2026-12-22: "我完全看不出这个是真实星空 … 它看起来 毫无关系
@@ -455,7 +455,7 @@ void main() {
       expect(back.a, closeTo(.5, .01));
       expect(view.shown(20 + QbSky.changeFor * 2.1).a, 1);
       expect(QbSky.changeFor, inInclusiveRange(.4, 1.2));
-      // a sky that stands still (Reduce Motion, Low Power Mode) simply shows the new look
+      // a sky that stands still (Reduce Motion) simply shows the new look
       final still = QbSkyView()..at(shLat, shLon, launch, qbW, qbFloor, disc: qbDisc, discR: qbR);
       still.at(shLat, shLon, china(4, 15, 21.5), qbW, qbFloor, disc: qbDisc, discR: qbR);
       expect(still.shown(null).a, 1);
@@ -586,19 +586,23 @@ void main() {
       expect(same, greaterThanOrEqualTo(a.length - 2));
     });
 
-    testWidgets('Low Power Mode: they stand still, and twinkle again when it is off and the app comes back', (t) async {
-      Device.lowPowerIs = true;
-      await openFast(t, at: night);
-      expect(sky(t).t, isNull);
-      Device.lowPowerIs = false;
-      t.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
-      await t.pump();
-      expect(sky(t).t, isNull, reason: 'the app is not in front');
-      t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
-      await t.pump();
-      await t.pump();
-      expect(sky(t).t, isNotNull);
-    });
+    for (final cn in [true, false]) {
+      testWidgets('Low Power Mode: they twinkle all the same, ${cn ? '轻伴' : 'Bluemoon'} (0.328.1)', (t) async {
+        Device.lowPowerIs = true;
+        await openFast(t, at: night, china: cn, season: false);
+        final clock = sky(t).t!, was = clock.value;
+        await t.pump(const Duration(seconds: 1));
+        expect(clock.value, greaterThan(was + .5));
+        // away they rest as before, and back in front they go on
+        t.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+        await t.pump();
+        expect(sky(t).t, isNull, reason: 'the app is not in front');
+        t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+        await t.pump();
+        await t.pump();
+        expect(sky(t).t, isNotNull);
+      });
+    }
 
     testWidgets('the clock stops while another tab shows and while the app is away, and no timer is left behind', (t) async {
       await openFast(t, at: night);
