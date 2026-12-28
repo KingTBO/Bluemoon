@@ -118,7 +118,7 @@ class DaysOnSky {
   /// read there (bands 6 to 10, `SkyTheme.real`). This page has words from top to foot, so a band on which they would
   /// not read comes as far as it must, and no further: under dark words towards the middle of the sky; under white ones
   /// towards the deep top of it, until they read on a card there too, which is a little lighter than the sky (the
-  /// horizon at dusk, and of the dimmed day of a dark phone). At noon and at night that is not at all.
+  /// horizon at dusk, and of the dimmed day of a dark phone). At night that is not at all, and at noon a hair at the top.
   static List<Color> bands(SkyTheme c) {
     final b = c.bands, light = Color.fromRGBO(255, 255, 255, _lift);
     // the ink this sky ends on, also while one sky fades into the other and the words are on their way

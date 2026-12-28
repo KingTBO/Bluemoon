@@ -724,6 +724,7 @@ void main() {
     LinearGradient ground(WidgetTester t) => (t.widget<AnimatedContainer>(k('daysSky')).decoration! as BoxDecoration).gradient! as LinearGradient;
     SkyTheme sky(WidgetTester t) => SkyScope.of(t.element(k('daysTotals')));
     DayDot dot(WidgetTester t, String key) => t.widget<CustomPaint>(k('dot-$key')).painter! as DayDot;
+    double far(Color a, Color b) => [(a.r - b.r).abs(), (a.g - b.g).abs(), (a.b - b.b).abs()].reduce(math.max) * 255;
 
     for (final (name, at, dark) in [('at noon', noon0, false), ('at night', at0, false), ('at noon on a dark phone', noon0, true)]) {
       testWidgets('$name: the ground is that sky, the cards Today\'s own, and the pictures one ink', (t) async {
@@ -731,8 +732,9 @@ void main() {
         final c = sky(t), deep = at == at0 || dark;
         expect(c.dark, deep);
         expect(ground(t).colors, DaysOnSky.bands(c));
-        // the top of the sky, where the two pages meet the eye first, is Today's to the point
-        expect(ground(t).colors.first, c.bands.first);
+        // the top of the sky, where the two pages meet the eye first, is Today's: to the point under white words, and a
+        // hair lighter at noon, where dark ones would not quite read on the blue of the very top (0.333.0)
+        expect(far(ground(t).colors.first, c.bands.first), lessThan(deep ? .01 : 12));
         for (final id in ['burn', 'avg', 'weight']) {
           expect(tileBox(t, id).gradient, QbLight.card(c).gradient, reason: '$id: no colour of its own');
           expect(find.ancestor(of: k('tile-$id'), matching: find.byWidgetPredicate((w) => w is QbLift && w.kind == QbLiftKind.card)), findsOneWidget, reason: id);
@@ -785,11 +787,16 @@ void main() {
       }
     });
 
-    test('at noon and at night the ground is Today\'s sky and nothing else', () {
+    test('at night the ground is Today\'s sky and nothing else, at noon all but its very top', () {
       const p = PlaceInfo(31.23, 121.47, 8);
       for (final h in [12, 23]) {
         final s = skyIn(p, DateTime.utc(2026, 12, 26, h - 8).millisecondsSinceEpoch);
-        expect(DaysOnSky.bands(s), s.bands, reason: '$h:00');
+        final g = DaysOnSky.bands(s);
+        expect(h == 23 ? g : g.sublist(2), h == 23 ? s.bands : s.bands.sublist(2), reason: '$h:00');
+        // the top two of fourteen colours at noon, by less than the eye finds beside Today
+        for (var i = 0; i < 2; i++) {
+          expect(far(g[i], s.bands[i]), lessThan(12), reason: '$h:00 band $i');
+        }
       }
     });
 

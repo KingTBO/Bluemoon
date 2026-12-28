@@ -84,17 +84,19 @@ class SkyTheme {
 
   // ---- the real sky (0.291.0) ----
 
-  /// The skies: top, middle (55% down) and horizon, by day on a light phone and dimmed on one in dark mode. Midnight is
-  /// the frame "Gradients/Night" of the team's Figma file (Tengbo, 2026-12-22: "its missing like a midnight which is 00:00").
+  /// The skies: top, middle (55% down) and horizon, by day on a light phone and dimmed on one in dark mode. Since 0.333.0
+  /// they are the five sky styles of the team's Figma file (Tengbo, 2026-12-28, first "C", their day and dusk with our
+  /// blue evening, a minute later: "actually do everything with Figma set up"): its "Day" is midday, the light "Dawn"
+  /// golden, "sunriswe" sunrise, the dark "Dawn" dusk and dawn, and "Night" the whole night, which from 0.291.0 was
+  /// midnight's alone over a blue one of the app's own. Figma has no dimmed day, so those three are still the app's.
   static final _stops = {
     for (final e in const {
-      'midnight': [0xFF181C1D, 0xFF181C1D, 0xFF1E2125],
-      'night': [0xFF0B1029, 0xFF111A3F, 0xFF1C2654],
-      'dawn': [0xFF1E2A5A, 0xFF3C4886, 0xFF8E77A6],
-      'sunrise': [0xFF6E93CB, 0xFFAFB7DA, 0xFFF5B58C],
-      'midday': [0xFF5BA4E4, 0xFFA6D3F2, 0xFFE4F2FB],
-      'golden': [0xFF7E9ED0, 0xFFE3BBA0, 0xFFF7A85E],
-      'dusk': [0xFF263064, 0xFF5E4E8C, 0xFFC26F76],
+      'night': [0xFF181C1D, 0xFF181C1D, 0xFF1E2125],
+      'dawn': [0xFF181C1D, 0xFF4F4064, 0xFF986254],
+      'sunrise': [0xFF9DB4D8, 0xFFCCB2A5, 0xFFF3B07C],
+      'midday': [0xFF5084B0, 0xFF92ABC4, 0xFF9BB1C7],
+      'golden': [0xFF5084B0, 0xFF95AEC5, 0xFFECB084],
+      'dusk': [0xFF181C1D, 0xFF4F4064, 0xFF986254],
       'sunrise dim': [0xFF27345F, 0xFF4F5180, 0xFFA8706A],
       'midday dim': [0xFF17325A, 0xFF24507E, 0xFF3E6E9C],
       'golden dim': [0xFF28335E, 0xFF5E4C6E, 0xFFA8643F],
@@ -108,9 +110,10 @@ class SkyTheme {
 
   /// Between a dark sky and a light one lies a grey-bright stretch on which neither white nor dark words read well. On a
   /// light phone the sky goes through it in a few minutes instead of half an hour: [lo] to [hi] is that stretch (as a
-  /// share of the way from one sky to the next), passed inside [w] either side of its middle.
-  static double _swift(double t, double lo, double hi, double w) {
-    final m = (lo + hi) / 2, a = m - w, b = m + w;
+  /// share of the way from one sky to the next), passed inside [w] either side of [m], which is the same height of the sun
+  /// (about 3 degrees under the horizon) in the morning and in the evening.
+  static double _swift(double t, double lo, double hi, double m, double w) {
+    final a = m - w, b = m + w;
     if (t <= a) return t / a * lo;
     if (t >= b) return hi + (t - b) / (1 - b) * (1 - hi);
     return lo + (t - a) / (b - a) * (hi - lo);
@@ -126,8 +129,8 @@ class SkyTheme {
       final (hi, b) = way[i];
       if (alt > hi) continue;
       var t = (alt - lo) / (hi - lo);
-      if (!dim && a == 'dawn') t = _swift(t, .15, .6, .05);
-      if (!dim && a == 'dusk') t = _swift(t, .06, .52, .04);
+      if (!dim && a == 'dawn') t = _swift(t, .22, .67, .445, .05);
+      if (!dim && a == 'dusk') t = _swift(t, .25, .75, .24, .04);
       return _mix(of(a), of(b), t);
     }
     return of(way.last.$2);
@@ -166,10 +169,9 @@ class SkyTheme {
   /// colours, mixed in OKLCH by how high the sun is (0.291.0; Tengbo, 2026-12-22, picked "Yes, plus the dimmed dark-mode
   /// sky"). Round noon and midnight the morning's sky turns into the evening's over about three hours, so a day whose
   /// sun stays low (Oslo in December) has no jump in it. [dim]: the phone is in dark mode, the day skies are deeper and
-  /// the words stay white. [midnight]: how near it is to 00:00 there (core/sun.dart midnightAmt).
-  factory SkyTheme.real(double alt, double hour, {bool dim = false, double midnight = 0}) {
-    final sun3 = _mix(_at(_up, alt, dim), _at(_down, alt, dim), _ease(.5 + .5 * math.sin(hour * math.pi / 180) / math.sin(22.5 * math.pi / 180)));
-    final sky3 = midnight <= 0 ? sun3 : _mix(sun3, _stops['midnight']!, midnight);
+  /// the words stay white.
+  factory SkyTheme.real(double alt, double hour, {bool dim = false}) {
+    final sky3 = _mix(_at(_up, alt, dim), _at(_down, alt, dim), _ease(.5 + .5 * math.sin(hour * math.pi / 180) / math.sin(22.5 * math.pi / 180)));
     final bands = [for (final p in bandStops) (p <= .55 ? Oklch.lerp(sky3[0], sky3[1], p / .55) : Oklch.lerp(sky3[1], sky3[2], (p - .55) / .45)).color];
     final dark = _reads(_w, bands) >= _reads(_k, bands);
     final full = dark ? _w : _k;
