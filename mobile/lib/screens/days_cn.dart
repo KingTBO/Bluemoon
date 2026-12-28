@@ -676,14 +676,33 @@ class _CnSum extends StatelessWidget {
           ]),
         );
     if (lay) {
+      // The count stands over the right one of the two tiles under it, as far in from its edge as the total is from the
+      // left one's (0.333.1; Tengbo, 2026-12-28: "是不是贴太近了？"). A total too wide for its half pushes the count on, and
+      // where both no longer fit they shrink together, so the two numbers are always one size.
+      const inset = 4.0;
       return Padding(
         key: const ValueKey('daysTotals'),
-        padding: const EdgeInsets.fromLTRB(20, 16, 16, 22),
-        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Flexible(flex: 3, child: cell('stHours', zh ? '累计断食' : 'Total fasted', Roll(key: const ValueKey('totN'), text: numTxt(t.hours), play: play, style: big), zh ? '小时' : 'hours', null)),
-          const SizedBox(width: 32),
-          Flexible(flex: 2, child: cell('stFasts', zh ? '断食次数' : 'Fasts', Text('${t.n}', style: big), zh ? '次' : '', null)),
-        ]),
+        padding: const EdgeInsets.fromLTRB(16 + inset, 16, 16 + inset, 22),
+        child: LayoutBuilder(
+          builder: (_, c) => Align(
+            alignment: Alignment.topLeft,
+            heightFactor: 1,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.topLeft,
+              child: Row(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                ConstrainedBox(
+                  constraints: BoxConstraints(minWidth: c.maxWidth / 2 + _CnTiles.gap / 2 + inset),
+                  child: Padding(
+                    padding: const EdgeInsets.only(right: 20),
+                    child: cell('stHours', zh ? '累计断食' : 'Total fasted', Roll(key: const ValueKey('totN'), text: numTxt(t.hours), play: play, style: big), zh ? '小时' : 'hours', null),
+                  ),
+                ),
+                cell('stFasts', zh ? '断食次数' : 'Fasts', Text('${t.n}', style: big), zh ? '次' : '', null),
+              ]),
+            ),
+          ),
+        ),
       );
     }
     return Padding(
@@ -717,6 +736,9 @@ class _CnSum extends StatelessWidget {
 /// 因为它给的作用真的不多"): fat burning and the average side by side, and her weight a row as wide as the page, the scale
 /// beside the words; the average is such a row too where there is no fat burning. 节后轻断季 keeps its four.
 class _CnTiles extends StatefulWidget {
+  /// The room between two tiles.
+  static const gap = 10.0;
+
   final Store s;
 
   /// Counts each time Days opens: the bars grow and the needle swings once.
@@ -1374,7 +1396,11 @@ extension _DaysCnView on DaysState {
     // 节后轻断季: 墨 dots inside the 黄历 card, and a lantern for each day of the season
     final season = ink.season, sp = SpringDays(SpringColors(pal.dark), paper: true);
     final dot = season ? DaysSeason.dot(pal.dark) : (mist ? DaysSky.dot(pal.dark) : ink.pic), on = season ? DaysSeason.dotOn(pal.dark) : (mist ? DaysSky.dotOn : (ink.sky ? DaysOnSky.inkOn(pal.dark) : ink.onInk)), soft = season ? DaysSeason.dotSoft(pal.dark) : (mist ? DaysSky.dotSoft(pal.dark) : (ink.sky ? DaysOnSky.inkSoft(pal.dark) : ink.soft));
-    final cellW = (MediaQuery.sizeOf(context).width - (narrow ? 16 : 32) - (season ? 2 * DaysSeason.gridSide : 0)) / 7, box = math.min(cellW, 52.0).floorToDouble(), cellH = box + 13;
+    final cellW = (MediaQuery.sizeOf(context).width - (narrow ? 16 : 32) - (season ? 2 * DaysSeason.gridSide : 0)) / 7, box = math.min(cellW, 52.0).floorToDouble();
+    // The ring of the chosen day reaches the foot of its box, so the 农历 line keeps [air] from it (0.333.1; Tengbo,
+    // 2026-12-28: "外面的这个圆圈 … 好像遮住下面的那个字了").
+    const air = 3.0;
+    final cellH = box + air + 13;
     final cells = <Widget>[
       for (final w in zh ? _wdZh : _wdEn)
         Center(child: Padding(padding: const EdgeInsets.only(bottom: 6), child: Text(w, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: pal.label2)))),
@@ -1411,7 +1437,7 @@ extension _DaysCnView on DaysState {
                   lunar: lu,
                   // as large as the dots beside it, the 农历 line where theirs is
                   scale: (box - 10) / 32,
-                  lunarTop: box,
+                  lunarTop: box + air,
                   state: st == 'done' || st == 'early' ? LampState.lit : (today ? LampState.today : (fut ? LampState.future : LampState.pale)),
                 )
               : SizedBox(
@@ -1424,6 +1450,7 @@ extension _DaysCnView on DaysState {
                   painter: DayDot(st, part: dayPart(fm[k]), text: '$d', today: today, sel: sel, ahead: fut, ink: dot, onInk: on, soft: soft, warm: ink.warm, dim: pal.label2, plain: pal.label, over: ink.sky || ((mist || season) && pal.dark) ? pal.label : null, pad: 5),
                 ),
               ),
+              const SizedBox(height: air),
               if (lu != null)
                 Text(lu.text,
                     key: const ValueKey('lunar'),
