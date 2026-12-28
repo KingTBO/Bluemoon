@@ -20,8 +20,8 @@ import 'moon_closeup_test.dart' show moon, info;
 import 'qingban_today_test.dart' show openFast, k, step, words;
 
 const line7 = '现在的饿，不是缺，是在腾地方。';
-const fasting = MoonStill(top: '深夜 · 已断食 9 小时', sub: '目标 16 小时 · 已完成 59%', ring: .59, say: line7, date: '冬月十四 · 周二', minute: 270);
-MoonStill saying(String say) => MoonStill(top: fasting.top, sub: fasting.sub, ring: fasting.ring, say: say, date: fasting.date, minute: fasting.minute);
+const fasting = MoonStill(place: '商丘', turn: '日出 06:53', say: line7, date: '冬月十四 · 周二', minute: 270);
+MoonStill saying(String say) => MoonStill(place: fasting.place, turn: fasting.turn, say: say, date: fasting.date, minute: fasting.minute);
 MoonInfo say(MoonStill s) => MoonInfo(pill: '深夜 · 已 9 小时 · 59%', cap: '剩余时间', time: '6:27:01', spoken: '6 小时 27 分', still: s);
 
 double buttons(WidgetTester t) => t.widget<AnimatedOpacity>(k('moonButtons')).opacity;
@@ -182,12 +182,13 @@ void main() {
     });
   });
 
-  testWidgets('the pill says the fast in two lines with a ring, under the moon one sentence over the date, and nothing counts down', (t) async {
+  testWidgets('the pill says the place and the next turn of its sky, under the moon one sentence over the date, and nothing counts down', (t) async {
     await moon(t, zh: true, say: say(fasting));
     await open(t);
-    expect(words(t, 'stillTop'), '深夜 · 已断食 9 小时');
-    expect(words(t, 'stillSub'), '目标 16 小时 · 已完成 59%');
-    expect(k('stillRing'), findsOneWidget);
+    // 0.334.0 (Tengbo, 2026-12-28: "左上角就写的就是比如说奥斯陆，然后日出多少"); the fast is behind Today's own pill
+    expect(words(t, 'stillPlace'), '商丘');
+    expect(words(t, 'stillTurn'), '日出 06:53');
+    expect(t.getRect(k('moonPill')).height, 44);
     expect(words(t, 'stillSay'), '现在的饿，不是缺，\n是在腾地方。');
     final st = t.widget<Text>(k('stillSay')).style!;
     expect(st.fontFamily, cnKai, reason: 'the sentence is set in 轻伴\'s 楷 (0.316.0)');
@@ -202,12 +203,13 @@ void main() {
     for (final e in find.descendant(of: k('moonCloseUp'), matching: find.byType(Text)).evaluate()) {
       final s = (e.widget as Text).data ?? '';
       expect(s.contains('剩余') || s.contains('还剩'), isFalse, reason: s);
-      expect(RegExp(r'\d:\d\d').hasMatch(s), isFalse, reason: 'no clock and no countdown in the close-up: $s');
+      expect(s.contains('断食') || s.contains('目标') || s.contains('%'), isFalse, reason: 'nothing of the fast in the pill: $s');
+      expect(RegExp(r'\d:\d\d').hasMatch(s) && s != '日出 06:53', isFalse, reason: 'no other clock and no countdown in the close-up: $s');
     }
     // read out as one sentence each
-    expect(find.bySemanticsLabel('深夜 · 已断食 9 小时，目标 16 小时 · 已完成 59%'), findsOneWidget);
+    expect(find.bySemanticsLabel('商丘，日出 06:53。打开说明。'), findsOneWidget);
     expect(find.bySemanticsLabel('现在的饿，不是缺，是在腾地方。，冬月十四，周二'), findsOneWidget);
-    expect(fasting.spoken, '深夜 · 已断食 9 小时，目标 16 小时 · 已完成 59%，现在的饿，不是缺，是在腾地方。，冬月十四，周二');
+    expect(fasting.spoken, '商丘，日出 06:53，现在的饿，不是缺，是在腾地方。，冬月十四，周二');
   });
 
   for (final size in const [Size(360, 780), Size(375, 667), Size(393, 852), Size(430, 932)]) {
@@ -275,7 +277,7 @@ void main() {
     expect(buttons(t), 0, reason: 'the close button has stepped back');
     expect(t.widget<AnimatedOpacity>(find.ancestor(of: k('moonHint'), matching: find.byType(AnimatedOpacity))).opacity, 0);
     // the pill and the sentence stay
-    expect(k('stillTop'), findsOneWidget);
+    expect(k('stillPlace'), findsOneWidget);
     expect(k('stillSay'), findsOneWidget);
     // a tap where the close button was does nothing but wake the buttons
     await t.tapAt(t.getCenter(k('moonClose')));
@@ -321,7 +323,7 @@ void main() {
     final n = await moon(t, zh: true, say: say(fasting));
     await open(t);
     final at = t.getRect(k('stillDate'));
-    n.value = say(const MoonStill(top: '清晨 · 已断食 16 小时', sub: '目标 16 小时 · 已达成', ring: 1, say: '今天的目标达成了，辛苦了。', date: '冬月十四 · 周二', minute: 270));
+    n.value = say(const MoonStill(place: '商丘', turn: '日出 06:53', say: '今天的目标达成了，辛苦了。', date: '冬月十四 · 周二', minute: 270));
     await t.pump();
     expect(words(t, 'stillSay'), '今天的目标达成了，辛苦了。');
     expect(t.getRect(k('stillDate')), at, reason: 'nothing moves');
@@ -332,33 +334,33 @@ void main() {
   test('the words move a point or two with the minute and come back, so nothing stays on the same pixels for hours', () {
     final seen = <Offset>{};
     for (var m = 0; m < 1440; m++) {
-      final d = MoonStill(top: '', say: '', date: '', minute: m).drift;
+      final d = MoonStill(turn: '', say: '', date: '', minute: m).drift;
       expect(d.dx.abs(), lessThanOrEqualTo(2));
       expect(d.dy.abs(), lessThanOrEqualTo(1));
       seen.add(d);
-      final before = MoonStill(top: '', say: '', date: '', minute: (m + 1439) % 1440).drift;
+      final before = MoonStill(turn: '', say: '', date: '', minute: (m + 1439) % 1440).drift;
       if (m % 32 != 0) expect((d - before).distance, lessThanOrEqualTo(1.5), reason: 'minute $m: never a jump');
     }
     expect(seen.length, greaterThanOrEqualTo(8));
-    expect(const MoonStill(top: '', say: '', date: '', minute: 0).drift, Offset.zero);
+    expect(const MoonStill(turn: '', say: '', date: '', minute: 0).drift, Offset.zero);
   });
 
-  testWidgets('the eating window: no ring, the next fast as a clock time; with no fast Today\'s own words; with none one line', (t) async {
-    const eat = MoonStill(top: '白天 · 进食中', sub: '下次断食 18:30', say: '第一口慢一点，身体等了很久，别吓到它。', date: '冬月十四 · 周二', minute: 785);
-    final n = await moon(t, zh: true, say: say(eat));
+  testWidgets('where the place has no name the turn stands alone, and a tap on the pill opens what Today gave it, not the way out', (t) async {
+    final n = await moon(t, zh: true, say: say(fasting));
     await open(t);
-    expect(k('stillRing'), findsNothing);
-    expect(words(t, 'stillSub'), '下次断食 18:30');
-    expect(words(t, 'stillSay'), '第一口慢一点，\n身体等了很久，别吓到它。');
-    n.value = say(const MoonStill(top: '白天', sub: '准备好了 · 16 小时计划', say: '慢慢来，身体比你想象的有耐心。', date: '冬月十四 · 周二', minute: 785));
+    var opened = 0;
+    MoonCloseUp.onPlace = () => opened++;
+    addTearDown(() => MoonCloseUp.onPlace = null);
+    await t.tap(k('moonPill'));
+    await step(t, 1500);
+    expect(opened, 1);
+    expect(k('moonCloseUp'), findsOneWidget, reason: 'the moon stays');
+    n.value = say(const MoonStill(turn: '日落 17:02', say: '慢慢来，身体比你想象的有耐心。', date: '冬月十四 · 周二', minute: 785));
     await t.pump();
     await t.pump(const Duration(milliseconds: 300));
-    expect(k('stillRing'), findsNothing);
-    expect(words(t, 'stillSub'), '准备好了 · 16 小时计划');
-    n.value = say(const MoonStill(top: '白天', say: '慢慢来，身体比你想象的有耐心。', date: '冬月十四 · 周二', minute: 785));
-    await t.pump();
-    await t.pump(const Duration(milliseconds: 300));
-    expect(k('stillSub'), findsNothing);
+    expect(k('stillPlace'), findsNothing);
+    expect(words(t, 'stillTurn'), '日落 17:02');
+    expect(find.bySemanticsLabel('日落 17:02。打开说明。'), findsOneWidget);
     expect(t.getRect(k('moonPill')).height, 44);
   });
 
@@ -368,7 +370,7 @@ void main() {
     expect(k('moonTime'), findsOneWidget);
     expect(k('moonCap'), findsOneWidget);
     expect(k('stillSay'), findsNothing);
-    expect(k('stillTop'), findsNothing);
+    expect(k('stillPlace'), findsNothing);
     expect(t.getRect(k('moonPill')).height, 44);
     expect(find.text(info.pill), findsOneWidget);
     expect(Device.awakeNow, isFalse);
@@ -386,12 +388,11 @@ void main() {
     final now = DateTime(2027, 1, 10, 9, 10);
     DateTime began(double inH) => now.subtract(Duration(minutes: (inH * 60).round()));
 
-    testWidgets('a fast past 13 hours: hours fasted, the goal and how far, and a sentence of that scene by the day it began', (t) async {
+    testWidgets('a fast past 13 hours: the place, the next turn, and a sentence of that scene by the day it began', (t) async {
       await openFast(t, inH: 13.2);
       final s = still(t)!;
-      expect(s.top, endsWith(' · 已断食 13 小时'));
-      expect(s.sub, '目标 16 小时 · 已完成 82%');
-      expect(s.ring, closeTo(13.2 / 16, .001));
+      expect(s.place, '奥斯陆');
+      expect(s.turn, matches(RegExp(r'^日[出落] \d\d:\d\d$')));
       expect(s.date, '${lunarOf('2027-01-10')!.name} · 周日');
       expect(s.minute, 9 * 60 + 10);
       expect(stillWords[StillScene.late], contains(s.say));
@@ -399,21 +400,16 @@ void main() {
       expect(s.say, isNot(stillSay(StillScene.late, dayNo(now))));
     });
 
-    testWidgets('under an hour it says minutes, and a fast begun in the morning may say good morning', (t) async {
+    testWidgets('a fast begun in the morning may say good morning', (t) async {
       await openFast(t, inH: .5);
       final s = still(t)!;
-      expect(s.top, endsWith(' · 已断食 30 分钟'));
-      expect(s.sub, '目标 16 小时 · 已完成 3%');
       expect(s.say, stillSay(StillScene.begin, dayNo(now), morning: true));
       expect([stillMorning, ...stillWords[StillScene.begin]!], contains(s.say));
     });
 
-    testWidgets('past the goal the ring is full and the sentence asks for nothing more', (t) async {
+    testWidgets('past the goal the sentence asks for nothing more', (t) async {
       await openFast(t, inH: 17.5);
       final s = still(t)!;
-      expect(s.top, endsWith(' · 已断食 17 小时'));
-      expect(s.sub, '目标 16 小时 · 已达成');
-      expect(s.ring, 1);
       expect(s.say, '今天的目标达成了，辛苦了。', reason: 'she has reached 16 hours before');
     });
 
@@ -429,30 +425,24 @@ void main() {
         ..reached = true;
       s.notifyListeners();
       await step(t, 1500);
-      expect(still(t)!.sub, '目标 16 小时 · 已达成');
       expect(still(t)!.say, stillFirst);
       await t.pumpWidget(const SizedBox());
       await openFast(t, inH: 24.5, goal: 24, fasts: 0);
-      expect(still(t)!.sub, '目标 24 小时 · 已达成');
       expect(still(t)!.say, '今天的目标达成了，辛苦了。');
     });
 
     testWidgets('Care mode, and a 24-hour fast while it runs: only the calm sentences', (t) async {
       await openFast(t, care: true, goal: 13, inH: 9.5);
-      expect(still(t)!.sub, '目标 13 小时 · 已完成 73%');
       expect(stillWords[StillScene.rest], contains(still(t)!.say));
       await t.pumpWidget(const SizedBox());
       await openFast(t, inH: 14, goal: 24);
-      expect(still(t)!.sub, '目标 24 小时 · 已完成 58%');
       expect(stillWords[StillScene.rest], contains(still(t)!.say));
     });
 
-    testWidgets('the eating window: the next fast as a clock time, no ring, a sentence about eating again', (t) async {
+    testWidgets('the eating window: the same pill, a sentence about eating again', (t) async {
       await openFast(t, inH: null, lastH: 3);
       final s = still(t)!;
-      expect(s.top, endsWith(' · 进食中'));
-      expect(RegExp(r'^下次断食 \d\d:\d\d$').hasMatch(s.sub), isTrue, reason: s.sub);
-      expect(s.ring, isNull);
+      expect(s.turn, matches(RegExp(r'^日[出落] \d\d:\d\d$')));
       expect(stillWords[StillScene.eat], contains(s.say));
       expect(s.say, stillSay(StillScene.eat, dayNo(now)), reason: 'numbered by the day the fast ended');
     });
@@ -465,18 +455,16 @@ void main() {
         s.notifyListeners();
         await step(t, 1500);
         expect(isDone(s.lastFast!), isFalse);
-        expect(still(t)!.top, endsWith(' · 进食中'));
         expect(stillWords[care ? StillScene.eat : StillScene.eased], contains(still(t)!.say), reason: 'care $care');
         await t.pumpWidget(const SizedBox());
       }
     });
 
-    testWidgets('no fast yet: Today\'s own words in the pill, a sentence that asks for nothing; and Bluemoon gets none of it', (t) async {
+    testWidgets('no fast yet: the same pill, a sentence that asks for nothing; and Bluemoon gets none of it', (t) async {
       await openFast(t, inH: null, fasts: 0);
       final s = still(t)!;
-      expect(s.top.contains('·'), isFalse, reason: 'the sky\'s name alone: ${s.top}');
-      expect(s.sub, isNotEmpty);
-      expect(s.ring, isNull);
+      expect(s.place, '奥斯陆');
+      expect(s.turn, matches(RegExp(r'^日[出落] \d\d:\d\d$')));
       expect(stillWords[StillScene.rest], contains(s.say));
       await t.pumpWidget(const SizedBox());
       editionOverride = null;
@@ -497,6 +485,15 @@ void main() {
       expect(words(t, 'stillSay'), stillLines(stillSay(StillScene.late, dayNo(began(13.2)))));
       expect(k('stillClock'), findsNothing);
       expect(Device.awakeNow, isTrue);
+      // the pill of the large moon opens 月亮和太阳 over it, and the moon is still there after (0.334.0)
+      await t.tap(k('moonPill'));
+      await step(t, 900);
+      expect(find.text('月亮和太阳'), findsOneWidget);
+      expect(find.text('奥斯陆今天的日出和日落。'), findsOneWidget);
+      Navigator.of(t.element(find.text('月亮和太阳'))).pop();
+      await step(t, 900);
+      expect(find.text('月亮和太阳'), findsNothing);
+      expect(k('moonCloseUp'), findsOneWidget);
       await t.tap(k('moonClose'));
       await step(t, 2000);
       expect(k('moonCloseUp'), findsNothing);

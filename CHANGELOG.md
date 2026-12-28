@@ -6,6 +6,16 @@ Categories: **feature**, **fix**, **design**, **copy**, **docs**, **performance*
 
 Bluemoon and the China edition 轻伴 are kept apart for testers (Tengbo, 2026-12-06): a change only to 轻伴 says so in its first sentence (start it with "轻伴 (China edition):" or name the China edition), and Bluemoon's TestFlight "What to Test" leaves it out (`mobile/tool/testflight_external.mjs`). A change to both does not name 轻伴 in its first sentence.
 
+## 0.334.0
+
+- **design** 轻伴 (China edition): on Today, a tap on 「已断食 9 小时」 at the top left opens a small window about the fast, and the large moon's top left names the place and the sunrise. Tengbo, 2026-12-28: "打开之后现在是日落的日出的时间其实不是很对 … 它就一个窗口，就告诉你是这样子 … 换到大月亮的时候呢 … 左上角就写的就是比如说奥斯陆，然后日出多少".
+  - The window opens where the pill stands: a ring, how long you have fasted to the minute, and how much of the goal that is (「已达成」 once it is reached). A tap anywhere closes it.
+  - With the moon or the sun pulled down, the top left is 「商丘 · 日出 06:53」, and a tap on it opens 月亮和太阳. The goal and the percentage are gone from there.
+  - With no fast running, Today's top left is the place and the sunrise as before.
+- **fix** 轻伴 (China edition): the first-time hint about the sunrise waits until no fast runs. While one ran it pointed at the hours fasted.
+- **docs** The rule in CLAUDE.md, `docs/china-edition.md` and `docs/design-decisions.md`.
+- Tested: `qingban_pill_test` (the window's words at four points of a fast, going on with the minute, closing by itself when the fast ends, four phone widths, large text, Reduce Motion), `qingban_moon_words_test` (the pill, its sheet, and the moon still open after it), `moon_closeup_test`, `moon_wallpaper_test`, `qingban_today_test`, `qingban_orbit_test`, `qingban_sheets_test`, `qingban_stars_test`, `qingban_light_test`, `qingban_day_test`, `qingban_rest_test`, `qingban_first_day_test`, `season_today_test`, `season_moment_test`, `today_pull_test`, `today_test`, `alignment_test`, `version_test`, `flutter analyze`, and real pages of 轻伴 in a browser at 360, 375 and 393 wide, by day, at night and in 节后轻断季. Not on a phone.
+
 ## 0.333.1
 
 - **design** 轻伴 (China edition): on Days (日子) the number of fasts, 断食次数, stands further to the right. It was too close to the hours beside it. Tengbo, 2026-12-28: "我们是不是可以把这个断时次数稍微往右移一点？是不是贴太近了？"
