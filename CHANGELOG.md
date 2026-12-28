@@ -6,6 +6,16 @@ Categories: **feature**, **fix**, **design**, **copy**, **docs**, **performance*
 
 Bluemoon and the China edition 轻伴 are kept apart for testers (Tengbo, 2026-12-06): a change only to 轻伴 says so in its first sentence (start it with "轻伴 (China edition):" or name the China edition), and Bluemoon's TestFlight "What to Test" leaves it out (`mobile/tool/testflight_external.mjs`). A change to both does not name 轻伴 in its first sentence.
 
+## 0.333.0
+
+- **design** The sky on Today wears the colours of the team's Figma file now, all day and all night. Tengbo, 2026-12-28: "have you seen what they use the color for the sky? On the figma", and after seeing both on real pages: "actually do everything with Figma set up". Both apps, and Days in 轻伴, which stands on the same sky.
+  - By day the blue is calmer and a little grey, sunrise goes from pale blue to apricot, late afternoon from blue to a warm horizon, and dusk is purple over a copper horizon.
+  - The night is near black from the end of dusk until dawn. It was a deep blue that turned near black only at midnight, so midnight is no longer a moment of its own.
+  - Unchanged: when each sky comes (the sun's real height over your city), the stars, the Moon and the Sun, and the words, which stay dark by day and white at night. A phone in dark mode keeps its dimmed day sky, because the Figma file has none. Setup's evening sky, 节后轻断季's paper, the widgets and the wallpaper are as they were.
+- **fix** A dark sky that takes on colour at dusk does so evenly; near black used to change its hue in one step.
+- **docs** The rule in CLAUDE.md and the story in `docs/design-decisions.md`.
+- Tested: `real_sky_test` (each Figma colour at its height of the sun, one night all night, no jump at any minute in five cities and four seasons, words at 4.5 to 1 but for the few minutes in which the sky turns, now a shorter window than before), `qingban_days_test`, `qingban_first_day_test`, `qingban_today_test`, `today_test`, `alignment_test`, `setup_test`, `qingban_setup_test`, `qingban_light_test`, `qingban_day_test`, `qingban_stars_test`, `qingban_sheets_test`, `season_today_test`, `season_tabs_test`, `ph_icons_test`, `tab_swipe_test`, `version_test` (428 pass); `flutter analyze` clean. Real pages of both apps in a browser build: sunrise, noon, late afternoon, sunset, dusk and night, Days in 轻伴, and a dark phone by day and at dusk. Not seen on a phone.
+
 ## 0.332.0
 
 - **design** 轻伴 (China edition): Days (日子) stands on Today's sky now, and is much quieter. Tengbo, 2026-12-28, passing on what people said: "日子这个东西 看着有点花里胡哨 但是好像整体和今天的页面不是很搭 … 没有高级感了 我还是有点同意的". From real pages he picked "丙二 累计直接站在天上".

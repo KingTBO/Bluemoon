@@ -37,7 +37,7 @@ double reads(Color ink, SkyTheme s) => [for (final b in s.bands.sublist(6, 11)) 
 
 SkyTheme skyIn(PlaceInfo p, int at, {bool dim = false}) {
   final h = sunHeight(p, at);
-  return SkyTheme.real(h.alt, h.hour, dim: dim, midnight: midnightAmt(placeHour(p, at), h.alt));
+  return SkyTheme.real(h.alt, h.hour, dim: dim);
 }
 
 void main() {
@@ -60,11 +60,11 @@ void main() {
   });
 
   test('OKLCH there and back, and blue to orange passes through pink, not grey', () {
-    for (final v in [0xFF000000, 0xFFFFFFFF, 0xFF5BA4E4, 0xFFF7A85E, 0xFF0B1029, 0xFFC26F76]) {
+    for (final v in [0xFF000000, 0xFFFFFFFF, 0xFF5084B0, 0xFFECB084, 0xFF181C1D, 0xFF986254]) {
       final a = Color(v), b = Oklch.of(a).color;
       expect([(a.r - b.r).abs(), (a.g - b.g).abs(), (a.b - b.b).abs()].reduce(math.max) * 255, lessThan(1), reason: '$a');
     }
-    final a = Oklch.of(const Color(0xFF6E93CB)), b = Oklch.of(const Color(0xFFF5B58C)), m = Oklch.lerp(a, b, .5);
+    final a = Oklch.of(const Color(0xFF9DB4D8)), b = Oklch.of(const Color(0xFFF3B07C)), m = Oklch.lerp(a, b, .5);
     expect(m.c, greaterThan(Oklch.of(Color.lerp(a.color, b.color, .5)!).c * 2));
     expect(m.color.r, greaterThan(m.color.g));
     expect(m.color.b, greaterThan(m.color.g));
@@ -93,25 +93,37 @@ void main() {
     }
   });
 
-  test('midnight is the Figma frame at 00:00, comes from 21:00 and is gone by 03:00', () {
-    for (final (name, off) in [('Oslo', 1), ('Shanghai', 8)]) {
-      int at(int h, [int m = 0]) => DateTime.utc(2026, 12, 21, h, m).millisecondsSinceEpoch - off * H;
-      final p = cities[name]!;
-      for (final dim in [false, true]) {
-        final s = skyIn(p, at(24), dim: dim);
-        for (final (c, want) in [(s.sky, 0xFF181C1D), (s.bands[7], 0xFF181C1D), (s.sky2, 0xFF1E2125)]) {
-          expect(c.toARGB32(), want, reason: '$name $dim');
-        }
-        expect(s.stars, 1);
-        for (final (h, m) in [(20, 59), (27, 1)]) {
-          expect(midnightAmt(placeHour(p, at(h, m)), -40), 0);
-          expect(SkyTheme.gap(s, skyIn(p, at(h, m), dim: dim)), greaterThan(30), reason: 'the blue night at $h:$m');
-        }
-      }
+  // 0.333.0 (Tengbo, 2026-12-28: "actually do everything with Figma set up"): the paint styles of the team's Figma file
+  test('the skies are the five styles of the Figma file', () {
+    void at(double alt, double hour, List<int> want, {String? why}) {
+      final s = SkyTheme.real(alt, hour);
+      // the middle colour stands at .55, which is band 7
+      expect([s.sky, s.bands[7], s.sky2].map((c) => c.toARGB32()), want, reason: why);
     }
-    // a light summer night in Oslo has none, a polar noon has none
-    expect(midnightAmt(0, -6.6), 0);
-    expect(midnightAmt(12, -40), 0);
+
+    at(60, 0, [0xFF5084B0, 0xFF92ABC4, 0xFF9BB1C7], why: 'Day');
+    at(3, 90, [0xFF5084B0, 0xFF95AEC5, 0xFFECB084], why: 'Dawn, the light one, late in the afternoon');
+    at(.5, -90, [0xFF9DB4D8, 0xFFCCB2A5, 0xFFF3B07C], why: 'sunriswe');
+    at(-5, 90, [0xFF181C1D, 0xFF4F4064, 0xFF986254], why: 'Dawn, the dark one, at dusk');
+    at(-6, -90, [0xFF181C1D, 0xFF4F4064, 0xFF986254], why: 'and before sunrise');
+    // Night is the whole night, on a light phone and a dark one, and nothing turns at midnight
+    for (final hour in [-120.0, 0.0, 120.0, 180.0]) {
+      for (final alt in [-12.0, -18.0, -60.0]) {
+        at(alt, hour, [0xFF181C1D, 0xFF181C1D, 0xFF1E2125], why: 'Night, sun $alt');
+        expect(SkyTheme.gap(SkyTheme.real(alt, hour, dim: true), SkyTheme.real(alt, hour)), 0);
+      }
+      expect(SkyTheme.real(-12, hour).stars, 1);
+    }
+  });
+
+  test('a sky that is almost grey takes on colour without a jump of hue', () {
+    final night = Oklch.of(const Color(0xFF181C1D)), dusk = Oklch.of(const Color(0xFF986254));
+    var last = night.color;
+    for (var i = 1; i <= 400; i++) {
+      final c = Oklch.lerp(night, dusk, i / 400).color;
+      expect([(c.r - last.r).abs(), (c.g - last.g).abs(), (c.b - last.b).abs()].reduce(math.max) * 255, lessThan(1.5), reason: '$i');
+      last = c;
+    }
   });
 
   test('the words read on every sky', () {
@@ -121,7 +133,7 @@ void main() {
           final s = SkyTheme.real(alt, hour, dim: dim), at = 'sun $alt hour $hour dim $dim';
           if (dim) expect(s.dark, isTrue, reason: '$at: a dark phone keeps white words');
           // the few minutes in which a light phone's sky turns from dark to light
-          final turning = !dim && alt > -4.2 && alt < -2.2;
+          final turning = !dim && alt > -3.6 && alt < -2.5;
           for (final ink in [s.ink, s.ink2]) {
             expect(reads(ink, s), greaterThan(turning ? 3.5 : 4.49), reason: at);
           }
@@ -140,13 +152,11 @@ void main() {
   });
 
   test('the words read all through the night', () {
-    for (var m = 0.0; m <= 1; m += .05) {
-      for (final alt in [-60.0, -30.0, -18.0, -14.0]) {
-        final s = SkyTheme.real(alt, 170, midnight: m);
-        expect(s.dark, isTrue);
-        for (final ink in [s.ink, s.ink2]) {
-          expect(reads(ink, s), greaterThan(7), reason: 'midnight $m sun $alt');
-        }
+    for (final alt in [-60.0, -30.0, -18.0, -14.0]) {
+      final s = SkyTheme.real(alt, 170);
+      expect(s.dark, isTrue);
+      for (final ink in [s.ink, s.ink2]) {
+        expect(reads(ink, s), greaterThan(7), reason: 'sun $alt');
       }
     }
   });

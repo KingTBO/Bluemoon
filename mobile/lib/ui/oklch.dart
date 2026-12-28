@@ -53,12 +53,21 @@ class Oklch {
     return Color.from(alpha: 1, red: ch(v.$1), green: ch(v.$2), blue: ch(v.$3));
   }
 
-  /// [a] to [b], the hue going the short way round. A colour that is almost grey has no hue of its own and takes the other's.
+  /// [a] to [b], the hue going the short way round. A colour that is almost grey has no hue of its own to turn from, so
+  /// it goes to the other in a straight line instead. The two ways run into each other between [_grey] and [_own], never
+  /// at one strength: a near-black night that borrowed the dusk's hue jumped the moment it had one of its own (0.333.0).
   static Oklch lerp(Oklch a, Oklch b, double t) {
+    if (t <= 0) return a;
     if (t >= 1) return b;
-    final ha = a.c < .02 ? b.h : a.h, hb = b.c < .02 ? ha : b.h;
-    var d = (hb - ha) % (2 * math.pi); // 0..2pi
+    var d = (b.h - a.h) % (2 * math.pi); // 0..2pi
     if (d > math.pi) d -= 2 * math.pi;
-    return Oklch(a.l + (b.l - a.l) * t, a.c + (b.c - a.c) * t, ha + d * t);
+    final l = a.l + (b.l - a.l) * t, c = a.c + (b.c - a.c) * t, h = a.h + d * t;
+    final own = ((math.min(a.c, b.c) - _grey) / (_own - _grey)).clamp(0.0, 1.0);
+    if (own >= 1) return Oklch(l, c, h);
+    double mix(double Function(double) f) => (a.c * f(a.h) * (1 - t) + b.c * f(b.h) * t) * (1 - own) + c * f(h) * own;
+    final x = mix(math.cos), y = mix(math.sin);
+    return Oklch(l, math.sqrt(x * x + y * y), math.atan2(y, x));
   }
+
+  static const _grey = .012, _own = .03;
 }
