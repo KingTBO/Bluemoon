@@ -9,11 +9,28 @@ const avatarPx = 256;
 /// What shows: a photo ([d] is its data URL), the Google account's own photo, one of the sky pictures ([id]), or the plain person.
 typedef AvatarPick = ({String t, String? id, String? d});
 
-/// The pictures (the web app's LIST): id, and the finished fasts that open it (0 for open from the start). Eclipse opened
-/// after 30 fasts until Tengbo asked for every picture to be open from the start (6 Dec 2026).
-const avatarIds = [('crescent', 0), ('full', 0), ('sunrise', 0), ('star', 0), ('stars', 0), ('lantern', 0), ('tea', 0), ('drop', 0), ('eclipse', 0)];
+/// The pictures, thirteen by Alicja (0.330.0; Tengbo, 2026-12-28: "Alicja designed all these icons for the profile, shall
+/// we start to put them all in the app already to replace what we have before on both bluemoon & 轻伴"): id, and the
+/// finished fasts that open it (0 for open from the start, as every one is; Tengbo, 6 Dec 2026). In the picker's order:
+/// the four with a colour of their own, the five on blue, the four on black. Friends' server knows the same ids
+/// (supabase/friends_avatars.sql), so a new one goes there first.
+const avatarIds = [
+  ('redsun', 0), ('sunrise', 0), ('lantern', 0), ('star', 0), //
+  ('crescent', 0), ('blue1', 0), ('blue2', 0), ('blue3', 0), ('blue4', 0), //
+  ('full', 0), ('moon1', 0), ('moon2', 0), ('moon3', 0),
+];
 
-/// The pictures a default comes from: Eclipse stays out, so every account keeps the default it always had.
+/// The drawn pictures of before 0.330.0 that have no counterpart, and the one each became. They stay in people's saved
+/// data and on Friends' server, so they are read for good and never written any more.
+const avatarOld = {'stars': 'star', 'tea': 'redsun', 'drop': 'blue4', 'eclipse': 'moon3'};
+
+/// The picture an id stands for now; null for one this app does not know.
+String? avatarNowId(String? id) {
+  final k = avatarOld[id] ?? id;
+  return k != null && avatarIds.any((a) => a.$1 == k) ? k : null;
+}
+
+/// The pictures a default comes from, by the places the old ones had, so an account whose picture has a counterpart keeps it.
 const avatarDefaults = ['crescent', 'full', 'sunrise', 'star', 'stars', 'lantern', 'tea', 'drop'];
 
 int avatarUnlock(String id) => avatarIds.firstWhere((a) => a.$1 == id, orElse: () => ('', -1)).$2;
@@ -22,21 +39,22 @@ bool avatarLocked(String id, int done) {
   return u > 0 && done < u;
 }
 
-/// One of the open pictures, from the account id: the same id always gives the same picture (the web app's defaultIcon).
+/// One of the open pictures, from the account id: the same id always gives the same picture.
 String avatarDefault(String key) {
   const open = avatarDefaults;
   var h = 0;
   for (final c in key.codeUnits) {
     h = (h * 31 + c) & 0xFFFFFFFF;
   }
-  return open[h % open.length];
+  return avatarNowId(open[h % open.length])!;
 }
 
 /// The web app's choose(saved, auth, done). [key] is the account's id (or email); null when signed out.
 AvatarPick chooseAvatar(Map<String, dynamic>? saved, {String? key, String? photo, int done = 0}) {
   final s = saved ?? const {};
   if (s['t'] == 'photo' && s['d'] is String && (s['d'] as String).isNotEmpty) return (t: 'photo', id: null, d: s['d'] as String);
-  if (s['t'] == 'icon' && avatarUnlock('${s['id']}') >= 0 && !avatarLocked('${s['id']}', done)) return (t: 'icon', id: '${s['id']}', d: null);
+  final icon = s['t'] == 'icon' ? avatarNowId('${s['id']}') : null;
+  if (icon != null && !avatarLocked(icon, done)) return (t: 'icon', id: icon, d: null);
   final g = key != null && (photo ?? '').isNotEmpty;
   if (g) return (t: 'google', id: null, d: null); // a saved Google choice, or the default for a Google account
   if (key != null) return (t: 'icon', id: avatarDefault(key), d: null);

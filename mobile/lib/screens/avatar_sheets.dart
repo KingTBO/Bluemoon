@@ -1,5 +1,5 @@
 // The profile picture, built like the web app's (js/app.js avatarBtn, avatarSheet, cropSheet; js/avatars.js): a Google account's
-// own photo, one of the sky pictures, or a photo from the phone, moved and scaled under a circle and kept as a small JPEG in the
+// own photo, one of Alicja's pictures, or a photo from the phone, moved and scaled under a circle and kept as a small JPEG in the
 // saved data, so it works offline and rides along in the backup. Every part of it works signed out.
 import 'dart:convert';
 import 'dart:math' as math;
@@ -160,9 +160,9 @@ class _AvatarSheet extends StatelessWidget {
     final pal = Palette.of(context), zh = Lang.of(context);
     String l(String en, String z) => zh ? z : en;
     final cur = avatarNow(s), done = s.fasts.length, au = s.cloud.auth;
-    Widget tile(AvatarInfo a) {
+    Widget tile(AvatarInfo a, double size) {
       final lk = avatarLocked(a.id, done), sel = cur.t == 'icon' && cur.id == a.id;
-      Widget pic = SkyAvatar(a.id, size: 72);
+      Widget pic = SkyAvatar(a.id, size: size);
       if (lk) {
         pic = Opacity(
           opacity: .35,
@@ -189,9 +189,9 @@ class _AvatarSheet extends StatelessWidget {
             _set(context, {'t': 'icon', 'id': a.id});
           },
           child: CustomPaint(
-            foregroundPainter: sel ? _Ring(_blue(pal)) : null,
+            foregroundPainter: sel ? AvatarRing(pal.dark) : null,
             child: SizedBox.square(
-              dimension: 72,
+              dimension: size,
               child: Stack(children: [
                 pic,
                 if (lk)
@@ -236,24 +236,11 @@ class _AvatarSheet extends StatelessWidget {
           ),
         );
 
-    final list = avatarList;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SheetHead(l('Profile picture', '头像')),
-        // three to a row, each centred in its third (the web app's .av-grid)
-        Padding(
-          key: const ValueKey('avGrid'),
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
-          child: Column(children: [
-            for (var r = 0; r * 3 < list.length; r++) ...[
-              if (r > 0) const SizedBox(height: 16),
-              Row(children: [
-                for (var c = 0; c < 3; c++) Expanded(child: Center(child: r * 3 + c < list.length ? tile(list[r * 3 + c]) : const SizedBox())),
-              ]),
-            ],
-          ]),
-        ),
+        Padding(key: const ValueKey('avGrid'), padding: const EdgeInsets.fromLTRB(16, 10, 16, 22), child: AvatarGrid(tile: tile)),
         Group(children: [
           if (au?.photo != null)
             row(
@@ -278,23 +265,6 @@ class _AvatarSheet extends StatelessWidget {
       ],
     );
   }
-}
-
-/// The chosen picture's blue ring, 3 points out from its edge (the web app's box-shadow: 0 0 0 3px bg, 0 0 0 5.5px blue).
-class _Ring extends CustomPainter {
-  final Color c;
-  _Ring(this.c);
-  @override
-  void paint(Canvas canvas, Size size) => canvas.drawCircle(
-        size.center(Offset.zero),
-        size.width / 2 + 4.25,
-        Paint()
-          ..color = c
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2.5,
-      );
-  @override
-  bool shouldRepaint(_Ring o) => o.c != c;
 }
 
 /// A photo from the phone, upright, at most 1024 points on its short side (enough for 4 x zoom on the 256-point square).

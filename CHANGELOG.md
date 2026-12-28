@@ -6,6 +6,16 @@ Categories: **feature**, **fix**, **design**, **copy**, **docs**, **performance*
 
 Bluemoon and the China edition 轻伴 are kept apart for testers (Tengbo, 2026-12-06): a change only to 轻伴 says so in its first sentence (start it with "轻伴 (China edition):" or name the China edition), and Bluemoon's TestFlight "What to Test" leaves it out (`mobile/tool/testflight_external.mjs`). A change to both does not name 轻伴 in its first sentence.
 
+## 0.330.0
+
+- **design** New profile pictures: thirteen by Alicja, in place of the nine drawn ones, in Me, in Friends and on the group's widget. Tengbo, 2026-12-28: "Alicja designed all these icons for the profile, shall we start to put them all in the app already to replace what we have before on both bluemoon & 轻伴". Both apps.
+  - A red sun over water, a sunrise, a lantern and two stars; five moons on blue; four moons on black. Her page has fourteen: the full moon on black is there twice, and it is in the app once.
+  - The picker shows them in rows of four, five and four, the same in Me and in "Your name in groups" (你在小组里的名字), a little smaller than before (56 to 64 points, they were 72 in Me).
+  - Whoever had a crescent, a full moon, a sunrise, a star or a lantern has Alicja's now. The joined stars became the two stars, the cup of tea the red sun, the water drop the full moon on blue, and the eclipse a moon on black. Photos are untouched.
+- **chore** `supabase/friends_avatars.sql`: Friends' server learns the eight new names. It runs on both servers before this version goes out.
+- **docs** The rule in CLAUDE.md, `docs/widgets.md` and `docs/design-decisions.md`.
+- Tested: `avatar_test` (rewritten in part: one list for the app, the widgets and the server, a file for each, the old names still read, rows centred, sizes from 320 to 430 wide with the ring clear of its neighbours), `friends_ui_test`, `group_widget_test`, `me_test`, `ram_table_test`, `qingban_days_test`, `version_test` (188 pass). `scripts/test-friends-db.sh` on a local Postgres, and `friends_avatars.sql` run twice over the old table there. Looked at as pictures: Me, the picker, Friends, a group and 轻伴's Days, light and dark, English and 中文, 393 and 360 wide. Not seen on a phone.
+
 ## 0.329.0
 
 - **design** The arc for a fast's times stops on every minute, and "When did you start?" (你是什么时候开始的？) is that arc too, in place of a wheel. Tengbo, 2026-12-28, with the wheel on his phone: "还有这个也是一样的 不过有问题 为啥弧度都是每五分钟一度 这不合理 有很多时候我是20:39 断食 这个我就选不了了自己 这个不合理". In both apps:

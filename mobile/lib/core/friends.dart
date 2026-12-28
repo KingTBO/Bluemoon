@@ -16,8 +16,6 @@ import 'plans.dart';
 const frMaxMembers = 4, frMaxGroups = 1, frSkySeats = 10, frNameMax = 24, frGroupNameMax = 32, frInviteDays = 7;
 const frPollMs = 60000;
 
-/// The sky pictures friends can pick (the Eclipse unlock and photos are never shared).
-const frAvatars = ['crescent', 'full', 'sunrise', 'star', 'stars', 'lantern', 'tea', 'drop'];
 final _codeRe = RegExp(r'^[2-9A-HJKMNP-Z]{8}$');
 
 /// Care mode people can use Friends (no ranking, no streak), except anyone who answered the eating-disorder question.

@@ -528,7 +528,7 @@ class _FriendsScreenState extends State<FriendsScreen> with TickerProviderStateM
       SkyStar(uid: 'd1', name: l('Maya', '小雅'), avatar: 'lantern', disc: fw, at: const [62, 62]),
       SkyStar(uid: 'd2', name: l('Mei', '阿梅'), avatar: 'crescent', disc: fm, at: const [150, 100]),
       SkyStar(uid: 'd3', name: l('Arjun', '大伟'), avatar: 'sunrise', disc: fa, at: const [102, 178]),
-      SkyStar(uid: 'd4', name: l('Lena', '莉娜'), avatar: 'tea', disc: const (kind: 'full', fill: 1), at: const [216, 168]),
+      SkyStar(uid: 'd4', name: l('Lena', '莉娜'), avatar: 'redsun', disc: const (kind: 'full', fill: 1), at: const [216, 168]),
       SkyStar(uid: 'd5', name: l('Sam', '小山'), avatar: 'star', disc: const (kind: 'empty', fill: 0), at: const [290, 86]),
     ];
     return ExcludeSemantics(

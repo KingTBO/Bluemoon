@@ -1324,10 +1324,12 @@ struct GroupFace: View {
   let pic: String
   let state: String
   let size: CGFloat
+  // what an app before 0.330.0 left here, until the app is opened again (avatarOld in lib/core/avatar.dart)
+  static let old = ["stars": "star", "tea": "redsun", "drop": "blue4", "eclipse": "moon3"]
 
   var body: some View {
     let on = state == "f" || state == "r"
-    Image("Face_" + pic)
+    Image("Face_" + (Self.old[pic] ?? pic))
       .resizable()
       .scaledToFill()
       .frame(width: size, height: size)

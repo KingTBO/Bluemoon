@@ -87,11 +87,11 @@ group() {
   adb exec-out screencap -p >"$OUT/$1.png"
   echo "took $1"
 }
-SIX='["crescent","f"],["lantern","r"],["sunrise","f"],["drop","d"],["tea","n"],["star","n"]'
+SIX='["crescent","f"],["lantern","r"],["sunrise","f"],["blue4","d"],["redsun","n"],["star","n"]'
 group group-six "{\"lang\":\"en\",\"name\":\"Morning crew\",\"until\":$((NOW + 3 * H)),\"people\":[$SIX]}"
-group group-ten "{\"lang\":\"en\",\"name\":\"Morning crew\",\"until\":$((NOW + 3 * H)),\"people\":[$SIX,[\"full\",\"f\"],[\"stars\",\"n\"],[\"eclipse\",\"d\"],[\"crescent\",\"n\"]]}"
+group group-ten "{\"lang\":\"en\",\"name\":\"Morning crew\",\"until\":$((NOW + 3 * H)),\"people\":[$SIX,[\"full\",\"f\"],[\"blue1\",\"n\"],[\"moon3\",\"d\"],[\"crescent\",\"n\"]]}"
 group group-stale "{\"lang\":\"en\",\"name\":\"Morning crew\",\"until\":$((NOW - H)),\"people\":[$SIX]}"
-group group-quiet-zh "{\"lang\":\"zh\",\"name\":\"早起小队\",\"until\":$((NOW + 3 * H)),\"people\":[[\"crescent\",\"n\"],[\"lantern\",\"d\"],[\"tea\",\"n\"]]}"
+group group-quiet-zh "{\"lang\":\"zh\",\"name\":\"早起小队\",\"until\":$((NOW + 3 * H)),\"people\":[[\"crescent\",\"n\"],[\"lantern\",\"d\"],[\"redsun\",\"n\"]]}"
 group group-zh "{\"lang\":\"zh\",\"name\":\"早起小队\",\"until\":$((NOW + 3 * H)),\"people\":[$SIX]}"
 group group-none "{}"
 

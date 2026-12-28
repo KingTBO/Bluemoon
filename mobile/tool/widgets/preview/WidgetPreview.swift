@@ -61,7 +61,7 @@ enum Sample {
   /// a group of [n] for the group's widget
   static func group(_ n: Int, zh: Bool) -> GroupState {
     var g = GroupState.sample(zh: zh)
-    let pics = ["crescent", "lantern", "sunrise", "drop", "tea", "star", "full", "stars", "eclipse", "crescent"]
+    let pics = ["crescent", "lantern", "sunrise", "blue4", "redsun", "star", "full", "blue1", "moon3", "crescent"]
     let st = ["f", "r", "f", "d", "n", "n", "f", "n", "d", "n"]
     g.people = (0..<n).map { (pics[$0 % 10], st[$0 % 10]) }
     return g

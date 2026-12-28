@@ -233,9 +233,9 @@ void main() {
     await tapK(t, 'frNew');
     expect(find.text('Your name in groups'), findsOneWidget);
     await t.enterText(k('frNameIn'), '  Tengbo  ');
-    await tapK(t, 'frAv-tea', 300);
+    await tapK(t, 'frAv-moon2', 300);
     await tapK(t, 'frNameGo', 1000);
-    expect(fake.to('upsert_profile').single, {'p_name': 'Tengbo', 'p_avatar': 'tea'});
+    expect(fake.to('upsert_profile').single, {'p_name': 'Tengbo', 'p_avatar': 'moon2'});
     expect(find.text('New group'), findsWidgets);
     await t.enterText(k('frGroupIn'), 'Oslo fasters');
     await tapK(t, 'frCreate', 1500);

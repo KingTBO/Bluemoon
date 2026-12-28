@@ -14,6 +14,7 @@ import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../core/avatar.dart';
 import '../core/edition.dart';
 import '../core/friends.dart';
 import '../core/qr.dart';
@@ -258,7 +259,7 @@ class _NameState extends State<_Name> {
   late final _in = TextEditingController(text: (f.profile?['display_name'] as String?) ?? widget.s.name ?? '');
   late String av = () {
     final a = (f.profile?['avatar'] as String?) ?? defaultIcon(widget.s.cloud.auth?.uid ?? '');
-    return frAvatars.contains(a) ? a : frAvatars.first;
+    return avatarNowId(a) ?? avatarIds.first.$1;
   }();
   bool busy = false;
 
@@ -301,32 +302,21 @@ class _NameState extends State<_Name> {
         child: Semantics(
           label: _l(context, 'Sky picture', '天空头像'),
           container: true,
-          child: Wrap(runSpacing: 12, children: [
-            for (final id in frAvatars)
-              FractionallySizedBox(
-                widthFactor: .25,
-                child: Center(
-                  child: Semantics(
-                    button: true,
-                    selected: id == av,
-                    label: zh ? findAvatar(id)!.zh : findAvatar(id)!.en,
-                    excludeSemantics: true,
-                    child: Pressable(
-                      key: ValueKey('frAv-$id'),
-                      scale: .92,
-                      haptic: 'select',
-                      onTap: () => setState(() => av = id),
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 200),
-                        padding: const EdgeInsets.all(5.5),
-                        decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: id == av ? (pal.dark ? const Color(0xFF0A84FF) : const Color(0xFF0062D9)) : const Color(0x00000000), width: 2.5)),
-                        child: SkyAvatar(id, size: 64 - 11),
-                      ),
-                    ),
-                  ),
-                ),
+          child: AvatarGrid(
+            tile: (a, size) => Semantics(
+              button: true,
+              selected: a.id == av,
+              label: zh ? a.zh : a.en,
+              excludeSemantics: true,
+              child: Pressable(
+                key: ValueKey('frAv-${a.id}'),
+                scale: .92,
+                haptic: 'select',
+                onTap: () => setState(() => av = a.id),
+                child: CustomPaint(foregroundPainter: a.id == av ? AvatarRing(pal.dark) : null, child: SkyAvatar(a.id, size: size)),
               ),
-          ]),
+            ),
+          ),
         ),
       ),
       Opacity(opacity: busy ? .55 : 1, child: Btn(_l(context, 'Continue', '继续'), key: const ValueKey('frNameGo'), onTap: _go)),
@@ -1003,7 +993,7 @@ class _ConsentState extends State<_Consent> {
             for (var i = 0; i < avs.length; i++)
               Transform.translate(
                 offset: Offset(-8.0 * i, 0),
-                child: Container(decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: pal.bg, width: 2)), child: SkyAvatar(findAvatar(avs[i]) != null ? avs[i] : frAvatars.first, size: 40)),
+                child: Container(decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: pal.bg, width: 2)), child: SkyAvatar(avatarNowId(avs[i]) ?? avatarIds.first.$1, size: 40)),
               ),
           ]),
         ),
