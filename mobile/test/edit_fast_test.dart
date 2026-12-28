@@ -5,8 +5,11 @@
 // up, Save is ink and Delete one quiet line at the foot.
 //
 // Its limits, held here: the left half moves only the start and the right half only the end; no time that has not
-// come; the end stays after the start and the fast no longer than 72 hours; a step is five minutes and a time that is
-// not touched keeps its own minute; the goal stays between 1 and 36 hours; with Reduce Motion nothing glides.
+// come; the end stays after the start and the fast no longer than 72 hours; a step is one minute (0.329.0; it was five:
+// "很多时候我是20:39 断食 这个我就选不了了") and a time that is not touched keeps its own second; the goal stays between
+// 1 and 36 hours; with Reduce Motion nothing glides.
+//
+// "When did you start?" (0.329.0; "还有这个也是一样的") is the same arc with the start alone: its group is at the foot.
 import 'package:fasting_app/core/core.dart';
 import 'package:fasting_app/core/edition.dart';
 import 'package:fasting_app/core/now.dart';
@@ -19,12 +22,13 @@ import 'package:fasting_app/ui/theme.dart';
 import 'package:fasting_app/ui/wheel.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
-import 'package:flutter/semantics.dart' show SemanticsAction;
+import 'package:flutter/semantics.dart' show CustomSemanticsAction, SemanticsAction;
 import 'package:flutter_test/flutter_test.dart';
 
 import 'days_test.dart' as bm show openDays, fast, now0;
 import 'me_test.dart' show step, k, r;
 import 'qingban_days_test.dart' as qb show openDays;
+import 'qingban_today_test.dart' as td show openFast;
 
 const min = 60000;
 
@@ -93,7 +97,7 @@ void main() {
       final a = arc(t);
       expect(a.widget.end, f.end, reason: 'the end did not move');
       expect(a.widget.start, lessThan(f.start));
-      expect(a.widget.start % (SpanArc.step * min), 0, reason: 'on a step of five minutes');
+      expect(a.widget.start % (SpanArc.step * min), 0, reason: 'on a whole minute');
       // a point of sliding is as many minutes as the scale has there, less the points it took to begin
       final went = (f.start - a.widget.start) / min;
       expect(went, inInclusiveRange(100 * a.perPx, 140 * a.perPx + SpanArc.step));
@@ -105,12 +109,13 @@ void main() {
     testWidgets('the right half moves the end and only the end, and the check goes when the goal is not reached', (t) async {
       final s = await open(t);
       final f = s.fasts.firstWhere((x) => x.id == 'a');
-      await slide(t, 1, 120); // an earlier end
+      await slide(t, 1, 120); // an earlier end: twice, for half an hour and more
+      await slide(t, 1, 120);
       final a = arc(t);
       expect(a.widget.start, f.start);
       expect(a.widget.end, lessThan(f.end!));
-      expect(a.widget.end % (SpanArc.step * min), 0);
-      expect((a.widget.end - a.widget.start) / H, lessThan(16));
+      expect(a.widget.end! % min, 0);
+      expect((a.widget.end! - a.widget.start) / H, lessThan(16));
       expect(k('fsReached'), findsNothing, reason: 'under its goal now: no mark, and nothing in its place');
       expect(said(t, 'fsS'), 'Dec 13, 20:30');
     });
@@ -139,7 +144,7 @@ void main() {
       }
       final a = arc(t), now = Now.ms();
       expect(a.widget.end, lessThanOrEqualTo(now));
-      expect(a.widget.end, now - now % (SpanArc.step * min), reason: 'the last step that has come');
+      expect(a.widget.end, now - now % min, reason: 'the minute it is now');
       expect(said(t, 'fsE'), 'Today, 14:00');
     });
 
@@ -150,7 +155,7 @@ void main() {
         await flick(t, 0, -300); // later and later
       }
       expect(arc(t).widget.start, f.end! - SpanArc.step * min);
-      expect(total(t), '5 m');
+      expect(total(t), '1 m');
       for (var i = 0; i < 4; i++) {
         await flick(t, 1, 300); // the end, earlier and earlier
       }
@@ -160,7 +165,7 @@ void main() {
     testWidgets('no fast longer than 72 hours', (t) async {
       final s = await open(t);
       final f = s.fasts.firstWhere((x) => x.id == 'a');
-      for (var i = 0; i < 14; i++) {
+      for (var i = 0; i < 24; i++) {
         await flick(t, 0, 300); // earlier and earlier
       }
       expect(arc(t).widget.start, f.end! - 72 * H);
@@ -181,7 +186,7 @@ void main() {
       final s = await open(t, fasts: [odd]);
       final f = s.fasts.single;
       expect(said(t, 'fsS'), 'Dec 13, 20:39');
-      await slide(t, 1, -60); // only the end, a little later
+      await slide(t, 1, -60); // only the end, some minutes later
       await t.ensureVisible(k('fsSave'));
       await t.pump();
       await t.tap(k('fsSave'));
@@ -189,7 +194,7 @@ void main() {
       final g = s.fasts.single;
       expect(g.start, f.start, reason: 'to the second');
       expect(g.end, greaterThan(f.end!));
-      expect(g.end! % (SpanArc.step * min), 0, reason: 'the one that moved rests on five minutes');
+      expect(g.end! % (SpanArc.step * min), 0, reason: 'the one that moved rests on a whole minute');
       await step(t, 3000);
     });
   });
@@ -260,14 +265,14 @@ void main() {
       expect(total(t), '16 h');
     });
 
-    testWidgets('for a screen reader each half is a slider that steps five minutes', (t) async {
+    testWidgets('for a screen reader each half is a slider that steps a minute', (t) async {
       final handle = t.ensureSemantics();
       final s = await open(t);
       final f = s.fasts.firstWhere((x) => x.id == 'a');
       final start = t.getSemantics(find.bySemanticsLabel('Started').last), end = t.getSemantics(find.bySemanticsLabel('Ended').last);
       expect(start.value, 'Dec 13, 20:30');
       expect(end.value, 'Yesterday, 13:00');
-      expect(end.increasedValue, 'Yesterday, 13:05');
+      expect(end.increasedValue, 'Yesterday, 13:01');
       end.owner!.performAction(end.id, SemanticsAction.increase);
       await step(t, 600);
       expect(arc(t).widget.end, f.end! + SpanArc.step * min);
@@ -369,6 +374,122 @@ void main() {
         final pal = Palette.of(t.element(k('fsSave')));
         expect(pal.dark, dark);
         expect((t.widget<Container>(find.descendant(of: k('fsSave'), matching: find.byType(Container)).first).decoration! as BoxDecoration).color, pal.label);
+      });
+    }
+  });
+
+  // Every minute can be chosen: the last fast began at 20:39 and could not be put right with five minutes at a time.
+  testWidgets('any minute: 20:30 becomes 20:39, a minute at a time', (t) async {
+    await open(t);
+    for (var i = 0; i < 9; i++) {
+      await t.tapAt(half(t, 0) + const Offset(40, 0));
+      await step(t, 300);
+    }
+    expect(said(t, 'fsS'), 'Dec 13, 20:39');
+    expect(total(t), '16 h 21 m');
+    // two minutes stand far enough apart to stop a finger between them
+    expect(1 / arc(t).perPx, greaterThan(4));
+    // and hours are not far: one good flick is hours, not minutes
+    final was = arc(t).widget.start;
+    await flick(t, 0, 200);
+    expect((was - arc(t).widget.start) / H, inInclusiveRange(2, 6));
+  });
+
+  group('When did you start?', () {
+    SpanArcState one(WidgetTester t) => t.state<SpanArcState>(k('seArc'));
+    List<String> words(WidgetTester t, String key) => [for (final x in t.widgetList<Text>(find.descendant(of: k(key), matching: find.byType(Text)))) x.data ?? x.textSpan!.toPlainText()];
+    Offset mid(WidgetTester t) => Offset(r(t, 'seArc').center.dx, r(t, 'seArc').top + 60);
+
+    /// 轻伴's (or Bluemoon's) Today at 00:57, a fast that began at 21:31; its sheet opened by a tap on the start.
+    Future<Store> openStart(WidgetTester t, {bool china = true, bool season = false, Size size = const Size(393, 852), bool dark = false}) async {
+      final s = await td.openFast(t, inH: 3 + 26 / 60, china: china, season: season, size: size, dark: dark, at: DateTime(2026, 12, 28, 0, 57));
+      await t.tapAt(t.getRect(k('qbStart')).centerLeft + const Offset(24, 0));
+      await step(t, 900);
+      return s;
+    }
+
+    testWidgets('one arc with the start alone, the time over its mark and how long under it', (t) async {
+      await openStart(t);
+      expect(find.text('你是什么时候开始的？'), findsOneWidget);
+      expect(words(t, 'seV'), ['昨天', '21:31']);
+      expect(words(t, 'seT'), ['已断食', '3 小时 26 分']);
+      expect(find.byType(DateTimeWheel), findsNothing);
+      expect(find.textContaining('忘了按开始'), findsNothing, reason: 'the question says it');
+      expect(find.text('取消'), findsNothing, reason: 'the cross and a swipe close it');
+      final b = r(t, 'seArc');
+      expect((r(t, 'seV').center.dx - b.center.dx).abs(), lessThan(.6));
+      expect((r(t, 'seT').center.dx - b.center.dx).abs(), lessThan(.6));
+      final pal = Palette.of(t.element(k('seSave')));
+      expect((t.widget<Container>(find.descendant(of: k('seSave'), matching: find.byType(Container)).first).decoration! as BoxDecoration).color, pal.label, reason: 'ink where the yellow was');
+    });
+
+    testWidgets('slid to 20:39 and saved, the fast began at 20:39', (t) async {
+      final s = await openStart(t);
+      // 52 minutes earlier: most of it with the finger, the last ones a tap at a time
+      await t.timedDragFrom(mid(t), const Offset(200, 0), const Duration(milliseconds: 1600));
+      await step(t, 900);
+      for (var i = 0; i < 30 && words(t, 'seV').last != '20:39'; i++) {
+        await t.tapAt(mid(t) + Offset(words(t, 'seV').last.compareTo('20:39') > 0 ? -60 : 60, 0));
+        await step(t, 300);
+      }
+      expect(words(t, 'seV'), ['昨天', '20:39']);
+      expect(words(t, 'seT').last, '4 小时 18 分');
+      await t.tap(k('seSave'));
+      await step(t, 900);
+      expect(s.cur!.start, DateTime(2026, 12, 27, 20, 39).millisecondsSinceEpoch);
+      expect(k('seArc'), findsNothing);
+      expect(find.text('20:39'), findsOneWidget, reason: 'and Today says it');
+      await step(t, 8000);
+    });
+
+    testWidgets('never after now, and no further back than 72 hours', (t) async {
+      final s = await openStart(t);
+      for (var i = 0; i < 3; i++) {
+        await t.flingFrom(mid(t), const Offset(-300, 0), 2600);
+        await step(t, 1700);
+      }
+      expect(words(t, 'seV'), ['今天', '00:57']);
+      for (var i = 0; i < 24; i++) {
+        await t.flingFrom(mid(t), const Offset(300, 0), 2600);
+        await step(t, 1700);
+      }
+      expect(words(t, 'seV'), ['12月25日', '00:58'], reason: '72 hours back from some seconds past 00:57 is the next whole minute');
+      await t.tap(k('seSave'));
+      await step(t, 900);
+      expect(find.text('这已经超过 72 小时了。'), findsNothing);
+      expect(s.cur!.start, DateTime(2026, 12, 27, 21, 31).millisecondsSinceEpoch, reason: 'other fasts lie there, so it keeps its start');
+      await step(t, 3000);
+    });
+
+    testWidgets('a screen reader has a minute and an hour', (t) async {
+      final handle = t.ensureSemantics();
+      await openStart(t);
+      final node = t.getSemantics(find.bySemanticsLabel('开始').last);
+      expect(node.value, '昨天 21:31');
+      expect(node.decreasedValue, '昨天 21:30');
+      node.owner!.performAction(node.id, SemanticsAction.customAction, CustomSemanticsAction.getIdentifier(const CustomSemanticsAction(label: '早一小时')));
+      await step(t, 700);
+      expect(words(t, 'seV'), ['昨天', '20:31']);
+      handle.dispose();
+    });
+
+    testWidgets("in 节后轻断季 it is the season's paper", (t) async {
+      await openStart(t, season: true);
+      expect(Palette.of(t.element(k('seSave'))).bg, SpringColors.nightPaper);
+    });
+
+    for (final (size, china, dark) in [(const Size(320, 640), true, false), (const Size(375, 667), true, true), (const Size(360, 780), false, false), (const Size(430, 932), false, true)]) {
+      testWidgets('${size.width.round()}x${size.height.round()} ${china ? '轻伴' : 'Bluemoon'}${dark ? ' dark' : ''}: margins, nothing cut off', (t) async {
+        await openStart(t, china: china, size: size, dark: dark);
+        expect(t.takeException(), isNull);
+        expect(words(t, 'seV').first, china ? '昨天' : 'Yesterday');
+        expect(words(t, 'seT'), china ? ['已断食', '3 小时 26 分'] : ['Fasted', '3 h 26 m']);
+        final b = r(t, 'seArc'), save = t.getRect(find.descendant(of: k('seSave'), matching: find.byType(Container)).first);
+        expect((b.left, b.width), (0, size.width));
+        expect((save.left, save.right), (16, size.width - 16));
+        expect(r(t, 'seV').bottom, lessThanOrEqualTo(b.top));
+        expect(r(t, 'seT').width, lessThanOrEqualTo(size.width * .56 + .01));
+        expect(one(t).widget.end, isNull);
       });
     }
   });

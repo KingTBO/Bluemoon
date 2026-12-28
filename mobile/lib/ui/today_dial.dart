@@ -821,11 +821,15 @@ class QbTimes extends StatelessWidget {
               button: onMid != null,
               label: '$midCap $mid',
               excludeSemantics: true,
-              child: GestureDetector(
-                key: const ValueKey('qbMid'),
-                onTap: onMid,
-                behavior: HitTestBehavior.opaque,
-                child: Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: _End(c: c, cap: midCap, time: mid)),
+              // with nothing to swap it lets a touch through: it lies over the end of the start, where the pencil is
+              child: IgnorePointer(
+                ignoring: onMid == null,
+                child: GestureDetector(
+                  key: const ValueKey('qbMid'),
+                  onTap: onMid,
+                  behavior: HitTestBehavior.opaque,
+                  child: Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: _End(c: c, cap: midCap, time: mid)),
+                ),
               ),
             ),
           ]),
