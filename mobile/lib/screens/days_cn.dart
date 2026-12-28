@@ -676,14 +676,33 @@ class _CnSum extends StatelessWidget {
           ]),
         );
     if (lay) {
+      // The count stands over the right one of the two tiles under it, as far in from its edge as the total is from the
+      // left one's (0.333.1; Tengbo, 2026-12-28: "是不是贴太近了？"). A total too wide for its half pushes the count on, and
+      // where both no longer fit they shrink together, so the two numbers are always one size.
+      const inset = 4.0;
       return Padding(
         key: const ValueKey('daysTotals'),
-        padding: const EdgeInsets.fromLTRB(20, 16, 16, 22),
-        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Flexible(flex: 3, child: cell('stHours', zh ? '累计断食' : 'Total fasted', Roll(key: const ValueKey('totN'), text: numTxt(t.hours), play: play, style: big), zh ? '小时' : 'hours', null)),
-          const SizedBox(width: 32),
-          Flexible(flex: 2, child: cell('stFasts', zh ? '断食次数' : 'Fasts', Text('${t.n}', style: big), zh ? '次' : '', null)),
-        ]),
+        padding: const EdgeInsets.fromLTRB(16 + inset, 16, 16 + inset, 22),
+        child: LayoutBuilder(
+          builder: (_, c) => Align(
+            alignment: Alignment.topLeft,
+            heightFactor: 1,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.topLeft,
+              child: Row(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                ConstrainedBox(
+                  constraints: BoxConstraints(minWidth: c.maxWidth / 2 + _CnTiles.gap / 2 + inset),
+                  child: Padding(
+                    padding: const EdgeInsets.only(right: 20),
+                    child: cell('stHours', zh ? '累计断食' : 'Total fasted', Roll(key: const ValueKey('totN'), text: numTxt(t.hours), play: play, style: big), zh ? '小时' : 'hours', null),
+                  ),
+                ),
+                cell('stFasts', zh ? '断食次数' : 'Fasts', Text('${t.n}', style: big), zh ? '次' : '', null),
+              ]),
+            ),
+          ),
+        ),
       );
     }
     return Padding(
@@ -717,6 +736,9 @@ class _CnSum extends StatelessWidget {
 /// 因为它给的作用真的不多"): fat burning and the average side by side, and her weight a row as wide as the page, the scale
 /// beside the words; the average is such a row too where there is no fat burning. 节后轻断季 keeps its four.
 class _CnTiles extends StatefulWidget {
+  /// The room between two tiles.
+  static const gap = 10.0;
+
   final Store s;
 
   /// Counts each time Days opens: the bars grow and the needle swings once.

@@ -6,6 +6,14 @@ Categories: **feature**, **fix**, **design**, **copy**, **docs**, **performance*
 
 Bluemoon and the China edition 轻伴 are kept apart for testers (Tengbo, 2026-12-06): a change only to 轻伴 says so in its first sentence (start it with "轻伴 (China edition):" or name the China edition), and Bluemoon's TestFlight "What to Test" leaves it out (`mobile/tool/testflight_external.mjs`). A change to both does not name 轻伴 in its first sentence.
 
+## 0.333.1
+
+- **design** 轻伴 (China edition): on Days (日子) the number of fasts, 断食次数, stands further to the right. It was too close to the hours beside it. Tengbo, 2026-12-28: "我们是不是可以把这个断时次数稍微往右移一点？是不是贴太近了？"
+  - It is now in line with the tile under it on the right, 平均时长, as the hours are with the tile on the left.
+  - With a thousand hours or more the count moves on by itself, so there is always room between the two, and on a small phone both numbers become a little smaller together, never only one of them.
+  - 节后轻断季's Days, where the two stand in a card, is as it was.
+- Tested: `qingban_days_totals_test` (new: five phone widths in the app's own letters, 5,120 hours in 320 fasts on phones 320 to 393 wide, large text), `qingban_days_test`, `qingban_first_day_test`, `days_test`, `season_days_test`, `version_test`, `flutter analyze`, and real pages of 轻伴 in a browser at 320, 360, 393 and 430 wide, by day and at night. Not on a phone.
+
 ## 0.333.0
 
 - **design** The sky on Today wears the colours of the team's Figma file now, all day and all night. Tengbo, 2026-12-28: "have you seen what they use the color for the sky? On the figma", and after seeing both on real pages: "actually do everything with Figma set up". Both apps, and Days in 轻伴, which stands on the same sky.
