@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../core/core.dart';
 import '../core/edition.dart';
 import '../core/ramadan.dart' show ramadanOn;
+import '../native/follow.dart';
 import '../native/haptics.dart';
 import '../state/ram.dart';
 import '../state/season.dart';
@@ -116,6 +117,7 @@ class PhoneCheck extends StatelessWidget {
                 if (!isChina && ramadanOn) _ramPreview(context, p),
                 // 轻伴's 节后轻断季 runs 14 February to 6 March 2027: until then testers pretend today is one of its days
                 if (isChina) _springPreview(context, p),
+                if (!isChina) _FollowRow(store: store),
               ],
             ),
           ),
@@ -196,4 +198,46 @@ class PhoneCheck extends StatelessWidget {
     'warn' => L(c, 'Check this change', '确认更改'),
     _ => k,
   };
+}
+
+/// "Follow 轻伴's fast" (native/follow.dart): only on an iPhone that has both apps.
+class _FollowRow extends StatefulWidget {
+  final Store store;
+  const _FollowRow({required this.store});
+  @override
+  State<_FollowRow> createState() => _FollowRowState();
+}
+
+class _FollowRowState extends State<_FollowRow> {
+  @override
+  void initState() {
+    super.initState();
+    FollowCn.look(widget.store, peek: true);
+  }
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: FollowCn.there,
+    builder: (context, there, _) {
+      final on = FollowCn.on(widget.store);
+      if (!there && !on) return const SizedBox.shrink();
+      return CupertinoListSection.insetGrouped(
+        header: Text(L(context, 'BOTH APPS ON THIS IPHONE', '这台手机上有两个 App')),
+        footer: Text(
+          L(
+            context,
+            'A fast you start, change or end in 轻伴 does the same here the next time you open Bluemoon. Nothing goes back to 轻伴.',
+            '你在轻伴里开始、修改或结束断食，下次打开 Bluemoon 时，这里也会一样。不会反过来改动轻伴。',
+          ),
+        ),
+        children: [
+          CupertinoListTile(
+            key: const ValueKey('followCn'),
+            title: Text(L(context, 'Follow 轻伴’s fast', '跟随轻伴的断食')),
+            trailing: CupertinoSwitch(value: on, activeTrackColor: Palette.of(context).tint, onChanged: (v) => FollowCn.set(widget.store, v)),
+          ),
+        ],
+      );
+    },
+  );
 }

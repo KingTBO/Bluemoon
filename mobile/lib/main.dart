@@ -9,6 +9,7 @@ import 'native/live.dart';
 import 'native/notify.dart';
 import 'native/push.dart';
 import 'native/sounds.dart';
+import 'native/follow.dart';
 import 'native/group_widget.dart';
 import 'native/home_widgets.dart';
 import 'native/takeout_shield.dart';
@@ -83,6 +84,8 @@ Future<void> main() async {
   // the Home Screen and Lock Screen widgets (轻伴 first; docs/widgets.md): hands them the fast, the sky and the 节气
   HomeWidgets.attach(store);
   GroupWidget.attach(store);
+  // the test page's switch "Follow 轻伴's fast" (Bluemoon on an iPhone that has both apps)
+  FollowCn.attach(store);
   // 轻伴's 断食时挡外卖 (iPhone): reads its state for Me and keeps her 15 minutes a week; the shield itself follows the
   // widgets' snapshot
   TakeoutShield.i.attach(store);

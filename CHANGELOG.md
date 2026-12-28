@@ -16,6 +16,13 @@ Bluemoon and the China edition 轻伴 are kept apart for testers (Tengbo, 2026-1
 - **docs** The rule in CLAUDE.md, `docs/china-edition.md` and `docs/design-decisions.md`.
 - Tested: `qingban_pill_test` (the window's words at four points of a fast, going on with the minute, closing by itself when the fast ends, four phone widths, large text, Reduce Motion), `qingban_moon_words_test` (the pill, its sheet, and the moon still open after it), `moon_closeup_test`, `moon_wallpaper_test`, `qingban_today_test`, `qingban_orbit_test`, `qingban_sheets_test`, `qingban_stars_test`, `qingban_light_test`, `qingban_day_test`, `qingban_rest_test`, `qingban_first_day_test`, `season_today_test`, `season_moment_test`, `today_pull_test`, `today_test`, `alignment_test`, `version_test`, `flutter analyze`, and real pages of 轻伴 in a browser at 360, 375 and 393 wide, by day, at night and in 节后轻断季. Not on a phone.
 
+## 0.333.2
+
+- **chore** A switch on the test page for someone who tests both apps on one iPhone: Bluemoon follows the fast in 轻伴. Tengbo, 2026-12-28: "I am testing both 轻伴 and bluemoon, and whenever I started my fasting on 轻伴 can I my bluemoon also follow on that?"
+  - It is off for everyone, and its row shows only where both apps are on the iPhone. A tap on the version line at the foot of Me opens the test page.
+  - The next time Bluemoon opens it starts, moves or ends its own fast as 轻伴 did, to the minute. It goes one way only, on the phone, and nothing goes through a server. What is then done in Bluemoon itself stays.
+- Tested: `follow_test` (new: start, start and goal changed, end, a fast begun and ended while Bluemoon was closed, under 10 minutes, a tap on 轻伴's widget not finished yet, a cheat day, Care mode, the row and its switch), `home_widgets_test`, `me_test`, `china_edition_test`, `version_test`, `flutter analyze`. Reading the other app's fast works only on a real iPhone with both apps, so that part is not seen yet.
+
 ## 0.333.1
 
 - **design** 轻伴 (China edition): on Days (日子) the number of fasts, 断食次数, stands further to the right. It was too close to the hours beside it. Tengbo, 2026-12-28: "我们是不是可以把这个断时次数稍微往右移一点？是不是贴太近了？"
