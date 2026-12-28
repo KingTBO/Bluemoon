@@ -32,8 +32,8 @@ picked "W2 头像" over the group's sky (pictures: `/mnt/project-files/fasting-a
 
 - A widget of its own, "Friends" (朋友), small and medium, on iPhone (`GroupWidget`, `GroupWidgetView` at the end of
   `mobile/ios/LightlyLive/HomeWidgets.swift`) and Android (`GroupWidgets.kt`, `res/layout/widget_group_*.xml`). The
-  same picture in both apps: the night sky, the faces of the group (the nine sky pictures, `Face_*` / `face_*`, drawn
-  from `SkyAvatar`), a gold ring round who is fasting or past the goal, dim for who is not fasting today, then the
+  same picture in both apps: the night sky, the faces of the group (Alicja's thirteen profile pictures since 0.329.0, `Face_*` / `face_*`, written by
+  `mobile/tool/avatars.py`), a gold ring round who is fasting or past the goal, dim for who is not fasting today, then the
   group's name and one line: "3 fasting now" (medium: "2 fasting · 1 reached goal"), "No one fasting right now".
   Small: two rows of three, and past six people the sixth place says "+5". Medium: one row, smaller faces past six, and past eight the eighth place says "+3" (the row must fit the narrowest phone).
 - What it gets (`GroupWidget.payload` in `mobile/lib/native/group_widget.dart`): the first group's name, `until`, and

@@ -11,7 +11,7 @@ import '../core/now.dart';
 import '../state/friends.dart';
 import '../state/ram.dart';
 import '../state/store.dart';
-import '../ui/avatars.dart';
+import '../core/avatar.dart';
 
 /// The group's Home Screen widget (0.263.0; Tengbo, 2026-12-14: "不打开App也看到朋友", then "先D1吧" and picked
 /// "W2 头像" from pictures): the faces of one group in a row, lit for who is fasting, with the group's name and one line,
@@ -75,7 +75,7 @@ class GroupWidget {
       'until': ram ? now : (now + fresh < midnight ? now + fresh : midnight),
       'people': [
         for (final x in r.take(10))
-          [findAvatar(x['avatar'] as String?) != null ? x['avatar'] : defaultIcon(x['user_id'] as String? ?? ''), ram ? 'n' : state(x['status'])],
+          [avatarNowId(x['avatar'] as String?) ?? avatarDefault(x['user_id'] as String? ?? ''), ram ? 'n' : state(x['status'])],
       ],
     };
   }

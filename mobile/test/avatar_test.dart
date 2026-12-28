@@ -1,11 +1,11 @@
 // The profile picture (the web app's js/avatars.js and avatarSheet/cropSheet): which picture shows, the crop maths against the
-// web app's own answers, and the sheets: a sky picture, a locked one, a photo moved, scaled and kept as a JPEG, and Remove photo.
+// web app's own answers, and the sheets: a sky picture, a photo moved, scaled and kept as a JPEG, and Remove photo.
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:fasting_app/core/avatar.dart';
-import 'package:fasting_app/core/edition.dart';
 import 'package:fasting_app/core/jpeg.dart';
 import 'package:fasting_app/screens/avatar_sheets.dart';
 import 'package:fasting_app/ui/avatars.dart';
@@ -44,24 +44,23 @@ void main() {
         expect(got[j], closeTo(web[i][j], 1e-9), reason: 'fit $i value $j');
       }
     }
-    expect([for (final k in ['u1', 'a-b-c', 'tb@example.com', '9f1c2e3d-0000-4a4a-9999-123456789abc', '']) avatarDefault(k)], ['stars', 'stars', 'star', 'sunrise', 'crescent']);
+    expect([for (final k in ['u1', 'a-b-c', 'tb@example.com', '9f1c2e3d-0000-4a4a-9999-123456789abc', '']) avatarDefault(k)], ['star', 'star', 'star', 'sunrise', 'crescent'], reason: 'the place each account had, with the new picture in it');
     String c(Map<String, dynamic>? saved, String? key, String? ph, int done) {
       final p = chooseAvatar(saved, key: key, photo: ph, done: done);
       return [p.t, ?p.id, ?p.d].join(':');
     }
 
     expect(c(null, null, null, 0), 'none');
-    expect(c({'t': 'icon', 'id': 'tea'}, null, null, 0), 'icon:tea', reason: 'signed out, a picked picture still shows');
-    expect(c({'t': 'icon', 'id': 'eclipse'}, 'u1', null, 0), 'icon:eclipse', reason: 'Eclipse is open from the start (6 Dec 2026)');
-    expect(avatarDefaults, isNot(contains('eclipse')), reason: 'defaults stay as they were');
+    expect(c({'t': 'icon', 'id': 'moon2'}, null, null, 0), 'icon:moon2', reason: 'signed out, a picked picture still shows');
+    expect(c({'t': 'icon', 'id': 'tea'}, 'u1', null, 0), 'icon:redsun', reason: 'a picture of before 0.329.0 shows the one that took its place');
     expect(c({'t': 'google'}, 'u2', 'p', 0), 'google');
     expect(c({'t': 'google'}, 'u2', null, 0), 'icon:lantern', reason: 'no Google photo any more');
     expect(c(null, 'u3', 'p', 0), 'google', reason: 'a Google account starts with its own photo');
     expect(c({'t': 'photo', 'd': 'data:x'}, null, null, 0), 'photo:data:x');
-    expect(c({'t': 'icon', 'id': 'nope'}, 'u4', null, 0), 'icon:drop');
+    expect(c({'t': 'icon', 'id': 'nope'}, 'u4', null, 0), 'icon:blue4');
   });
 
-  testWidgets('Me’s picture opens Profile picture; a sky picture is kept; Eclipse is open from the start', (t) async {
+  testWidgets('Me’s picture opens Profile picture; a picture is kept, all are open from the start', (t) async {
     final s = await openMe(t);
     expect(find.byType(AvatarView), findsOneWidget);
     // the camera mark sits on the picture's lower right, 3 points out
@@ -72,22 +71,22 @@ void main() {
     expect(find.text('Profile picture'), findsOneWidget);
     expect(find.text('Choose from photos'), findsOneWidget);
     expect(k('avRemove'), findsNothing, reason: 'no photo yet');
-    // three to a row, each centred in its third of the sheet
+    // thirteen in rows of four, five and four, each row centred, none locked
     final w = t.getSize(find.byType(CupertinoApp)).width;
-    for (var i = 0; i < 9; i++) {
-      final id = avatarIds[i].$1, tile = r(t, 'avt-$id');
-      near(tile.width, 72, '$id size');
-      near(tile.center.dx, 16 + (w - 32) / 6 * (2 * (i % 3) + 1), '$id centred in its third');
+    var i = 0;
+    for (final n in AvatarGrid.rows) {
+      final row = [for (var x = 0; x < n; x++) r(t, 'avt-${avatarIds[i++].$1}')];
+      near((row.first.left + row.last.right) / 2, w / 2, 'the row is centred');
+      expect(row.map((x) => x.top).toSet(), hasLength(1), reason: 'the row lines up');
+      expect(row.first.width, greaterThanOrEqualTo(44));
     }
-    near(r(t, 'avt-crescent').top, r(t, 'avt-sunrise').top, 'a row lines up');
-    near(r(t, 'avt-star').top - r(t, 'avt-crescent').bottom, 16, 'rows 16 apart');
-    // no picture is locked any more: no lock on Eclipse at 3 fasts
-    expect(find.descendant(of: k('avt-eclipse'), matching: find.byType(ColorFiltered)), findsNothing);
+    expect(i, avatarIds.length);
+    expect(find.descendant(of: k('avGrid'), matching: find.byType(ColorFiltered)), findsNothing);
     expect(s.avatar, isNull);
-    await tapK(t, 'avt-tea', 800);
-    expect(s.avatar, {'t': 'icon', 'id': 'tea'});
+    await tapK(t, 'avt-blue2', 800);
+    expect(s.avatar, {'t': 'icon', 'id': 'blue2'});
     expect(find.text('Profile picture'), findsNothing, reason: 'the sheet closed');
-    expect(t.widget<AvatarView>(find.byType(AvatarView)).pick.id, 'tea');
+    expect(t.widget<AvatarView>(find.byType(AvatarView)).pick.id, 'blue2');
   });
 
   testWidgets('a photo is moved and scaled under the circle, kept as a 256 x 256 JPEG, and can be removed', (t) async {
@@ -149,11 +148,62 @@ void main() {
     await step(t, 3000);
   });
 
-  test('the joined-stars picture is 星宿 in 轻伴, 星座 in Bluemoon (copy review, 0.264.1)', () {
-    addTearDown(() => editionOverride = null);
-    expect(findAvatar('stars')!.zh, '星座');
-    editionOverride = Edition.china;
-    expect(findAvatar('stars')!.zh, '星宿');
-    expect(findAvatar('full')!.zh, '满月');
+  // ---------- Alicja's pictures (0.329.0) ----------
+  test('the thirteen pictures: one list everywhere, a file each for the app and both widgets, the server knows them', () {
+    final ids = [for (final a in avatarIds) a.$1];
+    expect(ids, hasLength(13));
+    expect(ids.toSet(), hasLength(13));
+    expect([for (final a in avatarList) a.id], ids);
+    expect(AvatarGrid.rows.reduce((a, b) => a + b), ids.length);
+    for (final all in [avatarList.map((a) => a.en), avatarList.map((a) => a.zh)]) {
+      expect(all.toSet(), hasLength(13), reason: 'a screen reader tells them apart');
+    }
+    final kt = File('android/app/src/main/kotlin/app/fasting/fasting_app/GroupWidgets.kt').readAsStringSync();
+    final swift = File('ios/LightlyLive/HomeWidgets.swift').readAsStringSync();
+    final sql = [for (final f in ['friends.sql', 'friends_avatars.sql']) File('../supabase/$f').readAsStringSync()];
+    for (final id in ids) {
+      expect(File('assets/avatars/$id.webp').existsSync(), isTrue, reason: id);
+      expect(File('ios/LightlyLive/Assets.xcassets/Face_$id.imageset/face_$id.png').existsSync(), isTrue, reason: id);
+      expect(File('android/app/src/main/res/drawable-nodpi/face_$id.png').existsSync(), isTrue, reason: id);
+      expect(kt, contains('"$id" to R.drawable.face_$id'));
+      for (final s in sql) {
+        expect(s, contains("'$id'"));
+      }
+    }
+    // the old ones are read for good, in the app and in what a widget was left with
+    for (final MapEntry(key: was, value: now) in avatarOld.entries) {
+      expect(ids, isNot(contains(was)));
+      expect(findAvatar(was)!.id, now);
+      expect(kt, contains('"$was" to R.drawable.face_$now'));
+      expect(swift, contains('"$was": "$now"'));
+    }
+    expect(findAvatar('nope'), isNull);
+    expect(findAvatar(null), isNull);
   });
+
+  for (final w in [320.0, 360.0, 375.0, 412.0, 430.0]) {
+    testWidgets('the pictures fit a phone ${w.round()} wide: 16 at the sides, 44 to tap, the ring clear of its neighbours', (t) async {
+      await t.binding.setSurfaceSize(Size(w, 800));
+      addTearDown(() => t.binding.setSurfaceSize(null));
+      final at = <String, Rect>{};
+      await t.pumpWidget(Directionality(
+        textDirection: TextDirection.ltr,
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: AvatarGrid(tile: (a, size) => SkyAvatar(a.id, key: ValueKey(a.id), size: size))),
+        ),
+      ));
+      for (final (id, _) in avatarIds) {
+        at[id] = t.getRect(find.byKey(ValueKey(id)));
+      }
+      for (final MapEntry(key: id, value: b) in at.entries) {
+        expect(b.width, greaterThanOrEqualTo(44), reason: id);
+        expect(b.left, greaterThanOrEqualTo(16), reason: id);
+        expect(b.right, lessThanOrEqualTo(w - 16), reason: id);
+        for (final o in at.entries.where((o) => o.key != id)) {
+          expect(b.inflate(5.5).overlaps(o.value), isFalse, reason: '$id and ${o.key}');
+        }
+      }
+    });
+  }
 }
