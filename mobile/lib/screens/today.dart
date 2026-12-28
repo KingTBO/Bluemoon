@@ -25,6 +25,7 @@ import '../ui/icons.dart';
 import '../ui/ph.dart';
 import '../ui/l10n.dart';
 import '../ui/moon_closeup.dart';
+import '../ui/fasted_window.dart';
 import '../ui/moon_still.dart';
 import '../ui/orb.dart';
 import '../ui/sheet.dart';
@@ -131,11 +132,13 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
   /// they fade; after Start, "See how your body is doing" takes the same room.
   int? _wordsVisit; // the visit they were shown in; the room goes on the next one
   Timer? _upTimer;
-  final _stackKey = GlobalKey(debugLabel: 'todayStack'), _planKey = GlobalKey(debugLabel: 'planChip'), _upKey = GlobalKey(debugLabel: 'upHint');
+  final _stackKey = GlobalKey(debugLabel: 'todayStack'), _planKey = GlobalKey(debugLabel: 'planChip'), _pillKey = GlobalKey(debugLabel: 'navPill'), _upKey = GlobalKey(debugLabel: 'upHint');
   Map<String, Rect> _rects = const {};
 
   Store get s => widget.store;
   int get now => TodayScreen.clock();
+
+  bool _peeking = false; // the small window behind 轻伴's pill is open
 
   @override
   void initState() {
@@ -151,6 +154,12 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
 
     schedule();
     MoonCloseUp.onOpen = () => s.hintDo('pull');
+    if (isChina) {
+      MoonCloseUp.onPlace = () {
+        final c = _planKey.currentContext;
+        if (c != null) skySheet(c, s, plain: true);
+      };
+    }
     // the stage line on a widget or the Live Activity (0.247.0): "Your body now" over Today
     s.showBody = () {
       // after the tab has turned to Today
@@ -188,6 +197,7 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
     _qbMotion.dispose();
     _skyHeld.dispose();
     MoonCloseUp.onOpen = null;
+    MoonCloseUp.onPlace = null;
     if (s.showBody != null) s.showBody = null;
     if (s.showOrb != null) s.showOrb = null;
     if (s.showPass != null) s.showPass = null;
@@ -780,49 +790,37 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
       mi = MoonInfo(pill: mi.pill.replaceFirst(skyName, '元宵'), cap: mi.cap, time: mi.time, spoken: mi.spoken, lantern: true, greet: '元宵快乐，月亮圆满。');
     }
     // 轻伴's moon page (0.288.0; Tengbo, 2026-12-21: "如果这个说明清楚了 就不需要剩余时间了"): the pill says the fast in two
-    // plain lines with a ring, in hours. Under the moon, since 0.304.0, one sentence for where the fast is, over the
+    // plain lines with a ring, in hours; since 0.334.0 the pill names the place and the sky's next turn as Today's does
+    // with no fast, and the fast is in the small window behind Today's pill (_fastedPeek). Under the moon, since 0.304.0, one sentence for where the fast is, over the
     // 农历 date (Tengbo, 2026-12-23: "可以把时钟去掉 然后换一些 比较激励人的话语", picked "乙 留农历日期"). No clock and no
     // countdown there (lib/ui/moon_still.dart, lib/core/still_words.dart).
     if (isChina) {
       final lu = lunarOf(dayKey(t)), nowD = DateTime.fromMillisecondsSinceEpoch(t);
       final date = '${lu != null ? '${lu.name} · ' : ''}周${const ['一', '二', '三', '四', '五', '六', '日'][nowD.weekday - 1]}';
-      final sky1 = mi.lantern ? '元宵' : skyName, minute = nowD.hour * 60 + nowD.minute;
+      final minute = nowD.hour * 60 + nowD.minute;
       // a count of days that goes up by one at each midnight of the phone
       int dayNo(int ms) {
         final d = DateTime.fromMillisecondsSinceEpoch(ms);
         return DateTime.utc(d.year, d.month, d.day).millisecondsSinceEpoch ~/ 86400000;
       }
 
-      MoonStill st;
+      final String say;
       if (mode == 'fast' && !brk && !chd && bigText == null) {
-        final done = el >= goal, began = DateTime.fromMillisecondsSinceEpoch(cur!.start);
-        final goalTxt = goal == goal.roundToDouble() ? '${goal.round()}' : goal.toStringAsFixed(1);
-        final scene = stillScene(fasting: true, el: math.max(el, 0), goal: goal, hour: nowD.hour, care: s.care);
-        st = MoonStill(
-          top: '$sky1 · ${_fastedCn(el)}',
-          sub: done ? '目标 $goalTxt 小时 · 已达成' : '目标 $goalTxt 小时 · 已完成 ${(el / goal * 100).floor()}%',
-          ring: done ? 1 : (el / goal).clamp(0.0, 1.0),
-          // the day the fast began, so its sentence does not change at midnight
-          say: stillSay(
-            scene,
-            dayNo(cur.start),
-            morning: began.hour >= 5 && began.hour < 11,
-            // never for a long fast: nothing praises going longer
-            first: goal < stillLongH && !s.fasts.any((f) => f.ended && isDone(f) && f.goalH + 1e-6 >= goal),
-          ),
-          date: date,
-          minute: minute,
+        final began = DateTime.fromMillisecondsSinceEpoch(cur!.start);
+        // the day the fast began, so its sentence does not change at midnight
+        say = stillSay(
+          stillScene(fasting: true, el: math.max(el, 0), goal: goal, hour: nowD.hour, care: s.care),
+          dayNo(cur.start),
+          morning: began.hour >= 5 && began.hour < 11,
+          // never for a long fast: nothing praises going longer
+          first: goal < stillLongH && !s.fasts.any((f) => f.ended && isDone(f) && f.goalH + 1e-6 >= goal),
         );
       } else if (mode == 'eat' && !brk && !chd && bigText == null && clock != null) {
-        // the eating window: no ring and no countdown, the next fast as a clock time
-        final scene = stillScene(fasting: false, eating: true, lastDone: le == null || isDone(le), care: s.care);
-        st = MoonStill(top: '$sky1 · 进食中', sub: '下次断食 $clock', say: stillSay(scene, dayNo(le?.end ?? t)), date: date, minute: minute);
+        say = stillSay(stillScene(fasting: false, eating: true, lastDone: le == null || isDone(le), care: s.care), dayNo(le?.end ?? t));
       } else {
-        // no fast: Today's own words in the pill's second line, never a call to start
-        final own = bigText != null ? '$k · $bigText' : (clock != null ? '$k $clock' : (alt.isEmpty ? k : '$k · $alt'));
-        st = MoonStill(top: sky1, sub: own, say: stillSay(StillScene.rest, dayNo(t)), date: date, minute: minute);
+        say = stillSay(StillScene.rest, dayNo(t));
       }
-      mi = MoonInfo(pill: mi.pill, cap: mi.cap, time: mi.time, spoken: mi.spoken, lantern: mi.lantern, greet: mi.greet, still: st);
+      mi = MoonInfo(pill: mi.pill, cap: mi.cap, time: mi.time, spoken: mi.spoken, lantern: mi.lantern, greet: mi.greet, still: MoonStill(place: placeWord(s.place, true), turn: '$evZh ${clockH(turnAt)}', say: say, date: date, minute: minute));
     }
     if (_moonInfo.value != mi) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -1265,7 +1263,8 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
                       onClose: () => setState(() => s.hintDo('plan')),
                     ),
                   ),
-                if (hint == 'sky')
+                // its arrow points at the place and the next turn, which 轻伴's pill has only with no fast
+                if (hint == 'sky' && fasted == null)
                   Positioned(
                     left: 16,
                     top: navBottom + 4,
@@ -1276,7 +1275,7 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
                       title: skyTipT,
                       message: skyTipM,
                       arrowX: 22,
-                      onTap: () => skySheet(context, s, fasting: fasted != null),
+                      onTap: () => skySheet(context, s),
                       onClose: () => setState(() => s.hintDo('sky')),
                     ),
                   ),
@@ -1390,12 +1389,38 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
   /// How long a fast has run, in whole hours (minutes in its first hour): 轻伴's pill and its close-up say it alike.
   static String _fastedCn(double el) => '已断食 ${el < 1 ? '${math.max(0, (el * 60).floor())} 分钟' : '${el.floor()} 小时'}';
 
+  /// The fast as the small window behind 轻伴's pill says it (lib/ui/fasted_window.dart): to the minute, and how much of
+  /// the goal that is, "已达成" from the goal on. Null with no fast.
+  Fasted? _fastedPeek() {
+    final cur = s.cur;
+    if (cur == null) return null;
+    final el = math.max(0.0, (Now.ms() - cur.start) / H), min = (el * 60).floor(), done = el >= cur.goalH;
+    return (top: '已断食 ${min < 60 ? '$min 分钟' : hmTxt(min, true)}', sub: done ? '已达成' : '已完成 ${(el / cur.goalH * 100).floor()}%', p: done ? 1.0 : el / cur.goalH);
+  }
+
+  Future<void> _openFasted(SkyTheme c) async {
+    final pill = _pillKey.currentContext?.findRenderObject() as RenderBox?, plan = _planKey.currentContext?.findRenderObject() as RenderBox?;
+    if (pill == null || _peeking || _fastedPeek() == null) return;
+    Haptics.play('light');
+    setState(() => _peeking = true);
+    await showFasted(
+      context,
+      from: pill.localToGlobal(Offset.zero) & pill.size,
+      right: plan == null ? double.infinity : plan.localToGlobal(Offset.zero).dx - 8,
+      c: c,
+      read: _fastedPeek,
+    );
+    if (mounted) setState(() => _peeking = false);
+  }
+
   /// The bar over the sky: what the sky is and its next turn on the left, the plan on the right. With [place] (轻伴) the
   /// left pill names the place instead of the sky, or the turn alone where the place has no name, and shows no info sign.
   ///
   /// With [fasted] (轻伴, while a fast runs; 0.321.0) the pill says only how long she has fasted, in whole hours (Tengbo,
   /// 2026-12-27: "最好能让人知道 就是已经断了多少时间"). The place and the turn stood under it in small letters until 0.331.0
-  /// (Tengbo, 2026-12-28: "有点太拥挤了 还是把下面的location和日出日落给去掉吧"); a tap opens the sheet that has them.
+  /// (Tengbo, 2026-12-28: "有点太拥挤了 还是把下面的location和日出日落给去掉吧"); a tap opens the pill
+  /// into a small window that says it to the minute with the share of the goal (0.334.0, [_openFasted]); the place and both
+  /// times are behind the pill of the close-up.
   Widget _nav(SkyTheme c, bool moonNow, String skyName, String skyTxt, String chip, bool zh, {bool plan = true, String? place, String? fasted}) {
     final name = place ?? skyName;
     return Padding(
@@ -1406,11 +1431,12 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
           Flexible(
             child: Semantics(
               button: true,
-              label: '${fasted ?? '${name.isEmpty ? '' : '$name, '}$skyTxt'}. ${_l('Opens an explanation.', '打开说明。')}',
+              label: '${fasted ?? '${name.isEmpty ? '' : '$name, '}$skyTxt'}. ${fasted != null ? '打开进度。' : _l('Opens an explanation.', '打开说明。')}',
               excludeSemantics: true,
               child: GestureDetector(
-                onTap: () => skySheet(context, s, fasting: fasted != null),
-                child: QbLift(c: c, kind: QbLiftKind.pill, child: Glass(
+                onTap: () => fasted != null ? _openFasted(c) : skySheet(context, s),
+                // while its window is open the pill steps aside, so there is only ever one
+                child: Visibility.maintain(key: _pillKey, visible: !_peeking, child: QbLift(c: c, kind: QbLiftKind.pill, child: Glass(
                   key: const ValueKey('navSky'),
                   color: c.glass,
                   radius: BorderRadius.circular(999),
@@ -1478,7 +1504,7 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
                     ),
                     ),
                   ),
-                )),
+                ))),
               ),
             ),
           ),

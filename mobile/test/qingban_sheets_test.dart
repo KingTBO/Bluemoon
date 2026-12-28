@@ -246,11 +246,12 @@ void main() {
     });
 
     // The tests' clock is Oslo's, so 商丘's sun is up in Oslo's small hours (about 00:24 to 10:10 on this day).
+    // (with no fast: while one runs the pill opens its own small window since 0.334.0, qingban_pill_test.dart)
     testWidgets('by day: the same line, then the ring with the sun on its gold, how long the day is inside it and the two times beside it', (t) async {
-      await openFast(t, at: DateTime(2027, 1, 10, 3, 0), place: shangqiu);
+      await openFast(t, at: DateTime(2027, 1, 10, 3, 0), inH: null, lastH: 20, place: shangqiu);
       await open(t, 'navSky');
       expect(find.text('月亮和太阳'), findsOneWidget);
-      expect(find.text('商丘今天的日出和日落。'), findsOneWidget);
+      expect(find.text('顶部写的是商丘下一次日出或日落的时间，不是你的断食时间。'), findsOneWidget);
       expect(frame(t), const Color(0xFFFBF6EC));
       expect(find.byType(ValueRow), findsNothing, reason: 'the two rows of clock times became the picture');
       final ring = t.widget<DayRing>(k('skyRing'));
@@ -302,7 +303,7 @@ void main() {
     });
 
     testWidgets('by night the sun is a ring on the night\'s blue, and on an everyday page the sheet is the phone\'s own', (t) async {
-      await openFast(t, at: DateTime(2027, 1, 10, 22, 0), season: false, place: shangqiu);
+      await openFast(t, at: DateTime(2027, 1, 10, 22, 0), season: false, inH: null, lastH: 20, place: shangqiu);
       await open(t, 'navSky');
       final ring = t.widget<DayRing>(k('skyRing')), pal = Palette.of(t.element(find.text('月亮和太阳')));
       final now = dayRingAt(ring.rise, ring.set, ring.hour);
@@ -319,7 +320,7 @@ void main() {
     });
 
     testWidgets('where the sun does not rise there is no day to draw: the two rows stand, with a dash', (t) async {
-      await openFast(t, at: DateTime(2027, 1, 10, 12, 0), place: svalbard);
+      await openFast(t, at: DateTime(2027, 1, 10, 12, 0), inH: null, lastH: 20, place: svalbard);
       await open(t, 'navSky');
       expect(k('skyRing'), findsNothing);
       expect(find.byType(ValueRow), findsNWidgets(2));
@@ -329,7 +330,7 @@ void main() {
 
     testWidgets('narrow, wide and short phones, and the night\'s paper: nothing overflows', (t) async {
       for (final size in const [Size(360, 780), Size(430, 932), Size(375, 667)]) {
-        await openFast(t, at: DateTime(2027, 1, 10, 22, 0), size: size, place: shangqiu);
+        await openFast(t, at: DateTime(2027, 1, 10, 22, 0), size: size, inH: null, lastH: 20, place: shangqiu);
         await open(t, 'navSky');
         expect(frame(t), SpringColors.nightPaper);
         final ring = t.widget<DayRing>(k('skyRing'));
@@ -349,7 +350,7 @@ void main() {
     });
 
     testWidgets('it stands still: nothing in the sheet moves once it is open', (t) async {
-      await openFast(t, at: DateTime(2027, 1, 10, 22, 0), season: false, place: shangqiu);
+      await openFast(t, at: DateTime(2027, 1, 10, 22, 0), season: false, inH: null, lastH: 20, place: shangqiu);
       await open(t, 'navSky');
       final before = t.widget<DayRing>(k('skyRing'));
       await step(t, 3000);

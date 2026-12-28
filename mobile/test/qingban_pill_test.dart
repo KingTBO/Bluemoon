@@ -1,7 +1,8 @@
 // 轻伴's pill at the top left of Today (0.301.0; Tengbo, 2026-12-22, of 「深夜 · 日出 06:36」: "有点多余 … 阐明的过多了。
 // 我们有多样的东西去阐明一件事情", picked "乙 地点加日出" from real pages): the sky and the disc already say that it is
 // night, so the pill names where this sky is and its next turn, 「商丘 · 日出 06:53」, with no info sign. A tap opens the
-// same sheet. While a fast runs it says only how long she has fasted, 「已断食 9 小时」 (0.321.0, alone since 0.331.0).
+// same sheet. While a fast runs it says only how long she has fasted, 「已断食 9 小时」 (0.321.0, alone since 0.331.0), and a
+// tap opens it into a small window that says it to the minute with the share of the goal (0.334.0).
 import 'package:fasting_app/core/core.dart';
 import 'package:fasting_app/core/edition.dart';
 import 'package:fasting_app/cloud/cloud.dart';
@@ -135,28 +136,83 @@ void main() {
         expect(k('navTurn'), findsNothing);
         expect(find.textContaining('商丘'), findsNothing);
         expect(find.textContaining(RegExp('日[出落]')), findsNothing);
-        expect(find.bySemanticsLabel('$say. 打开说明。'), findsOneWidget);
+        expect(find.bySemanticsLabel('$say. 打开进度。'), findsOneWidget);
         expect(t.getSize(k('navSky')).height, closeTo(44, .5), reason: 'as tall as before');
         await t.pumpWidget(const SizedBox());
       }
     });
 
-    testWidgets('a tap opens the sheet that has the place and both times, and its line speaks of no small letters', (t) async {
-      await openFast(t, at: noon, inH: 9.2, season: false, place: shangqiu);
-      await t.tap(k('navSky'));
-      await step(t, 800);
-      expect(find.text('月亮和太阳'), findsOneWidget);
-      expect(find.text('商丘今天的日出和日落。'), findsOneWidget);
-      expect(find.text('日出'), findsOneWidget);
-      expect(find.text('日落'), findsOneWidget);
+    // Tengbo, 2026-12-28, of the sheet 月亮和太阳 behind it: "打开之后现在是日落的日出的时间其实不是很对 … 它就一个窗口，就告诉你是这样子"
+    testWidgets('a tap opens a small window where the pill stands: the hours to the minute and the share of the goal, and no more', (t) async {
+      for (final (h, goal, top, sub) in const [
+        (.3, 16, '已断食 18 分钟', '已完成 1%'),
+        (9.4, 16, '已断食 9 小时 24 分', '已完成 58%'),
+        (17.5, 16, '已断食 17 小时 30 分', '已达成'),
+        (33.2, 36, '已断食 33 小时 12 分', '已完成 92%'),
+      ]) {
+        await openFast(t, at: noon, inH: h, goal: goal, season: false, place: shangqiu);
+        final pill = t.getRect(k('navSky'));
+        await t.tap(k('navSky'));
+        await step(t, 600);
+        expect(words(t, 'fastedTop'), top);
+        expect(words(t, 'fastedSub'), sub);
+        expect(find.bySemanticsLabel('$top，$sub'), findsOneWidget);
+        expect(find.text('月亮和太阳'), findsNothing);
+        final w = t.getRect(k('fastedWindow'));
+        expect(w.topLeft, offsetMoreOrLessEquals(pill.topLeft, epsilon: .5));
+        expect(find.descendant(of: k('fastedWindow'), matching: find.byType(Text)), findsNWidgets(2), reason: 'no goal hours, no name of the sky');
+        await t.tapAt(const Offset(200, 700));
+        await step(t, 600);
+        expect(k('fastedWindow'), findsNothing);
+        expect(words(t, 'navFasted'), startsWith('已断食'));
+        await t.pumpWidget(const SizedBox());
+      }
     });
 
-    testWidgets('with no city near, the sheet says it without one', (t) async {
-      await openFast(t, at: noon, inH: 9.2, season: false, place: desert);
+    testWidgets('it goes on with the minute, a tap on it closes it, and it goes when the fast ends', (t) async {
+      final s = await openFast(t, at: noon, inH: 9.4, season: false, place: shangqiu);
       await t.tap(k('navSky'));
-      await step(t, 800);
-      expect(find.text('今天的日出和日落。'), findsOneWidget);
+      await step(t, 600);
+      expect(words(t, 'fastedTop'), '已断食 9 小时 24 分');
+      await t.pump(const Duration(seconds: 61));
+      await t.pump();
+      expect(words(t, 'fastedTop'), '已断食 9 小时 25 分');
+      await t.tap(k('fastedWindow'));
+      await step(t, 600);
+      expect(k('fastedWindow'), findsNothing);
+      await t.tap(k('navSky'));
+      await step(t, 600);
+      expect(k('fastedWindow'), findsOneWidget);
+      s.cur = null;
+      s.refresh();
+      await step(t, 2200);
+      expect(k('fastedWindow'), findsNothing);
+      expect(t.takeException(), isNull);
     });
+
+    for (final size in const [Size(360, 760), Size(375, 667), Size(393, 852), Size(430, 932)]) {
+      for (final scale in const [1.0, 1.6]) {
+        testWidgets('it fits at ${size.width.round()} wide, text × $scale: clear of the plan, nothing cut, with Reduce Motion too', (t) async {
+          t.platformDispatcher.textScaleFactorTestValue = scale;
+          t.platformDispatcher.accessibilityFeaturesTestValue = FakeAccessibilityFeatures(disableAnimations: scale > 1);
+          addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+          addTearDown(t.platformDispatcher.clearAccessibilityFeaturesTestValue);
+          await openFast(t, at: noon, inH: 33.7, goal: 36, season: false, size: size, place: shangqiu);
+          await t.tap(k('navSky'));
+          await step(t, 600);
+          final w = t.getRect(k('fastedWindow')), plan = t.getRect(k('navPlan'));
+          expect(w.left, closeTo(16, .5));
+          expect(w.right, lessThanOrEqualTo(plan.left - 8 + .5));
+          expect(w.height, inInclusiveRange(44, 100));
+          for (final key in const ['fastedTop', 'fastedSub']) {
+            expect(t.renderObject<RenderParagraph>(k(key)).didExceedMaxLines, isFalse);
+            final r = t.getRect(k(key));
+            expect(r.right, lessThanOrEqualTo(w.right - 12));
+          }
+          expect(t.takeException(), isNull);
+        });
+      }
+    }
 
     testWidgets('it is said once: the middle of the card is what is left, and a tap does not turn it', (t) async {
       final s = await openFast(t, at: noon, inH: 9.2, season: false, place: shangqiu);

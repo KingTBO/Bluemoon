@@ -33,7 +33,7 @@ class MoonInfo {
   final bool lantern;
   final String greet;
 
-  /// 轻伴's moon page (0.288.0, lib/ui/moon_still.dart): the pill explains itself in two lines and the lower half is a
+  /// 轻伴's moon page (0.288.0, lib/ui/moon_still.dart): the pill names the place (0.334.0) and the lower half is a
   /// sentence over the 农历 date (0.304.0), in place of [pill], [cap] and [time]. Null in Bluemoon, whose close-up is as it was.
   final MoonStill? still;
   const MoonInfo({required this.pill, required this.cap, required this.time, required this.spoken, this.lantern = false, this.greet = '', this.still});
@@ -152,6 +152,9 @@ class MoonCloseUp extends StatefulWidget {
 
   /// Told whenever the close-up opens (Today marks its first-time hint for the pull down as done).
   static VoidCallback? onOpen;
+
+  /// 轻伴 (0.334.0): what a tap on the pill opens, Today's sheet 月亮和太阳.
+  static VoidCallback? onPlace;
 
   static bool open(BuildContext context, OrbState orb, ValueListenable<MoonInfo?> info, {bool pulled = false}) {
     if (_up || info.value == null) return false;
@@ -646,6 +649,19 @@ class _MoonCloseUpState extends State<MoonCloseUp> with TickerProviderStateMixin
                 Flexible(
                   child: Semantics(
                     container: true,
+                    button: still != null,
+                    label: still != null ? '${still.place.isEmpty ? '' : '${still.place}，'}${still.turn}。打开说明。' : null,
+                    excludeSemantics: still != null,
+                    onTap: still != null ? MoonCloseUp.onPlace : null,
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      excludeFromSemantics: true,
+                      onTap: still != null
+                          ? () {
+                              Haptics.play('light');
+                              MoonCloseUp.onPlace?.call();
+                            }
+                          : null,
                     child: Transform.translate(
                       offset: drift,
                       child: Glass(
@@ -653,8 +669,8 @@ class _MoonCloseUpState extends State<MoonCloseUp> with TickerProviderStateMixin
                         color: glass,
                         radius: BorderRadius.circular(999),
                         child: Container(
-                          constraints: BoxConstraints(minHeight: still != null && still.sub.isNotEmpty ? 52 : 44),
-                          padding: EdgeInsets.fromLTRB(still?.ring != null ? 12 : 14, 0, still != null ? 16 : 14, 0),
+                          constraints: const BoxConstraints(minHeight: 44),
+                          padding: EdgeInsets.symmetric(horizontal: still != null ? 16 : 14),
                           // as wide as its words, like Today's own pills
                           child: Align(
                             widthFactor: 1,
@@ -673,6 +689,7 @@ class _MoonCloseUpState extends State<MoonCloseUp> with TickerProviderStateMixin
                           ),
                         ),
                       ),
+                    ),
                     ),
                   ),
                 ),

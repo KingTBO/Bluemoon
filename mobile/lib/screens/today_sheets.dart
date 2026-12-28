@@ -555,13 +555,13 @@ class _LongSafetyState extends State<_LongSafety> {
 }
 
 // ---------- moon and sun ----------
-/// [fasting]: the pill it was opened from says only the fasted time (轻伴 while a fast runs, 0.331.0), so the sheet's line
-/// says what the sheet shows and where, and nothing of the top of Today.
-void skySheet(BuildContext context, Store s, {bool fasting = false}) {
+/// [plain]: opened from the pill of 轻伴's close-up (0.334.0), so the sheet's line says what the sheet shows and where, and
+/// nothing of the top of Today.
+void skySheet(BuildContext context, Store s, {bool plain = false}) {
   s.hintDo('sky');
   final cn = _cnLook(context);
   if (cn != null) {
-    showSheet(context, (c) => _cnWear(cn, _CnSky(s: s, cn: cn, fasting: fasting)), look: _cnFrame(cn));
+    showSheet(context, (c) => _cnWear(cn, _CnSky(s: s, cn: cn, plain: plain)), look: _cnFrame(cn));
     return;
   }
   showSheet(context, (c) {
@@ -587,8 +587,8 @@ void skySheet(BuildContext context, Store s, {bool fasting = false}) {
 class _CnSky extends StatelessWidget {
   final Store s;
   final CnBodyLook cn;
-  final bool fasting;
-  const _CnSky({required this.s, required this.cn, this.fasting = false});
+  final bool plain;
+  const _CnSky({required this.s, required this.cn, this.plain = false});
 
   /// How many steps the ring's colours take once round (a quarter of an hour each).
   static const steps = 96;
@@ -597,7 +597,7 @@ class _CnSky extends StatelessWidget {
   Widget build(BuildContext context) {
     final pal = Palette.of(context), now = _now(), sk = SkyNow.of(s, now), sun = sk.sun, zh = Lang.of(context);
     String l(String en, String z) => zh ? z : en;
-    final head = SheetHead(l('Moon and sun', '月亮和太阳'), lede: l('The top shows the next sunrise or sunset${placeWord(s.place, false).isEmpty ? '' : ' in ${placeWord(s.place, false)}'}. It’s not your fast.', fasting ? '${placeWord(s.place, true)}今天的日出和日落。' : '顶部写的是${placeWord(s.place, true)}下一次日出或日落的时间，不是你的断食时间。'));
+    final head = SheetHead(l('Moon and sun', '月亮和太阳'), lede: l('The top shows the next sunrise or sunset${placeWord(s.place, false).isEmpty ? '' : ' in ${placeWord(s.place, false)}'}. It’s not your fast.', plain ? '${placeWord(s.place, true)}今天的日出和日落。' : '顶部写的是${placeWord(s.place, true)}下一次日出或日落的时间，不是你的断食时间。'));
     if (sun.polar != null) {
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         head,
