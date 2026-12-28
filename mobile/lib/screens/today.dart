@@ -138,7 +138,8 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
   Store get s => widget.store;
   int get now => TodayScreen.clock();
 
-  bool _peeking = false; // the small window behind 轻伴's pill is open
+  final _peeking = ValueNotifier(false); // the small window behind 轻伴's pill is open: only the pill is drawn again, not the page
+  final _glyphKey = GlobalKey(debugLabel: 'navGlyph'), _hoursKey = GlobalKey(debugLabel: 'navHours');
 
   @override
   void initState() {
@@ -196,6 +197,7 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
     _moonInfo.dispose();
     _qbMotion.dispose();
     _skyHeld.dispose();
+    _peeking.dispose();
     MoonCloseUp.onOpen = null;
     MoonCloseUp.onPlace = null;
     if (s.showBody != null) s.showBody = null;
@@ -1395,22 +1397,31 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
     final cur = s.cur;
     if (cur == null) return null;
     final el = math.max(0.0, (Now.ms() - cur.start) / H), min = (el * 60).floor(), done = el >= cur.goalH;
-    return (top: '已断食 ${min < 60 ? '$min 分钟' : hmTxt(min, true)}', sub: done ? '已达成' : '已完成 ${(el / cur.goalH * 100).floor()}%', p: done ? 1.0 : el / cur.goalH);
+    return (head: _fastedCn(el), top: '已断食 ${min < 60 ? '$min 分钟' : hmTxt(min, true)}', sub: done ? '已达成' : '已完成 ${(el / cur.goalH * 100).floor()}%', p: done ? 1.0 : el / cur.goalH);
   }
 
-  Future<void> _openFasted(SkyTheme c) async {
-    final pill = _pillKey.currentContext?.findRenderObject() as RenderBox?, plan = _planKey.currentContext?.findRenderObject() as RenderBox?;
-    if (pill == null || _peeking || _fastedPeek() == null) return;
+  void _openFasted(SkyTheme c, Widget glyph) {
+    Rect? at(GlobalKey key) {
+      final b = key.currentContext?.findRenderObject() as RenderBox?;
+      return b == null || !b.hasSize ? null : MatrixUtils.transformRect(b.getTransformTo(null), Offset.zero & b.size);
+    }
+
+    final pane = at(_pillKey), small = at(_glyphKey), words = at(_hoursKey), plan = at(_planKey);
+    if (pane == null || small == null || words == null || _peeking.value || _fastedPeek() == null) return;
     Haptics.play('light');
-    setState(() => _peeking = true);
-    await showFasted(
+    _peeking.value = true;
+    showFasted(
       context,
-      from: pill.localToGlobal(Offset.zero) & pill.size,
-      right: plan == null ? double.infinity : plan.localToGlobal(Offset.zero).dx - 8,
+      from: (pane: pane, glyph: small, words: words),
+      right: plan == null ? double.infinity : plan.left - 8,
       c: c,
+      glyph: glyph,
+      type: DefaultTextStyle.of(_hoursKey.currentContext!).style,
       read: _fastedPeek,
+      gone: () {
+        if (mounted) _peeking.value = false;
+      },
     );
-    if (mounted) setState(() => _peeking = false);
   }
 
   /// The bar over the sky: what the sky is and its next turn on the left, the plan on the right. With [place] (轻伴) the
@@ -1423,6 +1434,7 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
   /// times are behind the pill of the close-up.
   Widget _nav(SkyTheme c, bool moonNow, String skyName, String skyTxt, String chip, bool zh, {bool plan = true, String? place, String? fasted}) {
     final name = place ?? skyName;
+    final glyph = SkyGlyph(moon: moonNow, rim: c.rim, glow: true, ink: c.paper);
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
       child: Row(
@@ -1434,9 +1446,9 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
               label: '${fasted ?? '${name.isEmpty ? '' : '$name, '}$skyTxt'}. ${fasted != null ? '打开进度。' : _l('Opens an explanation.', '打开说明。')}',
               excludeSemantics: true,
               child: GestureDetector(
-                onTap: () => fasted != null ? _openFasted(c) : skySheet(context, s),
+                onTap: () => fasted != null ? _openFasted(c, glyph) : skySheet(context, s),
                 // while its window is open the pill steps aside, so there is only ever one
-                child: Visibility.maintain(key: _pillKey, visible: !_peeking, child: QbLift(c: c, kind: QbLiftKind.pill, child: Glass(
+                child: ValueListenableBuilder(valueListenable: _peeking, builder: (context, open, pill) => Visibility.maintain(key: _pillKey, visible: !open, child: pill!), child: QbLift(c: c, kind: QbLiftKind.pill, child: Glass(
                   key: const ValueKey('navSky'),
                   color: c.glass,
                   radius: BorderRadius.circular(999),
@@ -1447,7 +1459,7 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
                       builder: (context, box) => Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        SkyGlyph(moon: moonNow, rim: c.rim, glow: true, ink: c.paper),
+                        KeyedSubtree(key: _glyphKey, child: glyph),
                         const SizedBox(width: 8),
                         if (fasted != null)
                           // with large text beside the plan the line shrinks rather than lose its hours
@@ -1455,11 +1467,14 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
                             child: FittedBox(
                               fit: BoxFit.scaleDown,
                               alignment: Alignment.centerLeft,
-                              child: Text(
-                                fasted,
-                                key: const ValueKey('navFasted'),
-                                maxLines: 1,
-                                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: c.ink, height: 1.2, fontFeatures: const [FontFeature.tabularFigures()]),
+                              child: KeyedSubtree(
+                                key: _hoursKey,
+                                child: Text(
+                                  fasted,
+                                  key: const ValueKey('navFasted'),
+                                  maxLines: 1,
+                                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: c.ink, height: 1.2, fontFeatures: const [FontFeature.tabularFigures()]),
+                                ),
                               ),
                             ),
                           )

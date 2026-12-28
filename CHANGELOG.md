@@ -6,6 +6,13 @@ Categories: **feature**, **fix**, **design**, **copy**, **docs**, **performance*
 
 Bluemoon and the China edition 轻伴 are kept apart for testers (Tengbo, 2026-12-06): a change only to 轻伴 says so in its first sentence (start it with "轻伴 (China edition):" or name the China edition), and Bluemoon's TestFlight "What to Test" leaves it out (`mobile/tool/testflight_external.mjs`). A change to both does not name 轻伴 in its first sentence.
 
+## 0.334.1
+
+- **fix** 轻伴 (China edition): the small window behind 「已断食 9 小时」 opens and closes smoothly. Tengbo, 2026-12-29: "这个小窗口 的动画效果看着有点卡卡的 尤其是从大窗口退回到小窗口的时候". Going back it stood nearly still for the first 0.2 seconds, then faded at once, and for a moment there was neither the window nor the pill.
+  - The two are one pane of glass now: it grows out of the pill and shrinks back into it. 「已断食 9 小时」 stays the whole way, the small moon turns into the ring, and only the minutes and the second line come and go.
+  - A tap while it still opens turns it round without a jolt. With Reduce Motion it only fades, as before.
+- Tested: `qingban_pill_test` (new: every frame of the way out and back: it moves at once, never jumps, begins and ends as the pill to the point, and one of the two is always there; turned round half way), `qingban_moon_words_test`, `qingban_today_test`, `qingban_orbit_test`, `qingban_sheets_test`, `first_hints_test`, `today_test`, `alignment_test`, `season_today_test`, `version_test`, `flutter analyze`, and old and new filmed frame by frame in a browser. Not on a phone.
+
 ## 0.334.0
 
 - **design** 轻伴 (China edition): on Today, a tap on 「已断食 9 小时」 at the top left opens a small window about the fast, and the large moon's top left names the place and the sunrise. Tengbo, 2026-12-28: "打开之后现在是日落的日出的时间其实不是很对 … 它就一个窗口，就告诉你是这样子 … 换到大月亮的时候呢 … 左上角就写的就是比如说奥斯陆，然后日出多少".
