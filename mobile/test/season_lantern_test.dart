@@ -39,13 +39,10 @@ void main() {
       expect(k('moonLanterns'), findsOneWidget);
       expect(find.byType(SkyLanterns), findsOneWidget);
       expect(find.text('元宵快乐，月亮圆满。'), findsOneWidget);
-      // the pill names the night; Today's season card under the close-up says 「今晚元宵 · …」 too (0.227.0), so the pill is
-      // found apart from that note (the test previews 元宵 night after noon by the real clock, when both show)
-      expect(
-        find.byWidgetPredicate((w) => w is Text && w.key != const ValueKey('springCardNote') && (w.data ?? '').startsWith('元宵 · ')),
-        findsOneWidget,
-        reason: 'the pill names the night',
-      );
+      // the greeting names the night; the pill is the place and the sky's next turn, as on every night (0.334.0; it said
+      // 「元宵 · 已断食 …」 before, when the pill still told the fast)
+      expect(t.widget<Text>(k('stillTurn')).data, matches(RegExp(r'^日[出落] \d\d:\d\d$')));
+      expect(find.textContaining('已断食').hitTestable(), findsNothing, reason: 'the fast is in the window behind the small moon\'s pill');
       await t.tap(k('moonClose'));
       await step(t, 1200);
       s.setSpringPreview(3, now);

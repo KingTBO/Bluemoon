@@ -280,7 +280,8 @@ package ("所有的都必须要打包设计"): `/mnt/project-files/fasting-app/c
   tool after changing a drawing. Tests: `test/season_tabs_test.dart`.
   元宵 night (`Store.springLanternNight`: noon of
   元宵 to noon the next day, moon up) gives the close-up a full moon, 孔明灯 (`lib/ui/sky_lanterns.dart`) and
-  「元宵快乐，月亮圆满。」 (`MoonInfo.lantern`, `greet`).
+  「元宵快乐，月亮圆满。」 (`MoonInfo.lantern`, `greet`). The pill keeps the place and the sunrise that night too
+  (0.334.0): the greeting names the night, once.
 - **Days** (0.206.0, `lib/ui/spring_days.dart`, `_spring`/`_springMonth`/`_springLine` in `days.dart`): the calendar card
   on cream paper; a month with season days gets the red 黄历 band with a toothed edge (Tengbo's "丙 黄历加灯笼"), and each
   season day is a lantern (`LanternCell`): lit for a day with a fast, pale without one, dashed for days to come, today
