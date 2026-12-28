@@ -52,7 +52,7 @@ void main() {
 
     expect(c(null, null, null, 0), 'none');
     expect(c({'t': 'icon', 'id': 'moon2'}, null, null, 0), 'icon:moon2', reason: 'signed out, a picked picture still shows');
-    expect(c({'t': 'icon', 'id': 'tea'}, 'u1', null, 0), 'icon:redsun', reason: 'a picture of before 0.329.0 shows the one that took its place');
+    expect(c({'t': 'icon', 'id': 'tea'}, 'u1', null, 0), 'icon:redsun', reason: 'a picture of before 0.330.0 shows the one that took its place');
     expect(c({'t': 'google'}, 'u2', 'p', 0), 'google');
     expect(c({'t': 'google'}, 'u2', null, 0), 'icon:lantern', reason: 'no Google photo any more');
     expect(c(null, 'u3', 'p', 0), 'google', reason: 'a Google account starts with its own photo');
@@ -148,7 +148,7 @@ void main() {
     await step(t, 3000);
   });
 
-  // ---------- Alicja's pictures (0.329.0) ----------
+  // ---------- Alicja's pictures (0.330.0) ----------
   test('the thirteen pictures: one list everywhere, a file each for the app and both widgets, the server knows them', () {
     final ids = [for (final a in avatarIds) a.$1];
     expect(ids, hasLength(13));

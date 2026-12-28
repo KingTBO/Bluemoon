@@ -9,7 +9,7 @@ const avatarPx = 256;
 /// What shows: a photo ([d] is its data URL), the Google account's own photo, one of the sky pictures ([id]), or the plain person.
 typedef AvatarPick = ({String t, String? id, String? d});
 
-/// The pictures, thirteen by Alicja (0.329.0; Tengbo, 2026-12-28: "Alicja designed all these icons for the profile, shall
+/// The pictures, thirteen by Alicja (0.330.0; Tengbo, 2026-12-28: "Alicja designed all these icons for the profile, shall
 /// we start to put them all in the app already to replace what we have before on both bluemoon & 轻伴"): id, and the
 /// finished fasts that open it (0 for open from the start, as every one is; Tengbo, 6 Dec 2026). In the picker's order:
 /// the four with a colour of their own, the five on blue, the four on black. Friends' server knows the same ids
@@ -20,7 +20,7 @@ const avatarIds = [
   ('full', 0), ('moon1', 0), ('moon2', 0), ('moon3', 0),
 ];
 
-/// The drawn pictures of before 0.329.0 that have no counterpart, and the one each became. They stay in people's saved
+/// The drawn pictures of before 0.330.0 that have no counterpart, and the one each became. They stay in people's saved
 /// data and on Friends' server, so they are read for good and never written any more.
 const avatarOld = {'stars': 'star', 'tea': 'redsun', 'drop': 'blue4', 'eclipse': 'moon3'};
 

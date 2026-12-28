@@ -18,7 +18,7 @@ create table if not exists public.profiles (
   display_name text not null check (char_length(btrim(display_name)) between 1 and 24),
   avatar text not null default 'crescent'
     check (avatar in ('redsun','sunrise','lantern','star','crescent','blue1','blue2','blue3','blue4','full','moon1','moon2','moon3',
-                      'stars','tea','drop')),  -- the last three are pictures of before 0.329.0 (friends_avatars.sql)
+                      'stars','tea','drop')),  -- the last three are pictures of before 0.330.0 (friends_avatars.sql)
   updated_at timestamptz not null default now()
 );
 

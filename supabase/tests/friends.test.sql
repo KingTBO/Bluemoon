@@ -31,7 +31,7 @@ do $$ declare ok boolean; m text; begin
   ok := false; begin perform public.upsert_profile(repeat('x', 25), 'crescent'); exception when others then ok := true; end; assert ok, 'name over 24';
   ok := false; begin perform public.upsert_profile('Eve', 'eclipse'); exception when others then ok := true; end; assert ok, 'eclipse is not a Friends avatar';
   ok := false; begin perform public.upsert_profile('Eve', 'google'); exception when others then ok := true; end; assert ok, 'only the pictures the app has';
-  ok := false; begin perform public.upsert_profile('Eve', 'moon3'); raise exception 'undo'; exception when others then ok := sqlerrm = 'undo'; end; assert ok, 'Alicja''s pictures are taken (0.329.0)';
+  ok := false; begin perform public.upsert_profile('Eve', 'moon3'); raise exception 'undo'; exception when others then ok := sqlerrm = 'undo'; end; assert ok, 'Alicja''s pictures are taken (0.330.0)';
 end $$;
 :as_a
 select public.upsert_profile('  Ana  ', 'crescent');

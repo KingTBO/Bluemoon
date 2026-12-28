@@ -1,4 +1,4 @@
-// The profile pictures: Me shows the one a person picked, Friends one for everybody. Thirteen by Alicja since 0.329.0
+// The profile pictures: Me shows the one a person picked, Friends one for everybody. Thirteen by Alicja since 0.330.0
 // (Figma "Bullshit UI", page Components), shipped as pictures and not drawn in code, because their soft shadows and grain
 // are part of them: assets/avatars/<id>.webp, written with the group widget's faces by tool/avatars.py. The default
 // picture for an account comes from its id, so each account starts with its own.

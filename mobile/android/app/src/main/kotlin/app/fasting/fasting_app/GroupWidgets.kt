@@ -42,7 +42,7 @@ object GroupWidgets {
         "blue2" to R.drawable.face_blue2, "blue3" to R.drawable.face_blue3, "blue4" to R.drawable.face_blue4,
         "full" to R.drawable.face_full, "moon1" to R.drawable.face_moon1, "moon2" to R.drawable.face_moon2,
         "moon3" to R.drawable.face_moon3,
-        // what an app before 0.329.0 left here, until the app is opened again (avatarOld in lib/core/avatar.dart)
+        // what an app before 0.330.0 left here, until the app is opened again (avatarOld in lib/core/avatar.dart)
         "stars" to R.drawable.face_star, "tea" to R.drawable.face_redsun, "drop" to R.drawable.face_blue4,
         "eclipse" to R.drawable.face_moon3,
     )
