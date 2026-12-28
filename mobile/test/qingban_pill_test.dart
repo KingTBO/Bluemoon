@@ -19,6 +19,9 @@ const shangqiu = Place('here', lat: 34.41, lon: 115.65);
 const desert = Place('here', lat: 39.0, lon: 83.0); // the Taklamakan: no listed city within reach
 const hohhot = Place('pick', en: 'Hohhot', zh: '呼和浩特', lat: 40.84, lon: 111.75);
 
+/// The window's first line: the pill's own words and the minutes.
+String top(WidgetTester t) => words(t, 'fastedTop') + words(t, 'fastedRest');
+
 void main() {
   // the pills are measured in the app's own letters: the tests' font draws every digit as wide as it is tall (104 pt for
   // 「日落 17:24」, about 62 on a phone), and with 「16小时模式」 on the right the room is too tight to guess
@@ -144,7 +147,7 @@ void main() {
 
     // Tengbo, 2026-12-28, of the sheet 月亮和太阳 behind it: "打开之后现在是日落的日出的时间其实不是很对 … 它就一个窗口，就告诉你是这样子"
     testWidgets('a tap opens a small window where the pill stands: the hours to the minute and the share of the goal, and no more', (t) async {
-      for (final (h, goal, top, sub) in const [
+      for (final (h, goal, say, sub) in const [
         (.3, 16, '已断食 18 分钟', '已完成 1%'),
         (9.4, 16, '已断食 9 小时 24 分', '已完成 58%'),
         (17.5, 16, '已断食 17 小时 30 分', '已达成'),
@@ -154,13 +157,13 @@ void main() {
         final pill = t.getRect(k('navSky'));
         await t.tap(k('navSky'));
         await step(t, 600);
-        expect(words(t, 'fastedTop'), top);
+        expect(top(t), say);
         expect(words(t, 'fastedSub'), sub);
-        expect(find.bySemanticsLabel('$top，$sub'), findsOneWidget);
+        expect(find.bySemanticsLabel('$say，$sub'), findsOneWidget);
         expect(find.text('月亮和太阳'), findsNothing);
         final w = t.getRect(k('fastedWindow'));
         expect(w.topLeft, offsetMoreOrLessEquals(pill.topLeft, epsilon: .5));
-        expect(find.descendant(of: k('fastedWindow'), matching: find.byType(Text)), findsNWidgets(2), reason: 'no goal hours, no name of the sky');
+        expect(find.descendant(of: k('fastedWindow'), matching: find.byType(Text)), findsNWidgets(3), reason: 'the words of the pill, the minutes and the share: no goal hours, no name of the sky');
         await t.tapAt(const Offset(200, 700));
         await step(t, 600);
         expect(k('fastedWindow'), findsNothing);
@@ -173,10 +176,10 @@ void main() {
       final s = await openFast(t, at: noon, inH: 9.4, season: false, place: shangqiu);
       await t.tap(k('navSky'));
       await step(t, 600);
-      expect(words(t, 'fastedTop'), '已断食 9 小时 24 分');
+      expect(top(t), '已断食 9 小时 24 分');
       await t.pump(const Duration(seconds: 61));
       await t.pump();
-      expect(words(t, 'fastedTop'), '已断食 9 小时 25 分');
+      expect(top(t), '已断食 9 小时 25 分');
       await t.tap(k('fastedWindow'));
       await step(t, 600);
       expect(k('fastedWindow'), findsNothing);
@@ -188,6 +191,71 @@ void main() {
       await step(t, 2200);
       expect(k('fastedWindow'), findsNothing);
       expect(t.takeException(), isNull);
+    });
+
+    // Tengbo, 2026-12-29, of 0.334.0: "这个小窗口 的动画效果看着有点卡卡的 尤其是从大窗口退回到小窗口的时候". It stood still for 200 ms of
+    // the 360 and then was gone at once; and one frame had neither the window nor the pill
+    testWidgets('it grows out of the pill and goes back into it: it moves on every frame, never jumps, and one of the two is always there', (t) async {
+      await openFast(t, at: noon, inH: 9.4, season: false, place: shangqiu);
+      final pill = t.getRect(k('navSky')), hours = t.getRect(k('navFasted'));
+      bool pillShown() => t.widget<Visibility>(find.ancestor(of: k('navSky'), matching: find.byType(Visibility)).first).visible;
+      Future<List<Rect>> frames() async {
+        final out = <Rect>[];
+        for (var i = 0; i < 60; i++) {
+          final open = t.any(k('fastedWindow'));
+          expect(open, isNot(pillShown()), reason: 'frame $i: the window or the pill, never both and never neither');
+          if (open) out.add(t.getRect(k('fastedWindow')));
+          await t.pump(const Duration(milliseconds: 16));
+        }
+        return out;
+      }
+
+      void smooth(List<Rect> way, {required bool out}) {
+        final far = (way.last.width - way.first.width).abs();
+        expect(far, greaterThan(40));
+        // it is on its way by the third frame, and half of it is done by a third of a second
+        expect((way[3].width - way.first.width).abs(), greaterThan(far * .04), reason: 'it answers at once');
+        final half = way.indexWhere((r) => (r.width - way.first.width).abs() > far / 2);
+        expect(half, inInclusiveRange(3, 12));
+        for (var i = 1; i < way.length; i++) {
+          final d = (way[i].width - way[i - 1].width) * (out ? 1 : -1);
+          expect(d, greaterThanOrEqualTo(-.01), reason: 'frame $i goes back');
+          expect(d, lessThan(far * .2), reason: 'frame $i jumps');
+        }
+      }
+
+      await t.tap(k('navSky'));
+      await t.pump();
+      // it begins as the pill, to the point, and so do its words
+      expect(rectMoreOrLessEquals(pill, epsilon: .6).matches(t.getRect(k('fastedWindow')), {}), isTrue);
+      expect(rectMoreOrLessEquals(hours, epsilon: .6).matches(t.getRect(k('fastedTop')), {}), isTrue);
+      final way = await frames();
+      smooth(way, out: true);
+      await t.tapAt(const Offset(200, 700));
+      await t.pump();
+      final back = await frames();
+      smooth(back, out: false);
+      expect(rectMoreOrLessEquals(pill, epsilon: .6).matches(back.last, {}), isTrue, reason: 'it ends as the pill: ${back.last} $pill');
+      expect(back.length, lessThan(32), reason: 'and is out of the way within half a second');
+      expect(pillShown(), isTrue);
+    });
+
+    testWidgets('a tap while it still opens turns it round without a jump', (t) async {
+      await openFast(t, at: noon, inH: 9.4, season: false, place: shangqiu);
+      await t.tap(k('navSky'));
+      for (var i = 0; i < 8; i++) {
+        await t.pump(const Duration(milliseconds: 16));
+      }
+      var w = t.getRect(k('fastedWindow')).width;
+      await t.tapAt(const Offset(200, 700));
+      for (var i = 0; i < 50 && t.any(k('fastedWindow')); i++) {
+        final n = t.getRect(k('fastedWindow')).width;
+        expect((n - w).abs(), lessThan(18), reason: 'frame $i');
+        w = n;
+        await t.pump(const Duration(milliseconds: 16));
+      }
+      expect(k('fastedWindow'), findsNothing);
+      expect(k('navFasted'), findsOneWidget);
     });
 
     for (final size in const [Size(360, 760), Size(375, 667), Size(393, 852), Size(430, 932)]) {
@@ -204,7 +272,7 @@ void main() {
           expect(w.left, closeTo(16, .5));
           expect(w.right, lessThanOrEqualTo(plan.left - 8 + .5));
           expect(w.height, inInclusiveRange(44, 100));
-          for (final key in const ['fastedTop', 'fastedSub']) {
+          for (final key in const ['fastedTop', 'fastedRest', 'fastedSub']) {
             expect(t.renderObject<RenderParagraph>(k(key)).didExceedMaxLines, isFalse);
             final r = t.getRect(k(key));
             expect(r.right, lessThanOrEqualTo(w.right - 12));

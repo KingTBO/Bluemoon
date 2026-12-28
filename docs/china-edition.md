@@ -98,6 +98,9 @@ package ("所有的都必须要打包设计"): `/mnt/project-files/fasting-app/c
     short lines do not fill one. No goal hours (the plan's pill stands beside it) and no 深夜 (he found the sky's name "有点多余" in
     this pill on 22 December, and the sky says it). It goes on with the minute, a tap anywhere closes it, it closes by itself
     when the fast ends, and it never opens by itself. It keeps 8 points clear of the plan's pill. With Reduce Motion it only fades.
+    Pill and window are one pane (0.334.1, Tengbo, 2026-12-29: "有点卡卡的 尤其是从大窗口退回到小窗口的时候"): it grows out of the pill and back
+    into it on a spring without a bounce, the hours are the same words all the way and the small moon turns into the ring. The first
+    build cut the edge over a finished window; don't go back to that. The frames are held by `qingban_pill_test.dart`.
   - *The large moon:* 「商丘 · 日出 06:53」 with a fast and without one, one line, no small moon beside the large one; a tap opens
     月亮和太阳 over the moon (「商丘今天的日出和日落。」), and closing it leaves the moon open. A place without a name: the turn alone.
   - Unchanged: with no fast, and in Care mode, Today's pill is the place and opens 月亮和太阳. The first-time hint that points at
