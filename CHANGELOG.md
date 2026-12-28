@@ -6,6 +6,14 @@ Categories: **feature**, **fix**, **design**, **copy**, **docs**, **performance*
 
 Bluemoon and the China edition 轻伴 are kept apart for testers (Tengbo, 2026-12-06): a change only to 轻伴 says so in its first sentence (start it with "轻伴 (China edition):" or name the China edition), and Bluemoon's TestFlight "What to Test" leaves it out (`mobile/tool/testflight_external.mjs`). A change to both does not name 轻伴 in its first sentence.
 
+## 0.331.0
+
+- **design** 轻伴 (China edition): while a fast runs, the pill at the top left of Today says only how long you have fasted, 「已断食 9 小时」. The small line under it with the place and the next sunrise or sunset is gone. Tengbo, 2026-12-28, a day after the two lines went out: "左上角 不是我已经之前写了已断食多少多少小时么 下面的location和日出日落 有点太拥挤了 还是把下面的location和日出日落给去掉吧 或者 你觉得放在哪里更加合适一点？"
+  - The place and the two times were not moved anywhere new, because they already have two homes. A tap on the pill opens 月亮和太阳 as before, with the day's ring and both clock times; its line there now reads 「商丘今天的日出和日落。」, so the sheet names the place the pill no longer does (new words, Chen has not read them). And whenever no fast runs the pill is 「商丘 · 日出 06:53」 as it was.
+  - Unchanged: the pill is as tall as before, the middle of the card says 还剩, Care mode keeps the place in the pill because its card says the hours, and Bluemoon's pill is as it was.
+- **docs** The rule in CLAUDE.md, `docs/china-edition.md` and `docs/design-decisions.md`.
+- Tested: `qingban_pill_test` (rewritten in part: the hours alone while a fast runs, no place and no turn in the pill or for a screen reader, the sheet's line with and without a city, the pill beside the plan on four sizes from 360 to 430 wide, light, dark and in the season, with and without a fast, and with large text), `qingban_sheets_test`, `qingban_today_test`, `today_test`, `alignment_test`, `version_test`; `flutter analyze` clean. Real pages of 轻伴 in a browser build: day, night, the season by day and at night, 360, 375 and 430 wide, the first minutes, past the goal, Care mode, no fast, and the sheet. Not seen on a phone. Seen and not changed: with no fast, text at 1.6 times and a city of four characters on a 360-point phone, the pill's clock time is cut short.
+
 ## 0.330.0
 
 - **design** New profile pictures: thirteen by Alicja, in place of the nine drawn ones, in Me, in Friends and on the group's widget. Tengbo, 2026-12-28: "Alicja designed all these icons for the profile, shall we start to put them all in the app already to replace what we have before on both bluemoon & 轻伴". Both apps.

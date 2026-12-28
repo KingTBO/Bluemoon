@@ -89,7 +89,18 @@ package ("所有的都必须要打包设计"): `/mnt/project-files/fasting-app/c
   「16小时模式」 at the top right, the hours of the plan or of the fast that runs. Beside a clock time the hours alone could be
   read as a time. With the longest city names both pills are whole from 360 points up (`mobile/test/qingban_pill_test.dart`,
   measured in the app's own font). Bluemoon keeps "16h".
-- **While a fast runs the pill says how long** (0.321.0, Tengbo, 2026-12-27: "目前的确focus都在月亮上或者太阳上了 但是
+- **While a fast runs the pill says only how long** (0.331.0, Tengbo, 2026-12-28, with the two lines of 0.321.0 on his phone:
+  "左上角 不是我已经之前写了已断食多少多少小时么 下面的location和日出日落 有点太拥挤了 还是把下面的location和日出日落给去掉吧
+  或者 你觉得放在哪里更加合适一点？"). The small line is gone: the pill is the small moon or sun and 「已断食 9 小时」 (15 pt
+  semibold; minutes in the first hour), one line in the same 44 pt pill, and a screen reader hears 「已断食 9 小时. 打开说明。」.
+  The place and the turn did not move anywhere new, because they already have two homes: a tap on the pill opens 月亮和太阳,
+  which draws the day with both clock times, and its line there is 「商丘今天的日出和日落。」 (it names the place, which the pill
+  no longer does; Chen has not read it); and with no fast running the pill is 「商丘 · 日出 06:53」 as before. Unchanged: it
+  is said once (the middle of the card always says 还剩), Care mode keeps the place in the pill because its card says the
+  hours, past the goal it counts on in whole hours. With large text the line grows with it and shrinks only where the room
+  beside the plan runs out. `_nav` in `mobile/lib/screens/today.dart`, `mobile/test/qingban_pill_test.dart`. Seen and not
+  changed: with no fast, text at 1.6 times and a city of four characters on a 360-point phone the clock time is cut short.
+- **How the pill came to say how long** (0.321.0, Tengbo, 2026-12-27: "目前的确focus都在月亮上或者太阳上了 但是
   还不够清楚对于 时间 … 当我们下拉月亮和太阳的时候 左上角的信息特别明确 … 但是不能重复 … 最好能让人知道 就是已经断了多少
   时间 … 但不用大改"). Shown on real pages: 甲 one line 「已断食 9 小时 12 分」 without the place, 乙 two lines, 丙 the pill as it was
   and 已断食 in the middle of the card. He picked "乙 左上角两行": 「已断食 9 小时」 (15 pt semibold; minutes in the first hour)
@@ -97,7 +108,7 @@ package ("所有的都必须要打包设计"): `/mnt/project-files/fasting-app/c
   日出或日落的时间。」 (Chen has not read it). It is said once: the middle of the card always says 还剩 and does not turn on a
   tap (Bluemoon's still does); in Care mode the card's large line says it, so the pill keeps one line; past the goal it counts
   on in whole hours, as the pull-down page does. Text grows to 1.3 times, and where the room runs out the small line shrinks
-  rather than lose the time. `_fastedLines` in `mobile/lib/screens/today.dart`, `mobile/test/qingban_pill_test.dart`.
+  rather than lose the time. The small line under the hours was taken out in 0.331.0 (above).
 - **The pill names the place** (0.301.0, Tengbo, 2026-12-22, of the pill 「深夜 · 日出 06:36」 at the top left: "这个东西说实话有点怎么说呢，有点过于了，有点多余 … 很多东西其实它很好，但是呢它在阐明的事情上呢，它阐明的过多了。我们有多样的东西去阐明一件事情 … 它可以换一个，但是我现在还不知道换什么。我一开始想到是换就是你的地点，比如说奥斯陆"). Three ways were shown on real pages, the place alone with a pin (甲), the place and the next turn (乙), and nothing there (丙); he picked "乙 地点加日出".
   - *What it says:* the small moon or sun, the city the sky comes from, a dot, and the clock time of the next sunrise or sunset: 「商丘 · 日出 06:53」. No word for the sky (深夜, 破晓, 白天 …: the sky and the disc say it) and no info sign. A screen reader hears 「商丘, 日出 06:53. 打开说明。」.
   - *The city* is `placeWord` in `mobile/lib/core/search.dart`: the nearest listed city of a shared location (the 0.300.1 list), a picked city, a listed city, or, where nothing is shared, the city of the phone's time zone, which is the place the sky is then worked out for. Where a shared location has no listed city near it the name is left out and the time stands alone, because 当前位置 names no place; the same for a zone that is no city (UTC). Me and the sheets keep `placeName` and its 当前位置.

@@ -250,7 +250,7 @@ void main() {
       await openFast(t, at: DateTime(2027, 1, 10, 3, 0), place: shangqiu);
       await open(t, 'navSky');
       expect(find.text('月亮和太阳'), findsOneWidget);
-      expect(find.text('顶部的小字是商丘下一次日出或日落的时间。'), findsOneWidget);
+      expect(find.text('商丘今天的日出和日落。'), findsOneWidget);
       expect(frame(t), const Color(0xFFFBF6EC));
       expect(find.byType(ValueRow), findsNothing, reason: 'the two rows of clock times became the picture');
       final ring = t.widget<DayRing>(k('skyRing'));

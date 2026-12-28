@@ -1,7 +1,7 @@
 // 轻伴's pill at the top left of Today (0.301.0; Tengbo, 2026-12-22, of 「深夜 · 日出 06:36」: "有点多余 … 阐明的过多了。
 // 我们有多样的东西去阐明一件事情", picked "乙 地点加日出" from real pages): the sky and the disc already say that it is
 // night, so the pill names where this sky is and its next turn, 「商丘 · 日出 06:53」, with no info sign. A tap opens the
-// same sheet. Bluemoon's pill is as it was.
+// same sheet. While a fast runs it says only how long she has fasted, 「已断食 9 小时」 (0.321.0, alone since 0.331.0).
 import 'package:fasting_app/core/core.dart';
 import 'package:fasting_app/core/edition.dart';
 import 'package:fasting_app/cloud/cloud.dart';
@@ -49,80 +49,113 @@ void main() {
 
   // The tests' clock is Oslo's, so 商丘's sun is up in Oslo's small hours (about 00:24 to 10:10 on this day).
   testWidgets('by day the pill says the place and the clock time of the sunset, and not the sky', (t) async {
-    await openFast(t, at: DateTime(2027, 1, 10, 3, 0), season: false, place: shangqiu);
+    await openFast(t, at: DateTime(2027, 1, 10, 3, 0), inH: null, lastH: 20, season: false, place: shangqiu);
     expect(words(t, 'navName'), '商丘');
-    expect(words(t, 'navTurn'), matches(RegExp(r'^日落 \d\d:\d\d$')), reason: 'a clock time, never a countdown, also while a fast runs');
+    expect(words(t, 'navTurn'), matches(RegExp(r'^日落 \d\d:\d\d$')), reason: 'a clock time, never a countdown');
     expect(k('navInfo'), findsNothing);
     for (final sky in skies) {
       expect(find.descendant(of: k('navSky'), matching: find.text(sky.zh)), findsNothing, reason: '${sky.zh} is said by the sky itself');
     }
-    expect(find.bySemanticsLabel(RegExp(r'^已断食 13 小时, 商丘, 日落 \d\d:\d\d\. 打开说明。$')), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp(r'^商丘, 日落 \d\d:\d\d\. 打开说明。$')), findsOneWidget);
   });
 
   testWidgets('at night it is the sunrise, and a tap opens the sheet, whose line names the place too', (t) async {
-    await openFast(t, at: DateTime(2027, 1, 10, 22, 0), season: false, place: shangqiu);
+    await openFast(t, at: DateTime(2027, 1, 10, 22, 0), inH: null, lastH: 20, season: false, place: shangqiu);
     expect(words(t, 'navName'), '商丘');
     expect(words(t, 'navTurn'), matches(RegExp(r'^日出 \d\d:\d\d$')));
     await t.tap(k('navSky'));
     await step(t, 800);
     expect(find.text('月亮和太阳'), findsOneWidget);
-    expect(find.text('顶部的小字是商丘下一次日出或日落的时间。'), findsOneWidget, reason: 'the pill now says her fast first, so "不是你的断食时间" would be wrong');
+    expect(find.text('顶部写的是商丘下一次日出或日落的时间，不是你的断食时间。'), findsOneWidget);
   });
 
   testWidgets('where no city is near, the turn stands alone: never 当前位置 beside a time', (t) async {
-    await openFast(t, at: DateTime(2027, 1, 10, 12, 0), season: false, place: desert);
+    await openFast(t, at: DateTime(2027, 1, 10, 12, 0), inH: null, lastH: 20, season: false, place: desert);
     expect(k('navName'), findsNothing);
     expect(find.text('当前位置'), findsNothing);
     expect(words(t, 'navTurn'), startsWith('日落 '));
-    expect(find.bySemanticsLabel(RegExp(r'^已断食 13 小时, 日落 \d\d:\d\d\. 打开说明。$')), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp(r'^日落 \d\d:\d\d\. 打开说明。$')), findsOneWidget);
     expect(find.text(' · '), findsNothing, reason: 'nothing to part the time from');
     expect(t.getSize(k('navSky')).height, greaterThanOrEqualTo(44));
     await t.tap(k('navSky'));
     await step(t, 800);
-    expect(find.text('顶部的小字是下一次日出或日落的时间。'), findsOneWidget);
+    expect(find.text('顶部写的是下一次日出或日落的时间，不是你的断食时间。'), findsOneWidget);
   });
 
   testWidgets('without a shared location it names the city the sky is worked out for', (t) async {
-    await openFast(t, at: DateTime(2027, 1, 10, 12, 0), season: false, place: Place.zoneOnly);
+    await openFast(t, at: DateTime(2027, 1, 10, 12, 0), inH: null, lastH: 20, season: false, place: Place.zoneOnly);
     expect(words(t, 'navName'), '奥斯陆', reason: "the tests' phone is in Oslo's zone");
   });
 
   for (final size in const [Size(360, 760), Size(375, 667), Size(393, 852), Size(430, 932)]) {
     for (final look in const ['day', 'dark', 'season']) {
-      testWidgets('a five-character city fits beside the plan at ${size.width.round()} wide ($look), 16 pt from the edge', (t) async {
-        await openFast(t, at: DateTime(2027, 1, 10, look == 'dark' ? 22 : 12, 0), season: look == 'season', dark: look == 'dark', size: size, place: hohhot);
-        expect(t.takeException(), isNull);
-        final pill = t.getRect(k('navSky')), plan = t.getRect(k('navPlan'));
-        expect(pill.left, closeTo(16, .5));
-        expect(pill.height, greaterThanOrEqualTo(44));
-        expect(pill.height, closeTo(plan.height, .5));
-        expect(pill.right, lessThanOrEqualTo(plan.left - 12 + .5));
-        expect(words(t, 'navName'), '呼和浩特');
-        // 轻伴 says 「16小时模式」 since 0.321.0 (Tengbo, 2026-12-27), and both pills are still whole
-        expect(find.descendant(of: k('navPlan'), matching: find.text('16小时模式')), findsOneWidget);
-        expect(words(t, 'navFasted'), '已断食 13 小时');
-        expect(t.getRect(k('navFasted')).bottom, lessThanOrEqualTo(t.getRect(k('navTurn')).top + .5));
-        expect(t.getRect(k('navFasted')).left, closeTo(t.getRect(k('navName')).left, .5), reason: 'the two lines start together');
-        for (final key in ['navFasted', 'navName', 'navTurn']) {
-          expect(t.renderObject<RenderParagraph>(k(key)).didExceedMaxLines, isFalse, reason: '$key is whole');
-        }
-        // the small line stands in its own 12 pt: on a phone of 360 pt or more it has not had to shrink
-        expect(t.getRect(k('navTurn')).width, closeTo(t.getSize(k('navTurn')).width, .5));
-      });
+      for (final running in const [true, false]) {
+        testWidgets('${running ? 'the hours fasted fit' : 'a five-character city fits'} beside the plan at ${size.width.round()} wide ($look), 16 pt from the edge', (t) async {
+          await openFast(t,
+              at: DateTime(2027, 1, 10, look == 'dark' ? 22 : 12, 0),
+              inH: running ? 13.2 : null,
+              lastH: 20,
+              season: look == 'season',
+              dark: look == 'dark',
+              size: size,
+              place: hohhot);
+          expect(t.takeException(), isNull);
+          final pill = t.getRect(k('navSky')), plan = t.getRect(k('navPlan'));
+          expect(pill.left, closeTo(16, .5));
+          expect(pill.height, closeTo(44, .5));
+          expect(pill.height, closeTo(plan.height, .5));
+          expect(pill.right, lessThanOrEqualTo(plan.left - 12 + .5));
+          // 轻伴 says 「16小时模式」 since 0.321.0 (Tengbo, 2026-12-27), and both pills are still whole
+          expect(find.descendant(of: k('navPlan'), matching: find.text('16小时模式')), findsOneWidget);
+          for (final key in running ? const ['navFasted'] : const ['navName', 'navTurn']) {
+            expect(t.renderObject<RenderParagraph>(k(key)).didExceedMaxLines, isFalse, reason: '$key is whole');
+          }
+          if (running) {
+            expect(words(t, 'navFasted'), '已断食 13 小时');
+            final say = t.getRect(k('navFasted'));
+            expect(say.center.dy, closeTo(pill.center.dy, .5));
+            expect(say.width, closeTo(t.getSize(k('navFasted')).width, .5), reason: 'at the usual text size it has not had to shrink');
+          } else {
+            expect(words(t, 'navName'), '呼和浩特');
+          }
+        });
+      }
     }
   }
 
-  // 0.321.0 (Tengbo, 2026-12-27: "还不够清楚对于 时间 … 最好能让人知道 就是已经断了多少时间", picked "乙 左上角两行")
-  group('while a fast runs the pill says how long she has fasted, over the place', () {
+  // 0.321.0 (Tengbo, 2026-12-27: "还不够清楚对于 时间 … 最好能让人知道 就是已经断了多少时间"); the place and the turn under it
+  // went in 0.331.0 (2026-12-28: "下面的location和日出日落 有点太拥挤了 还是把下面的location和日出日落给去掉吧")
+  group('while a fast runs the pill says how long she has fasted, and only that', () {
     final noon = DateTime(2027, 1, 10, 12, 0);
     testWidgets('whole hours, minutes in the first hour, and on past the goal without a word on it', (t) async {
       for (final (h, say) in const [(.5, '已断食 30 分钟'), (1.0, '已断食 1 小时'), (9.9, '已断食 9 小时'), (17.2, '已断食 17 小时')]) {
         await openFast(t, at: noon, inH: h, season: false, place: shangqiu);
         expect(words(t, 'navFasted'), say);
-        expect(words(t, 'navName'), '商丘');
+        expect(k('navName'), findsNothing);
+        expect(k('navTurn'), findsNothing);
+        expect(find.textContaining('商丘'), findsNothing);
+        expect(find.textContaining(RegExp('日[出落]')), findsNothing);
+        expect(find.bySemanticsLabel('$say. 打开说明。'), findsOneWidget);
         expect(t.getSize(k('navSky')).height, closeTo(44, .5), reason: 'as tall as before');
         await t.pumpWidget(const SizedBox());
       }
+    });
+
+    testWidgets('a tap opens the sheet that has the place and both times, and its line speaks of no small letters', (t) async {
+      await openFast(t, at: noon, inH: 9.2, season: false, place: shangqiu);
+      await t.tap(k('navSky'));
+      await step(t, 800);
+      expect(find.text('月亮和太阳'), findsOneWidget);
+      expect(find.text('商丘今天的日出和日落。'), findsOneWidget);
+      expect(find.text('日出'), findsOneWidget);
+      expect(find.text('日落'), findsOneWidget);
+    });
+
+    testWidgets('with no city near, the sheet says it without one', (t) async {
+      await openFast(t, at: noon, inH: 9.2, season: false, place: desert);
+      await t.tap(k('navSky'));
+      await step(t, 800);
+      expect(find.text('今天的日出和日落。'), findsOneWidget);
     });
 
     testWidgets('it is said once: the middle of the card is what is left, and a tap does not turn it', (t) async {
@@ -144,7 +177,7 @@ void main() {
       expect(find.textContaining('已断食'), findsOneWidget);
     });
 
-    testWidgets('Care mode has it on the card, so the pill stays one line', (t) async {
+    testWidgets('Care mode has it on the card, so the pill keeps the place', (t) async {
       await openFast(t, at: noon, care: true, season: false, place: shangqiu);
       expect(k('navFasted'), findsNothing);
       expect(words(t, 'navName'), '商丘');
@@ -154,7 +187,7 @@ void main() {
       expect(find.text('顶部写的是商丘下一次日出或日落的时间，不是你的断食时间。'), findsOneWidget);
     });
 
-    testWidgets('Bluemoon has one line, and its card still turns', (t) async {
+    testWidgets('Bluemoon\'s pill keeps the place, and its card still turns', (t) async {
       final s = await openFast(t, at: noon, china: false, season: false, place: shangqiu);
       expect(k('navFasted'), findsNothing);
       await t.tap(k('qbMid'));
@@ -165,16 +198,20 @@ void main() {
     });
   });
 
-  testWidgets('with large text the pill gives way without overflowing', (t) async {
-    t.platformDispatcher.textScaleFactorTestValue = 1.6;
-    addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
-    await openFast(t, at: DateTime(2027, 1, 10, 12, 0), season: false, size: const Size(360, 760), place: hohhot);
-    expect(t.takeException(), isNull);
-    expect(t.getRect(k('navSky')).right, lessThanOrEqualTo(t.getRect(k('navPlan')).left - 12 + .5));
-    expect(words(t, 'navTurn'), matches(RegExp(r'^日[出落] \d\d:\d\d$')));
-    expect(t.renderObject<RenderParagraph>(k('navTurn')).didExceedMaxLines, isFalse);
-    expect(t.getSize(k('navSky')).height, lessThanOrEqualTo(46), reason: 'the two lines stay inside the bar over the sky');
-  });
+  for (final running in const [true, false]) {
+    testWidgets('with large text the pill gives way without overflowing (${running ? 'a fast runs' : 'no fast'})', (t) async {
+      t.platformDispatcher.textScaleFactorTestValue = 1.6;
+      addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+      await openFast(t, at: DateTime(2027, 1, 10, 12, 0), inH: running ? 13.2 : null, lastH: 20, season: false, size: const Size(360, 760), place: hohhot);
+      expect(t.takeException(), isNull);
+      expect(t.getRect(k('navSky')).right, lessThanOrEqualTo(t.getRect(k('navPlan')).left - 12 + .5));
+      final key = running ? 'navFasted' : 'navTurn';
+      expect(words(t, key), running ? '已断食 13 小时' : matches(RegExp(r'^日[出落] \d\d:\d\d$')));
+      // without a fast the pill is as it was: with a four-character city at this size its clock time gives way
+      if (running) expect(t.renderObject<RenderParagraph>(k(key)).didExceedMaxLines, isFalse);
+      expect(t.getSize(k('navSky')).height, lessThanOrEqualTo(46), reason: 'it stays inside the bar over the sky');
+    });
+  }
 
   testWidgets('Bluemoon\'s pill names the place too (0.311.0), with the next turn in English', (t) async {
     await openFast(t, at: DateTime(2027, 1, 10, 12, 0), china: false, season: false, place: shangqiu);
