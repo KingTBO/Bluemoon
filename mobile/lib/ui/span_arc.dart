@@ -22,7 +22,7 @@ import 'theme.dart';
 /// no time that has not come can be chosen.
 ///
 /// [SpanArc.one] is the same scale once, its mark at the top of the arc, for a fast that still runs: only its start can
-/// be moved ("When did you start?", 0.328.0; Tengbo, 2026-12-28, of its wheel: "还有这个也是一样的").
+/// be moved ("When did you start?", 0.329.0; Tengbo, 2026-12-28, of its wheel: "还有这个也是一样的").
 ///
 /// A step is one minute (it was five in 0.327.0; Tengbo, the same message: "为啥弧度都是每五分钟一度 这不合理 有很多时候
 /// 我是20:39 断食 这个我就选不了了"), and the minutes stand far enough apart for a finger to stop on one. So that hours

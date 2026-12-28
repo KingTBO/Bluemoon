@@ -5,11 +5,11 @@
 // up, Save is ink and Delete one quiet line at the foot.
 //
 // Its limits, held here: the left half moves only the start and the right half only the end; no time that has not
-// come; the end stays after the start and the fast no longer than 72 hours; a step is one minute (0.328.0; it was five:
+// come; the end stays after the start and the fast no longer than 72 hours; a step is one minute (0.329.0; it was five:
 // "很多时候我是20:39 断食 这个我就选不了了") and a time that is not touched keeps its own second; the goal stays between
 // 1 and 36 hours; with Reduce Motion nothing glides.
 //
-// "When did you start?" (0.328.0; "还有这个也是一样的") is the same arc with the start alone: its group is at the foot.
+// "When did you start?" (0.329.0; "还有这个也是一样的") is the same arc with the start alone: its group is at the foot.
 import 'package:fasting_app/core/core.dart';
 import 'package:fasting_app/core/edition.dart';
 import 'package:fasting_app/core/now.dart';

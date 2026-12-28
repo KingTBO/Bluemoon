@@ -6,7 +6,7 @@ Categories: **feature**, **fix**, **design**, **copy**, **docs**, **performance*
 
 Bluemoon and the China edition 轻伴 are kept apart for testers (Tengbo, 2026-12-06): a change only to 轻伴 says so in its first sentence (start it with "轻伴 (China edition):" or name the China edition), and Bluemoon's TestFlight "What to Test" leaves it out (`mobile/tool/testflight_external.mjs`). A change to both does not name 轻伴 in its first sentence.
 
-## 0.328.0
+## 0.329.0
 
 - **design** The arc for a fast's times stops on every minute, and "When did you start?" (你是什么时候开始的？) is that arc too, in place of a wheel. Tengbo, 2026-12-28, with the wheel on his phone: "还有这个也是一样的 不过有问题 为啥弧度都是每五分钟一度 这不合理 有很多时候我是20:39 断食 这个我就选不了了自己 这个不合理". In both apps:
   - "Edit fast" and "Add a fast": a step is one minute, it was five. The minutes stand nearly 5 points apart, so a finger can stop on one, with a number every ten minutes and the hours a little stronger. A tap beside a mark is one minute. So that hours are not a long way off, a flick runs on as far as a list does on an iPhone: one good flick is about three hours.
@@ -15,6 +15,13 @@ Bluemoon and the China edition 轻伴 are kept apart for testers (Tengbo, 2026-1
   - A screen reader steps a minute at a time and has "One hour earlier" and "One hour later" as actions (早一小时, 晚一小时; new words nobody has read yet).
 - **docs** The rule in CLAUDE.md, AGENTS.md and `docs/design-decisions.md`.
 - Tested: `edit_fast_test` (now 34: a minute at a time to 20:39, how far a flick goes, and the new sheet: slid to 20:39 and saved, never after now, 72 hours back at most, a screen reader's hour, the season, four sizes from 320 to 430 wide in both apps, light and dark), `qingban_today_test`, `today_test`, `alignment_test`, `days_test`, `qingban_days_test`, `ruler_test`, `sheet_drag_test`, `version_test`; `flutter analyze` clean. Real pages of both apps in a browser build, light, dark and in the season, slid there. Not seen on a phone.
+
+## 0.328.1
+
+- **fix** The night sky on Today twinkles in Low Power Mode too (Battery Saver on Android). Until now the stars stood still whenever the phone was saving its battery, so many people only ever saw a still sky. Tengbo, 2026-12-28: "还有一件事情非常重要 就是 我觉得晚上夜空 不能只在 取消low power mode时候才闪亮 请取消这个 对于bluemoon和轻伴". Both apps.
+  - As before the stars stand still with Reduce Motion, on another tab and while the app is in the background. The breathing sunlight by day in 轻伴 and Bluemoon still rests in Low Power Mode: this is only the night.
+- **docs** The rule in CLAUDE.md, `docs/china-edition.md` and `docs/design-decisions.md`.
+- Tested: `qingban_stars_test` (new: with Low Power Mode on the stars' clock runs in 轻伴 and in Bluemoon, stops when the app goes away and runs again when it is back), `qingban_day_test`, `version_test`. Not measured: what it costs in battery on a phone in Low Power Mode.
 
 ## 0.327.0
 

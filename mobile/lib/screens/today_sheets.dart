@@ -965,7 +965,7 @@ String _arcWhen(int ms, int now, bool zh) => '${_arcDay(ms, now, zh)}${zh ? ' ' 
 /// A length of time as one line, its numbers large and its units small beside them.
 TextSpan _durSpan(String t, TextStyle big, TextStyle unit) => TextSpan(children: [for (final m in RegExp(r'\d+|\D+').allMatches(t)) TextSpan(text: m[0], style: RegExp(r'^\d').hasMatch(m[0]!) ? big : unit)]);
 
-/// "When did you start?" for the running fast: Edit fast's arc with only the start on it (0.328.0; Tengbo, 2026-12-28, of
+/// "When did you start?" for the running fast: Edit fast's arc with only the start on it (0.329.0; Tengbo, 2026-12-28, of
 /// the wheel that stood here: "还有这个也是一样的"). The time stands large over the mark and how long she has fasted
 /// under it; the scale ends at now (v0.128.0) and goes back 72 hours.
 void startEdit(BuildContext context, Store s) {
