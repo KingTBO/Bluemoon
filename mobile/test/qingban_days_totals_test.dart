@@ -2,6 +2,8 @@
 // "我们是不是可以把这个断时次数稍微往右移一点？是不是贴太近了？"): the count over the right one of the two tiles under it, as
 // the total stands over the left one, and always the two in one size.
 //
+// And the ring of the chosen day in the calendar, which keeps clear of the 农历 days round it.
+//
 // They are measured in the app's own letters: the tests' font draws every digit as wide as it is tall.
 import 'package:fasting_app/cloud/cloud.dart';
 import 'package:fasting_app/core/core.dart';
@@ -55,6 +57,27 @@ void main() {
       expect(n.left - unit.right, greaterThan(15));
       expect(r(t, 'stFasts').right, lessThanOrEqualTo(size.width - 16));
       expect(t.getRect(k('totN')).height, closeTo(n.height, 1.5), reason: 'the two numbers are one size');
+      expect(t.takeException(), isNull);
+    });
+  }
+
+  // the ring of the chosen day reaches the edge of its box ([DayDot]): it touched the 农历 day under it (Tengbo, the same
+  // evening: "外面的这个圆圈 … 好像遮住下面的那个字了")
+  for (final (size, at, what) in [
+    (const Size(320, 640), at0, 'a dot'),
+    (const Size(360, 740), at0, 'a dot'),
+    (const Size(393, 852), at0, 'a dot'),
+    (const Size(430, 932), at0, 'a dot'),
+    (const Size(393, 852), DateTime(2027, 2, 20, 13, 10), 'a lantern'),
+  ]) {
+    testWidgets('${size.width.round()} wide, $what: the ring of the chosen day keeps clear of the 农历 days over and under it', (t) async {
+      await openDays(t, at: at, size: size);
+      String key(int d) => dayKey(DateTime(at.year, at.month, d, 12).millisecondsSinceEpoch);
+      Rect lunar(int d) => t.getRect(find.descendant(of: k('day-${key(d)}'), matching: k('lunar')));
+      final box = r(t, 'dot-${key(1)}').height, day = r(t, 'day-${key(16)}');
+      expect(lunar(16).top - (day.top + box), greaterThanOrEqualTo(3));
+      expect(day.top - lunar(9).bottom, greaterThanOrEqualTo(2));
+      expect(lunar(16).bottom, lessThanOrEqualTo(day.bottom));
       expect(t.takeException(), isNull);
     });
   }

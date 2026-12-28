@@ -1396,7 +1396,11 @@ extension _DaysCnView on DaysState {
     // 节后轻断季: 墨 dots inside the 黄历 card, and a lantern for each day of the season
     final season = ink.season, sp = SpringDays(SpringColors(pal.dark), paper: true);
     final dot = season ? DaysSeason.dot(pal.dark) : (mist ? DaysSky.dot(pal.dark) : ink.pic), on = season ? DaysSeason.dotOn(pal.dark) : (mist ? DaysSky.dotOn : (ink.sky ? DaysOnSky.inkOn(pal.dark) : ink.onInk)), soft = season ? DaysSeason.dotSoft(pal.dark) : (mist ? DaysSky.dotSoft(pal.dark) : (ink.sky ? DaysOnSky.inkSoft(pal.dark) : ink.soft));
-    final cellW = (MediaQuery.sizeOf(context).width - (narrow ? 16 : 32) - (season ? 2 * DaysSeason.gridSide : 0)) / 7, box = math.min(cellW, 52.0).floorToDouble(), cellH = box + 13;
+    final cellW = (MediaQuery.sizeOf(context).width - (narrow ? 16 : 32) - (season ? 2 * DaysSeason.gridSide : 0)) / 7, box = math.min(cellW, 52.0).floorToDouble();
+    // The ring of the chosen day reaches the foot of its box, so the 农历 line keeps [air] from it (0.333.1; Tengbo,
+    // 2026-12-28: "外面的这个圆圈 … 好像遮住下面的那个字了").
+    const air = 3.0;
+    final cellH = box + air + 13;
     final cells = <Widget>[
       for (final w in zh ? _wdZh : _wdEn)
         Center(child: Padding(padding: const EdgeInsets.only(bottom: 6), child: Text(w, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: pal.label2)))),
@@ -1433,7 +1437,7 @@ extension _DaysCnView on DaysState {
                   lunar: lu,
                   // as large as the dots beside it, the 农历 line where theirs is
                   scale: (box - 10) / 32,
-                  lunarTop: box,
+                  lunarTop: box + air,
                   state: st == 'done' || st == 'early' ? LampState.lit : (today ? LampState.today : (fut ? LampState.future : LampState.pale)),
                 )
               : SizedBox(
@@ -1446,6 +1450,7 @@ extension _DaysCnView on DaysState {
                   painter: DayDot(st, part: dayPart(fm[k]), text: '$d', today: today, sel: sel, ahead: fut, ink: dot, onInk: on, soft: soft, warm: ink.warm, dim: pal.label2, plain: pal.label, over: ink.sky || ((mist || season) && pal.dark) ? pal.label : null, pad: 5),
                 ),
               ),
+              const SizedBox(height: air),
               if (lu != null)
                 Text(lu.text,
                     key: const ValueKey('lunar'),
