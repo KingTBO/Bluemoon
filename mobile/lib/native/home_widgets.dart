@@ -180,6 +180,8 @@ class HomeWidgets {
       if (rest) 'rest': discFill(hours(le), le.goalH),
       if (rest) 'restUntil': le.end! + (Store.eatH(le) * H).round(),
       if (rest) 'lastMin': (hours(le) * 60).round(),
+      // the last fast's start, end and goal: only for the tester's switch in Bluemoon on the same iPhone (follow.dart)
+      if (isChina && le != null && le.ended) 'last': [le.start, le.end!, (le.goalH * H).round()],
       if (s.nextPlanned() != null) 'next': s.nextPlanned(),
       'plan': planLabel(p),
       'planH': p.fast,
