@@ -10,8 +10,9 @@
 // he picked it over "活两档", where every star shimmers.
 //
 // What stays out, so Today stays calm: nothing crosses the sky (no shooting star; the stars themselves turn with the
-// Earth, a point or two a minute), no sound and no buzz, and with Reduce Motion, in Low Power Mode or with the switch
-// off they stand still. Bluemoon has them too since 0.297.0 (Tengbo, 2026-12-22: "我想把这个星空也更新到bluemoon 上"),
+// Earth, a point or two a minute), no sound and no buzz, and with Reduce Motion or with the switch off they stand
+// still. In Low Power Mode they twinkle too since 0.328.1 (Tengbo, 2026-12-28: "晚上夜空 不能只在 取消low power mode时候
+// 才闪亮 请取消这个 对于bluemoon和轻伴"). Bluemoon has them too since 0.297.0 (Tengbo, 2026-12-22: "我想把这个星空也更新到bluemoon 上"),
 // in its own sky box at the top of the screen.
 //
 // Since 0.300.0 the sky can be read as the real one. Tengbo, the same evening: "你之前说 就是现在的星空 是真实的天空星空
@@ -631,8 +632,8 @@ class QbStarsPainter extends StarsPainter {
 
 /// The clock a sky of 轻伴 lives by: a timer and not the screen's own clock, so the phone draws [step]'s few pictures a
 /// second for it and not sixty or more. It runs only while the sky asks for it, the page is the one in front, the app
-/// is open, the phone is not in Low Power Mode and nothing asks for stillness (Reduce Motion). The night's stars and
-/// the day's light (qb_day.dart) each keep one.
+/// is open and nothing asks for stillness (Reduce Motion). The night's stars and the day's light (qb_day.dart) each
+/// keep one; the day's light also rests in Low Power Mode ([sparing]), the stars do not (0.328.1).
 mixin QbSkyClock<T extends StatefulWidget> on State<T>, WidgetsBindingObserver {
   /// Seconds the clock has run.
   final clock = ValueNotifier<double>(0);
@@ -641,6 +642,9 @@ mixin QbSkyClock<T extends StatefulWidget> on State<T>, WidgetsBindingObserver {
 
   /// How long between two pictures.
   Duration get step;
+
+  /// Whether this sky stands still while the phone saves its battery.
+  bool get sparing;
 
   @override
   void initState() {
@@ -654,6 +658,7 @@ mixin QbSkyClock<T extends StatefulWidget> on State<T>, WidgetsBindingObserver {
   // asked when the sky first shows and each time the app comes back to the front, which is also what an iPhone does
   // to an app when its owner opens Control Centre to turn Low Power Mode on
   void _askPower() {
+    if (!sparing) return;
     Device.lowPower().then((v) {
       if (mounted && v != _saving) setState(() => _saving = v);
     });
@@ -715,6 +720,9 @@ class _QbStarsState extends State<QbStars> with WidgetsBindingObserver, QbSkyClo
   Duration get step => QbSky.step;
 
   @override
+  bool get sparing => false;
+
+  @override
   void initState() {
     super.initState();
     widget.held?.addListener(_heldNow);
@@ -731,7 +739,7 @@ class _QbStarsState extends State<QbStars> with WidgetsBindingObserver, QbSkyClo
     }
   }
 
-  // with no clock (Reduce Motion, Low Power Mode) the lines are there or not; with one they come and go in steps
+  // with no clock (Reduce Motion) the lines are there or not; with one they come and go in steps
   void _heldNow() {
     if (!_runs) _lines.value = widget.held?.value ?? false ? 1 : 0;
   }

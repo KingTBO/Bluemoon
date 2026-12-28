@@ -89,8 +89,8 @@ class Device {
     }
   }
 
-  /// Whether the phone is saving its battery (Low Power Mode on an iPhone, Battery Saver on Android): 轻伴's stars stand
-  /// still then (0.294.0). False where it can't say. A test may say it itself.
+  /// Whether the phone is saving its battery (Low Power Mode on an iPhone, Battery Saver on Android): 轻伴's
+  /// light by day rests then (0.298.0); the stars twinkle on (0.328.1). False where it can't say. A test may say it itself.
   @visibleForTesting
   static bool? lowPowerIs;
   static Future<bool> lowPower() async {

@@ -197,6 +197,9 @@ class _QbDaySkyState extends State<QbDaySky> with WidgetsBindingObserver, QbSkyC
   Duration get step => QbDay.step;
 
   @override
+  bool get sparing => true;
+
+  @override
   Widget build(BuildContext context) {
     final leaf = QbDay.leaf ? QbDay.leafOn(widget.c) : 0.0;
     final on = keep(context, widget.sun && (QbDay.breath || leaf > .01));
