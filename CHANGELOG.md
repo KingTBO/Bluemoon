@@ -6,6 +6,16 @@ Categories: **feature**, **fix**, **design**, **copy**, **docs**, **performance*
 
 Bluemoon and the China edition 轻伴 are kept apart for testers (Tengbo, 2026-12-06): a change only to 轻伴 says so in its first sentence (start it with "轻伴 (China edition):" or name the China edition), and Bluemoon's TestFlight "What to Test" leaves it out (`mobile/tool/testflight_external.mjs`). A change to both does not name 轻伴 in its first sentence.
 
+## 0.328.0
+
+- **design** The arc for a fast's times stops on every minute, and "When did you start?" (你是什么时候开始的？) is that arc too, in place of a wheel. Tengbo, 2026-12-28, with the wheel on his phone: "还有这个也是一样的 不过有问题 为啥弧度都是每五分钟一度 这不合理 有很多时候我是20:39 断食 这个我就选不了了自己 这个不合理". In both apps:
+  - "Edit fast" and "Add a fast": a step is one minute, it was five. The minutes stand nearly 5 points apart, so a finger can stop on one, with a number every ten minutes and the hours a little stronger. A tap beside a mark is one minute. So that hours are not a long way off, a flick runs on as far as a list does on an iPhone: one good flick is about three hours.
+  - "When did you start?": the time stands large over the mark with its day ("Yesterday 21:31"), and under the arc how long the fast has run (已断食 3 小时 26 分), changing as you slide. The scale ends at "Now" and goes back 72 hours, as the wheel did. Save is ink where it was yellow. The sentence under the title and the Cancel button are gone: the title asks it, and the cross or a swipe down closes the sheet. In 轻伴's 节后轻断季 it wears the season's paper.
+  - Today: the touch area of the start time reaches to its pencil now, where the time left lay over it.
+  - A screen reader steps a minute at a time and has "One hour earlier" and "One hour later" as actions (早一小时, 晚一小时; new words nobody has read yet).
+- **docs** The rule in CLAUDE.md, AGENTS.md and `docs/design-decisions.md`.
+- Tested: `edit_fast_test` (now 34: a minute at a time to 20:39, how far a flick goes, and the new sheet: slid to 20:39 and saved, never after now, 72 hours back at most, a screen reader's hour, the season, four sizes from 320 to 430 wide in both apps, light and dark), `qingban_today_test`, `today_test`, `alignment_test`, `days_test`, `qingban_days_test`, `ruler_test`, `sheet_drag_test`, `version_test`; `flutter analyze` clean. Real pages of both apps in a browser build, light, dark and in the season, slid there. Not seen on a phone.
+
 ## 0.327.0
 
 - **design** "Edit fast" and "Add a fast" (编辑断食, 补记断食) are one arc now, in place of three rows that each opened a wheel. Tengbo, 2026-12-27, with the old sheet on his phone: "这个UI window 我觉得这个现在和我们整个app的布局完全不一样了 太难看了 … 尤其是考虑到我们现在选择时间都是用弧尺 … 而且我们现在这个UI 有三个数据 可不可能merge成一个弧尺来做", and from two ways he could slide with a finger he picked "乙 一条弧，左开始右结束". In both apps:

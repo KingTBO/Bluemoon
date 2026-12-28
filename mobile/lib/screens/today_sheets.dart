@@ -949,57 +949,87 @@ class _WeekDot extends CustomPainter {
 }
 
 // ---------- times ----------
-/// A row with a label and a date-and-time value; tapping it opens the wheel underneath (the web app's pkField).
-class TimeField extends StatefulWidget {
-  final String label;
-  final int value;
-  final int min, max;
-  final ValueChanged<int> onChanged;
-  final bool startOpen;
-  const TimeField({super.key, required this.label, required this.value, required this.min, required this.max, required this.onChanged, this.startOpen = false});
-  @override
-  State<TimeField> createState() => _TimeFieldState();
+/// "Today", "Yesterday", or the day of the month: the day a time on the arc belongs to.
+String _arcDay(int ms, int now, bool zh) {
+  final d = DateTime.fromMillisecondsSinceEpoch(ms), t = DateTime.fromMillisecondsSinceEpoch(now);
+  final diff = DateTime.utc(t.year, t.month, t.day).difference(DateTime.utc(d.year, d.month, d.day)).inDays;
+  if (diff == 0) return zh ? '今天' : 'Today';
+  if (diff == 1) return zh ? '昨天' : 'Yesterday';
+  return zh ? '${d.month}月${d.day}日' : dateLbl(ms, false).split(', ').last;
 }
 
-class _TimeFieldState extends State<TimeField> {
-  @override
-  Widget build(BuildContext context) {
-    final zh = Lang.of(context);
-    final d = DateTime.fromMillisecondsSinceEpoch(widget.value), t = DateTime.fromMillisecondsSinceEpoch(_now());
-    final today = DateTime(t.year, t.month, t.day), day = DateTime(d.year, d.month, d.day);
-    final diff = today.difference(day).inDays;
-    final dl = diff == 0 ? (zh ? '今天' : 'Today') : diff == 1 ? (zh ? '昨天' : 'Yesterday') : dateLbl(widget.value, zh);
-    return PkField(
-      label: widget.label,
-      value: '$dl${zh ? ' ' : ', '}${clockMs(widget.value)}',
-      startOpen: widget.startOpen,
-      wheel: (c) => DateTimeWheel(value: widget.value, min: widget.min, max: widget.max, zh: zh, now: _now, onChanged: widget.onChanged),
-    );
-  }
-}
+String _arcWhen(int ms, int now, bool zh) => '${_arcDay(ms, now, zh)}${zh ? ' ' : ', '}${clockMs(ms)}';
 
-/// "When did you start?" for the running fast. The wheel never offers a time after now (v0.128.0).
-void startEdit(BuildContext context, Store s, TodayState today) {
+(String, String) _arcHours(bool zh) => zh ? ('早一小时', '晚一小时') : ('One hour earlier', 'One hour later');
+
+/// A length of time as one line, its numbers large and its units small beside them.
+TextSpan _durSpan(String t, TextStyle big, TextStyle unit) => TextSpan(children: [for (final m in RegExp(r'\d+|\D+').allMatches(t)) TextSpan(text: m[0], style: RegExp(r'^\d').hasMatch(m[0]!) ? big : unit)]);
+
+/// "When did you start?" for the running fast: Edit fast's arc with only the start on it (0.328.0; Tengbo, 2026-12-28, of
+/// the wheel that stood here: "还有这个也是一样的"). The time stands large over the mark and how long she has fasted
+/// under it; the scale ends at now (v0.128.0) and goes back 72 hours.
+void startEdit(BuildContext context, Store s) {
   final cur = s.cur;
   if (cur == null) return;
-  var v = cur.start;
-  showSheet(context, (c) {
-    final zh = Lang.of(c), now = _now();
+  final look = CnBodyLook.of(SkyScope.of(context), Palette.of(context)); // the season's paper, as Edit fast has it
+  showSheet(context, (c) => look.wrap(_StartSheet(s: s, start: cur.start)), look: look.paper ? look.sheet : null);
+}
+
+class _StartSheet extends StatefulWidget {
+  final Store s;
+  final int start;
+  const _StartSheet({required this.s, required this.start});
+  @override
+  State<_StartSheet> createState() => _StartSheetState();
+}
+
+class _StartSheetState extends State<_StartSheet> {
+  late int v = widget.start;
+
+  @override
+  Widget build(BuildContext context) {
+    final zh = Lang.of(context), now = _now(), pal = Palette.of(context);
     String l(String en, String z) => zh ? z : en;
-    return StatefulBuilder(
-      builder: (c, set) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        SheetHead(l('When did you start?', '你是什么时候开始的？'), lede: l('Forgot to press start? Set the real time.', '忘了按开始？在这里改成实际开始的时间。')),
-        Group(children: [TimeField(label: l('Started', '开始'), value: v, min: now - 72 * H, max: now, onChanged: (x) => set(() => v = x))]),
-        Btn(l('Save', '保存'), onTap: () {
-          final err = s.editStart(v, _now());
-          if (err == 'old') return Toast.show(c, l('That’s more than 72 hours ago.', '这已经超过 72 小时了。'));
-          if (err == 'clash') return Toast.show(c, l('That overlaps another fast.', '和另一次断食时间重叠了。'));
-          Navigator.of(c).pop();
-        }),
-        Btn(l('Cancel', '取消'), sec: true, onTap: () => Navigator.of(c).pop()),
-      ]),
-    );
-  });
+    const tab = [FontFeature.tabularFigures()];
+    final num = TextStyle(fontSize: 22, height: 1.15, fontWeight: FontWeight.w600, color: pal.label, fontFeatures: tab), unit = num.copyWith(fontSize: 15);
+    final long = durTxt(math.max(0, now - v) / H, zh);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      SheetHead(l('When did you start?', '你是什么时候开始的？')),
+      const SizedBox(height: 10),
+      ExcludeSemantics(
+        child: Column(key: const ValueKey('seV'), children: [
+          Text(_arcDay(v, now, zh), style: TextStyle(fontSize: 15, height: 1.3, fontWeight: FontWeight.w500, color: pal.label2)),
+          Text(clockMs(v), style: TextStyle(fontSize: 48, height: 1.15, fontWeight: FontWeight.w700, letterSpacing: -1, color: pal.label, fontFeatures: tab)),
+        ]),
+      ),
+      const SizedBox(height: 4),
+      SpanArc.one(
+        key: const ValueKey('seArc'),
+        start: v,
+        now: now,
+        longest: 72 * H,
+        onStart: (x) => setState(() => v = x),
+        ink: pal.label,
+        ahead: pal.label.withValues(alpha: pal.dark ? .5 : .45),
+        day: (ms) => _arcDay(ms, now, zh),
+        nowWord: l('Now', '现在'),
+        startLabel: l('Started', '开始'),
+        say: (ms) => _arcWhen(ms, now, zh),
+        hourWords: _arcHours(zh),
+        child: Column(key: const ValueKey('seT'), mainAxisSize: MainAxisSize.min, children: [
+          Text(l('Fasted', '已断食'), style: TextStyle(fontSize: 13, height: 1.3, fontWeight: FontWeight.w500, color: pal.label2)),
+          Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: Text.rich(_durSpan(long, num, unit), maxLines: 1))),
+        ]),
+      ),
+      const SizedBox(height: 10),
+      Btn(l('Save', '保存'), key: const ValueKey('seSave'), fill: pal.label, ink: pal.bg, onTap: () {
+        final err = widget.s.editStart(v, _now());
+        if (err == 'old') return Toast.show(context, l('That’s more than 72 hours ago.', '这已经超过 72 小时了。'));
+        if (err == 'clash') return Toast.show(context, l('That overlaps another fast.', '和另一次断食时间重叠了。'));
+        Navigator.of(context).pop();
+      }),
+    ]);
+  }
 }
 
 /// Edit fast or Add a fast: the start and the end on one arc with the total between them, the goal, How did it feel,
@@ -1053,17 +1083,6 @@ class _FastSheetState extends State<_FastSheet> {
     }
   }
 
-  /// "Today", "Yesterday", or the day of the month: the day a time on the arc belongs to.
-  String _day(int ms, int now, bool zh) {
-    final d = DateTime.fromMillisecondsSinceEpoch(ms), t = DateTime.fromMillisecondsSinceEpoch(now);
-    final diff = DateTime(t.year, t.month, t.day).difference(DateTime(d.year, d.month, d.day)).inDays;
-    if (diff == 0) return zh ? '今天' : 'Today';
-    if (diff == 1) return zh ? '昨天' : 'Yesterday';
-    return zh ? '${d.month}月${d.day}日' : dateLbl(ms, false).split(', ').last;
-  }
-
-  String _when(int ms, int now, bool zh) => '${_day(ms, now, zh)}${zh ? ' ' : ', '}${clockMs(ms)}';
-
   @override
   Widget build(BuildContext context) {
     final zh = Lang.of(context), now = _now(), pal = Palette.of(context), f = widget.f, s = widget.s;
@@ -1078,7 +1097,7 @@ class _FastSheetState extends State<_FastSheet> {
           child: Column(key: ValueKey(key), mainAxisSize: MainAxisSize.min, children: [
             Text(name, style: TextStyle(fontSize: 12, height: 1.3, fontWeight: FontWeight.w500, color: pal.label2)),
             const SizedBox(height: 2),
-            FittedBox(fit: BoxFit.scaleDown, child: Text(_when(ms, now, zh), maxLines: 1, style: TextStyle(fontSize: 18, height: 1.25, fontWeight: FontWeight.w600, color: pal.label, fontFeatures: tab))),
+            FittedBox(fit: BoxFit.scaleDown, child: Text(_arcWhen(ms, now, zh), maxLines: 1, style: TextStyle(fontSize: 18, height: 1.25, fontWeight: FontWeight.w600, color: pal.label, fontFeatures: tab))),
           ]),
         );
 
@@ -1089,7 +1108,7 @@ class _FastSheetState extends State<_FastSheet> {
     final totalLine = FittedBox(
       fit: BoxFit.scaleDown,
       child: Text.rich(
-        TextSpan(children: [for (final m in RegExp(r'\d+|\D+').allMatches(total)) TextSpan(text: m[0], style: RegExp(r'^\d').hasMatch(m[0]!) ? big : unit)]),
+        _durSpan(total, big, unit),
         key: const ValueKey('fsT'),
         maxLines: 1,
         semanticsLabel: l('Total $total', '总时长 $total'),
@@ -1166,11 +1185,12 @@ class _FastSheetState extends State<_FastSheet> {
         onEnd: (x) => setState(() => b = x),
         ink: pal.label,
         ahead: pal.label.withValues(alpha: pal.dark ? .5 : .45),
-        day: (ms) => _day(ms, now, zh),
+        day: (ms) => _arcDay(ms, now, zh),
         nowWord: l('Now', '现在'),
         startLabel: l('Started', '开始'),
         endLabel: l('Ended', '结束'),
-        say: (ms) => _when(ms, now, zh),
+        say: (ms) => _arcWhen(ms, now, zh),
+        hourWords: _arcHours(zh),
         child: totalLine,
       ),
       goalRow,

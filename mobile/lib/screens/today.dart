@@ -1124,7 +1124,7 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
                           gB: gB,
                           midCap: el >= goal ? _l('Over by', '已超出') : (swap && s.showElapsed ? _l('Fasted', '已断食') : _l('Left', '还剩')),
                           mid: el >= goal ? hmTxt(((el - goal) * 60).floor(), zh) : hmTxt(swap && s.showElapsed ? (el * 60).floor() : ((goal - el) * 60).ceil(), zh),
-                          onEdit: () => startEdit(context, s, this),
+                          onEdit: () => startEdit(context, s),
                           onMid: el >= goal || !swap
                               ? null
                               : () {
@@ -1848,7 +1848,7 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
                         child: GestureDetector(
                           onTap: () {
                             if (s.cur != null) {
-                              startEdit(context, s, this);
+                              startEdit(context, s);
                             } else if (mode == 'eat' && s.lastFast != null) {
                               editFastSheet(context, s, s.lastFast!);
                             }
