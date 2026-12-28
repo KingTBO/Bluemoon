@@ -1276,7 +1276,7 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
                       title: skyTipT,
                       message: skyTipM,
                       arrowX: 22,
-                      onTap: () => skySheet(context, s, small: fasted != null),
+                      onTap: () => skySheet(context, s, fasting: fasted != null),
                       onClose: () => setState(() => s.hintDo('sky')),
                     ),
                   ),
@@ -1390,42 +1390,12 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
   /// How long a fast has run, in whole hours (minutes in its first hour): 轻伴's pill and its close-up say it alike.
   static String _fastedCn(double el) => '已断食 ${el < 1 ? '${math.max(0, (el * 60).floor())} 分钟' : '${el.floor()} 小时'}';
 
-  /// The two lines of 轻伴's pill while a fast runs. Larger text grows as far as the 44 pt pill holds it; where
-  /// the room beside the plan runs out the small line shrinks, so neither the place nor the clock time is cut.
-  Widget _fastedLines(SkyTheme c, String fasted, String name, String turn) {
-    final small = TextStyle(fontSize: 12, color: c.ink2, height: 1.2);
-    return MediaQuery.withClampedTextScaling(
-      maxScaleFactor: 1.3,
-      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(
-          fasted,
-          key: const ValueKey('navFasted'),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: c.ink, height: 1.2, fontFeatures: const [FontFeature.tabularFigures()]),
-        ),
-        const SizedBox(height: 1),
-        FittedBox(
-          fit: BoxFit.scaleDown,
-          alignment: Alignment.centerLeft,
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
-            if (name.isNotEmpty) ...[
-              Text(name, key: const ValueKey('navName'), maxLines: 1, style: small),
-              Text(' · ', style: small),
-            ],
-            Text(turn, key: const ValueKey('navTurn'), maxLines: 1, style: small),
-          ]),
-        ),
-      ]),
-    );
-  }
-
   /// The bar over the sky: what the sky is and its next turn on the left, the plan on the right. With [place] (轻伴) the
   /// left pill names the place instead of the sky, or the turn alone where the place has no name, and shows no info sign.
   ///
-  /// With [fasted] (轻伴, while a fast runs; 0.321.0) the pill has two lines: how long she has fasted, in whole hours, over
-  /// the place and the turn in small letters (Tengbo, 2026-12-27: "还不够清楚对于 时间 … 最好能让人知道 就是已经断了多少
-  /// 时间 … 但不用大改", picked "乙 左上角两行"). As tall as the plan's pill, and a tap opens the same sheet.
+  /// With [fasted] (轻伴, while a fast runs; 0.321.0) the pill says only how long she has fasted, in whole hours (Tengbo,
+  /// 2026-12-27: "最好能让人知道 就是已经断了多少时间"). The place and the turn stood under it in small letters until 0.331.0
+  /// (Tengbo, 2026-12-28: "有点太拥挤了 还是把下面的location和日出日落给去掉吧"); a tap opens the sheet that has them.
   Widget _nav(SkyTheme c, bool moonNow, String skyName, String skyTxt, String chip, bool zh, {bool plan = true, String? place, String? fasted}) {
     final name = place ?? skyName;
     return Padding(
@@ -1436,10 +1406,10 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
           Flexible(
             child: Semantics(
               button: true,
-              label: '${fasted == null ? '' : '$fasted, '}${name.isEmpty ? '' : '$name, '}$skyTxt. ${_l('Opens an explanation.', '打开说明。')}',
+              label: '${fasted ?? '${name.isEmpty ? '' : '$name, '}$skyTxt'}. ${_l('Opens an explanation.', '打开说明。')}',
               excludeSemantics: true,
               child: GestureDetector(
-                onTap: () => skySheet(context, s, small: fasted != null),
+                onTap: () => skySheet(context, s, fasting: fasted != null),
                 child: QbLift(c: c, kind: QbLiftKind.pill, child: Glass(
                   key: const ValueKey('navSky'),
                   color: c.glass,
@@ -1452,8 +1422,22 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         SkyGlyph(moon: moonNow, rim: c.rim, glow: true, ink: c.paper),
-                        SizedBox(width: fasted == null ? 8 : 9),
-                        if (fasted != null) Flexible(child: _fastedLines(c, fasted, name, skyTxt)) else ...[
+                        const SizedBox(width: 8),
+                        if (fasted != null)
+                          // with large text beside the plan the line shrinks rather than lose its hours
+                          Flexible(
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerLeft,
+                              child: Text(
+                                fasted,
+                                key: const ValueKey('navFasted'),
+                                maxLines: 1,
+                                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: c.ink, height: 1.2, fontFeatures: const [FontFeature.tabularFigures()]),
+                              ),
+                            ),
+                          )
+                        else ...[
                         // the name never takes the room the times need (a second Flexible would split the space in half),
                         // and on a narrow phone it gives way too: 71 pt is the glyph, the dot, the info icon and the gaps
                         // (49 without the icon)
