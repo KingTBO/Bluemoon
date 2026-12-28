@@ -10,6 +10,7 @@ import '../core/edition.dart';
 import '../core/prayer.dart';
 import '../core/ramadan.dart';
 import '../native/device.dart';
+import '../native/follow.dart';
 import '../native/haptics.dart';
 import '../native/sounds.dart';
 import 'friends.dart';
@@ -1028,6 +1029,9 @@ class Store extends ChangeNotifier {
     _prefs?.remove(springPreviewKey);
     _prefs?.remove(festiveOffKey);
     _prefs?.remove(wallHintKey);
+    for (final k in FollowCn.keys) {
+      _prefs?.remove(k);
+    }
     _prefs?.remove(sexKey);
     sex = null;
     unwell = null;

@@ -6,6 +6,13 @@ Categories: **feature**, **fix**, **design**, **copy**, **docs**, **performance*
 
 Bluemoon and the China edition 轻伴 are kept apart for testers (Tengbo, 2026-12-06): a change only to 轻伴 says so in its first sentence (start it with "轻伴 (China edition):" or name the China edition), and Bluemoon's TestFlight "What to Test" leaves it out (`mobile/tool/testflight_external.mjs`). A change to both does not name 轻伴 in its first sentence.
 
+## 0.333.2
+
+- **chore** A switch on the test page for someone who tests both apps on one iPhone: Bluemoon follows the fast in 轻伴. Tengbo, 2026-12-28: "I am testing both 轻伴 and bluemoon, and whenever I started my fasting on 轻伴 can I my bluemoon also follow on that?"
+  - It is off for everyone, and its row shows only where both apps are on the iPhone. A tap on the version line at the foot of Me opens the test page.
+  - The next time Bluemoon opens it starts, moves or ends its own fast as 轻伴 did, to the minute. It goes one way only, on the phone, and nothing goes through a server. What is then done in Bluemoon itself stays.
+- Tested: `follow_test` (new: start, start and goal changed, end, a fast begun and ended while Bluemoon was closed, under 10 minutes, a tap on 轻伴's widget not finished yet, a cheat day, Care mode, the row and its switch), `home_widgets_test`, `me_test`, `china_edition_test`, `version_test`, `flutter analyze`. Reading the other app's fast works only on a real iPhone with both apps, so that part is not seen yet.
+
 ## 0.333.1
 
 - **design** 轻伴 (China edition): on Days (日子) the number of fasts, 断食次数, stands further to the right. It was too close to the hours beside it. Tengbo, 2026-12-28: "我们是不是可以把这个断时次数稍微往右移一点？是不是贴太近了？"

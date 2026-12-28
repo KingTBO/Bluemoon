@@ -59,7 +59,8 @@ import WidgetKit
 /// The Home Screen and Lock Screen widgets (lib/native/home_widgets.dart, ios/LightlyLive/HomeWidgets.swift): the app
 /// hands over what Today knows as a small JSON snapshot, kept in a keychain item that the app and its widget extension
 /// share (the access group "app.fasting.widgets" in both entitlements; there is no App Group). The item is filed under
-/// the app's own id, so Bluemoon and 轻伴 on one phone never read each other's, readable after the first unlock (the
+/// the app's own id, so Bluemoon's and 轻伴's widgets on one phone never read each other's (the one reader across is the
+/// tester's switch in Bluemoon, "other"), readable after the first unlock (the
 /// widgets redraw on a locked phone) and never backed up or moved to another phone. Then the widgets redraw.
 ///
 /// Start and End tapped on the widget come back the other way (`command`, since 0.233.0): each tap is kept on the phone
@@ -97,6 +98,10 @@ final class HomeWidgetsBridge: NSObject, FlutterPlugin {
       let ok = HomeWidgetsBridge.save(data, item: ".group")
       WidgetCenter.shared.reloadTimelines(ofKind: "GroupWidget")
       result(ok)
+    case "other":
+      // the test page's switch "Follow 轻伴's fast" (lib/native/follow.dart): Bluemoon reads the fast 轻伴 keeps for its
+      // widgets on this phone. Read only, and only this way round: 轻伴 gets nothing back
+      result(HomeWidgetsBridge.readChina())
     case "groupOn":
       // whether a group widget is on the Home Screen: the app reads the group for it only then
       WidgetCenter.shared.getCurrentConfigurations { r in
@@ -165,6 +170,22 @@ final class HomeWidgetsBridge: NSObject, FlutterPlugin {
   static var group: String? {
     guard let p = Bundle.main.object(forInfoDictionaryKey: "AppIdentifierPrefix") as? String, !p.isEmpty, !p.hasPrefix("$(") else { return nil }
     return p + service
+  }
+
+  /// 轻伴's snapshot, for Bluemoon on the same phone; nil in 轻伴, or where 轻伴 has never run.
+  static func readChina() -> String? {
+    guard let group, let id = Bundle.main.bundleIdentifier, !id.hasSuffix(".cn") else { return nil }
+    let q: [String: Any] = [
+      kSecClass as String: kSecClassGenericPassword,
+      kSecAttrService as String: service,
+      kSecAttrAccount as String: id + ".cn",
+      kSecAttrAccessGroup as String: group,
+      kSecReturnData as String: true,
+      kSecMatchLimit as String: kSecMatchLimitOne,
+    ]
+    var out: CFTypeRef?
+    guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let d = out as? Data else { return nil }
+    return String(data: d, encoding: .utf8)
   }
 
   @discardableResult static func save(_ data: Data, item: String = "") -> Bool {
