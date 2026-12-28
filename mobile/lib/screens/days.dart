@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatform;
+import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 
 import '../core/avatar.dart' show avatarDefault;
 import '../core/core.dart';
@@ -19,6 +20,7 @@ import '../ui/tab_swipe.dart';
 import '../ui/fmt.dart';
 import '../ui/icons.dart';
 import '../ui/ph.dart';
+import '../ui/qb_light.dart';
 import '../ui/qb_stars.dart' show QbSky;
 import '../ui/l10n.dart';
 import '../ui/roll.dart';
@@ -28,7 +30,7 @@ import '../ui/tile_grid.dart';
 import '../ui/body_signs.dart';
 import '../ui/papercut.dart';
 import '../ui/sheet.dart';
-import '../ui/sky.dart' show SkyScope;
+import '../ui/sky.dart' show SkyScope, SkyTheme;
 import '../ui/spring_days.dart';
 import '../ui/spring_look.dart';
 import '../ui/theme.dart';
@@ -338,6 +340,11 @@ class DaysState extends State<DaysScreen> with TickerProviderStateMixin {
       // 轻伴 in 节后轻断季 (0.324.0): the same page on the season's paper, in the season's ink and red
       if (DaysSeason.at(s, _now())) {
         final sp = _SeasonPalette(pal.dark);
+        return PaletteScope(palette: sp, child: _buildCn(sp, zh, mq));
+      }
+      // everywhere else the page stands on Today's sky (0.332.0), in the sky's own ink
+      if (DaysOnSky.at(context, s, _now())) {
+        final sp = _OnSkyPalette(SkyScope.of(context));
         return PaletteScope(palette: sp, child: _buildCn(sp, zh, mq));
       }
       return _buildCn(pal, zh, mq);

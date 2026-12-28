@@ -20,9 +20,11 @@ import 'package:fasting_app/main.dart';
 import 'package:fasting_app/native/home_widgets.dart';
 import 'package:fasting_app/screens/days.dart';
 import 'package:fasting_app/state/store.dart';
+import 'package:fasting_app/ui/qb_light.dart';
 import 'package:fasting_app/ui/ruler.dart';
 import 'package:fasting_app/ui/scale_dial.dart';
 import 'package:fasting_app/ui/roll.dart';
+import 'package:fasting_app/ui/sky.dart';
 import 'package:fasting_app/ui/spring_days.dart';
 import 'package:fasting_app/ui/spring_look.dart';
 import 'package:fasting_app/ui/theme.dart';
@@ -35,10 +37,17 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'account_test.dart' show FakeSupabase, signedIn;
 import 'me_test.dart' show step, k, r;
+import 'real_sky_test.dart' show skyIn;
 import 'support/clock.dart';
 
 /// Saturday 26 December 2026, 21:10: 冬月十八, in no season.
 final at0 = DateTime(2026, 12, 26, 21, 10);
+
+/// The same day at 13:10, with the sun up: the page goes by the sky since 0.332.0, not by the phone's light or dark.
+final noon0 = DateTime(2026, 12, 26, 13, 10);
+
+/// Where the sky is asked for: Shanghai, or for [noon0] a place where the sun is up at the tests' own (Oslo) clock.
+double _lon = 121.5;
 
 int _ms(int y, int m, int d, int h, int min) => DateTime(y, m, d, h, min).millisecondsSinceEpoch;
 
@@ -71,7 +80,7 @@ String _seed({List<Map<String, dynamic>>? fasts, Map<String, dynamic>? body, boo
       'profile': {'fastedBefore': true, 'safety': care},
       'planId': plan,
       'customH': customH,
-      'place': {'key': 'here', 'lat': 31.2, 'lon': 121.5, 'zone': 'Asia/Shanghai'},
+      'place': {'key': 'here', 'lat': 31.2, 'lon': _lon, 'zone': 'Asia/Shanghai'},
       'cur': cur,
       if (usual != null) 'prefs': {'usualStart': usual},
       'fasts': fasts ?? month(),
@@ -104,6 +113,7 @@ Future<Store> _store({List<Map<String, dynamic>>? fasts, Map<String, dynamic>? b
 Future<Store> openDays(WidgetTester t,
     {DateTime? at, List<Map<String, dynamic>>? fasts, Map<String, dynamic>? body = weight, bool care = false, String plan = '16', int customH = 16, String? name = '小满', bool dark = false, bool china = true, bool reduce = false, bool contrast = false, Size size = const Size(393, 852), String? usual, Map<String, dynamic>? cur, bool signed = true}) async {
   pinNow(at ?? at0, t);
+  _lon = at == noon0 ? 15 : 121.5;
   final s = await _store(fasts: fasts, body: body, care: care, plan: plan, customH: customH, name: name, dark: dark, china: china, usual: usual, cur: cur, signed: signed);
   await t.binding.setSurfaceSize(size);
   t.view.physicalSize = size * t.view.devicePixelRatio;
@@ -144,6 +154,7 @@ void main() {
   tearDown(() {
     editionOverride = null;
     newDaysOn = true;
+    DaysOnSky.on = true;
     CloudCfg.cnForTests = null;
     Cloud.client = http.Client.new;
   });
@@ -263,10 +274,11 @@ void main() {
       expect(find.descendant(of: k('stHours'), matching: find.text('小时')), findsOneWidget);
       expect(find.descendant(of: k('stFasts'), matching: find.text('断食次数')), findsOneWidget);
       expect(find.descendant(of: k('stFasts'), matching: find.text('14')), findsOneWidget);
-      expect(txt(t, 'totSince'), '自 2026 年 11 月 27 日起');
-      final tot = r(t, 'daysTotals');
-      expect(tot.left, 16);
-      expect(tot.right, 393 - 16);
+      expect(k('totSince'), findsNothing, reason: 'the greeting says since when');
+      // written on the page itself, in line with the greeting and with no card round them (0.332.0)
+      expect(r(t, 'stHours').left, r(t, 'daysHello').left);
+      expect(find.descendant(of: k('daysTotals'), matching: find.byType(DecoratedBox)), findsNothing);
+      expect(t.widget<Text>(find.descendant(of: k('stFasts'), matching: find.text('14'))).style!.fontSize, 58, reason: 'the page\'s one large thing');
       expect(r(t, 'stHours').right, lessThan(r(t, 'stFasts').left));
       expect(find.text('连续'), findsNothing, reason: 'Today has the days in a row; Days does not say them again');
     });
@@ -340,7 +352,7 @@ void main() {
     BurnHills large(WidgetTester t) => t.widget<CustomPaint>(k('burnHills')).painter! as BurnHills;
 
     testWidgets('the tile and the open one have a hill a day, as high as its hours', (t) async {
-      await openDays(t);
+      await openDays(t, at: noon0);
       expect(small(t).share, [1, 1, 0, .25, 1, 1, 0]);
       expect(small(t).mini, isTrue);
       expect(small(t).warm, const Color(0xFFF28A1B), reason: 'the body\'s orange, the one colour of it');
@@ -365,7 +377,7 @@ void main() {
     });
 
     testWidgets('an early end is a lower hill in the same orange, never red', (t) async {
-      await openDays(t, fasts: [...month().where((e) => e['id'] != 'd26'), _f('e', 12, 26, 14)]);
+      await openDays(t, at: noon0, fasts: [...month().where((e) => e['id'] != 'd26'), _f('e', 12, 26, 14)]);
       expect(small(t).share[5], .5);
       expect(small(t).warm, const Color(0xFFF28A1B));
     });
@@ -408,22 +420,27 @@ void main() {
   });
 
   group('the tiles', () {
-    testWidgets('four of them, two by two, each with its own number', (t) async {
+    testWidgets('three of them: fat burning and the average side by side, her weight a row under them, and no 这一周', (t) async {
       await openDays(t);
-      expect(txt(t, 'tileNum-week'), '5');
+      expect(k('tile-week'), findsNothing);
+      expect(find.text('这一周'), findsNothing);
       expect(txt(t, 'tileNum-burn'), '49.0');
       expect(txt(t, 'tileNum-avg'), '15.8');
       expect(txt(t, 'tileNum-weight'), '62.5');
-      final a = r(t, 'tile-week'), b = r(t, 'tile-burn'), c = r(t, 'tile-avg'), d = r(t, 'tile-weight');
+      final a = r(t, 'tile-burn'), b = r(t, 'tile-avg'), c = r(t, 'tile-weight');
       expect(a.left, 16);
       expect(b.right, 393 - 16);
       expect(b.left - a.right, 10);
       expect(a.top, b.top);
       expect(a.height, b.height, reason: 'the two of a row are one height');
-      expect(c.height, d.height);
-      expect(c.top - a.bottom, 10);
       expect(a.width, b.width);
-      expect(k('tileMore-week'), findsNothing);
+      expect(c.top - a.bottom, 10);
+      expect(c.width, 393 - 32);
+      // in the row the scale stands beside the words, and the arrow where the other tiles have it
+      expect(c.height, lessThan(a.height));
+      expect(r(t, 'scaleMini').left, greaterThan(r(t, 'tileNum-weight').right));
+      expect(r(t, 'scaleMini').right, lessThan(c.right - 14));
+      expect(k('tileMore-weight'), findsNothing);
     });
 
     testWidgets('a tap opens a tile where it stands, as wide as the page, and a second tap closes it', (t) async {
@@ -437,11 +454,10 @@ void main() {
       for (final w in ['最长', '纪录', '记录', '超过', '排名']) {
         expect(find.descendant(of: k('tile-burn'), matching: find.textContaining(w)), findsNothing, reason: 'no record and nothing to compare: $w');
       }
-      // the others keep their place in the order: this week alone above it, the last two under it
-      expect(r(t, 'tile-week').width, 393 - 32);
-      expect(r(t, 'tile-week').bottom, lessThan(r(t, 'tile-burn').top));
+      // the others keep their place in the order under it, each as wide as the page
       expect(r(t, 'tile-avg').top, greaterThan(r(t, 'tile-burn').bottom));
-      expect(r(t, 'tile-avg').top, r(t, 'tile-weight').top);
+      expect(r(t, 'tile-avg').width, 393 - 32);
+      expect(r(t, 'tile-weight').top, greaterThan(r(t, 'tile-avg').bottom));
       await tapTile(t, 'burn');
       expect(k('tileMore-burn'), findsNothing);
       expect(r(t, 'tile-burn').width, lessThan(200));
@@ -449,10 +465,10 @@ void main() {
 
     testWidgets('one tile is open at a time', (t) async {
       await openDays(t);
-      await tapTile(t, 'week');
-      expect(txt(t, 'weekSay'), '这一周一共断食 79.0 小时。');
+      await tapTile(t, 'weight');
+      expect(k('tileMore-weight'), findsOneWidget);
       await tapTile(t, 'avg');
-      expect(k('tileMore-week'), findsNothing);
+      expect(k('tileMore-weight'), findsNothing);
       expect(k('tileMore-avg'), findsOneWidget);
       expect(k('avgSay'), findsOneWidget);
     });
@@ -463,10 +479,11 @@ void main() {
       expect(r(t, 'tile-weight').bottom, lessThanOrEqualTo(667 - 60), reason: 'the whole card can be seen over the tab bar');
     });
 
-    testWidgets('Care mode has this week and the average only: no fat burning, no weight, no cheat day in the legend', (t) async {
+    testWidgets('Care mode has the average only, as a row: no fat burning, no weight, no cheat day in the legend', (t) async {
       await openDays(t, care: true, body: null);
-      expect(k('tile-week'), findsOneWidget);
       expect(k('tile-avg'), findsOneWidget);
+      expect(r(t, 'tile-avg').width, 393 - 32);
+      expect(r(t, 'tile-avg').height, lessThan(90), reason: 'the bars stand beside the words');
       expect(k('tile-burn'), findsNothing);
       expect(k('tile-weight'), findsNothing);
       await see(t, 'legend');
@@ -479,22 +496,37 @@ void main() {
     testWidgets('a plan of 12 hours with no flame behind it has no fat burning tile', (t) async {
       await openDays(t, plan: 'custom', customH: 12, fasts: [for (var d = 20; d <= 26; d++) _f('s$d', 12, d, 12, 12)]);
       expect(k('tile-burn'), findsNothing);
-      expect(k('tile-week'), findsOneWidget);
-      expect(k('tile-weight'), findsOneWidget);
+      expect(r(t, 'tile-avg').width, 393 - 32);
+      expect(r(t, 'tile-weight').width, 393 - 32);
+      expect(r(t, 'tile-avg').height, r(t, 'tile-weight').height, reason: 'two rows of one height');
     });
 
     testWidgets('without a weight there is no weight tile, and nothing asks for one', (t) async {
       await openDays(t, body: null);
       expect(k('tile-weight'), findsNothing);
       expect(find.textContaining('体重'), findsNothing);
-      expect(r(t, 'tile-avg').width, 393 - 32);
+      expect(r(t, 'tile-avg').top, r(t, 'tile-burn').top);
     });
   });
 
   // 0.318.0 (Tengbo, 2026-12-26, with 0.317.0 on his phone: "就是黑白两道，但是很难去区分 … 不要做的就是一个颜色放在一块", then
   // "我们要不要试一下 用 那个天空的颜色变化", and from real pages picked "天色，拉开的这一版").
-  group('the tiles wear the sky', () {
+  // Since 0.332.0 the page stands on Today's sky and the four colours are switched off with it (the group after this
+  // one); the page of 0.331 is kept behind the switch, and so are its rules.
+  group('with the sky switched off, the tiles of 0.331 (雾色)', () {
     const ids = ['week', 'burn', 'avg', 'weight'];
+    setUp(() => DaysOnSky.on = false);
+
+    testWidgets('four tiles two by two, 这一周 among them, and the totals in their card', (t) async {
+      await openDays(t);
+      expect(txt(t, 'tileNum-week'), '5');
+      expect(r(t, 'tile-week').top, r(t, 'tile-burn').top);
+      expect(r(t, 'tile-avg').top, r(t, 'tile-weight').top);
+      expect(txt(t, 'totSince'), '自 2026 年 11 月 27 日起');
+      expect(k('daysSky'), findsNothing);
+      await tapTile(t, 'week');
+      expect(txt(t, 'weekSay'), '这一周一共断食 79.0 小时。');
+    });
 
     for (final dark in [false, true]) {
       testWidgets('each tile has its own colour of Today\'s sky, growing towards its foot${dark ? ', dark' : ''}', (t) async {
@@ -686,23 +718,145 @@ void main() {
     });
   });
 
+  // 0.332.0 (Tengbo, 2026-12-28, passing on that Days looks "有点花里胡哨 … 和今天的页面不是很搭 … 没有高级感了": "好的 我同意" to
+  // one page with Today; of 这一周 "可以不要 因为它给的作用真的不多"; and from real pages picked "丙二 累计直接站在天上").
+  group('the page stands on Today\'s sky', () {
+    LinearGradient ground(WidgetTester t) => (t.widget<AnimatedContainer>(k('daysSky')).decoration! as BoxDecoration).gradient! as LinearGradient;
+    SkyTheme sky(WidgetTester t) => SkyScope.of(t.element(k('daysTotals')));
+    DayDot dot(WidgetTester t, String key) => t.widget<CustomPaint>(k('dot-$key')).painter! as DayDot;
+
+    for (final (name, at, dark) in [('at noon', noon0, false), ('at night', at0, false), ('at noon on a dark phone', noon0, true)]) {
+      testWidgets('$name: the ground is that sky, the cards Today\'s own, and the pictures one ink', (t) async {
+        await openDays(t, at: at, dark: dark);
+        final c = sky(t), deep = at == at0 || dark;
+        expect(c.dark, deep);
+        expect(ground(t).colors, DaysOnSky.bands(c));
+        // the top of the sky, where the two pages meet the eye first, is Today's to the point
+        expect(ground(t).colors.first, c.bands.first);
+        for (final id in ['burn', 'avg', 'weight']) {
+          expect(tileBox(t, id).gradient, QbLight.card(c).gradient, reason: '$id: no colour of its own');
+          expect(find.ancestor(of: k('tile-$id'), matching: find.byWidgetPredicate((w) => w is QbLift && w.kind == QbLiftKind.card)), findsOneWidget, reason: id);
+        }
+        // the colours left: the body's orange, the needle's red and today's warm ring; all else is one ink
+        final ink = DaysOnSky.ink(deep), warm = deep ? const Color(0xFFFF9F0A) : const Color(0xFFF28A1B);
+        expect((t.widget<CustomPaint>(k('burnMini')).painter! as BurnHills).warm, warm);
+        expect(t.widget<ScaleDial>(k('scaleMini')).mark, deep ? const Color(0xFFFF7A6E) : const Color(0xFFB7312C));
+        await see(t, 'legend');
+        for (final key in ['2026-12-25', '2026-12-24', '2026-12-26']) {
+          expect(dot(t, key).ink, ink);
+          expect(dot(t, key).onInk, DaysOnSky.inkOn(deep));
+          expect(dot(t, key).warm, warm);
+        }
+        expect(t.widget<Text>(k('calDay')).style!.color, c.ink);
+        final legend = t.widgetList<CustomPaint>(find.descendant(of: k('legend'), matching: find.byType(CustomPaint))).map((c) => c.painter).whereType<DayDot>();
+        expect(legend.every((d) => d.ink == ink), isTrue);
+      });
+    }
+
+    test('every word and picture reads on every part of it, at every hour, in four cities, light and dark', () {
+      const cities = {'上海': PlaceInfo(31.23, 121.47, 8), '广州': PlaceInfo(23.13, 113.26, 8), '漠河': PlaceInfo(53.48, 122.37, 8), '乌鲁木齐': PlaceInfo(43.83, 87.62, 8)};
+      for (final dim in [false, true]) {
+        for (final c in cities.entries) {
+          for (final mo in [3, 6, 9, 12]) {
+            final day = DateTime.utc(2026, mo, 21).millisecondsSinceEpoch;
+            for (var m = 0; m < 1440; m += 3) {
+              final at = day + m * 60000, s = skyIn(c.value, at, dim: dim), alt = sunHeight(c.value, at).alt, why = '${c.key} month $mo minute $m dim $dim';
+              // the few minutes in which a light phone's sky turns from dark to light, as on Today
+              final turning = !dim && alt > -4.2 && alt < -2.2;
+              final g = DaysOnSky.bands(s), quiet = DaysOnSky.quiet(s, g), ink = DaysOnSky.ink(s.dark), soft = DaysOnSky.inkSoft(s.dark);
+              final cards = (QbLight.card(s).gradient! as LinearGradient).colors;
+              for (final b in g) {
+                expect(reads(s.ink, b), greaterThanOrEqualTo(turning ? 3.5 : 4.5), reason: why);
+                expect(reads(quiet, b), greaterThanOrEqualTo(turning ? 3.5 : 4.5), reason: why);
+                if (turning) continue;
+                expect(reads(ink, b), greaterThanOrEqualTo(3), reason: 'a dot, $why');
+                expect(reads(s.ink, Color.alphaBlend(soft, b)), greaterThanOrEqualTo(4), reason: 'the number of an early end over its line, $why');
+                for (final x in cards) {
+                  final on = Color.alphaBlend(x, b);
+                  expect(reads(s.ink, on), greaterThanOrEqualTo(4.5), reason: 'on a card, $why');
+                  expect(reads(quiet, on), greaterThanOrEqualTo(4.5), reason: 'quiet on a card, $why');
+                  expect(reads(ink, on), greaterThanOrEqualTo(3), reason: 'a bar, $why');
+                }
+              }
+            }
+          }
+        }
+        expect(reads(DaysOnSky.inkOn(dim), DaysOnSky.ink(dim)), greaterThan(7));
+      }
+    });
+
+    test('at noon and at night the ground is Today\'s sky and nothing else', () {
+      const p = PlaceInfo(31.23, 121.47, 8);
+      for (final h in [12, 23]) {
+        final s = skyIn(p, DateTime.utc(2026, 12, 26, h - 8).millisecondsSinceEpoch);
+        expect(DaysOnSky.bands(s), s.bands, reason: '$h:00');
+      }
+    });
+
+    test('the ground goes no faster than Today\'s own sky may (real_sky_test.dart)', () {
+      const p = PlaceInfo(31.23, 121.47, 8);
+      for (final dim in [false, true]) {
+        final day = DateTime.utc(2026, 12, 21).millisecondsSinceEpoch;
+        SkyTheme? was;
+        for (var m = 0; m < 1440; m++) {
+          final s = skyIn(p, day + m * 60000, dim: dim);
+          if (was != null && was.dark == s.dark) {
+            final a = DaysOnSky.bands(was), b = DaysOnSky.bands(s);
+            for (var i = 0; i < a.length; i++) {
+              expect([(a[i].r - b[i].r).abs(), (a[i].g - b[i].g).abs(), (a[i].b - b[i].b).abs()].reduce(math.max) * 255, lessThan(dim ? 10 : 60), reason: 'minute $m band $i dim $dim');
+            }
+          }
+          was = s;
+        }
+      }
+    });
+
+    testWidgets('with Increase Contrast the same page is plain: the phone\'s ground, solid cards, ink', (t) async {
+      await openDays(t, contrast: true);
+      expect(k('daysSky'), findsNothing);
+      expect(k('tile-week'), findsNothing);
+      expect(k('totSince'), findsNothing);
+      expect(tileBox(t, 'avg').color, const Color(0xFFFFFFFF));
+      expect(tileBox(t, 'burn').gradient, isA<RadialGradient>());
+      expect((t.widget<CustomPaint>(k('burnMini')).painter! as BurnHills).strong, isTrue, reason: 'the hills and the dots are easier to see');
+      expect(t.widget<ScaleDial>(k('scaleMini')).ground, const Color(0xFFFFFFFF));
+      await see(t, 'legend');
+      expect(dot(t, '2026-12-25').ink, const Color(0xFF000000));
+    });
+
+    testWidgets('节后轻断季 keeps its page whole: the paper, its four tiles and the totals in their card', (t) async {
+      await openDays(t, at: DateTime(2027, 2, 20, 13, 10), fasts: [for (var d = 14; d <= 20; d++) _f('s$d', 2, d, 16, 16, 2027)]);
+      expect(k('daysSky'), findsNothing);
+      expect(k('tile-week'), findsOneWidget);
+      expect(k('totSince'), findsOneWidget);
+      expect(k('springCal'), findsOneWidget);
+    });
+
+    testWidgets('on a small phone and with seven hundred fasts behind her the two numbers stand side by side, uncut', (t) async {
+      await openDays(t, size: const Size(320, 640), fasts: [for (var i = 0; i < 700; i++) {..._f('x$i', 12, 26, 16), 'start': _ms(2026, 12, 25, 20, 0) - i * 86400000, 'end': _ms(2026, 12, 26, 12, 0) - i * 86400000}]);
+      expect(r(t, 'stHours').right, lessThan(r(t, 'stFasts').left));
+      expect(r(t, 'stFasts').right, lessThanOrEqualTo(320 - 16));
+      expect(t.takeException(), isNull);
+    });
+  });
+
   group('the name of each number', () {
     for (final dark in [false, true]) {
       testWidgets('is bold and in full ink, on the tiles and over the totals${dark ? ', dark' : ''}', (t) async {
-        await openDays(t, dark: dark);
-        final ink = dark ? const Color(0xFFFFFFFF) : const Color(0xFF000000);
-        final where = {'tile-week': '这一周', 'tile-burn': '燃脂时长', 'tile-avg': '平均时长', 'tile-weight': '体重', 'stHours': '累计断食', 'stFasts': '断食次数'};
+        await openDays(t, at: noon0, dark: dark);
+        final ink = dark ? const Color(0xFFFFFFFF) : const Color(0xFF1C1C1E);
+        final where = {'tile-burn': '燃脂时长', 'tile-avg': '平均时长', 'tile-weight': '体重', 'stHours': '累计断食', 'stFasts': '断食次数'};
         for (final e in where.entries) {
           final st = t.widget<Text>(find.descendant(of: k(e.key), matching: find.text(e.value))).style!;
           expect(st.fontWeight, FontWeight.w600, reason: e.value);
           expect(st.color, ink, reason: '${e.value} is not greyed');
           expect(st.fontSize, 14, reason: e.value);
-          // and it stays the name: the number under it is twice as large
-          final num = t.widget<Text>(find.descendant(of: k(e.key), matching: find.byWidgetPredicate((w) => w is Text && (w.style?.fontSize ?? 0) >= 28)).first).style!;
-          expect(num.fontSize! / st.fontSize!, greaterThanOrEqualTo(2), reason: e.value);
+          // and it stays the name: the number under it is much larger
+          final num = t.widget<Text>(find.descendant(of: k(e.key), matching: find.byWidgetPredicate((w) => w is Text && (w.style?.fontSize ?? 0) >= 24)).first).style!;
+          expect(num.fontSize! / st.fontSize!, greaterThanOrEqualTo(1.7), reason: e.value);
         }
-        // what is not a name stays quiet: the unit and the line under the total
-        expect(t.widget<Text>(k('totSince')).style!.fontWeight, isNot(FontWeight.w600));
+        // what is not a name stays quiet: the unit
+        expect(t.widget<Text>(find.descendant(of: k('stHours'), matching: find.text('小时'))).style!.fontWeight, isNot(FontWeight.w600));
         expect(t.widget<Text>(find.descendant(of: k('tile-weight'), matching: find.text('公斤'))).style!.color, isNot(ink));
       });
     }
@@ -1328,7 +1482,7 @@ void main() {
     });
 
     testWidgets('not with 节日外观 off, not outside the season and never in Bluemoon', (t) async {
-      // outside the season 轻伴 has the 雾色 page
+      // outside the season 轻伴 has the page on the sky
       await openDays(t);
       expect(pal(t).bg, isNot(const Color(0xFFFBF6EC)));
       expect(k('springCal'), findsNothing);
@@ -1348,13 +1502,13 @@ void main() {
       testWidgets('${size.width.toInt()} x ${size.height.toInt()}${dark ? ', dark' : ''}: 16 points at the sides, nothing cut, every tile opens', (t) async {
         await openDays(t, size: size, dark: dark, body: {...weight, 'unit': 'jin'});
         final w = size.width;
-        expect(r(t, 'daysTotals').left, 16);
-        expect(r(t, 'daysTotals').right, w - 16);
-        expect(r(t, 'tile-week').left, 16);
-        expect(r(t, 'tile-burn').right, w - 16);
+        expect(r(t, 'stHours').left, 20);
+        expect(r(t, 'stFasts').right, lessThanOrEqualTo(w - 16));
+        expect(r(t, 'tile-burn').left, 16);
+        expect(r(t, 'tile-avg').right, w - 16);
         expect(r(t, 'daysAvatar').right, w - 16);
         expect(r(t, 'daysHello').left, greaterThanOrEqualTo(16));
-        for (final id in ['week', 'burn', 'avg', 'weight']) {
+        for (final id in ['burn', 'avg', 'weight']) {
           await tapTile(t, id);
           expect(k('tileMore-$id'), findsOneWidget);
           final box = r(t, 'tile-$id');
@@ -1380,11 +1534,11 @@ void main() {
 
   testWidgets('a drag scrolls the page past an open tile and does not close it', (t) async {
     await openDays(t);
-    await tapTile(t, 'week');
+    await tapTile(t, 'avg');
     final before = r(t, 'daysTotals').top;
     await t.drag(k('daysScroll'), const Offset(0, -300), kind: PointerDeviceKind.touch);
     await step(t, 600);
     expect(r(t, 'daysTotals').top, lessThan(before - 200));
-    expect(k('tileMore-week'), findsOneWidget, reason: 'a drag is the page\'s, it does not close the tile');
+    expect(k('tileMore-avg'), findsOneWidget, reason: 'a drag is the page\'s, it does not close the tile');
   });
 }

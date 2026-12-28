@@ -82,19 +82,185 @@ class _SeasonPalette extends Palette {
   Color get link => label;
 }
 
+/// 轻伴's Days stands on Today's sky (0.332.0). Tengbo, 2026-12-28, passing on what people said of the page of
+/// 0.320: "日子这个东西 看着有点花里胡哨 但是好像整体和今天的页面不是很搭 … 没有高级感了 我还是有点同意的". Asked what was wrong (too many
+/// things equally loud, four kinds of picture each in a colour of its own, colours that were given and not found, and
+/// another ground than Today's) he agreed to one page with Today, "好的 我同意", and from real pages picked "丙", the
+/// one that also keeps one thing large; then of what that should be: "累计断食时常 应该有一个自己的位置 … 还有总次数 我觉得也很重要",
+/// and of the tile 这一周: "我甚至觉得就这一周 就是这个数据 可以不要 因为它给的作用真的不多"; from two last pages he picked "丙二
+/// 累计直接站在天上".
+///
+///  - The ground is Today's sky of that minute with its grain, the cards Today's 浮白 card with its light, the words
+///    the sky's own ink, and the tab bar keeps the sky's colours on Days.
+///  - The total and the count are written on the sky under the greeting, large, with no card and no 「自 … 起」 (the
+///    greeting's 「和轻伴的第 N 天」 says it).
+///  - 这一周 is gone: the calendar's own row has those dots, and a tap on a day its hours.
+///  - 燃脂时长 and 平均时长 stand side by side; 体重 is a row as wide as the page, the scale beside the words (and so is
+///    平均时长 for someone without fat burning).
+///  - The four 雾色 hues are gone. The pictures and the calendar's dots are one ink ([ink]); the colours left on the
+///    page are the body's orange on fat burning, the needle's red and today's warm ring.
+///
+/// Not in 节后轻断季, which keeps its 黄历 page whole. With Increase Contrast the page has the same parts on the phone's
+/// own plain ground, with solid cards and ink pictures. Bluemoon's Days is as it was.
+class DaysOnSky {
+  /// Off: the page of 0.331 (the 雾色 tiles, 这一周 among them, and the totals in a card, on the phone's own ground).
+  static bool on = true;
+
+  /// The page's new parts: everywhere but in the season.
+  static bool lay(Store s, int now) => on && !s.springLook(now);
+
+  /// The sky itself: not with Increase Contrast, where the plain page reads best.
+  static bool at(BuildContext c, Store s, int now) => lay(s, now) && !MediaQuery.highContrastOf(c);
+
+  /// The page's ground: Today's sky from top to horizon, so nothing changes behind the pages on the way from Today.
+  ///
+  /// Today's bare words stand between the middle of the screen and four fifths down, and the sky's ink is chosen to
+  /// read there (bands 6 to 10, `SkyTheme.real`). This page has words from top to foot, so a band on which they would
+  /// not read comes as far as it must, and no further: under dark words towards the middle of the sky; under white ones
+  /// towards the deep top of it, until they read on a card there too, which is a little lighter than the sky (the
+  /// horizon at dusk, and of the dimmed day of a dark phone). At noon and at night that is not at all.
+  static List<Color> bands(SkyTheme c) {
+    final b = c.bands, light = Color.fromRGBO(255, 255, 255, _lift);
+    // the ink this sky ends on, also while one sky fades into the other and the words are on their way
+    final ink = c.dark ? const Color(0xFFFFFFFF) : const Color(0xFF1C1C1E);
+    bool ok(Color x) => _reads(ink, x) >= least && (!c.dark || _reads(ink, Color.alphaBlend(light, x)) >= least);
+    return [
+      for (var i = 0; i < b.length; i++)
+        if (!c.dark && i >= 6 && i <= 10) b[i] else _nearest((t) => Color.lerp(b[i], c.dark ? b.first : b[i < 6 ? 6 : 10], t)!, ok),
+    ];
+  }
+
+  /// How much white Today's card has at its top on a dark sky ([QbLight.card]).
+  static const _lift = 0x1F / 255;
+
+  static LinearGradient ground(List<Color> bands) => LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: bands, stops: SkyTheme.bandStops);
+
+  /// The page's quiet words: Today's, a step stronger where they would not read somewhere on the ground.
+  static Color quiet(SkyTheme c, List<Color> bands) {
+    final light = Color.fromRGBO(255, 255, 255, _lift);
+    return _nearest((t) => Color.lerp(c.ink2, c.ink, t)!, (x) => bands.every((b) => _reads(x, b) >= 4.5 && (!c.dark || _reads(x, Color.alphaBlend(light, b)) >= 4.5)));
+  }
+
+  /// What the ink must read at on every part of the ground (a little over 4.5 to 1, so the quiet words have room too).
+  static const least = 4.6;
+
+  static double _reads(Color ink, Color on) {
+    final a = Color.alphaBlend(ink, on).computeLuminance(), b = on.computeLuminance();
+    return (math.max(a, b) + .05) / (math.min(a, b) + .05);
+  }
+
+  /// The first colour on the way from 0 to 1 that will do, or the end of the way.
+  static Color _nearest(Color Function(double t) at, bool Function(Color) ok) {
+    if (ok(at(0))) return at(0);
+    var lo = 0.0, hi = 1.0;
+    for (var i = 0; i < 9; i++) {
+      final m = (lo + hi) / 2;
+      ok(at(m)) ? hi = m : lo = m;
+    }
+    return at(hi);
+  }
+
+  /// The one ink of the pictures and of the calendar's dots: the night's own blue by day, the moon's pale light on a
+  /// dark sky (a month of white dots glared, 0.320.0).
+  static Color ink(bool dark) => dark ? const Color(0xFFCDD6EE) : const Color(0xFF2B3760);
+
+  /// The number on such a dot.
+  static Color inkOn(bool dark) => dark ? const Color(0xFF141A38) : const Color(0xFFFFFFFF);
+
+  /// The pale ground of a day that ended early, under the part that is filled.
+  static Color inkSoft(bool dark) => ink(dark).withValues(alpha: dark ? .14 : .12);
+
+  /// The corners of a card on the sky.
+  static const radius = 22.0;
+}
+
+/// Days on Today's sky: the words in the sky's ink, the cards a lift of white.
+class _OnSkyPalette extends Palette {
+  final SkyTheme c;
+
+  /// The ground under the page, top to foot, and its quiet words.
+  final List<Color> bands;
+  final Color quiet;
+  _OnSkyPalette._(this.c, this.bands, this.quiet) : super(c.dark);
+  factory _OnSkyPalette(SkyTheme c) {
+    final b = DaysOnSky.bands(c);
+    return _OnSkyPalette._(c, b, DaysOnSky.quiet(c, b));
+  }
+  @override
+  Color get bg => const Color(0x00000000);
+  // what a card comes to, for the few things that mix their own colour with it
+  @override
+  Color get card => c.dark ? const Color(0x17FFFFFF) : const Color(0xD1FFFFFF);
+  @override
+  Color get label => c.ink;
+  @override
+  Color get label2 => quiet;
+  @override
+  Color get label3 => quiet.withValues(alpha: quiet.a * .62);
+  @override
+  Color get fill => c.ink.withValues(alpha: c.dark ? .14 : .07);
+  @override
+  Color get fill2 => c.ink.withValues(alpha: c.dark ? .10 : .05);
+  @override
+  Color get separator => c.ink.withValues(alpha: c.dark ? .16 : .12);
+  @override
+  Color get tint => c.ink;
+  @override
+  Color get onTint => c.onInk;
+  @override
+  Color get link => c.ink;
+  @override
+  bool operator ==(Object other) => other is _OnSkyPalette && identical(other.c, c);
+  @override
+  int get hashCode => identityHashCode(c);
+}
+
+/// A card of 轻伴's Days. On the sky it is Today's own: the same lift of white, its shadow outside it and the light on
+/// its upper edge ([QbLift]); elsewhere the plain card it was.
+Widget _cnCard(BuildContext context, Palette pal, {Key? key, EdgeInsets? padding, Gradient? gradient, Color? edge, Clip clip = Clip.antiAlias, required Widget child}) {
+  if (pal is _OnSkyPalette) {
+    return QbLift(
+      c: pal.c,
+      kind: QbLiftKind.card,
+      radius: DaysOnSky.radius,
+      child: Container(
+        key: key,
+        padding: padding,
+        clipBehavior: clip,
+        decoration: BoxDecoration(borderRadius: BorderRadius.circular(DaysOnSky.radius), gradient: QbLight.card(pal.c).gradient),
+        child: child,
+      ),
+    );
+  }
+  return Container(
+    key: key,
+    padding: padding,
+    clipBehavior: clip,
+    decoration: BoxDecoration(color: pal.card, borderRadius: BorderRadius.circular(20), border: edge == null ? null : Border.all(color: edge), gradient: gradient),
+    child: child,
+  );
+}
+
 class _CnInk {
   final Palette pal;
   const _CnInk(this.pal);
   bool get season => pal is _SeasonPalette;
+
+  /// The page stands on Today's sky.
+  bool get sky => pal is _OnSkyPalette;
   Color get ink => pal.label;
-  Color get onInk => season ? pal.bg : (pal.dark ? const Color(0xFF1C1C1E) : const Color(0xFFFFFFFF));
+  Color get onInk => season ? pal.bg : (pal is _OnSkyPalette ? (pal as _OnSkyPalette).c.onInk : (pal.dark ? const Color(0xFF1C1C1E) : const Color(0xFFFFFFFF)));
+
+  /// The ink of the pictures and of the calendar's dots: on the sky the page's one ink, elsewhere the words' own.
+  Color get pic => sky ? DaysOnSky.ink(pal.dark) : ink;
   Color get soft => pal.label3.withValues(alpha: pal.dark ? .5 : .38);
   Color get warm => FuelColors(pal.dark).fat;
   Color get warmInk => FuelColors(pal.dark).fatInk;
   Color get seal => season && pal.dark ? SpringColors.nightSeal : (pal.dark ? const Color(0xFFFF7A6E) : const Color(0xFFB7312C));
 
-  /// The seal's red for small words: on the season's ink night a lighter one, so that they read.
-  Color get word => season && pal.dark ? SpringColors.nightWord : seal;
+  /// The seal's red for small words: on the season's ink night a lighter one, so that they read. On the sky such a
+  /// word is bold in the sky's ink: red does not read on every sky, and the page keeps its colours few.
+  Color get word => sky ? pal.label : (season && pal.dark ? SpringColors.nightWord : seal);
 }
 
 /// The four tiles wear four colours of Today's sky, far apart, so each number can be told from the next at a glance
@@ -118,7 +284,7 @@ class DaysSky {
   /// How much of the sky's colour lies on the card, at the tile's top and at its foot.
   static const top = .10, foot = .32, topDark = .16, footDark = .40;
 
-  static bool at(BuildContext c, {required bool season}) => on && !season && !MediaQuery.highContrastOf(c);
+  static bool at(BuildContext c, {required bool season}) => on && !DaysOnSky.on && !season && !MediaQuery.highContrastOf(c);
 
   /// The colour a tile wears: its hue of the sky, greyed, all four at one depth.
   static Color sky(String id, bool dark) => switch (id) {
@@ -441,7 +607,7 @@ class _CnHello extends StatelessWidget {
       if (!zh || lu == null) dayLong(dayKey(now), zh),
     ].join(' · ');
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 4, 16, 18),
+      padding: EdgeInsets.fromLTRB(20, 4, 16, DaysOnSky.lay(s, now) && t.n > 0 ? 8 : 18),
       child: Row(children: [
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -473,7 +639,14 @@ class _CnHello extends StatelessWidget {
 
 /// The total and the count, side by side, each with its own label (Tengbo, 2026-12-26: "那这个累计断食的小时 还有就是
 /// 断食总共的次数呢"). They are not tiles: there is nothing more to open.
+///
+/// Since 0.332.0 they are the page's one large thing, written on the page itself with no card round them (Tengbo,
+/// 2026-12-28: "累计断食时常 应该有一个自己的位置 … 还有总次数 我觉得也很重要", picked "丙二 累计直接站在天上"), and 「自 … 起」 is
+/// not said: the greeting's 「和轻伴的第 N 天」 says it. In 节后轻断季 they keep their card.
 class _CnSum extends StatelessWidget {
+  /// The size of the two numbers on the page itself.
+  static const hero = 58.0;
+
   final Store s;
   final int play;
   const _CnSum(this.s, this.play);
@@ -483,15 +656,17 @@ class _CnSum extends StatelessWidget {
     final t = totals(everyday(s.fasts)), since = DateTime.fromMillisecondsSinceEpoch(t.since);
     // the name of each number is bold and in full ink, so it reads as that number's title (0.319.0)
     final cap = TextStyle(fontSize: 14, height: 1.3, fontWeight: FontWeight.w600, color: pal.label);
-    final season = pal is _SeasonPalette;
-    final big = TextStyle(fontFamily: season ? DaysSeason.song : null, fontSize: 34, height: 1.1, fontWeight: FontWeight.w700, letterSpacing: season ? 0 : -.6, color: pal.label, fontFeatures: const [FontFeature.tabularFigures()]);
-    final unit = TextStyle(fontSize: 15, height: 1.2, fontWeight: FontWeight.w500, color: pal.label2);
+    final season = pal is _SeasonPalette, lay = DaysOnSky.lay(s, _now());
+    final big = lay
+        ? TextStyle(fontSize: hero, height: 1.08, fontWeight: FontWeight.w700, letterSpacing: -hero * .025, color: pal.label, fontFeatures: const [FontFeature.tabularFigures()])
+        : TextStyle(fontFamily: season ? DaysSeason.song : null, fontSize: 34, height: 1.1, fontWeight: FontWeight.w700, letterSpacing: season ? 0 : -.6, color: pal.label, fontFeatures: const [FontFeature.tabularFigures()]);
+    final unit = TextStyle(fontSize: lay ? 17 : 15, height: 1.2, fontWeight: FontWeight.w500, color: pal.label2);
     Widget cell(String key, String label, Widget num, String u, String? foot) => Semantics(
           key: ValueKey(key),
           container: true,
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
             Text(label, maxLines: 1, style: cap),
-            const SizedBox(height: 4),
+            SizedBox(height: lay ? 0 : 4),
             Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, mainAxisSize: MainAxisSize.min, children: [
               Flexible(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.bottomLeft, child: num)),
               const SizedBox(width: 5),
@@ -500,6 +675,17 @@ class _CnSum extends StatelessWidget {
             if (foot != null) ...[const SizedBox(height: 4), Text(foot, key: const ValueKey('totSince'), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, height: 1.3, color: pal.label2))],
           ]),
         );
+    if (lay) {
+      return Padding(
+        key: const ValueKey('daysTotals'),
+        padding: const EdgeInsets.fromLTRB(20, 16, 16, 22),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Flexible(flex: 3, child: cell('stHours', zh ? '累计断食' : 'Total fasted', Roll(key: const ValueKey('totN'), text: numTxt(t.hours), play: play, style: big), zh ? '小时' : 'hours', null)),
+          const SizedBox(width: 32),
+          Flexible(flex: 2, child: cell('stFasts', zh ? '断食次数' : 'Fasts', Text('${t.n}', style: big), zh ? '次' : '', null)),
+        ]),
+      );
+    }
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
       child: Container(
@@ -526,6 +712,10 @@ class _CnSum extends StatelessWidget {
 
 /// The four tiles: this week, fat burning, the average, her weight. A tap opens one where it stands, as wide as the
 /// page, and the others close ranks ([TileGrid]); a tap on its head closes it again.
+///
+/// Since 0.332.0 ([DaysOnSky]) there are three and 这一周 is not one of them (Tengbo, 2026-12-28: "就这一周 就是这个数据 可以不要
+/// 因为它给的作用真的不多"): fat burning and the average side by side, and her weight a row as wide as the page, the scale
+/// beside the words; the average is such a row too where there is no fat burning. 节后轻断季 keeps its four.
 class _CnTiles extends StatefulWidget {
   final Store s;
 
@@ -611,7 +801,7 @@ class _CnTilesState extends State<_CnTiles> with TickerProviderStateMixin {
   List<String> get ids {
     final fin = finished(everyday(s.fasts));
     return [
-      if (fin.isNotEmpty) 'week',
+      if (fin.isNotEmpty && !DaysOnSky.lay(s, _now())) 'week',
       // fat burning: never in Care mode, and only where a flame can light (a plan over 12 hours, or a fast that got there)
       if (fin.isNotEmpty && !s.care && (s.plan.fast > flameFromH || burnTotal(s.fasts) > 0)) 'burn',
       if (fin.isNotEmpty) 'avg',
@@ -638,6 +828,7 @@ class _CnTilesState extends State<_CnTiles> with TickerProviderStateMixin {
             from: at(_was),
             to: at(_open),
             t: t,
+            wide: {for (final id in list) if (_row(id, list)) list.indexOf(id)},
             children: [
               for (final id in list)
                 _tile(id, pal, ink, zh, id == _open ? t : (id == _was ? 1 - t : 0.0), g),
@@ -648,24 +839,28 @@ class _CnTilesState extends State<_CnTiles> with TickerProviderStateMixin {
     );
   }
 
+  /// A tile that is a row of the page: her weight, and the average where it has no fat burning beside it (0.332.0).
+  bool _row(String id, List<String> list) => DaysOnSky.lay(s, _now()) && (id == 'weight' || (id == 'avg' && !list.contains('burn')));
+
   Widget _tile(String id, Palette pal, _CnInk ink, bool zh, double o, double g) {
-    final now = _now();
+    final now = _now(), lay = DaysOnSky.lay(s, now), row = _row(id, ids);
     // each tile in its own colour of the sky (not in the season, not with Increase Contrast)
     final sky = DaysSky.at(context, season: s.springLook(now));
     final season = pal is _SeasonPalette;
     if (sky) pal = _SkyPalette(pal.dark);
-    final hue = sky ? DaysSky.hue(id, pal.dark, ink.warm, ink.seal) : (id == 'burn' ? ink.warm : ink.ink);
+    final hue = sky ? DaysSky.hue(id, pal.dark, ink.warm, ink.seal) : (id == 'burn' ? ink.warm : ink.pic);
     final wash = sky ? DaysSky.ground(id, pal.dark, pal.card) : null;
     // the tile's name is bold and in full ink (0.319.0; Tengbo: "数据的名称有一点点的淡化 … 加成粗体，就是更加明显一点")
     final cap = TextStyle(fontSize: 14, height: 1.3, fontWeight: FontWeight.w600, color: pal.label);
-    final big = TextStyle(fontFamily: season ? DaysSeason.song : null, fontSize: 28, height: 1.15, fontWeight: FontWeight.w700, letterSpacing: season ? 0 : -.4, color: pal.label, fontFeatures: const [FontFeature.tabularFigures()]);
+    // under the page's two large numbers a tile's own is a size smaller and a weight lighter
+    final big = TextStyle(fontFamily: season ? DaysSeason.song : null, fontSize: lay ? 24 : 28, height: 1.15, fontWeight: lay ? FontWeight.w600 : FontWeight.w700, letterSpacing: season ? 0 : -.4, color: pal.label, fontFeatures: const [FontFeature.tabularFigures()]);
     final unit = TextStyle(fontSize: 14, height: 1.2, fontWeight: FontWeight.w500, color: pal.label2);
     final note = TextStyle(fontSize: 13, height: 1.45, color: pal.label2);
     late final String label, value, u, say;
     late final Widget mini;
     Widget Function()? more;
     Color? glow;
-    const miniH = 34.0;
+    const miniH = 34.0, rowH = 40.0;
     switch (id) {
       case 'week':
         final w = weekOf(s.fasts, s.care ? const [] : s.flex.used, s.care ? const [] : s.freeKeys(now), now), n = w.where((d) => d.st == 'done' || d.st == 'early').length;
@@ -714,7 +909,7 @@ class _CnTilesState extends State<_CnTiles> with TickerProviderStateMixin {
         value = numTxt(all);
         u = zh ? '小时' : 'hours';
         say = zh ? '燃脂时长，一共 ${numTxt(all)} 小时' : 'Fat burning, ${numTxt(all)} hours in all';
-        if (!sky) glow = ink.warm;
+        if (!sky && !ink.sky) glow = ink.warm;
         final strong = MediaQuery.highContrastOf(context), today = w.indexWhere((x) => x.key == dayKey(now)), up = burnShares(w);
         BurnHills hills(bool small) => BurnHills([for (final x in up) x * g.clamp(0.0, 1.0)], [for (final x in w) x.burn],
             under: zh ? _wdZh : _wdEn, bold: today, warm: hue, text: pal.label, text2: pal.label2, mini: small, strong: strong);
@@ -789,7 +984,7 @@ class _CnTilesState extends State<_CnTiles> with TickerProviderStateMixin {
               ink: pal.label,
               mark: ink.seal,
               // the rings of where she began and her goal are cut out of the dial in the tile's own ground
-              ground: wash == null ? pal.card : Color.lerp(wash[0], wash[1], .7)!,
+              ground: pal is _OnSkyPalette ? Color.alphaBlend(pal.card, pal.c.bands[8]) : (wash == null ? pal.card : Color.lerp(wash[0], wash[1], .7)!),
               startWord: zh ? '起点' : 'Start',
               goalWord: zh ? '目标' : 'Goal',
               fontFamily: kFont,
@@ -797,6 +992,7 @@ class _CnTilesState extends State<_CnTiles> with TickerProviderStateMixin {
         mini = dial(false);
         more = () => _weightMore(pal, ink, zh, un, kg, ws, dial(true), note);
     }
+    final chev = Transform.rotate(angle: math.pi * o, child: LineIcon('M1.5 3.75 6 8.25l4.5-4.5', size: 12, box: 12, stroke: 2, color: pal.label3));
     final face = Semantics(
       button: true,
       expanded: id == _open,
@@ -808,10 +1004,28 @@ class _CnTilesState extends State<_CnTiles> with TickerProviderStateMixin {
         onTap: () => _tap(id),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 14, 14, 14),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          child: row
+              // a row of the page: the words on the left where an open tile has them, the small picture beside them
+              // (it fades where it stands as the row opens), the arrow at the top right
+              ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                    Text(label, maxLines: 1, style: cap),
+                    const SizedBox(height: 6),
+                    Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
+                      Text(value, key: ValueKey('tileNum-$id'), maxLines: 1, style: big),
+                      const SizedBox(width: 5),
+                      Text(u, maxLines: 1, style: unit),
+                    ]),
+                  ]),
+                  const SizedBox(width: 20),
+                  Expanded(child: Padding(padding: const EdgeInsets.only(top: 6), child: Opacity(opacity: (1 - o * 1.6).clamp(0.0, 1.0), child: SizedBox(height: rowH, child: ExcludeSemantics(child: mini))))),
+                  const SizedBox(width: 12),
+                  Padding(padding: const EdgeInsets.only(top: 3), child: chev),
+                ])
+              : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Row(children: [
               Expanded(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: cap)),
-              Transform.rotate(angle: math.pi * o, child: LineIcon('M1.5 3.75 6 8.25l4.5-4.5', size: 12, box: 12, stroke: 2, color: pal.label3)),
+              chev,
             ]),
             const SizedBox(height: 6),
             Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
@@ -826,20 +1040,17 @@ class _CnTilesState extends State<_CnTiles> with TickerProviderStateMixin {
         ),
       ),
     );
-    return Container(
+    return _cnCard(
+      context,
+      pal,
       key: _keys[id],
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        color: pal.card,
-        borderRadius: BorderRadius.circular(20),
-        border: season ? Border.all(color: DaysSeason.hair(pal.dark)) : null,
-        // the tile's sky, growing towards its foot; without it fat burning's tile has the body's warmth in one corner
-        gradient: wash != null
-            ? LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: wash)
-            : glow == null
-                ? null
-                : RadialGradient(center: const Alignment(1.1, -1.2), radius: 1.5, colors: [Color.alphaBlend(glow.withValues(alpha: pal.dark ? .22 : .16), pal.card), pal.card], stops: const [0, .62]),
-      ),
+      edge: season ? DaysSeason.hair(pal.dark) : null,
+      // the tile's sky, growing towards its foot; without it fat burning's tile has the body's warmth in one corner
+      gradient: wash != null
+          ? LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: wash)
+          : glow == null
+              ? null
+              : RadialGradient(center: const Alignment(1.1, -1.2), radius: 1.5, colors: [Color.alphaBlend(glow.withValues(alpha: pal.dark ? .22 : .16), pal.card), pal.card], stops: const [0, .62]),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
         face,
         if (o > 0)
@@ -945,9 +1156,7 @@ extension _DaysCnView on DaysState {
   Widget _buildCn(Palette pal, bool zh, MediaQueryData mq) {
     String l(String en, String z) => zh ? z : en;
     final first1 = finished(s.fasts).isEmpty;
-    return ColoredBox(
-      color: pal.bg,
-      child: SingleChildScrollView(
+    final page = SingleChildScrollView(
         key: const ValueKey('daysScroll'),
         controller: _scroll,
         physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
@@ -964,7 +1173,33 @@ extension _DaysCnView on DaysState {
             if (_cnCal) _calCn(pal, zh, l, first1) else _calendar(pal, zh, l, first1),
           ]),
         ),
+      );
+    if (pal is! _OnSkyPalette) return ColoredBox(color: pal.bg, child: page);
+    // on Today's sky (0.332.0): the sky stands still behind the page with Today's grain, and the status bar goes by
+    // the sky as on Today, not by the phone's light or dark
+    final c = pal.c;
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle(
+        statusBarColor: const Color(0x00000000),
+        systemNavigationBarColor: const Color(0x00000000),
+        systemNavigationBarContrastEnforced: false,
+        statusBarIconBrightness: c.dark ? Brightness.light : Brightness.dark,
+        statusBarBrightness: c.dark ? Brightness.dark : Brightness.light,
+        systemNavigationBarIconBrightness: c.dark ? Brightness.light : Brightness.dark,
       ),
+      child: Stack(fit: StackFit.expand, children: [
+        RepaintBoundary(
+          // it fades as Today's sky does, over the minute at dawn and at dusk when the words change from white to dark too
+          child: AnimatedContainer(
+            key: const ValueKey('daysSky'),
+            duration: const Duration(milliseconds: 1200),
+            curve: Curves.ease,
+            decoration: BoxDecoration(gradient: DaysOnSky.ground(pal.bands)),
+            child: QbLight.grain && QbLight.on(context) ? CustomPaint(painter: QbGrainPainter(c, MediaQuery.devicePixelRatioOf(context))) : null,
+          ),
+        ),
+        RepaintBoundary(child: page),
+      ]),
     );
   }
 
@@ -1138,7 +1373,7 @@ extension _DaysCnView on DaysState {
     final mist = DaysSky.at(context, season: s.springLook(_now()));
     // 节后轻断季: 墨 dots inside the 黄历 card, and a lantern for each day of the season
     final season = ink.season, sp = SpringDays(SpringColors(pal.dark), paper: true);
-    final dot = season ? DaysSeason.dot(pal.dark) : (mist ? DaysSky.dot(pal.dark) : ink.ink), on = season ? DaysSeason.dotOn(pal.dark) : (mist ? DaysSky.dotOn : ink.onInk), soft = season ? DaysSeason.dotSoft(pal.dark) : (mist ? DaysSky.dotSoft(pal.dark) : ink.soft);
+    final dot = season ? DaysSeason.dot(pal.dark) : (mist ? DaysSky.dot(pal.dark) : ink.pic), on = season ? DaysSeason.dotOn(pal.dark) : (mist ? DaysSky.dotOn : (ink.sky ? DaysOnSky.inkOn(pal.dark) : ink.onInk)), soft = season ? DaysSeason.dotSoft(pal.dark) : (mist ? DaysSky.dotSoft(pal.dark) : (ink.sky ? DaysOnSky.inkSoft(pal.dark) : ink.soft));
     final cellW = (MediaQuery.sizeOf(context).width - (narrow ? 16 : 32) - (season ? 2 * DaysSeason.gridSide : 0)) / 7, box = math.min(cellW, 52.0).floorToDouble(), cellH = box + 13;
     final cells = <Widget>[
       for (final w in zh ? _wdZh : _wdEn)
@@ -1186,7 +1421,7 @@ extension _DaysCnView on DaysState {
                 dimension: box,
                 child: CustomPaint(
                   key: ValueKey('dot-$k'),
-                  painter: DayDot(st, part: dayPart(fm[k]), text: '$d', today: today, sel: sel, ahead: fut, ink: dot, onInk: on, soft: soft, warm: ink.warm, dim: pal.label2, plain: pal.label, over: (mist || season) && pal.dark ? pal.label : null, pad: 5),
+                  painter: DayDot(st, part: dayPart(fm[k]), text: '$d', today: today, sel: sel, ahead: fut, ink: dot, onInk: on, soft: soft, warm: ink.warm, dim: pal.label2, plain: pal.label, over: ink.sky || ((mist || season) && pal.dark) ? pal.label : null, pad: 5),
                 ),
               ),
               if (lu != null)
@@ -1211,7 +1446,7 @@ extension _DaysCnView on DaysState {
 
   Widget _legendCn(Palette pal, _CnInk ink, String Function(String, String) l, {double side = 20}) {
     final mist = DaysSky.at(context, season: s.springLook(_now())), season = ink.season;
-    final dot = season ? DaysSeason.dot(pal.dark) : (mist ? DaysSky.dot(pal.dark) : ink.ink), on = season ? DaysSeason.dotOn(pal.dark) : (mist ? DaysSky.dotOn : ink.onInk), soft = season ? DaysSeason.dotSoft(pal.dark) : (mist ? DaysSky.dotSoft(pal.dark) : ink.soft);
+    final dot = season ? DaysSeason.dot(pal.dark) : (mist ? DaysSky.dot(pal.dark) : ink.pic), on = season ? DaysSeason.dotOn(pal.dark) : (mist ? DaysSky.dotOn : (ink.sky ? DaysOnSky.inkOn(pal.dark) : ink.onInk)), soft = season ? DaysSeason.dotSoft(pal.dark) : (mist ? DaysSky.dotSoft(pal.dark) : (ink.sky ? DaysOnSky.inkSoft(pal.dark) : ink.soft));
     Widget item(String txt, String st) => Row(mainAxisSize: MainAxisSize.min, children: [
           SizedBox.square(dimension: 12, child: CustomPaint(painter: DayDot(st, part: .55, ink: dot, onInk: on, soft: soft, warm: ink.warm, dim: pal.label2, pad: .5))),
           const SizedBox(width: 5),
@@ -1360,12 +1595,9 @@ extension _DaysCnView on DaysState {
       duration: const Duration(milliseconds: 320),
       curve: _page,
       builder: (context, v, child) => Opacity(opacity: v, child: Transform.translate(offset: Offset(0, -6 * (1 - v)), child: child)),
-      child: Container(
-        key: _ddKey,
-        margin: const EdgeInsets.fromLTRB(16, 10, 16, 0),
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(color: pal.card, borderRadius: BorderRadius.circular(20)),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: kids),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+        child: _cnCard(context, pal, key: _ddKey, padding: const EdgeInsets.all(16), clip: Clip.none, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: kids)),
       ),
     );
   }
@@ -1407,6 +1639,11 @@ class DaysFirst {
 
 extension _DaysFirstView on DaysState {
   List<Widget> _firstCn(Palette pal) => [_firstLook(pal)];
+
+  /// The page's one card before a first fast: on the sky Today's own card, elsewhere the group it was.
+  Widget _firstCard(Palette pal, Widget child, {Key? key, required EdgeInsets padding, Color? edge}) => pal is _OnSkyPalette
+      ? Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 16), child: _cnCard(context, pal, key: key, padding: padding, child: child))
+      : _group(pal, child, key: key, padding: padding, edge: edge);
 
   Widget _firstLook(Palette pal) {
     final ink = _CnInk(pal), t = _now(), paper = s.springLook(t);
@@ -1453,7 +1690,7 @@ extension _DaysFirstView on DaysState {
     ];
     final rows = all;
     const hues = ['week', 'burn', 'avg', 'weight'];
-    return _group(
+    return _firstCard(
       pal,
       key: const ValueKey('firstLook'),
       padding: const EdgeInsets.fromLTRB(16, 18, 16, 16),

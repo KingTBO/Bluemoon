@@ -6,6 +6,17 @@ Categories: **feature**, **fix**, **design**, **copy**, **docs**, **performance*
 
 Bluemoon and the China edition 轻伴 are kept apart for testers (Tengbo, 2026-12-06): a change only to 轻伴 says so in its first sentence (start it with "轻伴 (China edition):" or name the China edition), and Bluemoon's TestFlight "What to Test" leaves it out (`mobile/tool/testflight_external.mjs`). A change to both does not name 轻伴 in its first sentence.
 
+## 0.332.0
+
+- **design** 轻伴 (China edition): Days (日子) stands on Today's sky now, and is much quieter. Tengbo, 2026-12-28, passing on what people said: "日子这个东西 看着有点花里胡哨 但是好像整体和今天的页面不是很搭 … 没有高级感了 我还是有点同意的". From real pages he picked "丙二 累计直接站在天上".
+  - The background is the sky Today shows at that minute, by day, at dusk and at night, with Today's light cards and the tab bar in the same colours, so going from Today to Days no longer feels like changing apps.
+  - The hours fasted in all and the number of fasts (累计断食, 断食次数) are the one large thing at the top, written on the sky with no card: "累计断食时常 应该有一个自己的位置 … 还有总次数 我觉得也很重要".
+  - The tile 这一周 is gone ("就是这个数据 可以不要 因为它给的作用真的不多"): the calendar's current row shows the same days, and a tap on a day its hours. Fat burning and the average stand side by side, the weight is one row across the page.
+  - The four tile colours are gone. The pictures and the calendar's dots are one dark blue by day and one pale blue at night; what keeps a colour is fat burning's orange, the red needle of the scale and the ring round today.
+  - Unchanged: what each card opens and says, the calendar and its lunar days, the page before the first fast, 节后轻断季's red calendar page, and all of Bluemoon. With Increase Contrast the page keeps a plain ground.
+- **docs** The rule in CLAUDE.md, AGENTS.md, `docs/china-edition.md` and `docs/design-decisions.md`.
+- Tested: `qingban_days_test` (rewritten in part: three tiles and a weight row, the page in Today's own colours at noon, at night and on a dark phone, every word at 4.5 to 1 through the day in four cities but for the minutes in which the sky turns, Increase Contrast, the season untouched, the old page behind its switch), `qingban_first_day_test`, `season_days_test`, `days_test`, `sheet_drag_test`, `edit_fast_test`, `real_sky_test`, `tab_swipe_test`, `import_ui_test`, `ph_icons_test`, `lunar_test`, `qingban_today_test`, `alignment_test`, `version_test` (301 pass); `flutter analyze` clean. Real pages of 轻伴 in a browser build: noon, dawn, sunset, dusk, night, a dark phone by day, each card opened, the foot of the page, Care mode, the first day, the season, 360 and 375 wide. Not seen on a phone.
+
 ## 0.331.0
 
 - **design** 轻伴 (China edition): while a fast runs, the pill at the top left of Today says only how long you have fasted, 「已断食 9 小时」. The small line under it with the place and the next sunrise or sunset is gone. Tengbo, 2026-12-28, a day after the two lines went out: "左上角 不是我已经之前写了已断食多少多少小时么 下面的location和日出日落 有点太拥挤了 还是把下面的location和日出日落给去掉吧 或者 你觉得放在哪里更加合适一点？"

@@ -260,6 +260,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, SingleTickerPr
         final _Bar skyBar = (ink2: sky.ink2, sel: sky.tabSel, fill: sky.tabFill, glass: sky.glass, ink: sky.ink);
         final _Bar palBar = (ink2: pal.label2, sel: pal.label, fill: pal.fill2, glass: pal.card.withValues(alpha: .72), ink: pal.label);
         final moonIcon = _sky == 'night' || _sky == 'first' || _sky == 'evening';
+        final daysSky = newDays && !widget.store.ramMode(TodayScreen.clock()) && DaysOnSky.at(context, widget.store, TodayScreen.clock());
         // 轻伴's 节后轻断季 (0.213.0, Tengbo picked "甲 吉祥四物"): the four icons change with the paper, and Today keeps its sun by
         // day and moon by night ("今天 我觉得还是要以日月区分开来")
         String springKind(int i) => switch (i) { 0 => moonIcon ? 'moon' : 'sun', 1 => 'days', 2 => 'friends', _ => 'me' };
@@ -293,8 +294,11 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, SingleTickerPr
         // where the pages are, in pages from Today; the tab that fills most of the screen is the bar's chosen one
         final at = _at, pos = at.round().clamp(0, tabs.length - 1), shown = tabs[pos].i;
         final today = (1 - at.abs()).clamp(0.0, 1.0); // how much of Today is on screen
-        final onToday = today > .5;
-        final bar = _mix(palBar, skyBar, today);
+        // 轻伴's Days stands on Today's sky too (0.332.0), so the bar keeps the sky's colours there and gives them up
+        // only towards the page after it
+        final onSky = daysSky ? (at <= 1 ? 1.0 : (2 - at).clamp(0.0, 1.0)) : today;
+        final onToday = onSky > .5;
+        final bar = _mix(palBar, skyBar, onSky);
         Widget page(int id) {
           final k = _slots.indexOf(id), d = k < 0 ? 9.0 : k - at, hidden = d.abs() >= 1;
           return Positioned.fill(

@@ -17,6 +17,8 @@ import 'package:fasting_app/screens/body_sheet.dart';
 import 'package:fasting_app/screens/days.dart';
 import 'package:fasting_app/ui/moon_closeup.dart';
 import 'package:fasting_app/ui/theme.dart';
+import 'package:fasting_app/ui/qb_light.dart';
+import 'package:fasting_app/ui/sky.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
@@ -292,6 +294,10 @@ void main() {
       for (final dark in [false, true]) {
         await openDays(t, fasts: const [], usual: '19:00', dark: dark, signed: false);
         final p = Palette.of(t.element(k('firstLook')));
+        // the card is a lift of white on Today's sky (0.332.0): what is under a word is the two together, at the
+        // card's top and at its foot
+        final c = SkyScope.of(t.element(k('firstLook'))), lifts = (QbLight.card(c).gradient! as LinearGradient).colors;
+        final under = [for (final b in DaysOnSky.bands(c)) for (final x in lifts) Color.alphaBlend(x, b)];
         double reads(Color a, Color b) {
           final x = Color.alphaBlend(a, b).computeLuminance(), y = b.computeLuminance();
           return ((x > y ? x : y) + .05) / ((x > y ? y : x) + .05);
@@ -300,7 +306,9 @@ void main() {
         for (final e in find.descendant(of: k('firstLook'), matching: find.byType(Text)).evaluate()) {
           final tx = e.widget as Text;
           if (tx.data == '开始断食') continue; // on its own button, below
-          expect(reads(tx.style!.color!, p.card), greaterThanOrEqualTo(4.5), reason: '${tx.data} ${dark ? 'dark' : 'light'}');
+          for (final on in under) {
+            expect(reads(tx.style!.color!, on), greaterThanOrEqualTo(4.5), reason: '${tx.data} ${dark ? 'dark' : 'light'}');
+          }
         }
         final btn = t.widget<Text>(find.text('开始断食'));
         expect(reads(btn.style!.color!, p.label), greaterThanOrEqualTo(4.5));

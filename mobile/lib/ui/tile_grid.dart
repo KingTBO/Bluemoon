@@ -11,17 +11,19 @@ import 'package:flutter/widgets.dart';
 /// [from] is the tile that was open (null: none), [to] the one that is open now, and [t] how far the change has come,
 /// 0 to 1: every tile's place and width is that far between the two arrangements, so a tile grows where it stands
 /// while its neighbours move out of its way. A tile's height is its own (its owner opens the part under its face with
-/// the same [t]). A tile left without a neighbour in its row is as wide as the page too.
+/// the same [t]). A tile left without a neighbour in its row is as wide as the page too, and so is every tile of
+/// [wide], open or not (a row of the page, 0.332.0).
 class TileGrid extends MultiChildRenderObjectWidget {
   final int? from, to;
   final double t, gap;
-  const TileGrid({super.key, required this.from, required this.to, required this.t, this.gap = 10, required super.children});
+  final Set<int> wide;
+  const TileGrid({super.key, required this.from, required this.to, required this.t, this.gap = 10, this.wide = const {}, required super.children});
 
   @override
-  RenderTileGrid createRenderObject(BuildContext context) => RenderTileGrid(from, to, t, gap);
+  RenderTileGrid createRenderObject(BuildContext context) => RenderTileGrid(from, to, t, gap, wide);
 
   @override
-  void updateRenderObject(BuildContext context, RenderTileGrid renderObject) => renderObject.set(from, to, t, gap);
+  void updateRenderObject(BuildContext context, RenderTileGrid renderObject) => renderObject.set(from, to, t, gap, wide);
 }
 
 class _Slot extends ContainerBoxParentData<RenderBox> {}
@@ -29,14 +31,16 @@ class _Slot extends ContainerBoxParentData<RenderBox> {}
 class RenderTileGrid extends RenderBox with ContainerRenderObjectMixin<RenderBox, _Slot>, RenderBoxContainerDefaultsMixin<RenderBox, _Slot> {
   int? _from, _to;
   double _t, _gap;
-  RenderTileGrid(this._from, this._to, this._t, this._gap);
+  Set<int> _wide;
+  RenderTileGrid(this._from, this._to, this._t, this._gap, [this._wide = const {}]);
 
-  void set(int? from, int? to, double t, double gap) {
-    if (from == _from && to == _to && t == _t && gap == _gap) return;
+  void set(int? from, int? to, double t, double gap, [Set<int> wide = const {}]) {
+    if (from == _from && to == _to && t == _t && gap == _gap && wide.length == _wide.length && wide.containsAll(_wide)) return;
     _from = from;
     _to = to;
     _t = t;
     _gap = gap;
+    _wide = wide;
     markNeedsLayout();
   }
 
@@ -45,12 +49,13 @@ class RenderTileGrid extends RenderBox with ContainerRenderObjectMixin<RenderBox
     if (child.parentData is! _Slot) child.parentData = _Slot();
   }
 
-  /// How wide each tile is when [open] is the open one: the open tile and any tile left without a neighbour are as
-  /// wide as the page, the others stand two to a row.
+  /// How wide each tile is when [open] is the open one: the open tile, a tile of [_wide] and any tile left without a
+  /// neighbour are as wide as the page, the others stand two to a row.
   List<double> _widths(int? open, int n, double full, double col) {
     final w = List.filled(n, col);
+    bool pairs(int i) => i != open && !_wide.contains(i);
     for (var i = 0; i < n;) {
-      if (i != open && i + 1 < n && i + 1 != open) {
+      if (pairs(i) && i + 1 < n && pairs(i + 1)) {
         i += 2;
       } else {
         w[i++] = full;
