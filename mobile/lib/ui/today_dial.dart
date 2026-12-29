@@ -923,7 +923,7 @@ class QbRest extends StatelessWidget {
     );
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: QbLift(c: c, kind: QbLiftKind.card, radius: 26, child: Container(
+      child: QbLift(c: c, kind: QbLiftKind.card, radius: 26, blur: true, child: Container(
         key: const ValueKey('qbRest'),
         padding: const EdgeInsets.only(top: 14, bottom: 12),
         decoration: QbToday.card(c, lit: QbLight.lift && QbLight.on(context)),

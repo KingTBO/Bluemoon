@@ -6,6 +6,16 @@ Categories: **feature**, **fix**, **design**, **copy**, **docs**, **performance*
 
 Bluemoon and the China edition 轻伴 are kept apart for testers (Tengbo, 2026-12-06): a change only to 轻伴 says so in its first sentence (start it with "轻伴 (China edition):" or name the China edition), and Bluemoon's TestFlight "What to Test" leaves it out (`mobile/tool/testflight_external.mjs`). A change to both does not name 轻伴 in its first sentence.
 
+## 0.336.0
+
+- **design** On an iPhone, Today's card and the two small buttons at the top are glass. Tengbo, 2026-12-29, with Today's card on his phone: "Alicja和zuzan说 能不能试试看把这个换成liquid glass的样子 我们要不要做做看？", and from three ways on real pages (the card as it was, its edge alone, clear glass): "我觉得丙挺好的 不过 那么上面两个小窗口 就是左上角和右上角 是不是应该也要这样？", then picked "三样一起换".
+  - The card lets the sky through: by day you see its blue, and at night the stars go on behind the card as soft lights. Its edge is bright at the upper left and the lower right, with a faint band of light just inside it. The two buttons at the top have the same edge.
+  - The stars behind the card are the real ones over your city, fainter than in the open sky so the words read over them. The lines and names of the star figures, and holding the sky, still end where the card begins.
+  - It is drawn glass, not Apple's own Liquid Glass (that is the tab bar's, on iOS 26). Nothing in it moves. The page is laid out as it was.
+  - Not on Android, where the app's surfaces have no blur, and not with Increase Contrast, where the page stays the plain one.
+- **design** 轻伴 (China edition): the cards of Days are the same glass, and in 节后轻断季 the card is glass on the ink night; on the season's paper by day it stays as it was.
+- Tested: 23 new tests in `mobile/test/qingban_glass_test.dart` (where it is glass, the rim, the page on four phone sizes, no fast, the season's paper, Increase Contrast, each switch, Bluemoon, Days, the stars behind the card, the lines and names); over 500 tests of the neighbouring files pass (light, stars, Today, Days, the season, the real sky, the pills, the first day); `flutter analyze` clean. Real pages in a browser at dusk, at night, by day and with a fast running, 393 and 360 wide; the light behind the card measured on twelve nights of the year. Not seen on a phone.
+
 ## 0.335.1
 
 - **fix** 轻伴 (China edition): the red needle of the weight scale on Days sways two or three times and rests, instead of seven quick swings. Tengbo, 2026-12-29, passing on what people said: "他们说晃得太频繁了 最好 就减少次数 因为 你人站在体重秤上的时候 最多晃个两三下就Ok了".

@@ -236,11 +236,13 @@ Widget _cnCard(BuildContext context, Palette pal, {Key? key, EdgeInsets? padding
       c: pal.c,
       kind: QbLiftKind.card,
       radius: DaysOnSky.radius,
+      // Today's glass (0.336.0), without its blur: nothing but the sky is behind a card here
+      glass: QbGlass.days && QbGlass.at(pal.c),
       child: Container(
         key: key,
         padding: padding,
         clipBehavior: clip,
-        decoration: BoxDecoration(borderRadius: BorderRadius.circular(DaysOnSky.radius), gradient: QbLight.card(pal.c).gradient),
+        decoration: BoxDecoration(borderRadius: BorderRadius.circular(DaysOnSky.radius), gradient: QbLight.card(pal.c, glass: QbGlass.days && QbGlass.at(pal.c)).gradient),
         child: child,
       ),
     );
