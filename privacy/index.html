@@ -72,9 +72,11 @@
     <li>whether you are still fasting or have finished, and a crown while you are past your goal and still fasting;</li>
     <li>your days in a row, once you have 2 or more (never sent in Care mode or Ramadan mode);</li>
     <li>the same one-word status for each of the last seven days;</li>
-    <li>a silent Cheer: another member can tap one for a day you are fasting; you see only how many you received, never from whom.</li>
+    <li>a Cheer: another member can send you one on a day you are fasting or have reached your goal. Everyone in the group can see who cheered whom that day. People outside the group never see it, and Cheers are never ranked.</li>
   </ul>
-  <p>To draw the disc, the server also keeps the start time of a running fast and whether it is a sacred fast; neither is ever shown to other members. It also keeps invite codes, failed join attempts (to stop guessing) and any reports. Bluemoon never ranks members. Friends never see hours fasted, start or end times, your location, your weight, any health answer or why you are resting. Your phone updates your status when it changes while the app is open. In each group you can turn sharing off (the group then sees you as resting) or leave. The group owner can remove people, and anyone can report a member. An invite is a link, code or QR that expires after 7 days; a group holds up to 10 people and you can be in 3 groups. If you leave a group, your status and Cheers in it are deleted. If you delete your account, they are deleted everywhere.</p>
+  <p>To draw the disc, the server also keeps the start time of a running fast and whether it is a sacred fast; neither is ever shown to other members. It also keeps invite codes, failed join attempts (to stop guessing) and any reports. Bluemoon never ranks members. Friends never see hours fasted, start or end times, your location, your weight, any health answer or why you are resting. Your phone updates your status when it changes while the app is open. In each group you can turn sharing off (the group then sees you as resting) or leave. The group owner can remove people, and anyone can report a member. An invite is a link, code or QR that expires after 7 days; a group holds up to 4 people and you can be in one group. If you were in a larger group, or in more than one, before this limit, you keep them. If you leave a group, your status and Cheers in it are deleted. If you delete your account, they are deleted everywhere.</p>
+  <p><b>Notifications from friends.</b> If you allow notifications, your phone can tell you when a friend sends you a Cheer or a Poke (an invitation to fast together, which a friend can send if you have not fasted for three days; only you see it). The notification carries your friend’s name and the group’s name, and nothing about anyone’s fast. To deliver it, we keep with your account a notification token for your phone, whether it is an iPhone or an Android phone, the app’s language, and whether you turned Cheers or Pokes off. The notification goes through Google Firebase Cloud Messaging and, on iPhone, also through Apple’s push service. You can turn each one off in Me, Notifications, or all of them in your phone’s settings. Signing out removes the token for that phone; deleting your account removes them all.</p>
+  <p><b>Notifications about your own fast.</b> These are made on your phone, with or without an account: when your fast reaches its goal, a check-in when a fast runs long, notes around a break, and, only if you turn it on, a reminder at your usual start time. Nothing about them is sent to us or to a push service. You can turn each one off in Me, Notifications. The app may read the current wording of its notifications from our server; that request carries nothing about you.</p>
 
   <h2>4. Health-related information</h2>
   <p>A list of when you fasted can say something about your health habits. Bluemoon also asks a few safety questions when you start (whether you are pregnant or breastfeeding, take diabetes medication, or have had an eating disorder). <b>Your answers are saved</b> (which of the three applied), so Bluemoon can turn on Care mode for you: no long fasts, no streaks, and shorter plans. You can review or change them in Me, Health answers.</p>
@@ -106,6 +108,7 @@
     <li><b>Supabase</b> stores the account, the backup and Friends groups, and sends the sign-in email. Our project runs in Ireland (Amazon Web Services, eu-west-1).</li>
     <li><b>Apple</b>, on iPhone: the App Store and TestFlight deliver the app, Sign in with Apple signs you in if you choose it, and Apple Health holds the health data you connect. Apple’s own privacy policy applies.</li>
     <li><b>Google</b>, if you choose “Continue with Google” (the app also loads your Google profile photo from Google’s servers), and on Android through Google Play and Health Connect. Google’s own privacy policy applies.</li>
+    <li><b>Google Firebase Cloud Messaging</b> and, on iPhone, <b>Apple’s push service</b> deliver notifications from friends if you allow them. They receive your phone’s notification token, your friend’s name and the group’s name.</li>
     <li><b>Cloudflare</b> hosts the website bluemoonfast.com: these pages, invite links and the delete-account page. Cloudflare receives your IP address when you open them.</li>
     <li><b>Google Workspace</b> handles email you send to support@bluemoonfast.com.</li>
   </ul>
@@ -205,9 +208,11 @@
     <li>你是仍在断食还是已经结束，以及你超过目标后仍在断食时显示的皇冠；</li>
     <li>你连续断食的天数（2 天起才显示；关怀模式和斋月模式下不会发送）；</li>
     <li>过去七天每天同样的一个词的状态；</li>
-    <li>无声的“加油”：其他成员可以在你断食的那天点一下；你只能看到收到了几个，看不到是谁送的。</li>
+    <li>“加油”：在你断食或达成目标的那天，其他成员可以给你加油。小组里的每个人都能看到当天谁给谁加了油。小组以外的人看不到，加油也从不排名。</li>
   </ul>
-  <p>为了画出圆盘，服务器还会保存进行中断食的开始时间，以及它是否为神圣斋戒；这两项都不会显示给其他成员。服务器还会保存邀请码、失败的加入尝试（防止猜测）和举报。Bluemoon 从不给成员排名。朋友看不到你断食了多久、开始或结束的时间、你的位置、体重、任何健康回答，也看不到你为什么在休息。应用打开时，状态有变化，手机就会更新它。在每个小组里，你都可以关闭分享（小组会看到你在休息）或退出。群主可以移出成员，任何人都可以举报成员。邀请是一个 7 天后过期的链接、邀请码或二维码；一个小组最多 10 人，你最多可加入 3 个小组。退出小组后，你在该小组的状态和“加油”会被删除；删除账号后，它们会在所有地方被删除。</p>
+  <p>为了画出圆盘，服务器还会保存进行中断食的开始时间，以及它是否为神圣斋戒；这两项都不会显示给其他成员。服务器还会保存邀请码、失败的加入尝试（防止猜测）和举报。Bluemoon 从不给成员排名。朋友看不到你断食了多久、开始或结束的时间、你的位置、体重、任何健康回答，也看不到你为什么在休息。应用打开时，状态有变化，手机就会更新它。在每个小组里，你都可以关闭分享（小组会看到你在休息）或退出。群主可以移出成员，任何人都可以举报成员。邀请是一个 7 天后过期的链接、邀请码或二维码；一个小组最多 4 人，你可以加入 1 个小组。如果在有这个限制之前，你已经在更大的小组或多个小组里，它们会保留。退出小组后，你在该小组的状态和“加油”会被删除；删除账号后，它们会在所有地方被删除。</p>
+  <p><b>来自朋友的通知。</b>如果你允许通知，朋友给你“加油”或“拍一拍”时，手机会告诉你（“拍一拍”是邀请你一起断食；你三天没有断食时，朋友可以发给你，只有你能看到）。通知里只有朋友的名字和小组的名字，不含任何人的断食信息。为了送达通知，我们会随你的账号保存：你手机的通知令牌、它是 iPhone 还是安卓手机、应用语言，以及你是否关闭了“加油”或“拍一拍”。通知经由 Google Firebase Cloud Messaging 发送，在 iPhone 上还会经过 Apple 的推送服务。你可以在“我的 · 通知”里分别关闭，或在手机设置里全部关闭。退出登录会删除这部手机的令牌；删除账号会删除全部令牌。</p>
+  <p><b>关于你自己断食的通知。</b>这些通知在你的手机上生成，有没有账号都可以：断食达到目标时、断食时间较长时的提醒、休息前后的提醒，以及（仅在你开启后）在你平时开始的时间提醒你。不会把任何相关信息发给我们或推送服务。你可以在“我的 · 通知”里分别关闭。应用可能会从我们的服务器读取通知的最新文字；这次读取不带有任何关于你的信息。</p>
 
   <h2>4. 健康相关信息</h2>
   <p>你什么时候断食的记录，可能反映你的健康习惯。开始使用时，Bluemoon 还会问几个安全问题（是否怀孕或哺乳、是否在服用糖尿病药物、是否有过进食障碍）。<b>你的回答会被保存</b>（三项里哪几项适用），以便为你开启关怀模式：不提供长时间断食，没有连续天数，计划也更短。你可以在“我的 · 健康回答”里查看或修改。</p>
@@ -239,6 +244,7 @@
     <li><b>Supabase</b> 存储账号、备份和朋友小组，并发送登录邮件。我们的项目运行在爱尔兰（Amazon Web Services，eu-west-1）。</li>
     <li><b>Apple</b>（iPhone）：App Store 和 TestFlight 提供应用；如果你选择“通过 Apple 登录”，由 Apple 完成登录；Apple 健康保存你连接的健康数据。适用 Apple 自己的隐私政策。</li>
     <li><b>Google</b>：当你选择“用 Google 继续”时（应用还会从 Google 的服务器加载你的 Google 头像），以及在安卓上通过 Google Play 和 Health Connect。适用 Google 自己的隐私政策。</li>
+    <li><b>Google Firebase Cloud Messaging</b>，以及 iPhone 上的 <b>Apple 推送服务</b>，在你允许时发送来自朋友的通知。它们会收到你手机的通知令牌、朋友的名字和小组的名字。</li>
     <li><b>Cloudflare</b> 托管网站 bluemoonfast.com：这些页面、邀请链接和删除账号页面。你打开它们时，Cloudflare 会收到你的 IP 地址。</li>
     <li><b>Google Workspace</b> 处理你发到 support@bluemoonfast.com 的邮件。</li>
   </ul>
