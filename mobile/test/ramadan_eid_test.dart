@@ -9,7 +9,7 @@ import 'package:fasting_app/core/core.dart';
 import 'package:fasting_app/core/ramadan.dart';
 import 'package:fasting_app/main.dart';
 import 'package:fasting_app/native/sounds.dart';
-import 'package:fasting_app/screens/days.dart' show DayDisc;
+import 'package:fasting_app/screens/days.dart' show DayDot;
 import 'package:fasting_app/screens/friends_sheets.dart' show FrShare;
 import 'package:fasting_app/screens/ram_eid.dart';
 import 'package:fasting_app/screens/today.dart';
@@ -18,6 +18,8 @@ import 'package:fasting_app/state/store.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'support/clock.dart';
 
 Future<void> settle(WidgetTester t, [int ms = 1600]) async {
   for (var i = 0; i < ms ~/ 100; i++) {
@@ -313,27 +315,28 @@ void main() {
       return {'id': 'r${x.iftar}', 'start': x.dawn, 'end': x.iftar, 'goalH': x.goalH, 'plan': 'ramadan'};
     }
 
-    DayDisc disc(WidgetTester t, String day) =>
-        t.widget<CustomPaint>(find.descendant(of: k('day-$day'), matching: find.byWidgetPredicate((w) => w is CustomPaint && w.painter is DayDisc))).painter as DayDisc;
+    DayDot dot(WidgetTester t, String day) => t.widget<CustomPaint>(k('dot-$day')).painter as DayDot;
 
-    testWidgets('a day kept only by a Ramadan or sunset fast is night blue in the calendar; an everyday goal stays gold', (t) async {
-      // the calendar opens on this month, so the fasts end today (ids that no cleanup touches)
-      final now = DateTime.now().millisecondsSinceEpoch, today = dayKey(now);
-      Map<String, dynamic> f(String plan) => {'id': 'x$plan', 'start': now - 9 * 3600000 - 60000, 'end': now - 60000, 'goalH': 9, 'plan': plan};
-      await open(t, now, more: {'ramOn': false, 'fasts': [f('ramadan')]});
-      await t.tap(k('tab1'));
-      await settle(t);
-      expect(disc(t, today).tint, const Color(0xFF1F2A5C));
+    testWidgets('a day kept only by a Ramadan or sunset fast is night blue in the calendar; an everyday goal is not', (t) async {
+      // the page stands on Today's sky since 0.340.0, so it is light or dark by the sun, not by the phone
+      final noon = at(4, 20, 12), late = at(4, 20, 23), today = dayKey(noon);
+      Map<String, dynamic> f(String plan, int now) => {'id': 'x$plan', 'start': now - 9 * 3600000 - 60000, 'end': now - 60000, 'goalH': 9, 'plan': plan};
+      Future<void> days(int now, String plan) async {
+        pinNow(DateTime.fromMillisecondsSinceEpoch(now), t);
+        await open(t, now, more: {'ramOn': false, 'fasts': [f(plan, now)]});
+        await t.tap(k('tab1'));
+        await settle(t);
+      }
+
+      await days(noon, 'ramadan');
+      expect(dot(t, today).ink, const Color(0xFF1F2A5C));
       expect(find.text('Ramadan'), findsOneWidget, reason: 'the legend');
       expect(find.textContaining('everyday fasts'), findsOneWidget);
-      await open(t, now, more: {'ramOn': false, 'fasts': [f('sunna')], 'theme': 'dark'});
-      await t.tap(k('tab1'));
-      await settle(t);
-      expect(disc(t, today).tint, const Color(0xFF3A4C96), reason: 'a little lighter on a dark card');
-      await open(t, now, more: {'ramOn': false, 'fasts': [f('16')..['goalH'] = 9]});
-      await t.tap(k('tab1'));
-      await settle(t);
-      expect(disc(t, today).tint, isNot(const Color(0xFF1F2A5C)));
+      await days(late, 'sunna');
+      expect(dot(t, today).ink, const Color(0xFF3A4C96), reason: 'a little lighter on the night sky');
+      expect(k('ddStages-xsunna'), findsNothing, reason: 'no stages for a sunset fast');
+      await days(noon, '16');
+      expect(dot(t, today).ink, isNot(const Color(0xFF1F2A5C)));
       expect(find.text('Ramadan'), findsNothing);
       expect(find.textContaining('everyday fasts'), findsNothing);
       expect(k('ramLine'), findsNothing);

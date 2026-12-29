@@ -101,7 +101,13 @@ String cnPhoneMasked(String phone) {
 /// 轻伴's Days of 0.317.0 (Tengbo, 2026-12-26: "彻彻底底的大改日子这一页 … 一点也不热闹 一点不personal"; from three ways
 /// drawn as a page that can be used he took "甲 组件墙" with "乙"'s large date over the calendar): her name, the total and
 /// the count, four tiles that open where they stand (this week, fat burning, the average, her weight on a scale), and the
-/// calendar as dots under the day she picked. Bluemoon keeps its Days until Tengbo asks ("先从轻伴开始改").
-/// [newDaysOn] off brings the page of 0.316 back.
+/// calendar as dots under the day she picked. [newDaysOn] off brings the page of 0.316 back in both.
+///
+/// Bluemoon's too since 0.340.0 (Tengbo, 2026-12-29: "let's update everything that we have done for 轻伴 with the today
+/// page and days page and bring it to bluemoon"), as it stands since 0.332.0: on Today's sky, the totals large on the
+/// page, two tiles and the weight, and before a first fast the things to look at. What stays 轻伴's alone is behind
+/// [isChina]: the 农历, 节后轻断季 and 斤 first. Bluemoon keeps its import and its Ramadan lines. [newDaysAll] off brings
+/// Bluemoon's Days of 0.339 back.
 bool newDaysOn = true;
-bool get newDays => isChina && newDaysOn;
+bool newDaysAll = true;
+bool get newDays => newDaysOn && (isChina || newDaysAll);

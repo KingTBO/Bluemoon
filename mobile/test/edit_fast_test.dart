@@ -258,7 +258,7 @@ void main() {
       final s = await bm.openDays(t);
       fastSheet(t.element(k('tab1')), s, null);
       await step(t, 900);
-      expect(find.text('Add a fast'), findsOneWidget);
+      expect(find.descendant(of: find.ancestor(of: k('fsArc'), matching: find.byType(Column)).last, matching: find.text('Add a fast')), findsWidgets);
       expect(k('fsArc'), findsOneWidget);
       expect(k('fsDel'), findsNothing);
       expect(said(t, 'fsE'), 'Today, 14:00', reason: 'it ends now');

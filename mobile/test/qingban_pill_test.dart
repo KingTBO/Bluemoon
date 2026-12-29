@@ -311,14 +311,27 @@ void main() {
       expect(find.text('顶部写的是商丘下一次日出或日落的时间，不是你的断食时间。'), findsOneWidget);
     });
 
-    testWidgets('Bluemoon\'s pill keeps the place, and its card still turns', (t) async {
-      final s = await openFast(t, at: noon, china: false, season: false, place: shangqiu);
+    testWidgets('Bluemoon says it in the pill too since 0.340.0: whole hours, and a tap opens the minutes and the share', (t) async {
+      await openFast(t, at: noon, china: false, season: false, place: shangqiu);
+      expect(words(t, 'navFasted'), 'Fasted 13 h');
+      expect(k('navName'), findsNothing);
+      expect(find.text('Left'), findsOneWidget, reason: 'the card says what is left, once');
+      final handle = t.ensureSemantics();
+      expect(find.bySemanticsLabel('Fasted 13 h. Opens your progress.'), findsOneWidget);
+      await t.tap(k('navSky'));
+      await step(t, 800);
+      expect(top(t), matches(RegExp(r'^Fasted 13 h \d+ m$')));
+      expect(words(t, 'fastedSub'), matches(RegExp(r'^\d+% done$')));
+      expect(find.text('Moon and sun'), findsNothing);
+      expect(find.textContaining('已'), findsNothing);
+      expect(t.takeException(), isNull);
+      handle.dispose();
+    });
+
+    testWidgets('Bluemoon in Care mode has it on the card, so the pill keeps the place', (t) async {
+      await openFast(t, at: noon, china: false, care: true, season: false, place: shangqiu);
       expect(k('navFasted'), findsNothing);
-      await t.tap(k('qbMid'));
-      await step(t, 300);
-      expect(find.text('Fasted'), findsOneWidget);
-      expect(s.showElapsed, isTrue);
-      await step(t, 5000); // the cloud save's own timer (4 s)
+      expect(words(t, 'navName'), 'Shangqiu');
     });
   });
 
@@ -338,7 +351,7 @@ void main() {
   }
 
   testWidgets('Bluemoon\'s pill names the place too (0.311.0), with the next turn in English', (t) async {
-    await openFast(t, at: DateTime(2027, 1, 10, 12, 0), china: false, season: false, place: shangqiu);
+    await openFast(t, at: DateTime(2027, 1, 10, 12, 0), inH: null, lastH: 20, china: false, season: false, place: shangqiu);
     expect(words(t, 'navName'), 'Shangqiu');
     expect(skies.map((x) => x.en), isNot(contains(words(t, 'navName'))));
     expect(words(t, 'navTurn'), matches(RegExp(r'^Sun(rise|set) \d\d:\d\d$')));

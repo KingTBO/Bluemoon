@@ -2,6 +2,7 @@
 // fixed page with nothing to touch). The pages lie side by side and follow the finger; this checks every frame of it.
 import 'dart:convert';
 
+import 'package:fasting_app/core/edition.dart';
 import 'package:fasting_app/screens/days.dart';
 import 'package:fasting_app/screens/friends.dart';
 import 'package:fasting_app/screens/me.dart';
@@ -355,10 +356,14 @@ void main() {
     await settle(t);
   });
 
-  for (final plat in [TargetPlatform.iOS, TargetPlatform.android]) {
-    testWidgets('the tab bar takes the page’s colours as it slides in on ${plat.name}, and ends on the same ones as a tap', (t) async {
+  for (final (plat, sky) in [(TargetPlatform.iOS, true), (TargetPlatform.iOS, false), (TargetPlatform.android, true), (TargetPlatform.android, false)]) {
+    testWidgets('the tab bar takes the page’s colours as it slides in on ${plat.name}${sky ? ', on one sky' : ', on a plain Days'}, and ends on the same ones as a tap', (t) async {
       debugDefaultTargetPlatformOverride = plat;
-      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      newDaysAll = sky; // since 0.340.0 Days stands on Today's sky; the plain page is the one before
+      addTearDown(() {
+        debugDefaultTargetPlatformOverride = null;
+        newDaysAll = true;
+      });
       await openMe(t);
       Color ink() => t.widget<Text>(k('tabLabel1')).style!.color!;
       final onMe = ink();
@@ -366,7 +371,9 @@ void main() {
       final onToday = ink();
       final (g, _) = await drag(t, const Offset(300, 420), -10, 16, () => null);
       final mid = ink();
-      if (onMe != onToday) {
+      if (sky) {
+        expect(mid, onToday, reason: 'Today and Days stand on one sky, so the bar does not change between them');
+      } else if (onMe != onToday) {
         expect(mid, isNot(onToday), reason: 'part of the way, the bar is between the two sets of colours');
         expect(mid, isNot(onMe));
       }
