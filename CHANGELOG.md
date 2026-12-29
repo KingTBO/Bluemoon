@@ -6,6 +6,12 @@ Categories: **feature**, **fix**, **design**, **copy**, **docs**, **performance*
 
 Bluemoon and the China edition 轻伴 are kept apart for testers (Tengbo, 2026-12-06): a change only to 轻伴 says so in its first sentence (start it with "轻伴 (China edition):" or name the China edition), and Bluemoon's TestFlight "What to Test" leaves it out (`mobile/tool/testflight_external.mjs`). A change to both does not name 轻伴 in its first sentence.
 
+## 0.335.1
+
+- **fix** 轻伴 (China edition): the red needle of the weight scale on Days sways two or three times and rests, instead of seven quick swings. Tengbo, 2026-12-29, passing on what people said: "他们说晃得太频繁了 最好 就减少次数 因为 你人站在体重秤上的时候 最多晃个两三下就Ok了".
+  - It comes in from the left, goes a little past the middle, comes back once and stands still, and each sway is slower than before. When it moves has not changed: when Days opens, when the card opens and after a new weight.
+- Tested: `qingban_days_test` (the needle turns round twice and no more, and is at rest at the end; it still stands still with Reduce Motion), `season_days_test`, `qingban_first_day_test`, `qingban_days_totals_test`, `version_test`, `flutter analyze` on the two files, and the opening of the card filmed frame by frame in a browser. Not on a phone.
+
 ## 0.335.0
 
 - **design** 轻伴 (China edition): Days in 节后轻断季 looks like the everyday Days, in the season's clothes. Tengbo, 2026-12-29: "对了 那我们的节后轻断季 日子也要改了吧", and from two ways on real pages picked "甲 月历直接在纸上".
