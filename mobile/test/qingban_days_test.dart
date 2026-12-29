@@ -20,6 +20,7 @@ import 'package:fasting_app/main.dart';
 import 'package:fasting_app/native/home_widgets.dart';
 import 'package:fasting_app/screens/days.dart';
 import 'package:fasting_app/state/store.dart';
+import 'package:fasting_app/ui/papercut.dart';
 import 'package:fasting_app/ui/qb_light.dart';
 import 'package:fasting_app/ui/ruler.dart';
 import 'package:fasting_app/ui/scale_dial.dart';
@@ -113,7 +114,8 @@ Future<Store> _store({List<Map<String, dynamic>>? fasts, Map<String, dynamic>? b
 Future<Store> openDays(WidgetTester t,
     {DateTime? at, List<Map<String, dynamic>>? fasts, Map<String, dynamic>? body = weight, bool care = false, String plan = '16', int customH = 16, String? name = '小满', bool dark = false, bool china = true, bool reduce = false, bool contrast = false, Size size = const Size(393, 852), String? usual, Map<String, dynamic>? cur, bool signed = true}) async {
   pinNow(at ?? at0, t);
-  _lon = at == noon0 ? 15 : 121.5;
+  // the clock of these tests is Oslo's: by day the place stands there too, so that the sun is up over it
+  _lon = at == noon0 || at == DateTime(2027, 2, 20, 13, 10) ? 15 : 121.5;
   final s = await _store(fasts: fasts, body: body, care: care, plan: plan, customH: customH, name: name, dark: dark, china: china, usual: usual, cur: cur, signed: signed);
   await t.binding.setSurfaceSize(size);
   t.view.physicalSize = size * t.view.devicePixelRatio;
@@ -831,7 +833,9 @@ void main() {
       expect(dot(t, '2026-12-25').ink, const Color(0xFF000000));
     });
 
-    testWidgets('节后轻断季 keeps its page whole: the paper, its four tiles and the totals in their card', (t) async {
+    testWidgets('with its paper switched off 节后轻断季 has the page of 0.324: its four tiles and the totals in their card', (t) async {
+      DaysSeason.sky = false;
+      addTearDown(() => DaysSeason.sky = true);
       await openDays(t, at: DateTime(2027, 2, 20, 13, 10), fasts: [for (var d = 14; d <= 20; d++) _f('s$d', 2, d, 16, 16, 2027)]);
       expect(k('daysSky'), findsNothing);
       expect(k('tile-week'), findsOneWidget);
@@ -1280,14 +1284,166 @@ void main() {
   // 节后轻断季 (0.324.0; Tengbo, 2026-12-27: "把这个设计成节后轻断季的模版和颜色和模式", and from three ways on real pages: "我更倾向于丙
   // 因为丙更有节日的感觉 不过 我觉得在日历上 二月下面 就直接写2027就好 不用再写别的了 不然太多了"; for the night: "暖墨色"). The same page
   // on the season's paper: the numbers in Song, a seal hairline round the cards, and the month as a 黄历 page with a red
-  // head, the chosen day large and red, a lantern for each day of the season and 墨 dots for the others.
-  group('节后轻断季 is a 黄历', () {
-    // Saturday 20 February 2027, 13:10: 正月十五 (元宵), the 7th day of the season (14 February to 6 March)
-    final at = DateTime(2027, 2, 20, 13, 10);
-    List<Map<String, dynamic>> feb() => [for (final d in [1, 3, 5, 6, 8, 10, 11, 12, 13, 14, 16, 17, 18, 19]) _f('s$d', 2, d, 16, 16, 2027), _f('s4', 2, 4, 9, 16, 2027), _f('jan', 1, 20, 16, 16, 2027)];
-    String key(int d, [int m = 2]) => dayKey(DateTime(2027, m, d, 12).millisecondsSinceEpoch);
-    DayDot dot(WidgetTester t, String key) => t.widget<CustomPaint>(k('dot-$key')).painter! as DayDot;
-    Palette pal(WidgetTester t) => Palette.of(t.element(k('daysTotals')));
+  // head, the chosen day large and red, a lantern for each day of the season and 墨 dots for the others. Since 0.335.0
+  // behind the switch `DaysSeason.sky`.
+  //
+  // Saturday 20 February 2027, 13:10: 正月十五 (元宵), the 7th day of the season (14 February to 6 March)
+  final at = DateTime(2027, 2, 20, 13, 10), eve = DateTime(2027, 2, 20, 21, 10);
+  List<Map<String, dynamic>> feb() => [for (final d in [1, 3, 5, 6, 8, 10, 11, 12, 13, 14, 16, 17, 18, 19]) _f('s$d', 2, d, 16, 16, 2027), _f('s4', 2, 4, 9, 16, 2027), _f('jan', 1, 20, 16, 16, 2027)];
+  String key(int d, [int m = 2]) => dayKey(DateTime(2027, m, d, 12).millisecondsSinceEpoch);
+  DayDot dot(WidgetTester t, String key) => t.widget<CustomPaint>(k('dot-$key')).painter! as DayDot;
+  Palette pal(WidgetTester t) => Palette.of(t.element(k('daysTotals')));
+
+  // 0.335.0 (Tengbo, 2026-12-29: "那我们的节后轻断季 日子也要改了吧", and from two ways on real pages "甲 月历直接在纸上"): the everyday
+  // page on the season's Today, with Song, the large red day and the lanterns.
+  group('节后轻断季 stands on the season\'s paper as every day does', () {
+    LinearGradient ground(WidgetTester t) => (t.widget<AnimatedContainer>(k('daysSky')).decoration! as BoxDecoration).gradient! as LinearGradient;
+
+    // the page goes by the sky and not by the phone's light or dark, as Today does
+    for (final (name, clock, dark, paper) in [('by day', at, false, SkyTheme.paperDay), ('by day on a dark phone', at, true, SkyTheme.paperDay), ('at night', eve, true, SkyTheme.paperNight), ('at night on a light phone', eve, false, SkyTheme.paperNight)]) {
+      testWidgets('$name: Today\'s paper and cards, Song, red on the day and the season alone', (t) async {
+        await openDays(t, at: clock, fasts: feb(), dark: dark);
+        final c = SkyScope.of(t.element(k('daysTotals'))), deep = paper.dark, p = pal(t);
+        expect(c.paper, isTrue);
+        expect(c.dark, deep);
+        expect(ground(t).colors, DaysOnSky.bands(paper));
+        expect(p.dark, deep);
+        expect(p.label, paper.ink);
+        // the season is said once, in the greeting's small line
+        final sub = t.widget<Text>(k('daysHelloSub')).textSpan! as TextSpan;
+        expect(sub.toPlainText(), '节后轻断 · 第 7 天 · 正月十五');
+        expect((sub.children!.first as TextSpan).style!.color, deep ? SpringColors.nightWord : SpringColors.seal);
+        // the totals on the paper itself, large and in Song; no 这一周
+        final n = t.widget<Roll>(k('totN')).style;
+        expect(n.fontFamily, 'QingbanSong');
+        expect(n.fontSize, 58);
+        expect(k('totSince'), findsNothing);
+        expect(k('tile-week'), findsNothing);
+        for (final id in ['burn', 'avg', 'weight']) {
+          expect(t.widget<Text>(k('tileNum-$id')).style!.fontFamily, 'QingbanSong', reason: id);
+          expect(tileBox(t, id).border, isNull, reason: '$id: no seal line');
+          expect(tileBox(t, id).gradient, QbLight.card(paper).gradient, reason: '$id: Today\'s own card');
+        }
+        // the month on the paper: no card, no red head
+        await see(t, 'legend');
+        for (final gone in ['springCal', 'springHead', 'springTeeth', 'calYear']) {
+          expect(k(gone), findsNothing, reason: gone);
+        }
+        expect(txt(t, 'calTitle'), '二月');
+        expect(t.widget<Text>(k('calTitle')).style!.color, paper.ink);
+        final day = t.widget<Text>(k('calDay')).style!;
+        expect(day.fontFamily, 'QingbanSong');
+        expect(day.color, deep ? SpringColors.nightSeal : SpringColors.seal);
+        expect(t.widget<Text>(k('calLunar')).textSpan!.toPlainText(), '丁未年 · 正月十五 · 元宵');
+        expect(find.byType(LanternCell), findsNWidgets(15));
+        expect(t.widget<LanternCell>(k('lamp-${key(20)}')).look.dark, deep);
+        expect(dot(t, key(13)).ink, DaysSeason.dot(deep));
+        expect(dot(t, key(13)).onInk, DaysSeason.dotOn(deep));
+        expect(dot(t, key(4)).st, 'early');
+        expect(dot(t, key(4)).ink, DaysSeason.dot(deep), reason: 'an early end is never red');
+        expect(k('springLine'), findsOneWidget);
+        expect(t.takeException(), isNull);
+      });
+    }
+
+    test('every word, dot and lantern reads on the paper and on its cards, top to foot', () {
+      for (final c in [SkyTheme.paperDay, SkyTheme.paperNight]) {
+        final deep = c.dark, g = DaysOnSky.bands(c), quiet = DaysOnSky.quiet(c, g), look = SpringDays(SpringColors(deep), paper: true);
+        final word = deep ? SpringColors.nightWord : SpringColors.seal, seal = deep ? SpringColors.nightSeal : SpringColors.seal;
+        final cards = (QbLight.card(c).gradient! as LinearGradient).colors;
+        for (final b in g) {
+          for (final on in [b, for (final x in cards) Color.alphaBlend(x, b)]) {
+            for (final w in [c.ink, quiet]) {
+              expect(reads(w, on), greaterThanOrEqualTo(4.5), reason: '$w on $on');
+            }
+          }
+          // the small red words stand on the paper itself: the greeting, a festival under a day, the line under the month
+          for (final w in [word, look.lunarRed]) {
+            expect(reads(w, b), greaterThanOrEqualTo(4.5), reason: '$w on $b');
+          }
+          expect(reads(look.lunarInk, b), greaterThanOrEqualTo(4.5), reason: 'the 农历 day under a lantern on $b');
+          expect(reads(seal, b), greaterThanOrEqualTo(3), reason: 'the large day on $b');
+          expect(reads(DaysSeason.dot(deep), b), greaterThanOrEqualTo(7), reason: 'a dot on $b');
+          expect(reads(c.ink, Color.alphaBlend(DaysSeason.dotSoft(deep), b)), greaterThanOrEqualTo(4.5), reason: 'the number of an early end on $b');
+          if (deep) expect(reads(look.strokeOff, b), greaterThanOrEqualTo(3), reason: 'the line of a lantern that is not lit on $b');
+        }
+      }
+    });
+
+    testWidgets('a sheet and the month picker opened from it are light or dark as the page is, not as the phone', (t) async {
+      await openDays(t, at: eve, fasts: feb(), dark: false);
+      await see(t, 'legend');
+      await t.tap(k('calPick'));
+      await step(t, 900);
+      expect(Palette.of(t.element(k('pickDone'))).bg, SpringColors.nightPaper);
+      await t.tap(k('pickM-0'));
+      await step(t, 1200);
+      expect(txt(t, 'calTitle'), '一月');
+      expect(find.byType(LanternCell), findsNothing);
+      expect(k('springLine'), findsNothing);
+      await t.tap(k('day-${key(20, 1)}'));
+      await step(t, 900);
+      await t.ensureVisible(k('dd-jan'));
+      await step(t, 300);
+      await t.tap(k('dd-jan'));
+      await step(t, 900);
+      expect(Palette.of(t.element(find.text('编辑断食'))).bg, SpringColors.nightPaper);
+      expect(t.takeException(), isNull);
+    });
+
+    testWidgets('with Increase Contrast the same page on a plain paper, light or dark as the phone', (t) async {
+      await openDays(t, at: at, fasts: feb(), contrast: true);
+      expect(k('daysSky'), findsNothing);
+      expect(pal(t).bg, const Color(0xFFFBF6EC));
+      expect(tileBox(t, 'avg').color, const Color(0xFFFFFFFF));
+      expect(k('tile-week'), findsNothing);
+      await see(t, 'legend');
+      expect(k('springCal'), findsNothing);
+      expect(t.widget<Text>(k('calDay')).style!.color, SpringColors.seal);
+      expect(find.byType(LanternCell), findsNWidgets(15));
+    });
+
+    testWidgets('Care mode: the average alone as a row, the lanterns, no weight and no fat burning', (t) async {
+      await openDays(t, at: at, fasts: feb(), care: true, body: null);
+      expect(k('tile-burn'), findsNothing);
+      expect(k('tile-weight'), findsNothing);
+      expect(r(t, 'tile-avg').width, 393 - 32);
+      await see(t, 'legend');
+      expect(find.byType(LanternCell), findsNWidgets(15));
+      expect(t.takeException(), isNull);
+    });
+
+    for (final (size, night) in [(const Size(320, 640), false), (const Size(360, 780), true), (const Size(393, 852), false), (const Size(430, 932), true), (const Size(375, 667), true)]) {
+      testWidgets('${size.width.toInt()} x ${size.height.toInt()}${night ? ', night' : ''}: in its margins, the lanterns in their cells, nothing cut', (t) async {
+        await openDays(t, at: night ? eve : at, fasts: feb(), size: size);
+        final w = size.width, side = w <= 350 ? 8.0 : 16.0;
+        expect(r(t, 'stFasts').right, lessThanOrEqualTo(w - 16));
+        await see(t, 'legend');
+        for (var d = 1; d <= 28; d++) {
+          final cell = r(t, 'day-${key(d)}');
+          expect(cell.left, greaterThanOrEqualTo(side - .01), reason: '$d');
+          expect(cell.right, lessThanOrEqualTo(w - side + .01), reason: '$d');
+          expect(cell.height, greaterThanOrEqualTo(44), reason: 'day $d can be tapped');
+          expect(cell.width, greaterThanOrEqualTo(w <= 350 ? 43 : 44), reason: 'day $d can be tapped');
+          if (d >= 14) {
+            final lamp = r(t, 'lamp-${key(d)}');
+            expect(cell.left <= lamp.left + .01 && lamp.right <= cell.right + .01, isTrue, reason: 'lantern $d in its cell');
+          }
+        }
+        for (final id in ['calPrev', 'calNext', 'calPick']) {
+          expect(r(t, id).height, greaterThanOrEqualTo(44), reason: id);
+        }
+        // the line of the season begins where the legend under it does
+        expect(r(t, 'springLine').right, lessThanOrEqualTo(w));
+        expect(t.getTopLeft(find.descendant(of: k('springLine'), matching: find.byType(PaperCut))).dx, 20);
+        expect(t.takeException(), isNull);
+      });
+    }
+  });
+
+  group('with the paper switched off, 节后轻断季 is the 黄历 of 0.324', () {
+    setUp(() => DaysSeason.sky = false);
+    tearDown(() => DaysSeason.sky = true);
 
     testWidgets('the page is the season\'s paper: warm ink, the numbers in Song, a seal line round the cards, the season said once', (t) async {
       await openDays(t, at: at, fasts: feb());

@@ -337,14 +337,14 @@ class DaysState extends State<DaysScreen> with TickerProviderStateMixin {
     String l(String en, String z) => zh ? z : en;
     final first1 = finished(s.fasts).isEmpty, moons = s.ramMode(TodayScreen.clock());
     if (newDays && !moons) {
-      // 轻伴 in 节后轻断季 (0.324.0): the same page on the season's paper, in the season's ink and red
-      if (DaysSeason.at(s, _now())) {
-        final sp = _SeasonPalette(pal.dark);
-        return PaletteScope(palette: sp, child: _buildCn(sp, zh, mq));
-      }
-      // everywhere else the page stands on Today's sky (0.332.0), in the sky's own ink
+      // the page stands on Today's sky (0.332.0), in the sky's own ink; in 节后轻断季 that is the season's paper (0.335.0)
       if (DaysOnSky.at(context, s, _now())) {
         final sp = _OnSkyPalette(SkyScope.of(context));
+        return PaletteScope(palette: sp, child: _buildCn(sp, zh, mq));
+      }
+      // 节后轻断季 with Increase Contrast: the season's ink and red on a plain paper
+      if (DaysSeason.at(s, _now())) {
+        final sp = _SeasonPalette(pal.dark);
         return PaletteScope(palette: sp, child: _buildCn(sp, zh, mq));
       }
       return _buildCn(pal, zh, mq);
@@ -999,8 +999,8 @@ class DaysState extends State<DaysScreen> with TickerProviderStateMixin {
   void _pickMonth(bool zh) {
     Haptics.play('select');
     var pickY = calY;
-    // in 节后轻断季 轻伴's picker wears the page's paper and ink
-    final season = newDays && DaysSeason.at(s, _now()) ? _SeasonPalette(Palette.of(context).dark) : null;
+    // in 节后轻断季 轻伴's picker wears the page's paper and ink, light or dark as the page is
+    final season = newDays && DaysSeason.at(s, _now()) ? _SeasonPalette(DaysOnSky.at(context, s, _now()) ? SkyScope.of(context).dark : Palette.of(context).dark) : null;
     showFloat(context, palette: season, (c) {
       final picker = StatefulBuilder(builder: (c, set) {
         final pal = Palette.of(c), r = monthRange(), y0 = r.$1 ~/ 12, y1 = r.$2 ~/ 12;

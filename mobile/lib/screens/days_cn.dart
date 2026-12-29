@@ -31,9 +31,20 @@ part of 'days.dart';
 /// He did not pick "甲 素纸" (the 雾色 tiles and dots on the paper) nor "乙 金月" (a gold moon for a day with a fast and
 /// no lanterns), and under the month he wanted the year alone, not 「2027 · 丁未年正月」: the 农历 stands beside the
 /// large day.
+///
+/// Since 0.335.0 the page follows the everyday one ([sky]; Tengbo, 2026-12-29, with that one on Today's sky since 0.332.0:
+/// "那我们的节后轻断季 日子也要改了吧", and from two ways on real pages "甲 月历直接在纸上" over the same page with the month still a
+/// 黄历 card with its red head): the ground is the season's Today, cream paper by day and its ink night, by the real sky
+/// and not by the phone's light or dark (so the warm brown night of 0.324 went); the totals stand large on the paper in
+/// Song, 这一周 is gone, the cards are Today's own with no seal line round them, and the month stands on the paper as it
+/// does every day. What is left of the season is the paper, Song, the large seal red day and the lanterns.
 class DaysSeason {
   /// Off: the season's Days of 0.323 (the grey page, white tiles and the calendar card with its yellow dots).
   static const on = true;
+
+  /// Off: the 黄历 page of 0.324 to 0.334 (four tiles with a seal line, the totals in a card, the month a card with a
+  /// red head).
+  static bool sky = true;
 
   static bool at(Store s, int now) => on && s.springLook(now);
 
@@ -100,14 +111,14 @@ class _SeasonPalette extends Palette {
 ///  - The four 雾色 hues are gone. The pictures and the calendar's dots are one ink ([ink]); the colours left on the
 ///    page are the body's orange on fat burning, the needle's red and today's warm ring.
 ///
-/// Not in 节后轻断季, which keeps its 黄历 page whole. With Increase Contrast the page has the same parts on the phone's
+/// In 节后轻断季 the same page stands on the season's paper since 0.335.0 ([DaysSeason]). With Increase Contrast the page has the same parts on the phone's
 /// own plain ground, with solid cards and ink pictures. Bluemoon's Days is as it was.
 class DaysOnSky {
   /// Off: the page of 0.331 (the 雾色 tiles, 这一周 among them, and the totals in a card, on the phone's own ground).
   static bool on = true;
 
-  /// The page's new parts: everywhere but in the season.
-  static bool lay(Store s, int now) => on && !s.springLook(now);
+  /// The page's new parts, in the season too unless [DaysSeason.sky] is off.
+  static bool lay(Store s, int now) => on && (!s.springLook(now) || (DaysSeason.on && DaysSeason.sky));
 
   /// The sky itself: not with Increase Contrast, where the plain page reads best.
   static bool at(BuildContext c, Store s, int now) => lay(s, now) && !MediaQuery.highContrastOf(c);
@@ -174,7 +185,8 @@ class DaysOnSky {
   static const radius = 22.0;
 }
 
-/// Days on Today's sky: the words in the sky's ink, the cards a lift of white.
+/// Days on Today's sky: the words in the sky's ink, the cards a lift of white. In 节后轻断季 that sky is the season's
+/// paper ([season]).
 class _OnSkyPalette extends Palette {
   final SkyTheme c;
 
@@ -186,6 +198,7 @@ class _OnSkyPalette extends Palette {
     final b = DaysOnSky.bands(c);
     return _OnSkyPalette._(c, b, DaysOnSky.quiet(c, b));
   }
+  bool get season => c.paper;
   @override
   Color get bg => const Color(0x00000000);
   // what a card comes to, for the few things that mix their own colour with it
@@ -244,15 +257,18 @@ Widget _cnCard(BuildContext context, Palette pal, {Key? key, EdgeInsets? padding
 class _CnInk {
   final Palette pal;
   const _CnInk(this.pal);
-  bool get season => pal is _SeasonPalette;
+
+  /// The page wears 节后轻断季: its paper under the page, or the plain one with Increase Contrast.
+  bool get season => pal is _SeasonPalette || (pal is _OnSkyPalette && (pal as _OnSkyPalette).season);
 
   /// The page stands on Today's sky.
   bool get sky => pal is _OnSkyPalette;
   Color get ink => pal.label;
-  Color get onInk => season ? pal.bg : (pal is _OnSkyPalette ? (pal as _OnSkyPalette).c.onInk : (pal.dark ? const Color(0xFF1C1C1E) : const Color(0xFFFFFFFF)));
+  Color get onInk => season ? DaysSeason.dotOn(pal.dark) : (pal is _OnSkyPalette ? (pal as _OnSkyPalette).c.onInk : (pal.dark ? const Color(0xFF1C1C1E) : const Color(0xFFFFFFFF)));
 
-  /// The ink of the pictures and of the calendar's dots: on the sky the page's one ink, elsewhere the words' own.
-  Color get pic => sky ? DaysOnSky.ink(pal.dark) : ink;
+  /// The ink of the pictures and of the calendar's dots: on the sky the page's one ink (墨 on the season's paper),
+  /// elsewhere the words' own.
+  Color get pic => sky ? (season ? DaysSeason.dot(pal.dark) : DaysOnSky.ink(pal.dark)) : ink;
   Color get soft => pal.label3.withValues(alpha: pal.dark ? .5 : .38);
   Color get warm => FuelColors(pal.dark).fat;
   Color get warmInk => FuelColors(pal.dark).fatInk;
@@ -260,7 +276,7 @@ class _CnInk {
 
   /// The seal's red for small words: on the season's ink night a lighter one, so that they read. On the sky such a
   /// word is bold in the sky's ink: red does not read on every sky, and the page keeps its colours few.
-  Color get word => sky ? pal.label : (season && pal.dark ? SpringColors.nightWord : seal);
+  Color get word => sky && !season ? pal.label : (season && pal.dark ? SpringColors.nightWord : seal);
 }
 
 /// The four tiles wear four colours of Today's sky, far apart, so each number can be told from the next at a glance
@@ -642,7 +658,7 @@ class _CnHello extends StatelessWidget {
 ///
 /// Since 0.332.0 they are the page's one large thing, written on the page itself with no card round them (Tengbo,
 /// 2026-12-28: "累计断食时常 应该有一个自己的位置 … 还有总次数 我觉得也很重要", picked "丙二 累计直接站在天上"), and 「自 … 起」 is
-/// not said: the greeting's 「和轻伴的第 N 天」 says it. In 节后轻断季 they keep their card.
+/// not said: the greeting's 「和轻伴的第 N 天」 says it. In 节后轻断季 the same, in Song (0.335.0).
 class _CnSum extends StatelessWidget {
   /// The size of the two numbers on the page itself.
   static const hero = 58.0;
@@ -656,9 +672,9 @@ class _CnSum extends StatelessWidget {
     final t = totals(everyday(s.fasts)), since = DateTime.fromMillisecondsSinceEpoch(t.since);
     // the name of each number is bold and in full ink, so it reads as that number's title (0.319.0)
     final cap = TextStyle(fontSize: 14, height: 1.3, fontWeight: FontWeight.w600, color: pal.label);
-    final season = pal is _SeasonPalette, lay = DaysOnSky.lay(s, _now());
+    final season = _CnInk(pal).season, lay = DaysOnSky.lay(s, _now());
     final big = lay
-        ? TextStyle(fontSize: hero, height: 1.08, fontWeight: FontWeight.w700, letterSpacing: -hero * .025, color: pal.label, fontFeatures: const [FontFeature.tabularFigures()])
+        ? TextStyle(fontFamily: season ? DaysSeason.song : null, fontSize: hero, height: 1.08, fontWeight: FontWeight.w700, letterSpacing: season ? 0 : -hero * .025, color: pal.label, fontFeatures: const [FontFeature.tabularFigures()])
         : TextStyle(fontFamily: season ? DaysSeason.song : null, fontSize: 34, height: 1.1, fontWeight: FontWeight.w700, letterSpacing: season ? 0 : -.6, color: pal.label, fontFeatures: const [FontFeature.tabularFigures()]);
     final unit = TextStyle(fontSize: lay ? 17 : 15, height: 1.2, fontWeight: FontWeight.w500, color: pal.label2);
     Widget cell(String key, String label, Widget num, String u, String? foot) => Semantics(
@@ -868,7 +884,7 @@ class _CnTilesState extends State<_CnTiles> with TickerProviderStateMixin {
     final now = _now(), lay = DaysOnSky.lay(s, now), row = _row(id, ids);
     // each tile in its own colour of the sky (not in the season, not with Increase Contrast)
     final sky = DaysSky.at(context, season: s.springLook(now));
-    final season = pal is _SeasonPalette;
+    final season = ink.season;
     if (sky) pal = _SkyPalette(pal.dark);
     final hue = sky ? DaysSky.hue(id, pal.dark, ink.warm, ink.seal) : (id == 'burn' ? ink.warm : ink.pic);
     final wash = sky ? DaysSky.ground(id, pal.dark, pal.card) : null;
@@ -1227,8 +1243,9 @@ extension _DaysCnView on DaysState {
 
   Widget _calCn(Palette pal, bool zh, String Function(String, String) l, bool first1) {
     final ink = _CnInk(pal), r = monthRange(), cur = calY * 12 + calM, canPrev = cur > r.$1, canNext = cur < r.$2, many = r.$1 < r.$2;
-    // 节后轻断季: the month is a 黄历 page, its red head with the month and the arrows (a seal line at night)
-    final season = ink.season, sp = SpringDays(SpringColors(pal.dark), paper: true);
+    // 节后轻断季 stands on the page as every day does (0.335.0); before, the month was a 黄历 card, its red head with the
+    // month and the arrows (a seal line at night)
+    final season = ink.season, card = season && !DaysOnSky.lay(s, _now()), sp = SpringDays(SpringColors(pal.dark), paper: true);
     final t = dayKey(_now()), k = selDay ?? t, d = keyToDate(k), lu = lunarOf(k), ll = lunarLabel(k);
     Widget arrow(bool prev, bool on) => Semantics(
           button: true,
@@ -1244,7 +1261,7 @@ extension _DaysCnView on DaysState {
               child: Center(
                 child: Opacity(
                   opacity: on ? 1 : .25,
-                  child: LineIcon(prev ? 'M12.5 1.5 5.5 9l7 7.5' : 'M5.5 1.5 12.5 9l-7 7.5', size: 18, box: 18, stroke: 2, color: season ? sp.title : pal.label),
+                  child: LineIcon(prev ? 'M12.5 1.5 5.5 9l7 7.5' : 'M5.5 1.5 12.5 9l-7 7.5', size: 18, box: 18, stroke: 2, color: card ? sp.title : pal.label),
                 ),
               ),
             ),
@@ -1272,7 +1289,7 @@ extension _DaysCnView on DaysState {
       Expanded(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
           Text('${zh ? '周${_wdZh[d.weekday - 1]}' : _wdLongEn[d.weekday - 1]}${k == t ? l(' · Today', ' · 今天') : ''}', key: const ValueKey('calWeekday'), maxLines: 1, style: small.copyWith(fontWeight: FontWeight.w600, color: pal.label)),
-          if (season)
+          if (card)
             const SizedBox(height: 8)
           else
           many
@@ -1303,13 +1320,13 @@ extension _DaysCnView on DaysState {
             ),
         ]),
       ),
-      if (!season) ...[
+      if (!card) ...[
         arrow(true, canPrev),
         SizedBox(width: math.max(0, cellW - 44)),
         arrow(false, canNext),
       ],
     ]);
-    if (season) {
+    if (card) {
       // the month in Song over the year alone (Tengbo: "二月下面 就直接写2027就好 不用再写别的了 不然太多了")
       final title = Column(mainAxisSize: MainAxisSize.min, children: [
         Text(cnMonthTitle(calM), key: const ValueKey('calTitle'), style: TextStyle(fontFamily: DaysSeason.song, fontSize: 26, height: 1.15, fontWeight: FontWeight.w700, letterSpacing: 4, color: sp.title)),
@@ -1358,18 +1375,7 @@ extension _DaysCnView on DaysState {
               SpringMonthHead(look: sp, child: headRow),
               Padding(padding: const EdgeInsets.fromLTRB(16, 4, 12, 8), child: head(0)),
               Opacity(opacity: first1 ? .5 : 1, child: Padding(padding: const EdgeInsets.symmetric(horizontal: DaysSeason.gridSide), child: _pager(pal, zh, narrow))),
-              if (_springMonth(calY, calM))
-                Padding(
-                  key: const ValueKey('springLine'),
-                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
-                  child: Row(children: [
-                    PaperCut(CutArt.plum, color: ink.seal, size: 20),
-                    const SizedBox(width: 8),
-                    Text('节后轻断季', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: ink.word)),
-                    const SizedBox(width: 8),
-                    Flexible(child: Text('断食一天，点亮一盏灯', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, color: pal.label2))),
-                  ]),
-                ),
+              if (_springMonth(calY, calM)) _springLine(pal, ink, 16),
               if (!first1) Padding(padding: const EdgeInsets.only(bottom: 10), child: _legendCn(pal, ink, l, side: 16)) else const SizedBox(height: 12),
             ]),
           ),
@@ -1383,20 +1389,34 @@ extension _DaysCnView on DaysState {
         return Padding(padding: EdgeInsets.fromLTRB(20, 16, math.max(0, side + cellW / 2 - 22), 10), child: head(cellW));
       }),
       Opacity(opacity: first1 ? .5 : 1, child: Padding(padding: EdgeInsets.symmetric(horizontal: side), child: _pager(pal, zh, narrow))),
+      if (season && _springMonth(calY, calM)) _springLine(pal, ink, 20),
       if (!first1) _legendCn(pal, ink, l),
       _dayCn(pal, ink, zh, l),
     ]);
   }
+
+  /// 「节后轻断季 断食一天，点亮一盏灯」 under a month that has days of the season.
+  Widget _springLine(Palette pal, _CnInk ink, double side) => Padding(
+        key: const ValueKey('springLine'),
+        padding: EdgeInsets.fromLTRB(side, 10, side, 0),
+        child: Row(children: [
+          PaperCut(CutArt.plum, color: ink.seal, size: 20),
+          const SizedBox(width: 8),
+          Text('节后轻断季', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: ink.word)),
+          const SizedBox(width: 8),
+          Flexible(child: Text('断食一天，点亮一盏灯', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, color: pal.label2))),
+        ]),
+      );
 
   /// A month as dots (see [DayDot]), the 农历 day under each as before.
   Widget _gridCn(int y, int m, Palette pal, bool zh, bool narrow) {
     final ink = _CnInk(pal), t = dayKey(_now()), lead = (DateTime(y, m + 1, 1).weekday + 6) % 7, dim = DateTime(y, m + 2, 0).day;
     final offK = s.freeKeys(_now()), fm = fastDays(s.fasts);
     final mist = DaysSky.at(context, season: s.springLook(_now()));
-    // 节后轻断季: 墨 dots inside the 黄历 card, and a lantern for each day of the season
+    // 节后轻断季: 墨 dots, and a lantern for each day of the season
     final season = ink.season, sp = SpringDays(SpringColors(pal.dark), paper: true);
     final dot = season ? DaysSeason.dot(pal.dark) : (mist ? DaysSky.dot(pal.dark) : ink.pic), on = season ? DaysSeason.dotOn(pal.dark) : (mist ? DaysSky.dotOn : (ink.sky ? DaysOnSky.inkOn(pal.dark) : ink.onInk)), soft = season ? DaysSeason.dotSoft(pal.dark) : (mist ? DaysSky.dotSoft(pal.dark) : (ink.sky ? DaysOnSky.inkSoft(pal.dark) : ink.soft));
-    final cellW = (MediaQuery.sizeOf(context).width - (narrow ? 16 : 32) - (season ? 2 * DaysSeason.gridSide : 0)) / 7, box = math.min(cellW, 52.0).floorToDouble();
+    final cellW = (MediaQuery.sizeOf(context).width - (narrow ? 16 : 32) - (season && !DaysOnSky.lay(s, _now()) ? 2 * DaysSeason.gridSide : 0)) / 7, box = math.min(cellW, 52.0).floorToDouble();
     // The ring of the chosen day reaches the foot of its box, so the 农历 line keeps [air] from it (0.333.1; Tengbo,
     // 2026-12-28: "外面的这个圆圈 … 好像遮住下面的那个字了").
     const air = 3.0;
@@ -1525,7 +1545,7 @@ extension _DaysCnView on DaysState {
       Widget line(bool show, bool warm) => Expanded(child: Container(width: 2, color: !show ? const Color(0x00000000) : (warm ? ink.warm.withValues(alpha: .6) : pal.label3.withValues(alpha: .45))));
       return Pressable(
         key: ValueKey('dd-${f.id}'),
-        onTap: () => fastSheet(context, s, f, onSaved: _saved, days: true),
+        onTap: () => fastSheet(context, s, f, onSaved: _saved, days: !DaysOnSky.at(context, s, _now())),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Expanded(
@@ -1593,7 +1613,7 @@ extension _DaysCnView on DaysState {
           Padding(
             padding: const EdgeInsets.only(top: 12),
             child: Row(children: [
-              Expanded(child: pill('addDay', l('Add a fast', '补记断食'), () => fastSheet(context, s, null, addKey: k, onSaved: _saved, days: true))),
+              Expanded(child: pill('addDay', l('Add a fast', '补记断食'), () => fastSheet(context, s, null, addKey: k, onSaved: _saved, days: !DaysOnSky.at(context, s, _now())))),
               if (canCheat) ...[const SizedBox(width: 8), Expanded(child: pill('cheatDay', l('Use a cheat day', '使用弹性日'), () => cheatSheet(context, s, null, k)))],
             ]),
           ),

@@ -8,6 +8,7 @@ import 'dart:ui' as ui;
 
 import 'package:fasting_app/cloud/cloud.dart';
 import 'package:fasting_app/core/edition.dart';
+import 'package:fasting_app/screens/today.dart' show TodayScreen;
 import 'package:fasting_app/ui/qb_light.dart';
 import 'package:fasting_app/ui/sky.dart';
 import 'package:fasting_app/ui/today_dial.dart';
@@ -21,7 +22,12 @@ final night = DateTime(2027, 1, 10, 22, 10), noon = DateTime(2027, 1, 10, 12, 30
 
 const sizes = [Size(360, 800), Size(375, 667), Size(393, 852), Size(430, 932), Size(440, 956)];
 
-Finder painted<T extends CustomPainter>() => find.byWidgetPredicate((w) => w is CustomPaint && (w.painter is T || w.foregroundPainter is T), skipOffstage: false);
+/// What Today draws with a [T] (the season's Days, one tab to the right, has the same paper and cards since 0.335.0).
+Finder painted<T extends CustomPainter>() => find.descendant(
+      of: find.byType(TodayScreen, skipOffstage: false),
+      matching: find.byWidgetPredicate((w) => w is CustomPaint && (w.painter is T || w.foregroundPainter is T), skipOffstage: false),
+      skipOffstage: false,
+    );
 QbGlowPainter glow(WidgetTester t) => t.widget<CustomPaint>(painted<QbGlowPainter>()).painter! as QbGlowPainter;
 List<QbLiftKind> lifted(WidgetTester t) => [for (final w in t.widgetList<CustomPaint>(painted<QbShadowPainter>())) (w.painter! as QbShadowPainter).kind];
 

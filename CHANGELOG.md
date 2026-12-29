@@ -6,6 +6,15 @@ Categories: **feature**, **fix**, **design**, **copy**, **docs**, **performance*
 
 Bluemoon and the China edition 轻伴 are kept apart for testers (Tengbo, 2026-12-06): a change only to 轻伴 says so in its first sentence (start it with "轻伴 (China edition):" or name the China edition), and Bluemoon's TestFlight "What to Test" leaves it out (`mobile/tool/testflight_external.mjs`). A change to both does not name 轻伴 in its first sentence.
 
+## 0.335.0
+
+- **design** 轻伴 (China edition): Days in 节后轻断季 looks like the everyday Days, in the season's clothes. Tengbo, 2026-12-29: "对了 那我们的节后轻断季 日子也要改了吧", and from two ways on real pages picked "甲 月历直接在纸上".
+  - The page stands on the same paper as the season's Today: cream by day, near-black ink at night, by the real sky and no longer by the phone's light or dark.
+  - 累计断食 and 断食次数 stand large on the paper with no frame. 这一周 is gone, as on every other day. The cards have Today's light and no red line round them.
+  - The month stands on the paper too, without its white card and red head. The festival is in the large red day and the lanterns, and the numbers stay in Song.
+  - The sheets opened from the page are light or dark as the page is.
+- Tested: the page by day and at night, each on a light and a dark phone; the contrast of every word, dot and lantern on the whole paper; five phone sizes from 320 to 430 points wide; Care mode, the first day, Increase Contrast, the month picker and 编辑断食; the neighbouring season, Today and Days tests; real pages in a browser beside the ones he picked from. Not on a phone yet.
+
 ## 0.334.1
 
 - **fix** 轻伴 (China edition): the small window behind 「已断食 9 小时」 opens and closes smoothly. Tengbo, 2026-12-29: "这个小窗口 的动画效果看着有点卡卡的 尤其是从大窗口退回到小窗口的时候". Going back it stood nearly still for the first 0.2 seconds, then faded at once, and for a moment there was neither the window nor the pill.

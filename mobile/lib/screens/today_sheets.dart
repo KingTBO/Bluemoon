@@ -1035,7 +1035,8 @@ class _StartSheetState extends State<_StartSheet> {
 /// Edit fast or Add a fast: the start and the end on one arc with the total between them, the goal, How did it feel,
 /// Save and Delete (0.327.0; before, three rows and a wheel: the web app's fastSheet).
 /// [addKey] is the day to add a fast to; [onSaved] gets the day the saved fast ended on (Days opens it); [days] says
-/// that Days opened it, whose paper in 节后轻断季 goes by the phone's light or dark and not by the sky.
+/// that Days opened it from a page that goes by the phone's light or dark and not by the sky (in 节后轻断季 only with
+/// Increase Contrast since 0.335.0: the page itself stands on the season's Today).
 void editFastSheet(BuildContext context, Store s, Fast f) => fastSheet(context, s, f);
 
 void fastSheet(BuildContext context, Store s, Fast? f, {String? addKey, ValueChanged<String>? onSaved, bool days = false}) {

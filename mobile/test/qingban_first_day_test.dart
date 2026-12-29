@@ -319,7 +319,9 @@ void main() {
     testWidgets('节后轻断季: the card wears the season\'s paper', (t) async {
       await openDays(t, at: DateTime(2027, 2, 20, 21, 10), fasts: const [], usual: '19:00');
       final p = Palette.of(t.element(k('firstLook')));
-      expect(p.bg, const Color(0xFFFBF6EC));
+      // since 0.335.0 the page is the season's Today, by the sky: its ink night at nine in the evening
+      expect(p.dark, isTrue);
+      expect(p.label, SkyTheme.paperNight.ink);
       expect(t.takeException(), isNull);
       await tapKey(t, 'firstRow_body');
       expect(txt(t, 'cnTitle'), '断食时的身体');
