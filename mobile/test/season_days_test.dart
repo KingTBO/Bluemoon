@@ -4,11 +4,13 @@
 // the new Days page that wears it (Tengbo, 2026-12-27, picked "丙 黄历": the page on the season's paper, the month as a
 // 黄历 card on it; `DaysSeason` in lib/screens/days_cn.dart, and more of it in qingban_days_test.dart). This file opens
 // the season by its tester preview on today's real date. Only while the season's look is on; never in Bluemoon.
+// Since 0.335.0 the month stands on the paper itself and the 黄历 card is behind the switch `DaysSeason.sky`.
 import 'package:fasting_app/cloud/cloud.dart';
 import 'package:fasting_app/core/core.dart';
 import 'package:fasting_app/core/edition.dart';
 import 'package:fasting_app/core/lunar.dart';
 import 'package:fasting_app/core/season.dart';
+import 'package:fasting_app/screens/days.dart' show DaysSeason;
 import 'package:fasting_app/state/store.dart';
 import 'package:fasting_app/ui/papercut.dart';
 import 'package:fasting_app/ui/spring_days.dart';
@@ -49,6 +51,7 @@ void main() {
     editionOverride = null;
     CloudCfg.cnForTests = null;
     Cloud.client = http.Client.new;
+    DaysSeason.sky = true;
   });
 
   testWidgets('a lantern for each season day of the month, lit by a fast, today ringed, days to come dashed; 农历 under each', (t) async {
@@ -79,6 +82,7 @@ void main() {
   });
 
   testWidgets('the month is a white card on the paper under the red 黄历 header, the month in cream; the line under the month', (t) async {
+    DaysSeason.sky = false;
     await openDays(t);
     expect(k('springHead'), findsOneWidget);
     expect(k('springTeeth'), findsOneWidget);
@@ -103,6 +107,7 @@ void main() {
   });
 
   testWidgets('dark (Tengbo picked "乙 只留一条红线", and for the paper "暖墨色"): a warm ink card, cream type, one seal line, no red band', (t) async {
+    DaysSeason.sky = false;
     await openDays(t, dark: true);
     expect((t.widget<Container>(k('springCal')).decoration! as BoxDecoration).color, const Color(0xFF302A22));
     expect(Palette.of(t.element(k('springCal'))).bg, SpringColors.nightPaper);
@@ -122,7 +127,8 @@ void main() {
 
   for (final w in [360.0, 412.0, 430.0]) {
     for (final dark in [false, true]) {
-      testWidgets('alignment at $w pt, ${dark ? 'dark' : 'light'}: lanterns inside their cells, 16 pt margins, no overflow', (t) async {
+      testWidgets('alignment of the 黄历 card at $w pt, ${dark ? 'dark' : 'light'}: lanterns inside their cells, 16 pt margins, no overflow', (t) async {
+        DaysSeason.sky = false;
         final s = await openDays(t, dark: dark, size: Size(w, 915));
         final cardR = t.getRect(k('springCal'));
         expect(cardR.left, 16);

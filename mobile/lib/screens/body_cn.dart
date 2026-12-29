@@ -212,7 +212,8 @@ class CnBodyLook {
     return CnBodyLook(bg: p.bg, card: p.card, ink: p.label, ink2: p.label2, lit: fc.fat, litInk: fc.fatInk, onLit: fc.onFat, hair: p.label3.withValues(alpha: .5), tile: p.fill, ahead: p.label3, paper: false, dark: p.dark);
   }
 
-  /// The same for a sheet opened from Days, whose paper is light or dark as the phone is and not as the sky (0.327.0).
+  /// The same for a sheet opened from Days where its paper is light or dark as the phone is and not as the sky (0.327.0):
+  /// since 0.335.0 only with Increase Contrast.
   factory CnBodyLook.days(SkyTheme sky, Palette p) => sky.paper ? (p.dark ? _night : _day) : CnBodyLook.of(sky, p);
 
   SheetLook get sheet => (bg: bg, ink: ink, grab: paper ? ahead : hair);
