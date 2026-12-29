@@ -255,13 +255,14 @@ class SpringMomentPainter extends CustomPainter {
 /// touches. [fire] and [burst] count up: each step asks for that moment once. One that is asked for while the page
 /// is not the one in front (another tab, the app in the background) waits until it is; with Reduce Motion it is
 /// dropped. [late]: the goal was passed before Today showed, so the burst waits a moment for the page to stand.
+/// [on]: Today wears the season's paper; without it nothing is drawn (no gold on any other sky).
 class SpringMomentLayer extends StatefulWidget {
   final int fire, burst;
-  final bool late;
+  final bool on, late;
   final Offset disc;
   final double r, floor;
   final List<Rect> gaps;
-  const SpringMomentLayer({super.key, required this.fire, required this.burst, this.late = false, required this.disc, required this.r, required this.floor, this.gaps = const []});
+  const SpringMomentLayer({super.key, this.on = true, required this.fire, required this.burst, this.late = false, required this.disc, required this.r, required this.floor, this.gaps = const []});
 
   @override
   State<SpringMomentLayer> createState() => SpringMomentLayerState();
@@ -343,7 +344,7 @@ class SpringMomentLayerState extends State<SpringMomentLayer> with SingleTickerP
   Widget build(BuildContext context) {
     final show = _show;
     return IgnorePointer(
-      child: show == null
+      child: show == null || !widget.on
           ? const SizedBox.expand()
           : RepaintBoundary(
               child: CustomPaint(

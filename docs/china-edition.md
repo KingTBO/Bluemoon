@@ -227,8 +227,9 @@ package ("所有的都必须要打包设计"): `/mnt/project-files/fasting-app/c
   - **Gold leaf at a goal under the sun** (`SpringMoment.burst`). "白天放金箔 但是金箔太少了 我觉得要很多 然后要一下子的
     那种感觉 哗啦一下"; from behind the sun, not from the top of the page ("选甲吧"). 420 flakes, all out within a sixth
     of a second, about three seconds. At the goal's second with Today open; otherwise once, without a sound, a moment
-    after Today first shows past the goal (his pick on the card: "到点或之后第一次打开时"). Once per fast (the fast's
-    own `reached` mark). Nothing at a goal under the moon. One asked for while Today is not in front waits until it is.
+    after Today first shows past the goal (his pick on the card: "到点或之后第一次打开时"). Once per goal,
+    kept as `CurFast.gold` and no longer by the fast's `reached` mark (0.337.1): a goal passed in the everyday look keeps
+    its gold until Today first shows the season's ("如果在目标之后才打开节日主题 就留到打开之后的第一次", 2026-12-29). Nothing at a goal under the moon. One asked for while Today is not in front waits until it is.
   - Both are drawn in one layer over the sky and the stars and under the disc (`SpringMomentLayer` in Today's stack):
     never on the disc, never on a seal, not below the card's top.
   - Not built: the rabbit lantern for 元宵 (he liked the direction, "兔子灯 我觉得挺好的 就是 那个线最好从脖子那里

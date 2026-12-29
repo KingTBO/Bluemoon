@@ -26,7 +26,11 @@ class CurFast {
 
   /// The flame on Today has lit for this fast (the 12-hour moment plays once per fast).
   bool lit;
-  CurFast({required this.start, required this.goalH, required this.planId, this.reached = false, this.nudged = false, this.lit = false});
+
+  /// 轻伴's 节后轻断季 has had this goal's moment (the gold leaf from behind the sun, or nothing under the moon). Kept
+  /// apart from [reached]: a goal passed in the everyday look leaves it open for the first time Today shows the season's.
+  bool gold;
+  CurFast({required this.start, required this.goalH, required this.planId, this.reached = false, this.nudged = false, this.lit = false, this.gold = false});
   factory CurFast.fromJson(Map<String, dynamic> j) => CurFast(
         start: (j['start'] as num).toInt(),
         goalH: (j['goalH'] as num?)?.toDouble() ?? 16,
@@ -34,8 +38,9 @@ class CurFast {
         reached: j['reached'] == true,
         nudged: j['nudged'] == true,
         lit: j['lit'] == true,
+        gold: j['gold'] == true,
       );
-  Map<String, dynamic> toJson() => {'start': start, 'goalH': goalH, 'planId': planId, 'reached': reached, if (nudged) 'nudged': true, if (lit) 'lit': true};
+  Map<String, dynamic> toJson() => {'start': start, 'goalH': goalH, 'planId': planId, 'reached': reached, if (nudged) 'nudged': true, if (lit) 'lit': true, if (gold) 'gold': true};
 }
 
 /// Everything the app remembers, kept on the phone, in the same shape as the web app's localStorage key lightly:v1

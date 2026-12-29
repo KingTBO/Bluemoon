@@ -13,12 +13,14 @@
 import 'dart:math' as math;
 
 import 'package:fasting_app/cloud/cloud.dart';
+import 'package:fasting_app/core/core.dart';
 import 'package:fasting_app/core/edition.dart';
 import 'package:fasting_app/core/now.dart';
 import 'package:fasting_app/core/season.dart';
 import 'package:fasting_app/screens/spring_end.dart';
 import 'package:fasting_app/screens/today.dart' show TodayScreen, TodayState;
 import 'package:fasting_app/state/season.dart';
+import 'package:fasting_app/state/store.dart';
 import 'package:fasting_app/ui/sheet.dart' show Btn;
 import 'package:fasting_app/ui/spring_look.dart';
 import 'package:fasting_app/ui/spring_moment.dart';
@@ -210,9 +212,15 @@ void main() {
 
     testWidgets('not outside the season, and never in Bluemoon', (t) async {
       var s = await openFast(t, inH: null, lastH: 10, at: evening, season: false);
-      expect(find.byType(SpringMomentLayer), findsNothing);
+      // the layer stands ready in 轻伴 (a look turned on after the goal finds it), and draws and plays nothing
+      Finder drawn() => find.byWidgetPredicate((w) => w is CustomPaint && w.painter is SpringMomentPainter);
+      expect(drawn(), findsNothing);
       today(t).beginFast(s.plan);
       await step(t, 300);
+      expect(drawn(), findsNothing);
+      expect(layer(t).playing, isNull);
+      expect(layer(t).waiting, isNull);
+      expect(t.widget<SpringMomentLayer>(find.byType(SpringMomentLayer)).fire, 0);
       expect(t.takeException(), isNull);
       await t.pumpWidget(const SizedBox());
       editionOverride = null;
@@ -264,6 +272,76 @@ void main() {
       await openFast(t, inH: 17.5, at: noon);
       expect(t.widget<SpringMomentLayer>(find.byType(SpringMomentLayer)).burst, 0);
       expect(layer(t).playing, isNull);
+    });
+
+    // Tengbo, 2026-12-29: "如果在目标之后才打开节日主题 就留到打开之后的第一次"
+    for (final how in ['节日外观 turned on in Me', 'the season itself begins']) {
+      testWidgets('a goal passed in the everyday look keeps its gold until Today first shows the season ($how)', (t) async {
+        final s = await openFast(t, inH: 17.5, at: noon, reached: false, season: how != 'the season itself begins');
+        if (how == '节日外观 turned on in Me') {
+          // the goal was seen with the look off
+          s.cur!.reached = s.cur!.gold = false;
+          s.setFestive(false);
+          await step(t, 400);
+        }
+        expect(s.cur!.reached, isTrue, reason: 'Today has seen the goal');
+        expect(s.cur!.gold, isFalse, reason: 'and its gold is still to come');
+        final before = find.byType(SpringMomentLayer).evaluate().isEmpty ? 0 : t.widget<SpringMomentLayer>(find.byType(SpringMomentLayer)).burst;
+        how == '节日外观 turned on in Me' ? s.setFestive(true) : s.setSpringPreview(5, Now.ms());
+        SpringShow? seen;
+        for (var i = 0; i < 20 && seen == null; i++) {
+          await t.pump(const Duration(milliseconds: 100));
+          seen = find.byType(SpringMomentLayer).evaluate().isEmpty ? null : layer(t).playing;
+        }
+        expect(seen, SpringShow.burst, reason: 'it plays now');
+        final l = t.widget<SpringMomentLayer>(find.byType(SpringMomentLayer));
+        expect(l.burst, before + 1);
+        expect(l.late, isTrue, reason: 'without the goal\'s sound, a moment after the page stands');
+        await step(t, 4500);
+        expect(layer(t).playing, isNull);
+        // off and on again: it was this goal's one time
+        s.setFestive(false);
+        await step(t, 400);
+        s.setFestive(true);
+        await step(t, 400);
+        expect(t.widget<SpringMomentLayer>(find.byType(SpringMomentLayer)).burst, before + 1);
+        expect(layer(t).playing, isNull);
+      });
+    }
+
+    testWidgets('turned on under the moon: nothing, and it is not kept for the morning', (t) async {
+      final s = await openFast(t, inH: 17.5, at: evening, reached: true, gold: false);
+      expect(s.cur!.gold, isTrue);
+      expect(t.widget<SpringMomentLayer>(find.byType(SpringMomentLayer)).burst, 0);
+      expect(layer(t).playing, isNull);
+    });
+
+    testWidgets('a start moved back past the goal has its gold too', (t) async {
+      final s = await openFast(t, inH: 14, at: noon);
+      expect(layer(t).playing, isNull);
+      expect(s.editStart(s.cur!.start - 3 * H, Now.ms()), isNull);
+      await step(t, 100);
+      expect(s.cur!.gold, isTrue);
+      expect(t.widget<SpringMomentLayer>(find.byType(SpringMomentLayer)).burst, 1);
+      expect(t.widget<SpringMomentLayer>(find.byType(SpringMomentLayer)).late, isTrue);
+      await rest(t);
+    });
+
+    testWidgets('a goal moved further away has a moment of its own again', (t) async {
+      final s = await openFast(t, inH: 16.5, at: noon);
+      expect(s.cur!.gold, isTrue);
+      s.choosePlan('18', Now.ms());
+      await step(t, 400);
+      expect(s.cur!.gold, isFalse);
+      expect(layer(t).playing, isNull);
+      await rest(t);
+    });
+
+    test('the running fast remembers it when the app closes, and an old one has none', () {
+      final c = CurFast(start: 1, goalH: 16, planId: '16', reached: true, gold: true);
+      expect(CurFast.fromJson(c.toJson()).gold, isTrue);
+      expect(CurFast.fromJson({'start': 1, 'goalH': 16, 'planId': '16', 'reached': true}).gold, isFalse);
+      expect(CurFast(start: 1, goalH: 16, planId: '16').toJson().containsKey('gold'), isFalse);
     });
 
     testWidgets('nothing at a goal under the moon', (t) async {

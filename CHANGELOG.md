@@ -6,6 +6,13 @@ Categories: **feature**, **fix**, **design**, **copy**, **docs**, **performance*
 
 Bluemoon and the China edition 轻伴 are kept apart for testers (Tengbo, 2026-12-06): a change only to 轻伴 says so in its first sentence (start it with "轻伴 (China edition):" or name the China edition), and Bluemoon's TestFlight "What to Test" leaves it out (`mobile/tool/testflight_external.mjs`). A change to both does not name 轻伴 in its first sentence.
 
+## 0.337.1
+
+- **fix** 轻伴 (China edition): the gold leaf of 节后轻断季 also comes when 节日外观 is turned on after the goal. Tengbo, 2026-12-29, after a fast on which he saw none: "如果在目标之后才打开节日主题 就留到打开之后的第一次".
+  - The app took a goal seen in the everyday look as the gold's one time, although no gold had flown. Now the gold waits for the first time Today shows in the season's look after the goal, by day. It still comes once per goal, without a sound when it comes later, never under the moon and never with Reduce Motion.
+  - The same holds when the season itself begins while a fast is past its goal, and when the start time is moved back past the goal.
+- Tested: 6 new tests in `mobile/test/season_moment_test.dart` (the look turned on later, the season beginning later, the start moved back, under the moon, a goal moved further away, remembered when the app closes); over 530 tests of the season, Today, Days, the summary and the fast rules pass; `flutter analyze` clean. Walked in a browser: a fast past its goal with the look off, the switch in Me, back to Today, the gold flies once and not again. Not on a phone.
+
 ## 0.337.0
 
 - **design** 轻伴 (China edition): setup is a little lighter, after Alicja's newest version in the team's Figma. Tengbo, 2026-12-29, of her comments there: "可以 你就按照她做的最新版来吧".
