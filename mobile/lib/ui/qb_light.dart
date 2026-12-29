@@ -23,7 +23,52 @@ import 'dart:ui' as ui;
 import 'package:flutter/widgets.dart';
 
 import '../core/edition.dart';
+import 'platform_look.dart';
 import 'sky.dart';
+
+/// The card and the two pills are glass (0.336.0).
+///
+/// Tengbo, 2026-12-29, with Today's card on his phone: "Alicja和zuzan说 能不能试试看把这个换成liquid glass的样子 我们要不要
+/// 做做看？", and from three ways on real pages (the card as it was, its edge alone, clear glass): "我觉得丙挺好的 不过
+/// 那么上面两个小窗口 就是左上角和右上角 是不是应该也要这样？". So the card lets the sky through: far less white in it, what
+/// is behind it a little blurred, its rim bright where the light comes in at the upper left and where it leaves at the
+/// lower right, and a faint band of light just inside the rim, which is the glass's thickness. At night the stars go
+/// on behind it (Today gives them a deeper sky, [under]) and show through as soft lights. The two pills get the same
+/// rim; they were see-through already.
+///
+/// It is drawn, not Apple's own Liquid Glass, which bends what is behind it and exists only on iOS 26: Apple keeps
+/// that for the bar and the controls ("Don't use Liquid Glass in the content layer", Human Interface Guidelines,
+/// Materials), and the tab bar is the real one.
+///
+/// Its limits: it stands still (nothing in it moves or follows the phone); it has no colour of its own; nothing of the
+/// figures' lines or names is drawn behind it; not on Android, whose surfaces have no blur (lib/ui/today_parts.dart,
+/// `Glass`); not on the season's paper by day, where nothing is behind a card; and with Increase Contrast the page is
+/// the plain one, as before.
+class QbGlass {
+  /// Each part has its switch: the card on Today, the two pills, and the cards of 轻伴's Days, which are Today's card.
+  static bool card = true, pills = true, days = true;
+
+  /// How much the glass blurs what is behind it, in the measure of `Glass.blur` (twice the blur's sigma).
+  static const blur = 12.0;
+
+  /// How far the stars go on behind Today's card, in points from its top. They fade out before they get there
+  /// (`QbSky.fade`), so none shows under the card.
+  static const under = 150.0;
+
+  /// Where a card is glass: where the app's surfaces blur at all, and not on the season's paper by day.
+  static bool at(SkyTheme c) => card && !androidLook && !(c.paper && !c.dark);
+
+  /// The white in the glass, top and foot: about half of what the card had by night, and well under half by day,
+  /// when the sky behind it is a colour worth seeing.
+  static List<Color> body(SkyTheme c) => c.dark ? const [Color(0x12FFFFFF), Color(0x05FFFFFF)] : const [Color(0x66FFFFFF), Color(0x33FFFFFF)];
+
+  /// The rim: how bright it is where the light comes in and goes out, and along the sides between.
+  static double rimHi(SkyTheme c) => c.dark ? .8 : 1.0;
+  static double rimLo(SkyTheme c) => c.dark ? .09 : .45;
+
+  /// The band of light just inside the rim.
+  static double band(SkyTheme c) => c.dark ? .12 : .5;
+}
 
 class QbLight {
   /// Each part has its switch, so one can be turned off alone: what the moon does to the sky, the shadows and edges of
@@ -44,15 +89,16 @@ class QbLight {
   /// The light itself: warm on the season's paper, a warm white from the sun, a cool one from the moon.
   static Color tint(SkyTheme c, bool sun) => c.paper ? const Color(0xFFF6E2BC) : (sun ? const Color(0xFFFFEFD2) : const Color(0xFFC9D8FF));
 
-  /// The card: the same lift of white, a little more of it at the top, where the light falls.
-  static BoxDecoration card(SkyTheme c) => BoxDecoration(
+  /// The card: the same lift of white, a little more of it at the top, where the light falls. As [glass] it has far
+  /// less white ([QbGlass.body]).
+  static BoxDecoration card(SkyTheme c, {bool? glass}) => BoxDecoration(
         borderRadius: BorderRadius.circular(26),
         // the plain card's hairline keeps its half point, so the page is laid out the same; [QbEdgePainter] draws on it
         border: Border.all(color: const Color(0x00000000), width: .5),
         gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: c.dark ? const [Color(0x1FFFFFFF), Color(0x0AFFFFFF)] : const [Color(0xEBFFFFFF), Color(0xA6FFFFFF)],
+          colors: glass ?? QbGlass.at(c) ? QbGlass.body(c) : (c.dark ? const [Color(0x1FFFFFFF), Color(0x0AFFFFFF)] : const [Color(0xEBFFFFFF), Color(0xA6FFFFFF)]),
         ),
       );
 
@@ -72,22 +118,33 @@ enum QbLiftKind { card, pill, button, glassButton }
 
 /// A thing in front of the sky: its shadow behind it and the light on its edge over it. The child keeps its size and
 /// its place. [scale]: the child is pressed and shrinks about its centre, and its shadow with it. [tone]: a solid
-/// button's own colour, which its shadow takes.
+/// button's own colour, which its shadow takes. [glass]: a card or a pill has the glass's rim (left out: where
+/// [QbGlass] says so). [blur]: a glass card also blurs what is behind it; only for a card something is behind.
 class QbLift extends StatelessWidget {
   final SkyTheme c;
   final QbLiftKind kind;
   final double radius, scale;
   final Color? tone;
+  final bool? glass;
+  final bool blur;
   final Widget child;
-  const QbLift({super.key, required this.c, required this.kind, this.radius = 999, this.scale = 1, this.tone, required this.child});
+  const QbLift({super.key, required this.c, required this.kind, this.radius = 999, this.scale = 1, this.tone, this.glass, this.blur = false, required this.child});
 
   @override
   Widget build(BuildContext context) {
     if (!QbLight.lift || !QbLight.on(context)) return child;
+    final edged = kind == QbLiftKind.card || kind == QbLiftKind.pill;
+    final glass = edged && (this.glass ?? (QbGlass.at(c) && (kind == QbLiftKind.card || QbGlass.pills)));
     return CustomPaint(
       painter: QbShadowPainter(c, kind, radius, scale, tone),
-      foregroundPainter: kind == QbLiftKind.card || kind == QbLiftKind.pill ? QbEdgePainter(c, kind, radius) : null,
-      child: child,
+      foregroundPainter: edged ? QbEdgePainter(c, kind, radius, glass: glass) : null,
+      child: glass && blur && kind == QbLiftKind.card
+          ? ClipRRect(
+              borderRadius: BorderRadius.circular(radius),
+              // bounded, as the app's other glass is: it reads only what is under the card
+              child: BackdropFilter(filterConfig: ImageFilterConfig.blur(sigmaX: QbGlass.blur / 2, sigmaY: QbGlass.blur / 2, bounded: true), child: child),
+            )
+          : child,
     );
   }
 }
@@ -153,7 +210,10 @@ class QbEdgePainter extends CustomPainter {
   final SkyTheme c;
   final QbLiftKind kind;
   final double radius;
-  QbEdgePainter(this.c, this.kind, this.radius);
+
+  /// The rim of glass ([QbGlass]) in place of the light on the upper edge.
+  final bool glass;
+  QbEdgePainter(this.c, this.kind, this.radius, {this.glass = false});
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -172,17 +232,44 @@ class QbEdgePainter extends CustomPainter {
         canvas.drawRect(rect, Paint()..shader = ui.Gradient.radial(rect.topCenter - const Offset(0, 30), rect.width * .62, [t.withValues(alpha: .10), t.withValues(alpha: 0)]));
         canvas.restore();
       }
+      if (glass) return _rim(canvas, rect, rr, 14, 6);
       final a = c.dark ? const [.62, .16, .05, .12] : const [1.0, .8, .4, .7];
       line.shader = ui.Gradient.radial(rect.topCenter, rect.height * 1.05, [for (final x in a) w.withValues(alpha: x)], const [0, .45, .8, 1]);
     } else {
+      if (glass) return _rim(canvas, rect, rr, 8, 3.5);
       final a = c.dark ? const [.38, .08, .10] : const [1.0, .5, .65];
       line.shader = ui.Gradient.linear(rect.topCenter, rect.bottomCenter, [for (final x in a) w.withValues(alpha: x)], const [0, .55, 1]);
     }
     canvas.drawRRect(rr, line);
   }
 
+  /// Where the rim is brightest and how bright, for the tests: at the upper left and the lower right.
+  static const rimStops = [0.0, .36, .64, 1.0];
+
+  // glass: a band of light just inside the edge, [wide] across and [soft] blurred, then the rim itself
+  void _rim(Canvas canvas, Rect rect, RRect rr, double wide, double soft) {
+    const w = Color(0xFFFFFFFF);
+    canvas.save();
+    canvas.clipRRect(rr);
+    canvas.drawRRect(
+        rr,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = wide
+          ..maskFilter = MaskFilter.blur(BlurStyle.normal, soft)
+          ..color = w.withValues(alpha: QbGlass.band(c)));
+    canvas.restore();
+    final hi = QbGlass.rimHi(c), lo = QbGlass.rimLo(c);
+    canvas.drawRRect(
+        rr,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.2
+          ..shader = ui.Gradient.linear(rect.topLeft, rect.bottomRight, [w.withValues(alpha: hi), w.withValues(alpha: lo), w.withValues(alpha: lo), w.withValues(alpha: hi * .7)], rimStops));
+  }
+
   @override
-  bool shouldRepaint(QbEdgePainter o) => o.c != c || o.kind != kind || o.radius != radius;
+  bool shouldRepaint(QbEdgePainter o) => o.c != c || o.kind != kind || o.radius != radius || o.glass != glass;
 }
 
 /// Where the disc really stands in the layer keyed [self]: the centre of the box keyed [spot], or [fallback] (the

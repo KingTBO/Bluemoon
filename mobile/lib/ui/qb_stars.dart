@@ -130,13 +130,25 @@ class QbSky {
   static const warmHaze = Color(0xFFFFE8CD), coolHaze = Color(0xFFCEDCFF);
 
   /// How much of a star at [p] shows: none on the moon ([disc], [discR]), all of it [rim] points outside its clearing,
-  /// and fading to none over the last [fade] points above [floor], where the page's card begins.
-  static double mask(Offset p, Offset disc, double discR, double floor) {
+  /// and fading to none over the last [fade] points above [floor], where the page's card begins. Where the stars go on
+  /// behind a glass card, whose top is at [open] (0.336.0), only [through] of a star's light comes through it.
+  static double mask(Offset p, Offset disc, double discR, double floor, [double? open]) {
     final d = (p - disc).distance;
     final hole = ((d - discR) / rim).clamp(0.0, 1.0);
     final foot = ((floor - p.dy) / fade).clamp(0.0, 1.0);
-    return hole * foot;
+    return hole * foot * (1 - (1 - through) * behind(p.dy, open));
   }
+
+  /// How far a star at height [y] of the page is behind the card's glass, whose top is at [open]: 0 in the open sky,
+  /// 1 from the card's top down, reached over the last [throughOver] points above it.
+  static double behind(double y, double? open) => open == null ? 0 : ((y - open) / throughOver + 1).clamp(0.0, 1.0);
+
+  /// How much of a star's light comes through the card's glass ([through]), and the most any one star shows there
+  /// ([throughTop]): the brightest are held back, so the card's small words read over them too. Measured on real
+  /// pages through a year of nights: with all of the light the small words fell to 3 to 1 over a bright star; so
+  /// they keep about 4.2 to 1 over the brightest, and the large ones 7 to 1. A star behind the card never flares (a
+  /// flare is for a star that shows more than half of itself).
+  static const through = .8, throughTop = .42, throughOver = 16.0;
 
   // a number between 0 and 1 that is always the same for the same star
   static double _h(int i, double a, double b) {
@@ -177,8 +189,12 @@ class QbLook {
   final String? figure;
   final List<SkyStar> stars;
   final double w, floor, discR;
+
+  /// Where the open sky ends: the figures' lines and names keep above it. The sky's foot, but where the stars go on
+  /// behind a glass card (0.336.0), whose top it is.
+  final double open;
   final Offset disc;
-  QbLook._(this.view, this.figure, this.stars, this.w, this.floor, this.disc, this.discR);
+  QbLook._(this.view, this.figure, this.stars, this.w, this.floor, this.disc, this.discR, this.open);
 
   double get _r => w * QbSky.scale;
   Offset get _mid => Offset(w / 2, floor * QbSky.eye);
@@ -202,7 +218,7 @@ class QbLook {
         final x = i * w / (nx - 1), y = j * floor / (ny - 1), n = j * nx + i;
         at[n * 2] = x;
         at[n * 2 + 1] = y;
-        final m = ((Offset(x, y) - disc).distance - discR) / QbSky.milkyRim, f = (floor - y) / QbSky.milkyFoot;
+        final m = ((Offset(x, y) - disc).distance - discR) / QbSky.milkyRim, f = (open - y) / QbSky.milkyFoot;
         if (m <= 0 || f <= 0) continue;
         final s = view.sky((x - mid.dx) / r, (y - mid.dy) / r), up = (s.up - 2) / QbSky.milkyRise;
         if (up <= 0) continue;
@@ -247,7 +263,7 @@ class QbLook {
                 run = <Offset>[];
                 continue;
               }
-              if (p.dx > 4 && p.dx < w - 4 && p.dy > 4 && p.dy < floor - 30) inside++;
+              if (p.dx > 4 && p.dx < w - 4 && p.dy > 4 && p.dy < open - 30) inside++;
               run.add(p);
             }
             if (run.length > 1) lines.add(run);
@@ -260,7 +276,7 @@ class QbLook {
               final n = math.max(1, ((l[i] - l[i - 1]).distance / 5).ceil());
               for (var j = 0; j <= n; j++) {
                 final q = Offset.lerp(l[i - 1], l[i], j / n)!;
-                if (q.dx > 0 && q.dx < w && q.dy > 0 && q.dy < floor - 30 && (q - disc).distance > discR + 7) {
+                if (q.dx > 0 && q.dx < w && q.dy > 0 && q.dy < open - 30 && (q - disc).distance > discR + 7) {
                   vis.add(q);
                   busy.add((q.dy ~/ 8) * 4096 + q.dx ~/ 8);
                 }
@@ -278,7 +294,7 @@ class QbLook {
           if (name.isNotEmpty && vis.length >= 10) {
             final hw = width(name) / 2;
             bool ok(Offset q) {
-              if (q.dx < hw + 8 || q.dx > w - hw - 8 || q.dy < 16 || q.dy > floor - 46) return false;
+              if (q.dx < hw + 8 || q.dx > w - hw - 8 || q.dy < 16 || q.dy > open - 46) return false;
               for (final dx in [-hw, 0.0, hw]) {
                 final e = q.translate(dx, 0);
                 // the figure the view turned to is named wherever it shows; the others keep out of the way
@@ -336,11 +352,12 @@ class QbSkyView {
   /// The stars over [lat], [lon] at [ms] for a sky [w] wide whose foot is at [floor], in points from its top left, the
   /// moon standing at [disc] with a clearing [discR] wide (left out: where 轻伴's moon stands on a phone that wide). At
   /// [time] seconds of the sky's clock, when it runs: then a change over to another figure is remembered, for [shown].
-  List<SkyStar> at(double lat, double lon, int ms, double w, double floor, {Offset? disc, double? discR, double? time}) {
+  /// [open]: where the open sky ends, when that is above the sky's foot ([QbLook.open]).
+  List<SkyStar> at(double lat, double lon, int ms, double w, double floor, {Offset? disc, double? discR, double? time, double? open}) {
     final sec = ms ~/ 1000;
     disc ??= Offset(w / 2, floor * .63);
     discR ??= w * .3;
-    final place = (lat, lon, w, floor, disc, discR), key = (sec, place, QbSky.turns);
+    final place = (lat, lon, w, floor, disc, discR, open), key = (sec, place, QbSky.turns);
     if (key == _key) return _now!.stars;
     final r = w * QbSky.scale, cy = floor * QbSky.eye;
     final way = aim(lat, lon, ms, w, floor, disc, discR), az = way.az, alt = way.alt;
@@ -354,6 +371,7 @@ class QbSkyView {
       floor,
       disc,
       discR,
+      open ?? floor,
     );
     // the same sky a moment on, looked at another way: it dims and comes back
     final was = _now, same = _key is (int, Object, bool) && (_key! as (int, Object, bool)).$2 == place;
@@ -437,7 +455,10 @@ class QbStarsPainter extends StarsPainter {
   /// What stands in the sky and is not the sky's (a seal): the lines stop short of it.
   final List<RRect> gaps;
   final QbSkyView view;
-  QbStarsPainter(super.opacity, super.disc, super.discR, {required this.lat, required this.lon, required this.ms, required this.floor, required this.warm, required this.view, this.t, this.hold, this.zh = false, this.keep = const [], this.gaps = const [], double? nameR})
+
+  /// Where the open sky ends, when the stars go on under it ([QbLook.open]).
+  final double? open;
+  QbStarsPainter(super.opacity, super.disc, super.discR, {required this.lat, required this.lon, required this.ms, required this.floor, required this.warm, required this.view, this.t, this.hold, this.zh = false, this.keep = const [], this.gaps = const [], double? nameR, this.open})
       : nameR = nameR ?? discR + 14,
         super(repaint: Listenable.merge([t, hold]));
 
@@ -454,7 +475,7 @@ class QbStarsPainter extends StarsPainter {
 
   // the look that shows just now and how much of it: all of it, but for the second in which the view changes over
   ({QbLook look, double a}) _shown(Size size) {
-    view.at(lat, lon, ms, size.width, floor, disc: disc, discR: discR, time: t?.value);
+    view.at(lat, lon, ms, size.width, floor, disc: disc, discR: discR, time: t?.value, open: open);
     return view.shown(t?.value);
   }
 
@@ -466,7 +487,7 @@ class QbStarsPainter extends StarsPainter {
     // only a star that shows may flare, and only one of the brighter ones
     final bright = [
       for (final s in stars)
-        if (QbSky.size(s.mag) > .9 && QbSky.mask(Offset(s.x, s.y), disc, discR, floor) > .5) s.i,
+        if (QbSky.size(s.mag) > .9 && QbSky.mask(Offset(s.x, s.y), disc, discR, floor, open) > .5 && QbSky.behind(s.y, open) < .5) s.i,
     ];
     // which stars flare just now, and how far each has come
     final fl = <int, double>{};
@@ -477,10 +498,11 @@ class QbStarsPainter extends StarsPainter {
     final out = <({Offset at, double r, double a, int tint, double ray, double rayA, bool glow})>[];
     // faintest first, so the brightest lie on top
     for (final s in stars.reversed) {
-      final p = Offset(s.x, s.y), m = QbSky.mask(p, disc, discR, floor);
+      final p = Offset(s.x, s.y), m = QbSky.mask(p, disc, discR, floor, open);
       if (m <= 0) continue;
       final tw = QbSky.breath(s.i, s.mag, time), f = fl[s.i] ?? 0.0;
-      final r0 = QbSky.size(s.mag), a = math.min(1.0, QbSky.strength(s.mag) * tw * (1 + f * QbSky.flareGain)) * m * opacity * shown.a;
+      final back = QbSky.behind(p.dy, open);
+      final r0 = QbSky.size(s.mag), a = math.min(1 - (1 - QbSky.throughTop) * back, math.min(1.0, QbSky.strength(s.mag) * tw * (1 + f * QbSky.flareGain)) * m) * opacity * shown.a;
       if (a <= .004) continue;
       // the brightest carry a small cross of light, and a flaring star grows one for its second
       final big = s.mag < QbSky.cross, gl = (big ? .35 + .65 * tw : 0.0) + f;
@@ -580,6 +602,7 @@ class QbStarsPainter extends StarsPainter {
     // over the stars, while the sky is held: the figures' lines and names
     final fg = lines(size);
     if (fg.a > .001) {
+      final floor = open ?? this.floor;
       canvas.saveLayer(Offset.zero & Size(size.width, floor), Paint()..color = Color.fromRGBO(255, 255, 255, fg.a));
       canvas.save();
       // behind the moon, and gone before the card
@@ -627,7 +650,7 @@ class QbStarsPainter extends StarsPainter {
 
   @override
   bool shouldRepaint(StarsPainter o) =>
-      o is! QbStarsPainter || o.opacity != opacity || o.disc != disc || o.discR != discR || o.ms ~/ 1000 != ms ~/ 1000 || o.lat != lat || o.lon != lon || o.floor != floor || o.warm != warm || o.t != t || o.hold != hold || o.zh != zh || o.nameR != nameR || !listEquals(o.keep, keep) || !listEquals(o.gaps, gaps);
+      o is! QbStarsPainter || o.opacity != opacity || o.disc != disc || o.discR != discR || o.ms ~/ 1000 != ms ~/ 1000 || o.lat != lat || o.lon != lon || o.floor != floor || o.open != open || o.warm != warm || o.t != t || o.hold != hold || o.zh != zh || o.nameR != nameR || !listEquals(o.keep, keep) || !listEquals(o.gaps, gaps);
 }
 
 /// The clock a sky of 轻伴 lives by: a timer and not the screen's own clock, so the phone draws [step]'s few pictures a
@@ -705,7 +728,10 @@ class QbStars extends StatefulWidget {
   final List<Rect> keep;
   final List<RRect> gaps;
   final double? nameR;
-  const QbStars({super.key, required this.opacity, required this.disc, required this.discR, required this.floor, required this.lat, required this.lon, required this.ms, required this.warm, this.zh = false, this.held, this.keep = const [], this.gaps = const [], this.nameR});
+
+  /// Where the open sky ends, when the stars go on under it, behind a glass card ([QbLook.open]).
+  final double? open;
+  const QbStars({super.key, required this.opacity, required this.disc, required this.discR, required this.floor, required this.lat, required this.lon, required this.ms, required this.warm, this.zh = false, this.held, this.keep = const [], this.gaps = const [], this.nameR, this.open});
 
   @override
   State<QbStars> createState() => _QbStarsState();
@@ -767,7 +793,7 @@ class _QbStarsState extends State<QbStars> with WidgetsBindingObserver, QbSkyClo
     return RepaintBoundary(
       child: CustomPaint(
         key: const ValueKey('stars'),
-        painter: QbStarsPainter(widget.opacity, widget.disc, widget.discR, lat: widget.lat, lon: widget.lon, ms: widget.ms, floor: widget.floor, warm: widget.warm, view: _view, t: on ? clock : null, hold: widget.held == null ? null : _lines, zh: widget.zh, keep: widget.keep, gaps: widget.gaps, nameR: widget.nameR),
+        painter: QbStarsPainter(widget.opacity, widget.disc, widget.discR, lat: widget.lat, lon: widget.lon, ms: widget.ms, floor: widget.floor, open: widget.open, warm: widget.warm, view: _view, t: on ? clock : null, hold: widget.held == null ? null : _lines, zh: widget.zh, keep: widget.keep, gaps: widget.gaps, nameR: widget.nameR),
         child: const SizedBox.expand(),
       ),
     );

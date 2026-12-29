@@ -905,6 +905,9 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
             // where the sky ends, and the open sky a finger may rest on for the figures' lines (0.300.0): under the bar,
             // above the card, off the moon. A seal takes its own touch first, and a tap anywhere is what it was
             final skyFloor = qbL ? starAt.dy + discSize / 2 + QbToday.pad : 322.0, skyDiscR = qbL ? discSize * 95 / 236 : 95 * ds;
+            // the card is glass (0.336.0): the sky is deeper by so much and the stars go on behind it; the open sky,
+            // with the figures' lines and the finger's hold, ends where it did
+            final starFloor = skyFloor + (qbL && lux && QbLight.lift && QbGlass.at(c) ? QbGlass.under : 0);
             // the season's seal with the lunar date stands in the sky on 轻伴's paper
             final skySeal = [if (qbL && c.paper && lunarOf(dayKey(t)) != null) Rect.fromLTWH(w - 46, starAt.dy - discSize / 2 - QbToday.pad - 2, 34, 84)];
             // 轻伴's seals round the moon, where they rest
@@ -981,7 +984,8 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
                             opacity: QbSky.show(c.stars, c.paper),
                             disc: starAt,
                             discR: skyDiscR,
-                            floor: skyFloor,
+                            floor: starFloor,
+                            open: starFloor > skyFloor ? skyFloor : null,
                             lat: sk.pi.lat,
                             lon: sk.pi.lon,
                             ms: t,
@@ -1092,7 +1096,7 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
                       if (qb)
                         Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 16),
-                          child: QbLift(c: c, kind: QbLiftKind.card, radius: 26, child: Container(
+                          child: QbLift(c: c, kind: QbLiftKind.card, radius: 26, blur: true, child: Container(
                           key: const ValueKey('qbCard'),
                           padding: const EdgeInsets.only(top: 14, bottom: 12),
                           decoration: QbToday.card(c, lit: lux && QbLight.lift),
