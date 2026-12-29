@@ -549,6 +549,10 @@ every round: `/mnt/project-files/fasting-app/china/onboarding-redo/`. The whole 
   like a wheel; a screen reader gets a slider with its value; with Reduce Motion nothing glides.
 - **Colours:** in 节后轻断季 the paper and ink, seal red only on the moon, the checks and the ruler's mark; every other
   day Today's evening sky with a black button (white at night). No red or yellow button anywhere in 轻伴's setup.
+  Since 0.337.0 (Tengbo, 2026-12-29, of Alicja's newest version in Figma, section 487:2412: "你就按照她做的最新版来吧") a
+  choice that is not picked has no fill, only its 1.25 pt ink outline (`_cnOff`), light and dark, and the evening sky by
+  day has 20% white in it, `B1C3E0` to `F5C096` (`_cnDusk`), on every question; her copy leaves it off 每天断多久 and 准备好了,
+  which we read as an oversight. Dark mode keeps its deep evening. 轻伴 alone: Bluemoon keeps its wash and its sky until he asks.
 - **First page:** in the season 月与梅 whole, as wide as the page allows (`cnCutRadius`), turning and following a
   finger as before; every other day the sky with the waiting moon to drag.
 - **月与梅 cut again:** the middle of the 窗花 (`CutArt.moonPlum`) is the round-5 drawing "甲": one connected sheet, a

@@ -6,6 +6,14 @@ Categories: **feature**, **fix**, **design**, **copy**, **docs**, **performance*
 
 Bluemoon and the China edition 轻伴 are kept apart for testers (Tengbo, 2026-12-06): a change only to 轻伴 says so in its first sentence (start it with "轻伴 (China edition):" or name the China edition), and Bluemoon's TestFlight "What to Test" leaves it out (`mobile/tool/testflight_external.mjs`). A change to both does not name 轻伴 in its first sentence.
 
+## 0.337.0
+
+- **design** 轻伴 (China edition): setup is a little lighter, after Alicja's newest version in the team's Figma. Tengbo, 2026-12-29, of her comments there: "可以 你就按照她做的最新版来吧".
+  - A choice that is not picked is only its black outline now, without the pale white inside ("removed the white transparency and leave it just as black stroke"). It is the same everywhere in setup: the reasons, 以前断过食吗, 性别, the health answers, 挡外卖 and 斤 / 公斤. A picked one is solid black as before. On a phone in dark mode the outline is white and there is no fill either.
+  - The evening sky behind the questions has a fifth more white in it ("I added 20% White on top … less heavy"), on every question. Her Figma left it off 每天断多久; it is on that page too, so the sky does not jump between pages. The last page turns into Today's own sky as before, and dark mode keeps its deep evening.
+  - 节后轻断季 is on its paper as before.
+- Tested: 3 new tests in `mobile/test/qingban_setup_test.dart` (no fill and the outline, light and dark; the lighter sky; Bluemoon keeps its wash and its sky), all 160 tests of the five setup and China edition files, `version_test`, `flutter analyze` clean. Real pages walked in a browser, light and dark at 393 wide, light at 360 and 375 x 667. Not on a phone, and 挡外卖 (iPhone only) was not seen in the browser.
+
 ## 0.336.0
 
 - **design** On an iPhone, Today's card and the two small buttons at the top are glass. Tengbo, 2026-12-29, with Today's card on his phone: "Alicja和zuzan说 能不能试试看把这个换成liquid glass的样子 我们要不要做做看？", and from three ways on real pages (the card as it was, its edge alone, clear glass): "我觉得丙挺好的 不过 那么上面两个小窗口 就是左上角和右上角 是不是应该也要这样？", then picked "三样一起换".
