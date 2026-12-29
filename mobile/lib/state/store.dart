@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../cloud/cloud.dart';
+import '../core/aurora.dart';
 import '../core/core.dart';
 import '../core/edition.dart';
 import '../core/prayer.dart';
@@ -142,6 +143,12 @@ class Store extends ChangeNotifier {
   String? springPreview;
   static const springPreviewKey = 'qingban:springPreview';
 
+  /// The number that picks 轻伴's nights with an aurora (0.338.0, lib/core/aurora.dart), made up once on this phone and
+  /// kept on it: every person's nights are their own, and nobody can say when.
+  int? auroraSeed;
+  static const auroraKey = 'qingban:auroraSeed';
+  bool aurora(int now) => isChina && auroraSeed != null && auroraOn(now, auroraSeed!);
+
   /// Me, 节日外观: the season's look, on unless it was switched off. This phone only (a look, like the 3D moon).
   bool festive = true;
   static const festiveOffKey = 'qingban:festiveOff';
@@ -277,6 +284,10 @@ class Store extends ChangeNotifier {
     ramDemoTo = ramPreview == null ? null : _prefs!.getString(ramDemoToKey);
     springPreview = _prefs!.getString(springPreviewKey);
     festive = _prefs!.getBool(festiveOffKey) != true;
+    if (isChina) {
+      auroraSeed = _prefs!.getInt(auroraKey);
+      if (auroraSeed == null) _prefs!.setInt(auroraKey, auroraSeed = math.Random().nextInt(1 << 30));
+    }
     consent = _prefs!.getString(consentKey);
     sex = const ['f', 'm'].contains(_prefs!.getString(sexKey)) ? _prefs!.getString(sexKey) : null;
     visitAt = Now.ms();

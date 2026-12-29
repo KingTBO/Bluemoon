@@ -6,6 +6,24 @@ Categories: **feature**, **fix**, **design**, **copy**, **docs**, **performance*
 
 Bluemoon and the China edition 轻伴 are kept apart for testers (Tengbo, 2026-12-06): a change only to 轻伴 says so in its first sentence (start it with "轻伴 (China edition):" or name the China edition), and Bluemoon's TestFlight "What to Test" leaves it out (`mobile/tool/testflight_external.mjs`). A change to both does not name 轻伴 in its first sentence.
 
+## 0.338.1
+
+- **fix** On an iPhone, opening the app brings the running fast back into the Dynamic Island. Tengbo, 2026-12-29: "为啥 刚才推出轻伴的时候 灵动岛没了？ … 锁屏还在 但是灵动岛没了".
+  - A swipe across the island hides what it shows, while the card on the Lock Screen can stay. The app started it afresh at an opening only when it was more than an hour old. Now every opening does.
+  - The app asked iPhone for it once, when it opened. If iPhone said no at that moment, or ended it while the app stood open (it does so after 8 hours), nothing came back until the app was opened again. Now the app looks once a minute while it is open during a fast, and once more as you leave it, and starts it again if it is missing.
+  - With the switch in Me off, on a rest day or a cheat day there is still nothing there, on purpose. When other apps hold the island, iPhone decides which ones it shows; the app cannot change that.
+- Tested: `live_test` passes and the iPhone build compiles on the pull request. Both were found by reading the code; whether they are what Tengbo saw is not confirmed, and it was not tried on a phone.
+
+## 0.338.0
+
+- **design** 轻伴 (China edition): on some winter nights Today has an aurora behind the moon. Tengbo, 2026-12-29: "尤其是冬天晚上的时候，他可能都想看到极光啊", and of when: "它是随机的，我也不知道它什么时候会出现 … 就看用户的运气了".
+  - Green curtains of light hang behind the moon and fold slowly, under the real stars, with a fast running and without one. It is the fainter of the two strengths he saw ("淡一点好，不要亮一点").
+  - Chance picks the nights, different ones for each person, and the app never says when. Until 31 January 2027 it is two or three nights a week, so it can be tested; after that one night a week, through 节后轻断季 until 6 March. In later winters it comes from 立冬 to 立春.
+  - No sound, no buzz and no words. It stands still with Reduce Motion and is not there with Increase Contrast. The large moon you pull down is as it was.
+- **design** 轻伴 (China edition): the small Dynamic Island shows how long is left, counting down, in place of 「结束 04:30」. Tengbo, 2026-12-29: "现在的小灵动岛的窗口 显示的是 结束于几点 把它改回成还剩下 多少小时 多少分钟".
+  - It says hours, minutes and seconds, "6:48:12". iPhone has no countdown that moves by itself and leaves the seconds out, except in words, and "6小时48分钟" is too wide for that side of the island. The last hour, the time past the goal, the opened island and the Lock Screen are as they were.
+- Tested: 5 new tests in `mobile/test/qingban_aurora_test.dart` (with and without a fast, other nights, by day, Bluemoon, the nights chance picks, the time of year), and the tests of Today, the stars, the large moon, the season and `version_test`; `flutter analyze` clean. Real pages in a browser at night: 393 wide with a fast, without one and in the season, 375 x 667, 430 x 932, and the pull down frame by frame. The small island is photographed by the check "standby" on the pull request. Not on a phone, and the aurora's use of battery is not known.
+
 ## 0.337.1
 
 - **fix** 轻伴 (China edition): the gold leaf of 节后轻断季 also comes when 节日外观 is turned on after the goal. Tengbo, 2026-12-29, after a fast on which he saw none: "如果在目标之后才打开节日主题 就留到打开之后的第一次".

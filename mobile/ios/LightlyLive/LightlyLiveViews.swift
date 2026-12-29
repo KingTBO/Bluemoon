@@ -110,6 +110,8 @@ struct CompactEnd: View {
   let s: LightlyFastAttributes.ContentState
   let phase: Phase
   let t: Words
+  /// 轻伴 says the time left here (the preview app draws both)
+  var cn = Live.china
 
   var body: some View {
     let ph = phase
@@ -120,7 +122,16 @@ struct CompactEnd: View {
     // Tengbo picked "A · Flame and goal time": the short countdown of 0.141.0 came out on a phone as "−3 ho…", iOS
     // writing hours out in words. Under an hour the plain timer style has no hours to write, so it stays "47:12".)
     HStack(spacing: 4) {
-      if ph == .far || ph == .near {
+      if cn && (ph == .far || ph == .near) {
+        // 轻伴 (0.338.0): the time left, counting down by itself (Tengbo, 2026-12-29: "现在的小灵动岛的窗口 显示的是 结束于几点
+        // 把它改回成还剩下 多少小时 多少分钟"). With its seconds, as past the goal below and for the same reason: iPhone has no
+        // self-moving hours and minutes without them but in words, and "6小时48分钟" is too wide for this side.
+        // Bluemoon keeps "Ends 13:35".
+        Text(a.goal, style: .timer)
+          .multilineTextAlignment(.trailing)
+          .frame(maxWidth: 76)
+          .accessibilityLabel(Text("\(t.timeLeft) ") + Text(a.goal, style: .relative))
+      } else if ph == .far || ph == .near {
         // "Ends 13:35": a word before the clock time, so it is not taken for a timer (Tengbo, 2026-12-12). The
         // flame has moved into the ring on the left to keep this side to one thing.
         Text(t.ends).font(.system(size: 12, weight: .medium)).opacity(0.72)
@@ -632,6 +643,10 @@ enum Live {
 
   /// Friends, for the group's widget (0.263.0).
   static var friendsURL: URL { link("friends") }
+
+  /// 轻伴 (the China edition) is built with its own app id, app.bluemoon.fasting.cn (as WidgetState.china says for the
+  /// widgets).
+  static var china: Bool { (Bundle.main.bundleIdentifier ?? "").contains(".fasting.cn") }
 
   /// "Your body now" (0.247.0): the stage words open the sheet over Today while a fast runs; with no fast, or in Care
   /// mode, the app opens Today alone (lib/native/live.dart, openBody).
