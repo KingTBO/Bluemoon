@@ -6,8 +6,9 @@ import 'package:flutter/widgets.dart';
 /// 它是会摇摆的 然后最后在你的正中间 就是你现在体重 … 如果她一直都在左边 好像像没称重过一样 … 做的好像人是站在这个
 /// 体重秤上面的一样"). The dial is centred on her weight now, so the needle rests in the middle whether she weighed once
 /// or twenty times; where she started and where she wants to be are small rings on the dial, left or right of her, and
-/// every weight she kept is a dot. When [play] changes the needle comes in from one side, swings a few times and
-/// comes to rest (about two seconds).
+/// every weight she kept is a dot. When [play] changes the needle comes in from one side, swings over and
+/// back once and comes to rest (0.335.1; Tengbo, 2026-12-29, passing on what people said of its seven quick swings:
+/// "他们说晃得太频繁了 … 你人站在体重秤上的时候 最多晃个两三下就Ok了").
 ///
 /// On the small dial of the tile the stretch from where she started to where she is now is filled in (0.319.0;
 /// Tengbo, 2026-12-26: "每一个变化它会产生一个刻度的一个 gap … 应该在那个预览的那个小窗口上面应该加深一块 … 把那个 gap 给涂
@@ -53,11 +54,12 @@ class ScaleDial extends StatefulWidget {
   });
 
   /// How long the needle swings.
-  static const swing = Duration(milliseconds: 1900);
+  static const swing = Duration(milliseconds: 1600);
 
-  /// Where the needle is at [t] of its swing (0 to 1), in degrees from the middle: it comes in from the left, passes
-  /// the middle and swings back, each time less, and is in the middle at the end.
-  static double needleAt(double t) => t >= 1 ? 0 : -24 * math.pow(1 - t, 1.7) * math.cos(2 * math.pi * 3.25 * t);
+  /// Where the needle is at [t] of its swing (0 to 1), in degrees from the middle: it comes in from the left, goes
+  /// about 11 degrees past the middle, comes back to about 2 on the left, and is in the middle at the end. Never more
+  /// than three sways in all.
+  static double needleAt(double t) => t >= 1 ? 0 : -24 * math.pow(1 - t, 1.7) * math.cos(2 * math.pi * 1.25 * t);
 
   static double heightOf(bool big) => big ? 118 : 34;
 

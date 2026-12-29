@@ -197,18 +197,21 @@ void main() {
       expect(weeksBack(const [], at0.millisecondsSinceEpoch), isEmpty);
     });
 
-    test('the needle comes in from the left, never swings wider than it began, and rests in the middle', () {
+    test('the needle comes in from the left, sways over and back once, and rests in the middle', () {
       expect(ScaleDial.needleAt(0), -24);
       expect(ScaleDial.needleAt(1), 0);
-      var crossed = 0;
-      for (var i = 0; i <= 200; i++) {
-        final a = ScaleDial.needleAt(i / 200);
-        expect(a.abs(), lessThanOrEqualTo(24));
-        if (i > 0 && a.sign != ScaleDial.needleAt((i - 1) / 200).sign) crossed++;
-        if (i >= 160) expect(a.abs(), lessThan(1.5), reason: 'it has settled well before it stops');
+      // where it turns round: "最多晃个两三下就Ok了" (0.335.1; it turned six times before)
+      final turns = <double>[];
+      for (var i = 1; i < 200; i++) {
+        final was = ScaleDial.needleAt((i - 1) / 200), a = ScaleDial.needleAt(i / 200), next = ScaleDial.needleAt((i + 1) / 200);
+        expect(a.abs(), lessThan(24));
+        if ((a - was) * (next - a) < 0) turns.add(a);
+        if (i >= 180) expect(a.abs(), lessThan(.5), reason: 'it has settled before it stops');
       }
-      expect(crossed, greaterThanOrEqualTo(4), reason: 'it swings, it does not slide');
-      expect(ScaleDial.swing, const Duration(milliseconds: 1900));
+      expect(turns, hasLength(2), reason: 'in, over, back and at rest: two or three sways, never more');
+      expect(turns.first, inInclusiveRange(8, 13), reason: 'over to the right, so it is seen to swing and does not slide');
+      expect(turns.last, inInclusiveRange(-4, -1), reason: 'and a little back to the left');
+      expect(ScaleDial.swing, const Duration(milliseconds: 1600), reason: 'fewer sways, and each of them slower');
     });
   });
 
