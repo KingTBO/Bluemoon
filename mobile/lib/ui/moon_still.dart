@@ -44,9 +44,12 @@ class MoonStill {
   int get hashCode => Object.hash(place, turn, say, date, minute);
 }
 
+/// Where the sky is and its next turn, as the close-up's pill says them: "Oslo", "Sunset 15:19".
+typedef MoonSpot = ({String place, String turn});
+
 /// The pill's words, one line: the place, a dot and the clock time of the next sunrise or sunset.
 class StillPill extends StatelessWidget {
-  final MoonStill s;
+  final MoonSpot s;
   final Color ink, ink2;
   const StillPill(this.s, {super.key, required this.ink, required this.ink2});
 

@@ -1,4 +1,4 @@
-// 轻伴's winter-night aurora on Today (0.338.0): lib/core/aurora.dart, lib/ui/aurora.dart.
+// 轻伴's winter-night aurora on Today (0.342.0): lib/core/aurora.dart, lib/ui/aurora.dart.
 import 'package:fasting_app/core/aurora.dart';
 import 'package:fasting_app/core/core.dart';
 import 'package:fasting_app/core/edition.dart';

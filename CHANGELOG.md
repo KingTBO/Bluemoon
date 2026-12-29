@@ -6,15 +6,16 @@ Categories: **feature**, **fix**, **design**, **copy**, **docs**, **performance*
 
 Bluemoon and the China edition 轻伴 are kept apart for testers (Tengbo, 2026-12-06): a change only to 轻伴 says so in its first sentence (start it with "轻伴 (China edition):" or name the China edition), and Bluemoon's TestFlight "What to Test" leaves it out (`mobile/tool/testflight_external.mjs`). A change to both does not name 轻伴 in its first sentence.
 
-## 0.338.1
+## 0.342.1
 
 - **fix** On an iPhone, opening the app brings the running fast back into the Dynamic Island. Tengbo, 2026-12-29: "为啥 刚才推出轻伴的时候 灵动岛没了？ … 锁屏还在 但是灵动岛没了".
   - A swipe across the island hides what it shows, while the card on the Lock Screen can stay. The app started it afresh at an opening only when it was more than an hour old. Now every opening does.
   - The app asked iPhone for it once, when it opened. If iPhone said no at that moment, or ended it while the app stood open (it does so after 8 hours), nothing came back until the app was opened again. Now the app looks once a minute while it is open during a fast, and once more as you leave it, and starts it again if it is missing.
   - With the switch in Me off, on a rest day or a cheat day there is still nothing there, on purpose. When other apps hold the island, iPhone decides which ones it shows; the app cannot change that.
+- **chore** These four versions were 0.337.0, 0.337.1, 0.338.0 and 0.338.1 on their pull request and in 轻伴's test builds; Bluemoon's Today and Days (0.340.0) went out first, so they are 0.341.0, 0.341.1, 0.342.0 and 0.342.1.
 - Tested: `live_test` passes and the iPhone build compiles on the pull request. Both were found by reading the code; whether they are what Tengbo saw is not confirmed, and it was not tried on a phone.
 
-## 0.338.0
+## 0.342.0
 
 - **design** 轻伴 (China edition): on some winter nights Today has an aurora behind the moon. Tengbo, 2026-12-29: "尤其是冬天晚上的时候，他可能都想看到极光啊", and of when: "它是随机的，我也不知道它什么时候会出现 … 就看用户的运气了".
   - Green curtains of light hang behind the moon and fold slowly, under the real stars, with a fast running and without one. It is the fainter of the two strengths he saw ("淡一点好，不要亮一点").
@@ -24,20 +25,32 @@ Bluemoon and the China edition 轻伴 are kept apart for testers (Tengbo, 2026-1
   - It says hours, minutes and seconds, "6:48:12". iPhone has no countdown that moves by itself and leaves the seconds out, except in words, and "6小时48分钟" is too wide for that side of the island. The last hour, the time past the goal, the opened island and the Lock Screen are as they were.
 - Tested: 5 new tests in `mobile/test/qingban_aurora_test.dart` (with and without a fast, other nights, by day, Bluemoon, the nights chance picks, the time of year), and the tests of Today, the stars, the large moon, the season and `version_test`; `flutter analyze` clean. Real pages in a browser at night: 393 wide with a fast, without one and in the season, 375 x 667, 430 x 932, and the pull down frame by frame. The small island is photographed by the check "standby" on the pull request. Not on a phone, and the aurora's use of battery is not known.
 
-## 0.337.1
+## 0.341.1
 
 - **fix** 轻伴 (China edition): the gold leaf of 节后轻断季 also comes when 节日外观 is turned on after the goal. Tengbo, 2026-12-29, after a fast on which he saw none: "如果在目标之后才打开节日主题 就留到打开之后的第一次".
   - The app took a goal seen in the everyday look as the gold's one time, although no gold had flown. Now the gold waits for the first time Today shows in the season's look after the goal, by day. It still comes once per goal, without a sound when it comes later, never under the moon and never with Reduce Motion.
   - The same holds when the season itself begins while a fast is past its goal, and when the start time is moved back past the goal.
 - Tested: 6 new tests in `mobile/test/season_moment_test.dart` (the look turned on later, the season beginning later, the start moved back, under the moon, a goal moved further away, remembered when the app closes); over 530 tests of the season, Today, Days, the summary and the fast rules pass; `flutter analyze` clean. Walked in a browser: a fast past its goal with the look off, the switch in Me, back to Today, the gold flies once and not again. Not on a phone.
 
-## 0.337.0
+## 0.341.0
 
 - **design** 轻伴 (China edition): setup is a little lighter, after Alicja's newest version in the team's Figma. Tengbo, 2026-12-29, of her comments there: "可以 你就按照她做的最新版来吧".
   - A choice that is not picked is only its black outline now, without the pale white inside ("removed the white transparency and leave it just as black stroke"). It is the same everywhere in setup: the reasons, 以前断过食吗, 性别, the health answers, 挡外卖 and 斤 / 公斤. A picked one is solid black as before. On a phone in dark mode the outline is white and there is no fill either.
   - The evening sky behind the questions has a fifth more white in it ("I added 20% White on top … less heavy"), on every question. Her Figma left it off 每天断多久; it is on that page too, so the sky does not jump between pages. The last page turns into Today's own sky as before, and dark mode keeps its deep evening.
   - 节后轻断季 is on its paper as before.
 - Tested: 3 new tests in `mobile/test/qingban_setup_test.dart` (no fill and the outline, light and dark; the lighter sky; Bluemoon keeps its wash and its sky), all 160 tests of the five setup and China edition files, `version_test`, `flutter analyze` clean. Real pages walked in a browser, light and dark at 393 wide, light at 360 and 375 x 667. Not on a phone, and 挡外卖 (iPhone only) was not seen in the browser.
+
+## 0.340.0
+
+- **design** Days is a new page. Tengbo, 2026-12-29: "let's update everything that we have done for 轻伴 with the today page and days page and bring it to bluemoon".
+  - It stands on the same sky as Today, by the sun over your city. At the top a greeting with your name and how many days you have been with Bluemoon, then all your hours and the number of your fasts, large.
+  - Three cards open where they stand: Fat burning (from the 12th hour, no further than your own goal), Average fast, and Weight, a scale whose needle swings and rests on the weight you last added. Adding a weight is free, only when you want to, and only you see it.
+  - Under them the month as dots, with the day you tap large above it, and that day's fast as a line of time with the stages it came to.
+  - Before your first fast the made-up example week is gone. In its place is a short list of things you can do right away: see the real Moon close up, hold the sky for the constellations, add the widget, see what your body does, fast with a friend, sign in to back up, bring your past fasts.
+  - In Care mode there is no weight and no fat burning, as everywhere.
+- **design** While a fast runs, the top left of Today says how long: "Fasted 9 h". A tap opens a small window with the minutes and how much is done. The card always says what is left, so it no longer turns on a tap.
+- **design** On the large Moon the top left names your city and its next sunrise or sunset, and a tap opens "Moon and sun". The timer there stays.
+- Tested: `bluemoon_days_test` (new: the words, pounds, Care mode, an early end, New Year just after midnight, the first day, three phones by day and night in English and 中文), the pill and its window in English, the page before behind its switch, the neighbouring tests of 轻伴, whose pages are as they were; the whole suite (1,980 tests) and `flutter analyze` clean. Not on a phone yet.
 
 ## 0.336.0
 
@@ -1499,6 +1512,10 @@ Bluemoon and the China edition 轻伴 are kept apart for testers (Tengbo, 2026-1
 - **design** Native: the Location sheet in Me is the city, sunrise and sunset, then "Use my location" or "Update my location". "Precise location" and the time zone row are gone. "Another city" shows in Ramadan mode (some people follow another city's times where the days are extreme), and also for a city picked earlier or after a location try that failed.
 - **design** Native: Android's tab bar has the names under the icons again.
 - **design** Native: the running fast on the Lock Screen and the Dynamic Island is drawn as a journey, like a flight: a curved line from the time you started to your goal time that fills by itself, with a dot at each end. The words under it say how long is left ("Goal in 9 hours"), and the time left turns yellow in the last 4 hours; at the goal it says "Goal reached". The small island shows the goal time while it is far and counts down in the last 4 hours. Android's notification draws the same curved line between the start and goal times, with the sun or moon riding it between the two dots, and counts down in its top line in the last 4 hours. On Android 16 and newer this replaces the Live Update, so the time no longer shows as a chip in the status bar: Android only allows the chip with its own straight bar, and Tengbo chose the curve (2026-12-02).
+
+## 0.128.7
+- **copy** The Privacy Policy says that Bluemoon keeps the weights a person writes down in Days (asked by Tengbo, 29 Dec 2026, with native 0.340.0, which brings the weight card to Days). One addition in "Health-related information", in English and 中文: each weight is kept with its date so past weights can be seen, only for the person, in the backup when signed in, and deleted when the weight in About you is removed. The date at the top is new; nothing else on the page changed.
+- Tested: the page read in English and 中文 at phone width. The public-copy unit test fails on `main` before and after this change, on a line this change does not touch.
 
 ## 0.128.6
 - **copy** The Privacy Policy and Terms of Use now match the Bluemoon iPhone and Android apps, ready for the lawyer Tengbo found (4 Dec 2026). The pages had been written on 2 Nov 2026 for the web app. Fixed: the privacy page said friends never see a streak, but since native 0.132.0 they see days in a row and a crown. Added: Sign in with Apple, Apple Health and Health Connect (what is read and written, what stays on the phone), the running fast on the Lock Screen, Dynamic Island and Android notification, birthday and goal weight in About you, Ramadan mode as information that may suggest religion, import from other apps, what the Friends server keeps but never shows, Apple, Google Play, Health Connect and Google Workspace as providers, test versions, Erase everything with a backup, the NASA credit for the Moon and Sun maps, and a placeholder for Apple's App Store terms. Removed: the weight comparison (not in the phone app) and the web-app wording. Nothing about mainland China is on the pages; a line saying Bluemoon is not offered there waits for the lawyer. New yellow blanks mark what the lawyer decides. Premium is left out until it is built. English and 中文. The pages no longer use the Chinese app name 轻伴 (Tengbo, 4 Dec 2026): they say Bluemoon in both languages, and the Chinese version stays as a translation. docs/legal.md lists the native data practices. Tested: public copy test (its line 7 fails on main already); both pages read in a browser, English and 中文.

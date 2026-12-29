@@ -257,7 +257,7 @@ void main() {
     expect(t.widget<Orb>(k('orb')).p, 1, reason: 'the eating window is over: the moon shows whole, as it is (Tengbo, 2026-12-06)');
     await pullDown(t);
     expect(disc().r, closeTo(393, .5), reason: 'all the way to the close-up');
-    expect(words('moonPill'), 'Night');
+    expect(words('moonPill'), matches(RegExp(r'^Night townSun(rise|set) \d\d:\d\d$')), reason: 'where this sky is and its next turn, not the name of the sky (0.340.0)');
     expect(words('moonCap'), 'Ready · 18-hour plan');
     expect(words('moonTime'), '18:00:00');
     await close(t);

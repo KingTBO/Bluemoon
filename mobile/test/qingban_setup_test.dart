@@ -482,7 +482,7 @@ void main() {
       await step(t, 1000);
     });
 
-    // 0.337.0 (Alicja in the team's Figma, 2026-12-29, and Tengbo: "你就按照她做的最新版来吧"): a choice that is not picked
+    // 0.341.0 (Alicja in the team's Figma, 2026-12-29, and Tengbo: "你就按照她做的最新版来吧"): a choice that is not picked
     // is its ink outline and nothing else, and the evening sky by day has a fifth more white in it.
     BoxDecoration pill(WidgetTester t, String key) =>
         t.widget<AnimatedContainer>(find.descendant(of: k(key), matching: find.byType(AnimatedContainer)).first).decoration! as BoxDecoration;

@@ -514,7 +514,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, SingleTickerPr
                         height: fixedTabBarH + mq.padding.bottom,
                         padding: EdgeInsets.only(bottom: mq.padding.bottom),
                         decoration: BoxDecoration(
-                          color: Color.alphaBlend(bar.glass, Color.lerp(pal.bg, sky.sky2, today)!),
+                          color: Color.alphaBlend(bar.glass, Color.lerp(pal.bg, sky.sky2, onSky)!),
                           border: Border(top: BorderSide(color: bar.ink.withValues(alpha: .12), width: .5)),
                         ),
                         child: Row(

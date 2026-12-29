@@ -1,4 +1,4 @@
-// The winter-night aurora of 轻伴 (0.338.0).
+// The winter-night aurora of 轻伴 (0.342.0).
 //
 // Tengbo, 2026-12-29, after the birthday's colours: "极光这个东西 什么时候放比较好呢？ … 尤其是冬天晚上的时候，他可能都想看到
 // 极光". From a page that moves he picked the fainter light ("淡一点好，不要亮一点") for Today, with a fast and without one. The

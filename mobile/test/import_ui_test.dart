@@ -126,13 +126,13 @@ void main() {
     await step(t, 800);
     expect(k('impTip'), findsNothing);
     Importer.pick = () async => csvFile();
-    await tapK(t, 'daysImport');
+    await tapK(t, 'firstRow_import');
     await tapK(t, 'impChoose', 1200);
     await tapK(t, 'impDo', 3500);
     await tapK(t, 'impDone', 800);
     expect(s.fasts.length, 3);
-    expect(k('daysImport'), findsNothing);
-    expect(k('firstUse'), findsNothing);
+    expect(k('firstRow_import'), findsNothing);
+    expect(k('firstLook'), findsNothing, reason: 'the page has fasts now');
   });
 
   for (final lang in ['en', 'zh']) {

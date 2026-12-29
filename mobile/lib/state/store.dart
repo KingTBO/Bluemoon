@@ -143,7 +143,7 @@ class Store extends ChangeNotifier {
   String? springPreview;
   static const springPreviewKey = 'qingban:springPreview';
 
-  /// The number that picks 轻伴's nights with an aurora (0.338.0, lib/core/aurora.dart), made up once on this phone and
+  /// The number that picks 轻伴's nights with an aurora (0.342.0, lib/core/aurora.dart), made up once on this phone and
   /// kept on it: every person's nights are their own, and nobody can say when.
   int? auroraSeed;
   static const auroraKey = 'qingban:auroraSeed';

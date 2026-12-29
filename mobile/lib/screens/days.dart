@@ -502,6 +502,24 @@ class DaysState extends State<DaysScreen> with TickerProviderStateMixin {
     return '$name · ${c.kept} ${c.kept == 1 ? 'day' : 'days'} kept${c.owe > 0 ? ', ${c.owe} to make up' : ''}';
   }
 
+  Widget _ramRow(Palette pal, String rl) => ConstrainedBox(
+    key: const ValueKey('ramLine'),
+    constraints: const BoxConstraints(minHeight: 52),
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      child: Row(children: [
+        Container(
+          width: 24,
+          height: 24,
+          decoration: BoxDecoration(color: ramNightOf(pal), shape: BoxShape.circle),
+          child: const Icon(CupertinoIcons.moon_fill, size: 13, color: eidMoon),
+        ),
+        const SizedBox(width: 12),
+        Expanded(child: Text(rl, style: TextStyle(fontSize: 15, height: 1.3, color: pal.label))),
+      ]),
+    ),
+  );
+
   Widget _totals(Palette pal, bool zh, String Function(String, String) l) {
     final now = _now(), t = totals(everyday(s.fasts)), d = Now.dt(), since = DateTime.fromMillisecondsSinceEpoch(t.since);
     final care = s.care;
@@ -580,23 +598,7 @@ class DaysState extends State<DaysScreen> with TickerProviderStateMixin {
         ),
         if (rl != null) ...[
           Padding(padding: const EdgeInsets.only(left: 16), child: Container(height: .5, color: pal.separator)),
-          ConstrainedBox(
-            key: const ValueKey('ramLine'),
-            constraints: const BoxConstraints(minHeight: 52),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              child: Row(children: [
-                Container(
-                  width: 24,
-                  height: 24,
-                  decoration: BoxDecoration(color: ramNightOf(pal), shape: BoxShape.circle),
-                  child: const Icon(CupertinoIcons.moon_fill, size: 13, color: eidMoon),
-                ),
-                const SizedBox(width: 12),
-                Expanded(child: Text(rl, style: TextStyle(fontSize: 15, height: 1.3, color: pal.label))),
-              ]),
-            ),
-          ),
+          _ramRow(pal, rl),
         ],
         Padding(padding: const EdgeInsets.only(left: 16), child: Container(height: .5, color: pal.separator)),
         Semantics(

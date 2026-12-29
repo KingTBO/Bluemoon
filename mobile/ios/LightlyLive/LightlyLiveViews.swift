@@ -123,7 +123,7 @@ struct CompactEnd: View {
     // writing hours out in words. Under an hour the plain timer style has no hours to write, so it stays "47:12".)
     HStack(spacing: 4) {
       if cn && (ph == .far || ph == .near) {
-        // 轻伴 (0.338.0): the time left, counting down by itself (Tengbo, 2026-12-29: "现在的小灵动岛的窗口 显示的是 结束于几点
+        // 轻伴 (0.342.0): the time left, counting down by itself (Tengbo, 2026-12-29: "现在的小灵动岛的窗口 显示的是 结束于几点
         // 把它改回成还剩下 多少小时 多少分钟"). With its seconds, as past the goal below and for the same reason: iPhone has no
         // self-moving hours and minutes without them but in words, and "6小时48分钟" is too wide for this side.
         // Bluemoon keeps "Ends 13:35".

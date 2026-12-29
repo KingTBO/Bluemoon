@@ -1,3 +1,6 @@
+// Bluemoon's Days of 0.339, which `newDaysAll = false` still brings back; the page people see since 0.340.0 is held in
+// test/bluemoon_days_test.dart.
+//
 // Days, built like the web app: the total and the month's moon, the calendar that slides between months (arrows,
 // a swipe, the month picker), the tapped day with Edit, Add a fast and Use a cheat day, the legend, Average fast,
 // and the example before the first fast. Also the alignment audit (Tengbo, 2026-11-27: "always do the audit") on
@@ -6,6 +9,7 @@ import 'dart:convert';
 
 import 'package:fasting_app/core/now.dart';
 import 'package:fasting_app/core/core.dart';
+import 'package:fasting_app/core/edition.dart';
 import 'package:fasting_app/main.dart';
 import 'package:fasting_app/screens/days.dart';
 import 'package:fasting_app/state/store.dart';
@@ -218,6 +222,8 @@ Future<void> runningToday(WidgetTester t) async {
 }
 
 void main() {
+  setUp(() => newDaysAll = false);
+  tearDown(() => newDaysAll = true);
   testWidgets('while a fast runs, today offers nothing to add', runningToday);
   testWidgets('before the first fast: an example week, one sentence, and Start a fast goes to Today', (t) async {
     await openDays(t, fasts: []);

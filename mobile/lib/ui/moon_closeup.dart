@@ -34,14 +34,17 @@ class MoonInfo {
   final String greet;
 
   /// 轻伴's moon page (0.288.0, lib/ui/moon_still.dart): the pill names the place (0.334.0) and the lower half is a
-  /// sentence over the 农历 date (0.304.0), in place of [pill], [cap] and [time]. Null in Bluemoon, whose close-up is as it was.
+  /// sentence over the 农历 date (0.304.0), in place of [pill], [cap] and [time]. Null in Bluemoon, whose close-up keeps its timer.
   final MoonStill? still;
-  const MoonInfo({required this.pill, required this.cap, required this.time, required this.spoken, this.lantern = false, this.greet = '', this.still});
+
+  /// Bluemoon since 0.340.0: the place and the sky's next turn, on the pill in place of [pill]; a tap opens "Moon and sun".
+  final MoonSpot? spot;
+  const MoonInfo({required this.pill, required this.cap, required this.time, required this.spoken, this.lantern = false, this.greet = '', this.still, this.spot});
   @override
   bool operator ==(Object other) =>
-      other is MoonInfo && other.pill == pill && other.cap == cap && other.time == time && other.spoken == spoken && other.lantern == lantern && other.greet == greet && other.still == still;
+      other is MoonInfo && other.pill == pill && other.cap == cap && other.time == time && other.spoken == spoken && other.lantern == lantern && other.greet == greet && other.still == still && other.spot == spot;
   @override
-  int get hashCode => Object.hash(pill, cap, time, spoken, lantern, greet, still);
+  int get hashCode => Object.hash(pill, cap, time, spoken, lantern, greet, still, spot);
 }
 
 /// Where the moon's disc is, [z] of the way from its place on Today ([c0], radius [r0]) to the close-up.
@@ -153,7 +156,7 @@ class MoonCloseUp extends StatefulWidget {
   /// Told whenever the close-up opens (Today marks its first-time hint for the pull down as done).
   static VoidCallback? onOpen;
 
-  /// 轻伴 (0.334.0): what a tap on the pill opens, Today's sheet 月亮和太阳.
+  /// What a tap on the pill opens, Today's sheet "Moon and sun" (0.334.0; Bluemoon too since 0.340.0).
   static VoidCallback? onPlace;
 
   static bool open(BuildContext context, OrbState orb, ValueListenable<MoonInfo?> info, {bool pulled = false}) {
@@ -599,6 +602,7 @@ class _MoonCloseUpState extends State<MoonCloseUp> with TickerProviderStateMixin
     final ink = c.dark ? c.ink : SkyTheme.first.ink, ink2 = c.dark ? c.ink2 : SkyTheme.first.ink2, glass = c.dark ? c.glass : SkyTheme.first.glass;
     // 轻伴's moon clock: its words, where they stand this minute, and whether the buttons have stepped back
     final still = _info.still, drift = still?.drift ?? Offset.zero, quiet = still != null && _quiet;
+    final MoonSpot? spot = still == null ? _info.spot : (place: still.place, turn: still.turn);
     final hintLine = AnimatedOpacity(
       // gone, it is not read out either
       opacity: MoonCloseUp._turned || quiet ? 0 : 1,
@@ -649,14 +653,14 @@ class _MoonCloseUpState extends State<MoonCloseUp> with TickerProviderStateMixin
                 Flexible(
                   child: Semantics(
                     container: true,
-                    button: still != null,
-                    label: still != null ? '${still.place.isEmpty ? '' : '${still.place}，'}${still.turn}。打开说明。' : null,
-                    excludeSemantics: still != null,
-                    onTap: still != null ? MoonCloseUp.onPlace : null,
+                    button: spot != null,
+                    label: spot == null ? null : (zh ? '${spot.place.isEmpty ? '' : '${spot.place}，'}${spot.turn}。打开说明。' : '${spot.place.isEmpty ? '' : '${spot.place}, '}${spot.turn}. Opens an explanation.'),
+                    excludeSemantics: spot != null,
+                    onTap: spot != null ? MoonCloseUp.onPlace : null,
                     child: GestureDetector(
                       behavior: HitTestBehavior.opaque,
                       excludeFromSemantics: true,
-                      onTap: still != null
+                      onTap: spot != null
                           ? () {
                               Haptics.play('light');
                               MoonCloseUp.onPlace?.call();
@@ -670,15 +674,15 @@ class _MoonCloseUpState extends State<MoonCloseUp> with TickerProviderStateMixin
                         radius: BorderRadius.circular(999),
                         child: Container(
                           constraints: const BoxConstraints(minHeight: 44),
-                          padding: EdgeInsets.symmetric(horizontal: still != null ? 16 : 14),
+                          padding: EdgeInsets.symmetric(horizontal: spot != null ? 16 : 14),
                           // as wide as its words, like Today's own pills
                           child: Align(
                             widthFactor: 1,
                             heightFactor: 1,
-                            child: still != null
+                            child: spot != null
                                 ? MediaQuery.withClampedTextScaling(
                                     maxScaleFactor: 1.3,
-                                    child: StillPill(still, ink: ink, ink2: ink2),
+                                    child: StillPill(spot, ink: ink, ink2: ink2),
                                   )
                                 : Text(
                                     _info.pill,

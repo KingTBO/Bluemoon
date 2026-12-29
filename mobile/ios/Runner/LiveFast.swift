@@ -43,7 +43,7 @@ final class LiveFast: NSObject, FlutterPlugin {
   private static let fastKey = "lightly.live.fast"
   private static let alertedKey = "lightly.live.alerted"
   private static let beganKey = "lightly.live.began"
-  /// Each opening starts the Live Activity over (0.338.1). It was only one older than an hour, for the fresh 8 hours; but a
+  /// Each opening starts the Live Activity over (0.342.1). It was only one older than an hour, for the fresh 8 hours; but a
   /// swipe can hide one from the island while its Lock Screen card stays, and opening the app within the hour then did
   /// nothing about it (Tengbo, 2026-12-29: "锁屏还在 但是灵动岛没了"). Half a minute, so that iPhone's and Flutter's own calls at one opening
   /// start it once.
@@ -68,7 +68,7 @@ final class LiveFast: NSObject, FlutterPlugin {
         LiveFast.scheduleRefresh()
       }
     }
-    // about to leave the app, still at the front (0.338.1; Tengbo, 2026-12-29: "为啥刚才退出轻伴的时候 灵动岛没了"): the last
+    // about to leave the app, still at the front (0.342.1; Tengbo, 2026-12-29: "为啥刚才退出轻伴的时候 灵动岛没了"): the last
     // moment a new one may start. The one try at opening can fail, and iPhone can end one (its 8 hours) while the app is open
     leaving = NotificationCenter.default.addObserver(forName: UIApplication.willResignActiveNotification, object: nil, queue: .main) { _ in
       guard #available(iOS 16.2, *) else { return }

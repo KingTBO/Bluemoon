@@ -1,4 +1,4 @@
-// The winter-night aurora of 轻伴 (0.338.0): on which nights it is there.
+// The winter-night aurora of 轻伴 (0.342.0): on which nights it is there.
 //
 // Tengbo, 2026-12-29: "尤其是冬天晚上的时候，他可能都想看到极光", then, once it stood on real pages: "可以每周有一次这个极光，
 // 然后呢它是随机的，我也不知道它什么时候会出现 … 就看用户的运气了", and until the launch "次数多一点，比如说每周2到3次 … 这样我可以多

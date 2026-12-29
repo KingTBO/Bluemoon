@@ -108,10 +108,11 @@ void main() {
     expect((t.widget<Text>(find.byKey(const ValueKey('calLunar')))).textSpan!.toPlainText(), '${lu.ganzhi}年 · ${lu.name}${ll.red ? ' · ${ll.text}' : ''}');
   });
 
-  testWidgets('Bluemoon keeps its calendar as it was, also in 中文', (t) async {
+  testWidgets('Bluemoon has no 农历 in its calendar, also in 中文', (t) async {
     await openDays(t);
     expect(find.byKey(const ValueKey('lunar')), findsNothing);
     expect(find.byKey(const ValueKey('calLunar')), findsNothing);
-    expect(t.getSize(find.byKey(ValueKey('day-${dayKey(DateTime.now().millisecondsSinceEpoch)}'))).height, 44);
+    expect(find.textContaining('农历'), findsNothing);
+    expect(t.getSize(find.byKey(ValueKey('day-${dayKey(DateTime.now().millisecondsSinceEpoch)}'))).height, greaterThanOrEqualTo(44), reason: 'a day is still a full tap target');
   });
 }

@@ -35,7 +35,7 @@ class _Bleed extends StatelessWidget {
 /// is a bed and no longer a clock (the clock is the usual start time), and the late snack a cookie.
 const _cnWhyIcon = {'lose': Ph.scale, 'rhythm': Ph.bed, 'snack': Ph.cookie, 'habit': Ph.plant, 'balance': Ph.smiley};
 
-/// What fills a choice that is not picked: in 轻伴 nothing, only its ink outline (0.337.0; Alicja in the team's Figma,
+/// What fills a choice that is not picked: in 轻伴 nothing, only its ink outline (0.341.0; Alicja in the team's Figma,
 /// 2026-12-29: "removed the white transparency and leave it just as black stroke", and Tengbo: "你就按照她做的最新版来吧");
 /// in Bluemoon the light wash it has always had. The picked colour with no strength, so a tap fades in one tone.
 Color _cnOff(_Ink ink) => isChina ? ink.btn.withValues(alpha: 0) : ink.card;

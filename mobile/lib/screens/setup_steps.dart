@@ -49,7 +49,7 @@ List<Color> _skyGrad(String k, bool dark) => switch ((k, dark)) {
       _ => const [_navy, _navy],
     };
 
-/// The evening sky the questions stand on. 轻伴's is a fifth nearer to white by day (0.337.0; Alicja in the team's Figma,
+/// The evening sky the questions stand on. 轻伴's is a fifth nearer to white by day (0.341.0; Alicja in the team's Figma,
 /// 2026-12-29: "I added 20% White on top"; Tengbo: "make it look more balanced"); a dark phone keeps its deep evening.
 List<Color> _cnDusk(bool dark) => isChina && !dark ? const [Color(0xFFB1C3E0), Color(0xFFF5C096)] : _skyGrad('sunset', dark);
 
