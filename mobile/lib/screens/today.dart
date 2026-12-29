@@ -155,12 +155,10 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
 
     schedule();
     MoonCloseUp.onOpen = () => s.hintDo('pull');
-    if (isChina) {
-      MoonCloseUp.onPlace = () {
-        final c = _planKey.currentContext;
-        if (c != null) skySheet(c, s, plain: true);
-      };
-    }
+    MoonCloseUp.onPlace = () {
+      final c = _planKey.currentContext;
+      if (c != null) skySheet(c, s, plain: true);
+    };
     // the stage line on a widget or the Live Activity (0.247.0): "Your body now" over Today
     s.showBody = () {
       // after the tab has turned to Today
@@ -490,7 +488,7 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
     final sunF = cur?.planId == 'sunna'; // a sunset fast after Ramadan (0.196.0)
     // 轻伴 says what the hours are (0.321.0; Tengbo, 2026-12-27: "有人和我说 那个16小时 那个右上角 最好能加上模式 两个字
     // 这样更清楚"): beside a clock time 「16小时」 alone could be read as a time
-    final chip = rmd || ramF ? _ramChip(t, rp) : (sunF ? _l('Sunset', '日落') : '${cur != null ? planById(cur.planId, cur.goalH).fast : p.fast}${_l('h', isChina ? '小时模式' : '小时')}');
+    final chip = rmd || ramF ? _ramChip(t, rp) : (sunF ? _l('Sunset', '日落') : '${cur != null ? planById(cur.planId, cur.goalH).fast : p.fast}${_l('h', '小时模式')}');
 
     // The planned start has passed and nothing was started (Tengbo, 2026-12-11: people "forgot to go back to the app and
     // to start fasting"; picked "A · Planned time first"): Today keeps the planned time as its large number and the
@@ -604,10 +602,13 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
     } else if (mode == 'fast') {
       if (el < goal) {
         final elS = (el * 3600).floor(), leftS = math.max(0, ((goal - el) * 3600).ceil());
-        k = s.showElapsed ? _l('Elapsed', '已断食') : (ramF || sunF ? _l('Iftar in', '离开斋还有') : _l('Time left', '剩余时间'));
-        bigSec = s.showElapsed ? elS : leftS;
+        // on the redone Today nothing turns the time over any more, so an old choice of "Elapsed" counts only on the pages
+        // that still have the large number (Ramadan and sunset fasts)
+        final elapsed = s.showElapsed && !(newToday && !rmd && !ramF && !sunF);
+        k = elapsed ? _l('Elapsed', '已断食') : (ramF || sunF ? _l('Iftar in', '离开斋还有') : _l('Time left', '剩余时间'));
+        bigSec = elapsed ? elS : leftS;
         final pln = ramF ? _prayLine(t) : '';
-        alt = s.showElapsed ? _l('Left ', '剩余 ') + hms(leftS) : (pln.isNotEmpty ? pln : _l('Elapsed ', '已断食 ') + hms(elS));
+        alt = elapsed ? _l('Left ', '剩余 ') + hms(leftS) : (pln.isNotEmpty ? pln : _l('Elapsed ', '已断食 ') + hms(elS));
         final pl = planById(cur!.planId, cur.goalH);
         tip = ramF
             ? _tip(_l('A quiet day. Nothing to count, nothing to prove.', '平静的一天。无需计算，也无需证明什么。'))
@@ -824,6 +825,12 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
       }
       mi = MoonInfo(pill: mi.pill, cap: mi.cap, time: mi.time, spoken: mi.spoken, lantern: mi.lantern, greet: mi.greet, still: MoonStill(place: placeWord(s.place, true), turn: '$evZh ${clockH(turnAt)}', say: say, date: date, minute: minute));
     }
+    // Bluemoon's close-up keeps its timer (0.340.0; Tengbo, 2026-12-29: "dont add the one sentence on bluemoon when the
+    // large moon comes in"): only its pill names the place, as 轻伴's does, since the fast is in the small window behind
+    // Today's pill. Ramadan and sunset fasts keep the pill they had.
+    if (!isChina && newToday && !rmd && !ramF && !sunF) {
+      mi = MoonInfo(pill: mi.pill, cap: mi.cap, time: mi.time, spoken: mi.spoken, spot: (place: placeWord(s.place, zh), turn: '${zh ? evZh : evEn} ${clockH(turnAt)}'));
+    }
     if (_moonInfo.value != mi) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _moonInfo.value = mi;
@@ -835,9 +842,9 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
     // (lib/ui/today_dial.dart). With no fast there is nothing to count down, so the curve goes and the last fast's line
     // always shows.
     final qb = newToday && mode == 'fast' && !brk && !chd && !rmd && !ramF && !sunF;
-    // 轻伴 says how long she has fasted in the pill (0.321.0; in Care mode on the card's large line), so the middle of the
-    // card always says what is left; Bluemoon's middle still turns into "Fasted" on a tap
-    final swap = !isChina, fasted = isChina && qb && !s.care ? _fastedCn(el) : null;
+    // The pill says how long the fast has run (0.321.0 in 轻伴, Bluemoon too since 0.340.0; in Care mode the card's large
+    // line says it), so the middle of the card always says what is left
+    final fasted = qb && !s.care ? _fastedTxt(el, zh) : null;
     final qbRest = newToday && !qb && !brk && !chd && !rmd && !ramF;
     if (qbRest && lastLine != null) tip = (txt: '', quiet: true);
     // 轻伴 with no fast (0.289.0; Tengbo, 2026-12-22, picked "丙 一张卡，圆点在卡里"): the moon is as large as while a
@@ -1126,16 +1133,9 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
                           b: clockMs(a1),
                           gA: gA,
                           gB: gB,
-                          midCap: el >= goal ? _l('Over by', '已超出') : (swap && s.showElapsed ? _l('Fasted', '已断食') : _l('Left', '还剩')),
-                          mid: el >= goal ? hmTxt(((el - goal) * 60).floor(), zh) : hmTxt(swap && s.showElapsed ? (el * 60).floor() : ((goal - el) * 60).ceil(), zh),
+                          midCap: el >= goal ? _l('Over by', '已超出') : _l('Left', '还剩'),
+                          mid: el >= goal ? hmTxt(((el - goal) * 60).floor(), zh) : hmTxt(((goal - el) * 60).ceil(), zh),
                           onEdit: () => startEdit(context, s),
-                          onMid: el >= goal || !swap
-                              ? null
-                              : () {
-                                  s.toggleElapsed();
-                                  Haptics.play('light');
-                                  setState(() {});
-                                },
                         ),
                           ]),
                         )))
@@ -1392,16 +1392,25 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
     });
   }
 
-  /// How long a fast has run, in whole hours (minutes in its first hour): 轻伴's pill and its close-up say it alike.
-  static String _fastedCn(double el) => '已断食 ${el < 1 ? '${math.max(0, (el * 60).floor())} 分钟' : '${el.floor()} 小时'}';
+  /// How long a fast has run, in whole hours (minutes in its first hour): what Today's pill says.
+  static String _fastedTxt(double el, bool zh) {
+    final m = math.max(0, (el * 60).floor()), h = el.floor();
+    return el < 1 ? (zh ? '已断食 $m 分钟' : 'Fasted $m m') : (zh ? '已断食 $h 小时' : 'Fasted $h h');
+  }
 
-  /// The fast as the small window behind 轻伴's pill says it (lib/ui/fasted_window.dart): to the minute, and how much of
-  /// the goal that is, "已达成" from the goal on. Null with no fast.
+  /// The fast as the small window behind the pill says it (lib/ui/fasted_window.dart): to the minute, and how much of the
+  /// goal that is, "Goal reached" from the goal on. Null with no fast.
   Fasted? _fastedPeek() {
     final cur = s.cur;
     if (cur == null) return null;
     final el = math.max(0.0, (Now.ms() - cur.start) / H), min = (el * 60).floor(), done = el >= cur.goalH;
-    return (head: _fastedCn(el), top: '已断食 ${min < 60 ? '$min 分钟' : hmTxt(min, true)}', sub: done ? '已达成' : '已完成 ${(el / cur.goalH * 100).floor()}%', p: done ? 1.0 : el / cur.goalH);
+    final zh = isChina || Lang.of(context), pc = (el / cur.goalH * 100).floor();
+    return (
+      head: _fastedTxt(el, zh),
+      top: min < 60 ? _fastedTxt(el, zh) : '${zh ? '已断食' : 'Fasted'} ${hmTxt(min, zh)}',
+      sub: done ? (zh ? '已达成' : 'Goal reached') : (zh ? '已完成 $pc%' : '$pc% done'),
+      p: done ? 1.0 : el / cur.goalH,
+    );
   }
 
   void _openFasted(SkyTheme c, Widget glyph) {
@@ -1428,10 +1437,10 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
     );
   }
 
-  /// The bar over the sky: what the sky is and its next turn on the left, the plan on the right. With [place] (轻伴) the
+  /// The bar over the sky: what the sky is and its next turn on the left, the plan on the right. With [place] the
   /// left pill names the place instead of the sky, or the turn alone where the place has no name, and shows no info sign.
   ///
-  /// With [fasted] (轻伴, while a fast runs; 0.321.0) the pill says only how long she has fasted, in whole hours (Tengbo,
+  /// With [fasted] (while a fast runs; 0.321.0, in Bluemoon since 0.340.0) the pill says only how long she has fasted, in whole hours (Tengbo,
   /// 2026-12-27: "最好能让人知道 就是已经断了多少时间"). The place and the turn stood under it in small letters until 0.331.0
   /// (Tengbo, 2026-12-28: "有点太拥挤了 还是把下面的location和日出日落给去掉吧"); a tap opens the pill
   /// into a small window that says it to the minute with the share of the goal (0.334.0, [_openFasted]); the place and both
@@ -1447,7 +1456,7 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
           Flexible(
             child: Semantics(
               button: true,
-              label: '${fasted ?? '${name.isEmpty ? '' : '$name, '}$skyTxt'}. ${fasted != null ? '打开进度。' : _l('Opens an explanation.', '打开说明。')}',
+              label: '${fasted ?? '${name.isEmpty ? '' : '$name, '}$skyTxt'}. ${fasted != null ? _l('Opens your progress.', '打开进度。') : _l('Opens an explanation.', '打开说明。')}',
               excludeSemantics: true,
               child: GestureDetector(
                 onTap: () => fasted != null ? _openFasted(c, glyph) : skySheet(context, s),

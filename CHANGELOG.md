@@ -6,6 +6,18 @@ Categories: **feature**, **fix**, **design**, **copy**, **docs**, **performance*
 
 Bluemoon and the China edition 轻伴 are kept apart for testers (Tengbo, 2026-12-06): a change only to 轻伴 says so in its first sentence (start it with "轻伴 (China edition):" or name the China edition), and Bluemoon's TestFlight "What to Test" leaves it out (`mobile/tool/testflight_external.mjs`). A change to both does not name 轻伴 in its first sentence.
 
+## 0.340.0
+
+- **design** Days is a new page. Tengbo, 2026-12-29: "let's update everything that we have done for 轻伴 with the today page and days page and bring it to bluemoon".
+  - It stands on the same sky as Today, by the sun over your city. At the top a greeting with your name and how many days you have been with Bluemoon, then all your hours and the number of your fasts, large.
+  - Three cards open where they stand: Fat burning (from the 12th hour, no further than your own goal), Average fast, and Weight, a scale whose needle swings and rests on the weight you last added. Adding a weight is free, only when you want to, and only you see it.
+  - Under them the month as dots, with the day you tap large above it, and that day's fast as a line of time with the stages it came to.
+  - Before your first fast the made-up example week is gone. In its place is a short list of things you can do right away: see the real Moon close up, hold the sky for the constellations, add the widget, see what your body does, fast with a friend, sign in to back up, bring your past fasts.
+  - In Care mode there is no weight and no fat burning, as everywhere.
+- **design** While a fast runs, the top left of Today says how long: "Fasted 9 h". A tap opens a small window with the minutes and how much is done. The card always says what is left, so it no longer turns on a tap.
+- **design** On the large Moon the top left names your city and its next sunrise or sunset, and a tap opens "Moon and sun". The timer there stays.
+- Tested: `bluemoon_days_test` (new: the words, pounds, Care mode, an early end, New Year just after midnight, the first day, three phones by day and night in English and 中文), the pill and its window in English, the page before behind its switch, the neighbouring tests of 轻伴, whose pages are as they were; the whole suite (1,980 tests) and `flutter analyze` clean. Not on a phone yet.
+
 ## 0.336.0
 
 - **design** On an iPhone, Today's card and the two small buttons at the top are glass. Tengbo, 2026-12-29, with Today's card on his phone: "Alicja和zuzan说 能不能试试看把这个换成liquid glass的样子 我们要不要做做看？", and from three ways on real pages (the card as it was, its edge alone, clear glass): "我觉得丙挺好的 不过 那么上面两个小窗口 就是左上角和右上角 是不是应该也要这样？", then picked "三样一起换".

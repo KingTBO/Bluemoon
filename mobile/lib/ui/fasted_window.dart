@@ -1,4 +1,4 @@
-// The small window behind 轻伴's pill 「已断食 9 小时」 (0.334.0). Tengbo, 2026-12-28, of the sheet 月亮和太阳 that a tap on
+// The small window behind the pill 「已断食 9 小时」 (0.334.0; "Fasted 9 h" in Bluemoon since 0.340.0). Tengbo, 2026-12-28, of the sheet 月亮和太阳 that a tap on
 // the pill had opened: "打开之后现在是日落的日出的时间其实不是很对 … 它就更不是要弹出来，它就一个窗口，就告诉你是这样子", and he left the
 // form of it to us. So the pill opens where it stands into a small card that says the same fast a little closer: how
 // long, to the minute, and how much of her goal that is. Not the goal's hours ("就因为大家都知道嘛": the plan's pill beside it has
@@ -16,6 +16,8 @@ import 'dart:ui' as ui;
 import 'package:flutter/physics.dart';
 import 'package:flutter/widgets.dart';
 
+import '../core/edition.dart';
+import 'l10n.dart';
 import 'qb_light.dart';
 import 'sky.dart';
 import 'today_parts.dart';
@@ -33,7 +35,7 @@ typedef FastedPill = ({Rect pane, Rect glyph, Rect words});
 /// called in the very frame in which the window has become the pill again, so the pill can take its place.
 void showFasted(BuildContext context, {required FastedPill from, required double right, required SkyTheme c, required Widget glyph, required TextStyle type, required Fasted? Function() read, required VoidCallback gone}) {
   final reduce = MediaQuery.of(context).disableAnimations;
-  final route = _FastedRoute(reduce: reduce, page: (a) => _FastedWindow(a: a, from: from, right: right, c: c, glyph: glyph, type: type, read: read, reduce: reduce));
+  final route = _FastedRoute(reduce: reduce, zh: isChina || Lang.of(context), page: (a) => _FastedWindow(a: a, from: from, right: right, c: c, glyph: glyph, type: type, read: read, reduce: reduce));
   Navigator.of(context, rootNavigator: true).push(route);
   var told = false;
   void tell() {
@@ -51,10 +53,10 @@ void showFasted(BuildContext context, {required FastedPill from, required double
 /// still opens turns it round without a jolt. With Reduce Motion it only fades.
 class _FastedRoute extends RawDialogRoute<void> {
   final bool reduce;
-  _FastedRoute({required this.reduce, required Widget Function(Animation<double> a) page})
+  _FastedRoute({required this.reduce, required bool zh, required Widget Function(Animation<double> a) page})
       : super(
           barrierDismissible: true,
-          barrierLabel: '关闭',
+          barrierLabel: zh ? '关闭' : 'Close',
           barrierColor: const Color(0x00000000),
           transitionDuration: Duration(milliseconds: reduce ? 160 : 400),
           transitionBuilder: (context, a, b, child) => child,
@@ -160,7 +162,7 @@ class _FastedWindowState extends State<_FastedWindow> {
         child: Semantics(
           container: true,
           liveRegion: true,
-          label: '${_say.top}，${_say.sub}',
+          label: '${_say.top}${isChina || Lang.of(context) ? '，' : ', '}${_say.sub}',
           excludeSemantics: true,
           child: GestureDetector(
             key: const ValueKey('fastedWindow'),

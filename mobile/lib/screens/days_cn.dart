@@ -607,6 +607,12 @@ class _FootClip extends CustomClipper<Rect> {
 
 // ---------- the top of the page ----------
 
+/// A Ramadan fast, or a sunset fast after it (Bluemoon): counted apart from the everyday ones.
+bool _sacred(Fast f) => f.plan == 'ramadan' || f.plan == 'sunna';
+
+/// The 农历 date of a day, in 轻伴 only: Bluemoon's calendar has none, in 中文 too.
+LunarDay? _lunar(String day) => isChina ? lunarOf(day) : null;
+
 /// "晚上好，小满" over the day, with her picture.
 class _CnHello extends StatelessWidget {
   final Store s;
@@ -614,7 +620,7 @@ class _CnHello extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final zh = Lang.of(context), pal = Palette.of(context), now = _now(), d = Now.dt();
-    final t = totals(everyday(s.fasts)), lu = lunarOf(dayKey(now)), a = s.cloud.auth;
+    final t = totals(everyday(s.fasts)), lu = _lunar(dayKey(now)), a = s.cloud.auth;
     // counted from the day of her first fast (the app keeps no other first day)
     final n = t.n == 0 ? 0 : DateTime(d.year, d.month, d.day).difference(keyToDate(dayKey(t.since))).inDays + 1;
     // in 节后轻断季 the small line says the season once, in the words Today's red envelope has (0.324.0)
@@ -622,7 +628,8 @@ class _CnHello extends StatelessWidget {
     final sub = [
       if (spring != null) spring else if (n > 0) zh ? '和轻伴的第 $n 天' : 'Day $n with Bluemoon',
       if (zh && lu != null) n > 0 || spring != null ? lu.name : '农历${lu.name}',
-      if (!zh || lu == null) dayLong(dayKey(now), zh),
+      // Bluemoon has no 农历: the short date beside the day (it fits a narrow phone), the long one alone before a first fast
+      if (!zh || lu == null) n > 0 ? _mdShort(dayKey(now), zh) : dayLong(dayKey(now), zh),
     ].join(' · ');
     return Padding(
       padding: EdgeInsets.fromLTRB(20, 4, 16, DaysOnSky.lay(s, now) && t.n > 0 ? 8 : 18),
@@ -713,7 +720,7 @@ class _CnSum extends StatelessWidget {
                   constraints: BoxConstraints(minWidth: c.maxWidth / 2 + _CnTiles.gap / 2 + inset),
                   child: Padding(
                     padding: const EdgeInsets.only(right: 20),
-                    child: cell('stHours', zh ? '累计断食' : 'Total fasted', Roll(key: const ValueKey('totN'), text: numTxt(t.hours), play: play, style: big), zh ? '小时' : 'hours', null),
+                    child: cell('stHours', zh ? '累计断食' : 'Total fasted', Roll(key: const ValueKey('totN'), text: numTxt(t.hours), play: play, style: big), zh ? '小时' : 'hours', !isChina && s.fasts.any(_sacred) ? (zh ? '日常断食' : 'everyday fasts') : null),
                   ),
                 ),
                 cell('stFasts', zh ? '断食次数' : 'Fasts', Text('${t.n}', style: big), zh ? '次' : '', null),
@@ -992,7 +999,7 @@ class _CnTilesState extends State<_CnTiles> with TickerProviderStateMixin {
                 child: CustomPaint(
                   painter: _Bars([for (final x in wk) x.h],
                       over: [for (final x in wk) numTxt(x.h)],
-                      under: [for (final x in wk) '${keyToDate(x.s).month}/${keyToDate(x.s).day}'],
+                      under: [for (final x in wk) zh ? '${keyToDate(x.s).month}/${keyToDate(x.s).day}' : _mdShort(x.s, false)],
                       bold: wk.length - 1,
                       bar: hue,
                       low: ink.soft,
@@ -1207,10 +1214,15 @@ extension _DaysCnView on DaysState {
             _CnHello(s),
             // before a fast is finished (0.325.0): her first fast laid out ahead and a few things to look at now, in
             // place of the made-up week
-            if (first1 && DaysFirst.on) ..._firstCn(pal) else if (first1) _firstUse(pal, zh, l) else _CnSum(s, play),
+            if (first1 && DaysFirst.on) _firstLook(pal, zh, l) else if (first1) _firstUse(pal, zh, l) else _CnSum(s, play),
+            // Bluemoon's own, as on its page before: the last Ramadan's line and the six days of Shawwal
+            if (!first1 && !s.care && _ramLine(zh) != null) _group(pal, _ramRow(pal, _ramLine(zh)!)),
+            if (ShawwalCard.on(s, TodayScreen.clock())) ShawwalCard(s: s, now: TodayScreen.clock()),
             _CnTiles(key: const ValueKey('cnTiles'), s: s, play: play, onOpened: _showBox),
             // with `DaysSeason.on` off, 节后轻断季 keeps the calendar card of 0.316 with its lanterns
             if (_cnCal) _calCn(pal, zh, l, first1) else _calendar(pal, zh, l, first1),
+            // Bluemoon's import (轻伴 has none)
+            if (!first1 && s.impTipOn(_now())) _ImpTip(key: const ValueKey('impTip'), s: s),
           ]),
         ),
       );
@@ -1248,7 +1260,7 @@ extension _DaysCnView on DaysState {
     // 节后轻断季 stands on the page as every day does (0.335.0); before, the month was a 黄历 card, its red head with the
     // month and the arrows (a seal line at night)
     final season = ink.season, card = season && !DaysOnSky.lay(s, _now()), sp = SpringDays(SpringColors(pal.dark), paper: true);
-    final t = dayKey(_now()), k = selDay ?? t, d = keyToDate(k), lu = lunarOf(k), ll = lunarLabel(k);
+    final t = dayKey(_now()), k = selDay ?? t, d = keyToDate(k), lu = _lunar(k), ll = lu == null ? null : lunarLabel(k);
     Widget arrow(bool prev, bool on) => Semantics(
           button: true,
           enabled: on,
@@ -1290,7 +1302,11 @@ extension _DaysCnView on DaysState {
       const SizedBox(width: 14),
       Expanded(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-          Text('${zh ? '周${_wdZh[d.weekday - 1]}' : _wdLongEn[d.weekday - 1]}${k == t ? l(' · Today', ' · 今天') : ''}', key: const ValueKey('calWeekday'), maxLines: 1, style: small.copyWith(fontWeight: FontWeight.w600, color: pal.label)),
+          () {
+            final word = Text('${zh ? '周${_wdZh[d.weekday - 1]}' : _wdLongEn[d.weekday - 1]}${k == t ? l(' · Today', ' · 今天') : ''}', key: const ValueKey('calWeekday'), maxLines: 1, style: small.copyWith(fontWeight: FontWeight.w600, color: pal.label));
+            // "Wednesday · Today" on a very narrow phone
+            return zh ? word : FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: word);
+          }(),
           if (card)
             const SizedBox(height: 8)
           else
@@ -1422,7 +1438,7 @@ extension _DaysCnView on DaysState {
     // The ring of the chosen day reaches the foot of its box, so the 农历 line keeps [air] from it (0.333.1; Tengbo,
     // 2026-12-28: "外面的这个圆圈 … 好像遮住下面的那个字了").
     const air = 3.0;
-    final cellH = box + air + 13;
+    final lunar = isChina, cellH = lunar ? box + air + 13 : box;
     final cells = <Widget>[
       for (final w in zh ? _wdZh : _wdEn)
         Center(child: Padding(padding: const EdgeInsets.only(bottom: 6), child: Text(w, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: pal.label2)))),
@@ -1431,9 +1447,12 @@ extension _DaysCnView on DaysState {
     for (var d = 1; d <= dim; d++) {
       final k = '$y-${(m + 1).toString().padLeft(2, '0')}-${d.toString().padLeft(2, '0')}';
       final st = dayStatus(k, s.fasts, s.flex.used, offK), fut = k.compareTo(t) > 0, sel = k == selDay, today = k == t;
-      final lu = lunarLabel(k);
+      // Bluemoon: a day kept only by Ramadan (or a sunset fast after it) is night blue, never an everyday goal ("B · Night-blue
+      // days", 2026-12-10)
+      final night = !isChina && st == 'done' && ramNightDay(fm[k]);
+      final lu = lunar ? lunarLabel(k) : null;
       final lbl = '${dayLong(k, zh)}${lu == null ? '' : '，${lu.red ? lu.text : '农历${lunarOf(k)!.name}'}'}${switch (st) {
-        'done' => zh ? '，已完成' : ', fast done',
+        'done' => night ? (zh ? '，斋月守斋' : ', Ramadan fast kept') : (zh ? '，已完成' : ', fast done'),
         'flex' => zh ? '，弹性日' : ', cheat day',
         'off' => zh ? '，休息' : ', time off',
         'early' => zh ? '，提前结束' : ', ended early',
@@ -1469,11 +1488,11 @@ extension _DaysCnView on DaysState {
                 dimension: box,
                 child: CustomPaint(
                   key: ValueKey('dot-$k'),
-                  painter: DayDot(st, part: dayPart(fm[k]), text: '$d', today: today, sel: sel, ahead: fut, ink: dot, onInk: on, soft: soft, warm: ink.warm, dim: pal.label2, plain: pal.label, over: ink.sky || ((mist || season) && pal.dark) ? pal.label : null, pad: 5),
+                  painter: DayDot(st, part: dayPart(fm[k]), text: '$d', today: today, sel: sel, ahead: fut, ink: night ? ramNightOf(pal) : dot, onInk: night ? eidMoon : on, soft: soft, warm: ink.warm, dim: pal.label2, plain: pal.label, over: ink.sky || ((mist || season) && pal.dark) ? pal.label : null, pad: 5),
                 ),
               ),
-              const SizedBox(height: air),
-              if (lu != null)
+              if (lu != null) ...[
+                const SizedBox(height: air),
                 Text(lu.text,
                     key: const ValueKey('lunar'),
                     maxLines: 1,
@@ -1481,6 +1500,7 @@ extension _DaysCnView on DaysState {
                     softWrap: false,
                     textScaler: TextScaler.noScaling,
                     style: TextStyle(fontSize: 9.5, height: 11 / 9.5, fontWeight: lu.red ? FontWeight.w600 : FontWeight.w400, color: lu.red ? ink.word : pal.label2)),
+              ],
             ]),
           ),
         ),
@@ -1496,8 +1516,8 @@ extension _DaysCnView on DaysState {
   Widget _legendCn(Palette pal, _CnInk ink, String Function(String, String) l, {double side = 20}) {
     final mist = DaysSky.at(context, season: s.springLook(_now())), season = ink.season;
     final dot = season ? DaysSeason.dot(pal.dark) : (mist ? DaysSky.dot(pal.dark) : ink.pic), on = season ? DaysSeason.dotOn(pal.dark) : (mist ? DaysSky.dotOn : (ink.sky ? DaysOnSky.inkOn(pal.dark) : ink.onInk)), soft = season ? DaysSeason.dotSoft(pal.dark) : (mist ? DaysSky.dotSoft(pal.dark) : (ink.sky ? DaysOnSky.inkSoft(pal.dark) : ink.soft));
-    Widget item(String txt, String st) => Row(mainAxisSize: MainAxisSize.min, children: [
-          SizedBox.square(dimension: 12, child: CustomPaint(painter: DayDot(st, part: .55, ink: dot, onInk: on, soft: soft, warm: ink.warm, dim: pal.label2, pad: .5))),
+    Widget item(String txt, String st, [Color? fill]) => Row(mainAxisSize: MainAxisSize.min, children: [
+          SizedBox.square(dimension: 12, child: CustomPaint(painter: DayDot(st, part: .55, ink: fill ?? dot, onInk: on, soft: soft, warm: ink.warm, dim: pal.label2, pad: .5))),
           const SizedBox(width: 5),
           Text(txt, style: TextStyle(fontSize: 12, color: pal.label2)),
         ]);
@@ -1509,6 +1529,7 @@ extension _DaysCnView on DaysState {
         item(l('Ended early', '提前结束'), 'early'),
         if (!s.care) item(l('Cheat day', '弹性日'), 'flex'),
         item(l('Time off', '休息'), 'off'),
+        if (!isChina && s.fasts.any(_sacred)) item(l('Ramadan', '斋月'), 'done', ramNightOf(pal)),
       ]),
     );
   }
@@ -1543,10 +1564,11 @@ extension _DaysCnView on DaysState {
       final when = ['${clockMs(f.start)} → ${clockMs(f.end!)}', if (fe != null) zh ? '感觉${feelTx[fe]![1]}' : 'felt ${feelTx[fe]![0]}'].join(' · ');
       final hl = HealthLink.i.lineFor(f, zh);
       // the stages it came to, inside its plan; none in Care mode, as everywhere
-      final passed = s.care ? const <int>[] : stagesPassed(f), hotAt = flameSpell(f) == null ? -1 : passed.indexWhere((i) => body[i].id == 'switch');
+      final passed = s.care || _sacred(f) ? const <int>[] : stagesPassed(f), hotAt = flameSpell(f) == null ? -1 : passed.indexWhere((i) => body[i].id == 'switch');
       Widget line(bool show, bool warm) => Expanded(child: Container(width: 2, color: !show ? const Color(0x00000000) : (warm ? ink.warm.withValues(alpha: .6) : pal.label3.withValues(alpha: .45))));
       return Pressable(
-        key: ValueKey('dd-${f.id}'),
+        // two fasts ended in the same millisecond have one id: the second keeps its row all the same
+        key: ValueKey(list.indexWhere((x) => x.id == f.id) == list.indexOf(f) ? 'dd-${f.id}' : 'dd-${f.id}-2'),
         onTap: () => fastSheet(context, s, f, onSaved: _saved, days: !DaysOnSky.at(context, s, _now())),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -1673,28 +1695,41 @@ class DaysFirst {
   /// Off: the made-up week of 0.324 (`_firstUse`).
   static const on = true;
 
-  /// Whether this phone has 轻伴's Home Screen widgets to put out: an iPhone, where 轻伴 ships.
-  static bool Function() widgets = () => defaultTargetPlatform == TargetPlatform.iOS;
+  /// Whether this phone has the app's Home Screen widgets to put out: an iPhone, and for Bluemoon an Android phone too.
+  static bool Function() widgets = () => defaultTargetPlatform == TargetPlatform.iOS || (!isChina && defaultTargetPlatform == TargetPlatform.android);
 
-  /// How a widget is put on the Home Screen, by the iPhone's system: iOS 18 moved it behind 编辑 (Apple's iPhone User
+  /// How a widget is put on the Home Screen, by the phone's system: iOS 18 moved it behind Edit (Apple's iPhone User
   /// Guide, "Add widgets"; read 2026-12-27), before that it was the "+" at the top left. 0 = not known, the newer words.
-  /// A step is short enough for one line, so no name of a button is broken in two.
-  static List<String> widgetSteps(int iosMajor) => [
-        '长按桌面的空白处，直到图标抖动。',
-        if (iosMajor > 0 && iosMajor < 18) '点左上角的「+」，搜「轻伴」。' else ...['点左上角的「编辑」。', '点「添加小组件」，搜「轻伴」。'],
-        '选一个大小，点「添加小组件」。',
-      ];
+  /// On Android the list opens from the Home Screen's own menu, and the widget is held and dropped.
+  /// A step in 中文 is short enough for one line, so no name of a button is broken in two.
+  static List<String> widgetSteps(int iosMajor, {bool zh = true, bool android = false}) {
+    if (android) {
+      return zh
+          ? const ['长按桌面的空白处。', '点「小组件」，找到「轻伴」。', '长按喜欢的那个，拖到桌面上。']
+          : const ['Touch and hold an empty spot on your Home Screen.', 'Tap Widgets, then find Bluemoon.', 'Touch and hold the one you like, then drop it in place.'];
+    }
+    final old = iosMajor > 0 && iosMajor < 18;
+    return zh
+        ? [
+            '长按桌面的空白处，直到图标抖动。',
+            if (old) '点左上角的「+」，搜「轻伴」。' else ...['点左上角的「编辑」。', '点「添加小组件」，搜「轻伴」。'],
+            '选一个大小，点「添加小组件」。',
+          ]
+        : [
+            'Touch and hold an empty spot on your Home Screen until the icons jiggle.',
+            if (old) 'Tap + at the top left, then search for Bluemoon.' else ...['Tap Edit at the top left.', 'Tap Add Widget, then search for Bluemoon.'],
+            'Pick a size, then tap Add Widget.',
+          ];
+  }
 }
 
 extension _DaysFirstView on DaysState {
-  List<Widget> _firstCn(Palette pal) => [_firstLook(pal)];
-
   /// The page's one card before a first fast: on the sky Today's own card, elsewhere the group it was.
   Widget _firstCard(Palette pal, Widget child, {Key? key, required EdgeInsets padding, Color? edge}) => pal is _OnSkyPalette
       ? Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 16), child: _cnCard(context, pal, key: key, padding: padding, child: child))
       : _group(pal, child, key: key, padding: padding, edge: edge);
 
-  Widget _firstLook(Palette pal) {
+  Widget _firstLook(Palette pal, bool zh, String Function(String, String) l) {
     final ink = _CnInk(pal), t = _now(), paper = s.springLook(t);
     final mist = DaysSky.at(context, season: paper);
     final moon = SkyNow.of(s, t).moon >= .5;
@@ -1722,20 +1757,22 @@ extension _DaysFirstView on DaysState {
     final all = <({String id, String icon, String title, String sub, VoidCallback go})>[
       (
         id: 'orb',
-        icon: moon ? Ph.moon : Ph.sun,
-        title: moon ? '下拉今天的月亮' : '下拉今天的太阳',
-        sub: moon ? '真实的月面，可以当屏保' : '真实的太阳，可以当屏保',
+        icon: moon ? Ph.cn(Ph.moon, LineIcon.moon) : Ph.cn(Ph.sun, LineIcon.sun),
+        title: moon ? l('Pull down the Moon', '下拉今天的月亮') : l('Pull down the Sun', '下拉今天的太阳'),
+        sub: moon ? l('The real Moon, close up', isChina ? '真实的月面，可以当屏保' : '真实的月面，近看') : l('The real Sun, close up', isChina ? '真实的太阳，可以当屏保' : '真实的太阳，近看'),
         go: () {
           today();
           s.showOrb?.call();
         },
       ),
-      if (stars) (id: 'sky', icon: Ph.star, title: '按住星空', sub: '看看你头顶现在的星座', go: today),
-      if (DaysFirst.widgets()) (id: 'widget', icon: Ph.squaresFour, title: '把月亮放到桌面', sub: '小组件：不打开也看得到', go: () => _widgetHow(context)),
-      if (!s.care) (id: 'body', icon: Ph.path, title: '断食时身体会经过什么', sub: '一段一页，先看看也行', go: stages),
-      if (s.friends.enabled) (id: 'friends', icon: Ph.users, title: '叫上一个搭子', sub: '一个人也行，两个人更有意思', go: () => s.goTab?.call(2)),
+      if (stars) (id: 'sky', icon: Ph.cn(Ph.star, LineIcon.star), title: l('Hold the sky', '按住星空'), sub: l('See the constellations above you', '看看你头顶现在的星座'), go: today),
+      if (DaysFirst.widgets()) (id: 'widget', icon: Ph.cn(Ph.squaresFour, LineIcon.grid), title: l('Add the Moon widget', '把月亮放到桌面'), sub: l('Your fast on the Home Screen', '小组件：不打开也看得到'), go: () => _widgetHow(context, l)),
+      if (!s.care) (id: 'body', icon: Ph.cn(Ph.path, LineIcon.path), title: l('See what your body does', '断食时身体会经过什么'), sub: l('Each stage of a fast, on its own page', '一段一页，先看看也行'), go: stages),
+      if (s.friends.enabled) (id: 'friends', icon: Ph.cn(Ph.users, LineIcon.friends), title: l('Fast with a friend', dz('叫上一个朋友')), sub: l('Alone is fine. Together is more fun.', '一个人也行，两个人更有意思'), go: () => s.goTab?.call(2)),
       // signing in, where there is a server and she is signed out: the same sheet as the card after a first goal
-      if (CloudCfg.ready && !s.cloud.signedIn) (id: 'account', icon: Ph.cloudUp, title: '登录，备份你的断食', sub: '换手机也带得走', go: () => frSignInSheet(context, s, save: true)),
+      if (CloudCfg.ready && !s.cloud.signedIn) (id: 'account', icon: Ph.cn(Ph.cloudUp, LineIcon.cloudUp), title: l('Sign in to back up', '登录，备份你的断食'), sub: l('Keep your fasts on a new phone', '换手机也带得走'), go: () => frSignInSheet(context, s, save: true)),
+      // Bluemoon's own, only while nothing is logged at all: bring the old fasts over (轻伴 has no Import)
+      if (!isChina && s.fasts.isEmpty) (id: 'import', icon: LineIcon.importIn, title: l('Bring your past fasts', '导入以前的断食记录'), sub: l('From Zero and other apps', '来自 Zero 和其他应用'), go: () => importSheet(context, s)),
     ];
     final rows = all;
     const hues = ['week', 'burn', 'avg', 'weight'];
@@ -1745,15 +1782,15 @@ extension _DaysFirstView on DaysState {
       padding: const EdgeInsets.fromLTRB(16, 18, 16, 16),
       edge: ink.season ? DaysSeason.hair(pal.dark) : null,
       Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text('可以先逛逛', style: TextStyle(fontSize: 20, height: 1.25, fontWeight: FontWeight.w700, letterSpacing: -.3, color: pal.label)),
+        Text(l('Take a look around', '可以先逛逛'), style: TextStyle(fontSize: 20, height: 1.25, fontWeight: FontWeight.w700, letterSpacing: -.3, color: pal.label)),
         const SizedBox(height: 3),
-        Text(run == null ? '这些现在就能看，不用等断食。' : '这些现在就能看。', key: const ValueKey('firstLead'), style: TextStyle(fontSize: 14, height: 1.4, color: pal.label2)),
+        Text(run == null ? l('Ready now, no fast needed.', '这些现在就能看，不用等断食。') : l('Try these while you fast.', '这些现在就能看。'), key: const ValueKey('firstLead'), style: TextStyle(fontSize: 14, height: 1.4, color: pal.label2)),
         const SizedBox(height: 8),
         for (final (i, r) in rows.indexed) ...[
           if (i > 0) Padding(padding: const EdgeInsets.only(left: 48), child: Container(height: .5, color: pal.label.withValues(alpha: pal.dark ? .16 : .1))),
           Semantics(
             button: true,
-            label: '${r.title}，${r.sub}',
+            label: '${r.title}${zh ? '，' : ', '}${r.sub}',
             excludeSemantics: true,
             child: GestureDetector(
               key: ValueKey('firstRow_${r.id}'),
@@ -1805,7 +1842,7 @@ extension _DaysFirstView on DaysState {
                 height: 50,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(color: pal.label, borderRadius: BorderRadius.circular(25)),
-                child: Text('开始断食', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: ink.onInk)),
+                child: Text(l('Start a fast', '开始断食'), style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: ink.onInk)),
               ),
             ),
           ),
@@ -1815,15 +1852,15 @@ extension _DaysFirstView on DaysState {
   }
 
   /// How the widget gets onto the Home Screen: no app can open the system's own list, so three plain steps.
-  void _widgetHow(BuildContext context) {
+  void _widgetHow(BuildContext context, String Function(String, String) l) {
     final look = CnBodyLook.of(SkyScope.of(context), Palette.of(context));
     showSheet(
       context,
       look: look.sheet,
       (c) => look.wrap(Builder(builder: (c) {
-        final p = Palette.of(c), steps = DaysFirst.widgetSteps(HomeWidgets.iosMajor());
+        final p = Palette.of(c), steps = DaysFirst.widgetSteps(HomeWidgets.iosMajor(), zh: l('', 'zh') == 'zh', android: !isChina && defaultTargetPlatform == TargetPlatform.android);
         return Column(key: const ValueKey('widgetHow'), crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-          const SheetHead('把月亮放到桌面', lede: '不打开轻伴，在桌面上也能看到月亮。'),
+          SheetHead(l('Add the Moon widget', '把月亮放到桌面'), lede: l('See your fast without opening Bluemoon.', '不打开轻伴，在桌面上也能看到月亮。')),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
             child: Container(
@@ -1860,7 +1897,7 @@ extension _DaysFirstView on DaysState {
                   height: 50,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(color: p.label, borderRadius: BorderRadius.circular(25)),
-                  child: Text('知道了', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: p.card)),
+                  child: Text(l('Got it', '知道了'), style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: p.card)),
                 ),
               ),
             ),

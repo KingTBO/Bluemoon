@@ -7,7 +7,7 @@
 // Its limits, held here: nothing made up; the page of a stage says nothing "now" or "passed" before a fast has begun
 // and never lists a stage beyond the plan; no row for the body in Care mode; the sky's row only while Today has stars,
 // the widget's only on an iPhone, signing in only signed out; no button to start once a fast runs; no ticks or counts
-// on the rows; gone for good once a fast is finished; Bluemoon's Days is as it was.
+// on the rows; gone for good once a fast is finished. Bluemoon has the card since 0.340.0 (bluemoon_days_test.dart).
 import 'package:fasting_app/core/core.dart';
 import 'package:fasting_app/core/edition.dart';
 import 'package:fasting_app/cloud/cloud.dart';
@@ -252,13 +252,6 @@ void main() {
       ]);
       expect(k('firstPath'), findsNothing);
       expect(k('daysTotals'), findsOneWidget);
-    });
-
-    testWidgets('Bluemoon keeps its Days', (t) async {
-      await openDays(t, fasts: const [], china: false);
-      expect(k('firstPath'), findsNothing);
-      expect(k('firstLook'), findsNothing);
-      expect(k('firstUse'), findsOneWidget);
     });
   });
 

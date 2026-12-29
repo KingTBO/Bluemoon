@@ -8,7 +8,7 @@
 // Its limits, held here: fat burning counts from the 12th hour and no further than her own goal, with no record and
 // nothing to compare; none of it in Care mode or on a plan of 12 hours or less; an early end is never red and has no
 // mark; her weight is kept only when she asks, once a day, never in Care mode, and never leaves the phone with a
-// widget; Bluemoon's Days is as it was.
+// widget. Bluemoon has the page since 0.340.0: test/bluemoon_days_test.dart.
 import 'dart:convert';
 import 'dart:math' as math;
 
@@ -94,12 +94,12 @@ String _seed({List<Map<String, dynamic>>? fasts, Map<String, dynamic>? body, boo
       if (body != null) 'body': {...body, 'at': _ms(2026, 12, 1, 8, 0), if (body['start'] != null && body['log'] == null) 'kgAt': _ms(2026, 12, 20, 8, 0)},
     });
 
-Future<Store> _store({List<Map<String, dynamic>>? fasts, Map<String, dynamic>? body = weight, bool care = false, String plan = '16', int customH = 16, String? name = '小满', bool dark = false, bool china = true, String? usual, Map<String, dynamic>? cur, bool signed = true}) async {
+Future<Store> _store({List<Map<String, dynamic>>? fasts, Map<String, dynamic>? body = weight, bool care = false, String plan = '16', int customH = 16, String? name = '小满', bool dark = false, bool china = true, String? lang, String? usual, Map<String, dynamic>? cur, bool signed = true}) async {
   editionOverride = china ? Edition.china : null;
   if (china) CloudCfg.cnForTests = ('https://cn.example.com', 'k');
   Cloud.client = FakeSupabase().client;
   SharedPreferences.setMockInitialValues({
-    'lightly:v1': _seed(fasts: fasts, body: body, care: care, plan: plan, customH: customH, name: name, dark: dark, lang: china ? 'zh' : 'en', usual: usual, cur: cur),
+    'lightly:v1': _seed(fasts: fasts, body: body, care: care, plan: plan, customH: customH, name: name, dark: dark, lang: lang ?? (china ? 'zh' : 'en'), usual: usual, cur: cur),
     if (signed) 'lightly:auth': jsonEncode({...signedIn, 'email': '', 'phone': '8613800138000'}),
     // signed out, she has answered the first welcome's agreement
     if (!signed && china) 'qingban:consent': 'yes',
@@ -112,11 +112,11 @@ Future<Store> _store({List<Map<String, dynamic>>? fasts, Map<String, dynamic>? b
 
 /// Opens 轻伴's Days at [at] on a phone of [size].
 Future<Store> openDays(WidgetTester t,
-    {DateTime? at, List<Map<String, dynamic>>? fasts, Map<String, dynamic>? body = weight, bool care = false, String plan = '16', int customH = 16, String? name = '小满', bool dark = false, bool china = true, bool reduce = false, bool contrast = false, Size size = const Size(393, 852), String? usual, Map<String, dynamic>? cur, bool signed = true}) async {
+    {DateTime? at, List<Map<String, dynamic>>? fasts, Map<String, dynamic>? body = weight, bool care = false, String plan = '16', int customH = 16, String? name = '小满', bool dark = false, bool china = true, String? lang, bool reduce = false, bool contrast = false, Size size = const Size(393, 852), String? usual, Map<String, dynamic>? cur, bool signed = true}) async {
   pinNow(at ?? at0, t);
   // the clock of these tests is Oslo's: by day the place stands there too, so that the sun is up over it
   _lon = at == noon0 || at == DateTime(2027, 2, 20, 13, 10) ? 15 : 121.5;
-  final s = await _store(fasts: fasts, body: body, care: care, plan: plan, customH: customH, name: name, dark: dark, china: china, usual: usual, cur: cur, signed: signed);
+  final s = await _store(fasts: fasts, body: body, care: care, plan: plan, customH: customH, name: name, dark: dark, china: china, lang: lang, usual: usual, cur: cur, signed: signed);
   await t.binding.setSurfaceSize(size);
   t.view.physicalSize = size * t.view.devicePixelRatio;
   addTearDown(t.view.resetPhysicalSize);
@@ -1265,15 +1265,6 @@ void main() {
   });
 
   group('where it is not', () {
-    testWidgets('Bluemoon keeps its Days', (t) async {
-      await openDays(t, china: false);
-      expect(newDays, isFalse);
-      expect(k('daysHello'), findsNothing);
-      expect(k('cnTiles'), findsNothing);
-      expect(k('calDay'), findsNothing);
-      expect(k('stAvg'), findsOneWidget);
-    });
-
     testWidgets('with the switch off 轻伴 has the page of 0.316', (t) async {
       newDaysOn = false;
       await openDays(t);
@@ -1654,10 +1645,10 @@ void main() {
       expect(k('springCal'), findsNothing);
       expect(find.byType(LanternCell), findsNothing);
       expect(txt(t, 'daysHelloSub'), '和轻伴的第 30 天 · 冬月十八');
-      // Bluemoon in the same weeks has its own Days
+      // Bluemoon in the same weeks has its everyday page
       await openDays(t, at: at, fasts: feb(), china: false);
       expect(k('springCal'), findsNothing);
-      expect(k('daysHello'), findsNothing);
+      expect(txt(t, 'daysHello'), 'Good afternoon, 小满');
       expect(find.byType(LanternCell), findsNothing);
       expect(find.textContaining('节后轻断'), findsNothing);
     });

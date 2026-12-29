@@ -94,6 +94,12 @@ void main() {
     expect(s.hintsDone.last, 'plan');
     expect(k('hintSky'), findsNothing);
 
+    // while the fast runs the pill says how long it has run, so the sky's hint waits for its end (0.340.0)
+    await visit(t, s);
+    expect(k('navFasted'), findsOneWidget);
+    expect(k('hintSky'), findsNothing);
+    s.cur = null;
+
     await visit(t, s);
     expect(k('hintSky'), findsOneWidget, reason: 'step 5: the sky pill');
     expect(t.getRect(k('hintSky')).left, 16);
@@ -251,6 +257,7 @@ void main() {
     expect(find.text('你的计划'), findsOneWidget);
     expect(find.text('随时点这里调整时长。'), findsOneWidget);
     s.hintsDone = ['start', 'body', 'pull', 'plan'];
+    s.cur = null; // the pill names the place again
     await visit(t, s);
     expect(find.textContaining('日出 '), findsWidgets);
     expect(find.text('月亮和太阳，跟着夜城今天的天空走。'), findsOneWidget);

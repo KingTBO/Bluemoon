@@ -362,7 +362,7 @@ void main() {
     });
 
     testWidgets('Bluemoon has the picture of the day too, in English and the phone\'s own colours: the same ring (0.313.0)', (t) async {
-      await openFast(t, at: DateTime(2027, 1, 10, 22, 0), china: false, season: false, place: shangqiu);
+      await openFast(t, at: DateTime(2027, 1, 10, 22, 0), inH: null, lastH: 20, china: false, season: false, place: shangqiu);
       await open(t, 'navSky');
       expect(find.text('Moon and sun'), findsOneWidget);
       expect(inSheet(find.textContaining('The top shows the next sunrise or sunset')), findsOneWidget);
@@ -393,7 +393,7 @@ void main() {
 
     for (final (w, h) in [(360.0, 780.0), (430.0, 932.0), (375.0, 667.0)]) {
       testWidgets('Bluemoon\'s ring on a ${w.round()} x ${h.round()} phone, by day in dark mode: nothing overflows', (t) async {
-        await openFast(t, at: DateTime(2027, 6, 21, 13, 0), china: false, season: false, place: shangqiu, size: Size(w, h), dark: true);
+        await openFast(t, at: DateTime(2027, 6, 21, 13, 0), inH: null, lastH: 20, china: false, season: false, place: shangqiu, size: Size(w, h), dark: true);
         await open(t, 'navSky');
         final ring = t.widget<DayRing>(k('skyRing'));
         expect(dayRingAt(ring.rise, ring.set, ring.hour).up, isTrue);

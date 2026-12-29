@@ -33,6 +33,12 @@ class LineIcon extends StatelessWidget {
   static const minus = 'M5.5 12h13';
   // a bowl with steam: "Eating again" after a long fast (lib/screens/eat_again.dart)
   static const bowl = 'M3.5 11.5h17a8.5 8.5 0 0 1-17 0z|M8.5 5v3M12 3.5v4.5M15.5 5v3';
+  // Days before a first fast (0.340.0): the sky to hold, the widget, the stages of a fast, the backup, the import
+  static const star = 'M12 3.6l2.55 5.2 5.75.83-4.15 4.05.98 5.72L12 16.7l-5.13 2.7.98-5.72L3.7 9.63l5.75-.83z';
+  static const grid = 'M5 4H9.5A1 1 0 0 1 10.5 5V9.5A1 1 0 0 1 9.5 10.5H5A1 1 0 0 1 4 9.5V5A1 1 0 0 1 5 4Z|M14.5 4H19A1 1 0 0 1 20 5V9.5A1 1 0 0 1 19 10.5H14.5A1 1 0 0 1 13.5 9.5V5A1 1 0 0 1 14.5 4Z|M5 13.5H9.5A1 1 0 0 1 10.5 14.5V19A1 1 0 0 1 9.5 20H5A1 1 0 0 1 4 19V14.5A1 1 0 0 1 5 13.5Z|M14.5 13.5H19A1 1 0 0 1 20 14.5V19A1 1 0 0 1 19 20H14.5A1 1 0 0 1 13.5 19V14.5A1 1 0 0 1 14.5 13.5Z';
+  static const path = 'c 5.5 18.5 2|c 18.5 5.5 2|M7.5 18.5H16A3.25 3.25 0 0 0 16 12H8A3.25 3.25 0 0 1 8 5.5H16.5';
+  static const cloudUp = 'M7.5 18.5A4.3 4.3 0 0 1 7 9.93A5.4 5.4 0 0 1 17.4 10.6A4 4 0 0 1 17 18.5|M12 19.5v-6.5M9.3 15.4l2.7-2.7 2.7 2.7';
+  static const importIn = 'M12 4v10M8.2 10.4l3.8 3.8 3.8-3.8|M4.5 15v2.5A2.5 2.5 0 0 0 7 20H17A2.5 2.5 0 0 0 19.5 17.5V15';
   // a phone with the Moon rising in it: make the close-up the phone's wallpaper (Android); the second fills the Moon in
   static const wallpaper = 'M9.5 2.5H14.5A3 3 0 0 1 17.5 5.5V18.5A3 3 0 0 1 14.5 21.5H9.5A3 3 0 0 1 6.5 18.5V5.5A3 3 0 0 1 9.5 2.5Z|M6.6 16.4a7.6 7.6 0 0 1 10.8 0';
   static const wallpaperOn = 'M6.6 16.4a7.6 7.6 0 0 1 10.8 0v2.1a3 3 0 0 1-3 3h-4.8a3 3 0 0 1-3-3z';

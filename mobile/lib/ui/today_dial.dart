@@ -791,14 +791,13 @@ class _End extends StatelessWidget {
   }
 }
 
-/// 开始 ✎ · 还剩 (or 已超出, or in Bluemoon Fasted after a tap) · 完成, on the 16 pt margins.
+/// 开始 ✎ · 还剩 (or 已超出) · 完成, on the 16 pt margins.
 class QbTimes extends StatelessWidget {
   final SkyTheme c;
   final String a, b, midCap, mid;
   final bool gA, gB;
   final VoidCallback onEdit;
-  final VoidCallback? onMid;
-  const QbTimes({super.key, required this.c, required this.a, required this.b, required this.gA, required this.gB, required this.midCap, required this.mid, required this.onEdit, this.onMid});
+  const QbTimes({super.key, required this.c, required this.a, required this.b, required this.gA, required this.gB, required this.midCap, required this.mid, required this.onEdit});
   // one row in a fixed height: larger text grows as far as the row holds (0.288.0)
   @override
   Widget build(BuildContext context) => MediaQuery.withClampedTextScaling(maxScaleFactor: 1.2, child: _row(Lang.of(context)));
@@ -818,18 +817,11 @@ class QbTimes extends StatelessWidget {
               Semantics(label: zh ? '完成 $b' : 'Finish $b', excludeSemantics: true, child: _End(key: const ValueKey('qbEnd'), c: c, cap: zh ? '完成' : 'Finish', time: b, moon: gB, right: true)),
             ]),
             Semantics(
-              button: onMid != null,
               label: '$midCap $mid',
               excludeSemantics: true,
-              // with nothing to swap it lets a touch through: it lies over the end of the start, where the pencil is
+              // it lets a touch through: it lies over the end of the start, where the pencil is
               child: IgnorePointer(
-                ignoring: onMid == null,
-                child: GestureDetector(
-                  key: const ValueKey('qbMid'),
-                  onTap: onMid,
-                  behavior: HitTestBehavior.opaque,
-                  child: Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: _End(c: c, cap: midCap, time: mid)),
-                ),
+                child: Padding(key: const ValueKey('qbMid'), padding: const EdgeInsets.symmetric(horizontal: 12), child: _End(c: c, cap: midCap, time: mid)),
               ),
             ),
           ]),
