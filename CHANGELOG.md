@@ -6,6 +6,7 @@ Categories: **feature**, **fix**, **design**, **copy**, **docs**, **performance*
 
 ## 0.128.8
 - **copy** Three corrections in the Privacy Policy, English and 中文, so it says what the app does today. A Cheer is not anonymous: everyone in the group can see who cheered whom that day (the page said you never see from whom). Notifications are described: Cheers and Pokes from friends, what they carry, the token kept for them, Google Firebase Cloud Messaging and Apple's push service as providers, how to turn them off, and the ones about your own fast, which the phone makes itself. A group holds up to 4 people and you can be in one (the page said 10 and 3); people already in more or bigger groups keep them. docs/legal.md says the same.
+- **copy** The Privacy Policy describes Send feedback (Tengbo, 30 Dec 2026, picked "Add Send feedback too, then live"): what a message carries, that it is not linked to the account, the email only when a person asks for a reply, Slack as a provider, and that it is deleted from the server after two years.
 - Tested: each sentence checked against the app and the database files (0.340.0); the page read in English and 中文 at phone width.
 
 ## 0.128.7
