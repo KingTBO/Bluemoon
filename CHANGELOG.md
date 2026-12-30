@@ -4,6 +4,11 @@ Bluemoon (轻伴), formerly Lightly. Every change that reaches GitHub gets a ver
 
 Categories: **feature**, **fix**, **design**, **copy**, **docs**, **performance**, **chore**. Version numbers are `0.MINOR.PATCH` until the first public launch: a feature or visible design change bumps MINOR, a fix, copy, docs or chore change bumps PATCH. Versions up to 0.19.2 were assigned afterwards from the commit history, so they are approximate; each has a git tag and a labelled issue.
 
+## 0.128.8
+- **copy** Three corrections in the Privacy Policy, English and 中文, so it says what the app does today. A Cheer is not anonymous: everyone in the group can see who cheered whom that day (the page said you never see from whom). Notifications are described: Cheers and Pokes from friends, what they carry, the token kept for them, Google Firebase Cloud Messaging and Apple's push service as providers, how to turn them off, and the ones about your own fast, which the phone makes itself. A group holds up to 4 people and you can be in one (the page said 10 and 3); people already in more or bigger groups keep them. docs/legal.md says the same.
+- **copy** The Privacy Policy describes Send feedback (Tengbo, 30 Dec 2026, picked "Add Send feedback too, then live"): what a message carries, that it is not linked to the account, the email only when a person asks for a reply, Slack as a provider, and that it is deleted from the server after two years.
+- Tested: each sentence checked against the app and the database files (0.340.0); the page read in English and 中文 at phone width.
+
 ## 0.128.7
 - **copy** The Privacy Policy says that Bluemoon keeps the weights a person writes down in Days (asked by Tengbo, 29 Dec 2026, with native 0.340.0, which brings the weight card to Days). One addition in "Health-related information", in English and 中文: each weight is kept with its date so past weights can be seen, only for the person, in the backup when signed in, and deleted when the weight in About you is removed. The date at the top is new; nothing else on the page changed.
 - Tested: the page read in English and 中文 at phone width. The public-copy unit test fails on `main` before and after this change, on a line this change does not touch.
