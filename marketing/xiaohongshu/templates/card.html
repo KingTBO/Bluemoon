@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<!-- One page draws every card. render.mjs opens it with window.CARD set (the card's data, the colours from tokens.json,
+     the font files) and photographs it. base.css holds what every card shares, layouts.css one block per template,
+     card.js builds the page from the data and checks it (overflow, safe margins). -->
+<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="layouts.css">
+</head>
+<body>
+<canvas id="grain"></canvas>
+<script src="card.js"></script>
+</body>
+</html>

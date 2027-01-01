@@ -1,6 +1,6 @@
 # Releasing
 
-Every change that goes to GitHub (the code lives at https://github.com/KingTBO/Bluemoon; a backup copy is at https://gitlab.com/lightly-group/lightly-fasting-app, which is not deployed) follows this, no exceptions. If GitHub is ever unavailable again, push to the GitLab backup (and point the Cloudflare build at it) and read pull request as merge request; the labels are the same.
+Every change that goes to GitHub (the code lives at https://github.com/KingTBO/Bluemoon; a backup copy is at https://gitlab.com/lightly-group/lightly-fasting-app, which is not deployed) follows this, with one exception since 2026-12-15: a pull request that changes only `marketing/` carries no version number and no CHANGELOG entry (CLAUDE.md, "Release rules"). If GitHub is ever unavailable again, push to the GitLab backup (and point the Cloudflare build at it) and read pull request as merge request; the labels are the same.
 
 1. **Version.** Bump the version in `js/version.js` (`0.MINOR.PATCH`). A feature or visible design change bumps MINOR; a fix, copy, docs or chore change bumps PATCH. Bump `V` in `sw.js` so installed copies update.
 2. **Description.** Add an entry at the top of `CHANGELOG.md` in plain language, saying what people will see, with its category (feature, fix, design, copy, docs, performance, chore).

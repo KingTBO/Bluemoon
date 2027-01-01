@@ -26,7 +26,9 @@ The native app in `mobile/` (Flutter, Android and iPhone; layout in [mobile/READ
 
 Native: CLAUDE.md, Testing. The web app's commands moved to [docs/web-app.md](docs/web-app.md#run-and-test).
 
-## Release rules (every change, no exceptions)
+## Release rules (every change; one exception, `marketing/`)
+
+The one exception (Tengbo, 2026-12-15): a pull request that changes only files under `marketing/` carries no version number and no CHANGELOG entry; the rest of the rules still hold. It is written out in CLAUDE.md, "Release rules".
 
 1. **Version.** Bump `js/version.js` (`0.MINOR.PATCH`), `mobile/pubspec.yaml` (`version: 0.158.0+158000`), `mobile/lib/ui/version.dart` and the `V` cache name in `sw.js` (for example `lightly-v78` to `lightly-v79`); `mobile/test/version_test.dart` checks the first three match. A feature or visible design change bumps MINOR; a fix, copy, docs or chore change bumps PATCH. Check the top of CHANGELOG.md on the latest native branch and the open pull requests into it for the current version; another pull request may have taken the next one. If two pull requests clash, the one merged second renumbers.
 2. **Changelog.** Add an entry at the top of `CHANGELOG.md` in plain language, saying what people will see, with its category: feature, fix, design, copy, docs, performance, or chore.

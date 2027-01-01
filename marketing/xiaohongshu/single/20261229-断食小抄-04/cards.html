@@ -1,0 +1,34 @@
+<!doctype html><meta charset="utf-8"><body style="margin:0"><canvas id="c"></canvas><script>
+// 12/29「断食小抄・04」7 张（Tengbo 2026-12-18 00:16 的说明，见 说明-Tengbo.md）。纯平底，三种颜色，不画纹理。
+// 字重按常设规矩：大字 900（封面大字、小标题、反差大字），提问卡 700，其余 600（Tengbo 12/17「以后就记住」）。
+// 每行按墨迹定位：top = 墨迹顶端；left = 墨迹左端；center = 墨迹居中到 540。汉字和数字/字母之间自动留 1/4 字宽，不打空格。
+const P = '#FBF6EC', INK = '#2E2D2A', RED = '#B7312C', W = 1080, H = 1440, LAT = /[0-9A-Za-z+]/;
+let ready;
+const fonts = () => ready ||= (async () => { const f = new FontFace('S', 'url(../../.fonts/NotoSerifSC-VF.ttf)', { weight: '200 900' }); await f.load(); document.fonts.add(f); })();
+window.draw = async (card, s) => {
+  await fonts();
+  const c = document.getElementById('c'); c.width = W * s; c.height = H * s; const x = c.getContext('2d'); x.scale(s, s);
+  const dark = !!card.dark, bg = dark ? INK : P, fg = dark ? P : INK;
+  x.fillStyle = bg; x.fillRect(0, 0, W, H); x.textBaseline = 'alphabetic';
+  const out = { lines: [] };
+  const meas = (text, px, wt, track) => { x.font = `${wt} ${px}px S`; const ch = [...text]; let pen = 0; const g = [];
+    ch.forEach((t, i) => { if (i) pen += track * px + (LAT.test(ch[i - 1]) !== LAT.test(t) ? .25 * px : 0); const m = x.measureText(t); g.push({ t, at: pen, m }); pen += m.width; });
+    const l = g[0], z = g[g.length - 1]; return { g, inkL: l.at - l.m.actualBoundingBoxLeft, inkR: z.at + z.m.actualBoundingBoxRight, asc: Math.max(...g.map(q => q.m.actualBoundingBoxAscent)), desc: Math.max(...g.map(q => q.m.actualBoundingBoxDescent)) }; };
+  const line = l => {
+    let px = l.px;
+    if (l.fitW) { for (let k = 0; k < 6; k++) { const q = meas(l.text, px, l.wt, l.track || 0); px = px * l.fitW / (q.inkR - q.inkL); } px = Math.round(px * 2) / 2; }
+    const q = meas(l.text, px, l.wt, l.track || 0), w = q.inkR - q.inkL;
+    const x0 = l.center ? 540 - w / 2 - q.inkL : l.left - q.inkL, base = l.top + q.asc;
+    x.font = `${l.wt} ${px}px S`; x.fillStyle = fg; q.g.forEach(o => x.fillText(o.t, x0 + o.at, base));
+    out.lines.push({ key: l.key, text: l.text, px, wt: l.wt, top: l.top, inkL: +(x0 + q.inkL).toFixed(1), inkR: +(x0 + q.inkR).toFixed(1), w: +w.toFixed(1) });
+  };
+  // 栏目条：红线 (96,146) 63×6（反差卡上米白）；字 40 号，左端在 183，竖直中心对红线中心 149
+  x.fillStyle = dark ? P : RED; x.fillRect(96, 146, 63, 6);
+  { const q = meas(card.label, 40, 600, card.labelTrack), base = 149 + (q.asc - q.desc) / 2, x0 = 183 - q.inkL;
+    x.font = '600 40px S'; x.fillStyle = fg; q.g.forEach(o => x.fillText(o.t, x0 + o.at, base));
+    out.label = { inkL: +(x0 + q.inkL).toFixed(1), inkR: +(x0 + q.inkR).toFixed(1), top: +(base - q.asc).toFixed(1), bottom: +(base + q.desc).toFixed(1) }; }
+  if (card.rule) { x.fillStyle = INK; x.fillRect(96, card.rule, 870, 1); out.rule = card.rule; }
+  card.lines.forEach(line);
+  return out;
+};
+</script>

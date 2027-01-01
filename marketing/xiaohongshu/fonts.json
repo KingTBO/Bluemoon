@@ -1,0 +1,23 @@
+{
+  "_note": "只用开源可商用字体，全部 SIL Open Font License 1.1。render.mjs 用 @font-face 直接读字体文件，不靠系统字体，所以 Linux 上不会出方块字。download 里的字体不进仓库（25 MB），第一次渲染时按 url 下载到 .fonts/ 并核对 sha256。",
+  "fonts": [
+    {
+      "family": "XHS Song",
+      "name": "思源宋体 / Noto Serif SC（可变字重 200–900）",
+      "weight": "200 900",
+      "download": {
+        "file": ".fonts/NotoSerifSC-VF.ttf",
+        "url": "https://raw.githubusercontent.com/google/fonts/99c71a05dd6b9e1224bd42d3ecef52ad91f72f65/ofl/notoserifsc/NotoSerifSC%5Bwght%5D.ttf",
+        "sha256": "050080d9255a86808f2945bffac582b31ef32bc36411ce29563b4961670c66f9"
+      },
+      "license": "SIL OFL 1.1，© 2017-2024 Adobe；许可证全文在仓库 mobile/assets/fonts/OFL-NotoSerifSC.txt"
+    },
+    {
+      "family": "XHS Brush",
+      "name": "马善政毛笔楷书 / Ma Shan Zheng（仓库里已有的子集，只含「轻伴」、二十四节气名和春夏秋冬）",
+      "weight": "400",
+      "repo": "mobile/assets/fonts/QingbanBrush.ttf",
+      "license": "SIL OFL 1.1；许可证全文在仓库 mobile/assets/fonts/OFL-MaShanZheng.txt；要加新字先跑 mobile/tool/cn_fonts.sh"
+    }
+  ]
+}

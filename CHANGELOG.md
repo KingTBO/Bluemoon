@@ -1,6 +1,6 @@
 # Changelog
 
-Bluemoon (轻伴), formerly Lightly. Every change that reaches GitHub gets a version number, a plain description and a category. Newest first. See [RELEASING.md](RELEASING.md) for the rules.
+Bluemoon (轻伴), formerly Lightly. Every change that reaches GitHub gets a version number, a plain description and a category (one exception since 2026-12-15: a pull request that changes only `marketing/`, see CLAUDE.md, "Release rules"). Newest first. See [RELEASING.md](RELEASING.md) for the rules.
 
 Categories: **feature**, **fix**, **design**, **copy**, **docs**, **performance**, **chore**. Version numbers are `0.MINOR.PATCH` until the first public launch: a feature or visible design change bumps MINOR, a fix, copy, docs or chore change bumps PATCH. Versions up to 0.19.2 were assigned afterwards from the commit history, so they are approximate; each has a git tag and a labelled issue.
 
