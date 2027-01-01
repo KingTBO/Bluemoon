@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Moon wallpaper (MoonWallpaper.kt). Kept apart from strings.xml, which tool/apply_brand.dart writes. -->
+<resources>
+    <string name="wp_label">Moon</string>
+    <string name="wp_desc">The real Moon, lit as far as your fast has come. The Sun by day.</string>
+</resources>

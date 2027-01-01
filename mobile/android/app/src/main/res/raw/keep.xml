@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The notification sounds (lib/native/sounds.dart, docs/sounds.md) are only named in code and by the cheer push,
+     so resource shrinking must keep them. -->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:keep="@raw/bm_*" />

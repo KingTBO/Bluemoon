@@ -1,0 +1,9 @@
+GeoNames (where the cities and counties of China lie)
+https://www.geonames.org
+
+The places of China's cities and counties in this app are from the GeoNames geographical database, licensed under the Creative Commons Attribution 4.0 International licence:
+https://creativecommons.org/licenses/by/4.0/
+
+What was changed: of each city, county-level city, county, banner or outlying district only the place of its seat was kept, rounded to a hundredth of a degree. The Chinese names are the official ones, taken from Administrative-divisions-of-China by modood (https://github.com/modood/Administrative-divisions-of-China); the English names are their pinyin.
+
+The data is used on the phone only, to name the city a shared location is in. Nothing is looked up online.

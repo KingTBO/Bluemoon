@@ -1,0 +1,9 @@
+include: package:flutter_lints/flutter.yaml
+
+analyzer:
+  exclude:
+    - build/**
+    - android/**
+    - ios/**
+    # 轻伴's one-tap SDK file: compiled only on the China build machine, where ali_auth is added (lib/cn/one_tap.dart)
+    - lib/cn/one_tap_ali.dart

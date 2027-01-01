@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Firebase project of the Cheer notifications (docs/push.md), as Google's google-services plugin would write it from
+     google-services.json, without the plugin. Firebase reads these when a notification arrives while the app is closed.
+     Not secrets: they only name the project and the app. Same values as lib/native/firebase_cfg.dart. -->
+<resources>
+    <string name="google_app_id" translatable="false">1:192911569284:android:a017c32c89be41e71dedd1</string>
+    <string name="gcm_defaultSenderId" translatable="false">192911569284</string>
+    <string name="google_api_key" translatable="false">AIzaSyA8lF-HkYr7T8P8ojh0z3YD5oD2HrckwRc</string>
+    <string name="project_id" translatable="false">bluemoon-fasting</string>
+    <string name="google_storage_bucket" translatable="false">bluemoon-fasting.firebasestorage.app</string>
+</resources>
