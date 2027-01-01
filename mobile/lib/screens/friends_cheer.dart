@@ -83,7 +83,12 @@ const _glintAt = [(-130.0, 33.0, 4.2), (-62.0, 35.0, 3.8), (-96.0, 41.0, 3.0), (
 class CheerGlints extends CustomPainter {
   final Map<String, Offset> at;
   final Map<String, int> n;
-  CheerGlints(this.at, this.n);
+
+  /// Round a face in a list (轻伴's page under the painting, 0.344.0): close on its right rim, between the face and the name,
+  /// clear of the crown at its upper left and of the rows above and below.
+  final bool tight;
+  CheerGlints(this.at, this.n, {this.tight = false});
+  static const _tightAt = [(-42.0, 24.0, 3.6), (-8.0, 25.0, 3.0), (24.0, 24.0, 2.6), (-74.0, 24.0, 2.6)];
   @override
   void paint(Canvas c, Size s) {
     final halo = Paint()
@@ -93,8 +98,9 @@ class CheerGlints extends CustomPainter {
     for (final e in n.entries) {
       final o = at[e.key];
       if (o == null) continue;
-      for (var i = 0; i < math.min(e.value, _glintAt.length); i++) {
-        final (deg, r, size) = _glintAt[i];
+      final spots = tight ? _tightAt : _glintAt;
+      for (var i = 0; i < math.min(e.value, spots.length); i++) {
+        final (deg, r, size) = spots[i];
         final p = o + Offset(math.cos(deg * math.pi / 180) * r, math.sin(deg * math.pi / 180) * r);
         c.drawCircle(p, size * 1.3, halo);
         c.drawPath(sparkle(p, size), fill);
@@ -103,7 +109,7 @@ class CheerGlints extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(CheerGlints o) => o.n.toString() != n.toString() || o.at.length != at.length;
+  bool shouldRepaint(CheerGlints o) => o.n.toString() != n.toString() || o.at.length != at.length || (tight && o.at.toString() != at.toString());
 }
 
 /// A: the shooting stars (0.152.0, "Cheer that you can't miss", Tengbo's testers: "really easy to be missed"). A cheer you send

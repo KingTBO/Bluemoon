@@ -314,6 +314,13 @@ package ("所有的都必须要打包设计"): `/mnt/project-files/fasting-app/c
 Tengbo, 2026-12-06: "朋友这个功能 在国外…设计星座对吧 但是在国内 可以是中国的24节气！" and "要有中国元素的特色设计 要体现出东方的艺术美学
 还有就是要有中国本土特色". He picked look "A+C" from pictures (all 24: /mnt/project-files/fasting-app/china/solar-terms-all-24.png).
 
+- **Under a painting since 0.344.0 (Tengbo, 2027-01-01, picked "乙 节气画").** The everyday page is the term's painting over a sheet
+  of paper: the painting follows the sky of the minute as Today does, with the real Moon or Sun in it, the term's name in
+  brush, its seal and the 候; the group's name, the chosen day, the week and the people as rows stand on the sheet
+  (`lib/screens/friends_hero.dart`, `lib/ui/term_art.dart`, the 24 paintings from `tool/term_art`). The story and what was
+  chosen here are in `docs/design-decisions.md`, "Friends"; the limits are in CLAUDE.md, "Design rules". The paper sky
+  described under "Which mansion" and "The look" below is the page before: it stays in 节后轻断季 (with its 花灯), with
+  Increase Contrast, and behind the switch `FrHero.on`. "Which term" holds for both.
 - **同辉 (0.259.0, Tengbo picked "甲 · 朱线 + 红印「同辉」", 2026-12-14):** on a day when everyone in the group who is not resting
   (at least two people) reached their own goal (since 0.266.1; before, only those who fasted counted), the 宿's lines between people turn 朱砂 red, the seal 同辉 is pressed at the foot of
   the right-hand column (a painting's 落款; no star of any term comes there) and the header says 今夜同辉, with a red dot
