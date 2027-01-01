@@ -87,6 +87,11 @@ class QbToday {
   /// points they shift as the phone leans (iPhone only).
   static bool orbits = true, peek = true, spin = true, tilt = true;
 
+  /// A cheat day and time off are laid out as every other day (0.343.0; Tengbo, 2027-01-01, picked "乙 一张卡说完"):
+  /// the large moon and one card that says until when, with the way back a quiet word at its top right. False brings
+  /// the page before back: the bar over a small moon, the words on the sky and the streak's own card.
+  static bool offCard = true;
+
   /// The two orbits, from the disc's centre: the near one is where the stage now rides, the far one fifteen points on.
   /// Both stay inside [reach], so the page lays out as it did.
   static double orbR(double box, int n) => box * 84 / 236 + (n == 0 ? 30 : 45) * k(box);
@@ -858,7 +863,15 @@ class QbRest extends StatelessWidget {
 
   /// The lower row; without one (Care mode before a first fast) the card ends at the quiet line.
   final Widget? band;
-  const QbRest({super.key, required this.c, required this.label, required this.big, this.unit, this.line = '', this.last, this.onLast, this.band});
+
+  /// One quiet word at the card's top right, level with [label]: the way back from a cheat day or time off (收回,
+  /// 结束休息; 0.343.0). The label keeps as much room free on its other side, so it stays in the middle.
+  final String? action;
+  final VoidCallback? onAction;
+  const QbRest({super.key, required this.c, required this.label, required this.big, this.unit, this.line = '', this.last, this.onLast, this.band, this.action, this.onAction});
+
+  /// The action's own words end this far from the card's edge, as the lower row does.
+  static const actEdge = 18.0;
 
   @override
   Widget build(BuildContext context) {
@@ -868,6 +881,19 @@ class QbRest extends StatelessWidget {
     final un = TextStyle(fontFamily: c.paper ? cnSong : null, fontSize: 24, fontWeight: c.paper ? FontWeight.w700 : FontWeight.w600, height: 1.0, letterSpacing: 1, color: c.ink);
     final ln = TextStyle(fontSize: 15, color: c.ink2, height: 1.35, fontFeatures: _tab);
     final said = unit == null ? big : '$big $unit', zh = Lang.of(context);
+    final act = TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: c.ink2, letterSpacing: .2, height: 1.3);
+    // how wide the action's word is, so the label can leave it room on both sides and stay centred
+    var inset = 0.0;
+    final scaler = MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.1);
+    if (action != null) {
+      final tp = TextPainter(
+        text: TextSpan(text: action, style: DefaultTextStyle.of(context).style.merge(act)),
+        textDirection: TextDirection.ltr,
+        textScaler: scaler,
+      )..layout();
+      inset = math.max(0.0, tp.width + actEdge + 8 - 24);
+      tp.dispose();
+    }
     final head = Semantics(
       button: last != null,
       label: last != null ? (zh ? '$label，$said。上次断食：$last，看这次断食' : '$label, $said. Last fast: $last, open it') : '$label，$said。$line',
@@ -881,7 +907,20 @@ class QbRest extends StatelessWidget {
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 24),
             child: Column(children: [
-              Text(label, key: const ValueKey('readK'), maxLines: 1, overflow: TextOverflow.ellipsis, style: small),
+              if (action == null)
+                Text(label, key: const ValueKey('readK'), maxLines: 1, overflow: TextOverflow.ellipsis, style: small)
+              else
+                // a line too long for the room beside the word gets smaller rather than cut, in a row as tall as always
+                Padding(
+                  padding: EdgeInsets.symmetric(horizontal: inset),
+                  child: SizedBox(
+                    height: scaler.scale(13) * 1.3,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: SizedBox(height: scaler.scale(13) * 1.3, child: Text(label, key: const ValueKey('readK'), maxLines: 1, style: small)),
+                    ),
+                  ),
+                ),
               // the large line takes the room between the two small ones (8 pt above and below it), and gives way
               // first when larger text makes them taller
               Expanded(
@@ -917,18 +956,48 @@ class QbRest extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 16),
       child: QbLift(c: c, kind: QbLiftKind.card, radius: 26, blur: true, child: Container(
         key: const ValueKey('qbRest'),
-        padding: const EdgeInsets.only(top: 14, bottom: 12),
         decoration: QbToday.card(c, lit: QbLight.lift && QbLight.on(context)),
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          // its lines stand in a fixed height, as the body's do while a fast runs: larger text grows as far as that holds
-          Padding(padding: const EdgeInsets.only(top: 4), child: MediaQuery.withClampedTextScaling(maxScaleFactor: 1.1, child: head)),
-          if (band != null) ...[
-            cardLine(c, key: const ValueKey('qbRestLine')),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(18, 14, 18, 0),
-              child: SizedBox(height: 52, child: MediaQuery.withClampedTextScaling(maxScaleFactor: 1.2, child: Center(child: band!))),
+        child: Stack(children: [
+          Padding(
+            padding: const EdgeInsets.only(top: 14, bottom: 12),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              // its lines stand in a fixed height, as the body's do while a fast runs: larger text grows as far as that holds
+              Padding(padding: const EdgeInsets.only(top: 4), child: MediaQuery.withClampedTextScaling(maxScaleFactor: 1.1, child: head)),
+              if (band != null) ...[
+                cardLine(c, key: const ValueKey('qbRestLine')),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(18, 14, 18, 0),
+                  child: SizedBox(height: 52, child: MediaQuery.withClampedTextScaling(maxScaleFactor: 1.2, child: Center(child: band!))),
+                ),
+              ],
+            ]),
+          ),
+          // level with the label's line (18 pt from the card's top, about 17 pt tall), in a box a finger can hit
+          if (action != null)
+            Positioned(
+              top: 18 + 8.5 - 22,
+              right: actEdge - 14,
+              child: MediaQuery.withClampedTextScaling(
+                maxScaleFactor: 1.1,
+                child: Semantics(
+                  button: true,
+                  label: action,
+                  onTap: onAction,
+                  excludeSemantics: true,
+                  child: GestureDetector(
+                    key: const ValueKey('qbRestAct'),
+                    behavior: HitTestBehavior.opaque,
+                    onTap: onAction,
+                    child: Container(
+                      constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+                      alignment: Alignment.center,
+                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                      child: Text(action!, maxLines: 1, style: act),
+                    ),
+                  ),
+                ),
+              ),
             ),
-          ],
         ]),
       )),
     );

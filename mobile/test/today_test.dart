@@ -12,6 +12,7 @@ import 'package:fasting_app/main.dart';
 import 'package:fasting_app/screens/today_sheets.dart' show cheatSheet;
 import 'package:fasting_app/state/store.dart';
 import 'package:fasting_app/ui/fmt.dart';
+import 'package:fasting_app/ui/today_dial.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -255,7 +256,9 @@ void main() {
   });
 
   testWidgets('with today already counted, the cheat day is set for tomorrow and can be taken back', (t) async {
-    final n = DateTime.now().millisecondsSinceEpoch, y = DateTime.now();
+    // a Wednesday afternoon, so the test reads the same at any hour
+    pinNow(DateTime(2026, 12, 16, 15), t);
+    final n = Now.ms(), y = Now.dt();
     final end = math.max(DateTime(y.year, y.month, y.day, 0, 5).millisecondsSinceEpoch, n - H), today = dayKey(n), tom = addDays(today, 1);
     final s = await open(t, jsonEncode({
       'v': 1,
@@ -288,10 +291,16 @@ void main() {
     await t.tap(find.byKey(const ValueKey('act')));
     await settle(t, 800);
     expect(s.cur, isNull);
-    expect(find.text('It’s your cheat day. To fast, tap Take back at the top first.'), findsOneWidget);
+    expect(find.text('It’s your cheat day. To fast, tap Take back first.'), findsOneWidget);
     await settle(t, 6000);
-    // Today's card says so
-    expect(t.widget<Text>(find.byKey(const ValueKey('streakSub'))).data, 'Cheat day until ${nearTxt(sp.b, n, false)}');
+    // Today's card says so, once (0.343.0; Tengbo, 2027-01-01, picked "乙 一张卡说完"): until when over the day's name,
+    // with no bar over the moon, and the streak's row under it says what is left instead of the time again
+    expect(t.widget<Text>(find.byKey(const ValueKey('readK'))).data, 'Until ${nearTxt(sp.b, n, false)}');
+    expect(t.widget<Text>(find.byKey(const ValueKey('qbRestBig'))).data, 'Cheat day');
+    expect(find.text('Your streak holds today'), findsOneWidget);
+    expect(find.textContaining('Cheat day until'), findsNothing);
+    expect(t.widget<Text>(find.byKey(const ValueKey('streakSub'))).data, 'No cheat days left');
+    expect(find.text('Take back'), findsOneWidget);
     // the sheet shows when it ends, and the way back
     await t.tap(find.byKey(const ValueKey('streak')));
     await settle(t, 800);
@@ -334,23 +343,28 @@ void main() {
   });
 
   testWidgets('a cheat day closes Start until it is taken back (Tengbo, 2026-12-17), and a goal reached that day gives it back', (t) async {
-    final n = DateTime.now().millisecondsSinceEpoch, today = dayKey(n);
+    pinNow(DateTime(2026, 12, 16, 15), t);
+    final n = Now.ms(), today = dayKey(n);
     final s = await open(t, jsonEncode({
       'v': 1,
       'startedAt': n - 30 * D,
       'flex': {'bank': 0, 'mon': mondayOf(n), 'used': [today]},
     }));
-    expect(find.text('Cheat day today'), findsOneWidget);
-    expect(find.text('Your streak holds today.'), findsOneWidget);
+    // the page of every other day since 0.343.0: the day's name over "Day off" in the card, and no bar over the moon
+    expect(find.text('Cheat day today'), findsNothing);
+    expect(t.widget<Text>(find.byKey(const ValueKey('readK'))).data, 'Cheat day');
+    expect(t.widget<Text>(find.byKey(const ValueKey('qbRestBig'))).data, 'Day off');
+    // the card's quiet line: one line, so without its last full stop
+    expect(find.text('Your streak holds today'), findsOneWidget);
     // "用了就不应该再断食了": Start says to take the cheat day back first, and nothing starts
     await t.tap(find.text('Start fast'));
     await settle(t, 800);
     expect(s.cur, isNull);
-    expect(find.text('It’s your cheat day. To fast, tap Take back at the top first.'), findsOneWidget);
+    expect(find.text('It’s your cheat day. To fast, tap Take back first.'), findsOneWidget);
     expect(LiveFast.startFromLink(s, n, quiet: true), isFalse, reason: 'nor from the Lock Screen or a widget');
     await settle(t, 6000);
-    // taken back: Start opens again
-    await t.tap(find.text('Cheat day today'));
+    // taken back: Start opens again. The way there is the quiet word at the card's top right
+    await t.tap(find.byKey(const ValueKey('qbRestAct')));
     await settle(t, 1000);
     await t.tap(find.byKey(const ValueKey('cheatBack')));
     await settle(t, 1000);
@@ -358,7 +372,7 @@ void main() {
     await t.tap(find.text('Start fast'));
     await settle(t, 800);
     expect(s.cur, isNotNull);
-    expect(find.text('Cheat day today'), findsNothing, reason: 'a running fast shows as a fast');
+    expect(find.byKey(const ValueKey('qbRestAct')), findsNothing, reason: 'a running fast shows as a fast');
     // a fast already running when the day became a cheat day: ending early keeps the cheat day, a goal gives it back
     s.flex.used = [today];
     // ended early on the cheat day: the cheat day still holds the day
@@ -371,6 +385,28 @@ void main() {
     expect(s.flex.used, isEmpty);
     expect(s.flex.bank, 1);
     await settle(t, 3500);
+  });
+
+  testWidgets('with its switch off a cheat day is the page before: the bar over the moon, the words on the sky', (t) async {
+    QbToday.offCard = false;
+    addTearDown(() => QbToday.offCard = true);
+    pinNow(DateTime(2026, 12, 16, 15), t);
+    final n = Now.ms(), today = dayKey(n);
+    final s = await open(t, jsonEncode({
+      'v': 1,
+      'startedAt': n - 30 * D,
+      'flex': {'bank': 0, 'mon': mondayOf(n), 'used': [today]},
+    }));
+    expect(find.text('Cheat day today'), findsOneWidget);
+    expect(find.text('Take back'), findsOneWidget);
+    expect(find.text('Your streak holds today.'), findsOneWidget);
+    expect(find.byKey(const ValueKey('qbRest')), findsNothing);
+    expect(find.byKey(const ValueKey('qbRestAct')), findsNothing);
+    await t.tap(find.text('Cheat day today'));
+    await settle(t, 1000);
+    await t.tap(find.byKey(const ValueKey('cheatBack')));
+    await settle(t, 1000);
+    expect(s.flex.used, isEmpty);
   });
 
   testWidgets('in Care mode the card only shows the week: no cheat days, no chevron', (t) async {
