@@ -6,6 +6,12 @@ Categories: **feature**, **fix**, **design**, **copy**, **docs**, **performance*
 
 Bluemoon and the China edition 轻伴 are kept apart for testers (Tengbo, 2026-12-06): a change only to 轻伴 says so in its first sentence (start it with "轻伴 (China edition):" or name the China edition), and Bluemoon's TestFlight "What to Test" leaves it out (`mobile/tool/testflight_external.mjs`). A change to both does not name 轻伴 in its first sentence.
 
+## 0.342.2
+
+- **chore** Two tests of 轻伴's season calendar on Days no longer depend on the real date. Nothing in either app changes. After 0.342.1 was merged on 1 January 2027 the Android and iPhone builds stopped at the tests, so no build of 0.342.1 went out to testers: the two tests open the season on "today" and expect the three fasts of the days before to light lanterns in the month shown, and on the first day of a month those fasts lie in the month before.
+  - `season_days_test.dart` now pins the clock to the middle of a month (`pinNow`, as the testing rules ask) and seeds its own fasts from that day, and one new test opens the page on the first of a month on purpose: the page opens, today is ringed and no lantern of the new month is lit.
+- Tested: `season_days_test` failed two of eleven tests on 1 January before the change and passes twelve of twelve after it; `season_today_test` (whose helper got one optional argument) passes. The rest of the suite passed on the merge's own run (1992 passed, these 2 failed) and was not run again here.
+
 ## 0.342.1
 
 - **fix** On an iPhone, opening the app brings the running fast back into the Dynamic Island. Tengbo, 2026-12-29: "为啥 刚才推出轻伴的时候 灵动岛没了？ … 锁屏还在 但是灵动岛没了".
