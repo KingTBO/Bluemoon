@@ -233,7 +233,7 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
     // "a cheat day never blocks Start")
     if (s.cheatNow(t)) {
       Haptics.play('nope');
-      Toast.show(context, _l('It’s your cheat day. To fast, tap Take back at the top first.', '今天是弹性日。想断食的话，先点上方的“收回”。'));
+      Toast.show(context, _l('It’s your cheat day. To fast, tap Take back first.', '今天是弹性日。想断食的话，先点“收回”。'));
       return;
     }
     if (s.offNow(t) != null) {
@@ -847,7 +847,12 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
         if (mounted) _moonInfo.value = mi;
       });
     }
-    final offBar = offA != null || chd;
+    // A cheat day and time off are the page of every other day (0.343.0; Tengbo, 2027-01-01, of a cheat day at dusk with
+    // the small moon, the words on the sky and the streak far below: "这个设计版面有点太空了", picked "乙 一张卡说完"): the
+    // moon as large as always and one card where the card stands. The bar over the moon is gone: the card's first line
+    // says until when, and the way back is one quiet word at its top right. Ramadan's days keep the page before.
+    final offCard = QbToday.offCard && newToday && (brk || chd) && !rmd && !ramF;
+    final offBar = (offA != null || chd) && !offCard;
     // 轻伴's Today (0.287.0, Tengbo picked "甲 月亮表盘" after its draft in Figma): while a fast runs the stages float round
     // the moon, the body leads under it and the time is one row; the season's card and the cheat days wait until it ends
     // (lib/ui/today_dial.dart). With no fast there is nothing to count down, so the curve goes and the last fast's line
@@ -856,8 +861,9 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
     // The pill says how long the fast has run (0.321.0 in 轻伴, Bluemoon too since 0.340.0; in Care mode the card's large
     // line says it), so the middle of the card always says what is left
     final fasted = qb && !s.care ? _fastedTxt(el, zh) : null;
-    final qbRest = newToday && !qb && !brk && !chd && !rmd && !ramF;
-    if (qbRest && lastLine != null) tip = (txt: '', quiet: true);
+    final qbRest = newToday && !qb && (offCard || (!brk && !chd)) && !rmd && !ramF;
+    if (qbRest && !offCard && lastLine != null) tip = (txt: '', quiet: true);
+    final chEnd = offCard && chd ? _cheatEnd(t) : null;
     // 轻伴 with no fast (0.289.0; Tengbo, 2026-12-22, picked "丙 一张卡，圆点在卡里"): the moon is as large as while a
     // fast runs and one card stands where the fasting card stands, with the season's days or the week inside it
     // (QbRest in lib/ui/today_dial.dart). [qbL]: the page is laid out the same with a fast and without one.
@@ -1161,15 +1167,22 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
                         QbRest(
                           c: c,
                           // the eating window: how long until the next fast sits small beside the words, never seconds
-                          label: mode == 'eat' && alt.isNotEmpty ? '$k · $alt' : k,
-                          big: clock ?? '${p.fast}',
-                          unit: clock == null ? _l(p.fast == 1 ? 'hour' : 'hours', '小时') : null,
+                          // a cheat day says until when, as the bar over the moon did until 0.343.0: 中文 beside its name
+                          // (弹性日 · 到今晚 19:00 over 休息); English has no room for both beside "Take back", so the
+                          // time stands alone over the day's name ("Until tonight 19:00" over "Cheat day")
+                          label: offCard
+                              ? (chEnd != null ? _l('Until ${nearTxt(chEnd, t, false)}', '$k · 到${nearTxt(chEnd, t, true)}') : k)
+                              : (mode == 'eat' && alt.isNotEmpty ? '$k · $alt' : k),
+                          big: offCard ? (chEnd != null && !zh ? k : (bigText ?? '')) : (clock ?? '${p.fast}'),
+                          unit: offCard || clock != null ? null : _l(p.fast == 1 ? 'hour' : 'hours', '小时'),
+                          action: !offCard ? null : (offA != null ? _l('End break', '结束休息') : _l('Take back', '收回')),
+                          onAction: !offCard ? null : () => offA != null ? timeOffSheet(context, s) : cheatSheet(context, s, this),
                           line: restLine ?? (tip.txt.endsWith('。') || tip.txt.endsWith('.') ? tip.txt.substring(0, tip.txt.length - 1) : tip.txt),
-                          last: lastLine,
+                          last: offCard ? null : lastLine,
                           onLast: () => lastFastSheet(context, s),
                           band: spN != null && spSe != null
-                              ? _spring(spN, spSe, sf, st, dots, offA == null, sf.isEmpty, bare: true)
-                              : (streakOn ? _streak(c, st, cm, dots, offA != null, sf.isEmpty, bare: true) : null),
+                              ? _spring(spN, spSe, sf, st, dots, offA == null, sf.isEmpty, bare: true, said: chEnd != null)
+                              : (streakOn ? _streak(c, st, cm, dots, offA != null, sf.isEmpty, bare: true, said: chEnd != null) : null),
                         )
                       else
                         _read(c, k, alt, bigText, bigSec, set, greet, bigSize, tip, showNow && tip.quiet, el, cur, last: tip.quiet ? lastLine : null, clock: clock),
@@ -1599,6 +1612,12 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
     );
   }
 
+  /// The hour fasting starts again on a cheat day, when a planned fast was skipped for it; null when it is just the day.
+  int? _cheatEnd(int t) {
+    final span = s.cheatToday(t) ? s.cheatSpan(dayKey(t)) : s.cheatSpan(addDays(dayKey(t), 1));
+    return span != null && t < span.b ? span.b : null;
+  }
+
   Widget _offBar(SkyTheme c, TimeOff? offA, bool chd, int t) {
     final String main, action;
     if (offA != null) {
@@ -1607,8 +1626,8 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
       action = _l('End break', '结束休息');
     } else {
       // until the hour fasting starts again, when a planned fast was skipped for it; else just the day
-      final span = s.cheatToday(t) ? s.cheatSpan(dayKey(t)) : s.cheatSpan(addDays(dayKey(t), 1));
-      main = span != null && t < span.b ? _l('Cheat day until ${nearTxt(span.b, t, false)}', '弹性日到${nearTxt(span.b, t, true)}') : _l('Cheat day today', '今天是弹性日');
+      final end = _cheatEnd(t);
+      main = end != null ? _l('Cheat day until ${nearTxt(end, t, false)}', '弹性日到${nearTxt(end, t, true)}') : _l('Cheat day today', '今天是弹性日');
       action = _l('Take back', '收回');
     }
     return Padding(
@@ -1924,14 +1943,14 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
 
   /// 轻伴's 节后轻断季 on Today: 「节后轻断 · 第 N 天」 and the season's days as dots (lib/ui/spring_card.dart).
   /// [bare]: the same words and dots as a row inside 轻伴's card with no fast (0.289.0).
-  Widget _spring(int n, SpringSeason se, List<Fast> sf, int st, List<({String status, bool today})> dots, bool open, bool none, {bool bare = false}) {
+  Widget _spring(int n, SpringSeason se, List<Fast> sf, int st, List<({String status, bool today})> dots, bool open, bool none, {bool bare = false, bool said = false}) {
     final fd = fastDays(sf);
     final lit = {for (var i = 1; i <= se.days; i++) if (fd.containsKey(addDays(se.first, i - 1))) i};
     final lantern = lanternDays.contains(dayKey(now)) || (s.springPreview != null && n == 7);
     final head = st > 0 ? '$st 天连续' : (none ? '还没有连续记录' : '目前没有连续记录');
     // the right side says the cheat days, as the everyday streak row does (Tengbo, 2026-12-12: "banner 最好也能加上，就是
     // 还有一个弹性日"); on 元宵 the night comes first
-    final cheat = _cheatLine();
+    final cheat = _cheatLine(said: said);
     return Padding(
       padding: bare ? EdgeInsets.zero : const EdgeInsets.fromLTRB(16, 12, 16, 0),
       child: SpringCard(
@@ -1948,10 +1967,11 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
 
   /// The cheat days in one line, under the streak and on the season's card: one set ahead for tomorrow is the news;
   /// otherwise how many are left.
-  String _cheatLine() {
+  /// [said]: the card over this row already says until when the cheat day runs (0.343.0), so the row says what is left.
+  String _cheatLine({bool said = false}) {
     final b = s.flex.bank ?? 0;
     final span = s.cheatTomorrow(now) ? s.cheatSpan(addDays(dayKey(now), 1)) : null;
-    return s.cheatTomorrow(now)
+    return s.cheatTomorrow(now) && !said
         ? (span != null ? _l('Cheat day until ${nearTxt(span.b, now, false)}', '弹性日到${nearTxt(span.b, now, true)}') : _l('Cheat day tomorrow', '明天是弹性日'))
         : b == 0
         ? _l('No cheat days left', '弹性日已用完')
@@ -1959,7 +1979,7 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
   }
 
   /// [bare]: the same row without its glass, inside 轻伴's card with no fast (0.289.0).
-  Widget _streak(SkyTheme c, int st, bool cm, List<({String status, bool today})> dots, bool offOn, bool none, {bool bare = false}) {
+  Widget _streak(SkyTheme c, int st, bool cm, List<({String status, bool today})> dots, bool offOn, bool none, {bool bare = false, bool said = false}) {
     final txt = cm
         ? _l('This week', '这一周')
         : st > 0
@@ -1967,7 +1987,7 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
         : none
         ? _l('No streak yet', '还没有连续记录')
         : _l('No streak running', '目前没有连续记录');
-    final open = !offOn && !cm, sub = _cheatLine();
+    final open = !offOn && !cm, sub = _cheatLine(said: said);
     final row = Row(
       children: [
         Expanded(

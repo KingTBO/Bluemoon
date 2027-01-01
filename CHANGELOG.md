@@ -6,6 +6,22 @@ Categories: **feature**, **fix**, **design**, **copy**, **docs**, **performance*
 
 Bluemoon and the China edition 轻伴 are kept apart for testers (Tengbo, 2026-12-06): a change only to 轻伴 says so in its first sentence (start it with "轻伴 (China edition):" or name the China edition), and Bluemoon's TestFlight "What to Test" leaves it out (`mobile/tool/testflight_external.mjs`). A change to both does not name 轻伴 in its first sentence.
 
+## 0.343.1
+
+- **chore** The iPhone builds on Tengbo's Mac no longer save the Flutter cache to GitHub. On 2027-01-01 the build of 0.343.0 was ready on the Mac in two minutes and then spent the rest of its 45 minutes sending a 2.3 GB cache at about 0.3 MB a second, until GitHub stopped the job; nothing reached TestFlight. The cache is there to spare GitHub's own Macs the download of Flutter; the Mac keeps Flutter and the packages on its disk (the set-up step took five seconds with no cache at all), so there it only cost an upload each time GitHub had dropped the cache. GitHub's Macs keep it as before. Nothing in either app changes.
+- Tested: the four Flutter set-up steps of `ios.yml` and `ios-cn.yml` read the picker's answer (`needs.mac.outputs.runs-on`), and each of those jobs already needs the picker; both files still parse as YAML; `version_test`. The builds of this pull request on the Mac are the real test.
+
+## 0.343.0
+
+- **design** Today on a cheat day and during time off is now the page of every other day, in Bluemoon and 轻伴. Until now these two days kept an older layout: a bar over a small moon, the words on the sky, a long empty stretch, and the streak's card far below. Tengbo, 2027-01-01, with 轻伴's cheat day at dusk on his phone: "这个设计版面有点太空了"; from three ways on real pages he picked "乙 一张卡说完".
+  - The moon is as large as always and one card stands where the card always stands, so nothing jumps when the day becomes a cheat day.
+  - The bar over the moon is gone. The card's first line says until when (「弹性日 · 到今晚 19:00」 over 休息; a break says 「第 1 天，共 5 天」 over 旅途平安 or 早日康复), and the way back is one quiet word at the card's top right: 收回 or 结束休息 ("Take back", "End break"). It opens the same sheet the bar opened.
+  - In English the time stands alone over the day's name, "Until tonight 19:00" over "Cheat day", because both do not fit beside "Take back" on a small phone.
+  - The time is said once: the streak's row under it now says what is left ("No cheat days left") instead of the end time again. The message on a closed Start says "tap Take back first" (it said "at the top").
+  - Nothing else changes: Start stays closed on a cheat day until it is taken back, no cheat days in Care mode or during time off, and Ramadan's days keep their page. One switch, `QbToday.offCard`, brings the page before back.
+  - Not seen on a phone yet. The English words are unread by Tengbo and 「弹性日 · 到…」 by Chen.
+- Tested: `TZ=Europe/Oslo flutter test` on the 29 test files that touch Today's card, cheat days or time off (925 tests), with the new `test/off_day_test.dart` (17 tests: both apps, 360 to 430 points wide and 375 x 667, the season, Care mode, larger text, Increase Contrast, Reduce Motion, the switch) and the two cheat day tests of `today_test.dart` rewritten for the new page with a pinned clock; `flutter analyze`; real pages of both apps looked at: dusk, day, night, a dark phone, 360 wide, 375 x 667, 节后轻断季 by day and at night, time off.
+
 ## 0.342.2
 
 - **chore** Two tests of 轻伴's season calendar on Days no longer depend on the real date. Nothing in either app changes. After 0.342.1 was merged on 1 January 2027 the Android and iPhone builds stopped at the tests, so no build of 0.342.1 went out to testers: the two tests open the season on "today" and expect the three fasts of the days before to light lanterns in the month shown, and on the first day of a month those fasts lie in the month before.
