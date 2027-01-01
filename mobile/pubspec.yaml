@@ -2,7 +2,7 @@ name: fasting_app
 description: "The Bluemoon (轻伴) app for Android and iPhone, written in Flutter. The name lives in design/brand.json."
 publish_to: 'none'
 # Same number as the web app (js/version.js): 0.MINOR.PATCH+build, build = MINOR*1000 + PATCH. test/version_test.dart checks it.
-version: 0.340.0+340000
+version: 0.342.1+342001
 
 environment:
   sdk: ^3.13.7
@@ -69,6 +69,7 @@ flutter:
   # tool/bake_moon.py and tool/bake_sun.py
   shaders:
     - shaders/orb.frag
+    - shaders/aurora.frag
   assets:
     - assets/moon_albedo.jpg
     - assets/moon_albedo_hi.jpg

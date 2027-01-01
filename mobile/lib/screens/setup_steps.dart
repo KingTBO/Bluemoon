@@ -49,6 +49,10 @@ List<Color> _skyGrad(String k, bool dark) => switch ((k, dark)) {
       _ => const [_navy, _navy],
     };
 
+/// The evening sky the questions stand on. 轻伴's is a fifth nearer to white by day (0.341.0; Alicja in the team's Figma,
+/// 2026-12-29: "I added 20% White on top"; Tengbo: "make it look more balanced"); a dark phone keeps its deep evening.
+List<Color> _cnDusk(bool dark) => isChina && !dark ? const [Color(0xFFB1C3E0), Color(0xFFF5C096)] : _skyGrad('sunset', dark);
+
 // its own layer, so fading one sky over another only blends two cached pictures
 Widget _grad(List<Color> c) => RepaintBoundary(child: DecoratedBox(
       decoration: BoxDecoration(
@@ -860,7 +864,7 @@ extension _Steps on SetupState {
         ];
         final bg = sp != null ? (cn ? _cnBg(pal) : _paper(sp, mq)) : Stack(fit: StackFit.expand, children: [
           _grad(_skyGrad('day', pal.dark)),
-          Opacity(opacity: ph(.35, 1.9, const Cubic(.45, 0, .25, 1)), child: _grad(_skyGrad('sunset', pal.dark))),
+          Opacity(opacity: ph(.35, 1.9, const Cubic(.45, 0, .25, 1)), child: _grad(_cnDusk(pal.dark))),
           if (pal.dark)
             Positioned(left: 0, right: 0, top: 0, height: mq.size.height * .42, child: Opacity(opacity: ph(2.1, 1, Curves.ease), child: _ObStars(on: true))),
         ]);

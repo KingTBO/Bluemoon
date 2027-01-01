@@ -38,8 +38,9 @@ Future<void> step(WidgetTester t, [int ms = 1200]) async {
 /// fast; [lastH] hours after the last one ended), with [fasts] fasts before it (three). [season]: the 节后轻断季 preview
 /// on its day 5. [place]: where the sky comes from (a shared location in Oslo). [reached]: whether Today has already
 /// seen this fast pass its goal (as the hours say; false for a goal passed while the app was closed).
+/// [reached] and [gold]: whether Today has seen the goal, and 节后轻断季 its moment (both, unless a test says otherwise).
 Future<Store> openFast(WidgetTester t,
-    {double? inH = 13.2, int goal = 16, double? lastH, bool china = true, bool season = true, bool care = false, bool dark = false, int fasts = 3, Size size = const Size(393, 852), DateTime? at, Place? place, bool? reached}) async {
+    {double? inH = 13.2, int goal = 16, double? lastH, bool china = true, bool season = true, bool care = false, bool dark = false, int fasts = 3, Size size = const Size(393, 852), DateTime? at, Place? place, bool? reached, bool? gold}) async {
   pinNow(at ?? DateTime(2027, 1, 10, 9, 10), t);
   final now = Now.ms();
   if (china) {
@@ -56,7 +57,7 @@ Future<Store> openFast(WidgetTester t,
       'profile': {'fastedBefore': true, 'safety': care},
       'planId': '$goal',
       'place': place?.toJson() ?? {'key': 'here', 'lat': 59.9, 'lon': 10.8, 'zone': 'Europe/Oslo'},
-      'cur': inH == null ? null : {'start': now - (inH * H).round(), 'goalH': goal, 'planId': '$goal', 'reached': reached ?? inH >= goal, 'lit': inH >= 12},
+      'cur': inH == null ? null : {'start': now - (inH * H).round(), 'goalH': goal, 'planId': '$goal', 'reached': reached ?? inH >= goal, 'gold': gold ?? reached ?? inH >= goal, 'lit': inH >= 12},
       'fasts': [
         for (var i = 0; i < fasts; i++) {'id': 'f$i', 'start': last - i * D - (goal * H).round() - 10 * 60000, 'end': last - i * D, 'goalH': goal, 'plan': '$goal'},
       ],

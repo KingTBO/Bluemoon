@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../cloud/cloud.dart';
+import '../core/aurora.dart';
 import '../core/core.dart';
 import '../core/edition.dart';
 import '../core/prayer.dart';
@@ -26,7 +27,11 @@ class CurFast {
 
   /// The flame on Today has lit for this fast (the 12-hour moment plays once per fast).
   bool lit;
-  CurFast({required this.start, required this.goalH, required this.planId, this.reached = false, this.nudged = false, this.lit = false});
+
+  /// 轻伴's 节后轻断季 has had this goal's moment (the gold leaf from behind the sun, or nothing under the moon). Kept
+  /// apart from [reached]: a goal passed in the everyday look leaves it open for the first time Today shows the season's.
+  bool gold;
+  CurFast({required this.start, required this.goalH, required this.planId, this.reached = false, this.nudged = false, this.lit = false, this.gold = false});
   factory CurFast.fromJson(Map<String, dynamic> j) => CurFast(
         start: (j['start'] as num).toInt(),
         goalH: (j['goalH'] as num?)?.toDouble() ?? 16,
@@ -34,8 +39,9 @@ class CurFast {
         reached: j['reached'] == true,
         nudged: j['nudged'] == true,
         lit: j['lit'] == true,
+        gold: j['gold'] == true,
       );
-  Map<String, dynamic> toJson() => {'start': start, 'goalH': goalH, 'planId': planId, 'reached': reached, if (nudged) 'nudged': true, if (lit) 'lit': true};
+  Map<String, dynamic> toJson() => {'start': start, 'goalH': goalH, 'planId': planId, 'reached': reached, if (nudged) 'nudged': true, if (lit) 'lit': true, if (gold) 'gold': true};
 }
 
 /// Everything the app remembers, kept on the phone, in the same shape as the web app's localStorage key lightly:v1
@@ -136,6 +142,12 @@ class Store extends ChangeNotifier {
   /// pretends to be the season's first. This phone only.
   String? springPreview;
   static const springPreviewKey = 'qingban:springPreview';
+
+  /// The number that picks 轻伴's nights with an aurora (0.342.0, lib/core/aurora.dart), made up once on this phone and
+  /// kept on it: every person's nights are their own, and nobody can say when.
+  int? auroraSeed;
+  static const auroraKey = 'qingban:auroraSeed';
+  bool aurora(int now) => isChina && auroraSeed != null && auroraOn(now, auroraSeed!);
 
   /// Me, 节日外观: the season's look, on unless it was switched off. This phone only (a look, like the 3D moon).
   bool festive = true;
@@ -272,6 +284,10 @@ class Store extends ChangeNotifier {
     ramDemoTo = ramPreview == null ? null : _prefs!.getString(ramDemoToKey);
     springPreview = _prefs!.getString(springPreviewKey);
     festive = _prefs!.getBool(festiveOffKey) != true;
+    if (isChina) {
+      auroraSeed = _prefs!.getInt(auroraKey);
+      if (auroraSeed == null) _prefs!.setInt(auroraKey, auroraSeed = math.Random().nextInt(1 << 30));
+    }
     consent = _prefs!.getString(consentKey);
     sex = const ['f', 'm'].contains(_prefs!.getString(sexKey)) ? _prefs!.getString(sexKey) : null;
     visitAt = Now.ms();

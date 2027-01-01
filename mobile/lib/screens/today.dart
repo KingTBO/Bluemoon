@@ -46,6 +46,7 @@ import 'takeout_sheet.dart' show takeoutPassSheet;
 import 'today_sheets.dart';
 import '../ui/platform_look.dart';
 import '../ui/qb_day.dart';
+import '../ui/aurora.dart';
 import '../ui/qb_light.dart';
 import '../ui/qb_stars.dart';
 import '../core/now.dart';
@@ -734,9 +735,19 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
           Sounds.play('goal');
           _boost++;
         }
-        // 轻伴's 节后轻断季: under the sun the goal throws gold leaf from behind it, once per fast: at this second, or
-        // without a sound the first time Today shows after it (Tengbo picked "到点或之后第一次打开时", 2026-12-23)
-        if (isChina && s.springLook(t) && !moonNow) {
+      }
+      // 轻伴's 节后轻断季: under the sun the goal throws gold leaf from behind it, once per goal: at this second, or
+      // without a sound the first time Today shows after it (Tengbo picked "到点或之后第一次打开时", 2026-12-23), also when
+      // the goal was passed in the everyday look and the season's came later ("如果在目标之后才打开节日主题 就留到打开之后的
+      // 第一次", 2026-12-29). Under the moon there is none, and it is not kept for the morning
+      if (isChina && el < goal && cur!.gold) {
+        cur.gold = false; // the goal was moved further away: it has a moment of its own again
+        s.save(quiet: true);
+      }
+      if (isChina && el >= goal && !cur!.gold && s.springLook(t)) {
+        cur.gold = true;
+        s.save(quiet: true);
+        if (!moonNow) {
           _spBurst++;
           _spLate = el - goal >= .02;
         }
@@ -853,6 +864,8 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
     final qbCard = qbRest && mode != 'fast', qbL = qb || qbCard;
     // 轻伴's light and depth (0.295.0, lib/ui/qb_light.dart); not with Increase Contrast
     final lux = QbLight.on(context);
+    // 轻伴 on some winter nights (0.342.0): an aurora, whether a fast runs or not (lib/ui/aurora.dart)
+    final aurora = QbAurora.on && lux && qbL && s.aurora(t) ? QbSky.show(c.stars, c.paper) : 0.0;
     final bandOn = (spN != null && spSe != null) || streakOn;
 
     // first-time hints: one at a time, each until it is done, the next on the next visit (Tengbo picked A, 2026-12-04)
@@ -961,6 +974,10 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
                     ),
                   ),
                 ),
+                if (aurora > .01)
+                  Positioned.fill(
+                    child: QbAuroraSky(key: const ValueKey('aurora'), opacity: aurora, disc: starAt, r: discSize * 84 / 236, foot: QbAurora.foot(starAt.dy, discSize * 84 / 236), floor: skyFloor, spot: TodayScreen.orbSpot),
+                  ),
                 // 轻伴 (0.295.0; Tengbo picked "甲 月光（淡）"): the moon lights the sky round it, and the sky has a fine
                 // grain (lib/ui/qb_light.dart). Over the sky's colours, under the stars; as strong as the disc is lit
                 if (lux) ...qbSkyLight(context, c, starAt, discSize * 84 / 236, tgtP, sun: !moonNow, spot: TodayScreen.orbSpot),
@@ -1014,10 +1031,11 @@ class TodayState extends State<TodayScreen> with TickerProviderStateMixin {
                   ),
                 ),
                 // 轻伴's 节后轻断季 (0.303.0): the fireworks of a Start under the moon and the gold leaf of a goal under
-                // the sun, behind the disc and the seals and above the card (lib/ui/spring_moment.dart)
-                if (isChina && c.paper)
+                // the sun, behind the disc and the seals and above the card (lib/ui/spring_moment.dart). It is there in the
+                // everyday look too, empty, so that a look turned on after the goal finds it in place and its gold flies
+                if (isChina)
                   Positioned.fill(
-                    child: SpringMomentLayer(fire: _spFire, burst: _spBurst, late: _spLate, disc: starAt, r: discSize * 84 / 236, floor: skyFloor, gaps: [...skySeal, ...skySpots]),
+                    child: SpringMomentLayer(on: c.paper, fire: _spFire, burst: _spBurst, late: _spLate, disc: starAt, r: discSize * 84 / 236, floor: skyFloor, gaps: [...skySeal, ...skySpots]),
                   ),
                 Padding(
                   padding: EdgeInsets.only(top: top, bottom: bottom),

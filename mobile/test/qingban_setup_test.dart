@@ -482,6 +482,51 @@ void main() {
       await step(t, 1000);
     });
 
+    // 0.341.0 (Alicja in the team's Figma, 2026-12-29, and Tengbo: "你就按照她做的最新版来吧"): a choice that is not picked
+    // is its ink outline and nothing else, and the evening sky by day has a fifth more white in it.
+    BoxDecoration pill(WidgetTester t, String key) =>
+        t.widget<AnimatedContainer>(find.descendant(of: k(key), matching: find.byType(AnimatedContainer)).first).decoration! as BoxDecoration;
+    Finder sky(Color top) => find.byWidgetPredicate((w) => w is DecoratedBox && w.decoration is BoxDecoration && ((w.decoration as BoxDecoration).gradient as LinearGradient?)?.colors.first == top);
+
+    for (final dark in [false, true]) {
+      testWidgets('a choice that is not picked has no fill, only its outline${dark ? ', dark' : ''}', (t) async {
+        await open(t, festive: false, dark: dark);
+        final ink = dark ? const Color(0xFFFFFFFF) : const Color(0xFF1C1C1E);
+        void off(String key) {
+          final d = pill(t, key);
+          expect(d.color!.a, 0, reason: '$key has no wash');
+          expect((d.border! as Border).top.color, ink, reason: key);
+          expect((d.border! as Border).top.width, 1.25);
+        }
+
+        await tapCta(t, '开始');
+        expect(sky(dark ? const Color(0xFF201C48) : const Color(0xFFB1C3E0)), findsWidgets, reason: dark ? 'the deep evening as before' : 'the lighter evening');
+        for (final w in ['lose', 'snack', 'balance']) {
+          off('why-$w');
+        }
+        await t.tap(k('why-lose'));
+        await step(t, 300);
+        expect(pill(t, 'why-lose').color, ink, reason: 'a picked one is filled as before');
+        await tapCta(t, '继续');
+        await step(t, 3500);
+        await tapCta(t, '暂时不用');
+        off('fasted-before');
+        await on(t, 'safety');
+        off('sex-f');
+        off('sex-m');
+        await step(t, 1000);
+      });
+    }
+
+    testWidgets('Bluemoon keeps its wash and its evening sky', (t) async {
+      await fresh(t, lang: 'en');
+      await tapCta(t, 'Get started');
+      expect(pill(t, 'why-lose').color, const Color(0x4DFFFFFF));
+      expect(sky(const Color(0xFF9DB4D8)), findsWidgets);
+      expect(sky(const Color(0xFFB1C3E0)), findsNothing);
+      await step(t, 1000);
+    });
+
     testWidgets('Reduce Motion: the pages and the rulers work without anything gliding', (t) async {
       await open(t, festive: false, reduce: true);
       await toBefore(t);

@@ -35,6 +35,11 @@ class _Bleed extends StatelessWidget {
 /// is a bed and no longer a clock (the clock is the usual start time), and the late snack a cookie.
 const _cnWhyIcon = {'lose': Ph.scale, 'rhythm': Ph.bed, 'snack': Ph.cookie, 'habit': Ph.plant, 'balance': Ph.smiley};
 
+/// What fills a choice that is not picked: in 轻伴 nothing, only its ink outline (0.341.0; Alicja in the team's Figma,
+/// 2026-12-29: "removed the white transparency and leave it just as black stroke", and Tengbo: "你就按照她做的最新版来吧");
+/// in Bluemoon the light wash it has always had. The picked colour with no strength, so a tap fades in one tone.
+Color _cnOff(_Ink ink) => isChina ? ink.btn.withValues(alpha: 0) : ink.card;
+
 /// One choice: an outlined pill with a line icon on the left and a round check on the right; filled with ink when picked.
 class _CnOpt extends StatelessWidget {
   final _Ink ink;
@@ -56,7 +61,7 @@ class _CnOpt extends StatelessWidget {
           duration: const Duration(milliseconds: 200),
           constraints: BoxConstraints(minHeight: sub == null ? 48 : 64),
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          decoration: BoxDecoration(color: on ? ink.btn : ink.card, borderRadius: BorderRadius.circular(999), border: Border.all(color: on ? ink.btn : ink.label, width: 1.25)),
+          decoration: BoxDecoration(color: on ? ink.btn : _cnOff(ink), borderRadius: BorderRadius.circular(999), border: Border.all(color: on ? ink.btn : ink.label, width: 1.25)),
           child: Row(children: [
             if (icon != null) ...[LineIcon(icon!, size: 20, stroke: 1.6, color: fg), const SizedBox(width: 12)],
             Expanded(
@@ -130,7 +135,7 @@ class _CnPill extends StatelessWidget {
             constraints: const BoxConstraints(minHeight: 46),
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             alignment: Alignment.center,
-            decoration: BoxDecoration(color: on ? ink.btn : ink.card, borderRadius: BorderRadius.circular(999), border: Border.all(color: on ? ink.btn : ink.label, width: 1.25)),
+            decoration: BoxDecoration(color: on ? ink.btn : _cnOff(ink), borderRadius: BorderRadius.circular(999), border: Border.all(color: on ? ink.btn : ink.label, width: 1.25)),
             child: Text(label, textAlign: TextAlign.center, style: TextStyle(fontSize: 16, fontWeight: on ? FontWeight.w600 : FontWeight.w500, height: 1.3, color: on ? ink.onBtn : ink.label)),
           ),
         ),
@@ -187,7 +192,7 @@ extension _Cn on SetupState {
   }
 
   /// What 轻伴's steps are on: the paper (no corner 窗花), or the evening sky.
-  Widget _cnBg(Palette pal) => springOn ? ColoredBox(color: SpringColors.setup(pal.dark).paper) : _grad(_skyGrad('sunset', pal.dark));
+  Widget _cnBg(Palette pal) => springOn ? ColoredBox(color: SpringColors.setup(pal.dark).paper) : _grad(_cnDusk(pal.dark));
 
   /// the thin ticks ahead of the ruler's mark, and the mark itself
   Color _cnAhead(Palette pal) => springOn ? (pal.dark ? const Color(0x73EBEBF5) : const Color(0xFFB9A27A)) : (pal.dark ? const Color(0x80FFFFFF) : const Color(0x731C1C1E));

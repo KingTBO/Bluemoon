@@ -34,7 +34,7 @@ struct LightlyFastAttributes: ActivityAttributes {
 /// The time counts by itself on the phone. The disc's wedge and the moon or sun move when the app ticks (every minute while it
 /// is open) or when iPhone's background refresh wakes the app (about every 15 minutes, when iPhone allows it).
 /// iPhone ends a Live Activity 8 hours after it starts, and only an open app may start one. So each time the app opens (seen
-/// here in Swift too, not only through Flutter) a Live Activity older than an hour is replaced with a new one, which then lasts
+/// here in Swift too, not only through Flutter) the Live Activity is replaced with a new one, which then lasts
 /// 8 hours from that moment. Before a new one starts, any that iPhone already ended (still on the Lock Screen) is cleared,
 /// as turning the Me switch off and on did by hand.
 /// The goal is shown once (Tengbo's pick 3A): a quiet alert on the island when the goal comes while the app is not open.
@@ -43,12 +43,17 @@ final class LiveFast: NSObject, FlutterPlugin {
   private static let fastKey = "lightly.live.fast"
   private static let alertedKey = "lightly.live.alerted"
   private static let beganKey = "lightly.live.began"
-  private static let restartAfter: TimeInterval = 3600
+  /// Each opening starts the Live Activity over (0.342.1). It was only one older than an hour, for the fresh 8 hours; but a
+  /// swipe can hide one from the island while its Lock Screen card stays, and opening the app within the hour then did
+  /// nothing about it (Tengbo, 2026-12-29: "锁屏还在 但是灵动岛没了"). Half a minute, so that iPhone's and Flutter's own calls at one opening
+  /// start it once.
+  private static let restartAfter: TimeInterval = 30
   /// The last stretch before the goal, when the words count down (before it they say "Goal at 11:00").
   private static let nearSpan: TimeInterval = 4 * 3600
   /// the last hour: the small island counts down in minutes and seconds
   private static let hourSpan: TimeInterval = 3600
   private static var opened: NSObjectProtocol?
+  private static var leaving: NSObjectProtocol?
   /// One update at a time: the app opening, Flutter's own call and a tick can arrive together, and two at once would each
   /// start a new Live Activity.
   @MainActor private static var queue: Task<Void, Never>?
@@ -63,6 +68,22 @@ final class LiveFast: NSObject, FlutterPlugin {
         LiveFast.scheduleRefresh()
       }
     }
+    // about to leave the app, still at the front (0.342.1; Tengbo, 2026-12-29: "为啥刚才退出轻伴的时候 灵动岛没了"): the last
+    // moment a new one may start. The one try at opening can fail, and iPhone can end one (its 8 hours) while the app is open
+    leaving = NotificationCenter.default.addObserver(forName: UIApplication.willResignActiveNotification, object: nil, queue: .main) { _ in
+      guard #available(iOS 16.2, *) else { return }
+      Task { @MainActor in
+        guard !LiveFast.showing else { return }
+        await LiveFast.run(start: true)
+        LiveFast.scheduleRefresh()
+      }
+    }
+  }
+
+  /// Whether a Live Activity of the fast stands on the phone now.
+  @available(iOS 16.2, *)
+  private static var showing: Bool {
+    Activity<LightlyFastAttributes>.activities.contains { $0.activityState == .active || $0.activityState == .stale }
   }
 
   /// Runs [apply] after any update still going.
@@ -111,7 +132,8 @@ final class LiveFast: NSObject, FlutterPlugin {
         await LiveFast.run(start: true, fresh: args["fresh"] as? Bool ?? false)
         LiveFast.scheduleRefresh()
       case "tick":
-        await LiveFast.run(start: false)
+        // comes every minute while the app is open: one that is missing is started again
+        await LiveFast.run(start: UIApplication.shared.applicationState == .active)
       case "end":
         await LiveFast.end(args)
       case "clear":
@@ -215,7 +237,7 @@ final class LiveFast: NSObject, FlutterPlugin {
   // MARK: showing it
 
   /// Brings the Live Activity up to date. [start]: the app is open and may start a new one (iPhone allows that only in the
-  /// foreground). [fresh]: the app just opened, so a Live Activity older than an hour is replaced with a new one (a fresh
+  /// foreground). [fresh]: the app just opened, so the Live Activity is replaced with a new one (a fresh
   /// 8 hours). One whose start was not noted is replaced too, since its age is unknown.
   @available(iOS 16.2, *)
   @MainActor
@@ -320,7 +342,7 @@ final class LiveFast: NSObject, FlutterPlugin {
   static func scheduleRefresh() {
     guard #available(iOS 16.2, *), let f = saved else { return }
     // only while a Live Activity is there to update (iPhone ends one after 8 hours; the app starts a new one when it opens)
-    guard Activity<LightlyFastAttributes>.activities.contains(where: { $0.activityState == .active || $0.activityState == .stale }) else { return }
+    guard showing else { return }
     let now = Date()
     if f.win {
       // the eating window: at the planned start ("Time to fast"), then when it goes
