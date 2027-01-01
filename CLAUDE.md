@@ -99,6 +99,7 @@ If a rule here and an older line in AGENTS.md disagree, this page is newer. Fix 
 
 - **No builds after a push?** The builds run through pull request #339. If `main` has drifted and conflicts with the native branch, no builds start. Merge `main` into the native branch (keep `main`'s privacy and terms text), through a pull request.
 - **Version clashes** between pull requests that were open at the same time (see release rule 2).
+- **A Mac job that builds in minutes and then hangs until its time limit:** it was saving the Flutter cache to GitHub from Tengbo's Mac (2.3 GB at 0.3 MB a second, 2027-01-01). Since 0.343.1 the Flutter set-up steps of `ios.yml` and `ios-cn.yml` use the cache only on GitHub's Macs (`cache: ${{ !contains(needs.mac.outputs.runs-on, 'self-hosted') }}`); a new Mac job does the same. When his Mac is offline the picker takes GitHub's Mac, which some days gives no machine for 15 minutes and cancels: ask him to restart the runner (`docs/mac-runner.md`) and re-run the whole run, so the picker chooses again.
 - **Google Play on pull requests:** the build number Play sees is the workflow's run number, not the version, so a re-run of an older run is refused once a later run has published ("does not allow any existing users to upgrade"). Since 0.238.4 a pull request only gets a notice for that, and an expired edit is tried again (`mobile/tool/play_upload.sh`). Renumbering the version does not change it.
 - **Secrets:** never paste a key or token into a chat, an issue or a file. If one leaks, tell Tengbo so it can be revoked.
 

@@ -6,6 +6,11 @@ Categories: **feature**, **fix**, **design**, **copy**, **docs**, **performance*
 
 Bluemoon and the China edition 轻伴 are kept apart for testers (Tengbo, 2026-12-06): a change only to 轻伴 says so in its first sentence (start it with "轻伴 (China edition):" or name the China edition), and Bluemoon's TestFlight "What to Test" leaves it out (`mobile/tool/testflight_external.mjs`). A change to both does not name 轻伴 in its first sentence.
 
+## 0.343.1
+
+- **chore** The iPhone builds on Tengbo's Mac no longer save the Flutter cache to GitHub. On 2027-01-01 the build of 0.343.0 was ready on the Mac in two minutes and then spent the rest of its 45 minutes sending a 2.3 GB cache at about 0.3 MB a second, until GitHub stopped the job; nothing reached TestFlight. The cache is there to spare GitHub's own Macs the download of Flutter; the Mac keeps Flutter and the packages on its disk (the set-up step took five seconds with no cache at all), so there it only cost an upload each time GitHub had dropped the cache. GitHub's Macs keep it as before. Nothing in either app changes.
+- Tested: the four Flutter set-up steps of `ios.yml` and `ios-cn.yml` read the picker's answer (`needs.mac.outputs.runs-on`), and each of those jobs already needs the picker; both files still parse as YAML; `version_test`. The builds of this pull request on the Mac are the real test.
+
 ## 0.343.0
 
 - **design** Today on a cheat day and during time off is now the page of every other day, in Bluemoon and 轻伴. Until now these two days kept an older layout: a bar over a small moon, the words on the sky, a long empty stretch, and the streak's card far below. Tengbo, 2027-01-01, with 轻伴's cheat day at dusk on his phone: "这个设计版面有点太空了"; from three ways on real pages he picked "乙 一张卡说完".

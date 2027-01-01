@@ -34,6 +34,8 @@ tail -f ~/Library/Logs/actions.runner.KingTBO-Bluemoon.tengbo-macbook-pro/*.log
 
 GitHub's side: the repository > Settings > Actions > Runners shows it as Idle, Active or Offline.
 
+The Mac does not use GitHub's Flutter cache (0.343.1): Flutter and the packages stay on its disk between jobs, and saving the cache from a home connection once took a build past its time limit (2.3 GB at 0.3 MB a second, 2027-01-01). The set-up steps in `ios.yml` and `ios-cn.yml` turn `cache` on only for GitHub's Macs; keep it so in a new Mac job.
+
 The runner updates itself. Xcode builds leave caches in `~/Library/Developer/Xcode/DerivedData`; delete that folder now and then if the disk fills.
 
 **To stop using the Mac** for a while, set `IOS_RUNNER` to `hosted`. **To remove it for good:** `./svc.sh stop && ./svc.sh uninstall`, then `./config.sh remove --token <token>` with a removal token from Settings > Actions > Runners > the runner > Remove, then delete `~/actions-runner`.

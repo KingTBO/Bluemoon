@@ -53,7 +53,9 @@ jobs:
         with:
           flutter-version: 3.47.9
           channel: stable
-          cache: true
+          # GitHub's Mac starts empty, so the cache saves it the download. Tengbo's Mac keeps Flutter and the packages on
+          # its disk: there the cache only costs a 2.5 GB upload whenever GitHub has dropped it (0.343.1).
+          cache: ${{ !contains(needs.mac.outputs.runs-on, 'self-hosted') }}
       - name: Version
         id: v
         run: echo "version=$(sed -E "s/.*'([0-9.]+)'.*/\1/" ../js/version.js)" >> "$GITHUB_OUTPUT"
@@ -121,7 +123,9 @@ jobs:
         with:
           flutter-version: 3.47.9
           channel: stable
-          cache: true
+          # GitHub's Mac starts empty, so the cache saves it the download. Tengbo's Mac keeps Flutter and the packages on
+          # its disk: there the cache only costs a 2.5 GB upload whenever GitHub has dropped it (0.343.1).
+          cache: ${{ !contains(needs.mac.outputs.runs-on, 'self-hosted') }}
       # one signing job at a time across Bluemoon and 轻伴, first come first served: waits, never cancels (mobile/tool/signing_lock.mjs)
       - name: Wait for our turn to sign
         if: steps.ok.outputs.go == 'true'
