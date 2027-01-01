@@ -24,6 +24,8 @@ import '../ui/toast.dart';
 import '../ui/today_parts.dart';
 import 'days.dart';
 import 'friends.dart';
+import 'friends_hero.dart';
+import '../state/friends.dart';
 import 'me.dart';
 import 'setup.dart';
 import 'today.dart';
@@ -152,12 +154,29 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, SingleTickerPr
     _near = tab;
     _t = Timer.periodic(const Duration(seconds: 10), (_) => _check());
     widget.store.cloud.say.addListener(_said);
+    widget.store.friends.addListener(_frSaid);
     widget.store.goTab = (i) {
       if (mounted) setState(() => _go(i));
     };
   }
 
   bool get _invite => widget.store.friends.enabled && widget.store.friends.joinCode.isNotEmpty;
+
+  /// 轻伴's Friends under its term's painting (0.344.0): the page's foot is its paper, dark under a dark sky and cream under a
+  /// light one whatever the phone's own mode is, so the bar over it takes the paper's colours. Not over the cards of two
+  /// or more groups, which stand on the phone's own ground.
+  FrHeroLook? _frLook(BuildContext context, bool dim) {
+    final f = widget.store.friends, now = Friends.clock();
+    if (!f.enabled || !FrHero.show(context, widget.store, now) || !(f.view != null || !f.signedIn || f.groups.isEmpty)) return null;
+    return FrHeroLook.of(widget.store, now, dim: dim);
+  }
+
+  bool? _frPaper; // null: no painting; else whether its paper is the dark one
+
+  void _frSaid() {
+    if (!mounted) return;
+    if (_frLook(context, _dim)?.dark != _frPaper) setState(() {});
+  }
 
   /// A line from sign-in or backup ("Signed in.", "Couldn't back up..."), shown as a toast wherever the person is.
   void _said() {
@@ -171,7 +190,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, SingleTickerPr
     final k = SkyNow.of(widget.store, Now.ms()).sky.id;
     if (!mounted) return;
     // the sky follows the sun's height: a new look only once it is a step the eye could begin to see
-    if (k != _sky || !_look.paper && SkyTheme.gap(_look, SkyNow.look(widget.store, Now.ms(), dim: _dim)) >= 3) setState(() => _sky = k);
+    if (k != _sky || !_look.paper && SkyTheme.gap(_look, SkyNow.look(widget.store, Now.ms(), dim: _dim)) >= 3 || _frLook(context, _dim)?.dark != _frPaper) setState(() => _sky = k);
   }
 
   /// Today's sky as it is shown, and whether it is the dimmed one of a phone in dark mode.
@@ -229,6 +248,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, SingleTickerPr
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     widget.store.cloud.say.removeListener(_said);
+    widget.store.friends.removeListener(_frSaid);
     widget.store.goTab = null;
     _t?.cancel();
     _sw.dispose();
@@ -260,6 +280,9 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, SingleTickerPr
         final _Bar skyBar = (ink2: sky.ink2, sel: sky.tabSel, fill: sky.tabFill, glass: sky.glass, ink: sky.ink);
         final _Bar palBar = (ink2: pal.label2, sel: pal.label, fill: pal.fill2, glass: pal.card.withValues(alpha: .72), ink: pal.label);
         final moonIcon = _sky == 'night' || _sky == 'first' || _sky == 'evening';
+        final frLook = _frLook(context, pal.dark);
+        _frPaper = frLook?.dark;
+        final _Bar? frBar = frLook == null ? null : (ink2: frLook.ink.withValues(alpha: .64), sel: frLook.ink, fill: frLook.ink.withValues(alpha: .1), glass: frLook.paper.withValues(alpha: .72), ink: frLook.ink);
         final daysSky = newDays && !widget.store.ramMode(TodayScreen.clock()) && DaysOnSky.at(context, widget.store, TodayScreen.clock());
         // 轻伴's 节后轻断季 (0.213.0, Tengbo picked "甲 吉祥四物"): the four icons change with the paper, and Today keeps its sun by
         // day and moon by night ("今天 我觉得还是要以日月区分开来")
@@ -298,7 +321,10 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, SingleTickerPr
         // only towards the page after it
         final onSky = daysSky ? (at <= 1 ? 1.0 : (2 - at).clamp(0.0, 1.0)) : today;
         final onToday = onSky > .5;
-        final bar = _mix(palBar, skyBar, onSky);
+        // how much of Friends is on screen, when it stands under its painting
+        final frAt = _slots.indexOf(2), onFr = frBar == null || frAt < 0 ? 0.0 : (1 - (at - frAt).abs()).clamp(0.0, 1.0);
+        final bar = frBar == null ? _mix(palBar, skyBar, onSky) : _mix(_mix(palBar, skyBar, onSky), frBar, onFr);
+        final _Bar barNow = onFr > .5 ? frBar! : (onToday ? skyBar : palBar);
         Widget page(int id) {
           final k = _slots.indexOf(id), d = k < 0 ? 9.0 : k - at, hidden = d.abs() >= 1;
           return Positioned.fill(
@@ -387,8 +413,8 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, SingleTickerPr
                         ],
                         selected: shown,
                         // Apple's bar is told only when something changes, so its colours switch as a page takes over
-                        tint: (onToday ? skyBar : palBar).sel,
-                        dark: (onToday ? skyBar : palBar).ink.computeLuminance() > .5,
+                        tint: barNow.sel,
+                        dark: barNow.ink.computeLuminance() > .5,
                         onSelect: (i) {
                           if (i == tab && _sw.value == 0) return;
                           Haptics.play('select');

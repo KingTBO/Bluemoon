@@ -8,6 +8,7 @@ import 'dart:typed_data';
 import 'package:fasting_app/cloud/cloud.dart';
 import 'package:fasting_app/core/edition.dart';
 import 'package:fasting_app/core/solar_terms.dart';
+import 'package:fasting_app/screens/friends_hero.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 
@@ -163,12 +164,16 @@ void main() {
     });
   });
 
+  // Since 0.344.0 轻伴's group stands under the term's painting (test/qingban_friends_hero_test.dart). The paper sky with the
+  // people on the mansion's stars is the page behind it: with Increase Contrast, and with the switch FrHero.on off, as here.
   group('the paper sky on Friends', () {
+    tearDown(() => FrHero.on = true);
     // the middle of 大雪, ten minutes before the day 冬至 begins, and half an hour into it: the sky and the sheet must
     // agree on the term each time, which the real clock only tested on whatever day CI happened to run
     for (final at in [DateTime(2026, 12, 15, 12), DateTime(2026, 12, 21, 23, 50), DateTime(2026, 12, 22, 0, 30)]) {
       testWidgets('China: the day\'s term, its mansion, and the chip opens all 24 (${at.month}-${at.day} ${at.hour}:${at.minute})', (t) async {
         pinNow(at, t);
+        FrHero.on = false;
         editionOverride = Edition.china;
         CloudCfg.cnForTests = ('https://cn.example.com', 'sb_publishable_cn');
         final now = termOfDay();

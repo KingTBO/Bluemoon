@@ -38,6 +38,8 @@ import 'friends_together.dart';
 import 'ram_table.dart';
 import 'friends_sky_cn.dart';
 import 'friends_spring.dart';
+import 'friends_hero.dart';
+import '../ui/term_art.dart';
 import '../core/qr.dart';
 import '../ui/tab_swipe.dart';
 
@@ -154,6 +156,8 @@ class _FriendsScreenState extends State<FriendsScreen> with TickerProviderStateM
   void _tick() {
     if (!mounted) return;
     f.tick(shown: widget.visible, sheet: _sheet);
+    // the painting follows the sky, a minute at a time
+    if (widget.visible && FrHero.at(s, Friends.clock())) setState(() {});
   }
 
   void _show() {
@@ -312,38 +316,49 @@ class _FriendsScreenState extends State<FriendsScreen> with TickerProviderStateM
     }
     if (!f.signedIn) f.view = null;
     final page = f.view != null;
+    // 轻伴 (0.344.0): the group, and the page before there is one, stand under the term's painting, which reaches the top of
+    // the screen and whose paper reaches its foot; the cards of two or more groups keep the phone's own ground
+    final hero = FrHero.show(context, s, Friends.clock()), heroish = hero && (page || !f.signedIn || f.groups.isEmpty);
+    final look = hero ? FrHeroLook.of(s, Friends.clock(), dim: pal.dark) : null;
     // the first time a group is on screen on this phone, the system asks once about notifications (cheers); never on Today
     if (page && widget.visible && !Push.i.asked && Push.i.ready) WidgetsBinding.instance.addPostFrameCallback((_) => Push.i.askOnce());
-    Widget scroller(Widget child, {Key? key, ScrollController? ctl, double cut = 0}) => LayoutBuilder(
+    Widget scroller(Widget child, {Key? key, ScrollController? ctl, double cut = 0, bool bare = false}) => LayoutBuilder(
       builder: (context, box) => SingleChildScrollView(
         key: key,
         controller: ctl,
         physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
-        padding: EdgeInsets.fromLTRB(0, top, 0, bottom - cut),
+        padding: bare ? EdgeInsets.zero : EdgeInsets.fromLTRB(0, top, 0, bottom - cut),
         child: ConstrainedBox(
-          constraints: BoxConstraints(minHeight: math.max(0, box.maxHeight - top - bottom + cut)),
+          constraints: BoxConstraints(minHeight: bare ? box.maxHeight : math.max(0, box.maxHeight - top - bottom + cut)),
           child: DefaultTextStyle(style: TextStyle(fontFamily: kFont, fontSize: 17, color: pal.label, letterSpacing: -.2), child: child),
         ),
       ),
     );
     Widget content;
     if (!f.signedIn) {
-      content = _empty(context, signedOut: true);
+      content = look != null ? _first(context, look, bottom, signedOut: true) : _empty(context, signedOut: true);
     } else if (page) {
-      final group = _GroupPage(key: ValueKey('frPage-${f.view!.id}'), s: s, t0: _t0, onBack: multi ? _close : null);
+      final group = _GroupPage(key: ValueKey('frPage-${f.view!.id}'), s: s, t0: _t0, onBack: multi ? _close : null, look: look, foot: bottom);
       content = multi ? TabSwipe(start: _popStart, move: _popMove, end: _popEnd, child: group) : group;
     } else if (f.groups.isEmpty) {
-      content = _empty(context, signedOut: false);
+      content = look != null ? _first(context, look, bottom, signedOut: false) : _empty(context, signedOut: false);
     } else {
       content = _cards(context);
     }
     // the empty states' last button sits 107 points above the screen's foot, as on the web (its own 10-point margin included)
     final emptyish = !f.signedIn || (!page && f.groups.isEmpty);
-    Widget body = scroller(content, key: _scrollKey, ctl: _scroll, cut: emptyish ? 7 : 0);
+    Widget body = scroller(content, key: _scrollKey, ctl: _scroll, cut: emptyish ? 7 : 0, bare: heroish);
+    // behind the painting and its paper: the sky's own top colour above and the paper below, for a pull past either end
+    if (heroish) {
+      body = Stack(children: [
+        Positioned.fill(child: Column(children: [Expanded(child: ColoredBox(color: look!.sky.bands.first)), Expanded(child: ColoredBox(color: look.paper))])),
+        Positioned.fill(child: body),
+      ]);
+    }
     // the card grows into the group (or the group shrinks back onto it): the page's frame moves from the card's on one spring
     if (_from != null && (page || _closed != null)) {
       final under = _closing ? null : _cardsBehind(context, scroller);
-      final pageW = _closing ? scroller(_GroupPage(s: s, t0: _t0, onBack: () {}, frozen: _closed)) : body;
+      final pageW = _closing ? scroller(_GroupPage(s: s, t0: _t0, onBack: () {}, frozen: _closed, look: look, foot: bottom), bare: hero) : body;
       final list = body; // the cards, settling back behind the shrinking group (held here: [body] is about to wrap them)
       body = LayoutBuilder(builder: (context, box) {
         final full = Offset.zero & box.biggest, a = _from!;
@@ -423,7 +438,8 @@ class _FriendsScreenState extends State<FriendsScreen> with TickerProviderStateM
         if (!did && f.view != null) _close();
       },
       child: AnnotatedRegion<SystemUiOverlayStyle>(
-        value: pal.dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
+        // over the painting the clock and the battery go by the sky behind them
+        value: (heroish ? look!.artDark : pal.dark) ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
         child: ColoredBox(color: pal.bg, child: Semantics(label: zh ? dz('朋友') : 'Friends', container: true, child: KeyedSubtree(key: _bodyKey, child: body))),
       ),
     );
@@ -507,6 +523,76 @@ class _FriendsScreenState extends State<FriendsScreen> with TickerProviderStateM
         );
     // the buttons sit at the foot of the screen, below everything else (the web app's .fr-empty .fr-cta{margin-top:auto})
     return _Fill(top: upper, bottom: showCta ? lower : const SizedBox.shrink());
+  }
+
+  /// 轻伴 (0.344.0): the page before there is a group, and before signing in, under the term's painting. The words and the
+  /// buttons are the page's own (above); the painting stands where the made-up group stood, and the paper rests on the
+  /// foot of the screen.
+  Widget _first(BuildContext context, FrHeroLook look, double foot, {required bool signedOut}) {
+    final mq = MediaQuery.of(context), day = termOfDay(f.today());
+    final showCta = signedOut || f.at > 0 || f.err.isNotEmpty;
+    final iv = signedOut ? f.invited : null;
+    final ink = look.ink, quiet = ink.withValues(alpha: .64);
+    // the sentence breaks at its comma, so no character is left alone on a line
+    final h = iv != null ? '你受邀加入“${iv['group_name'] ?? ''}”' : signedOut ? dz('和朋友一起断食') : '想有人陪的时候，\n就一起断食。';
+    final upper = Padding(
+      padding: const EdgeInsets.fromLTRB(24, 0, 24, 0),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        // the large line is the page's voice; a long one (a group's name, the sentence) steps down so it stays on two lines
+        FrHeroLines(h, key: const ValueKey('frH'), style: TextStyle(fontSize: iv != null ? 28 : signedOut ? 36 : 32, height: 1.25, fontWeight: FontWeight.w700, color: ink)),
+        if (showCta)
+          Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: FrHeroLines(
+              iv != null ? dz('登录后即可加入。只有朋友功能需要账号。') : signedOut ? '私密小组，仅限邀请。看看今天谁在断食，互相加油。' : '建一个小组，发一个链接。',
+              style: TextStyle(fontSize: 15, height: 1.5, color: quiet),
+            ),
+          ),
+        if (!signedOut && f.err.isNotEmpty && f.at == 0)
+          Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: Text(frErrorText(f.err, true), key: const ValueKey('frErr'), style: TextStyle(fontSize: 15, height: 1.4, color: quiet)),
+          ),
+      ]),
+    );
+    final lower = Padding(
+      padding: const EdgeInsets.fromLTRB(8, 20, 8, 0),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (signedOut && iv == null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+            child: Text(dz('轻伴里只有朋友功能需要账号。'), textAlign: TextAlign.center, style: TextStyle(fontSize: 13, height: 1.4, color: quiet)),
+          ),
+        if (signedOut)
+          Btn(iv != null ? '登录并加入' : '登录', key: const ValueKey('frSignIn'), onTap: () => frSignInSheet(context, s))
+        else ...[
+          Btn('建一个小组', key: const ValueKey('frNew'), onTap: () => frNewGroup(context, s, open: _openNew)),
+          Padding(padding: const EdgeInsets.only(top: 2), child: Btn('我有邀请码', key: const ValueKey('frCode'), quiet: true, onTap: () => frCodeSheet(context, s, open: _openNew))),
+        ],
+      ]),
+    );
+    return LayoutBuilder(builder: (context, box) {
+      final k = box.maxWidth / TermArt.w, high = box.minHeight;
+      // the paper begins no lower than the painting's own foot, and never covers the Moon or the Sun
+      final most = (FrHero.firstTop * k).roundToDouble(), least = math.min(most, ((TermArt.disc.dy + TermArt.r + 14) * k).roundToDouble());
+      return Stack(children: [
+        Positioned(left: 0, right: 0, top: 0, child: FrHeroTop(day: day, look: look, height: most + FrHero.radius + 8, top: mq.padding.top, onTerms: () => frTermsSheet(context, day))),
+        ConstrainedBox(
+          constraints: BoxConstraints(minHeight: high),
+          child: Column(mainAxisAlignment: MainAxisAlignment.end, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            SizedBox(height: least),
+            FrHeroSheet(
+              look: look,
+              minHeight: math.max(0, high - most),
+              child: Padding(
+                padding: EdgeInsets.only(top: 28, bottom: foot - (showCta ? 7 : 0)),
+                child: Column(mainAxisAlignment: MainAxisAlignment.spaceBetween, crossAxisAlignment: CrossAxisAlignment.stretch, children: [upper, if (showCta) lower]),
+              ),
+            ),
+          ]),
+        ),
+      ]);
+    });
   }
 
   /// After a group is made or joined: straight into it.
@@ -688,7 +774,11 @@ class _GroupPage extends StatefulWidget {
   final int t0;
   final VoidCallback? onBack;
   final FrView? frozen; // drawn while it shrinks back onto its card
-  const _GroupPage({super.key, required this.s, required this.t0, this.onBack, this.frozen});
+
+  /// 轻伴 (0.344.0): the page under the term's painting, in that minute's colours; [foot] is the room the tab bar takes.
+  final FrHeroLook? look;
+  final double foot;
+  const _GroupPage({super.key, required this.s, required this.t0, this.onBack, this.frozen, this.look, this.foot = 0});
   @override
   State<_GroupPage> createState() => _GroupPageState();
 }
@@ -903,11 +993,15 @@ class _GroupPageState extends State<_GroupPage> with TickerProviderStateMixin {
       tip = true;
     }
     if (tip || _tipGoing) WidgetsBinding.instance.addPostFrameCallback((_) => _measureTip());
+    final hero = widget.look;
     final litNow = !created && w.day == 6 && _litLook && frSkyLit(b);
-    final sub = created ? l('Just you for now', '现在只有你') : personCount(n, zh) + (litNow ? ' · ${frLitText(zh, cn: isChina)}' : !created && b != null && w.day == 6 ? ' · ${fasting > 0 ? l('$fasting fasting now', '$fasting 人断食中') : l('Quiet today', '今天安静')}' : '');
-    final litC = isChina ? (pal.dark ? const Color(0xFFE0685C) : CnInk.seal) : (pal.dark ? const Color(0xFFFFCC4D) : const Color(0xFFA96F00));
+    // under the painting one line says the chosen day, under the name, and nothing says it again over the rows
+    final sub = hero != null && !created
+        ? (b == null ? personCount(n, zh) : frSummary(b, frDayLong(w, w.day, zh), zh)) + (litNow ? ' · ${frLitText(zh, cn: isChina)}' : '')
+        : created ? l('Just you for now', '现在只有你') : personCount(n, zh) + (litNow ? ' · ${frLitText(zh, cn: isChina)}' : !created && b != null && w.day == 6 ? ' · ${fasting > 0 ? l('$fasting fasting now', '$fasting 人断食中') : l('Quiet today', '今天安静')}' : '');
+    final litC = isChina ? ((hero?.dark ?? pal.dark) ? const Color(0xFFE0685C) : CnInk.seal) : (pal.dark ? const Color(0xFFFFCC4D) : const Color(0xFFA96F00));
     _litMoment();
-    final head = Padding(
+    final head = hero != null ? const SizedBox.shrink() : Padding(
       key: _headKey,
       padding: EdgeInsets.fromLTRB(16, one ? 8 : 0, 16, 20),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -950,7 +1044,7 @@ class _GroupPageState extends State<_GroupPage> with TickerProviderStateMixin {
     final strip = created
         ? null
         : Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+            padding: hero != null ? const EdgeInsets.fromLTRB(16, 0, 16, 14) : const EdgeInsets.fromLTRB(16, 0, 16, 20),
             child: Semantics(
               label: l('Days', '日子'),
               container: true,
@@ -999,6 +1093,35 @@ class _GroupPageState extends State<_GroupPage> with TickerProviderStateMixin {
               },
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [?strip, pager]),
       );
+      final tipW = (tip || _tipGoing) && _tipTop != null
+          ? Positioned(
+              right: 16,
+              top: _tipTop,
+              width: math.min(290, width - 32),
+              child: AnimatedBuilder(
+                animation: Listenable.merge([_tipIn, _tipOut]),
+                builder: (context, child) {
+                  final reduce = MediaQuery.of(context).disableAnimations;
+                  if (_tipGoing && !f.tipOn) {
+                    if (!_tipOut.isAnimating) {
+                      WidgetsBinding.instance.addPostFrameCallback((_) {
+                        if (mounted) setState(() => _tipGoing = false);
+                      });
+                    }
+                    final k = Curves.easeIn.transform(_tipOut.value);
+                    return IgnorePointer(child: Opacity(opacity: 1 - k, child: Transform.scale(scale: 1 - .08 * k, alignment: const Alignment(.85, -1), child: child)));
+                  }
+                  final k = reduce || !_tipIn.isAnimating && _tipIn.value == 0 ? 1.0 : const _TipSpring().transform(_tipIn.value);
+                  return Opacity(opacity: _tipIn.value == 0 && !reduce ? 1 : _tipIn.value.clamp(0, 1), child: Transform.scale(scale: .6 + .4 * k, alignment: const Alignment(.85, -1), child: child));
+                },
+                child: _Tip(key: _tipKey, onClose: () {
+                  Haptics.play('light');
+                  _tipAway();
+                }),
+              ),
+            )
+          : null;
+      if (hero != null) return _heroPage(context, hero, box, swipe, tipW, sub: sub, litNow: litNow, litC: litC, created: created);
       return Listener(
         behavior: HitTestBehavior.translucent, // also in the side margins, where only the swipe below is touched
         onPointerDown: _down,
@@ -1028,36 +1151,112 @@ class _GroupPageState extends State<_GroupPage> with TickerProviderStateMixin {
             head,
             swipe,
           ]),
-          if ((tip || _tipGoing) && _tipTop != null)
-            Positioned(
-              right: 16,
-              top: _tipTop,
-              width: math.min(290, width - 32),
-              child: AnimatedBuilder(
-                animation: Listenable.merge([_tipIn, _tipOut]),
-                builder: (context, child) {
-                  final reduce = MediaQuery.of(context).disableAnimations;
-                  if (_tipGoing && !f.tipOn) {
-                    if (!_tipOut.isAnimating) {
-                      WidgetsBinding.instance.addPostFrameCallback((_) {
-                        if (mounted) setState(() => _tipGoing = false);
-                      });
-                    }
-                    final k = Curves.easeIn.transform(_tipOut.value);
-                    return IgnorePointer(child: Opacity(opacity: 1 - k, child: Transform.scale(scale: 1 - .08 * k, alignment: const Alignment(.85, -1), child: child)));
-                  }
-                  final k = reduce || !_tipIn.isAnimating && _tipIn.value == 0 ? 1.0 : const _TipSpring().transform(_tipIn.value);
-                  return Opacity(opacity: _tipIn.value == 0 && !reduce ? 1 : _tipIn.value.clamp(0, 1), child: Transform.scale(scale: .6 + .4 * k, alignment: const Alignment(.85, -1), child: child));
-                },
-                child: _Tip(key: _tipKey, onClose: () {
-                  Haptics.play('light');
-                  _tipAway();
-                }),
-              ),
-            ),
+          ?tipW,
         ]),
       );
     });
+  }
+
+  /// 轻伴 (0.344.0): the group under its term's painting. The painting reaches the top of the screen, with the way back, 邀请 and
+  /// the three dots on it as glass and the term's name in brush; the paper comes up over its foot with the group's name, the
+  /// seven days and the day's people. Nobody stands in the painting, so nothing in it can be read as an order.
+  Widget _heroPage(BuildContext context, FrHeroLook look, BoxConstraints box, Widget swipe, Widget? tipW, {required String sub, required bool litNow, required Color litC, required bool created}) {
+    final zh = Lang.of(context), mq = MediaQuery.of(context), width = box.maxWidth, k = width / TermArt.w, b = v.wk.b[v.wk.day];
+    String l(String en, String z) => zh ? z : en;
+    // on a short phone the paper comes further up, as far as the foot of the Moon or the Sun, so the people are not pushed
+    // off the screen
+    final full = FrHero.sheetTop * k, least = (TermArt.disc.dy + TermArt.r - 20) * k;
+    final sheetTop = (box.minHeight > 0 ? math.max(least, math.min(full, box.minHeight - 430)) : full).roundToDouble(), day = termOfDay(f.today());
+    v.sign = day.term.k; // the page is drawn again when the term turns (Friends.tick)
+    final ink = look.ink;
+    final top = FrHeroTop(
+      day: day,
+      look: look,
+      height: sheetTop + FrHero.radius + 8,
+      top: mq.padding.top,
+      lit: litNow,
+      litIn: _litIn,
+      onTerms: widget.frozen != null ? null : () => frTermsSheet(context, day),
+      leading: widget.onBack == null
+          ? null
+          : FrHeroPill(
+              key: const ValueKey('frBack'),
+              look: look,
+              semantics: l('Friends', dz('朋友')),
+              onTap: widget.onBack!,
+              child: Padding(padding: const EdgeInsets.only(right: 2), child: SizedBox(width: 10, height: 17, child: CustomPaint(painter: _BackChev(look.pillInk)))),
+            ),
+      actions: [
+        if (!created) FrHeroPill(key: const ValueKey('frInvite'), look: look, label: l('Invite', '邀请'), onTap: () => frInviteSheet(context, widget.s, v.id, v.name)),
+        FrHeroPill(
+          key: const ValueKey('frMore'),
+          look: look,
+          semantics: l('Group settings', '小组设置'),
+          onTap: () {
+            if (f.tipOn) _tipAway();
+            frSettingsSheet(context, widget.s);
+          },
+          child: CustomPaint(size: const Size.square(20), painter: _Dots(look.pillInk)),
+        ),
+      ],
+    );
+    final name = Padding(
+      padding: const EdgeInsets.fromLTRB(24, 0, 24, 14),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(v.name, key: const ValueKey('frName'), maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 30, height: 1.2, fontWeight: FontWeight.w700, color: ink)),
+        const SizedBox(height: 4),
+        if (litNow)
+          Text.rich(
+            TextSpan(text: '${frSummary(b!, frDayLong(v.wk, v.wk.day, zh), zh)} · ', children: [TextSpan(text: frLitText(zh, cn: isChina), style: TextStyle(color: litC, fontWeight: FontWeight.w600))]),
+            key: const ValueKey('frSub'),
+            semanticsLabel: sub,
+            style: TextStyle(fontSize: 14, height: 1.3, color: ink.withValues(alpha: .64)),
+          )
+        else
+          Text(sub, key: const ValueKey('frSub'), style: TextStyle(fontSize: 14, height: 1.3, color: ink.withValues(alpha: .64))),
+      ]),
+    );
+    return Listener(
+      behavior: HitTestBehavior.translucent,
+      onPointerDown: _down,
+      child: Stack(key: _stackKey, clipBehavior: Clip.none, children: [
+        Positioned(left: 0, right: 0, top: 0, child: top),
+        // where the tip under the three dots hangs: just under the row of glass buttons
+        Positioned(left: 0, top: 0, width: 1, height: mq.padding.top + 68, child: SizedBox(key: _headKey)),
+        Padding(
+          padding: EdgeInsets.only(top: sheetTop),
+          child: FrHeroSheet(
+            look: look,
+            minHeight: math.max(0, box.minHeight - sheetTop),
+            child: Padding(
+              padding: EdgeInsets.only(top: 24, bottom: widget.foot),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [name, swipe]),
+            ),
+          ),
+        ),
+        ?tipW,
+      ]),
+    );
+  }
+
+  /// The day's people on the paper: the same rows, with no card round them, and the cheers fly to the faces.
+  Widget _heroDay(BuildContext context, int day) {
+    final pal = Palette.of(context), zh = Lang.of(context), w = v.wk, b = w.b[day]!;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      if (w.err.isNotEmpty)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(24, 4, 24, 4),
+          child: Text(frErrorText(w.err, zh), style: TextStyle(fontSize: 13, height: 1.35, fontWeight: FontWeight.w500, color: pal.label2)),
+        ),
+      FrHeroRows(
+        key: const ValueKey('frRows'),
+        fx: day == w.day ? f.fx : null,
+        glints: day == 6 && w.day == 6 ? f.cheerGlints() : const {},
+        line: pal.separator,
+        rows: [for (final x in b) (x['user_id'] as String? ?? '', _PersonRow(s: widget.s, x: x, day: day, bump: true))],
+      ),
+      const SizedBox(height: 12),
+    ]);
   }
 
   /// A person's child seats under their row (Ramadan, today only): your own open their sheet, and show unmarked ones too.
@@ -1077,8 +1276,11 @@ class _GroupPageState extends State<_GroupPage> with TickerProviderStateMixin {
     final ram = !isChina && widget.s.ramMode(Friends.clock());
     String l(String en, String z) => zh ? z : en;
     if (b != null && b.length == 1 && day == w.day) {
+      // under the painting the invitation is the page: no second sky
+      if (widget.look != null) return _InviteInline(s: widget.s, v: v);
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [_sky(context, b, true), _InviteInline(s: widget.s, v: v)]);
     }
+    if (b != null && widget.look != null) return _heroDay(context, day);
     if (b != null) {
       final sel = b.where((r) => r['user_id'] == v.sel).firstOrNull;
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -1489,7 +1691,10 @@ class _PersonRow extends StatelessWidget {
   final Store s;
   final FrRow x;
   final int day;
-  const _PersonRow({required this.s, required this.x, required this.day});
+
+  /// The face bounces when a cheer lands on it (the page under the painting, where the faces are the only stars).
+  final bool bump;
+  const _PersonRow({required this.s, required this.x, required this.day, this.bump = false});
   @override
   Widget build(BuildContext context) {
     final zh = Lang.of(context), f = s.friends, uid = x['user_id'] as String? ?? '';
@@ -1525,7 +1730,10 @@ class _PersonRow extends StatelessWidget {
                 constraints: const BoxConstraints(minHeight: 68),
                 padding: const EdgeInsets.fromLTRB(16, 10, 0, 10),
                 child: Row(children: [
-                  Crowned(on: !ram && frCrown(x), size: 38, child: SkyAvatar(x['avatar'] as String?, uid: uid, size: 38)),
+                  if (bump)
+                    CheerBump(fx: f.fx, uid: uid, child: Crowned(on: !ram && frCrown(x), size: 38, child: SkyAvatar(x['avatar'] as String?, uid: uid, size: 38)))
+                  else
+                    Crowned(on: !ram && frCrown(x), size: 38, child: SkyAvatar(x['avatar'] as String?, uid: uid, size: 38)),
                   const SizedBox(width: 12),
                   Expanded(child: FrName(x: x, sub: sub, from: from)),
                 ]),
