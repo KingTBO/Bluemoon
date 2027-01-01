@@ -11,7 +11,9 @@ import 'package:flutter/physics.dart';
 import '../core/solar_terms.dart';
 import '../native/haptics.dart';
 import '../ui/sheet.dart';
+import '../ui/spring_look.dart';
 import '../ui/theme.dart';
+import 'friends_hero.dart';
 import 'friends_sky.dart';
 
 /// The two typefaces, bundled only with the characters the terms use (assets/fonts/, SIL OFL 1.1): Ma Shan Zheng for the
@@ -247,7 +249,7 @@ class CnChip extends StatelessWidget {
 // ---------- all 24 (the chip) ----------
 // In place of Bluemoon's "Skies of the year": the year's 24 terms on a ring, this one as a red seal at the top and the
 // seasons in brush inside. A tap on any name shows when it comes, the mansion the sun is in, and its three pentads.
-void frTermsSheet(BuildContext context, TermDay now) => showSheet(context, (c) => _Terms(now: now));
+void frTermsSheet(BuildContext context, TermDay now) => frSheet(context, (c) => _Terms(now: now));
 
 class _Terms extends StatefulWidget {
   final TermDay now;
@@ -346,6 +348,8 @@ class _TermsState extends State<_Terms> with SingleTickerProviderStateMixin {
     final span = isNow ? (now.from, now.to) : termSpan(t, now.from.add(Duration(days: (ahead * 15.22).round())));
     final days = isNow ? termDates(now) : termDates(TermDay(t, 0, span.$1, span.$2));
     final song = TextStyle(fontFamily: cnSong, color: ink.ink);
+    // small red words on a dark sheet take the lighter red (the seal's own red is 2.6 to 1 there)
+    final red = dark ? SpringColors.nightWord : CnInk.seal;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       const SheetHead('二十四节气', lede: '太阳每走十五度，便是一个节气。'),
       const SizedBox(height: 8),
@@ -386,7 +390,7 @@ class _TermsState extends State<_Terms> with SingleTickerProviderStateMixin {
                       Positioned(
                         left: ctr + r * .5 * math.cos(ang(i)) - 18,
                         top: ctr + r * .5 * math.sin(ang(i)) - 18,
-                        child: ExcludeSemantics(child: SizedBox(width: 36, height: 36, child: Center(child: Text(s, textScaler: TextScaler.noScaling, style: TextStyle(fontFamily: cnBrush, fontSize: 28, color: Color(seasonInk[s]!).withValues(alpha: dark ? .9 : 1)))))),
+                        child: ExcludeSemantics(child: SizedBox(width: 36, height: 36, child: Center(child: Text(s, textScaler: TextScaler.noScaling, style: TextStyle(fontFamily: cnBrush, fontSize: 28, color: (dark && s == '冬' ? ink.ink : Color(seasonInk[s]!)).withValues(alpha: dark ? .9 : 1)))))),
                       ),
                     for (var i = 0; i < 24; i++)
                       Positioned(
@@ -408,7 +412,7 @@ class _TermsState extends State<_Terms> with SingleTickerProviderStateMixin {
                                     ? CnSeal(solarTerms[i].zh, size: 34, font: 12)
                                     : Text(solarTerms[i].zh,
                                         textScaler: TextScaler.noScaling,
-                                        style: song.copyWith(fontSize: 13, color: i == now.i ? CnInk.seal : ink.soft, fontWeight: i == now.i ? FontWeight.w700 : FontWeight.w400)),
+                                        style: song.copyWith(fontSize: 13, color: i == now.i ? red : ink.soft, fontWeight: i == now.i ? FontWeight.w700 : FontWeight.w400)),
                               ),
                             ),
                           ),
@@ -440,7 +444,7 @@ class _TermsState extends State<_Terms> with SingleTickerProviderStateMixin {
             Padding(
               padding: const EdgeInsets.only(bottom: 6),
               child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                SizedBox(width: 40, child: Text(houNames[h], style: song.copyWith(fontSize: 13, height: 1.45, color: isNow && h == now.hou ? CnInk.seal : ink.soft, fontWeight: isNow && h == now.hou ? FontWeight.w700 : FontWeight.w400))),
+                SizedBox(width: 40, child: Text(houNames[h], style: song.copyWith(fontSize: 13, height: 1.45, color: isNow && h == now.hou ? red : ink.soft, fontWeight: isNow && h == now.hou ? FontWeight.w700 : FontWeight.w400))),
                 Expanded(
                   child: Text.rich(
                     TextSpan(children: [

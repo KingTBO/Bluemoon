@@ -42,6 +42,25 @@ class FrHero {
 
   /// The first page has no list to show, so its painting stands taller.
   static const firstTop = 452.0;
+
+  /// The sheets opened from the page are its paper too (0.345.0): cream or dark as the page is and not as the phone is, with
+  /// the invite, what was copied and the question before joining said large, as the page says the group's name. Off: the
+  /// phone's own sheets, as in 0.344.
+  static bool sheets = true;
+
+  /// The paper of the Friends page as it shows just now, which its sheets take; null on any other page (the cards of two
+  /// or more groups, the season's lanterns, Increase Contrast, Bluemoon). The page says so each time it is drawn.
+  static FrHeroLook? page;
+}
+
+/// Says to what is in a sheet that it lies on the page's paper, so the invite and the question before joining lay
+/// themselves out as the page does.
+class FrPaper extends InheritedWidget {
+  final FrHeroLook look;
+  const FrPaper({super.key, required this.look, required super.child});
+  static FrHeroLook? of(BuildContext c) => c.dependOnInheritedWidgetOfExactType<FrPaper>()?.look;
+  @override
+  bool updateShouldNotify(FrPaper o) => o.look.dark != look.dark;
 }
 
 /// The page's colours at one minute: the sky and the painting's tones, and the paper under them.
@@ -101,6 +120,9 @@ class FrHeroLook {
 
   Palette get palette => _HeroPalette(this);
 
+  /// A sheet over the page: the same paper, with the handle in a breath of its ink.
+  SheetLook get sheet => (bg: paper, ink: ink, grab: ink.withValues(alpha: .28));
+
 }
 
 /// The paper's colours for everything that asks [Palette]: rows, the seven days, Cheer, the buttons.
@@ -133,6 +155,15 @@ class _HeroPalette extends Palette {
   bool operator ==(Object o) => o is _HeroPalette && o.k.dark == k.dark;
   @override
   int get hashCode => k.dark.hashCode;
+}
+
+/// A sheet of Friends. Over the painting's page it is the page's paper, whatever the phone's own light or dark is (at
+/// night the page is dark on a phone kept light, and a grey-white sheet stood over it); everywhere else the phone's own
+/// sheet, as before.
+Future<T?> frSheet<T>(BuildContext context, WidgetBuilder builder) {
+  final k = FrHero.sheets ? FrHero.page : null;
+  if (k == null) return showSheet<T>(context, builder);
+  return showSheet<T>(context, (c) => FrPaper(look: k, child: PaletteScope(palette: k.palette, child: Builder(builder: builder))), look: k.sheet);
 }
 
 /// A round glass button on the painting: "邀请", the three dots, the way back.

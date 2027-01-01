@@ -111,6 +111,7 @@ class _FriendsScreenState extends State<FriendsScreen> with TickerProviderStateM
     _grow.dispose();
     _pop.dispose();
     _scroll.dispose();
+    FrHero.page = null;
     super.dispose();
   }
 
@@ -320,6 +321,8 @@ class _FriendsScreenState extends State<FriendsScreen> with TickerProviderStateM
     // the screen and whose paper reaches its foot; the cards of two or more groups keep the phone's own ground
     final hero = FrHero.show(context, s, Friends.clock()), heroish = hero && (page || !f.signedIn || f.groups.isEmpty);
     final look = hero ? FrHeroLook.of(s, Friends.clock(), dim: pal.dark) : null;
+    // the sheets opened from this page take its paper (only while it is the page on screen)
+    FrHero.page = widget.visible && heroish ? look : null;
     // the first time a group is on screen on this phone, the system asks once about notifications (cheers); never on Today
     if (page && widget.visible && !Push.i.asked && Push.i.ready) WidgetsBinding.instance.addPostFrameCallback((_) => Push.i.askOnce());
     Widget scroller(Widget child, {Key? key, ScrollController? ctl, double cut = 0, bool bare = false}) => LayoutBuilder(
