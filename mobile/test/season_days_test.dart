@@ -3,12 +3,15 @@
 // come, today ringed), and "断食一天，点亮一盏灯" under the month. The 农历 line stays under every date. Since 0.324.0 it is
 // the new Days page that wears it (Tengbo, 2026-12-27, picked "丙 黄历": the page on the season's paper, the month as a
 // 黄历 card on it; `DaysSeason` in lib/screens/days_cn.dart, and more of it in qingban_days_test.dart). This file opens
-// the season by its tester preview on today's real date. Only while the season's look is on; never in Bluemoon.
+// the season by its tester preview on a pinned day in the middle of a month (0.342.2: it read the real date, and on the
+// first of a month the three seeded fasts lay in the month before, so two tests failed on 1 January 2027), and once on
+// purpose on the first of a month. Only while the season's look is on; never in Bluemoon.
 // Since 0.335.0 the month stands on the paper itself and the 黄历 card is behind the switch `DaysSeason.sky`.
 import 'package:fasting_app/cloud/cloud.dart';
 import 'package:fasting_app/core/core.dart';
 import 'package:fasting_app/core/edition.dart';
 import 'package:fasting_app/core/lunar.dart';
+import 'package:fasting_app/core/now.dart';
 import 'package:fasting_app/core/season.dart';
 import 'package:fasting_app/screens/days.dart' show DaysSeason;
 import 'package:fasting_app/state/store.dart';
@@ -22,10 +25,23 @@ import 'package:http/http.dart' as http;
 
 import 'me_test.dart' show step, k;
 import 'season_today_test.dart' show openToday;
+import 'support/clock.dart';
 
-Future<Store> openDays(WidgetTester t, {int? day = 7, bool festive = true, bool china = true, bool dark = false, Size size = const Size(412, 915)}) async {
+/// The day the page opens on: the middle of a month, so the three fasts before it lie in the month the calendar shows.
+final midMonth = DateTime(2026, 12, 18, 12);
+
+Future<Store> openDays(WidgetTester t,
+    {int? day = 7, bool festive = true, bool china = true, bool dark = false, Size size = const Size(412, 915), DateTime? at}) async {
   if (!china) editionOverride = null;
-  final s = await openToday(t, day: day, festive: festive, china: china, dark: dark, size: size);
+  pinNow(at ?? midMonth, t);
+  final now = Now.ms();
+  final s = await openToday(t, day: day, festive: festive, china: china, dark: dark, size: size, extra: {
+    // the fasts of the three days before the pinned day (me_test's own are counted from the real clock)
+    'fasts': [
+      for (var i = 1; i <= 3; i++) {'id': 'f$i', 'start': now - i * D - 17 * H, 'end': now - i * D - H, 'goalH': 16, 'plan': '16'},
+    ],
+    'startedAt': now - 40 * D,
+  });
   await t.tap(k('tab1'));
   await step(t, 1500);
   // the calendar stands under the tiles: bring it up
@@ -38,7 +54,7 @@ Future<Store> openDays(WidgetTester t, {int? day = 7, bool festive = true, bool 
 
 /// The season's days in the month the calendar opens on (this month).
 List<String> seasonDaysHere(Store s) {
-  final now = DateTime.now(), dim = DateTime(now.year, now.month + 1, 0).day;
+  final now = Now.dt(), dim = DateTime(now.year, now.month + 1, 0).day;
   return [
     for (var d = 1; d <= dim; d++)
       if (springDayOf(dayKey(DateTime(now.year, now.month, d, 12).millisecondsSinceEpoch), preview: s.springPreview) != null)
@@ -56,7 +72,7 @@ void main() {
 
   testWidgets('a lantern for each season day of the month, lit by a fast, today ringed, days to come dashed; 农历 under each', (t) async {
     final s = await openDays(t);
-    final here = seasonDaysHere(s), today = dayKey(DateTime.now().millisecondsSinceEpoch);
+    final here = seasonDaysHere(s), today = dayKey(Now.ms());
     expect(here, contains(today));
     expect(find.byType(LanternCell), findsNWidgets(here.length));
     final lit = {for (final f in s.fasts) dayKey(f.end!)};
@@ -70,13 +86,28 @@ void main() {
     }
     expect(here.where(lit.contains), isNotEmpty, reason: 'the seeded fasts light their lanterns');
     // a day outside the season keeps its dot
-    final now = DateTime.now(), dim = DateTime(now.year, now.month + 1, 0).day;
+    final now = Now.dt(), dim = DateTime(now.year, now.month + 1, 0).day;
     final outside = [
       for (var d = 1; d <= dim; d++) dayKey(DateTime(now.year, now.month, d, 12).millisecondsSinceEpoch)
     ].where((x) => !here.contains(x));
     for (final key in outside) {
       expect(k('lamp-$key'), findsNothing);
       expect(k('day-$key'), findsOneWidget);
+    }
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('on the first of a month the fasts lie in the month before: the page opens, today is ringed, no lantern of this month is lit', (t) async {
+    final s = await openDays(t, at: DateTime(2027, 1, 1, 12));
+    final here = seasonDaysHere(s), today = dayKey(Now.ms());
+    expect(today, '2027-01-01');
+    expect(here.first, today);
+    expect(find.byType(LanternCell), findsNWidgets(here.length));
+    expect(t.widget<LanternCell>(k('lamp-$today')).state, LampState.today);
+    final lit = {for (final f in s.fasts) dayKey(f.end!)};
+    expect(lit, {'2026-12-31', '2026-12-30', '2026-12-29'});
+    for (final key in here) {
+      expect(t.widget<LanternCell>(k('lamp-$key')).state, isNot(LampState.lit), reason: key);
     }
     expect(t.takeException(), isNull);
   });

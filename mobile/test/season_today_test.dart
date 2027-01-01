@@ -36,7 +36,13 @@ import 'account_test.dart' show FakeSupabase, signedIn;
 import 'me_test.dart' show seeded, step, k, r;
 
 Future<Store> openToday(WidgetTester t,
-    {int? day = 7, bool festive = true, bool china = true, bool care = false, bool dark = false, Size size = const Size(412, 915)}) async {
+    {int? day = 7,
+    bool festive = true,
+    bool china = true,
+    bool care = false,
+    bool dark = false,
+    Size size = const Size(412, 915),
+    Map<String, dynamic> extra = const {}}) async {
   if (china) {
     editionOverride = Edition.china;
     CloudCfg.cnForTests = ('https://cn.example.com', 'k');
@@ -48,6 +54,7 @@ Future<Store> openToday(WidgetTester t,
       'ramOn': false,
       'theme': dark ? 'dark' : 'light',
       if (care) 'profile': {'fastedBefore': true, 'safety': true},
+      ...extra,
     }),
     'lightly:auth': jsonEncode({...signedIn, 'email': '', 'phone': '8613800138000'}),
     if (day != null) Store.springPreviewKey: addDays(dayKey(now), 1 - day),
