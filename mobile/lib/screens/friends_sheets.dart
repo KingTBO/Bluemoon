@@ -35,6 +35,7 @@ import '../ui/toast.dart';
 import 'account.dart';
 import 'friends.dart';
 import 'friends_cheer.dart';
+import 'friends_hero.dart';
 import 'friends_sky.dart';
 import 'me.dart' show GoogleG, Chev;
 import 'me_sheets.dart' show ctrHead;
@@ -244,7 +245,7 @@ void frSignInSheet(BuildContext context, Store s, {bool back = false, bool save 
 
 // ---------- your name in groups ----------
 /// The name friends see (never taken from the email address) and the sky picture. [next] runs once it is saved.
-void frNameSheet(BuildContext context, Store s, {void Function(BuildContext root)? next}) => showSheet(context, (c) => _Name(s: s, next: next));
+void frNameSheet(BuildContext context, Store s, {void Function(BuildContext root)? next}) => frSheet(context, (c) => _Name(s: s, next: next));
 
 class _Name extends StatefulWidget {
   final Store s;
@@ -329,8 +330,8 @@ void frNewGroup(BuildContext context, Store s, {required void Function(String gi
   final f = s.friends;
   if (f.groups.length >= frMaxGroups) return Toast.show(context, frErrorText('group_cap', Lang.of(context)));
   Haptics.play('light');
-  if (f.profile == null) return frNameSheet(context, s, next: (r) => showSheet(r, (c) => _New(s: s, open: open)));
-  showSheet(context, (c) => _New(s: s, open: open));
+  if (f.profile == null) return frNameSheet(context, s, next: (r) => frSheet(r, (c) => _New(s: s, open: open)));
+  frSheet(context, (c) => _New(s: s, open: open));
 }
 
 class _New extends StatefulWidget {
@@ -368,7 +369,7 @@ class _NewState extends State<_New> {
       setState(() => busy = false);
       if (frErrorKey(e) == 'no_profile') {
         f.profile = null;
-        return _swap(context, (r) => frNameSheet(r, widget.s, next: (r2) => showSheet(r2, (c) => _New(s: widget.s, open: widget.open))));
+        return _swap(context, (r) => frNameSheet(r, widget.s, next: (r2) => frSheet(r2, (c) => _New(s: widget.s, open: widget.open))));
       }
       _fail(context, e);
     }
@@ -384,14 +385,14 @@ class _NewState extends State<_New> {
     Group(children: [
       _Row('frNewName', Ph.cn(Ph.user, _personD), 'grey', _l(context, 'Your name', '你的名字'),
           value: (widget.s.friends.profile?['display_name'] as String?) ?? '',
-          onTap: () => _swap(context, (r) => frNameSheet(r, widget.s, next: (r2) => showSheet(r2, (c) => _New(s: widget.s, open: widget.open))))),
+          onTap: () => _swap(context, (r) => frNameSheet(r, widget.s, next: (r2) => frSheet(r2, (c) => _New(s: widget.s, open: widget.open))))),
     ]),
     Opacity(opacity: busy ? .55 : 1, child: Btn(_l(context, 'Create and invite', '创建并邀请'), key: const ValueKey('frCreate'), onTap: _go)),
   ]);
 }
 
 // ---------- the invite: QR code, code, Share link, Copy ----------
-void frInviteSheet(BuildContext context, Store s, String gid, String name) => showSheet(context, (c) => _Invite(s: s, gid: gid, name: name));
+void frInviteSheet(BuildContext context, Store s, String gid, String name) => frSheet(context, (c) => _Invite(s: s, gid: gid, name: name));
 
 class _Invite extends StatefulWidget {
   final Store s;
@@ -432,6 +433,7 @@ class _InviteState extends State<_Invite> {
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [SheetHead(_l(context, 'Invite friends', dz('邀请朋友'))), const Note('…')]);
     }
     final code = i['code'] as String? ?? '', link = joinLink(frJoinBase, code);
+    if (FrPaper.of(context) != null) return _paper(context, i, code, link);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       SheetHead(_l(context, 'Invite friends', dz('邀请朋友'))),
       const SizedBox(height: 10),
@@ -468,6 +470,196 @@ class _InviteState extends State<_Invite> {
       ),
     ]);
   }
+
+  /// On the page's paper (轻伴, 0.345.0): who is in the group and the free seat, how many seats are left said large, the
+  /// code with its QR code beside it, then the ways to send it.
+  Widget _paper(BuildContext context, FrRow i, String code, String link) {
+    final pal = Palette.of(context), f = widget.s.friends;
+    final left = math.max(1, frMaxMembers - ((i['member_count'] as num?)?.toInt() ?? 1));
+    final faces = _facesOf(f, widget.gid);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      _PaperTop(faces.take(frMaxMembers - 1).toList(), seat: true),
+      _PaperSay('还有\n$left 个位子', one: '还有 $left 个位子', small: '7 天内有效，请只发给你认识的人。'),
+      Container(
+        margin: const EdgeInsets.fromLTRB(24, 20, 24, 16),
+        padding: const EdgeInsets.fromLTRB(20, 14, 14, 14),
+        decoration: BoxDecoration(color: pal.card, borderRadius: BorderRadius.circular(24)),
+        child: Row(children: [
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('邀请码', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: pal.label2)),
+              const SizedBox(height: 4),
+              Text(
+                formatCode(code).replaceFirst(' ', '\n'),
+                key: const ValueKey('frCodeBig'),
+                semanticsLabel: formatCode(code).split('').join(' '),
+                textScaler: TextScaler.noScaling,
+                style: TextStyle(fontSize: 30, height: 1.18, fontWeight: FontWeight.w700, letterSpacing: 4, color: pal.label, fontFeatures: const [FontFeature.tabularFigures()]),
+              ),
+            ]),
+          ),
+          Semantics(
+            image: true,
+            label: '邀请二维码',
+            child: Container(
+              key: const ValueKey('frQr'),
+              width: 116,
+              height: 116,
+              padding: const EdgeInsets.all(9),
+              decoration: BoxDecoration(color: const Color(0xFFFFFFFF), borderRadius: BorderRadius.circular(14)),
+              child: CustomPaint(painter: QrPainter(qrMatrix(link))),
+            ),
+          ),
+        ]),
+      ),
+      InviteButtons(s: widget.s, link: link, name: widget.name, code: code, gid: widget.gid, paper: true),
+    ]);
+  }
+}
+
+/// The faces of the people in a group, one over the edge of the next, and a dashed seat after them while one is free.
+class FrFaces extends StatelessWidget {
+  final List<(String? avatar, String uid)> people;
+  final bool seat;
+  final double size;
+  const FrFaces(this.people, {super.key, this.seat = false, this.size = 48});
+  @override
+  Widget build(BuildContext context) {
+    final pal = Palette.of(context), step = size - 10, n = people.length + (seat ? 1 : 0);
+    if (n == 0) return SizedBox(height: size);
+    return ExcludeSemantics(
+      child: SizedBox(
+        width: step * (n - 1) + size,
+        height: size,
+        child: Stack(children: [
+          for (final (i, (a, uid)) in people.indexed)
+            Positioned(
+              left: step * i,
+              // a rim in the paper's colour parts each face from the one under it
+              child: Container(
+                decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: pal.bg, width: 2.5), color: pal.bg),
+                child: SkyAvatar(avatarNowId(a ?? '') ?? a, uid: uid, size: size - 5),
+              ),
+            ),
+          if (seat)
+            Positioned(
+              left: step * people.length,
+              child: SizedBox.square(
+                key: const ValueKey('frSeatFree'),
+                dimension: size,
+                child: CustomPaint(painter: _SeatPainter(pal.label.withValues(alpha: .46), pal.bg), child: Center(child: LineIcon(LineIcon.plus, size: 20, stroke: 1.8, color: pal.label.withValues(alpha: .7)))),
+              ),
+            ),
+        ]),
+      ),
+    );
+  }
+}
+
+/// A free seat: a dashed ring on the paper.
+class _SeatPainter extends CustomPainter {
+  final Color line, paper;
+  _SeatPainter(this.line, this.paper);
+  @override
+  void paint(Canvas c, Size s) {
+    final r = s.width / 2 - 2.5, o = s.center(Offset.zero);
+    c.drawCircle(o, r + 2.5, Paint()..color = paper);
+    final p = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.3
+      ..strokeCap = StrokeCap.round
+      ..color = line;
+    const n = 22;
+    for (var i = 0; i < n; i++) {
+      c.drawArc(Rect.fromCircle(center: o, radius: r), i * 2 * math.pi / n, 2 * math.pi / n * .55, false, p);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_SeatPainter o) => o.line != line || o.paper != paper;
+}
+
+/// The top of a sheet on the page's paper: the group's faces on the left and the round way out on the right.
+class _PaperTop extends StatelessWidget {
+  final List<(String? avatar, String uid)> people;
+  final bool seat;
+
+  /// The join sheet never had the round close: "暂不加入" is its way out, and it turns the invite down.
+  final bool close;
+  const _PaperTop(this.people, {this.seat = false, this.close = true});
+  @override
+  Widget build(BuildContext context) {
+    final pal = Palette.of(context);
+    return Padding(
+      // the first face's rim is 2.5 points of paper, so its picture begins 24 points in, with the words under it
+      padding: const EdgeInsets.fromLTRB(21.5, 2, 17, 0),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Expanded(child: Align(alignment: Alignment.centerLeft, child: FrFaces(people, seat: seat))),
+        if (close)
+          Semantics(
+            button: true,
+            label: Lang2.close(context),
+            child: GestureDetector(
+              key: const ValueKey('frPaperClose'),
+              behavior: HitTestBehavior.opaque,
+              onTap: () => Navigator.of(context).pop(),
+              child: SizedBox.square(
+                dimension: 44,
+                child: Center(
+                  child: Container(
+                    width: 30,
+                    height: 30,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(color: pal.fill, shape: BoxShape.circle),
+                    child: LineIcon(LineIcon.close, size: 18, stroke: 2.2, color: pal.label2),
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ]),
+    );
+  }
+}
+
+/// The large line of a sheet on the paper, as large as the phone has room for, and the quiet one under it.
+class _PaperSay extends StatelessWidget {
+  final String big;
+  final String? small;
+
+  /// [big] is two lines where the phone is tall enough; on a short one it is one line, a size down.
+  final bool two;
+
+  /// [big] on one line, where taking the break out is not enough ("还有 2 个位子").
+  final String? one;
+  const _PaperSay(this.big, {this.small, this.two = true, this.one});
+  @override
+  Widget build(BuildContext context) {
+    final pal = Palette.of(context), tall = MediaQuery.sizeOf(context).height >= 760 && MediaQuery.textScalerOf(context).scale(10) <= 12;
+    final line = one ?? big.replaceAll('\n', ''), text = two && tall ? big : line;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(24, 14, 24, 0),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Semantics(
+          header: true,
+          label: line,
+          excludeSemantics: true,
+          child: two
+              ? Text(text, key: const ValueKey('frSay'), style: TextStyle(fontSize: tall ? 46 : 32, height: tall ? 1.14 : 1.2, fontWeight: FontWeight.w700, letterSpacing: tall ? .5 : 0, color: pal.label))
+              : FrHeroLines(text, key: const ValueKey('frSay'), style: TextStyle(fontSize: 30, height: 1.22, fontWeight: FontWeight.w700, color: pal.label)),
+        ),
+        if (small != null) Padding(padding: const EdgeInsets.only(top: 10), child: Text(small!, style: TextStyle(fontSize: 15, height: 1.5, color: pal.label2))),
+      ]),
+    );
+  }
+}
+
+/// The people of the group [gid] as the page has them, you first; before the page has read them, only you.
+List<(String? avatar, String uid)> _facesOf(Friends f, String gid) {
+  final v = f.view, rows = v != null && v.id == gid ? (v.wk.b[6] ?? v.wk.b[v.wk.day] ?? const <FrRow>[]) : const <FrRow>[];
+  if (rows.isNotEmpty) return [for (final r in f.ordered(rows, v)) (r['avatar'] as String?, r['user_id'] as String? ?? '')];
+  final me = f.profile?['avatar'] as String?;
+  return [(me, f.uid)];
 }
 
 /// The QR code's squares, black on the white card.
@@ -508,7 +700,11 @@ class InviteButtons extends StatefulWidget {
   final Store s;
   final String link, name, code;
   final bool pad;
-  const InviteButtons({super.key, required this.s, required this.link, required this.name, required this.code, this.pad = true});
+
+  /// On the page's paper (轻伴's invite sheet, 0.345.0): 微信 is one wide button and the other three a row of pills under it.
+  final bool paper;
+  final String gid;
+  const InviteButtons({super.key, required this.s, required this.link, required this.name, required this.code, this.pad = true, this.paper = false, this.gid = ''});
   @override
   State<InviteButtons> createState() => _InviteButtonsState();
 }
@@ -574,6 +770,13 @@ class _InviteButtonsState extends State<InviteButtons> {
     if (!await _copy(cnInviteText(widget.code))) return;
     Stats.log('invite_send');
     if (!mounted) return;
+    // over the painting's page the same two sentences are a sheet of their own, said large, and WeChat opens from it
+    if (FrHero.sheets && FrHero.page != null) {
+      Haptics.play('success');
+      final faces = _facesOf(widget.s.friends, widget.gid);
+      void open(BuildContext root) => frSheet(root, (c) => _Copied(faces: faces));
+      return widget.paper ? _swap(context, open) : open(context);
+    }
     // say what to do in WeChat while the phone can still show it, then open WeChat
     _did('wx');
     Toast.show(context, '邀请已复制。到微信选朋友，长按粘贴。');
@@ -625,6 +828,54 @@ class _InviteButtonsState extends State<InviteButtons> {
       Stats.log('invite_send');
       FrShare.share(isChina ? cnInviteText(widget.code) : msg).catchError((_) {});
     });
+    if (widget.paper) {
+      Widget pill(String k, String label, String d, int flex, VoidCallback onTap, {bool fill = false, bool ok = false}) => Expanded(
+        flex: flex,
+        child: Semantics(
+          button: true,
+          label: label,
+          excludeSemantics: true,
+          child: Pressable(
+            key: ValueKey(k),
+            scale: .96,
+            onTap: onTap,
+            child: Container(
+              height: 46,
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              alignment: Alignment.center,
+              decoration: BoxDecoration(color: pal.fill, borderRadius: BorderRadius.circular(23)),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  LineIcon(ok ? LineIcon.check : d, size: 18, stroke: ok ? 2.2 : 1.8, color: pal.label, fill: fill && !ok),
+                  const SizedBox(width: 6),
+                  Text(label, maxLines: 1, style: TextStyle(fontSize: 15, height: 1.2, fontWeight: FontWeight.w500, color: pal.label)),
+                ]),
+              ),
+            ),
+          ),
+        ),
+      );
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(24, 0, 24, 6),
+        child: Column(key: const ValueKey('frSend'), crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          _WxButton('frWx', '发给微信好友', _wechat),
+          const SizedBox(height: 10),
+          Row(children: [
+            pill('frSaveQr', done == 'save' ? '已保存' : '保存二维码', Ph.download, 5, _saveQr, ok: done == 'save'),
+            const SizedBox(width: 8),
+            pill('frCopy', done == 'copy' ? '已复制' : '复制', Ph.copy, 3, () async {
+              if (await _copy(cnInviteText(widget.code))) _did('copy');
+            }, ok: done == 'copy'),
+            const SizedBox(width: 8),
+            pill('frShare', '更多', Ph.dots, 3, () {
+              Stats.log('invite_send');
+              FrShare.share(cnInviteText(widget.code)).catchError((_) {});
+            }, fill: true),
+          ]),
+        ]),
+      );
+    }
     final List<Widget> row;
     if (isChina) {
       row = [
@@ -669,11 +920,66 @@ Future<Uint8List> inviteQrPng(String link, String code) async {
   return bytes!.buffer.asUint8List();
 }
 
+/// The wide button that goes to WeChat: solid in the paper's ink, as every main button of the page, with WeChat's own
+/// mark on it.
+class _WxButton extends StatelessWidget {
+  final String k, label;
+  final VoidCallback onTap;
+  const _WxButton(this.k, this.label, this.onTap);
+  @override
+  Widget build(BuildContext context) {
+    final pal = Palette.of(context);
+    return Semantics(
+      button: true,
+      label: label,
+      excludeSemantics: true,
+      child: Pressable(
+        key: ValueKey(k),
+        scale: .97,
+        onTap: onTap,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 52),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(color: pal.tint, borderRadius: BorderRadius.circular(999)),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            const ShareGlyph(ShareApp.wechat, size: 26),
+            const SizedBox(width: 9),
+            Text(label, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: pal.onTint)),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+/// 「邀请已复制」 (轻伴, 0.345.0; Tengbo, 2027-01-01, of another app's page: "I really like this big font of invite sent for
+/// example, very standing out"). The invite is on the clipboard, not sent: WeChat has no way in for an app without its
+/// SDK, so the sheet says what was done and what to do there, and opens WeChat when she asks.
+class _Copied extends StatelessWidget {
+  final List<(String? avatar, String uid)> faces;
+  const _Copied({required this.faces});
+  @override
+  Widget build(BuildContext context) => Column(key: const ValueKey('frCopied'), crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        _PaperTop(faces.take(frMaxMembers - 1).toList(), seat: true),
+        const _PaperSay('邀请\n已复制', small: '到微信选朋友，长按粘贴。'),
+        const SizedBox(height: 24),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(24, 0, 24, 6),
+          child: _WxButton('frWxOpen', '打开微信', () async {
+            final nav = _nav(context), root = nav.context;
+            nav.pop();
+            if (!await FrShare.open(Uri.parse('weixin://')) && root.mounted) Toast.show(root, '邀请已复制，可以粘贴给朋友。');
+          }),
+        ),
+        Padding(padding: const EdgeInsets.symmetric(horizontal: 8), child: Btn('回到小组', key: const ValueKey('frWxBack'), quiet: true, onTap: () => _nav(context).pop())),
+      ]);
+}
+
 // ---------- joining with a code ----------
 void frCodeSheet(BuildContext context, Store s, {required void Function(String gid) open, String err = ''}) {
   if (s.friends.groups.length >= frMaxGroups) return Toast.show(context, frErrorText('group_cap', Lang.of(context)));
   Haptics.play('light');
-  showSheet(context, (c) => _Code(s: s, open: open, err: err));
+  frSheet(context, (c) => _Code(s: s, open: open, err: err));
 }
 
 class _Code extends StatefulWidget {
@@ -739,7 +1045,7 @@ class _CodeState extends State<_Code> {
 // ---------- scanning a QR code ----------
 // The camera starts only when Scan QR code is tapped (the phone asks for the camera the first time). Each picture is
 // read on the phone and thrown away: nothing is recorded, saved or sent.
-void frScanSheet(BuildContext context, Store s, {required void Function(String gid) open}) => showSheet(context, (c) => _Scan(s: s, open: open));
+void frScanSheet(BuildContext context, Store s, {required void Function(String gid) open}) => frSheet(context, (c) => _Scan(s: s, open: open));
 
 class _Scan extends StatefulWidget {
   final Store s;
@@ -904,7 +1210,7 @@ class _PhoneCameraState extends State<_PhoneCamera> {
 }
 
 /// What joining shares, said plainly, before joining.
-void frConsentSheet(BuildContext context, Store s, String code, FrRow g, {required void Function(String gid) open}) => showSheet(context, (c) => _Consent(s: s, code: code, g: g, open: open));
+void frConsentSheet(BuildContext context, Store s, String code, FrRow g, {required void Function(String gid) open}) => frSheet(context, (c) => _Consent(s: s, code: code, g: g, open: open));
 
 class _Consent extends StatefulWidget {
   final Store s;
@@ -972,6 +1278,39 @@ class _ConsentState extends State<_Consent> {
     final avs = [for (final a in (g['avatars'] as List? ?? const [])) '$a'];
     final inviter = g['inviter_name'] as String? ?? '';
     final lede = (inviter.isNotEmpty ? '${_l(context, 'Invited by ', '邀请人 ')}$inviter · ' : '') + (zh ? '$n / $frMaxMembers 人' : '$n of $frMaxMembers people');
+    if (FrPaper.of(context) != null) {
+      // on the page's paper: the faces, the question large, and the two lists as plain words, from the left as the page is
+      Widget say(String t, String d) => Padding(
+        padding: const EdgeInsets.fromLTRB(24, 0, 24, 14),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text(t, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: pal.label)),
+          const SizedBox(height: 3),
+          Text(d, style: TextStyle(fontSize: 15, height: 1.45, color: pal.label2)),
+        ]),
+      );
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (avs.isNotEmpty) _PaperTop([for (final a in avs) (a, '')], close: false),
+        _PaperSay('加入“${g['group_name'] ?? ''}”？', small: lede, two: false),
+        const SizedBox(height: 20),
+        say('小组能看到', '你的名字和头像、你是否在断食或休息、你的计划小时数，以及连续天数。'),
+        say('小组看不到', '已断食的时长、时间、你的位置或体重。'),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(24, 0, 24, 22),
+          child: Text('你可以随时停止分享或退出。', style: TextStyle(fontSize: 15, height: 1.45, color: pal.label2)),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Opacity(opacity: busy ? .55 : 1, child: Btn('加入小组', key: const ValueKey('frJoin'), onTap: _join)),
+            Btn('暂不加入', key: const ValueKey('frJoinNo'), quiet: true, onTap: () {
+              f.joinCode = '';
+              f.save();
+              _nav(context).pop();
+            }),
+          ]),
+        ),
+      ]);
+    }
     Widget see(String t, String d) => Padding(
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -1023,7 +1362,7 @@ class _ConsentState extends State<_Consent> {
 void frWhoSheet(BuildContext context, Store s, String uid) {
   final f = s.friends, w = f.view?.wk;
   if (w == null || (f.rowOf(uid, w.day) ?? f.rowOf(uid, 6)) == null) return;
-  showSheet(context, (c) => ListenableBuilder(listenable: f, builder: (c, _) => _Who(s: s, uid: uid)));
+  frSheet(context, (c) => ListenableBuilder(listenable: f, builder: (c, _) => _Who(s: s, uid: uid)));
 }
 
 class _Who extends StatelessWidget {
@@ -1102,7 +1441,7 @@ class _Who extends StatelessWidget {
 }
 
 /// A careful step: centred title and line, Cancel, and the red button. [go] returns the toast to show once it is done.
-void _confirm(BuildContext context, String title, String lede, String goLabel, Future<String> Function() go) => _swap(context, (root) => showSheet(root, (c) => _Confirm(title: title, lede: lede, goLabel: goLabel, go: go)));
+void _confirm(BuildContext context, String title, String lede, String goLabel, Future<String> Function() go) => _swap(context, (root) => frSheet(root, (c) => _Confirm(title: title, lede: lede, goLabel: goLabel, go: go)));
 
 class _Confirm extends StatefulWidget {
   final String title, lede, goLabel;
@@ -1191,7 +1530,7 @@ const frToastWait = 1800;
 void frSettingsSheet(BuildContext context, Store s) {
   final v = s.friends.view;
   if (v == null) return;
-  showSheet(context, (c) => _Settings(s: s, v: v));
+  frSheet(context, (c) => _Settings(s: s, v: v));
 }
 
 class _Settings extends StatefulWidget {
@@ -1261,6 +1600,8 @@ class _SettingsState extends State<_Settings> {
                   key: const ValueKey('frSharing'),
                   value: sharing,
                   activeTrackColor: pal.tint,
+                  // on the page's paper the track is the ink, cream at night: a white knob would be lost on it
+                  thumbColor: FrPaper.of(context) != null && sharing ? pal.onTint : null,
                   inactiveTrackColor: pal.fill2,
                   onChanged: (on) async {
                     Haptics.play('light');
@@ -1286,7 +1627,7 @@ class _SettingsState extends State<_Settings> {
       ),
       Group(children: [
         _Row('frSetInvite', Ph.cn(Ph.userPlus, _plusD), 'gold', l('Invite friends', dz('邀请朋友')), onTap: () => _swap(context, (root) => frInviteSheet(root, s, v.id, v.name))),
-        if (v.role == 'owner') _Row('frRename', Ph.cn(Ph.pencil, _penD), 'grey', l('Rename group', '重命名小组'), onTap: () => _swap(context, (root) => showSheet(root, (c) => _Rename(s: s, v: v)))),
+        if (v.role == 'owner') _Row('frRename', Ph.cn(Ph.pencil, _penD), 'grey', l('Rename group', '重命名小组'), onTap: () => _swap(context, (root) => frSheet(root, (c) => _Rename(s: s, v: v)))),
         // your own name, which every group you are in shows (Tengbo, 2026-11-30: the owner could not change it after creating)
         _Row('frSetName', Ph.cn(Ph.user, _personD), 'grey', l('Your name in groups', '我的名字'), value: (f.profile?['display_name'] as String?) ?? '', onTap: () => _swap(context, (root) => frNameSheet(root, s))),
       ]),
@@ -1299,7 +1640,7 @@ class _SettingsState extends State<_Settings> {
       // someone's name is not okay: every group can report it (the stores ask for this wherever people choose names)
       if (r.any((m) => m['is_me'] != true))
         Group(children: [
-          _Row('frReport', Ph.cn(Ph.flag, _flagD), 'grey', l('Report someone', '举报成员'), onTap: () => _swap(context, (root) => showSheet(root, (c) => _ReportPick(s: s, v: v, people: [for (final m in r) if (m['is_me'] != true) m])))),
+          _Row('frReport', Ph.cn(Ph.flag, _flagD), 'grey', l('Report someone', '举报成员'), onTap: () => _swap(context, (root) => frSheet(root, (c) => _ReportPick(s: s, v: v, people: [for (final m in r) if (m['is_me'] != true) m])))),
         ]),
       Group(children: [
         _Row('frLeave', Ph.cn(Ph.signOut, _exitD), 'red', l('Leave group', '退出小组'), chev: false, red: true, onTap: () {
@@ -1417,7 +1758,7 @@ class _RenameState extends State<_Rename> {
 // place of holding the sky. A tap on the sign's name opens it: the year's twelve skies as pages, this month's first, the
 // neighbours peeking in at both sides, twelve dots underneath, and one line that says when the sky in view starts. The
 // people keep their places as stars in every pattern. The year is a round, so the pages have no end either way.
-void frSkiesSheet(BuildContext context, List<SkyStar> people, Sign now) => showSheet(context, (c) => _Skies(people: people, now: now));
+void frSkiesSheet(BuildContext context, List<SkyStar> people, Sign now) => frSheet(context, (c) => _Skies(people: people, now: now));
 
 class _Skies extends StatefulWidget {
   final List<SkyStar> people;

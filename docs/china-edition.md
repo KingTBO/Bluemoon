@@ -321,6 +321,13 @@ Tengbo, 2026-12-06: "朋友这个功能 在国外…设计星座对吧 但是在
   chosen here are in `docs/design-decisions.md`, "Friends"; the limits are in CLAUDE.md, "Design rules". The paper sky
   described under "Which mansion" and "The look" below is the page before: it stays in 节后轻断季 (with its 花灯), with
   Increase Contrast, and behind the switch `FrHero.on`. "Which term" holds for both.
+- **Its sheets since 0.345.0 (Tengbo, 2027-01-02: "可以 做下一步吧").** Every sheet opened from the painting's page is that
+  page's paper, by the sky (`frSheet`, `FrPaper` in `lib/screens/friends_hero.dart`). The invite says 「还有 2 个位子」 large
+  over the code and its QR code, with 「发给微信好友」 wide and 保存二维码, 复制, 更多 as pills; 微信 answers with the sheet
+  「邀请已复制」 and WeChat opens only from 「打开微信」; the join sheet asks 「加入“…”？」 large. What an invitation carries is
+  unchanged (`cnInviteText`: the download link and the code). The phone's own sheets stay in 节后轻断季, with Increase
+  Contrast and behind `FrHero.sheets`. The details were chosen here (`docs/design-decisions.md`, "Friends");
+  `test/qingban_friends_sheets_test.dart`.
 - **同辉 (0.259.0, Tengbo picked "甲 · 朱线 + 红印「同辉」", 2026-12-14):** on a day when everyone in the group who is not resting
   (at least two people) reached their own goal (since 0.266.1; before, only those who fasted counted), the 宿's lines between people turn 朱砂 red, the seal 同辉 is pressed at the foot of
   the right-hand column (a painting's 落款; no star of any term comes there) and the header says 今夜同辉, with a red dot
